@@ -81,7 +81,7 @@ public struct QuotaMeter: View {
                     Gauge(value: fraction) {
                         noun
                     } currentValueLabel: {
-                        QuotaMeterLook.countText(quota, tone: band == .none ? tone : nil)
+                        QuotaMeterLook.countText(quota, band: band, tone: tone)
                     }
                     .gaugeStyle(.capacity(tone: tone))
                 } else {
@@ -94,8 +94,7 @@ public struct QuotaMeter: View {
                         noun
                             .textLook(TextLook(.footnote, coloring: .primary))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        QuotaMeterLook.countText(quota, tone: band == .none ? tone : nil)
-                            .textLook(TextLook(.footnote, usesMonospacedDigits: true))
+                        QuotaMeterLook.countText(quota, band: band, tone: tone)
                     }
                     .textMarkRoom(CapacityGaugeStyle.textMarkEdges)
                 }
@@ -163,16 +162,23 @@ enum QuotaMeterLook {
         case .limited(_, let total, _):
             guard let remaining = quota.shownRemaining, remaining > 0 else { return noneLeftWords }
             if let total, total > 0 {
-                return KitWords.left(remaining, of: total)
+                return leftWords(remaining, of: total)
             }
             return KitWords.left(remaining)
         }
     }
 
-    /// What's left as the meter shows it, in `tone`'s text colour where one is given, as it is once none are left.
-    static func countText(_ quota: Quota, tone: Tone?) -> some View {
+    /// How what's left looks in `band`: a footnote with digits of one width, in the secondary text colour; once none
+    /// are left, in `tone`'s, as the bar is, so the words say it with the bar.
+    static func countLook(_ band: QuotaMeterBand, tone: Tone) -> TextLook {
+        TextLook(.footnote, usesMonospacedDigits: true, coloring: band == .none ? .tone(tone) : .secondary)
+    }
+
+    /// What's left of `quota` as the meter shows it, in its look for `band` and `tone`.
+    @MainActor
+    static func countText(_ quota: Quota, band: QuotaMeterBand, tone: Tone) -> some View {
         Text(countWords(quota))
-            .foregroundStyle(ToneTextStyle(tone: tone))
+            .textLook(countLook(band, tone: tone))
     }
 
     /// What VoiceOver hears of the allowance: one element, the app's noun, with what's left as its value.
@@ -184,6 +190,19 @@ enum QuotaMeterLook {
     /// left as the value.
     static var renewalAccessibility: ViewAccessibility {
         ViewAccessibility(label: .words(.kit(renewsInWords)))
+    }
+
+    /// "3 of 5 left": how many are left of an allowance that renews at a total.
+    static func leftWords(_ count: Int, of total: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(max(count, 0)) of \(max(total, 0)) left",
+            bundle: #bundle,
+            comment: """
+                How much of an allowance is left, such as 3 of 5 left: likes, contacts a person may view, or boosts, \
+                which renew to the second number. Shown beside a bar and read by VoiceOver. Translators may put the \
+                numbers in the order the language reads them.
+                """
+        )
     }
 
     /// "Unlimited".
@@ -232,16 +251,6 @@ enum QuotaMeterLook {
                 app renews it.
                 """
         )
-    }
-}
-
-/// The colour of a quota meter's words: the tone's text colour, or the secondary text colour without one.
-private struct ToneTextStyle: ShapeStyle {
-    let tone: Tone?
-
-    func resolve(in environment: EnvironmentValues) -> Color {
-        let palette = environment.resolvedTheme.palette
-        return tone.map { palette[$0].text } ?? palette.secondaryText
     }
 }
 

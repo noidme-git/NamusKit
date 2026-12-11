@@ -30,6 +30,11 @@ struct QuotaMeterTests {
         let tokens = QuotaMeterTokens(tone: .success, exhaustedTone: .danger)
         #expect(QuotaMeterLook.tone(.unlimited, tokens: tokens) == .success)
         #expect(QuotaMeterLook.tone(.none, tokens: tokens) == .danger)
+        // The count's colour is its text look's: the tone's once none are left, else the secondary text colour.
+        #expect(QuotaMeterLook.countLook(.none, tone: .danger)
+            == TextLook(.footnote, usesMonospacedDigits: true, coloring: .tone(.danger)))
+        #expect(QuotaMeterLook.countLook(.some, tone: .accent).coloring == .secondary)
+        #expect(QuotaMeterLook.countLook(.unlimited, tone: .accent).coloring == .secondary)
     }
 
     @Test("VoiceOver reads one element: the app's noun with what's left; the renewal by \"Renews in\"")
@@ -72,20 +77,36 @@ struct QuotaMeterTests {
     }
 
     @Test(
-        "What's left takes each language's form for one and for several, and reads a total in its order",
+        "What's left takes each language's form for one and for several",
         .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
         arguments: [
-            ("en", "1 left", "5 left", "3 of 5 left"),
-            ("hi", "1 बाकी", "5 बाकी", "5 में से 3 बाकी"),
-            ("ta", "1 மீதம்", "5 மீதம்", "5-இல் 3 மீதம்"),
-            ("te", "1 మిగిలి ఉంది", "5 మిగిలి ఉన్నాయి", "5 లో 3 మిగిలి ఉన్నాయి")
+            PluralWordsTests.Reading(language: "en", one: "1 left", five: "5 left"),
+            PluralWordsTests.Reading(language: "hi", one: "1 बाकी", five: "5 बाकी"),
+            PluralWordsTests.Reading(language: "ta", one: "1 மீதம்", five: "5 மீதம்"),
+            PluralWordsTests.Reading(language: "te", one: "1 మిగిలి ఉంది", five: "5 మిగిలి ఉన్నాయి")
         ]
     )
-    func plurals(language: String, one: String, five: String, ofTotal: String) throws {
+    func plurals(reading: PluralWordsTests.Reading) throws {
+        let locale = try #require(BuiltStrings.languages[reading.language])
+        #expect(BuiltStrings.string(KitWords.left(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(KitWords.left(5), in: locale) == reading.five)
+    }
+
+    /// Telugu read "1 of 5 left" with the verb for several: a word with two numbers was one string for every count.
+    @Test(
+        "What's left of a total takes each language's form for one left and for several, its numbers in its order",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
+        arguments: [
+            ("en", "1 of 5 left", "3 of 5 left"),
+            ("hi", "5 में से 1 बाकी", "5 में से 3 बाकी"),
+            ("ta", "5-இல் 1 மீதம்", "5-இல் 3 மீதம்"),
+            ("te", "5 లో 1 మిగిలి ఉంది", "5 లో 3 మిగిలి ఉన్నాయి")
+        ]
+    )
+    func ofTotal(language: String, one: String, several: String) throws {
         let locale = try #require(BuiltStrings.languages[language])
-        #expect(BuiltStrings.string(KitWords.left(1), in: locale) == one)
-        #expect(BuiltStrings.string(KitWords.left(5), in: locale) == five)
-        #expect(BuiltStrings.string(KitWords.left(3, of: 5), in: locale) == ofTotal)
+        #expect(BuiltStrings.string(QuotaMeterLook.leftWords(1, of: 5), in: locale) == one)
+        #expect(BuiltStrings.string(QuotaMeterLook.leftWords(3, of: 5), in: locale) == several)
     }
 
     @Test(

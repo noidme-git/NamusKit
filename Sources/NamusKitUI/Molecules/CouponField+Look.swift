@@ -16,6 +16,16 @@ enum CouponFieldLook {
         /// What VoiceOver hears of the line: its words, or where they're the app's own, the kit's words for the
         /// outcome with the app's message after them.
         var accessibility = ViewAccessibility(element: .combined)
+
+        /// The tone of the line's symbol and words: success for an applied code, else danger.
+        var tone: Tone {
+            isSuccess ? .success : .danger
+        }
+
+        /// How the line's words look: a footnote in the tone's text colour.
+        var look: TextLook {
+            TextLook(.footnote, coloring: .tone(tone))
+        }
     }
 
     /// Where a field stands for telling its outcome: the app's status, and how many checks have ended.

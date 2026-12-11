@@ -42,6 +42,11 @@ struct CouponFieldTests {
         #expect(failed?.isSuccess == false)
         #expect(CouponFieldLook.isRejected(.rejected(.invalid)))
         #expect(!CouponFieldLook.isRejected(.applied()))
+        // The symbol and the words take one tone, the words' colour from their text look.
+        #expect(applied?.tone == .success)
+        #expect(applied?.look == TextLook(.footnote, coloring: .tone(.success)))
+        #expect(refused?.tone == .danger)
+        #expect(failed?.look == TextLook(.footnote, coloring: .tone(.danger)))
     }
 
     @Test("As the person edits the code, the refusal or failure shown for the last one goes; an applied code stays")
