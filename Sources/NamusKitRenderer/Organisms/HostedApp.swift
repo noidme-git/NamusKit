@@ -19,12 +19,11 @@ import Observation
 ///
 /// The state is kept under one key, known as soon as the hosted app is made: the configuration's
 /// ``RendererConfiguration/keptStateKey``, or else one from the module's identifier and folder, or the app's
-/// identifier. Erase it through the wipe step, never by removing the key from the store yourself: the step also puts
-/// the kept values of every run still drawn back to their initial ones, so a write after the wipe can't keep them
-/// again.
+/// identifier. Erase it through the wipe step, never by removing the key from the store yourself: the step also ends
+/// every run still drawn and starts the app over, so nothing from before the wipe can keep it again.
 ///
 /// It writes under "renderer.host": at notice the app it's ready to run, at info each new load and each wipe, at
-/// debug a load not tried again and a wipe with nothing to erase, and at error a load that failed.
+/// debug a load not tried again and a wipe with nothing kept to erase, and at error a load that failed.
 @MainActor
 @Observable
 public final class HostedApp {
@@ -100,8 +99,11 @@ public final class HostedApp {
     /// Adds the step that erases the app state the runs keep to an app's data wipe.
     ///
     /// The step's ID is "renderer:" followed by the key the state is kept under, so two hosted apps keeping state
-    /// under different keys add two steps. It erases the state whether or not the app has loaded, and puts the kept
-    /// values of every run still drawn back to their initial ones.
+    /// under different keys add two steps. It erases the state whether or not the app has loaded, and starts the app
+    /// over, as a relaunch would: every run still drawn ends, its kept values back at their initial ones so nothing it
+    /// was waiting to save can be saved, its screens' state and loaded data let go, and its running action lists
+    /// cancelled, so nothing from before the wipe can write again; the hosts then draw a fresh run of the app. The
+    /// app's signed remote settings aren't personal data, and stay.
     ///
     /// ```swift
     /// var registry = Registry()
@@ -158,19 +160,26 @@ public final class HostedApp {
         return runtime
     }
 
-    /// Erases the app state the runs keep, for a data wipe. Each run still drawn first puts its kept values back to
-    /// their initial ones without saving, so its next write can't keep what the wipe erased.
+    /// Erases the app state the runs keep, for a data wipe, and starts the app over. Each run still drawn first puts
+    /// its kept values back to their initial ones without saving, then ends, so nothing it held or started can keep
+    /// what the wipe erased; a ready app then gets a fresh run.
     func eraseKeptState() {
-        guard let keptState else {
-            log.debug("Nothing to erase: no app state is kept")
-            return
-        }
         let running = runs.compactMap(\.runtime)
         for runtime in running {
             runtime.appState.forgetKept()
+            runtime.end()
+        }
+        runs.removeAll()
+        if case .ready(let app, _) = phase {
+            attempts += 1
+            phase = .ready(app, attempt: attempts)
+        }
+        guard let keptState else {
+            log.debug("Nothing to erase: no app state is kept; started the app over in \(running.count) host(s)")
+            return
         }
         keptState.remove()
-        log.info("Erased the kept app state, and reset it in \(running.count) running app(s)")
+        log.info("Erased the kept app state, and started the app over in \(running.count) host(s)")
     }
 }
 

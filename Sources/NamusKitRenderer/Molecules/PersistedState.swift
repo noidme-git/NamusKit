@@ -88,38 +88,10 @@ struct PersistedState: Sendable {
         store.remove(key)
     }
 
-    /// The stored form of `value`; nil for a number that isn't finite or a whole number past ±2⁵³, which state never
-    /// holds, or a list or record holding one.
+    /// The stored form of `value`, with a length of time as its seconds; nil for a number that isn't finite or a whole
+    /// number past ±2⁵³, which state never holds, or a list or record holding one.
     static func json(of value: Value) -> JSONValue? {
-        switch value {
-        case .null: return .null
-        case .bool(let flag): return .bool(flag)
-        case .integer(let whole):
-            return whole.magnitude <= ValueCoercion.exactWholeNumbers ? .number(Double(whole)) : nil
-        case .number(let number): return number.isFinite ? .number(number) : nil
-        case .decimal(let decimal): return .string(decimal.description)
-        case .string(let text): return .string(text)
-        case .date(let date): return .string(date.formatted(.iso8601))
-        case .duration(let duration):
-            let (seconds, attoseconds) = duration.components
-            return .number(Double(seconds) + Double(attoseconds) / 1e18)
-        case .money(let amount, let code):
-            return .object(["amount": .string(amount.description), "currency": .string(code)])
-        case .list(let items):
-            var stored: [JSONValue] = []
-            for item in items {
-                guard let json = json(of: item) else { return nil }
-                stored.append(json)
-            }
-            return .array(stored)
-        case .record(let fields):
-            var stored: [String: JSONValue] = [:]
-            for (name, field) in fields {
-                guard let json = json(of: field) else { return nil }
-                stored[name] = json
-            }
-            return .object(stored)
-        }
+        ValueJSON.json(of: value, durations: .seconds)
     }
 
     /// The value `json` stores for a declaration of `type`, with records rebuilt from `types`; nil when it doesn't
