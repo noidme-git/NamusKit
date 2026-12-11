@@ -1,29 +1,37 @@
 import Foundation
 import NamusKitLanguage
 
-// The seams the renderer draws through. An app passes implementations in `AppHost.Configuration`; NamusKitRenderer
-// ships a system one and an in-memory one of each, for tests and previews.
+// The seams the renderer draws through. An app passes implementations in `RendererConfiguration`. NamusKitRenderer
+// ships `BundleStringTable` and `InMemoryStringTable` for words and `InMemoryDataSources` for data; the app supplies
+// the loader that reaches its network or its kits' records, and its in-app link opener, such as NamusKitApp's
+// `AppModel`.
 
 /// Where the values of screens' data sources come from: the network, a kit's on-device records or bundled content.
 ///
-/// The renderer asks for each source a screen names when the screen appears, and stops listening when it goes. A
-/// loader rebuilds every value from the source's declared type before handing it over (NamusKitLanguage's
-/// `ContentDecoder` does that for content from the network), so a value never carries a field nothing declared.
+/// The renderer asks for each source a screen names while the app shows, stops listening while it doesn't, and stops
+/// for good when the screen goes. A loader rebuilds every value from the source's declared type before handing it over
+/// (NamusKitLanguage's `ContentDecoder` does that for content from the network), so a value never carries a field
+/// nothing declared.
 ///
 /// ```swift
 /// let data = InMemoryDataSources(states: ["shop.products": .loaded(.list(products))])
 /// ```
 public protocol DataSourceLoader: Sendable {
-    /// The states of `request`'s source, from its first on, until the stream ends or the screen goes.
-    func states(of request: SourceRequest) -> AsyncStream<SourceState>
-    /// Loads the source again, as `data.reload` and a pull to refresh ask. Returns once the new state is reported.
+    /// The states of `request`'s source, from its first on.
+    ///
+    /// Keep the stream open while the renderer listens, until it cancels: ``reload(_:)`` and ``loadMore(_:)`` report
+    /// their new states through it, and a stream that has ended can't show them.
+    func states(of request: DataSourceRequest) -> AsyncStream<DataSourceState>
+    /// Loads the source again, as `data.reload` and a pull to refresh ask. Returns once the new state is reported
+    /// through the open ``states(of:)`` stream.
     ///
     /// - Throws: What the reload failed with, which runs the action's `catch`.
-    func reload(_ request: SourceRequest) async throws
-    /// Loads the source's next page, as `data.loadMore` asks. Returns once the new state is reported.
+    func reload(_ request: DataSourceRequest) async throws
+    /// Loads the source's next page, as `data.loadMore` asks. Returns once the new state is reported through the open
+    /// ``states(of:)`` stream.
     ///
     /// - Throws: What loading failed with, which runs the action's `catch`.
-    func loadMore(_ request: SourceRequest) async throws
+    func loadMore(_ request: DataSourceRequest) async throws
 }
 
 /// Where the app's words come from: the String Catalog its manifest names, as the app's build compiled it.

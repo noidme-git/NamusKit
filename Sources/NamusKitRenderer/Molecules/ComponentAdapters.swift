@@ -9,8 +9,11 @@ import NamusKitLanguage
 /// and every native screen to Core's `Registry`, which NamusKitLanguage's `Vocabulary` reads, so the validator checks
 /// definitions against exactly what this renderer draws.
 ///
+/// It writes under "renderer.adapters" at warning each registration it refuses, by the component type or screen
+/// identifier, and at debug each one it adds.
+///
 /// ```swift
-/// var adapters = ComponentAdapters()
+/// var adapters = ComponentAdapters(log: log)
 /// try adapters.add(ComponentAdapter(videoTileSchema) { node in VideoTile(node) })
 /// try adapters.add(NativeScreenAdapter(NativeScreen("camera")) { _ in CameraScreen() })
 /// var registry = Registry()
@@ -22,9 +25,14 @@ public struct ComponentAdapters: Sendable {
     private(set) var added: [ComponentType: ComponentAdapter] = [:]
     /// The native screens added, by identifier.
     private(set) var nativeScreens: [Identifier: NativeScreenAdapter] = [:]
+    private let log: Log
 
-    /// The renderer's standard components, and nothing added.
-    public init() {}
+    /// The renderer's standard components, and nothing added, noting what's added and refused in `log`.
+    public init(log: Log = .disabled) {
+        var log = log
+        log.category = "renderer.adapters"
+        self.log = log
+    }
 
     /// The types of every component this renderer draws, sorted: its own and the ones added.
     public var componentTypes: [ComponentType] {
@@ -44,18 +52,27 @@ public struct ComponentAdapters: Sendable {
     public mutating func add(_ adapter: ComponentAdapter) throws(RendererError) {
         let type = adapter.schema.type
         guard ![ComponentType.forEach, .dataPhase, .fragment].contains(type) else {
+            log.warning("Refused an adapter for \(public: type): the language draws it")
             throw .builtInComponent(type)
         }
-        guard StandardComponent(type) == nil, added[type] == nil else { throw .duplicateComponent(type) }
+        guard StandardComponent(type) == nil, added[type] == nil else {
+            log.warning("Refused an adapter for \(public: type): it's already drawn")
+            throw .duplicateComponent(type)
+        }
         added[type] = adapter
+        log.debug("Added an adapter for \(public: type)")
     }
 
     /// Adds the view of a screen the app draws in Swift.
     ///
     /// - Throws: ``RendererError/duplicateNativeScreen(_:)`` when a screen with the identifier was added earlier.
     public mutating func add(_ screen: NativeScreenAdapter) throws(RendererError) {
-        guard nativeScreens[screen.screen.id] == nil else { throw .duplicateNativeScreen(screen.screen.id) }
+        guard nativeScreens[screen.screen.id] == nil else {
+            log.warning("Refused the native screen \(public: screen.screen.id): it's already added")
+            throw .duplicateNativeScreen(screen.screen.id)
+        }
         nativeScreens[screen.screen.id] = screen
+        log.debug("Added the native screen \(public: screen.screen.id)")
     }
 
     /// Adds every component's schema, the enumerations the standard components take, and every native screen to

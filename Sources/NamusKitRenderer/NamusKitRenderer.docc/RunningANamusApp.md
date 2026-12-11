@@ -25,6 +25,8 @@ let renderer = AppHostModule(configuration: RendererConfiguration(
     data: messageSources,
     keptState: preferences
 ))
+let model = AppModel(modules: [messagesModule, renderer])
+renderer.app.inAppLinks = model
 ```
 
 Then draw it with `AppHost(renderer.app)`. While the project loads the host shows progress; when it can't be loaded it
@@ -47,15 +49,21 @@ AppHost(app: app, configuration: configuration)
 Each piece of state lives in its own observed cell, so a view that reads `screen.quantity` draws again when the
 quantity changes and at no other time. Every write, from an action or a control's binding, is held to its declaration:
 its type, its range and its length. A write that doesn't fit is refused and logged, and the state keeps its value.
-App state declared `persist` is kept in the `KeyValueStore` you pass as `keptState`, under one key per app, and
-``AppHostModule`` adds a data wipe step that erases it.
+App state declared `persist` is kept in the `KeyValueStore` you pass as `keptState`, under one key per app (an
+``AppHostModule`` keys it by its own identifier and folder), and the module adds a data wipe step that erases it,
+whether or not the project has loaded.
 
 ### Data
 
 Each screen's sources are asked for through the ``DataSourceLoader`` you give, with arguments computed in the
-screen's scope. A loader reports a stream of ``SourceState``s: loading, loaded, empty or failed. `DataPhase` nodes
-draw the slot for the phase, and `data.reload` and `data.loadMore` call the loader again.
-``InMemoryDataSources`` reports fixed states, for previews and tests.
+screen's scope. A loader reports a stream of ``DataSourceState``s: loading, loaded, empty or failed. `DataPhase` nodes
+draw the slot for the phase, and `data.reload` and `data.loadMore` call the loader again, which reports the new state
+through the stream it keeps open while the screen shows. ``InMemoryDataSources`` reports fixed states, again on each
+reload, for previews and tests.
+
+The host starts the app when it appears and stops it when it disappears: sources stop listening while it's hidden and
+start again when it shows, and every screen keeps its state. Action lists belong to the screen that started them, and
+end when it leaves every stack.
 
 ### Actions and capabilities
 
@@ -74,7 +82,8 @@ none, the screen says the action isn't available or didn't work. A node's event 
 tap while the first list still runs is dropped.
 
 `link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (NamusKitApp's `AppModel` is
-one), or, once the person confirms, outside it through SwiftUI's `openURL`.
+one), or, once the person confirms, outside it through SwiftUI's `openURL`. The question names the link's host in
+its ASCII form, so an internationalised look-alike can't pass for a trusted name.
 
 ### Words and themes
 

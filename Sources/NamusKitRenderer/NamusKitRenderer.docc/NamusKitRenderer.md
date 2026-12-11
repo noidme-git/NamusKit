@@ -35,8 +35,8 @@ action started it.
 ### Data and words
 
 - ``DataSourceLoader``
-- ``SourceRequest``
-- ``SourceState``
+- ``DataSourceRequest``
+- ``DataSourceState``
 - ``InMemoryDataSources``
 - ``StringTable``
 - ``BundleStringTable``

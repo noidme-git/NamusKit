@@ -5,7 +5,7 @@ import NamusKitLanguage
 ///
 /// A ``DataSourceLoader`` reports these; the renderer draws a `DataPhase` node's slot for the ``phase-swift.property``
 /// and binds the rest for formulas.
-public struct SourceState: Hashable, Sendable {
+public struct DataSourceState: Hashable, Sendable {
     /// What a source is doing, as a `DataPhase` node switches on it.
     public enum Phase: String, Hashable, Sendable, CaseIterable {
         /// The first value hasn't arrived yet.
@@ -59,21 +59,25 @@ public struct SourceState: Hashable, Sendable {
     }
 
     /// A source still loading its first value.
-    public static let loading = SourceState(phase: .loading)
+    public static let loading = DataSourceState(phase: .loading)
 
     /// A source that gave `value`: empty when it's an empty list or null, loaded otherwise.
-    public static func loaded(_ value: Value, hasMore: Bool = false) -> SourceState {
+    public static func loaded(_ value: Value, hasMore: Bool = false) -> DataSourceState {
         let isEmpty = switch value {
         case .null: true
         case .list(let items): items.isEmpty
         default: false
         }
-        return SourceState(phase: isEmpty ? .empty : .loaded, value: value, hasMore: hasMore)
+        return DataSourceState(phase: isEmpty ? .empty : .loaded, value: value, hasMore: hasMore)
     }
 
-    /// A source that failed for `kind`, keeping the `value` it showed before, if any.
-    public static func failed(_ kind: ErrorKind = .failed, keeping value: Value? = nil) -> SourceState {
-        SourceState(phase: value == nil ? .failed : .loaded, value: value, error: kind)
+    /// A source that failed for `kind`, keeping the `value` it showed before, if any: failed with no value, and
+    /// otherwise empty or loaded as ``loaded(_:hasMore:)`` reads the value kept.
+    public static func failed(_ kind: ErrorKind = .failed, keeping value: Value? = nil) -> DataSourceState {
+        guard let value else { return DataSourceState(phase: .failed, error: kind) }
+        var state = loaded(value)
+        state.error = kind
+        return state
     }
 
     /// The state as formulas read it: a record of `phase`, `value`, `error`, `isRefreshing` and `hasMore`.
@@ -90,7 +94,7 @@ public struct SourceState: Hashable, Sendable {
 
 /// One of a screen's data sources, as a ``DataSourceLoader`` is asked for it: the source the screen names and the
 /// arguments the screen gave it.
-public struct SourceRequest: Hashable, Sendable {
+public struct DataSourceRequest: Hashable, Sendable {
     /// The name the screen reads the source under, `data.<name>`.
     public let name: Identifier
     /// The source, as `<data file>.<source>`.
