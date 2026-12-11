@@ -15,12 +15,13 @@ struct RangeSliderThumbFace: View {
     }
 }
 
-/// One thumb, as one adjustable element that takes the keyboard's focus and moves a step with the arrow keys.
+/// One thumb, as one adjustable element that takes the keyboard's focus and moves a step with the arrow keys, which
+/// ``PositionInput`` maps to a direction as it does for every stepped control in the kit.
 struct RangeSliderThumbView: View {
     let thumb: RangeSliderThumb
     let isDragging: Bool
     let accessibility: ViewAccessibility
-    let move: (Int, InputSource) -> Void
+    let move: (StepDirection, InputSource) -> Void
 
     @Environment(\.layoutDirection) private var layoutDirection
     @FocusState private var isFocused: Bool
@@ -30,24 +31,14 @@ struct RangeSliderThumbView: View {
             .focusable()
             .focused($isFocused)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
-                move(RangeSliderKeys.steps(for: press.key, layoutDirection: layoutDirection), .keyboard)
+                guard let direction = PositionInput.direction(for: press.key, layoutDirection: layoutDirection) else {
+                    return .ignored
+                }
+                move(direction, .keyboard)
                 return .handled
             }
-            .viewAccessibility(accessibility) { (steps: Int) in
-                move(steps, .accessibility)
+            .viewAccessibility(accessibility) { (direction: StepDirection) in
+                move(direction, .accessibility)
             }
-    }
-}
-
-/// How the arrow keys move a thumb: towards the trailing edge, or up, a step more; the other way, a step less.
-enum RangeSliderKeys {
-    /// The steps `key` moves a thumb in `layoutDirection`.
-    static func steps(for key: KeyEquivalent, layoutDirection: LayoutDirection) -> Int {
-        switch key {
-        case .upArrow: 1
-        case .downArrow: -1
-        case .rightArrow: layoutDirection == .rightToLeft ? -1 : 1
-        default: layoutDirection == .rightToLeft ? 1 : -1
-        }
     }
 }
