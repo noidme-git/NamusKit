@@ -540,8 +540,9 @@ log.
 **Errors and warnings.** Warnings (a declared capability nothing uses, an unused string, a screen with no header, a
 stray catalog, a screen only a deep link reaches) don't stop an app. A screen nothing reaches is a warning in a debug
 build and an error in a release build. A screen only a deep link reaches is a warning in every build: a deep link
-names it, but the renderer doesn't route links yet. `AppLoader` in an app compiled for release checks as release
-whatever configuration it's given, so a shipped app can't relax the check.
+names it, but the renderer doesn't route links yet. `AppLoader` from a release build of the kit checks as release
+whatever configuration it's given, so a shipped app can't relax the check. The kit's own build decides, not the
+app's: a kit linked prebuilt for release checks as release in a debug app too.
 
 ## 15. Security model
 
