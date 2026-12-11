@@ -19,24 +19,93 @@ struct CouponFieldTests {
 
     @Test("The line under the field: the app's message, the reason, or a failed check, which a refusal outranks")
     func outcome() {
-        let applied = CouponFieldLook.outcome(status: .applied(message: Text(verbatim: "₹100 off")), didFail: false)
+        let applied = CouponFieldLook.outcome(
+            status: .applied(message: Text(verbatim: "₹100 off")),
+            didFail: false,
+            isEdited: false
+        )
         #expect(applied?.isSuccess == true)
         #expect(applied?.words == Text(verbatim: "₹100 off"))
-        #expect(CouponFieldLook.outcome(status: .applied(), didFail: false) == nil)
-        #expect(CouponFieldLook.outcome(status: .unapplied, didFail: false) == nil)
-        let refused = CouponFieldLook.outcome(status: .rejected(.expired), didFail: true)
+        #expect(CouponFieldLook.outcome(status: .applied(), didFail: false, isEdited: false) == nil)
+        #expect(CouponFieldLook.outcome(status: .unapplied, didFail: false, isEdited: false) == nil)
+        let refused = CouponFieldLook.outcome(status: .rejected(.expired), didFail: true, isEdited: false)
         #expect(refused?.isSuccess == false)
         #expect(refused?.words == Text(CouponFieldLook.words(for: .expired)))
         let own = CouponFieldLook.outcome(
             status: .rejected(.notEligible, message: Text(verbatim: "Add more")),
-            didFail: false
+            didFail: false,
+            isEdited: false
         )
         #expect(own?.words == Text(verbatim: "Add more"))
-        let failed = CouponFieldLook.outcome(status: .unapplied, didFail: true)
+        let failed = CouponFieldLook.outcome(status: .unapplied, didFail: true, isEdited: false)
         #expect(failed?.words == Text(CouponFieldLook.failedWords))
         #expect(failed?.isSuccess == false)
         #expect(CouponFieldLook.isRejected(.rejected(.invalid)))
         #expect(!CouponFieldLook.isRejected(.applied()))
+    }
+
+    @Test("As the person edits the code, the refusal or failure shown for the last one goes; an applied code stays")
+    func editing() {
+        #expect(CouponFieldLook.outcome(status: .rejected(.invalid), didFail: false, isEdited: true) == nil)
+        #expect(CouponFieldLook.outcome(status: .unapplied, didFail: true, isEdited: true) == nil)
+        let applied = CouponFieldLook.outcome(
+            status: .applied(message: Text(verbatim: "₹100 off")),
+            didFail: false,
+            isEdited: true
+        )
+        #expect(applied?.isSuccess == true)
+    }
+
+    @Test("VoiceOver hears the kit's words for the outcome with the app's message after them")
+    func spokenMessage() throws {
+        let refused = try #require(CouponFieldLook.outcome(
+            status: .rejected(.notEligible, message: Text(verbatim: "Add ₹200 more")),
+            didFail: false,
+            isEdited: false
+        ))
+        #expect(refused.accessibility.element == .ignoringParts)
+        #expect(refused.accessibility.englishLabel == "This code doesn't apply to this order")
+        #expect(refused.accessibility.value?.spokenEnglish == "Add ₹200 more")
+        let applied = try #require(CouponFieldLook.outcome(
+            status: .applied(message: Text(verbatim: "₹100 off")),
+            didFail: false,
+            isEdited: false
+        ))
+        #expect(applied.accessibility.englishLabel == "Code applied")
+        #expect(applied.accessibility.value?.spokenEnglish == "₹100 off")
+        let kitWords = try #require(
+            CouponFieldLook.outcome(status: .rejected(.expired), didFail: false, isEdited: false)
+        )
+        #expect(kitWords.accessibility == ViewAccessibility(element: .combined))
+    }
+
+    @Test("Each check that ends is told, so two refusals for the same reason in a row are both told")
+    func tellsEachCheck() {
+        typealias Moment = CouponFieldLook.Moment
+        let refused = CouponField.Status.rejected(.invalid)
+        // Two checks end, each refused for the same reason: the status doesn't change, the count of checks does.
+        #expect(CouponFieldLook.tells(
+            from: Moment(status: refused, finishedChecks: 1),
+            to: Moment(status: refused, finishedChecks: 2),
+            isChecking: false
+        ))
+        // The app sets the status while a check runs: told once the check ends, not twice.
+        #expect(!CouponFieldLook.tells(
+            from: Moment(status: .unapplied, finishedChecks: 0),
+            to: Moment(status: refused, finishedChecks: 0),
+            isChecking: true
+        ))
+        // The app sets the status outside a check, as on loading an order with a code.
+        #expect(CouponFieldLook.tells(
+            from: Moment(status: .unapplied, finishedChecks: 0),
+            to: Moment(status: .applied(), finishedChecks: 0),
+            isChecking: false
+        ))
+        #expect(!CouponFieldLook.tells(
+            from: Moment(status: refused, finishedChecks: 1),
+            to: Moment(status: refused, finishedChecks: 1),
+            isChecking: false
+        ))
     }
 
     @Test("Apply writes the tap, never the code, says \"In progress\", starts the check; not twice, nor with no code")
@@ -101,18 +170,26 @@ struct CouponFieldTests {
         let heard = HeardAnnouncements()
         let events = CouponFieldEvents(log: log.log)
         let announcer = Announcer { heard.announce($0) }
-        CouponFieldLook.statusChanged(to: .applied(message: Text(verbatim: "SAVE10 off")), events: events,
-                                      locale: Self.english, announcer: announcer)
-        CouponFieldLook.statusChanged(to: .rejected(.alreadyUsed), events: events, locale: Self.english,
-                                      announcer: announcer)
-        CouponFieldLook.statusChanged(to: .unapplied, events: events, locale: Self.english, announcer: announcer)
+        func tell(_ status: CouponField.Status) -> Bool {
+            CouponFieldLook.tell(status, events: events, locale: Self.english, announcer: announcer)
+        }
+        #expect(!tell(.applied()))
+        #expect(!tell(.rejected(.alreadyUsed)))
+        #expect(!tell(.rejected(.alreadyUsed)))
+        #expect(!tell(.unapplied))
+        // The app's own message isn't announced: VoiceOver moves to the line that shows it.
+        #expect(tell(.applied(message: Text(verbatim: "SAVE10 off"))))
+        #expect(tell(.rejected(.notEligible, message: Text(verbatim: "SAVE10 needs more"))))
         var removed = 0
         CouponFieldLook.remove(events: events) { removed += 1 }
         #expect(removed == 1)
-        #expect(heard.words == ["Code applied", "This code has already been used"])
+        #expect(heard.words == ["Code applied", "This code has already been used", "This code has already been used"])
         #expect(log.written == [
             LogCoverageTests.Written(.debug, "status value=applied"),
             LogCoverageTests.Written(.warning, "rejected reason=alreadyUsed"),
+            LogCoverageTests.Written(.warning, "rejected reason=alreadyUsed"),
+            LogCoverageTests.Written(.debug, "status value=applied"),
+            LogCoverageTests.Written(.warning, "rejected reason=notEligible"),
             LogCoverageTests.Written(.info, "removeTapped")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("SAVE10") })
