@@ -1,5 +1,7 @@
 import Foundation
+import NamusKitAPI
 import NamusKitLanguage
+import NamusKitUI
 
 // The seams the renderer draws through. An app passes implementations in `RendererConfiguration`. NamusKitRenderer
 // ships `BundleStringTable` and `InMemoryStringTable` for words and `InMemoryDataSources` for data; the app supplies
@@ -65,12 +67,13 @@ public protocol InAppLinkOpener: Sendable {
 
 /// Sends the requests a running app makes to its backends: `api.send`, and the fetch of its signed remote settings.
 ///
-/// The renderer composes each request from an endpoint the app declared: its URL through NamusKitLanguage, inside the
-/// backend's base URL, and its body as canonical JSON of the declared keys, so nothing a definition says can reach a
-/// URL or a header of its own. The client sends it the way the app's Swift set the backend up: with the credential the
-/// manifest names attached, on its network route, and paced by its write budget when the request writes; an app
-/// builds it over NamusKitAPI's `APIClient`, one for each backend. What comes back is untrusted: the renderer reads it
-/// through NamusKitLanguage's `ContentDecoder`, or verifies it as signed settings, before anything uses it.
+/// The renderer composes each request from an endpoint the app declared: its path and query through NamusKitLanguage,
+/// each argument one segment or one value, and its body as canonical JSON of the declared keys, so nothing a
+/// definition says can reach a URL or a header of its own. The client sends it under the backend's base URL the way
+/// the app's Swift set the backend up: with the credential the manifest names attached, on its network route, and
+/// paced by its write budget when the request writes. ``APIBackendClient`` is one, over NamusKitAPI's `APIClient`.
+/// What comes back is untrusted: the renderer reads it through NamusKitLanguage's `ContentDecoder`, or verifies it as
+/// signed settings, before anything uses it.
 ///
 /// Until an app gives one, `api.send` is refused as unavailable and settings keep their bundled defaults.
 public protocol BackendClient: Sendable {
@@ -80,16 +83,23 @@ public protocol BackendClient: Sendable {
     func send(_ request: BackendRequest) async throws -> Data
 }
 
-/// One request to one of the app's backends, composed from an endpoint it declared.
+/// One request to one of the app's backends, composed from an endpoint it declared, to send under the backend's base
+/// URL.
+///
+/// Its path and query hold the arguments as plain text, and NamusKitAPI's `RequestPath` keeps each path argument in
+/// its own segment, so a client percent-encodes them once, as it sends the request: an argument such as `a/b` or
+/// `%2F` arrives as the text it is, and can't add a segment or a parameter.
 public struct BackendRequest: Hashable, Sendable {
     /// The endpoint, as `<data file>.<endpoint>`.
     public let endpoint: QualifiedName
     /// The backend, as the manifest names it: which client, credential, network route and write budget it goes with.
     public let backend: Identifier
     /// The method.
-    public let method: DataDefinition.Method
-    /// The URL, inside the backend's base URL, with each argument percent-encoded in its own segment or query value.
-    public let url: URL
+    public let method: HTTPMethod
+    /// The path under the backend's base URL: the endpoint's fixed parts as its structure, each argument one segment.
+    public let path: RequestPath
+    /// The query, in the endpoint's order, names and values as plain text.
+    public let query: [URLQueryItem]
     /// The body, canonical JSON of the endpoint's declared keys; nil when it declares none.
     public let body: Data?
     /// Whether the request writes, and so is paced by the backend's write budget.
@@ -103,8 +113,9 @@ public struct BackendRequest: Hashable, Sendable {
     public init(
         endpoint: QualifiedName,
         backend: Identifier,
-        method: DataDefinition.Method,
-        url: URL,
+        method: HTTPMethod,
+        path: RequestPath,
+        query: [URLQueryItem],
         body: Data?,
         isWrite: Bool,
         isIdempotent: Bool,
@@ -113,7 +124,8 @@ public struct BackendRequest: Hashable, Sendable {
         self.endpoint = endpoint
         self.backend = backend
         self.method = method
-        self.url = url
+        self.path = path
+        self.query = query
         self.body = body
         self.isWrite = isWrite
         self.isIdempotent = isIdempotent
@@ -121,28 +133,47 @@ public struct BackendRequest: Hashable, Sendable {
     }
 }
 
-/// Asks the person for the system permissions a running app needs, through the kits that own them: for
+/// Reads and asks for the system permissions a running app needs, through the kits that own them: for
 /// `permission.request`, and before a capability that declares a permission runs.
 ///
-/// The renderer asks only from a person's own action on a screen they can see; from any other event it checks, and
-/// refuses the capability when the permission isn't granted.
+/// It speaks NamusKitUI's `PermissionStatus`, as every kit that asks for a permission does, and the renderer treats
+/// `authorized` and `limited` as granted. The renderer asks only from a person's own action on a screen they can see;
+/// from any other event it reads the status, and refuses the capability when it isn't granted. An app that already
+/// has a source for each permission, such as NamusKitOnboardingUI's `PermissionSource`s, passes them through one
+/// requester that picks the source by permission:
+///
+/// ```swift
+/// struct Permissions: PermissionRequester {
+///     let sources: [SystemPermission: any PermissionSource]
+///
+///     func status(of permission: SystemPermission) async -> PermissionStatus {
+///         await sources[permission]?.status ?? .restricted
+///     }
+///
+///     func request(_ permission: SystemPermission) async throws -> PermissionStatus {
+///         try await sources[permission]?.request() ?? .restricted
+///     }
+/// }
+/// ```
 public protocol PermissionRequester: Sendable {
-    /// Whether the person has granted `permission`, without asking them.
-    func isGranted(_ permission: SystemPermission) async -> Bool
-    /// Shows the system's prompt for `permission` when the system can still ask, and returns whether it's granted
-    /// once the person answers, or at once when they answered before.
-    func request(_ permission: SystemPermission) async -> Bool
+    /// The status of `permission` now, without asking the person.
+    func status(of permission: SystemPermission) async -> PermissionStatus
+    /// Shows the system's prompt for `permission` when the system can still ask, and returns the status once the
+    /// person answers, or at once when they answered before.
+    ///
+    /// - Throws: An error of the framework behind the permission when the system couldn't ask, which fails the action.
+    func request(_ permission: SystemPermission) async throws -> PermissionStatus
 }
 
 /// Offers words or a link to the system share sheet, as `share.show` asks.
 public protocol SharePresenter: Sendable {
-    /// Shows the share sheet for `content`, and returns whether the person shared it.
+    /// Shows the share sheet for `item`, and returns whether the person shared it.
     @MainActor
-    func share(_ content: SharedContent) async -> Bool
+    func share(_ item: ShareItem) async -> Bool
 }
 
-/// What `share.show` offers the share sheet, resolved: the words or the link, ready to share.
-public enum SharedContent: Hashable, Sendable {
+/// What `share.show` offers the share sheet, resolved: the words or the link, ready for the person to share.
+public enum ShareItem: Hashable, Sendable {
     /// Words, formatted in the app's locale.
     case text(String)
     /// A link the manifest declares, with its arguments placed.

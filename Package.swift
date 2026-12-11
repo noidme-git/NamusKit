@@ -95,7 +95,7 @@ let package = Package(
         .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"], resources: [.process("Resources")]),
         // The Namus language: parser, validator, formulas (no SwiftUI)
         .target(name: "NamusKitLanguage", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
-        .target(name: "NamusKitRenderer", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitRealtime"], resources: [.process("Resources")]),
+        .target(name: "NamusKitRenderer", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitRealtime", "NamusKitAPI"], resources: [.process("Resources")]),
         .target(name: "NamusKitApp", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
@@ -133,7 +133,7 @@ let package = Package(
         .testTarget(name: "NamusKitOnboardingUITests", dependencies: ["NamusKitOnboardingUI", "NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
         .testTarget(name: "NamusKitPlacesUITests", dependencies: ["NamusKitPlacesUI", "NamusKitCore", "NamusKitUI", "NamusKitPlaces", "NamusKitTesting"]),
         .testTarget(name: "NamusKitLanguageTests", dependencies: ["NamusKitLanguage", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitTesting", "NamusKitUI", "NamusKitOnboardingUI"]),
-        .testTarget(name: "NamusKitRendererTests", dependencies: ["NamusKitRenderer", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitRealtime", "NamusKitTesting"], exclude: ["Organisms/Goldens"], resources: [.process("Resources")]),
+        .testTarget(name: "NamusKitRendererTests", dependencies: ["NamusKitRenderer", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitRealtime", "NamusKitAPI", "NamusKitTesting"], exclude: ["Organisms/Goldens"], resources: [.process("Resources")]),
         .testTarget(name: "NamusKitAppTests", dependencies: ["NamusKitApp", "NamusKitCore", "NamusKitUI", "NamusKitTesting"]),
         .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore", "NamusKitTesting"]),
     ],
