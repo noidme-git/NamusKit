@@ -38,7 +38,8 @@ extension NumberPadLook {
             bundle: #bundle,
             comment: """
                 VoiceOver's value for the dots above a passcode pad: how many digits of the passcode are entered, such \
-                as 2 of 6 digits entered. Translators may put the numbers in the order the language reads them.
+                as 2 of 6 digits entered. Translators may put the numbers in the order the language reads them. The \
+                one form is for a single digit entered.
                 """
         )
     }

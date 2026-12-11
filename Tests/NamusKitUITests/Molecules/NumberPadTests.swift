@@ -234,19 +234,21 @@ struct NumberPadTests {
         #expect(applied.filter(\.showsLargeContentViewer).count >= 10)
     }
 
+    /// Hindi, Tamil and Telugu read "1 of 6 digits entered" with the words for several digits.
     @Test(
-        "How many digits are entered reads in each language, its numbers in the order it puts them",
+        "How many digits are entered takes each language's form for one and for several, its numbers in its order",
         .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
         arguments: [
-            ("en", "2 of 6 digits entered"),
-            ("hi", "6 में से 2 अंक दर्ज किए गए"),
-            ("ta", "6-இல் 2 இலக்கங்கள் உள்ளிடப்பட்டன"),
-            ("te", "6 లో 2 అంకెలు నమోదు చేశారు")
+            ("en", "1 of 6 digits entered", "2 of 6 digits entered"),
+            ("hi", "6 में से 1 अंक दर्ज किया गया", "6 में से 2 अंक दर्ज किए गए"),
+            ("ta", "6-இல் 1 இலக்கம் உள்ளிடப்பட்டது", "6-இல் 2 இலக்கங்கள் உள்ளிடப்பட்டன"),
+            ("te", "6 లో 1 అంకె నమోదు చేశారు", "6 లో 2 అంకెలు నమోదు చేశారు")
         ]
     )
-    func entered(language: String, words: String) throws {
+    func entered(language: String, one: String, several: String) throws {
         let locale = try #require(BuiltStrings.languages[language])
-        #expect(BuiltStrings.string(NumberPadLook.enteredWords(2, of: 6), in: locale) == words)
+        #expect(BuiltStrings.string(NumberPadLook.enteredWords(1, of: 6), in: locale) == one)
+        #expect(BuiltStrings.string(NumberPadLook.enteredWords(2, of: 6), in: locale) == several)
     }
 
     @Test(

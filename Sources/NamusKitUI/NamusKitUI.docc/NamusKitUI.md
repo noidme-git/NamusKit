@@ -121,7 +121,9 @@ hold, "Choose it from the actions; a double tap does nothing", and the other nam
 banner's close button, "Dismiss". The molecules add theirs: a price that's "Unavailable", "Rated 4.3 out of 5" and
 "1,204 ratings", "No ratings yet", a stepper's "Quantity", "Decrease quantity", "Increase quantity" and "Remove", a
 range slider's "Price, minimum" and "Price, maximum", a chip group's "3 of 5" and "You can choose up to 5", a filter's
-"Remove filter Red", "Sort", "Tries loading it again", "Try Again" and "Still couldn't load". A word that holds a count has a form for one and a form for several in each language.
+"Remove filter Red", "Sort", "Tries loading it again", "Try Again" and "Still couldn't load".
+A word that holds a count has a form for one and a form for several in each language, and so does a count with its
+total, by its count: "1 of 6 digits entered" and "2 of 6 digits entered" may read differently.
 To add a language, add it to every word in `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that
 every word has the same languages, and the release gate (CONTRIBUTING.md) that a speaker has reviewed each one.
 
