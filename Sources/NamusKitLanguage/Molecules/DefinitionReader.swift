@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitWire
 
 /// Reads one file of a project strictly, treating every byte as untrusted.
@@ -19,11 +20,21 @@ public struct DefinitionReader: Sendable {
     public let limits: Limits
     /// The migrations older files go through.
     public let migrator: Migrator
+    private let log: Log
 
     /// A reader held to `limits`, migrating older files with `migrator`.
-    public init(limits: Limits = .standard, migrator: Migrator = Migrator()) {
+    ///
+    /// - Parameters:
+    ///   - limits: The bounds every file is held to.
+    ///   - migrator: The steps that bring older files up to date.
+    ///   - log: Where the reader notes each file read, migrated or refused, under "language.reader": the file's kind,
+    ///     version and diagnostic codes, never its content.
+    public init(limits: Limits = .standard, migrator: Migrator = Migrator(), log: Log = .disabled) {
         self.limits = limits
         self.migrator = migrator
+        var log = log
+        log.category = "language.reader"
+        self.log = log
     }
 
     /// The definition in `data`, the file at `path` in its project.
@@ -36,8 +47,23 @@ public struct DefinitionReader: Sendable {
         try readFile(data, path: path).definition
     }
 
-    /// The definition in `data`, and the version it was written in before any migration.
+    /// The definition in `data`, and the version it was written in before any migration, logging the outcome.
     func readFile(_ data: Data, path: String) throws(LanguageError) -> (definition: Definition, writtenIn: FormatVersion) {
+        do {
+            let file = try parseFile(data, path: path)
+            if file.writtenIn != migrator.current {
+                log.notice("Migrated a \(public: file.definition.kind) file from format \(public: file.writtenIn) to \(public: migrator.current)")
+            }
+            log.debug("Read a \(public: file.definition.kind) file of \(data.count) bytes")
+            return file
+        } catch {
+            log.warning("Refused a file of \(data.count) bytes: \(error)")
+            throw error
+        }
+    }
+
+    /// The definition in `data`, and the version it was written in before any migration.
+    private func parseFile(_ data: Data, path: String) throws(LanguageError) -> (definition: Definition, writtenIn: FormatVersion) {
         func refuse(_ code: Diagnostic.Code, at pointer: JSONPointer = .root, _ message: String) -> LanguageError {
             .invalid([Diagnostic(code, file: path, at: pointer, message)])
         }
