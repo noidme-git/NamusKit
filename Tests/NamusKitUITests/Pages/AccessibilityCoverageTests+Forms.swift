@@ -61,9 +61,9 @@ extension AccessibilityCoverageTests {
         case .featureRow, .featureRowPlain:
             .element(FeatureRowLook.accessibility)
         case .gatedContentLocked:
-            .element(ConcealedLook.coverAccessibility(label: Text(verbatim: "Contact details show once she accepts")))
+            .element(GatedContentLook.messageAccessibility(Text(verbatim: "Contact details show once she accepts")))
         case .gatedContentRequested:
-            .element(ConcealedLook.coverAccessibility(label: Text(verbatim: "Photos show once Asha accepts")))
+            .element(GatedContentLook.messageAccessibility(Text(verbatim: "Photos show once Asha accepts")))
         case .gatedContentUnlocked:
             .element(GatedContentLook.accessibility)
         case .sponsoredMark:
