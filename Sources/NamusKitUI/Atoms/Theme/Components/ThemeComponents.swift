@@ -27,7 +27,9 @@ extension Theme {
     /// tokens, and give their colours as a ``Tone``, never as a colour, so ``verify(overrides:)`` checks that they
     /// read: a theme's own alone, a part of the app's when it passes them as the overrides.
     ///
-    /// The tokens of more components follow the same pattern as they're added.
+    /// The tokens of more components follow the same pattern as they're added, at the end. Tokens are design decisions
+    /// below every level of component, so this registry holds a molecule's or an organism's as well as an atom's, and
+    /// names the component each styles, without using it.
     public struct Components: Sendable, Hashable {
         /// How chips look: ``Chip`` and ``ChipToggleStyle``.
         public var chip: ChipTokens
