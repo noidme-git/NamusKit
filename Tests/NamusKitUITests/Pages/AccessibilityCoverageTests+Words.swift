@@ -27,7 +27,8 @@ extension AccessibilityCoverageTests {
         .text(.countdown), .text(.countdownEndingSoon), .text(.countdownEnded),
         .text(.timestampRelative), .text(.timestampDate), .text(.timestampTime),
         .conversation(.timestampCompact), .conversation(.timestampDay), .conversation(.timestampLastSeen),
-        .progress(.countdown), .progress(.countdownEndingSoon), .progress(.countdownEnded)
+        .progress(.countdown), .progress(.countdownEndingSoon), .progress(.countdownEnded),
+        .form(.cooldownButtonCooling)
     ]
 
     /// `sample` as the gallery draws it, read in English in India, on the Gregorian calendar, in UTC: the locale,

@@ -105,6 +105,7 @@ struct AccessibilityCoverageTests {
         }
     }
 
+    // swiftlint:disable cyclomatic_complexity
     /// What VoiceOver gets from `sample`: a switch over every sample of every group.
     static func reading(of sample: ComponentSample) -> Reading {
         switch sample {
@@ -118,6 +119,8 @@ struct AccessibilityCoverageTests {
         case .content(let sample): contentReading(of: sample)
         case .input(let sample): inputReading(of: sample)
         case .display(let sample): displayReading(of: sample)
+        case .form(let sample): formReading(of: sample)
+        case .common(let sample): commonReading(of: sample)
         case .entry(let sample): entryReading(of: sample)
         case .feedback(let sample): feedbackReading(of: sample)
         case .people(let sample): peopleReading(of: sample)
@@ -125,6 +128,7 @@ struct AccessibilityCoverageTests {
         case .call(let sample): callReading(of: sample)
         }
     }
+    // swiftlint:enable cyclomatic_complexity
 
     /// An icon button named `name`, as the gallery's are.
     private static func iconButton(_ name: String) -> IconButton {

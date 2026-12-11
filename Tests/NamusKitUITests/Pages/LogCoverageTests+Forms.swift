@@ -1,0 +1,181 @@
+import Foundation
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    // MARK: - Driving the form and common molecules, as ``drive(_:into:)`` asks
+
+    /// Draws a ``PhoneField`` the app's check turns invalid and valid again, then taps its code through the seam its
+    /// button calls, and returns what it writes.
+    static func drivePhoneField(_ log: Log) -> [Written] {
+        func field(isValid: Bool) -> some View {
+            PhoneField(
+                code: CallingCode(region: Locale.Region("IN"), number: 91),
+                number: .constant(appText),
+                isValid: isValid
+            ) {}
+            .log(log)
+        }
+        let stage = Stage(field(isValid: false))
+        stage.show(field(isValid: true))
+        PhoneFieldLook.chooseCode({}, events: PhoneFieldEvents(log: log))
+        return [
+            Written(.warning, "invalid"),
+            Written(.debug, "valid"),
+            Written(.info, "codeTapped")
+        ]
+    }
+
+    /// Draws a ``FormField`` the app gives errors, then takes off, and whose words go over its limit and back, then
+    /// shows and hides a secure one through the seam its button calls, then draws one that shows up over its limit,
+    /// and returns what it writes.
+    static func driveFormField(_ log: Log) -> [Written] {
+        func field(error: ValidationMessage?, text: String) -> some View {
+            FormField(
+                Text(verbatim: appText),
+                text: .constant(text),
+                prompt: Text(verbatim: appText),
+                help: Text(verbatim: appText),
+                error: error,
+                limit: appText.count,
+                isRequired: true,
+                isSecure: true
+            )
+            .log(log)
+        }
+        let stage = Stage(field(error: nil, text: appText))
+        stage.show(field(error: ValidationMessage(appText, reason: .format), text: appText))
+        stage.show(field(error: ValidationMessage(Text(verbatim: appText), reason: .missing), text: appText))
+        stage.show(field(error: nil, text: appText))
+        stage.show(field(error: nil, text: appText + appText))
+        stage.show(field(error: nil, text: appText))
+        let isRevealed = HeldValue(false)
+        FormFieldLook.toggleReveal(isRevealed.binding, events: FormFieldEvents(log: log))
+        FormFieldLook.toggleReveal(isRevealed.binding, events: FormFieldEvents(log: log))
+        _ = Stage(field(error: nil, text: appText + appText))
+        return [
+            Written(.warning, "invalid reason=format"),
+            Written(.warning, "invalid reason=missing"),
+            Written(.debug, "valid"),
+            Written(.warning, "overLimit"),
+            Written(.debug, "withinLimit"),
+            Written(.info, "revealToggled isOn=true"),
+            Written(.info, "revealToggled isOn=false"),
+            Written(.warning, "overLimit")
+        ]
+    }
+
+    /// Draws a ``CooldownButton`` cooling down, then ready, then taps it through the seam its button calls, and
+    /// returns what it writes.
+    static func driveCooldownButton(_ log: Log) -> [Written] {
+        func button(availableAt: Date) -> some View {
+            CooldownButton(appText, availableAt: availableAt) {}.log(log)
+        }
+        let stage = Stage(button(availableAt: .distantFuture))
+        stage.show(button(availableAt: .distantPast))
+        let isWorking = HeldValue(false)
+        CooldownButtonLook.tap(isWorking: isWorking.binding, events: CooldownButtonEvents(log: log)) {}
+        return [
+            Written(.debug, "phaseChanged phase=cooling"),
+            Written(.debug, "phaseChanged phase=ready"),
+            Written(.info, "tapped")
+        ]
+    }
+
+    /// Taps a ``Footnote``'s "Learn more" through the seam its button calls, then shows its sheet and dismisses it,
+    /// and returns what it writes.
+    static func driveFootnote(_ log: Log) -> [Written] {
+        let isShowingMore = HeldValue(false)
+        func sheet(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                FootnoteSheet(explanation: Text(verbatim: appText), isPresented: isShowingMore.binding)
+            }
+            .log(log)
+        }
+        // Drawing the footnote writes nothing.
+        _ = Stage(Footnote(Text(verbatim: appText), learnMore: Text(verbatim: appText)).log(log))
+        FootnoteLook.learnMore(isShowingMore.binding, events: FootnoteEvents(log: log))
+        let stage = Stage(sheet(isShown: true))
+        stage.show(sheet(isShown: false))
+        return [
+            Written(.info, "learnMoreTapped"),
+            Written(.notice, "sheetShown"),
+            Written(.notice, "sheetDismissed")
+        ]
+    }
+
+    /// Draws ``GatedContent`` locked, then requested, then unlocked and gone, with its action tapped through the seam
+    /// its button calls, and returns what it writes.
+    static func driveGatedContent(_ log: Log) -> [Written] {
+        func gated(_ state: GateState, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                GatedContent(
+                    state: state,
+                    reason: .acceptance,
+                    message: Text(verbatim: appText),
+                    actionTitle: Text(verbatim: appText),
+                    action: {},
+                    content: { Text(verbatim: appText) }
+                )
+            }
+            .log(log)
+        }
+        let stage = Stage(gated(.locked))
+        GatedContentLook.tap({}, reason: .acceptance, events: GatedContentEvents(log: log))
+        stage.show(gated(.requested))
+        stage.show(gated(.unlocked))
+        stage.show(gated(.unlocked, isShown: false))
+        return [
+            Written(.notice, "appeared state=locked reason=acceptance"),
+            Written(.info, "actionTapped reason=acceptance"),
+            Written(.notice, "changed state=requested reason=acceptance"),
+            Written(.notice, "changed state=unlocked reason=acceptance"),
+            Written(.notice, "disappeared")
+        ]
+    }
+
+    /// Draws a ``SponsoredMark``, then taps its information button through the seam the button calls, and returns
+    /// what it writes.
+    static func driveSponsoredMark(_ log: Log) -> [Written] {
+        // Drawing it writes nothing.
+        _ = Stage(SponsoredMark {}.log(log))
+        SponsoredMarkLook.explain({}, events: SponsoredMarkEvents(log: log))
+        return [Written(.info, "explainTapped")]
+    }
+
+    /// Taps links in words that confirm them, through the seam their `openURL` action calls: one that asks, one in
+    /// another alphabet, one that opens at once, one that isn't a web link, then opens one and cancels one as the
+    /// question's buttons do, and returns what it writes.
+    static func driveLinkConfirmation(_ log: Log) -> [Written] {
+        // Drawing it writes nothing.
+        _ = Stage(Text(verbatim: appText).confirmsOpeningLinks().log(log))
+        let events = LinkConfirmationEvents(log: log)
+        var asked: [LinkDestination] = []
+        func tap(_ address: String, _ confirmation: LinkConfirmation) {
+            guard let url = URL(string: address) else { return }
+            _ = LinkConfirmationLook.handle(
+                url,
+                confirmation: confirmation,
+                opening: OpenURLAction { _ in .handled },
+                events: events
+            ) { asked.append($0) }
+        }
+        tap("https://example.com/guide", .always)
+        tap("https://xn--80ak6aa92e.com/", .whenUntrusted)
+        tap("https://example.com/guide", .whenUntrusted)
+        tap("tel:+919876543210", .always)
+        if let destination = asked.first {
+            LinkConfirmationLook.open(destination, with: OpenURLAction { _ in .handled }, events: events)
+        }
+        events.cancelled()
+        return [
+            Written(.notice, "asked punycode=false userInfo=false"),
+            Written(.notice, "asked punycode=true userInfo=false"),
+            Written(.info, "opened asked=false"),
+            Written(.warning, "refused"),
+            Written(.info, "opened asked=true"),
+            Written(.info, "cancelled")
+        ]
+    }
+}

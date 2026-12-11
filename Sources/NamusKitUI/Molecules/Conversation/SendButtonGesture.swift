@@ -310,13 +310,9 @@ struct SendButtonLook: Equatable {
         )
     }
 
-    /// "Cancel".
+    /// "Cancel", the kit's shared word.
     static var cancelName: LocalizedStringResource {
-        LocalizedStringResource(
-            "Cancel",
-            bundle: #bundle,
-            comment: "VoiceOver's action on the Send button that throws away the voice message being recorded."
-        )
+        KitWords.cancel
     }
 
     /// "Recording".
