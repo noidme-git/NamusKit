@@ -1,0 +1,479 @@
+# The Namus format, version 0.1
+
+Namus describes an app's screens as JSON: what each screen shows, the data it reads, the state it keeps and what each
+control does. A renderer draws those screens with the native components of the kits an app links. NamusKitLanguage
+reads, checks and loads the format; this document is its reference.
+
+The format is deliberately small. It can arrange components, read typed data, keep bounded state and run a closed
+list of actions. It can't define a component, run code, loop, reach the network except through declared endpoints,
+or change what an app can do after it ships.
+
+- [1. A project](#1-a-project)
+- [2. Common rules](#2-common-rules)
+- [3. Types and values](#3-types-and-values)
+- [4. Formulas](#4-formulas)
+- [5. The manifest](#5-the-manifest)
+- [6. Screens and fragments](#6-screens-and-fragments)
+- [7. Nodes](#7-nodes)
+- [8. Actions](#8-actions)
+- [9. Data](#9-data)
+- [10. Settings, and remote settings](#10-settings-and-remote-settings)
+- [11. Words](#11-words)
+- [12. The lock](#12-the-lock)
+- [13. Registrations](#13-registrations)
+- [14. Validation](#14-validation)
+- [15. Security model](#15-security-model)
+- [16. Limits](#16-limits)
+- [17. Versions and migrations](#17-versions-and-migrations)
+- [18. The Swift API](#18-the-swift-api)
+
+## 1. A project
+
+A project is a folder that ships inside the app's bundle, by default as the resource folder `Namus`:
+
+```
+app.namus.json            the manifest: navigation, state, capabilities, backends, links
+screens/<id>.namus.json   one file per screen
+fragments/<id>.namus.json node trees with parameters, inserted into screens
+themes/<id>.namus.json    brand colours and type design over a theme family
+data/<id>.namus.json      record types, endpoints and sources
+data/<name>.json          bundled content a static source reads
+<id>.namus.json           the settings file the manifest names
+<Table>.xcstrings         the String Catalog the manifest names
+namus.lock.json           the SHA-256 of every other file
+fixtures/                 sample content for previews and tests; never read at launch, never locked
+```
+
+A file's name is its `id`, so `screens/product.namus.json` holds `"id": "product"`. Any other file, a hidden file
+aside, is an error: nothing is read by accident. Links (symlinks) are refused.
+
+Two examples are complete projects: [`examples/shop`](examples/shop) (a product list, a product screen and
+add-to-cart over HTTP, with signed remote settings) and [`examples/chat`](examples/chat) (an inbox and a conversation
+fed by on-device providers, with sensitive text). The JSON Schemas of every file kind are in [`schema/`](schema),
+generated from the same grammar the reader checks.
+
+## 2. Common rules
+
+Every definition file is a JSON object that starts with the same three keys:
+
+```json
+{ "namus": "0.1", "kind": "screen", "id": "product" }
+```
+
+- **Strict JSON.** UTF-8 only, no byte order mark, no comments, no trailing commas. A duplicate key is an error, at
+  any depth, including two keys that differ only in their Unicode normalisation form. A number a double can't carry
+  exactly as written, or an integer beyond ±2⁵³, is refused rather than rounded.
+- **Closed shapes.** Every object has a fixed set of keys. An unknown key is an error, at every depth, with the JSON
+  Pointer to it. The one key allowed everywhere is `$comment`, a string of at most 1,000 characters that nothing
+  reads.
+- **Clean text.** No string holds a C0 or C1 control character, DEL, or a Unicode bidi embedding, override, isolate or
+  mark. A string that looks like a credential (a bearer token, a PEM block, a JSON Web Token, a well-known key prefix,
+  or a long high-entropy token) is an error: credentials are supplied by the app's Swift, never written in a file.
+  The settings file's `signedBy` public key is the one exception.
+- **Names.**
+
+  | Name | Rule | Example |
+  |---|---|---|
+  | identifier | lower camel case ASCII, 1–48 characters | `productID` |
+  | qualified name | 1–4 identifiers joined by `.` | `shop.addToCart` |
+  | component type | upper camel case, optionally after `app.` | `ListRow`, `app.VideoView` |
+  | type name | upper camel case, 1–48 characters | `Product` |
+  | string key | lower camel case parts joined by `.` | `product.addToCart` |
+  | state path | `screen.` or `app.` and an identifier | `screen.quantity` |
+
+- **Values in definitions** take one of five shapes, told apart by their JSON shape, never by what a string says:
+
+  | Shape | JSON | Where |
+  |---|---|---|
+  | literal | `true`, `3`, `"prominent"`, `[1, 6]` | anywhere a value goes |
+  | formula | `{"=": "screen.quantity + 1"}` | anywhere a value goes |
+  | words | `{"string": "cart.count", "args": [{"=": "app.count"}]}` | text |
+  | untranslated words | `{"verbatim": "ACME"}` | text |
+  | binding | `{"bind": "screen.draft"}` | a property the component writes |
+
+## 3. Types and values
+
+| Type | Holds | JSON form in content |
+|---|---|---|
+| `bool` | true or false | `true` |
+| `integer` | a whole number within ±2⁵³ | `3` |
+| `number` | a double | `4.5` |
+| `decimal` | an exact decimal, up to 18 digits and 8 places | `"499.00"` (a string) |
+| `string` | text | `"Blue mug"` |
+| `id` | an opaque identifier, 1–128 characters, no whitespace | `"p-1042"` |
+| `date` | a moment | `"2026-12-11T09:30:00Z"` (RFC 3339 with an offset) |
+| `duration` | a length of time | `"PT5M"` (ISO 8601) |
+| `price` | an amount and an ISO 4217 currency | `{"amount": "499.00", "currency": "INR"}` |
+| `image` | an `https` image on a declared host | `{"url": "https://img.example.com/a.jpg", "label": "…"}` |
+| `stockStatus` | availability | `{"status": "limited", "remaining": 3}` |
+| `deliveryStatus` | `pending`, `sent`, `delivered`, `read` or `failed` | `"delivered"` |
+| `ratingSummary` | an average and a count | `{"average": 4.5, "count": 120}` |
+| `presence` | `hidden`, `online` or `recentlyActive`, and when last seen | `{"status": "online"}` |
+| `text` | words for a person to read: only a component property's type | |
+| `Name` | a record or enumeration a data file or a registration declares | |
+| `list<T>` | a list of `T` | |
+| `T?` | a `T`, or nothing | |
+
+**Content is rebuilt, never passed along.** Content read from an endpoint, a socket, a provider or a bundled file is
+rebuilt field by field from its declared type. A record keeps only its declared fields; a list keeps the items that
+fit and counts the ones it drops; a string that holds a control character is refused. There's no type for a node, a
+formula, an action, a string key, a screen or a URL to open, so no content can become one.
+
+**Literals are held tighter than content.** In a definition, an integer is a JSON number, never a string of digits,
+and a decimal or a date is written in the string form above.
+
+## 4. Formulas
+
+A formula is a pure, typed, finite expression, as in a spreadsheet cell: `{"=": "min(screen.quantity, 10)"}`.
+
+**What it reads.** A formula starts each path with a root; there's no global object and nothing to fall back on:
+
+| Root | What it is | Where |
+|---|---|---|
+| `app` | the app's state | everywhere |
+| `screen` | the screen's state | a screen |
+| `params` | the screen's or fragment's parameters | screens, fragments |
+| `data` | the screen's sources, each with `phase`, `value`, `error`, `isRefreshing`, `hasMore` | a screen |
+| `settings` | the settings | everywhere |
+| `env` | `locale`, `layoutDirection`, `colorScheme`, `dynamicTypeSize`, `isAccessibilitySize`, `reduceMotion`, `horizontalSizeClass`, `isOnline`, `now` | everywhere |
+| `item` (or the name `as` gives) and `index` | the current element and its position | inside a `ForEach` |
+| `result` | the finished action's result | inside `then` |
+| `error` | the failed action's error, with `kind` | inside `catch` |
+| `it` | the element a list function is testing | inside a list function's predicate |
+
+**Grammar.** Literals (`null`, `true`, `false`, integers, decimals written with a point, single- or double-quoted
+strings), paths (`a.b.c`, `list[0]`), `!` and unary `-`, and these binary operators, loosest first:
+
+| Precedence | Operators |
+|---|---|
+| 1 | `? :` (conditional) |
+| 2 | `??` (a fallback for a missing value) |
+| 3 | `\|\|` |
+| 4 | `&&` |
+| 5 | `==` `!=` |
+| 6 | `<` `<=` `>` `>=` |
+| 7 | `+` `-` |
+| 8 | `*` `/` `%` |
+
+**Functions**, a closed list:
+
+| Area | Functions |
+|---|---|
+| Lists | `count(list)`, `count(list, predicate)`, `isEmpty(x)`, `contains(list, value)`, `first(list)`, `last(list)`, `take(list, n)`, `filter(list, predicate)`, `any(list, predicate)`, `all(list, predicate)`, `sum(list, term)` |
+| Numbers | `min`, `max`, `abs`, `round`, `floor`, `ceil`, `clamp(x, low, high)` |
+| Text (never for display) | `length`, `isBlank`, `search(text, query)`, `startsWith` |
+| Money | `price(amount, currency)`, `discount(price, original)` |
+| Dates | `date(text)`, `isBefore(a, b)` |
+
+There are no loops, no recursion, no user functions and nothing that reads the network, the disk, the clock or a
+random source; `env.now` is a value the renderer binds. Every formula ends, and a step budget bounds its cost.
+
+**Typing, with narrowing.** Every formula is type-checked when the project is validated. A value that may be missing
+(`T?`) is used as a `T` only where it's proven present: after `x != null &&` in the same formula, inside the `if` of
+the node or an enclosing node that checks it, inside a `DataPhase`'s `loaded` or `empty` slot for that source's
+`value`, or after `data.x.phase == 'loaded'`. Elsewhere `??` gives a fallback.
+
+**Sensitivity is part of the type.** A value is sensitive when it comes from sensitive state, a sensitive source, a
+sensitive record field, or a parameter that receives one. Every operator and function carries the flag, except that
+`filter`, `take`, `first` and `last` give elements exactly as sensitive as the list they come from: sensitivity follows
+values, not the choices that pick them.
+
+**At run time a formula fails closed.** Division by zero, an index out of range, two currencies in one sum, a value
+missing where one is needed or an exhausted budget makes the formula unavailable: an `if` counts as false, an optional
+property gets nothing, and a required one shows the node's `fallback`.
+
+## 5. The manifest
+
+`app.namus.json`:
+
+| Key | Holds |
+|---|---|
+| `minimumRenderer` | the oldest format version the project needs |
+| `strings` | `table` (the String Catalog's name) and `locales` (each must be translated) |
+| `theme` | `default` and optional `choices` for `theme.choose` |
+| `navigation` | `{"stack": {"root": "home"}}`, or `{"tabs": [...]}` with 2–6 tabs, each `id`, `title` (words), `systemImage`, `root`, optional `badge` formula and at most one `"role": "search"` |
+| `state` | app state declarations (section 6) |
+| `capabilities` | every capability the project uses, by name (section 13) |
+| `backends` | each with an `https` `baseURL` ending in `/`, a `route`, an optional `credential` the app's Swift supplies, an optional `writes` budget, and `allowsSensitive` |
+| `images` | `hosts` images may load from |
+| `links` | addresses the app may open, `https` with `{parameter}` path segments, each parameter `id` or `string` |
+| `deepLinks` | URL patterns with `{parameter}`s, each naming a screen and optionally words to confirm with |
+| `settings` | the settings file's id |
+
+## 6. Screens and fragments
+
+A screen has a `title` (text), a `titleDisplay`, `params` (typed), `state`, `data` (sources, by the name formulas read
+them under), `actions` (named lists for `run`), `alerts`, a `toolbar`, a `search` field bound to string state, events
+under `on` (`appear`, `disappear`, `refresh`), a `body` node and an optional `bottomBar` node.
+
+A **state declaration** has a `type`, an `initial` literal and optional bounds every write is held to:
+
+```json
+"quantity": { "type": "integer", "initial": 1, "range": [1, 20] },
+"draft": { "type": "string", "initial": "", "maxLength": 4096, "sensitive": true }
+```
+
+`range` applies to numbers and `maxLength` to text. Only app state may `persist` between runs, and sensitive state
+never does.
+
+A **fragment** is a node tree with typed `params`, inserted with a `Fragment` node. It has no state, data, alerts,
+named lists or toolbar of its own: a screen passes what it needs as parameters.
+
+## 7. Nodes
+
+```json
+{
+  "type": "Button",
+  "id": "addToCart",
+  "if": { "=": "data.product.phase == 'loaded'" },
+  "props": { "title": { "string": "product.addToCart" }, "style": "primary" },
+  "modifiers": { "padding": "medium", "disabled": { "=": "screen.isAdding" } },
+  "a11y": { "hint": { "string": "product.addToCart.hint" } },
+  "on": { "tap": [ { "do": "run", "actions": "addToCart" } ] }
+}
+```
+
+| Key | Holds |
+|---|---|
+| `type` | the component, which a kit or the app registers (section 13) |
+| `id` | unique within its file |
+| `if` | drawn only while true |
+| `props` | the component's properties, each by its declared input: a value (literal or formula), a constant (a literal), or a binding |
+| `slots` | the component's slots, by label |
+| `children` | a container's content |
+| `on` | action lists for the component's events |
+| `modifiers` | `padding` (a theme spacing), `surface` (a theme role or a formula choosing one), `frame` (`fill`/`fit` and an alignment), `disabled`, `concealed`, `skeleton`, `privacySensitive`, `legibilityScrim`, `componentTokens` |
+| `a11y` | `label`, `hint`, `value`, `hidden`, `isHeader`, `combine`, `sortPriority`, named `actions` |
+| `fallback` | what's drawn when a required property has no value |
+
+There are no sizes, colours, fonts or radii: those come from the theme and the components.
+
+**Text** properties take words, untranslated words, or a formula of type `string`. A plain string, or a formula that
+only gives a constant string, is an error: no translation would reach it.
+
+**Built-in nodes:**
+
+| Type | Properties | Slots |
+|---|---|---|
+| `ForEach` | `items` (a list formula), `key` (each element's `id`, `string` or `integer`), `as` (the element's name; `item` by default) | `content` |
+| `DataPhase` | `data` (a source's name, as a literal) | `loading`, `loaded`, `empty`, `failed` |
+| `Fragment` | `fragment` (its id, as a literal), then the fragment's parameters | |
+
+**Accessibility.** A component whose registration needs a name for VoiceOver gets one from its named property, the
+node's `a11y.label`, or is marked `a11y.hidden`. A screen with no title and no node marked `isHeader` is warned about.
+Only components that report a `tap` event take taps, so a tappable area is always a control.
+
+## 8. Actions
+
+An action is `{"do": "<effect>", …}` with the effect's own keys, an optional `if`, and, for an effect that finishes
+later, optional `then` (with `result`), `catch` (with `error.kind`) and `finally`.
+
+| `do` | Keys | Finishes later |
+|---|---|---|
+| `state.set` | `path`, `value` | |
+| `state.reset` | `path` | |
+| `navigate.push` | `screen`, `with` | |
+| `navigate.present` | `screen`, `with`, `style` (`sheet`, `fullScreen`) | |
+| `navigate.back`, `navigate.dismiss` | | |
+| `navigate.tab` | `tab` | |
+| `alert.show` | `alert` | |
+| `data.reload`, `data.loadMore` | `source` | yes |
+| `theme.choose` | `theme` | |
+| `run` | `actions` (a named list) | |
+| `api.send` | `endpoint`, `with` | yes, `result` is the response |
+| `link.open` | `link`, `with` | yes |
+| `share.show` | `text`, or `link` and `with` | yes |
+| `permission.request` | `permission` | yes, `result` is whether it was granted |
+| any registered capability, by name | `with` | yes, `result` is its declared result |
+
+`api.send`, `link.open`, `share.show`, `permission.request` and every registered capability are **capabilities**:
+the manifest declares each one used, and each runs only from an event its trigger allows. The built-in four always
+need a person's own action: a `tap`, a `submit`, a pull to `refresh`, an alert's button or a VoiceOver action. A named
+list run from anything else, such as `appear`, isn't a person's action, and neither is any list it runs. Named lists
+that run each other in a loop with no person's action between are an error.
+
+## 9. Data
+
+A data file declares record and enumeration `types`, `endpoints` and `sources`.
+
+```json
+"types": {
+  "Product": { "id": "id", "title": "string", "price": "price", "image": "image?" },
+  "Size": { "enum": ["small", "medium", "large"] }
+},
+"endpoints": {
+  "product": {
+    "backend": "shop", "method": "GET", "path": ["products", { "param": "id" }],
+    "params": { "id": "id" }, "response": "Product"
+  }
+},
+"sources": {
+  "product": { "endpoint": "product", "cache": { "maxAge": "PT1M", "storage": "memory" } }
+}
+```
+
+- An **endpoint** names a backend, a method, a path of fixed segments and whole `{"param": …}` segments, a fixed
+  `query`, a `body` built from parameters, the `response` type and limits. There are no headers: credentials come
+  from the app's Swift.
+- A **source** reads with one of: a `GET` `endpoint` of the same file, a registered `provider`, a `socket` on a
+  backend, or `static` content bundled beside the data file with its `staticType`. A source may be `sensitive`; a
+  sensitive source is never cached on disk. `pageSize` is for sources that page.
+- A screen uses a source as `data.<name>` with `{"source": "<data file>.<source>", "with": {…}}`.
+
+## 10. Settings, and remote settings
+
+The settings file declares typed values with bundled defaults, which formulas read as `settings.<key>`:
+
+```json
+"values": {
+  "maximumQuantity": { "type": "integer", "default": 10, "range": [1, 20], "remote": true }
+},
+"remote": { "endpoint": "shop.settings", "signedBy": "<Ed25519 public key, base64url>", "refresh": "PT6H" }
+```
+
+A value marked `remote` may be replaced by the declared `GET` endpoint's payload, and only when all of this holds:
+
+1. The payload is at most 64 KB and is exactly `{"values": "<text>", "signature": "<base64url>"}`.
+2. `signature` is a valid Ed25519 signature of the UTF-8 bytes of `values` by the key `signedBy` names. The signature
+   is checked before `values` is read.
+3. `values` is the canonical JSON text of an object (keys sorted by UTF-16 code units, no insignificant whitespace),
+   so the signed bytes have one reading.
+
+Otherwise the whole payload is refused and every bundled default stays. Each key is then held alone: one that isn't
+declared, isn't `remote`, or is outside its type, `range`, `choices` or `maxLength` is dropped and counted, and the
+rest apply.
+
+**What a setting can't do.** A setting is a value, never behaviour. An `if` or `disabled` that reads a remote setting
+can't decide whether a person can navigate, open a link or use a capability, directly, through a named list, or
+through a fragment: the validator refuses it. Remote settings can change a limit or a wording choice, never what the
+app can do, so what was reviewed is everything there is.
+
+## 11. Words
+
+Words come from the String Catalog (Apple's `.xcstrings` format) the manifest's `strings.table` names, with
+positional arguments matching the format's placeholders: `{"string": "product.rating", "args": [{"=": "r.average"},
+{"=": "r.count"}]}` for `%1$@ from %2$lld ratings`. A sentence with values in it is always a key with arguments,
+never text built by a formula. The validator requires every key used to exist, with a translation for every declared
+locale and the number of arguments its format places; a key nothing uses is a warning.
+
+## 12. The lock
+
+`namus.lock.json` lists the SHA-256 of every file in the project but the lock and the fixtures:
+
+```json
+{
+  "files": { "app.namus.json": "sha256-…", "screens/home.namus.json": "sha256-…" },
+  "kind": "lock",
+  "namus": "0.1",
+  "renderer": "0.1.0"
+}
+```
+
+Digests are `sha256-` and 43 characters of unpadded base64url. The build writes the lock after validating, with keys
+sorted and no dates, so the same files always give the same bytes. At launch every file is hashed and compared before
+any is read: a missing lock, a file the lock doesn't list, a different digest, or a listed file that's gone refuses
+the project.
+
+## 13. Registrations
+
+A project can only use what the app's Swift registers, through a `Registry`, before it's validated:
+
+| Registration | What it adds |
+|---|---|
+| `ComponentSchema` | a component: its properties (each a value, a constant or a binding, with a type), slots, events (each a person's action or not), whether it takes children, and whether VoiceOver needs a name for it |
+| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type, effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and how many calls may run at once |
+| `DataProvider` | a source of on-device records, live and paged or not, with typed parameters |
+| `NativeScreen` | a screen drawn in Swift that navigation may reach, with typed parameters |
+| `RecordType`, `EnumerationType` | types content and parameters may use |
+
+Each name is registered once, and nothing a project holds can add to what's registered.
+
+## 14. Validation
+
+The validator reads every file strictly, then checks how they fit together. Each problem is a diagnostic with a
+stable code, the file, a JSON Pointer to the exact place, and a fix in plain words:
+
+```
+screens/product.namus.json#/body/slots/loaded/children/0/props/title: error N0404 textNeedsWords: Text takes words: …
+```
+
+| Group | Codes |
+|---|---|
+| N01 reading | `invalidJSON` `duplicateKey` `tooDeep` `fileTooLarge` `forbiddenCharacter` `unknownKey` `missingKey` `wrongKind` `invalidFormat` `outOfRange` `notOneOf` `unsupportedVersion` `unknownVersion` `kindMismatch` `idMismatch` `looksLikeSecret` `invalidFormula` `formulaTooComplex` `invalidType` |
+| N02 the project | `missingManifest` `unexpectedFile` `projectTooLarge` `unreadableFile` `lockMissing` `unlockedFile` `hashMismatch` `lockedFileMissing` `rendererTooOld` |
+| N03 references | `unknownScreen` `unknownFragment` `unknownSource` `unknownEndpoint` `unknownBackend` `unknownLink` `unknownAlert` `unknownActionList` `unknownTheme` `unknownStringKey` `unknownComponent` `unknownType` `unknownState` `unknownProvider` `unknownSettings` `unknownTab` `duplicateNodeID` `duplicateName` |
+| N04 types | `typeMismatch` `unknownProperty` `missingProperty` `textNeedsWords` `bindingNotWritable` `optionalNotProven` `unknownName` `unknownFunction` `wrongArgumentCount` `unknownSlot` `unknownEvent` `childrenNotAllowed` `missingSlot` `parameterMismatch` `constantRequired` `bindingRequired` `valueOutOfRange` |
+| N05 capabilities and privacy | `capabilityNotDeclared` `capabilityNotRegistered` `capabilityUnused` `userActionRequired` `sensitiveFlow` `remoteSettingGatesFeature` `sensitivePersisted` `invalidSettingsEndpoint` |
+| N06 structure | `unreachableScreen` `runCycle` `fragmentCycle` `fragmentTooDeep` `tooManyNodes` `actionsTooDeep` `deepLinkParameters` `missingAccessibleName` `missingHeader` |
+| N07 words | `missingStringCatalog` `missingLocalization` `argumentCountMismatch` `unusedString` |
+| N08 content | `contentMismatch` |
+
+The number is the group and the code's place in it, so `textNeedsWords` is N0404. Warnings (a declared capability
+nothing uses, an unused string, a screen with no header, a stray catalog) don't stop an app; a screen nothing
+reaches is a warning in a debug build and an error in a release build.
+
+## 15. Security model
+
+Every input is untrusted: files, content, providers' values and remote payloads.
+
+- **Definitions come only from the app's signed bundle.** The only way to load a project for rendering takes a
+  `Bundle`; there's no API that turns bytes, a file path or a network address into a renderable app. The lock makes
+  the boundary checkable.
+- **The network brings content and settings only**, both typed, bounded and rebuilt from declared types. Neither can
+  add a screen, a formula, an action or a capability.
+- **The paths out of the device are closed lists:** declared endpoints on declared `https` backends, declared links
+  (the person confirms), declared image hosts, the share sheet (the person chooses), and registered capabilities.
+- **Sensitive values** may flow only into sensitive state, capability parameters marked sensitive, backends that
+  allow them, and the screen. A sensitive value sent to an endpoint of a backend without `allowsSensitive`, to a link,
+  to a capability parameter not marked sensitive or into non-sensitive state is an error, as is sensitive state that
+  persists or a sensitive source cached on disk.
+- **Capabilities** need a declaration, a registration and an allowed trigger.
+- **Formulas** can't loop, recurse or reach anything outside their scope, and fail closed.
+- **No analytics.** The format has no way to send events.
+- **Logs** hold counts, codes, type names and durations, never a document's text, a value or an identifier.
+
+## 16. Limits
+
+| Limit | Default |
+|---|---|
+| A file | 512 KB (a String Catalog: 2 MB) |
+| A project | 500 files, 4 MB |
+| JSON nesting | 48 |
+| Nodes in a screen, with fragments inserted | 2,000 |
+| Nodes in an app | 50,000 |
+| Children of one node | 200 |
+| Fragment nesting | 8, with no cycles |
+| A formula | 512 characters, 128 syntax nodes, 16 deep, 10,000 evaluation steps |
+| A literal string | 4,096 characters |
+| State | 64 keys a screen, 128 for the app; strings 4,096 characters unless declared up to 65,536 |
+| Actions | 32 in a list, nested 4 deep |
+| Screens | 300 |
+| Backends, image hosts | 16 each |
+| Endpoints | 256 |
+| Links, deep links | 64 each |
+| A response | 1 MB, or as declared up to 8 MB |
+| Items in a page | 10,000 |
+| Remote settings | 64 KB, 256 keys |
+| A content string | 4,096 characters; a content `id`, 128 |
+
+## 17. Versions and migrations
+
+Each file says the format version it's written in. A file newer than the reader is refused by name. A file in an
+older version is brought up to date by migrations, one step at a time, before its shape is checked; tools that rewrite
+files and apps that run them use the same steps. `minimumRenderer` in the manifest refuses a project a renderer is too
+old for. 0.1 is the first version.
+
+## 18. The Swift API
+
+| Type | Use |
+|---|---|
+| `Vocabulary(registry:log:)` | what kits and the app registered |
+| `AppLoader(vocabulary:limits:configuration:clock:log:)` | `load(from: Bundle)`: the only way to a `ValidatedApp` |
+| `ValidatedApp` | a project that passed every check; no public initialiser |
+| `ContentDecoder(app:limits:log:)` | `decode(_:as:maximumBytes:)` for endpoint and socket content |
+| `SettingsVerifier(app:limits:log:)` | `verify(_:)` for a remote settings payload |
+| `FormulaEvaluator` | runs a formula in an `EvaluationScope` |
+| `ProjectCheck(vocabulary:limits:configuration:log:)` | `validate(projectAt:checksLock:)` and `lockFile(forProjectAt:renderer:)`, for build tools |
+| `SchemaWriter` | the JSON Schemas of every file kind |
+| `HashLock` | the lock's digests and bytes |
+| `Migrator`, `Migration` | format migrations |
