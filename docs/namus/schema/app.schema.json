@@ -16,9 +16,9 @@
             "type": "boolean"
           },
           "baseURL": {
-            "description": "an https URL with a host, an optional port and path, ending in /, such as https://api.example.com/v1/",
+            "description": "an https URL with a host, an optional port and path, ending in /, such as https://api.example.com/v1/; no segment is only dots",
             "maxLength": 512,
-            "pattern": "^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/$",
+            "pattern": "^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(:[0-9]{1,5})?(/\\.*[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*/$",
             "type": "string"
           },
           "credential": {
@@ -28,7 +28,7 @@
             "enum": ["direct", "private", "switchable"],
             "type": "string"
           },
-          "writes": {
+          "writeBudget": {
             "additionalProperties": false,
             "properties": {
               "$comment": {
@@ -39,13 +39,13 @@
                 "minimum": 1,
                 "type": "integer"
               },
-              "perSecond": {
+              "refillPerSecond": {
                 "exclusiveMinimum": 0,
                 "maximum": 100,
                 "type": "number"
               }
             },
-            "required": ["burst", "perSecond"],
+            "required": ["burst", "refillPerSecond"],
             "type": "object"
           }
         },
@@ -144,9 +144,9 @@
             "type": "object"
           },
           "url": {
-            "description": "an https URL with a host and a path whose segments are fixed or a whole {parameter}, with no query, user or port, such as https://help.example.com/articles/{articleID}",
+            "description": "an https URL with a host and a path whose segments are fixed or a whole {parameter}, with no query, user or port, such as https://help.example.com/articles/{articleID}; no segment is only dots",
             "maxLength": 512,
-            "pattern": "^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(/([A-Za-z0-9._~-]+|\\{[a-z][A-Za-z0-9]{0,47}\\}))*/?$",
+            "pattern": "^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(/(\\.*[A-Za-z0-9_~-][A-Za-z0-9._~-]*|\\{[a-z][A-Za-z0-9]{0,47}\\}))*/?$",
             "type": "string"
           }
         },

@@ -103,14 +103,14 @@ Every definition file is a JSON object that starts with the same three keys:
 | `id` | an opaque identifier, 1–128 characters, no whitespace | `"p-1042"` |
 | `date` | a moment | `"2026-12-11T09:30:00Z"` (RFC 3339 with an offset) |
 | `duration` | a length of time | `"PT5M"` (ISO 8601) |
-| `price` | an amount and an ISO 4217 currency | `{"amount": "499.00", "currency": "INR"}` |
+| `money` | an amount and an ISO 4217 currency | `{"amount": "499.00", "currency": "EUR"}` |
 | `image` | an `https` image on a declared host | `{"url": "https://img.example.com/a.jpg", "label": "…"}` |
-| `stockStatus` | availability | `{"status": "limited", "remaining": 3}` |
-| `deliveryStatus` | `pending`, `sent`, `delivered`, `read` or `failed` | `"delivered"` |
-| `ratingSummary` | an average and a count | `{"average": 4.5, "count": 120}` |
-| `presence` | `hidden`, `online` or `recentlyActive`, and when last seen | `{"status": "online"}` |
 | `text` | words for a person to read: only a component property's type | |
 | `Name` | a record or enumeration a data file or a registration declares | |
+
+The built-in types are general on purpose. An idea of one domain, such as a message's delivery status, a product's
+availability or a rating, is an enumeration or a record that the kit owning that domain registers, or that the app's
+data file declares, so the language itself holds no product's rules.
 | `list<T>` | a list of `T` | |
 | `T?` | a `T`, or nothing | |
 
@@ -162,7 +162,7 @@ strings), paths (`a.b.c`, `list[0]`), `!` and unary `-`, and these binary operat
 | Lists | `count(list)`, `count(list, predicate)`, `isEmpty(x)`, `contains(list, value)`, `first(list)`, `last(list)`, `take(list, n)`, `filter(list, predicate)`, `any(list, predicate)`, `all(list, predicate)`, `sum(list, term)` |
 | Numbers | `min`, `max`, `abs`, `round`, `floor`, `ceil`, `clamp(x, low, high)` |
 | Text (never for display) | `length`, `isBlank`, `search(text, query)`, `startsWith` |
-| Money | `price(amount, currency)`, `discount(price, original)` |
+| Money and ratios | `money(amount, currency)`, `ratio(part, whole)` (two numbers, or money in one currency; null when the whole is zero) |
 | Dates | `date(text)`, `isBefore(a, b)` |
 
 There are no loops, no recursion, no user functions and nothing that reads the network, the disk, the clock or a
@@ -333,19 +333,31 @@ The settings file declares typed values with bundled defaults, which formulas re
 
 A value marked `remote` may be replaced by the declared `GET` endpoint's payload, and only when all of this holds:
 
-1. The payload is at most 64 KB and is exactly `{"values": "<text>", "signature": "<base64url>"}`.
-2. `signature` is a valid Ed25519 signature of the UTF-8 bytes of `values` by the key `signedBy` names. The signature
-   is checked before `values` is read.
-3. `values` is the canonical JSON text of an object (keys sorted by UTF-16 code units, no insignificant whitespace),
-   so the signed bytes have one reading.
+1. The response is at most 64 KB and is exactly `{"payload": "<text>", "signature": "<base64url>"}`.
+2. `signature` is a valid Ed25519 signature of the UTF-8 bytes of `payload` by the key `signedBy` names. The
+   signature is checked before `payload` is read.
+3. `payload` is the canonical JSON text (keys sorted by UTF-16 code units, no insignificant whitespace) of exactly
+   `{"app": "<manifest id>", "expires": "<RFC 3339>", "sequence": <n>, "values": {…}}`, so the signed bytes have one
+   reading.
+4. `app` is the manifest's `id`, so a payload signed for one app can't be used by another that shares the key.
+5. `expires` is later than the time the app checks it at.
+6. `sequence`, a whole number from 0, is at least the sequence of the last payload the app accepted, which the app
+   keeps; so an older payload, cached or replayed, can't roll a setting back.
 
 Otherwise the whole payload is refused and every bundled default stays. Each key is then held alone: one that isn't
 declared, isn't `remote`, or is outside its type, `range`, `choices` or `maxLength` is dropped and counted, and the
 rest apply.
 
-**What a setting can't do.** A setting is a value, never behaviour. An `if` or `disabled` that reads a remote setting
-can't decide whether a person can navigate, open a link or use a capability, directly, through a named list, or
-through a fragment: the validator refuses it. Remote settings can change a limit or a wording choice, never what the
+**What a setting can't do.** A setting is a value, never behaviour. A remote value is only shown: the validator
+follows it through every formula that reads it, and through a `ForEach` element taken from a list it chose, and
+refuses it
+
+- in an `if`, `disabled`, `concealed` or `skeleton` over anything that navigates, opens a link or uses a capability,
+  directly, through a named list, or through a fragment;
+- as a `ForEach`'s items when its rows hold such a feature, and as a component's own non-text value in a node that
+  holds one;
+- anywhere as an argument to a parameter (of a screen, a fragment, an endpoint, a source, a link or a capability) and
+  in every state write, so it can't be carried somewhere else and decide there. Remote settings can change a limit or a wording choice, never what the
 app can do, so what was reviewed is everything there is.
 
 ## 11. Words
@@ -380,7 +392,7 @@ A project can only use what the app's Swift registers, through a `Registry`, bef
 | Registration | What it adds |
 |---|---|
 | `ComponentSchema` | a component: its properties (each a value, a constant or a binding, with a type), slots, events (each a person's action or not), whether it takes children, and whether VoiceOver needs a name for it |
-| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type, effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and how many calls may run at once |
+| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type, effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
 | `DataProvider` | a source of on-device records, live and paged or not, with typed parameters |
 | `NativeScreen` | a screen drawn in Swift that navigation may reach, with typed parameters |
 | `RecordType`, `EnumerationType` | types content and parameters may use |
@@ -422,11 +434,18 @@ Every input is untrusted: files, content, providers' values and remote payloads.
   add a screen, a formula, an action or a capability.
 - **The paths out of the device are closed lists:** declared endpoints on declared `https` backends, declared links
   (the person confirms), declared image hosts, the share sheet (the person chooses), and registered capabilities.
+  `ValidatedApp.url(for:arguments:)` and `url(forLink:arguments:)` build every request and link URL: each value is
+  one segment, percent-encoded down to RFC 3986's unreserved characters, never empty, `.` or `..`, and the URL must
+  stay under its base. No path segment in a definition is only dots.
+- **Content strings** refuse control characters and bidi embeddings, overrides and isolates (the marks stay), so a
+  name from a server can't reorder what's drawn beside it.
 - **Sensitive values** may flow only into sensitive state, capability parameters marked sensitive, backends that
   allow them, and the screen. A sensitive value sent to an endpoint of a backend without `allowsSensitive`, to a link,
   to a capability parameter not marked sensitive or into non-sensitive state is an error, as is sensitive state that
   persists or a sensitive source cached on disk.
-- **Capabilities** need a declaration, a registration and an allowed trigger.
+- **Capabilities** need a declaration, a registration and an allowed trigger. One that spends money, reaches other
+  people, or uses the camera, the microphone or the location never runs on `anyEvent`, and a second registration of
+  any capability, component, provider or native screen name is refused, so none can quietly replace another.
 - **Formulas** can't loop, recurse or reach anything outside their scope, and fail closed.
 - **No analytics.** The format has no way to send events.
 - **Logs** hold counts, codes, type names and durations, never a document's text, a value or an identifier.
@@ -469,8 +488,8 @@ old for. 0.1 is the first version.
 | `Vocabulary(registry:log:)` | what kits and the app registered |
 | `AppLoader(vocabulary:limits:configuration:clock:log:)` | `load(from: Bundle)`: the only way to a `ValidatedApp` |
 | `ValidatedApp` | a project that passed every check; no public initialiser |
-| `ContentDecoder(app:limits:log:)` | `decode(_:as:maximumBytes:)` for endpoint and socket content |
-| `SettingsVerifier(app:limits:log:)` | `verify(_:)` for a remote settings payload |
+| `ContentDecoder(app:log:)` | `decode(_:as:maximumBytes:)` for endpoint and socket content |
+| `SettingsVerifier(app:log:)` | `verify(_:at:lastSequence:)` for a remote settings payload |
 | `FormulaEvaluator` | runs a formula in an `EvaluationScope` |
 | `ProjectCheck(vocabulary:limits:configuration:log:)` | `validate(projectAt:checksLock:)` and `lockfile(forProjectAt:)`, for build tools |
 | `SchemaWriter` | the JSON Schemas of every file kind |

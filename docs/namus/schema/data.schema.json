@@ -56,8 +56,9 @@
             "items": {
               "oneOf": [
                 {
-                  "description": "a path segment: 1 to 64 unreserved URL characters",
-                  "pattern": "^[A-Za-z0-9._~-]{1,64}$",
+                  "description": "a path segment: 1 to 64 unreserved URL characters, not only dots",
+                  "maxLength": 64,
+                  "pattern": "^\\.*[A-Za-z0-9_~-][A-Za-z0-9._~-]*$",
                   "type": "string"
                 },
                 {
@@ -104,8 +105,9 @@
             },
             "maxProperties": 16,
             "propertyNames": {
-              "description": "a path segment: 1 to 64 unreserved URL characters",
-              "pattern": "^[A-Za-z0-9._~-]{1,64}$",
+              "description": "a path segment: 1 to 64 unreserved URL characters, not only dots",
+              "maxLength": 64,
+              "pattern": "^\\.*[A-Za-z0-9_~-][A-Za-z0-9._~-]*$",
               "type": "string"
             },
             "type": "object"
@@ -202,8 +204,9 @@
               },
               "path": {
                 "items": {
-                  "description": "a path segment: 1 to 64 unreserved URL characters",
-                  "pattern": "^[A-Za-z0-9._~-]{1,64}$",
+                  "description": "a path segment: 1 to 64 unreserved URL characters, not only dots",
+                  "maxLength": 64,
+                  "pattern": "^\\.*[A-Za-z0-9_~-][A-Za-z0-9._~-]*$",
                   "type": "string"
                 },
                 "maxItems": 8,

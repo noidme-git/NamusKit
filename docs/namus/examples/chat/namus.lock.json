@@ -8,6 +8,5 @@
     "themes/brand.namus.json": "sha256-jtUeGbMAmZlOfVEFT2dP24ZUvo5GK45pk32wdiynFvE"
   },
   "kind": "lock",
-  "namus": "0.1",
-  "renderer": "0.1.0"
+  "namus": "0.1"
 }

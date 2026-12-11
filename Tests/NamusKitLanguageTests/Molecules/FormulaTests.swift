@@ -87,7 +87,7 @@ import Testing
     }
 
     /// A product of decimals past the largest exponent Foundation's decimal holds, where its arithmetic gives NaN.
-    static let decimalPastItsExponent = Array(repeating: "99999999999999999.9", count: 12).joined(separator: " * ")
+    static let decimalPastItsExponent = Array(repeating: "9999999999999999.9", count: 12).joined(separator: " * ")
 
     @Test func ratioIsAPartOfAWhole() throws {
         #expect(try evaluate("ratio(1, 4)") == .number(0.25))
