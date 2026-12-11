@@ -124,6 +124,29 @@ import Testing
         #expect(reader.droppedFields == 1)
     }
 
+    @Test func moneyAndAnImageKeepOnlyTheirMembersAndCountTheRest() {
+        var reader = reader
+        let money = try? JSONValue(parsing: Data(#"{"amount":"10.00","currency":"EUR","tax":"1.00"}"#.utf8))
+        #expect(money.flatMap { reader.read($0, as: .money) } == .money(amount: 10, currencyCode: "EUR"))
+        let image = try? JSONValue(parsing: Data(#"{"url":"https://img.example.com/a.jpg","width":640,"x":1}"#.utf8))
+        #expect(image.flatMap { reader.read($0, as: .image) } != nil)
+        #expect(reader.droppedFields == 3)
+    }
+
+    @Test func aRecordIsAllOrNothing() {
+        var reader = reader
+        // A field present but unfit, even one that may be missing, makes the record unfit, never null.
+        let json = try? JSONValue(parsing: Data(#"{"id":"a1","count":2,"note":7}"#.utf8))
+        #expect(json.flatMap { reader.read($0, as: .named("Item")) } == nil)
+    }
+
+    @Test func anIntegerBeyondTwoToTheFiftyThirdTravelsAsText() {
+        #expect(read(#""9223372036854775807""#, as: .integer) == .integer(.max))
+        #expect(read("9007199254740992", as: .integer) == .integer(9_007_199_254_740_992))
+        #expect(read("9007199254740994", as: .integer) == nil)
+        #expect(read(#""9223372036854775808""#, as: .integer) == nil)
+    }
+
     @Test func aListKeepsTheItemsThatFitAndCountsTheRest() {
         var reader = reader
         let json = try? JSONValue(parsing: Data(#"[{"id":"a1","count":1},{"id":"a2"},{"id":"a3","count":"x"}]"#.utf8))

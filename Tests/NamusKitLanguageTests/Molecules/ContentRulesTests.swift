@@ -5,12 +5,28 @@ import Testing
 /// The rules a value written as text is held to, each at its bounds: what a string, an identifier, a currency code and
 /// an image's address may hold, and the text forms of decimals, moments and lengths of time.
 @Suite struct ContentRulesTests {
-    @Test func aStringHoldsNoControlOrDirectionOverrideButKeepsLineFeedsAndMarks() {
-        for text in ["Hello", "One\nTwo", "Mark\u{200F}ok", "", "\u{928}\u{92E}\u{938}\u{94D}\u{924}\u{947}"] {
+    /// Scotland's flag: a waving black flag, the tags `gbsct`, and a cancel tag.
+    static let subdivisionFlag = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"
+
+    @Test func aStringKeepsWhatWritingNeeds() {
+        let kept = [
+            "Hello", "One\nTwo", "Mark\u{200F}ok", "", "\u{928}\u{92E}\u{938}\u{94D}\u{924}\u{947}", "Tab\there",
+            "Windows\r\nline", "Family \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "\u{6A9}\u{200C}\u{647}",
+            "Go " + Self.subdivisionFlag + "!"
+        ]
+        for text in kept {
             #expect(ContentRules.isValidString(text), "\(text.debugDescription)")
         }
+    }
+
+    @Test func aStringHoldsNoControlDirectionOverrideOrHiddenText() {
         let refused = [
-            "Tab\there", "Bell\u{7}", "Del\u{7F}", "C1\u{85}", "Hel\u{202E}lo", "Iso\u{2066}late", "Up\u{2069}"
+            "Bell\u{7}", "Del\u{7F}", "C1\u{85}", "Hel\u{202E}lo", "Iso\u{2066}late", "Up\u{2069}",
+            "Hidden\u{FFF9}note\u{FFFA}shown\u{FFFB}", "Shape\u{206E}digits",
+            // Tags that spell "ignore" with no flag to draw: text a person never sees.
+            "Hi\u{E0069}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}",
+            // A flag's tags with no cancel tag, or the language tag.
+            "\u{1F3F4}\u{E0067}\u{E0062}", "\u{E0001}\u{E0065}\u{E006E}"
         ]
         for text in refused {
             #expect(!ContentRules.isValidString(text), "\(text.debugDescription)")
