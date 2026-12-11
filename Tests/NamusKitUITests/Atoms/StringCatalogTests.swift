@@ -47,7 +47,7 @@ struct StringCatalogTests {
         "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
         "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
         // Molecules: stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
-        "%lld more", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
+        "%lld more people", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
         "Suggestions", "Asks you to confirm", "Cancel", "Coupon code", "Apply", "Applied", "Code applied",
         "Couldn't apply the code", "This code isn't valid", "This code has expired",
         "This code doesn't apply to this order", "This code has already been used", "Passcode",

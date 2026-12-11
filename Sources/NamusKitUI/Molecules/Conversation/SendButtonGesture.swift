@@ -264,7 +264,7 @@ struct SendButtonLook: Equatable {
             actions = [
                 ViewAccessibility.NamedAction(.kit(KitWords.send), runs: SendButtonGesture.Output.recordFinished),
                 ViewAccessibility.NamedAction(
-                    .kit(Self.cancelName),
+                    .kit(KitWords.cancel),
                     runs: SendButtonGesture.Output.recordCancelled(.dismissed)
                 )
             ]
@@ -307,15 +307,6 @@ struct SendButtonLook: Equatable {
             "Send later",
             bundle: #bundle,
             comment: "VoiceOver's action on the Send button that asks when to send the message."
-        )
-    }
-
-    /// "Cancel".
-    static var cancelName: LocalizedStringResource {
-        LocalizedStringResource(
-            "Cancel",
-            bundle: #bundle,
-            comment: "VoiceOver's action on the Send button that throws away the voice message being recorded."
         )
     }
 

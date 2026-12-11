@@ -1,15 +1,30 @@
 import Foundation
 
-/// The kit's words that more than one of its views says: the names of shared actions ("Copy", "Delete", "Dismiss",
-/// "Send", "Try Again") and shared states ("Unavailable", "3 new"). Each is declared here once, so the views that
-/// share a word share its one entry in the kit's catalogue, its one comment to translators and its one set of
-/// translations, and extracting the strings never merges two comments into one or rewrites the catalogue's.
+/// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
+/// "Dismiss", "Send", "Try Again"), shared states ("Unavailable") and shared counts ("3 new", "3 left"). Each is
+/// declared here once, so the views that share a word share its one entry in the kit's catalogue, its one comment to
+/// translators and its one set of translations, and extracting the strings never merges two comments into one or
+/// rewrites the catalogue's.
 ///
 /// A view names its button, its menu item, its accessibility action or its value with one of these, or with its own
 /// word where no other view says it.
 ///
 /// Pure value code: it writes nothing to the log.
 enum KitWords {
+    /// "Cancel": the action that leaves things as they were, such as the button in a question asked before an action
+    /// that's hard to undo, or the action that throws away a recording.
+    static var cancel: LocalizedStringResource {
+        LocalizedStringResource(
+            "Cancel",
+            bundle: #bundle,
+            comment: """
+                The name of a button or an action that leaves things as they were: the button in a question asked \
+                before an action that's hard to undo, such as sending an SOS, which closes the question; and \
+                VoiceOver's action on the Send button that throws away the voice message being recorded.
+                """
+        )
+    }
+
     /// "Copy": the action that copies what a view shows, such as what a QR code holds, or a coupon code or an ID.
     static var copy: LocalizedStringResource {
         LocalizedStringResource(
@@ -91,6 +106,33 @@ enum KitWords {
                 VoiceOver's value for a ring of a person's updates or stories, or for the button that scrolls a \
                 conversation back to its newest messages: how many of them are new, such as 3 new. The one form is \
                 for a single item.
+                """
+        )
+    }
+
+    /// "3 left": how many of something limited are left, in the form the language gives that number; below zero reads
+    /// as none.
+    static func left(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(max(count, 0)) left",
+            bundle: #bundle,
+            comment: """
+                How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card \
+                people swipe through, such as Highlight, that people can use a limited number of times; and the words \
+                beside an allowance, such as likes or contacts a person may view. The one form is for a single one.
+                """
+        )
+    }
+
+    /// "3 of 5 left": how many are left of an allowance that renews at a total.
+    static func left(_ count: Int, of total: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(max(count, 0)) of \(max(total, 0)) left",
+            bundle: #bundle,
+            comment: """
+                How much of an allowance is left, such as 3 of 5 left: likes, contacts a person may view, or boosts, \
+                which renew to the second number. Shown beside a bar and read by VoiceOver. Translators may put the \
+                numbers in the order the language reads them.
                 """
         )
     }
