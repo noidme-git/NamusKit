@@ -15,7 +15,7 @@ struct SecurityCodeCardTests {
         var strings: [String] = []
     }
 
-    @Test("Its words: the card's and the QR code's names, its buttons, the announcements and the changed code's warning")
+    @Test("Its words: the card's and QR code's names, its buttons, the announcements and the changed code's warning")
     func words() {
         #expect(String(localized: SecurityCodeCardLook.codeName) == "Security code")
         #expect(String(localized: SecurityCodeCardLook.qrCodeName) == "QR code")
@@ -134,7 +134,9 @@ struct SecurityCodeCardTests {
         arguments: Theme.Family.allCases, MoleculeDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
+        // Narrower than the frame, which leaves room at its sides for the card's shadow where the theme raises cards.
         let card = SecurityCodeCard(code: Self.code, payload: "pairing", status: .changed) {} onMarkVerified: {}
+            .frame(width: 300)
         try MoleculeDirection.expectDraws(card, width: 340, height: 760, family: family, direction: direction)
     }
 
