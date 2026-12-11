@@ -8,8 +8,11 @@ import SwiftUI
 /// and the app's own neutral, undo in the warning, highlight and boost in the accent, like in success. Pass and like
 /// decide, so they're larger than the rest. A count, such as the highlights left today, shows as a ``Badge`` at the
 /// button's corner, and only the app's real count: the kit never makes one up. Sizes and spacing come from
-/// ``SwipeActionBarTokens``, and the buttons' own look from ``IconButtonTokens``. At accessibility text sizes the
-/// buttons keep their row and grow, as icon buttons do.
+/// ``SwipeActionBarTokens``, and the buttons' own look from ``IconButtonTokens``. The buttons keep their row and grow
+/// with Dynamic Type, as icon buttons do, as far as the row still fits the width it's offered; past that they stop
+/// growing, at the largest text size that fits, down to the default size, and a long press shows a button large, as a
+/// tab bar's items do. A tap plays the theme's haptic: a selection for undo and the app's own, an impact for the rest,
+/// which act on the card.
 ///
 /// ```swift
 /// SwipeActionBar(actions: [
@@ -32,7 +35,7 @@ import SwiftUI
 /// their taps under "ui.icon-button" too.
 ///
 /// Don't use it for actions on something people don't swipe through: that's a toolbar of icon buttons. Don't add more
-/// than five buttons: they no longer fit a phone at large text sizes.
+/// than five buttons: more no longer fit a narrow phone, even at the default text size.
 ///
 /// - Made of: an ``IconButton`` for each action, floating, with a ``Badge`` of its count.
 /// - Used by: an app's card decks of profiles or items.
@@ -114,15 +117,15 @@ public struct SwipeActionBar: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
 
-    /// The bar.
+    /// The bar: its buttons as large as the text asks, or, where that doesn't fit, as large as fits.
     public var body: some View {
         let tokens = theme.components.swipeActionBar
-        HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.large)) {
-            ForEach(actions) { action in
-                SwipeActionButton(action: action, tokens: tokens) {
-                    SwipeActionBarLook.tap(action.kind, events: SwipeActionBarEvents(log: log), perform: perform)
-                }
-            }
+        ViewThatFits(in: .horizontal) {
+            buttons(tokens: tokens)
+            buttons(tokens: tokens)
+                .dynamicTypeSize(...SwipeActionBarLook.largerTextSizeLimit)
+            buttons(tokens: tokens)
+                .dynamicTypeSize(...SwipeActionBarLook.smallerTextSizeLimit)
         }
         .viewAccessibility(SwipeActionBarLook.accessibility)
         .onChange(of: SwipeActionBarLook.enabled(actions)) { previous, enabled in
@@ -132,13 +135,27 @@ public struct SwipeActionBar: View {
             }
         }
     }
+
+    /// The buttons in a row, the tokens' space between them.
+    private func buttons(tokens: SwipeActionBarTokens) -> some View {
+        HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.large)) {
+            ForEach(actions) { action in
+                SwipeActionButton(action: action, tokens: tokens) {
+                    SwipeActionBarLook.tap(action.kind, events: SwipeActionBarEvents(log: log), perform: perform)
+                }
+            }
+        }
+    }
 }
 
-/// One button of a swipe action bar: a floating icon button in its kind's tone, its count at its corner.
+/// One button of a swipe action bar: a floating icon button in its kind's tone, its count at its corner, playing its
+/// kind's haptic on each tap.
 private struct SwipeActionButton: View {
     let action: SwipeActionBar.Action
     let tokens: SwipeActionBarTokens
     let tap: () -> Void
+
+    @State private var taps = 0
 
     var body: some View {
         let kind = action.kind
@@ -146,10 +163,13 @@ private struct SwipeActionButton: View {
             title: SwipeActionBarLook.title(of: kind),
             systemImage: SwipeActionBarLook.symbol(of: kind),
             style: .floating(tint: SwipeActionBarLook.tone(of: kind)),
-            role: nil,
-            action: tap
-        )
+            role: nil
+        ) {
+            taps += 1
+            tap()
+        }
         .controlSize(SwipeActionBarLook.controlSize(of: kind, tokens: tokens))
+        .haptic(SwipeActionBarLook.haptic(of: kind), trigger: taps)
         .disabled(!action.isEnabled)
         .overlay(alignment: .topTrailing) {
             if let count = action.count {
@@ -166,11 +186,32 @@ enum SwipeActionBarLook {
     /// What VoiceOver hears of the bar: a group whose buttons keep their own names.
     static let accessibility = ViewAccessibility(element: .container)
 
+    /// The largest text size the buttons grow to where those the text asks for don't fit the bar's width: the largest
+    /// size before the accessibility sizes.
+    static let largerTextSizeLimit = DynamicTypeSize.xxxLarge
+    /// The text size the buttons draw at where not even ``largerTextSizeLimit`` fits: the default, at which five
+    /// buttons fit a narrow phone.
+    static let smallerTextSizeLimit = DynamicTypeSize.large
+
     /// What VoiceOver hears of a button besides its name: its count as its value, such as "3 left"; nothing more for a
-    /// button with no count.
+    /// button with no count. A long press at the largest text sizes shows the button large, since the bar may stop it
+    /// growing with the text.
     static func buttonAccessibility(count: Int?) -> ViewAccessibility {
-        guard let count else { return ViewAccessibility() }
-        return ViewAccessibility(element: .combined, value: .kit(leftWords(max(count, 0))))
+        var accessibility = count.map { count in
+            ViewAccessibility(element: .combined, value: .kit(leftWords(max(count, 0))))
+        } ?? ViewAccessibility()
+        accessibility.showsLargeContentViewer = true
+        return accessibility
+    }
+
+    /// The theme's haptic a tap on the kind's button plays: a selection for undo and the app's own, which only change
+    /// what's shown or do the app's thing, and an impact for pass, like, highlight and boost, which act on the card as
+    /// a swipe past its threshold does.
+    static func haptic(of kind: SwipeActionBar.Kind) -> Theme.HapticEvent {
+        switch kind {
+        case .undo, .custom: .selection
+        case .pass, .like, .highlight, .boost: .impact
+        }
     }
 
     /// "3 left": how many of a button's actions are left, in the form the language gives that number.

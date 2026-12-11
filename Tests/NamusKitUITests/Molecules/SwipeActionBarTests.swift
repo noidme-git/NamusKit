@@ -55,7 +55,48 @@ struct SwipeActionBarTests {
         #expect(counted.element == .combined)
         #expect(counted.englishValue == "3 left")
         #expect(SwipeActionBarLook.buttonAccessibility(count: -2).englishValue == "0 left")
-        #expect(SwipeActionBarLook.buttonAccessibility(count: nil) == ViewAccessibility())
+        let plain = SwipeActionBarLook.buttonAccessibility(count: nil)
+        #expect(plain.value == nil && plain.element == .asDrawn)
+    }
+
+    @Test("A long press shows each button large, counted or not, since the bar may stop it growing with the text")
+    func largeContent() {
+        #expect(SwipeActionBarLook.buttonAccessibility(count: nil).showsLargeContentViewer)
+        #expect(SwipeActionBarLook.buttonAccessibility(count: 3).showsLargeContentViewer)
+    }
+
+    @Test("A tap plays a selection for undo and the app's own, and an impact for what acts on the card")
+    func haptics() {
+        let custom = SwipeActionBar.Kind.custom(id: "rewind", systemImage: "backward", title: Text(verbatim: "Rewind"))
+        #expect(SwipeActionBarLook.haptic(of: .undo) == .selection)
+        #expect(SwipeActionBarLook.haptic(of: custom) == .selection)
+        for kind in [SwipeActionBar.Kind.pass, .like, .highlight, .boost] {
+            #expect(SwipeActionBarLook.haptic(of: kind) == .impact, "\(kind)")
+        }
+    }
+
+    /// At the largest text size, four or five buttons growing as icon buttons do ran past a narrow phone's width.
+    @Test(
+        "Four or five buttons, one counted, stay inside a narrow phone at every text size",
+        arguments: ScriptRenderingTests.textSizes
+    )
+    func fitsNarrowPhone(textSize: DynamicTypeSize) throws {
+        let four: [SwipeActionBar.Action] = [.init(.pass), .init(.undo), .init(.highlight, count: 3), .init(.like)]
+        let five = four + [.init(.boost, count: 1)]
+        for actions in [four, five] {
+            try MoleculeScripts.expectInside(
+                SwipeActionBar(actions: actions) { _ in },
+                textSize: textSize,
+                width: MoleculeScripts.narrowWidth
+            )
+        }
+    }
+
+    @Test("The text sizes the bar falls back to run from the largest before the accessibility sizes to the default")
+    func textSizeLimits() {
+        #expect(SwipeActionBarLook.largerTextSizeLimit == .xxxLarge)
+        #expect(SwipeActionBarLook.smallerTextSizeLimit == .large)
+        #expect(SwipeActionBarLook.smallerTextSizeLimit < SwipeActionBarLook.largerTextSizeLimit)
     }
 
     @Test("Each button's name is what it does, which Voice Control answers to; the app names its own")
