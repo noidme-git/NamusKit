@@ -37,6 +37,25 @@ enum LoadedImagePhase: Equatable {
         guard hasLoader else { return .empty }
         return phase
     }
+
+    /// What shows as the load for `request` starts, with `phase` showing after the load for `previous`: an image
+    /// already loaded stays while a sharper one loads for a new size of the frame, such as after a rotation, so it
+    /// doesn't flash back to loading; for anything else, a new image or another attempt, it's loading.
+    static func starting(
+        _ phase: LoadedImagePhase,
+        request: LoadedImageRequest,
+        after previous: LoadedImageRequest?
+    ) -> LoadedImagePhase {
+        guard case .loaded = phase, request.isResize(of: previous) else { return .loading }
+        return phase
+    }
+
+    /// What shows once a load ends in `outcome`, with `phase` showing while it ran: the outcome, except that an image
+    /// already showing stays where the load of a sharper one for a new size failed.
+    static func finished(_ outcome: LoadedImagePhase, showing phase: LoadedImagePhase) -> LoadedImagePhase {
+        guard case .loaded = phase, outcome == .failed else { return outcome }
+        return phase
+    }
 }
 
 /// What a loaded image asks its loader for: loaded again whenever any part changes.
@@ -49,6 +68,13 @@ struct LoadedImageRequest: Hashable {
     /// A frame of `size` points at `scale`, in whole pixels.
     static func pixelSize(_ size: CGSize, scale: CGFloat) -> CGSize {
         CGSize(width: (size.width * scale).rounded(.up), height: (size.height * scale).rounded(.up))
+    }
+
+    /// Whether this asks for the same image as `previous`, in the same attempt, only at another size.
+    func isResize(of previous: LoadedImageRequest?) -> Bool {
+        guard let previous else { return false }
+        return referenceID == previous.referenceID && previewID == previous.previewID && attempt == previous.attempt
+            && pixelSize != previous.pixelSize
     }
 
     func hash(into hasher: inout Hasher) {
@@ -87,7 +113,7 @@ enum LoadedImageLook {
     }
 
     /// Loads `reference` through `loader`, sized for `pixelSize`, writing to `events` the load it starts and how long
-    /// it took on `stopwatch`, or its failure; cancelled, it's still loading.
+    /// it took on `stopwatch`, or its failure; cancelled, it's still loading, however the loader reports it.
     static func load(
         _ reference: ImageReference,
         loader: any ImageLoader,
@@ -100,9 +126,8 @@ enum LoadedImageLook {
             let image = try await loader.image(for: reference, pixelSize: pixelSize)
             events.loaded(after: stopwatch.elapsed)
             return .loaded(image)
-        } catch is CancellationError {
-            return .loading
         } catch {
+            guard !isCancellation(error) else { return .loading }
             events.loadFailed(error)
             return .failed
         }
@@ -117,12 +142,19 @@ enum LoadedImageLook {
     ) async -> Image? {
         do {
             return try await loader.image(for: reference, pixelSize: pixelSize)
-        } catch is CancellationError {
-            return nil
         } catch {
-            events.previewFailed()
+            if !isCancellation(error) {
+                events.previewFailed()
+            }
             return nil
         }
+    }
+
+    /// Whether `error` ended a load the view cancelled, as when a row scrolls off screen or its reference changes:
+    /// any error thrown once the task is cancelled, whatever the loader makes of it, such as a URL session's
+    /// `URLError.cancelled`, as well as `CancellationError` itself. It's never a failure.
+    static func isCancellation(_ error: any Error) -> Bool {
+        error is CancellationError || Task.isCancelled
     }
 
     /// What a tap on the failed placeholder does: writes it to `events`, then counts another `attempt`, which loads the
