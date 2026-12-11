@@ -291,11 +291,18 @@ enum HoldPhase: Equatable {
         }
     }
 
+    /// How far short of the whole duration a release may come and still be the completion's, in seconds: one frame of
+    /// the view's clock. The time held runs from when SwiftUI tells of the press, which can come a little after the
+    /// finger went down, while the gesture times the hold from the touch itself, so a hold that ran its time can
+    /// measure a few milliseconds short. A finger lifted within this of the end writes no hold let go early.
+    static let releaseTolerance = Theme.MotionStyle.frameInterval
+
     /// What a release `elapsed` seconds into a hold of `duration` seconds tells: a hold let go early, with how far it
-    /// got; nothing once the whole duration has run, since the completion is on its way.
+    /// got; nothing once the whole duration has run, or all but ``releaseTolerance`` of it, since the completion is on
+    /// its way.
     static func release(after elapsed: TimeInterval, of duration: TimeInterval) -> HoldReport? {
-        let share = Self.progress(elapsed: elapsed, duration: duration)
-        return share < 1 ? .letGo(progress: share) : nil
+        guard elapsed + releaseTolerance < duration else { return nil }
+        return .letGo(progress: Self.progress(elapsed: elapsed, duration: duration))
     }
 
     /// How far the hold has gone at `date`, for a hold of `duration` seconds, while the finger is down; nil otherwise.

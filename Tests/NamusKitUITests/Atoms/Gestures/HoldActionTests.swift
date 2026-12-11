@@ -58,6 +58,18 @@ struct HoldActionTests {
         #expect(cancelled.reports == [.began, .letGo(progress: 0.75)])
         #expect(HoldPhase.release(after: 0, of: 2) == .letGo(progress: 0))
         #expect(HoldPhase.release(after: 2.1, of: 2) == nil)
+        // A frame or more short of the time is a hold let go early.
+        #expect(HoldPhase.release(after: 1.9, of: 2) == .letGo(progress: 0.95))
+    }
+
+    /// The time held runs from SwiftUI's report of the press, which can come after the touch the gesture times from,
+    /// so a hold that ran its time was told as cancelled, then confirmed.
+    @Test("A release a few milliseconds short of the time, before the completion, acts and tells of no hold let go")
+    func releaseJustShort() {
+        let run = Self.run([.pressed(Self.start), Self.released(after: Self.duration - 0.004), .completed])
+        #expect(run.acts == 1)
+        #expect(run.reports == [.began])
+        #expect(HoldPhase.releaseTolerance > 0.004)
     }
 
     @Test("A second hold starts again from its own press, and acts again")
