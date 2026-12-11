@@ -6,6 +6,9 @@ import Testing
 /// largest, at their ideal width and on a narrow phone: the words show whole, wrapped rather than cut short, over
 /// nothing but the view's background, and nothing is drawn outside the view.
 extension ScriptRenderingMoleculeTests {
+    /// A message bubble's width on a narrow phone, in points.
+    static let bubbleWidth: CGFloat = 240
+
     @Test(
         "A notice's words, beside its symbol and action, show whole and draw over neither",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
@@ -75,5 +78,70 @@ extension ScriptRenderingMoleculeTests {
         let native = try ScriptDrawing.draw(strip, textSize: textSize, locale: sample.nativeDigits, width: 200)
         #expect(native.pixels.isVisible(inside: native.frame))
         #expect(!native.overflows)
+    }
+
+    @Test(
+        "A message's flags, \"Edited\" and time, in the kit's words in the script's language, stay whole and inside",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func timestampLine(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let locale = try #require(BuiltStrings.languages[sample.language])
+        let line = TimestampLine(
+            CallMoleculeTests.moment,
+            status: .read,
+            flags: [.edited, .starred, .pinned, .disappearing, .protected]
+        )
+        try MoleculeScripts.expectInside(line, textSize: textSize, locale: locale)
+        try MoleculeScripts.expectInside(line, textSize: textSize, locale: locale, width: Self.narrowWidth)
+    }
+
+    @Test(
+        "A live voice message with its speaker, its time, Live badge and speed chip, stays inside a bubble",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func voiceClipPlayer(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let locale = try #require(BuiltStrings.languages[sample.language])
+        let player = VoiceClipPlayer(
+            levels: Array(repeating: 0.6, count: 40),
+            duration: .seconds(42),
+            state: .playing,
+            position: .constant(.seconds(12)),
+            rate: .constant(1.5),
+            isPlayed: true,
+            isLive: true,
+            speaker: Avatar(sample.name),
+            onPlay: {},
+            onPause: {}
+        )
+        try MoleculeScripts.expectInside(player, textSize: textSize, locale: locale, width: Self.bubbleWidth)
+        try MoleculeScripts.expectInside(
+            player,
+            textSize: textSize,
+            locale: sample.nativeDigits,
+            width: Self.bubbleWidth
+        )
+    }
+
+    @Test(
+        "A transfer's size, in the script's own digits, stays inside the overlay",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func transferOverlay(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        for direction in [TransferOverlay.Direction.download, .upload] {
+            let overlay = TransferOverlay(
+                .notStarted(byteCount: 2_400_000),
+                direction: direction,
+                onStart: {},
+                onCancel: {},
+                onRetry: {}
+            )
+            try MoleculeScripts.expectInside(overlay, textSize: textSize, locale: sample.nativeDigits)
+            try MoleculeScripts.expectInside(
+                overlay,
+                textSize: textSize,
+                locale: sample.nativeDigits,
+                width: ScriptRenderingTests.labelWidth
+            )
+        }
     }
 }
