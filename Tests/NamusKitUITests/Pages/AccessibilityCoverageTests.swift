@@ -118,6 +118,11 @@ struct AccessibilityCoverageTests {
         case .content(let sample): contentReading(of: sample)
         case .input(let sample): inputReading(of: sample)
         case .display(let sample): displayReading(of: sample)
+        case .entry(let sample): entryReading(of: sample)
+        case .feedback(let sample): feedbackReading(of: sample)
+        case .people(let sample): peopleReading(of: sample)
+        case .chat(let sample): chatReading(of: sample)
+        case .call(let sample): callReading(of: sample)
         }
     }
 

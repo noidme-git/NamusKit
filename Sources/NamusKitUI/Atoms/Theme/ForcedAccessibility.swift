@@ -19,8 +19,8 @@ struct ForcedAccessibility: OptionSet, Hashable, Sendable {
     static let reducesMotion = ForcedAccessibility(rawValue: 1 << 1)
     /// Differentiate Without Color.
     static let differentiatesWithoutColor = ForcedAccessibility(rawValue: 1 << 2)
-    /// A hardware keyboard's or Full Keyboard Access's focus on the controls below that the arrow keys step
-    /// (`steppedByArrowKeys(isEnabled:in:step:)`), so their focus ring shows.
+    /// A hardware keyboard's or Full Keyboard Access's focus on every enabled kit control below, so the theme's focus
+    /// ring (`focusRing(isFocused:in:)`) shows on each as it does with the system's focus.
     static let keyboardFocus = ForcedAccessibility(rawValue: 1 << 3)
 }
 

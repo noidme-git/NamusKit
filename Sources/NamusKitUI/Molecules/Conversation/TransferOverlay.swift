@@ -1,0 +1,195 @@
+import Accessibility
+import NamusKitCore
+import SwiftUI
+
+/// The control over a photo, video or file on its way: download with its size, a ring while it moves with a button to
+/// stop it, and try again once it failed.
+///
+/// ```swift
+/// thumbnail
+///     .overlay {
+///         TransferOverlay(attachment.transfer) {
+///             downloads.start(attachment)
+///         } onCancel: {
+///             downloads.cancel(attachment)
+///         } onRetry: {
+///             downloads.retry(attachment)
+///         }
+///     }
+/// ```
+///
+/// - States: the six of ``TransferState``. Not started or stopped: a download button, with the size when the app knows
+///   it, or a send button for something the person sends. Waiting: a turning ring and a stop button. Moving: the ring
+///   filling with its progress and a stop button. Failed: a try again button. Complete: nothing, so the media shows.
+///   Everything sits on the theme's shade over media, in a circle, so it reads on any picture.
+/// - Directions: a download, the default, for what arrives, or an upload for what the person sends (``Direction``).
+///
+/// VoiceOver reads it as one button: "Download, 2.4 MB", "Cancel download, 40 percent", "Cancel download, Waiting" or
+/// "Try Again"; a double tap does what the button shows. Voice Control answers to the button's words. It announces
+/// when a transfer finishes or fails, as "Download complete" or "Download failed". It takes taps over at least
+/// ``HitArea/minimumSize``, and the button shows the theme's focus ring.
+///
+/// It writes to the log under "ui.transfer-overlay": at info, each tap, as download, send, cancel or retry; at debug,
+/// each change of state, a moving transfer once for each quarter of its progress; never the file, its name or its
+/// size.
+///
+/// Don't use it for a transfer that shows no picture, such as a file in a list: give that row its own progress.
+///
+/// - Made of: an ``IconButton`` to start, stop or try again, a progress view with ``RingProgressViewStyle``, and the
+///   size in a text role, on the theme's surface over media.
+/// - Used by: an app's photos, videos and files in conversations.
+public struct TransferOverlay: View {
+    /// Which way a file goes.
+    public enum Direction: Sendable, Hashable, CaseIterable {
+        /// Arriving: the person downloads it.
+        case download
+        /// Leaving: the person sends it.
+        case upload
+    }
+
+    private let state: TransferState
+    private let direction: Direction
+    private let onStart: () -> Void
+    private let onCancel: () -> Void
+    private let onRetry: () -> Void
+
+    /// Creates a transfer overlay.
+    ///
+    /// - Parameters:
+    ///   - state: Where the file is, as the app's transfer code reports it.
+    ///   - direction: Which way it goes; a download by default.
+    ///   - onStart: What download, or send, does.
+    ///   - onCancel: What stop does, while it waits or moves.
+    ///   - onRetry: What try again does, after a failure.
+    public init(
+        _ state: TransferState,
+        direction: Direction = .download,
+        onStart: @escaping () -> Void,
+        onCancel: @escaping () -> Void,
+        onRetry: @escaping () -> Void
+    ) {
+        self.state = state
+        self.direction = direction
+        self.onStart = onStart
+        self.onCancel = onCancel
+        self.onRetry = onRetry
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.locale) private var locale
+    @EnvironmentLog private var log
+
+    /// The overlay, or nothing once the transfer is complete.
+    public var body: some View {
+        let state = state.resolved
+        let tokens = theme.components.transferOverlay
+        let look = TransferOverlayLook(state: state, direction: direction)
+        let phase = TransferOverlayLook.Phase(state)
+        ZStack {
+            if let button = look.button {
+                VStack(spacing: theme.spacing.xxSmall) {
+                    ZStack {
+                        switch look.ring {
+                        case .absent:
+                            EmptyView()
+                        case .turning:
+                            ProgressView()
+                                .progressViewStyle(.ring(tone: tokens.resolvedRingTone))
+                        case .filling(let fraction):
+                            ProgressView(value: fraction)
+                                .progressViewStyle(.ring(tone: tokens.resolvedRingTone))
+                        }
+                        IconButton(
+                            title: Text(button.name),
+                            systemImage: button.systemImage,
+                            style: .floating(over: .media),
+                            role: nil
+                        ) {
+                            tap(button.action)
+                        }
+                    }
+                    if case .notStarted(let byteCount?) = state {
+                        Text(byteCount: byteCount)
+                            .textLook(TextLook(.caption, usesMonospacedDigits: true, coloring: .inherited))
+                    }
+                }
+                .padding(theme.spacing.xSmall)
+                .surface(.overlayOnMedia, in: theme.corners.control)
+                .controlSize(tokens.resolvedControlSize)
+                .viewAccessibility(look.accessibility) { (action: TransferOverlayLook.Action) in
+                    tap(action)
+                }
+            }
+        }
+        .background {
+            Color.clear
+                .onChange(of: phase) { previous, phase in
+                    phaseChanged(from: previous, to: phase)
+                }
+        }
+    }
+
+    /// What a tap on the button does: writes it, then runs it.
+    private func tap(_ action: TransferOverlayLook.Action) {
+        Self.perform(action, direction: direction, events: TransferOverlayEvents(log: log)) { action in
+            switch action {
+            case .start: onStart()
+            case .cancel: onCancel()
+            case .retry: onRetry()
+            }
+        }
+    }
+
+    /// Writes a change of phase, and announces a transfer that finished or failed.
+    private func phaseChanged(from previous: TransferOverlayLook.Phase, to phase: TransferOverlayLook.Phase) {
+        TransferOverlayEvents(log: log).phaseChanged(phase)
+        guard var words = TransferOverlayLook.announcement(from: previous, to: phase, direction: direction) else {
+            return
+        }
+        words.locale = locale
+        AccessibilityNotification.Announcement(String(localized: words)).post()
+    }
+
+    /// What the button's `action` does: writes it to `events`, then hands it to `run`, which runs the app's closure
+    /// for it.
+    static func perform(
+        _ action: TransferOverlayLook.Action,
+        direction: TransferOverlay.Direction,
+        events: TransferOverlayEvents,
+        run: (TransferOverlayLook.Action) -> Void
+    ) {
+        events.tapped(action, direction: direction)
+        run(action)
+    }
+}
+
+extension Text {
+    /// A size in bytes, as the locale writes a file's size: "2.4 MB".
+    fileprivate init(byteCount: Int) {
+        self.init(Int64(byteCount), format: .byteCount(style: .file))
+    }
+}
+
+#Preview("Transfer overlay") {
+    ThemesPreview {
+        MediaBackdrop {
+            HStack {
+                TransferOverlay(.notStarted(byteCount: 2_400_000), onStart: {}, onCancel: {}, onRetry: {})
+                TransferOverlay(.waiting, onStart: {}, onCancel: {}, onRetry: {})
+                TransferOverlay(.transferring(progress: 0.4), onStart: {}, onCancel: {}, onRetry: {})
+                TransferOverlay(.failed, direction: .upload, onStart: {}, onCancel: {}, onRetry: {})
+            }
+            HStack {
+                TransferOverlay(
+                    .notStarted(byteCount: 2_400_000),
+                    direction: .upload,
+                    onStart: {},
+                    onCancel: {},
+                    onRetry: {}
+                )
+                TransferOverlay(.cancelled, onStart: {}, onCancel: {}, onRetry: {})
+                TransferOverlay(.cancelled, direction: .upload, onStart: {}, onCancel: {}, onRetry: {})
+            }
+        }
+    }
+}

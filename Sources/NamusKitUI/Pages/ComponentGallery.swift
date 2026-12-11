@@ -30,6 +30,17 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a molecule that shows something: a price label, a rating, a loaded image, a failed empty state, an
     /// action bar.
     case display(DisplaySample)
+    /// A sample of a molecule people type or copy into: a search field, a suggestion row, a code field, copyable text.
+    case entry(EntrySample)
+    /// A sample of a molecule that answers what people do: a toast, a swipe action bar, a histogram row.
+    case feedback(FeedbackSample)
+    /// A sample of a molecule about a person: an avatar's presence dot, edit button and ring, an address card.
+    case people(PeopleSample)
+    /// A sample of a molecule a conversation is made of: a time line, a notice, typing, reactions, a voice message, a
+    /// transfer, the send button, the jump button.
+    case chat(ChatSample)
+    /// A sample of a molecule a call or a contact's page is made of: an action tile, a call's header, a call row.
+    case call(CallSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
@@ -38,6 +49,10 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + ContentSample.allCases.map(Self.content)
             + InputSample.allCases.map(Self.input)
             + DisplaySample.allCases.map(Self.display)
+            + EntrySample.allCases.map(Self.entry) + FeedbackSample.allCases.map(Self.feedback)
+            + PeopleSample.allCases.map(Self.people)
+            + ChatSample.allCases.map(Self.chat)
+            + CallSample.allCases.map(Self.call)
     }
 
     var id: Self {
@@ -57,6 +72,11 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .content(let sample): sample.rawValue
         case .input(let sample): sample.rawValue
         case .display(let sample): sample.rawValue
+        case .entry(let sample): sample.rawValue
+        case .feedback(let sample): sample.rawValue
+        case .people(let sample): sample.rawValue
+        case .chat(let sample): sample.rawValue
+        case .call(let sample): sample.rawValue
         }
     }
 }
@@ -77,6 +97,11 @@ struct ComponentSampleView: View {
         case .content(let sample): ContentSampleView(sample: sample)
         case .input(let sample): InputSampleView(sample: sample)
         case .display(let sample): DisplaySampleView(sample: sample)
+        case .entry(let sample): EntrySampleView(sample: sample)
+        case .feedback(let sample): FeedbackSampleView(sample: sample)
+        case .people(let sample): PeopleSampleView(sample: sample)
+        case .chat(let sample): ChatSampleView(sample: sample)
+        case .call(let sample): CallSampleView(sample: sample)
         }
     }
 }

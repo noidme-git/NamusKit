@@ -63,7 +63,7 @@ struct ButtonMetrics: Hashable {
 }
 
 /// What a kit button's label gives VoiceOver and touch, whichever chrome draws it: the solid, floating and text
-/// buttons', the icon button's, the chip toggle's and the mark button's.
+/// buttons', the icon button's, the chip toggle's, the mark button's and the card's.
 enum ButtonChromeLook {
     /// Nothing VoiceOver reads of its own, so it reads the button as the system does, by its label, as a button; and
     /// taps over at least ``HitArea/minimumSize``. It's given to the label a `Button` shows, where SwiftUI looks for

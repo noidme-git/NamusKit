@@ -41,7 +41,7 @@ struct PriceLabelTests {
 
     @Test("One that can't be bought writes Unavailable under it, not only dims it, and VoiceOver hears the word once")
     func unavailableIsWritten() throws {
-        #expect(BuiltStrings.string(PriceLabel.unavailableWords, in: Locale(identifier: "en_IN")) == "Unavailable")
+        #expect(BuiltStrings.string(KitWords.unavailable, in: Locale(identifier: "en_IN")) == "Unavailable")
         let available = try #require(OffscreenDrawing.image(of: PriceLabel(Self.rupees(499)).theme(.solid)))
         let unavailable = try #require(
             OffscreenDrawing.image(of: PriceLabel(Self.rupees(499), isAvailable: false).theme(.solid))

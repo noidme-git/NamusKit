@@ -327,14 +327,13 @@ private struct ArrowKeyStepping<Outline: InsettableShape>: ViewModifier {
     let step: (StepDirection) -> Void
 
     @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(\.forcedAccessibility) private var forced
     @FocusState private var isFocused: Bool
 
     func body(content: Content) -> some View {
         content
             .focusable(isEnabled)
             .focused($isFocused)
-            .focusRing(isFocused: isFocused || isEnabled && forced.contains(.keyboardFocus), in: shape)
+            .focusRing(isFocused: isFocused, in: shape)
             .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
                 guard let direction = PositionInput.direction(for: press.key, layoutDirection: layoutDirection) else {
                     return .ignored

@@ -30,4 +30,33 @@ struct CardSurfaceButtonStyleTests {
             #expect(look.foreground == .palette(button.label), "\(family), \(appearance)")
         }
     }
+
+    /// The card was the one kit button whose label didn't apply it, so nothing proved it took the focus ring and taps.
+    @Test("A card's label is a kit button's: read as the system reads a button, taking taps over the minimum area")
+    @MainActor
+    func label() {
+        let card = Button {} label: {
+            Text(verbatim: "Open")
+        }
+        .buttonStyle(.cardSurface)
+        #expect(AppliedAccessibilityReading.values(in: card).contains(ButtonChromeLook.labelAccessibility))
+    }
+
+    @Test("A selected card takes the theme's selected look: the accent, and the edge where it outlines selection",
+          arguments: Theme.Family.allCases)
+    func selected(family: Theme.Family) {
+        for appearance in [Appearance.light, .dark] {
+            let resting = CardSurfaceButtonStyle.request(isSelected: false, role: nil, isEnabled: true, raise: 0)
+            let chosen = CardSurfaceButtonStyle.request(isSelected: true, role: nil, isEnabled: true, raise: 0)
+            #expect(chosen.tone == .accent && resting.tone == nil)
+            #expect(chosen.edge == .selected)
+            let restingLook = SurfaceLook(resting, in: family.theme, appearance: appearance)
+            let chosenLook = SurfaceLook(chosen, in: family.theme, appearance: appearance)
+            #expect(
+                chosenLook.edge?.color != restingLook.edge?.color || chosenLook.fill != restingLook.fill
+                    || chosenLook.liquidGlass?.tint != restingLook.liquidGlass?.tint,
+                "\(family), \(appearance): a selected card looks the same as one at rest"
+            )
+        }
+    }
 }

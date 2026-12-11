@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -67,6 +66,7 @@ public struct ActionBar<Summary: View>: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     /// The bar.
@@ -97,7 +97,12 @@ public struct ActionBar<Summary: View>: View {
         .surface(.bar, extendingInto: .bottom)
         .viewAccessibility(ActionBarLook.accessibility)
         .onChange(of: isLoading) { _, isLoading in
-            ActionBarLook.loadingChanged(isLoading, events: ActionBarEvents(log: log), locale: locale)
+            ActionBarLook.loadingChanged(
+                isLoading,
+                events: ActionBarEvents(log: log),
+                locale: locale,
+                announcer: announcer
+            )
         }
     }
 }
@@ -276,16 +281,18 @@ enum ActionBarLook {
         action.perform()
     }
 
-    /// The bar started or stopped loading: written to `events`, and announced in `locale` as it starts.
+    /// The bar started or stopped loading: written to `events`, and announced in `locale` through `announcer` as it
+    /// starts.
+    @MainActor
     static func loadingChanged(
         _ isLoading: Bool,
         events: ActionBarEvents,
         locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+        announcer: Announcer
     ) {
         events.loading(isLoading)
         guard isLoading else { return }
-        InProgressAnnouncement.announce(in: locale, announce: announce)
+        InProgressAnnouncement.announce(in: locale, through: announcer)
     }
 }
 
