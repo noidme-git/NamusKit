@@ -22,6 +22,35 @@ struct VoiceClipPlayerTests {
         #expect(adjustment.decrement.value(as: VoiceClipPlayerLook.Action.self) == .step(.decrement))
     }
 
+    @Test("VoiceOver hears whether a clip is unplayed, loading, failed or still arriving, not only how much has played")
+    func stateWords() {
+        func reading(
+            _ state: PlaybackState,
+            position: Duration = .zero,
+            isPlayed: Bool = true,
+            isLive: Bool = false
+        ) -> (label: String?, value: String?) {
+            let accessibility = VoiceClipPlayerLook.accessibility(
+                duration: .seconds(42),
+                position: position,
+                state: state,
+                isPlayed: isPlayed,
+                isLive: isLive
+            )
+            return (accessibility.spokenGivenLabel, accessibility.value?.spokenEnglish)
+        }
+        #expect(reading(.idle, isPlayed: false).value == "Not played")
+        #expect(reading(.idle, isPlayed: true).value != "Not played")
+        #expect(reading(.paused, position: .seconds(12), isPlayed: false).value == "12 seconds played")
+        #expect(reading(.loading, isPlayed: false).value == "In progress")
+        #expect(reading(.failed, position: .seconds(12)).value == "Couldn't play")
+        #expect(reading(.playing, position: .seconds(3), isLive: true).label == "Live voice message, 42 seconds")
+        #expect(reading(.playing, position: .seconds(3)).label == "Voice message, 42 seconds")
+        // A failed clip's double tap tries again: it's still the player's activation.
+        let failed = VoiceClipPlayerLook.accessibility(duration: .seconds(8), position: .zero, state: .failed)
+        #expect(failed.activation?.value(as: VoiceClipPlayerLook.Action.self) == .togglePlayback)
+    }
+
     @Test("Voice Control answers to \"Voice message\", and to Play, or Pause while it plays")
     func voiceControl() {
         func names(_ state: PlaybackState) -> [String?] {
@@ -32,19 +61,30 @@ struct VoiceClipPlayerTests {
         #expect(names(.playing) == ["Voice message", "Pause"])
     }
 
-    @Test("A swipe or an arrow key moves 5 seconds, never past either end")
+    @Test("A swipe or an arrow key moves the tokens' step, 5 seconds by default, never past either end")
     func stepping() {
-        #expect(VoiceClipPlayerLook.stepped(10, .increment, lastSecond: 42) == 15)
-        #expect(VoiceClipPlayerLook.stepped(40, .increment, lastSecond: 42) == 42)
-        #expect(VoiceClipPlayerLook.stepped(3, .decrement, lastSecond: 42) == 0)
+        let step = VoiceClipPlayerTokens().resolvedSkipSeconds
+        #expect(step == 5)
+        #expect(VoiceClipPlayerLook.stepped(10, .increment, by: step, lastSecond: 42) == 15)
+        #expect(VoiceClipPlayerLook.stepped(40, .increment, by: step, lastSecond: 42) == 42)
+        #expect(VoiceClipPlayerLook.stepped(3, .decrement, by: step, lastSecond: 42) == 0)
+        #expect(VoiceClipPlayerTokens(skipInterval: .seconds(10)).resolvedSkipSeconds == 10)
+        #expect(VoiceClipPlayerTokens(skipInterval: .zero).resolvedSkipSeconds == 1)
     }
 
-    @Test("The speed steps 1×, 1.5×, 2× and round again")
+    @Test("The speed steps 1×, 1.5×, 2× and round again by default, or through the tokens' speeds")
     func speeds() {
-        #expect(VoiceClipPlayerLook.nextRate(after: 1) == 1.5)
-        #expect(VoiceClipPlayerLook.nextRate(after: 1.5) == 2)
-        #expect(VoiceClipPlayerLook.nextRate(after: 2) == 1)
-        #expect(VoiceClipPlayerLook.nextRate(after: 1.25) == 1.5)
+        let rates = VoiceClipPlayerTokens().resolvedRates
+        #expect(rates == [1, 1.5, 2])
+        #expect(VoiceClipPlayerLook.nextRate(after: 1, in: rates) == 1.5)
+        #expect(VoiceClipPlayerLook.nextRate(after: 1.5, in: rates) == 2)
+        #expect(VoiceClipPlayerLook.nextRate(after: 2, in: rates) == 1)
+        #expect(VoiceClipPlayerLook.nextRate(after: 1.25, in: rates) == 1.5)
+        let own = VoiceClipPlayerTokens(rates: [1, 0.75, 1.25, -1, .nan]).resolvedRates
+        #expect(own == [1, 0.75, 1.25])
+        #expect(VoiceClipPlayerLook.nextRate(after: 1, in: own) == 0.75)
+        #expect(VoiceClipPlayerLook.nextRate(after: 1.25, in: own) == 1)
+        #expect(VoiceClipPlayerTokens(rates: []).resolvedRates == [1, 1.5, 2])
     }
 
     @Test("The time shows the position once the clip has started, its length before and after")
@@ -75,7 +115,7 @@ struct VoiceClipPlayerTests {
         VoiceClipPlayer.seek(position.binding, to: 400, events: events)
         #expect(position.value == .seconds(400))
         let rate = HeldValue(1.5)
-        VoiceClipPlayer.changeRate(rate.binding, events: events)
+        VoiceClipPlayer.changeRate(rate.binding, among: [1, 1.5, 2], events: events)
         #expect(rate.value == 2)
         #expect(plays.value == 2)
         #expect(sink.entries.map(\.message) == [

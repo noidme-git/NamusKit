@@ -29,13 +29,16 @@ import SwiftUI
 ///   colour. Live, for a clip still arriving: a "Live" badge, and no seeking past what has arrived.
 /// - Interactions: play and pause; a tap or a sideways drag on the waveform moves the position there, by whole seconds;
 ///   the speed chip steps through 1×, 1.5× and 2×. The time shows the position once the clip has started, its length
-///   before. The bars fill from the leading edge, the right in right-to-left languages.
+///   before. The bars fill from the leading edge, the right in right-to-left languages. At accessibility text sizes
+///   its parts stack: the button over the waveform, and the time, the badge and the chip under one another.
+///   ``VoiceClipPlayerTokens`` change the speeds and the step.
 ///
-/// VoiceOver reads it as one adjustable element: "Voice message, 42 seconds", then "12 seconds played"; a swipe up or
-/// down moves it 5 seconds, a double tap plays or pauses it, and "Change speed" is among its actions. Voice Control
-/// answers to "Voice message" and to "Play" or "Pause". A hardware keyboard moves through it with the arrow keys, with
-/// the theme's focus ring. When a clip can't be played it says "Couldn't play". The time never announces itself as
-/// it runs.
+/// VoiceOver reads it as one adjustable element: "Voice message, 42 seconds", or "Live voice message, 8 seconds" for
+/// one still arriving, then its state: "Not played", "12 seconds played", "In progress" while it loads, or "Couldn't
+/// play" once it failed, when a double tap tries again. A swipe up or down moves it 5 seconds, a double tap plays or
+/// pauses it, and "Change speed" is among its actions. Voice Control answers to "Voice message" and to "Play" or
+/// "Pause". A hardware keyboard moves through it with the arrow keys, with the theme's focus ring. When a clip can't
+/// be played it also announces "Couldn't play". The time never announces itself as it runs.
 ///
 /// It writes to the log under "ui.voice-clip-player": at info, play, pause and try again tapped, a seek with the band
 /// of where it went (under 10 seconds, under a minute, under 5 minutes, longer) and a speed change, as a percentage;
@@ -115,14 +118,21 @@ public struct VoiceClipPlayer: View {
     /// The player.
     public var body: some View {
         let tokens = theme.components.voiceClipPlayer
-        HStack(alignment: .center, spacing: tokens.spacing(in: theme)) {
-            if let speaker {
-                speaker
-                    .overlay(alignment: .bottomTrailing) {
-                        VoiceClipMicrophone(isPlayed: isPlayed)
-                    }
+        let spacing = tokens.spacing(in: theme)
+        // At accessibility text sizes the parts stack, so the waveform, the time and the chip keep their room.
+        let layout = theme.stacksContent
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+        layout {
+            HStack(spacing: spacing) {
+                if let speaker {
+                    speaker
+                        .overlay(alignment: .bottomTrailing) {
+                            VoiceClipMicrophone(isPlayed: isPlayed)
+                        }
+                }
+                VoiceClipControl(state: state, play: { play(source: .tap) }, pause: { pause(source: .tap) })
             }
-            VoiceClipControl(state: state, play: { play(source: .tap) }, pause: { pause(source: .tap) })
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 WaveformBars(levels: levels, progress: VoiceClipPlayerLook.progress(second, of: lastSecond))
                     .takesPositionTouches(
@@ -135,23 +145,14 @@ public struct VoiceClipPlayer: View {
                     .steppedByArrowKeys(isEnabled: isEnabled, in: theme.corners.smallControl) { direction in
                         step(direction)
                     }
-                HStack(spacing: theme.spacing.xSmall) {
-                    if speaker == nil {
-                        VoiceClipMicrophone(isPlayed: isPlayed)
-                    }
-                    DurationText(VoiceClipPlayerLook.shownTime(position: second, duration: duration, state: state))
-                        .textRole(.caption)
-                    if isLive {
-                        Badge(Text(VoiceClipPlayerLook.live), tone: .danger)
-                    }
-                    Spacer(minLength: 0)
-                    Button {
-                        changeRate()
-                    } label: {
-                        Chip(VoiceClipPlayerLook.rateText(rate.wrappedValue))
-                    }
-                    .buttonStyle(MarkButtonStyle(focusShape: theme.corners.smallControl))
-                }
+                VoiceClipDetails(
+                    time: VoiceClipPlayerLook.shownTime(position: second, duration: duration, state: state),
+                    rate: rate.wrappedValue,
+                    isPlayed: isPlayed,
+                    isLive: isLive,
+                    showsMicrophone: speaker == nil,
+                    changeRate: changeRate
+                )
             }
         }
         .viewAccessibility(accessibility) { (action: VoiceClipPlayerLook.Action) in
@@ -165,7 +166,13 @@ public struct VoiceClipPlayer: View {
 
     /// What VoiceOver hears of the player now.
     private var accessibility: ViewAccessibility {
-        VoiceClipPlayerLook.accessibility(duration: duration, position: .seconds(second), state: state)
+        VoiceClipPlayerLook.accessibility(
+            duration: duration,
+            position: .seconds(second),
+            state: state,
+            isPlayed: isPlayed,
+            isLive: isLive
+        )
     }
 
     /// Runs an accessibility action.
@@ -195,10 +202,11 @@ public struct VoiceClipPlayer: View {
         onPause()
     }
 
-    /// Moves the position 5 seconds in `direction`, from VoiceOver or the keyboard.
+    /// Moves the position the tokens' step in `direction`, from VoiceOver or the keyboard.
     private func step(_ direction: StepDirection) {
         guard isEnabled else { return }
-        seek(to: VoiceClipPlayerLook.stepped(second, direction, lastSecond: lastSecond))
+        let step = theme.components.voiceClipPlayer.resolvedSkipSeconds
+        seek(to: VoiceClipPlayerLook.stepped(second, direction, by: step, lastSecond: lastSecond))
     }
 
     /// Moves the position to `seconds`, and writes where it went.
@@ -206,9 +214,10 @@ public struct VoiceClipPlayer: View {
         Self.seek(position, to: seconds, events: VoiceClipPlayerEvents(log: log))
     }
 
-    /// Steps the speed to the next one.
+    /// Steps the speed to the next of the tokens' speeds.
     private func changeRate() {
-        Self.changeRate(rate, events: VoiceClipPlayerEvents(log: log))
+        let rates = theme.components.voiceClipPlayer.resolvedRates
+        Self.changeRate(rate, among: rates, events: VoiceClipPlayerEvents(log: log))
     }
 
     /// Writes a change of state, and announces a clip that failed.
@@ -243,9 +252,9 @@ public struct VoiceClipPlayer: View {
         events.seeked(to: DurationBand(seconds: seconds))
     }
 
-    /// What the speed chip does: steps `rate` to the next speed and writes it.
-    static func changeRate(_ rate: Binding<Double>, events: VoiceClipPlayerEvents) {
-        let next = VoiceClipPlayerLook.nextRate(after: rate.wrappedValue)
+    /// What the speed chip does: steps `rate` to the next of `rates` and writes it.
+    static func changeRate(_ rate: Binding<Double>, among rates: [Double], events: VoiceClipPlayerEvents) {
+        let next = VoiceClipPlayerLook.nextRate(after: rate.wrappedValue, in: rates)
         rate.wrappedValue = next
         events.rateChanged(to: next)
     }
@@ -295,6 +304,44 @@ private struct VoiceClipControl: View {
     }
 }
 
+/// The row under the waveform: the microphone where no avatar carries it, the time, a "Live" badge, and the speed chip
+/// at the trailing edge; at accessibility text sizes they stack, so none is squeezed.
+private struct VoiceClipDetails: View {
+    let time: Duration
+    let rate: Double
+    let isPlayed: Bool
+    let isLive: Bool
+    let showsMicrophone: Bool
+    let changeRate: () -> Void
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let layout = theme.stacksContent
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.xSmall))
+        layout {
+            HStack(spacing: theme.spacing.xSmall) {
+                if showsMicrophone {
+                    VoiceClipMicrophone(isPlayed: isPlayed)
+                }
+                DurationText(time)
+                    .textRole(.caption)
+            }
+            if isLive {
+                Badge(Text(VoiceClipPlayerLook.live), tone: .danger)
+            }
+            if !theme.stacksContent {
+                Spacer(minLength: 0)
+            }
+            Button(action: changeRate) {
+                Chip(VoiceClipPlayerLook.rateText(rate))
+            }
+            .buttonStyle(MarkButtonStyle(focusShape: theme.corners.smallControl))
+        }
+    }
+}
+
 /// The microphone that says whether the clip was played: filled in the accent until it is, an outline in the colour
 /// for marks after.
 private struct VoiceClipMicrophone: View {
@@ -309,27 +356,19 @@ private struct VoiceClipMicrophone: View {
 #Preview("Voice clip player") {
     let levels = (0..<40).map { abs(sin(Double($0) / 3)) }
     ThemesPreview {
-        VoiceClipPlayer(
-            levels: levels,
-            duration: .seconds(42),
-            state: .idle,
-            position: .constant(.zero),
-            rate: .constant(1),
-            isPlayed: false,
-            onPlay: {},
-            onPause: {}
-        )
-        VoiceClipPlayer(
-            levels: levels,
-            duration: .seconds(42),
-            state: .playing,
-            position: .constant(.seconds(12)),
-            rate: .constant(1.5),
-            isPlayed: true,
-            speaker: Avatar("Ada Lovelace"),
-            onPlay: {},
-            onPause: {}
-        )
+        ForEach([PlaybackState.idle, .loading, .playing, .paused, .ended], id: \.self) { state in
+            VoiceClipPlayer(
+                levels: levels,
+                duration: .seconds(42),
+                state: state,
+                position: .constant(state == .idle || state == .loading ? .zero : .seconds(12)),
+                rate: .constant(state == .playing ? 1.5 : 1),
+                isPlayed: state != .idle,
+                speaker: state == .playing ? Avatar("Ada Lovelace") : nil,
+                onPlay: {},
+                onPause: {}
+            )
+        }
         VoiceClipPlayer(
             levels: levels,
             duration: .seconds(8),

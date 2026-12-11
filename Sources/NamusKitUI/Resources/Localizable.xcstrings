@@ -1391,7 +1391,7 @@
       }
     },
     "Couldn't play" : {
-      "comment" : "What VoiceOver announces when a voice message can't be played.",
+      "comment" : "What VoiceOver announces when a voice message can't be played, and its value for the player after.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2115,6 +2115,35 @@
         }
       }
     },
+    "Live voice message, %@" : {
+      "comment" : "VoiceOver's name for a voice message's player while the message is still being recorded and arriving as it's played, with the length that has arrived in words: Live voice message, 8 seconds.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live voice message, %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लाइव वॉइस मैसेज, %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேரலை குரல் செய்தி, %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లైవ్ వాయిస్ మెసేజ్, %@"
+          }
+        }
+      }
+    },
     "Loading" : {
       "comment" : "VoiceOver's reading of content shown as placeholders while it loads.",
       "localizations" : {
@@ -2507,6 +2536,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఇక్కడ అందుబాటులో లేదు"
+          }
+        }
+      }
+    },
+    "Not played" : {
+      "comment" : "VoiceOver's value for a voice message's player before the person has played the message.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not played"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नहीं चलाया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இயக்கப்படவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్లే చేయలేదు"
           }
         }
       }

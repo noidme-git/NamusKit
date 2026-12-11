@@ -7,16 +7,11 @@ enum VoiceClipPlayerLook {
     enum Action: Hashable, Sendable {
         /// A double tap: play, or pause while playing.
         case togglePlayback
-        /// A swipe up or down: 5 seconds on or back.
+        /// A swipe up or down: the tokens' step on or back.
         case step(StepDirection)
         /// The named action: the next speed.
         case changeSpeed
     }
-
-    /// The speeds the chip steps through.
-    static let rates: [Double] = [1, 1.5, 2]
-    /// How far a swipe or an arrow key moves the position, in seconds.
-    static let stepSeconds = 5
 
     /// `duration` in whole seconds, rounded down; never below zero.
     static func seconds(_ duration: Duration) -> Int {
@@ -28,15 +23,20 @@ enum VoiceClipPlayerLook {
         lastSecond > 0 ? Double(second) / Double(lastSecond) : 0
     }
 
-    /// `second` moved 5 seconds in `direction`, within the clip.
-    static func stepped(_ second: Int, _ direction: StepDirection, lastSecond: Int) -> Int {
-        let next = direction == .increment ? second + stepSeconds : second - stepSeconds
+    /// `second` moved `step` seconds in `direction`, within the clip.
+    static func stepped(_ second: Int, _ direction: StepDirection, by step: Int, lastSecond: Int) -> Int {
+        let next = direction == .increment ? second + step : second - step
         return min(max(next, 0), lastSecond)
     }
 
-    /// The speed after `rate`: the next of ``rates``, or the first after the last.
-    static func nextRate(after rate: Double) -> Double {
-        rates.first { $0 > rate + 0.01 } ?? rates[0]
+    /// The speed after `rate` among `rates`: the one after it, round to the first after the last; for a speed that
+    /// isn't among them, the first above it, or the first.
+    static func nextRate(after rate: Double, in rates: [Double]) -> Double {
+        guard !rates.isEmpty else { return 1 }
+        if let index = rates.firstIndex(where: { abs($0 - rate) < 0.01 }) {
+            return rates[(index + 1) % rates.count]
+        }
+        return rates.first { $0 > rate } ?? rates[0]
     }
 
     /// The time shown: the position once the clip has started, its length before and after it ends.
@@ -52,14 +52,22 @@ enum VoiceClipPlayerLook {
         isPlayed ? ("mic", .neutral) : ("mic.fill", .accent)
     }
 
-    /// What VoiceOver hears of a clip of `duration` at `position` in `state`: one adjustable element, "Voice message,
-    /// 42 seconds", then "12 seconds played"; a double tap plays or pauses it, and "Change speed" is an action. Voice
-    /// Control answers to "Voice message" and to "Play" or "Pause".
-    static func accessibility(duration: Duration, position: Duration, state: PlaybackState) -> ViewAccessibility {
+    /// What VoiceOver hears of a clip of `duration` at `position` in `state`, played or not (`isPlayed`), still
+    /// arriving or not (`isLive`): one adjustable element, "Voice message, 42 seconds", or "Live voice message, 8
+    /// seconds", then its state as its value: "Not played", "12 seconds played", "In progress" while it loads, or
+    /// "Couldn't play"; a double tap plays or pauses it, or tries again, and "Change speed" is an action. Voice Control
+    /// answers to "Voice message" and to "Play" or "Pause".
+    static func accessibility(
+        duration: Duration,
+        position: Duration,
+        state: PlaybackState,
+        isPlayed: Bool = true,
+        isLive: Bool = false
+    ) -> ViewAccessibility {
         ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.given(label(duration: duration))),
-            value: .given(played(position)),
+            label: .words(.given(isLive ? liveLabel(duration: duration) : label(duration: duration))),
+            value: value(position: position, state: state, isPlayed: isPlayed),
             activation: ViewAccessibility.ActionValue(Action.togglePlayback),
             actions: [ViewAccessibility.NamedAction(.kit(changeSpeed), runs: Action.changeSpeed)],
             adjustment: ViewAccessibility.Adjustment(
@@ -67,6 +75,29 @@ enum VoiceClipPlayerLook {
                 decrement: Action.step(.decrement)
             ),
             inputLabels: [.kit(voiceMessage), .kit(state == .playing ? pauseName : playName)]
+        )
+    }
+
+    /// What VoiceOver hears of where the clip is: "In progress" while it loads, "Couldn't play" once it failed, "Not
+    /// played" before a clip the person hasn't played has started, else how much has played.
+    static func value(position: Duration, state: PlaybackState, isPlayed: Bool) -> ViewAccessibility.Words {
+        switch state {
+        case .loading: InProgressAnnouncement.value
+        case .failed: .kit(couldNotPlay)
+        case .idle where !isPlayed && position <= .zero: .kit(notPlayed)
+        case .idle, .playing, .paused, .ended: .given(played(position))
+        }
+    }
+
+    /// "Live voice message, 8 seconds": a clip still arriving, with what has arrived of it in words.
+    static func liveLabel(duration: Duration) -> Text {
+        Text(
+            "Live voice message, \(duration, format: DurationFormat.spokenStyle)",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's name for a voice message's player while the message is still being recorded and arriving \
+                as it's played, with the length that has arrived in words: Live voice message, 8 seconds.
+                """
         )
     }
 
@@ -149,7 +180,18 @@ enum VoiceClipPlayerLook {
         LocalizedStringResource(
             "Couldn't play",
             bundle: #bundle,
-            comment: "What VoiceOver announces when a voice message can't be played."
+            comment: """
+                What VoiceOver announces when a voice message can't be played, and its value for the player after.
+                """
+        )
+    }
+
+    /// "Not played".
+    static var notPlayed: LocalizedStringResource {
+        LocalizedStringResource(
+            "Not played",
+            bundle: #bundle,
+            comment: "VoiceOver's value for a voice message's player before the person has played the message."
         )
     }
 }
