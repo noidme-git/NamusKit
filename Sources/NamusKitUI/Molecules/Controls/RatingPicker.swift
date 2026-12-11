@@ -14,8 +14,10 @@ import SwiftUI
 ///
 /// The rating is a whole number from 0, no rating, to `maximum`; a value outside that range shows as the nearest end.
 /// The chosen symbols are full in the tone its ``RatingPickerTokens`` give (warning's amber by default) and the rest
-/// are outlines, so the rating shows by shape as well as colour. Disabled, it's drawn at the theme's disabled opacity
-/// and takes no input. Each change plays the theme's selection haptic.
+/// are outlines, so the rating shows by shape as well as colour; a change of rating fills or empties them with the
+/// theme's quick motion. Disabled, it's drawn at the theme's disabled opacity and takes no input. Each star a person
+/// moves the rating to plays the theme's selection haptic; a rating the app sets, such as a saved one loading, plays
+/// none.
 ///
 /// VoiceOver reads it as one adjustable element, "Rating, 3 of 5", or "Rating, No rating", and a swipe up or down
 /// moves the rating a star; a double tap does nothing, so it never sets a rating by chance. Given a title, it reads
@@ -32,7 +34,9 @@ import SwiftUI
 /// Don't use it to show a rating people can't change, such as a product's average: that's a row of
 /// ``RatingSymbol``s with the average in words.
 ///
-/// - Made of: a ``RatingSymbol`` for each position, each as wide as the minimum tap area, in a row the theme spaces.
+/// - Made of: a ``RatingSymbol`` for each position, each as wide as the minimum tap area, in a row the theme spaces,
+///   taking touches and arrow keys as every control of positions does (`takesPositionTouches` and
+///   `steppedByArrowKeys`).
 /// - Used by: an app's review forms and feedback prompts.
 public struct RatingPicker: View {
     private let title: ViewAccessibility.Words
@@ -109,6 +113,7 @@ public struct RatingPicker: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
+    @State private var moves = PositionMoves()
 
     /// The rating shown: the selection, kept from 0 to the maximum.
     private var rating: Int {
@@ -129,6 +134,7 @@ public struct RatingPicker: View {
                 .frame(minWidth: HitArea.minimumSize)
             }
         }
+        .motion(.quick, value: rating)
         .opacity(isEnabled ? 1 : theme.opacities.disabled)
         .takesPositionTouches(1...maximum, current: rating, tapped: tapped, scrubbed: scrubbed, ended: scrubEnded)
         .steppedByArrowKeys(isEnabled: isEnabled, in: RatingPickerLook.focusShape(in: theme)) { direction in
@@ -140,7 +146,7 @@ public struct RatingPicker: View {
             case .activate: break
             }
         }
-        .haptic(.selection, trigger: rating)
+        .haptic(.selection, trigger: moves)
         .onChange(of: rating) { _, rating in
             RatingPickerEvents(log: log).changed(to: rating)
         }
@@ -153,44 +159,30 @@ public struct RatingPicker: View {
 
     /// A tap on the star at `position`: that many stars, or none if it's the star already chosen.
     private func tapped(_ position: Int) {
-        let next = RatingPickerLook.ratingAfterTap(on: position, current: rating)
-        Self.rate(selection, to: next, from: rating, source: .tap, events: RatingPickerEvents(log: log))
+        rate(RatingPickerLook.ratingAfterTap(on: position, current: rating), from: rating, source: .tap)
     }
 
     /// A drag across the stars passed over the star at `position`: the rating follows the finger.
     private func scrubbed(_ position: Int) {
-        selection.wrappedValue = position
+        moves.move(selection, to: position)
     }
 
     /// A drag across the stars ended: the rating it ended on is the person's, against the one before it began.
     private func scrubEnded(_ scrub: PositionScrub.Ended) {
-        Self.rate(selection, to: scrub.to, from: scrub.from, source: .drag, events: RatingPickerEvents(log: log))
+        rate(scrub.to, from: scrub.from, source: .drag)
     }
 
     /// Moves the rating a star in `direction`, from VoiceOver or the keyboard.
     private func step(_ direction: StepDirection, source: RatingPickerEvents.Source) {
         guard isEnabled else { return }
-        let next = PositionInput.stepped(rating, direction, in: 0...maximum)
-        Self.rate(selection, to: next, from: rating, source: source, events: RatingPickerEvents(log: log))
+        rate(PositionInput.stepped(rating, direction, in: 0...maximum), from: rating, source: source)
     }
 
-    /// What a person's rating does: sets `selection` to `rating` and writes it to `events`, as a rating given or
-    /// cleared, when it differs from `previous`, the rating before they acted. A rating that stays the same writes
-    /// nothing.
-    static func rate(
-        _ selection: Binding<Int>,
-        to rating: Int,
-        from previous: Int,
-        source: RatingPickerEvents.Source,
-        events: RatingPickerEvents
-    ) {
-        selection.wrappedValue = rating
-        guard rating != previous else { return }
-        if rating == 0 {
-            events.cleared(source: source)
-        } else {
-            events.rated(rating, source: source)
-        }
+    /// What a person's rating does: sets the selection to `rating`, counting the move for the haptic where that
+    /// changes it, and writes it against `previous`, the rating before they acted.
+    private func rate(_ rating: Int, from previous: Int, source: RatingPickerEvents.Source) {
+        moves.move(selection, to: rating)
+        RatingPickerEvents(log: log).personRated(rating, from: previous, source: source)
     }
 }
 
@@ -289,14 +281,15 @@ struct RatingPickerEvents {
         log.debug("valueChanged value=\(rating)")
     }
 
-    /// A person gave `rating` stars.
-    func rated(_ rating: Int, source: Source) {
-        log.info("rated value=\(rating) source=\(name: source)")
-    }
-
-    /// A person cleared the rating.
-    func cleared(source: Source) {
-        log.info("cleared source=\(name: source)")
+    /// A person moved the rating from `previous` to `rating`, by `source`: a rating given, or cleared at 0. A rating
+    /// that stays the same writes nothing.
+    func personRated(_ rating: Int, from previous: Int, source: Source) {
+        guard rating != previous else { return }
+        if rating == 0 {
+            log.info("cleared source=\(name: source)")
+        } else {
+            log.info("rated value=\(rating) source=\(name: source)")
+        }
     }
 }
 

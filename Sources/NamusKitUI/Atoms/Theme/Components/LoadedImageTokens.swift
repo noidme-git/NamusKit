@@ -12,8 +12,9 @@ import SwiftUI
 public struct LoadedImageTokens: Sendable, Hashable {
     /// Whether the image, its placeholder and its preview are clipped to the theme's card shape. Nil: they are.
     public var isClipped: Bool?
-    /// How far a preview is blurred, in points, while the full image loads or stays hidden. Nil: the blur hidden
-    /// content takes (``SwiftUI/View/concealed(_:label:)``), an eighth of the image's longer side.
+    /// How far a preview is blurred, in points, while the full image loads. Nil: the blur hidden content takes
+    /// (``SwiftUI/View/concealed(_:label:)``), an eighth of the image's longer side. A hidden image's preview always
+    /// takes that blur, under the lock, whatever this says.
     public var previewBlurRadius: CGFloat?
 
     /// Creates loaded image tokens; each value left out keeps the theme's.

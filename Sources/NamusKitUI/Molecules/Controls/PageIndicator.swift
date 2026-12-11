@@ -19,8 +19,9 @@ import SwiftUI
 /// pages (``PageIndicatorTokens/maximumVisibleDots``) only the dots around the current page show, and the ones at the
 /// ends are smaller, saying there's more. With segments, the pages before the current one are full, the current one
 /// fills to `progress`, the share of it the app has played, and the ones after are empty. A single page, or none,
-/// draws nothing. Each change of page plays the theme's selection haptic. The selection is the page's index, from 0;
-/// one outside the pages shows as the nearest end.
+/// draws nothing. Each page a person moves the indicator to plays the theme's selection haptic; a page the app moves
+/// to, as people swipe the pages themselves or segments play on, plays none, as with the system's page control. The
+/// selection is the page's index, from 0; one outside the pages shows as the nearest end.
 ///
 /// VoiceOver reads it as one adjustable element, "Page, 2 of 6", and a swipe up or down goes to the next or the page
 /// before; a double tap does nothing. Voice Control answers to "Page". A hardware keyboard and Full Keyboard Access
@@ -65,6 +66,7 @@ public struct PageIndicator: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
+    @State private var moves = PositionMoves()
 
     /// The page shown as current: the selection, kept within the pages.
     private var page: Int {
@@ -116,7 +118,7 @@ public struct PageIndicator: View {
                     step(direction, source: .accessibility)
                 }
             }
-            .haptic(.selection, trigger: page)
+            .haptic(.selection, trigger: moves)
             .animation(theme.motion.animation(.quick), value: page)
             .onChange(of: page) { _, page in
                 PageIndicatorEvents(log: log).changed(to: page)
@@ -131,18 +133,18 @@ public struct PageIndicator: View {
     private func tapped(_ tapped: Int) {
         let next = PageIndicatorLook.pageAfterTap(on: tapped, current: page)
         guard next != page else { return }
-        Self.go(selection, to: next, source: .tap, events: PageIndicatorEvents(log: log))
+        Self.go(selection, to: next, source: .tap, events: PageIndicatorEvents(log: log), moves: &moves)
     }
 
     /// A drag across the row passed over the page at `page`: the indicator follows the finger.
     private func scrubbed(_ page: Int) {
-        selection.wrappedValue = page
+        moves.move(selection, to: page)
     }
 
     /// A drag across the row ended: the page it ended on is the one the person went to, unless it's where they began.
     private func scrubEnded(_ scrub: PositionScrub.Ended) {
         guard scrub.to != scrub.from else { return }
-        Self.go(selection, to: scrub.to, source: .scrub, events: PageIndicatorEvents(log: log))
+        Self.go(selection, to: scrub.to, source: .scrub, events: PageIndicatorEvents(log: log), moves: &moves)
     }
 
     /// Goes a page in `direction`, from VoiceOver or the keyboard.
@@ -150,19 +152,20 @@ public struct PageIndicator: View {
         guard isEnabled else { return }
         let next = PositionInput.stepped(page, direction, in: 0...(count - 1))
         guard next != page else { return }
-        Self.go(selection, to: next, source: source, events: PageIndicatorEvents(log: log))
+        Self.go(selection, to: next, source: source, events: PageIndicatorEvents(log: log), moves: &moves)
     }
 
     /// What a person going to a page does: writes the page and how they went to it to `events`, then sets
-    /// `selection` to it.
+    /// `selection` to it, counting a move in `moves` for the haptic where that changes it.
     static func go(
         _ selection: Binding<Int>,
         to page: Int,
         source: PageIndicatorEvents.Source,
-        events: PageIndicatorEvents
+        events: PageIndicatorEvents,
+        moves: inout PositionMoves
     ) {
         events.went(to: page, source: source)
-        selection.wrappedValue = page
+        moves.move(selection, to: page)
     }
 }
 

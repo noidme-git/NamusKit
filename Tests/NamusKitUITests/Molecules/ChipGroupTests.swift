@@ -62,6 +62,29 @@ struct ChipGroupTests {
         #expect(ChipGroupSelection.multiple(colours.binding, limit: -3).limit == 0)
     }
 
+    /// The chip was disabled whether or not it was chosen, so a person couldn't clear a choice that had become
+    /// unavailable.
+    @Test("A disabled option that's chosen still takes taps, and a tap clears it; one not chosen takes none")
+    func disabledChosenClears() {
+        let options = Self.options(["Hiking", "Jazz"], disabled: ["Jazz"])
+        let jazz = options[1]
+        #expect(ChipGroupLook.isTakingTaps(jazz, chosen: ["Jazz"]))
+        #expect(!ChipGroupLook.isTakingTaps(jazz, chosen: ["Hiking"]))
+        #expect(ChipGroupLook.isTakingTaps(options[0], chosen: []))
+        let log = MoleculeLog()
+        let chosen = HeldValue<Set<String>>(["Hiking", "Jazz"])
+        let selection = ChipGroupSelection.multiple(chosen.binding, limit: nil)
+        let events = ChipGroupEvents(log: log.log)
+        #expect(selection.set("Jazz", isOn: false, options: options, events: events, index: 1) == .changed)
+        #expect(chosen.value == ["Hiking"])
+        #expect(selection.set("Jazz", isOn: true, options: options, events: events, index: 1) == .unchanged)
+        #expect(chosen.value == ["Hiking"], "cleared, it can't be chosen again")
+        let drawn = AppliedAccessibilityReading.values(
+            in: ChipGroup(String("Interests"), options: options, selection: .constant(["Jazz"]))
+        )
+        #expect(drawn.contains(ChipToggle.accessibility(isOn: true)), "the chosen, disabled chip is drawn on")
+    }
+
     @Test("VoiceOver reads the group as a container named by its title, whose chips stay toggles")
     func words() {
         let group = ChipGroupLook.accessibility(title: Text(verbatim: "Interests"))
@@ -159,6 +182,10 @@ struct ChipGroupTests {
                 options: [FilterFacet.Option(id: "one", title: title)],
                 selection: .constant(nil)
             )
+        }
+        // With a limit, the count beside the title: side by side, or stacked under it at accessibility sizes.
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+            ChipGroup(title, options: one, selection: .constant(["one"]), limit: 7)
         }
         try MoleculeScripts.expectNativeDigits(
             ChipGroup(String(sample.label), options: one, selection: .constant(["one"]), limit: 7),

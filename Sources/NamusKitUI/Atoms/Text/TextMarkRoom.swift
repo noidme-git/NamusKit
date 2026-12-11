@@ -13,11 +13,17 @@ import SwiftUI
 ///     .textMarkRoom()
 /// ```
 ///
+/// The room grows with the text and has no cap of its own, a deliberate exception to capping a component's growth:
+/// it grows only as far as the marks on the text it pads do, so it's never larger than they need. Keep it at the edges
+/// words actually pass: above and below for words in a regular weight, such as a list row's or expandable text's, and
+/// at the sides too only where a heavy weight's side bearings pass the frame, such as a section header's title, whose
+/// documentation then says its words start that far in.
+///
 /// A view whose words already sit inside padding of its own, such as a chip or a banner, doesn't need it. It only lays
 /// out, and writes nothing to the log.
 ///
 /// - Made of: padding of ``Spacing/xxSmall``, grown by ``DynamicTypeGrowth/withText``.
-/// - Used by: ``ListRow``, ``SectionHeader``, ``ExpandableText``, ``FactRow``, ``StepProgress``,
+/// - Used by: ``ListRow``, ``SectionHeader``, ``ExpandableText``, ``FactRow``, ``Countdown``, ``StepProgress``,
 ///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider`` and ``ChipGroup``.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.

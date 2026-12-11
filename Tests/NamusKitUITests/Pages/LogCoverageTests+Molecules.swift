@@ -45,9 +45,9 @@ extension LogCoverageTests {
         let stage = Stage(picker(0))
         stage.show(picker(3))
         let events = RatingPickerEvents(log: log)
-        RatingPicker.rate(.constant(3), to: 4, from: 3, source: .tap, events: events)
-        RatingPicker.rate(.constant(4), to: 4, from: 4, source: .drag, events: events)
-        RatingPicker.rate(.constant(4), to: 0, from: 4, source: .accessibility, events: events)
+        events.personRated(4, from: 3, source: .tap)
+        events.personRated(4, from: 4, source: .drag)
+        events.personRated(0, from: 4, source: .accessibility)
         return [
             Written(.debug, "valueChanged value=3"),
             Written(.info, "rated value=4 source=tap"),
@@ -64,9 +64,10 @@ extension LogCoverageTests {
         let stage = Stage(indicator(0))
         stage.show(indicator(2))
         let events = PageIndicatorEvents(log: log)
-        PageIndicator.go(.constant(2), to: 3, source: .tap, events: events)
-        PageIndicator.go(.constant(3), to: 4, source: .scrub, events: events)
-        PageIndicator.go(.constant(4), to: 1, source: .keyboard, events: events)
+        var moves = PositionMoves()
+        PageIndicator.go(.constant(2), to: 3, source: .tap, events: events, moves: &moves)
+        PageIndicator.go(.constant(3), to: 4, source: .scrub, events: events, moves: &moves)
+        PageIndicator.go(.constant(4), to: 1, source: .keyboard, events: events, moves: &moves)
         return [
             Written(.debug, "pageChanged page=2"),
             Written(.info, "dotTapped page=3"),
@@ -177,7 +178,7 @@ extension LogCoverageTests {
             .writes(.loadedImage)
         case .emptyStateFailure:
             .writes(.emptyState)
-        case .actionBar, .actionBarLoading:
+        case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled:
             .writes(.actionBar)
         }
     }
@@ -243,17 +244,26 @@ extension LogCoverageTests {
         stage.show(slider(2_000...5_000))
         // VoiceOver's swipes, run on the drawn thumbs as VoiceOver runs them. A drag and the arrow keys need a screen;
         // RangeSliderTests checks the pure steps they take, the drag's in both directions, and a cancelled drag's end.
-        try? DrawnAccessibility(slider(1_000...5_000)).adjust(.increment) {
+        // They write only what moved, so the thumbs move an app's state; a swipe at a bound is refused.
+        let range = HeldValue(1_000.0...5_000.0)
+        try? DrawnAccessibility(
+            RangeSlider(appText, value: range.binding, in: 0...10_000, step: 100, format: .number).log(log)
+        ).adjust(.increment) {
             AccessibilityWords($0).label?.hasSuffix("minimum") == true
         }
-        try? DrawnAccessibility(
-            RangeSlider(appText, value: .constant(25.0), in: 1...100, format: .number).log(log)
-        ).adjust(.decrement)
+        let single = HeldValue(25.0)
+        let singleSlider = DrawnAccessibility(
+            RangeSlider(appText, value: single.binding, in: 1...100, format: .number).log(log)
+        )
+        try? singleSlider.adjust(.decrement)
+        single.value = 1
+        try? singleSlider.adjust(.decrement)
         return [
             Written(.info, "adjusted thumb=lower source=accessibility"),
             Written(.debug, "settled lowerBand=1 upperBand=3"),
             Written(.info, "adjusted thumb=value source=accessibility"),
-            Written(.debug, "settled band=1")
+            Written(.debug, "settled band=1"),
+            Written(.warning, "atMinimum thumb=value")
         ]
     }
 
