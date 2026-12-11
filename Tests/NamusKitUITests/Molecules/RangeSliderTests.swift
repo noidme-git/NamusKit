@@ -103,6 +103,7 @@ struct RangeSliderTests {
         let scale = SliderScale(bounds: 0...100, step: 1)
         let selection = RangeSliderSelection.single(single.binding)
         let drag = try #require(selection.drag(nil, grabbed: .value, movedBy: 0.1, in: scale))
+        selection.set(drag.thumb, to: scale.value(atShare: drag.startShare + 0.05), in: scale)
         selection.end(drag, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
         #expect(log.written == [
             LogCoverageTests.Written(.info, "adjusted thumb=value source=drag"),
@@ -253,5 +254,44 @@ struct RangeSliderTests {
         let custom = RangeSliderMetrics(RangeSliderTokens(tone: .success, showsValues: false), in: theme)
         #expect(custom.tone == .success)
         #expect(!custom.showsValues)
+    }
+}
+
+/// What a slider writes where a tap or a step moved nothing.
+extension RangeSliderTests {
+    /// With a minimum distance of zero, a plain tap on a thumb ended as a drag, and wrote an adjustment at info.
+    @Test("A tap on a thumb, or a drag back to where it began, writes no adjustment; a cancelled one only its cancel")
+    func tapWritesNothing() throws {
+        let log = MoleculeLog()
+        let scale = SliderScale(bounds: 0...100, step: 1)
+        let selection = RangeSliderSelection.single(HeldValue(40.0).binding)
+        let tap = try #require(selection.drag(nil, grabbed: .value, movedBy: 0, in: scale))
+        selection.end(tap, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written.isEmpty)
+        selection.end(tap, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written == [LogCoverageTests.Written(.debug, "cancelled thumb=value")])
+    }
+
+    @Test("A step at a bound, or against the other thumb, moves nothing and is written as refused at warning")
+    func stepRefusedAtBound() {
+        let log = MoleculeLog()
+        let events = RangeSliderEvents(log: log.log)
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let range = HeldValue(0.0...5_000.0)
+        let selection = RangeSliderSelection.range(range.binding)
+        selection.step(.lower, by: -1, source: .keyboard, in: scale, events: events)
+        let touching = HeldValue(5_000.0...5_000.0)
+        RangeSliderSelection.range(touching.binding)
+            .step(.lower, by: 1, source: .accessibility, in: scale, events: events)
+        let single = HeldValue(10_000.0)
+        RangeSliderSelection.single(single.binding).step(.value, by: 1, source: .keyboard, in: scale, events: events)
+        #expect(range.value == 0...5_000)
+        #expect(touching.value == 5_000...5_000)
+        #expect(single.value == 10_000)
+        #expect(log.written == [
+            LogCoverageTests.Written(.warning, "atMinimum thumb=lower"),
+            LogCoverageTests.Written(.warning, "atMaximum thumb=lower"),
+            LogCoverageTests.Written(.warning, "atMaximum thumb=value")
+        ])
     }
 }

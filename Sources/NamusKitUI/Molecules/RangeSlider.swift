@@ -24,8 +24,9 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.range-slider", once a value settles, never while it moves: at info which thumb a
 /// person moved and how (a drag, the keyboard or VoiceOver), and at debug the quarter of the range each value settled
-/// in, and a drag the system cancelled, as an alert or a scroll does. Never the values, which can be an amount, an
-/// age or a distance.
+/// in, and a drag the system cancelled, as an alert or a scroll does; a tap or a step that moved nothing writes no
+/// adjustment, and a step refused at a bound or against the other thumb is written at warning. Never the values,
+/// which can be an amount, an age or a distance.
 ///
 /// Don't use it for a few named choices, such as sizes: that's a ``ChipGroup``. Don't use it for a count people add
 /// one at a time: that's a ``QuantityStepper``.
@@ -330,40 +331,6 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             .textRole(.secondary)
         }
         .viewAccessibility(.hidden)
-    }
-}
-
-/// What a slider writes to the log, under "ui.range-slider": which thumb a person moved, and where its values
-/// settled, as quarters of the range; never a value.
-struct RangeSliderEvents {
-    private let log: Log
-
-    /// The category its entries carry.
-    static let category = "ui.range-slider"
-
-    /// Events written to `log`, under the slider's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// A person moved `thumb`, from `source`.
-    func adjusted(_ thumb: RangeSliderThumb, source: InputSource) {
-        log.info("adjusted thumb=\(name: thumb) source=\(name: source)")
-    }
-
-    /// The system cancelled a drag of `thumb`, as it does when an alert or a scroll takes the touch.
-    func cancelled(_ thumb: RangeSliderThumb) {
-        log.debug("cancelled thumb=\(name: thumb)")
-    }
-
-    /// The values settled at `values`: written as the quarter of `scale` each end of a range is in, or the one value
-    /// is in.
-    func settled(_ values: SliderValues, isRange: Bool, in scale: SliderScale) {
-        if isRange {
-            log.debug("settled lowerBand=\(scale.band(of: values.lower)) upperBand=\(scale.band(of: values.upper))")
-        } else {
-            log.debug("settled band=\(scale.band(of: values.upper))")
-        }
     }
 }
 
