@@ -6,7 +6,10 @@ import NamusKitLanguage
 /// app's ``BackendClient``, checked by NamusKitLanguage's `SettingsVerifier`, and applied in place of the bundled
 /// defaults until they expire.
 ///
-/// A payload is fetched when the app first shows, and again each time the settings' `refresh` has passed while it
+/// A payload is fetched when the app first shows, and again each time the settings' `refresh` has passed since the
+/// last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`, however short a `refresh` the
+/// definition gives. A fetch that fails is tried again after a wait that starts at 30 seconds and doubles with each
+/// failure in a row, up to that refresh; a fetch cut short as the app stopped showing is tried again as soon as it
 /// shows. One that's refused as a whole (badly signed, for another app, expired, or older than the last accepted)
 /// changes nothing; the values in force stay. The newest accepted payload is kept, as it came, in the store the app
 /// keeps state in, under a key of its own that a data wipe leaves alone: read back at the next run, it's checked
@@ -14,10 +17,14 @@ import NamusKitLanguage
 /// a setting back. Once a payload's expiry passes, every setting goes back to its bundled default until a newer one
 /// arrives.
 ///
-/// It writes under "renderer.settings": at debug each fetch; at notice the settings applied, by count, and their
-/// expiry; at warning a fetch or a payload that failed, with the error's summary. Never a value.
+/// It writes under "renderer.settings": at debug each fetch, and a kept payload that expired; at notice the settings
+/// applied, by count, and their expiry; at warning a fetch or a payload that failed, with the error's summary and when
+/// it's tried again, and a kept payload refused for any reason but its age. Never a value.
 @MainActor
 final class RemoteSettings {
+    /// The wait before trying a failed fetch again the first time; it doubles with each failure in a row.
+    static let firstRetry: Duration = .seconds(30)
+
     private let app: ValidatedApp
     private let remote: SettingsDefinition.Remote
     private let client: any BackendClient
@@ -26,14 +33,18 @@ final class RemoteSettings {
     private let storeKey: String?
     private let stopwatch: Stopwatch
     private let startDate: Date
-    private let deadline: Duration
+    private let timeout: Duration
+    /// How long after a fetch ends the next is due: the settings' `refresh`, held to the limits' minimum.
+    private let interval: Duration
     private let log: Log
     private let apply: @MainActor ([Identifier: Value]) -> Void
 
     /// The sequence of the newest payload accepted; nil before one is.
     private(set) var sequence: Int?
     /// When the next fetch is due, as a reading of the app's clock.
-    private var nextFetch: Duration = .zero
+    private(set) var nextFetch: Duration = .zero
+    /// How many fetches in a row failed.
+    private var failures = 0
     private var fetching: Task<Void, Never>?
     private var expiring: Task<Void, Never>?
 
@@ -43,7 +54,8 @@ final class RemoteSettings {
     /// - Parameters:
     ///   - store: Where the newest accepted payload is kept between runs; nil to keep it only while the app runs.
     ///   - storeKey: The key it's kept under.
-    ///   - deadline: How long a fetch may take when the endpoint declares no `timeout`.
+    ///   - limits: How long a fetch may take when the endpoint declares no `timeout` (`loadTimeout`), and the shortest
+    ///     time between fetches (`minimumSettingsRefresh`).
     ///   - apply: Puts the accepted values in place of the defaults; empty puts every default back.
     init?(
         app: ValidatedApp,
@@ -52,7 +64,7 @@ final class RemoteSettings {
         storeKey: String?,
         stopwatch: Stopwatch,
         startDate: Date,
-        deadline: Duration,
+        limits: RendererLimits,
         log: Log,
         apply: @escaping @MainActor ([Identifier: Value]) -> Void
     ) {
@@ -66,7 +78,8 @@ final class RemoteSettings {
         self.storeKey = storeKey
         self.stopwatch = stopwatch
         self.startDate = startDate
-        self.deadline = app.endpoint(named: remote.endpoint)?.timeout ?? deadline
+        timeout = limits.timeout(forEndpoint: remote.endpoint, in: app, otherwise: limits.loadTimeout)
+        interval = max(remote.refresh, limits.minimumSettingsRefresh)
         var log = log
         log.category = "renderer.settings"
         self.log = log
@@ -88,14 +101,16 @@ final class RemoteSettings {
     /// Applies the payload kept from an earlier run while it's still valid.
     func restore() {
         guard let store, let storeKey, let envelope = store.load(storeKey) else { return }
-        guard let verified = try? verifier.verify(envelope, at: now, lastSequence: sequence) else {
-            log.debug("The kept remote settings no longer apply")
-            return
+        do {
+            accept(try verifier.verify(envelope, at: now, lastSequence: sequence))
+        } catch .settingsRejected(.expired) {
+            log.debug("The kept remote settings expired")
+        } catch {
+            log.warning("Refused the kept remote settings: \(error)")
         }
-        accept(verified)
     }
 
-    /// Fetches the settings when they're due, and again each time `refresh` passes, until ``stop()``.
+    /// Fetches the settings when they're due, and again each time they're due after, until ``stop()``.
     func start() {
         guard fetching == nil else { return }
         let stopwatch = stopwatch
@@ -113,24 +128,32 @@ final class RemoteSettings {
         fetching = nil
     }
 
-    /// Fetches the payload once, and applies it when it's accepted.
+    /// Fetches the payload once, applies it when it's accepted, and sets when the next fetch is due: the interval after
+    /// a fetch that ended, a growing wait after one that failed, and at once after one cut short.
     func fetch() async {
-        nextFetch = stopwatch.elapsed + remote.refresh
         guard let request = BackendRequest(endpoint: remote.endpoint, arguments: [:], in: app) else {
+            nextFetch = stopwatch.elapsed + interval
             log.warning("Couldn't fetch the remote settings: their endpoint can't be reached")
             return
         }
         log.debug("Fetching the remote settings")
         let client = client
         do {
-            let envelope = try await Deadline.run(within: deadline, on: stopwatch) { try await client.send(request) }
+            let envelope = try await Deadline.run(within: timeout, on: stopwatch) { try await client.send(request) }
+            failures = 0
+            nextFetch = stopwatch.elapsed + interval
             let verified = try verifier.verify(envelope, at: now, lastSequence: sequence)
             accept(verified)
             if let store, let storeKey { store.save(envelope, to: storeKey) }
-        } catch is CancellationError {
-            return
+        } catch LanguageError.settingsRejected(let reason) {
+            log.warning("Refused the fetched remote settings: \(public: reason.rawValue)")
         } catch {
-            log.warning("Couldn't refresh the remote settings: \(error)")
+            // Cut short as the app stopped showing: due at once when it shows again.
+            if Task.isCancelled { return }
+            failures += 1
+            let wait = min(interval, Self.firstRetry * (1 << min(failures - 1, 20)))
+            nextFetch = stopwatch.elapsed + wait
+            log.warning("Couldn't refresh the remote settings: \(error); trying again in \(wait)")
         }
     }
 
