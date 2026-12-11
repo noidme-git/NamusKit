@@ -101,12 +101,12 @@ final class RunningList {
 /// What one screen instance holds while it's on a stack: its state, its data sources, the alerts it shows, and the
 /// action lists still running in it.
 ///
-/// A session owns the tasks it starts. Its sources listen while the app shows (``startListening(_:)`` and
-/// ``stopListening()``), and ``stop(includingLeavingLists:)`` ends it for good when its screen leaves every stack: it
+/// A session owns the tasks it starts. Its sources listen while the app shows (``listen(_:)`` and
+/// ``stopListening()``), and ``stop()`` ends it for good when its screen leaves every stack: it
 /// stops its sources, cancels the action lists still running in it, and answers a link still waiting with no, so
 /// nothing a gone screen started can push, present or wait for a person who will never see it. Only a list leaving
-/// with its screen (``RunningList``) runs on, held to what a leaving list may do, until it ends or the runtime that
-/// let the session go is let go itself.
+/// with its screen (``RunningList``) runs on, held to what a leaving list may do, until it ends or the run that let
+/// the session go ends itself (``end()``), after which no list starts in it.
 @MainActor
 @Observable
 final class ScreenSession {
@@ -128,8 +128,10 @@ final class ScreenSession {
 
     /// The events whose lists still run, so a second tap waits for none.
     @ObservationIgnored var runningEvents: Set<String> = []
-    /// Whether the session ended: its screen left every stack.
+    /// Whether the session stopped: its screen left every stack.
     @ObservationIgnored private(set) var isStopped = false
+    /// Whether the session ended with its run: no list runs in it again, not even one leaving with its screen.
+    @ObservationIgnored private(set) var isEnded = false
     /// Whether its sources are listening.
     var isListening: Bool { !listeners.isEmpty }
     /// What listens to the data sources while the app shows.
@@ -163,12 +165,11 @@ final class ScreenSession {
         }
     }
 
-    /// Runs `work`, the action list `list`, as one of the screen's own tasks, which ``stop(includingLeavingLists:)``
-    /// cancels unless the list is leaving; nil, running nothing, once the session has stopped and the list isn't
-    /// leaving.
+    /// Runs `work`, the action list `list`, as one of the screen's own tasks, which ``stop()`` cancels unless the list
+    /// is leaving; nil, running nothing, once the session has stopped and the list isn't leaving, or once it ended.
     @discardableResult
     func run(_ list: RunningList, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
-        guard !isStopped || list.isLeaving else { return nil }
+        guard !isEnded, !isStopped || list.isLeaving else { return nil }
         let number = nextTask
         nextTask += 1
         let task = Task { [weak self] in
@@ -186,19 +187,27 @@ final class ScreenSession {
         for cell in sources.values { cell.markReported() }
     }
 
-    /// Ends the session for good: stops its sources, cancels the action lists still running in it, and answers a link
-    /// still waiting with no. A list leaving with its screen runs on, unless `includingLeavingLists`, as when the
-    /// runtime itself is let go.
-    func stop(includingLeavingLists: Bool = false) {
+    /// Stops the session as its screen leaves every stack: stops its sources, cancels the action lists still running
+    /// in it, and answers a link still waiting with no. A list leaving with its screen runs on.
+    func stop() {
         if !isStopped {
             isStopped = true
             stopListening()
         }
-        for (number, running) in lists where includingLeavingLists || !running.list.isLeaving {
+        for (number, running) in lists where !running.list.isLeaving {
             running.task.cancel()
             lists[number] = nil
         }
         answerPendingLink(false)
+    }
+
+    /// Ends the session with its run: stops it, cancels every list still running in it, a list leaving with its screen
+    /// too, and starts none again.
+    func end() {
+        stop()
+        isEnded = true
+        for running in lists.values { running.task.cancel() }
+        lists.removeAll()
     }
 
     /// Answers the link waiting for the person: true opens it.

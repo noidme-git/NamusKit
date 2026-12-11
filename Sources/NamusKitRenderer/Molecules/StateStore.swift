@@ -52,9 +52,11 @@ struct KeptStateSaving: Sendable {
 ///
 /// App state declared `persist`, and not sensitive, is kept between runs in the app's `KeyValueStore`, all of it under
 /// one key, and read back through the same checks as any write: a kept value that no longer fits its declaration is
-/// dropped for the initial one. A write is saved once the app's clock has moved on by the saving's delay, so typing
-/// into a kept field saves once the person pauses, not once a keystroke; ``saveKept()`` saves what's waiting at once,
-/// as the runtime does when the app stops showing.
+/// dropped for the initial one. Saving is throttled, at most once per the saving's delay on the app's clock: the first
+/// write starts the wait, and every write within it is saved with it when it ends, so typing into a kept field saves
+/// now and then, never once a keystroke, and a write is never more than the delay from being kept. ``saveKept()``
+/// saves what's waiting at once, as the runtime does when the app stops showing; ``close()`` ends saving for good, as
+/// the run ends, so nothing written after can be kept.
 ///
 /// It writes under "renderer.state": at debug each write and reset, by path, and each save, by count and size; at
 /// info the kept values a data wipe put back, by count; at warning each refusal, with the path and the reason, kept
@@ -77,6 +79,8 @@ final class StateStore {
     private var unkeptKeys: Set<String> = []
     /// The save waiting out the delay; nil when no write is waiting to be saved.
     private(set) var pendingSave: Task<Void, Never>?
+    /// Whether saving ended for good, as the run did.
+    private(set) var isClosed = false
 
     /// A store of `declarations`, each starting at its value in `initialValues`.
     ///
@@ -235,9 +239,9 @@ final class StateStore {
     }
 
     /// Saves the kept values once the saving's delay has passed since this write, unless a save is already waiting:
-    /// every write before it is saved with it.
+    /// every write before it ends is saved with it. Nothing once the store is closed.
     private func keep() {
-        guard let saving, pendingSave == nil else { return }
+        guard let saving, !isClosed, pendingSave == nil else { return }
         let deadline = saving.stopwatch.elapsed + saving.delay
         pendingSave = Task { [weak self] in
             do {
@@ -252,7 +256,7 @@ final class StateStore {
     /// Saves the kept values now if a write is waiting to be saved: as the app stops showing, and as its run is let
     /// go, so a write in the delay isn't lost.
     func saveKept() {
-        guard let saving, let pending = pendingSave else { return }
+        guard let saving, !isClosed, let pending = pendingSave else { return }
         pending.cancel()
         pendingSave = nil
         var values: [String: Value] = [:]
@@ -271,6 +275,16 @@ final class StateStore {
         } else {
             log.error("Couldn't keep app state: its values didn't encode")
         }
+    }
+
+    /// Ends saving for good, as the run that holds the store ends: drops a save still waiting, and no later write or
+    /// ``saveKept()`` is saved, so a list still running as its screen is torn down can't keep anything again. Save what
+    /// should be kept first. The values stay readable and writable in memory.
+    func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        pendingSave?.cancel()
+        pendingSave = nil
     }
 }
 

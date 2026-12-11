@@ -7,7 +7,7 @@ import NamusKitRealtime
 /// words, data, links, backends, permissions, share sheet, network state, kept state, clock and log come from.
 ///
 /// Every part has a default that fails closed: no capability is allowed, no data source has data, no in-app link
-/// opens, no request reaches a backend, no permission is asked for, nothing is shared, the network's state is unknown,
+/// opens, no request reaches a backend, no permission is asked for, nothing is shared, the device is assumed online,
 /// and no state is kept between runs, until the app says otherwise.
 ///
 /// ```swift
@@ -39,8 +39,9 @@ public struct RendererConfiguration: Sendable {
     public var permissions: (any PermissionRequester)?
     /// What shows the system share sheet; nil to refuse `share.show`.
     public var sharing: (any SharePresenter)?
-    /// What tells the renderer whether the device is online, which formulas read as `env.isOnline`; nil leaves it
-    /// unknown, so a formula reading it has no value.
+    /// What tells the renderer whether the device is online, which formulas read as `env.isOnline`; nil assumes it's
+    /// online, as `env.isOnline` is also read until the monitor's first report, since the language types it as a value
+    /// that's always there.
     public var network: (any NetworkMonitor)?
     /// Where app state declared `persist` is kept between runs; nil to keep nothing. The ``HostedApp`` running the
     /// app erases it through its data wipe step (``HostedApp/register(into:)``).
