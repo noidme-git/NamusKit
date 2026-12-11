@@ -22,7 +22,7 @@ import SwiftUI
 /// Don't use it to divide unrelated content: that's a ``Separator``.
 ///
 /// - Made of: a line as wide as the theme's emphasized edge, in the palette's colours.
-/// - Used by: an app's step bars and timelines, between ``StepMarker``s.
+/// - Used by: ``StepProgress``, ``StatusTimeline``, and an app's step bars and timelines, between ``StepMarker``s.
 public struct StepConnector: View {
     private let status: ProgressStep.Status
     private let axis: Axis
