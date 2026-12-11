@@ -117,6 +117,23 @@ struct NumberPadTests {
         #expect(NumberPadLook.lockoutAccessibility.englishLabel == "Try again in")
     }
 
+    @Test("A locked pad redraws as it appears and at the lockout's end; an unlocked one only as it appears")
+    func lockSchedule() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        let end = start.addingTimeInterval(300)
+        #expect(NumberPadLockSchedule(end: end).entries(from: start, mode: .normal) == [start, end])
+        #expect(NumberPadLockSchedule(end: start).entries(from: start, mode: .normal) == [start])
+        #expect(NumberPadLockSchedule(end: nil).entries(from: start, mode: .normal) == [start])
+    }
+
+    @Test("As drawn, a pad locked until later shows the lockout's countdown, read as \"Try again in\"")
+    func drawsLockout() {
+        let locked = NumberPad(code: .constant(""), lockedUntil: Date.now.addingTimeInterval(300))
+        let unlocked = NumberPad(code: .constant(""))
+        #expect(AppliedAccessibilityReading.values(in: locked).contains(NumberPadLook.lockoutAccessibility))
+        #expect(!AppliedAccessibilityReading.values(in: unlocked).contains(NumberPadLook.lockoutAccessibility))
+    }
+
     @Test("A refused code shakes the dots, settling back; where motion is reduced they fade instead and don't move")
     func shake() {
         let offsets = NumberPadLook.shakeOffsets(distance: 8)

@@ -100,7 +100,7 @@ public struct NumberPad: View {
     public var body: some View {
         let tokens = theme.components.numberPad
         let spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.large)
-        TimelineView(.explicit(lockedUntil.map { [$0] } ?? [])) { context in
+        TimelineView(NumberPadLockSchedule(end: lockedUntil)) { context in
             let isLocked = NumberPadLook.isLocked(until: lockedUntil, at: context.date)
             VStack(spacing: spacing) {
                 NumberPadDots(count: code.wrappedValue.count, length: length, refusals: refusalsShown)
@@ -227,6 +227,20 @@ private struct NumberPadLockout: View {
             }
         }
         .textMarkRoom(.vertical)
+    }
+}
+
+/// When a number pad redraws for its lockout: as it appears, so a pad that's locked shows it at once, then at the
+/// lockout's end, when the keys come back. An explicit schedule of the end alone would draw its first frame at the
+/// end, as if the lockout were already over.
+struct NumberPadLockSchedule: TimelineSchedule {
+    /// When the lockout ends; nil for none.
+    let end: Date?
+
+    /// `startDate`, then the lockout's end while it's still to come.
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> [Date] {
+        guard let end, end > startDate else { return [startDate] }
+        return [startDate, end]
     }
 }
 
