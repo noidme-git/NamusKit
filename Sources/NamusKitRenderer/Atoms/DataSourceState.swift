@@ -102,6 +102,9 @@ public struct DataSourceRequest: Hashable, Sendable {
     /// The source's definition: where its values come from, how they're cached and paged, and whether they're
     /// sensitive.
     public let definition: DataDefinition.Source
+    /// The type of the source's values: its endpoint's response, its socket's message, its bundled file's type, or a
+    /// list of its provider's items. A loader reads content as this type with NamusKitLanguage's `ContentDecoder`.
+    public let valueType: ValueType
     /// The arguments, each already computed and checked.
     public let arguments: [Identifier: Value]
 
@@ -110,11 +113,13 @@ public struct DataSourceRequest: Hashable, Sendable {
         name: Identifier,
         source: QualifiedName,
         definition: DataDefinition.Source,
+        valueType: ValueType,
         arguments: [Identifier: Value]
     ) {
         self.name = name
         self.source = source
         self.definition = definition
+        self.valueType = valueType
         self.arguments = arguments
     }
 }
