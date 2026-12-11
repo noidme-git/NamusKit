@@ -187,7 +187,8 @@ private struct ScrimModifier: ViewModifier {
 ///
 /// A node makes an element of its own only when it asks (``AccessibilityElement``): otherwise what it says goes on
 /// what its component draws, so a button's label and actions, and a text's header trait, are on the element VoiceOver
-/// focuses.
+/// focuses. Each part applies only when the node gives it, so a component's own label, order, hidden decorations and
+/// actions stay where the node says nothing.
 private struct AccessibilityModifier: ViewModifier {
     let modifiers: ResolvedModifiers
     let node: ResolvedNode
@@ -206,16 +207,51 @@ private struct AccessibilityModifier: ViewModifier {
     private func describe(_ content: some View) -> some View {
         content
             .modifier(OptionalLabel(label: modifiers.label, hint: modifiers.hint, value: modifiers.value))
-            .accessibilityHidden(modifiers.isHidden)
-            .accessibilityAddTraits(modifiers.isHeader ? .isHeader : [])
-            .accessibilitySortPriority(Double(modifiers.sortPriority ?? 0))
-            .accessibilityActions {
-                ForEach(modifiers.actionNames.indices, id: \.self) { index in
-                    Button(modifiers.actionNames[index]) {
+            .modifier(OptionalTraits(
+                isHidden: modifiers.isHidden,
+                isHeader: modifiers.isHeader,
+                sortPriority: modifiers.sortPriority
+            ))
+            .modifier(OptionalActions(names: modifiers.actionNames, node: node))
+    }
+}
+
+/// Hides an element, marks it a header and orders it only where the node says so, so a component's own order and the
+/// parts it hides as decorative stay where the node gives none.
+private struct OptionalTraits: ViewModifier {
+    let isHidden: Bool
+    let isHeader: Bool
+    let sortPriority: Int?
+
+    func body(content: Content) -> some View {
+        let marked = content
+            .accessibilityHidden(true, isEnabled: isHidden)
+            .accessibilityAddTraits(isHeader ? .isHeader : [])
+        if let sortPriority {
+            marked.accessibilitySortPriority(Double(sortPriority))
+        } else {
+            marked
+        }
+    }
+}
+
+/// Offers the node's named actions, only when it names some, so a component's own actions stay otherwise.
+private struct OptionalActions: ViewModifier {
+    let names: [String]
+    let node: ResolvedNode
+
+    func body(content: Content) -> some View {
+        if names.isEmpty {
+            content
+        } else {
+            content.accessibilityActions {
+                ForEach(names.indices, id: \.self) { index in
+                    Button(names[index]) {
                         node.performAccessibilityAction(at: index)
                     }
                 }
             }
+        }
     }
 }
 
