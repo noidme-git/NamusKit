@@ -215,6 +215,14 @@ ends with what it's made of and what uses it.
 - ``AvatarPresenceTokens``
 - ``AvatarEditableTokens``
 - ``AvatarRingTokens``
+- ``AvatarStackTokens``
+- ``CouponFieldTokens``
+- ``PollOptionRowTokens``
+- ``ReceiptRowTokens``
+- ``HoldToConfirmButtonTokens``
+- ``NumberPadTokens``
+- ``SuggestionChipsTokens``
+- ``QuotaMeterTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -383,3 +391,14 @@ ends with what it's made of and what uses it.
 - ``AvatarRing``
 - ``Avatar/ring(_:)``
 - ``DecoratedAvatar``
+
+### Molecules: codes, choices, confirming and allowances
+
+- ``AvatarStack``
+- ``ReceiptRow``
+- ``CouponField``
+- ``NumberPad``
+- ``PollOptionRow``
+- ``SuggestionChips``
+- ``HoldToConfirmButton``
+- ``QuotaMeter``

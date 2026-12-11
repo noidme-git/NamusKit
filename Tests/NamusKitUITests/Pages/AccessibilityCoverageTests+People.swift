@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the people molecules' samples.
-    static func peopleReading(of sample: PeopleSample) -> Reading {
+    static func peopleReading(of sample: PeopleSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .avatarPresence:
             .element(DecoratedAvatarLook.accessibility(presence: .online, ring: nil))
@@ -35,6 +35,14 @@ extension AccessibilityCoverageTests {
                 ),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .avatarStack:
+            .element(AvatarStackLook.accessibility(names: ["Ada Lovelace", "Grace Hopper"], overflow: 0, label: nil))
+        case .avatarStackOverflow:
+            .element(AvatarStackLook.accessibility(
+                names: Array(PeopleSampleView.crowd.prefix(3)),
+                overflow: 117,
+                label: nil
+            ))
         }
     }
 

@@ -34,7 +34,14 @@ struct StringCatalogTests {
         // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
         "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
         "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
-        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo"
+        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
+        // Molecules: stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
+        "%lld more", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
+        "Suggestions", "Asks you to confirm", "Cancel", "Coupon code", "Apply", "Applied", "Code applied",
+        "Couldn't apply the code", "This code isn't valid", "This code has expired",
+        "This code doesn't apply to this order", "This code has already been used", "Passcode",
+        "%lld of %lld digits entered", "Delete digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
+        "Passcode not accepted", "Too many attempts", "Try again in", "Try again now"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -49,7 +56,9 @@ struct StringCatalogTests {
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
         "status-timeline.name": "History", "tag-list.name": "Tags",
         // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
-        "quantity-stepper.remove": "Remove"
+        "quantity-stepper.remove": "Remove",
+        // The coupon field's button that takes an applied code away.
+        "coupon-field.remove": "Remove"
     ]
 
     let catalog: StringCatalog
