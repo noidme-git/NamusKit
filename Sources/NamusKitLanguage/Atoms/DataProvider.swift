@@ -3,7 +3,7 @@
 ///
 /// The provider declares its item record, marking the fields that hold personal data, and the other types its fields
 /// use. The renderer subscribes with ``feed`` and shows each snapshot.
-public struct DataProvider: Identifiable, Sendable {
+public struct DataProvider: Sendable {
     /// What a screen asks a provider for.
     public struct Request: Sendable {
         /// The arguments by parameter name.
@@ -35,7 +35,7 @@ public struct DataProvider: Identifiable, Sendable {
     /// The provider's name.
     public let name: QualifiedName
     /// Its parameters.
-    public let parameters: [Parameter]
+    public let parameters: [ParameterDeclaration]
     /// The record each item is.
     public let item: RecordType
     /// Other records its fields use.
@@ -49,13 +49,10 @@ public struct DataProvider: Identifiable, Sendable {
     /// Starts sending snapshots for a request, until the stream is cancelled or ends.
     public let feed: @Sendable (Request) -> AsyncThrowingStream<Snapshot, any Error>
 
-    /// The provider's name, which identifies it in a registry.
-    public var id: QualifiedName { name }
-
     /// A provider.
     public init(
         _ name: QualifiedName,
-        parameters: [Parameter] = [],
+        parameters: [ParameterDeclaration] = [],
         item: RecordType,
         records: [RecordType] = [],
         enumerations: [EnumerationType] = [],

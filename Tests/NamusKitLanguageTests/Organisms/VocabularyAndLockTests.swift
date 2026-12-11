@@ -26,12 +26,12 @@ import Testing
                 registry.add(Capability("api.send", effects: [.network]) { _ in .null })
                 registry.add(Capability("send", effects: [.network]) { _ in .null })
                 registry.add(
-                    Capability("note.save", parameters: [Parameter("body", .text)], effects: [.storage]) { _ in .null }
+                    Capability("note.save", parameters: [ParameterDeclaration("body", .text)], effects: [.storage]) { _ in .null }
                 )
                 registry.add(RecordType("bad name", fields: [RecordType.Field("id", .id)]))
                 registry.add(RecordType("Empty", fields: []))
                 registry.add(RecordType("Owner", fields: [RecordType.Field("pet", .named("Pet"))]))
-                registry.add(NativeScreen("scanner", parameters: [Parameter("mode", .named("Mode"))]))
+                registry.add(NativeScreen("scanner", parameters: [ParameterDeclaration("mode", .named("Mode"))]))
                 return registry
             }()
         )
@@ -52,6 +52,49 @@ import Testing
             registry.add(RecordType("MessageRow", fields: [RecordType.Field("id", .id)]))
         }
         #expect(vocabulary.problems.map(\.code) == [.duplicateName])
+    }
+
+    @Test func twoKitsRegisteringOneNameAreReportedAndTheFirstIsKept() {
+        let vocabulary = TestVocabulary.vocabulary { registry in
+            registry.add(Capability("purchase.buy", effects: [.money]) { _ in .bool(false) })
+            registry.add(ComponentSchema("Button"))
+            registry.add(NativeScreen("camera"))
+            registry.add(
+                DataProvider("messages.timeline", item: TestVocabulary.messageRow) { _ in
+                    AsyncThrowingStream { $0.finish() }
+                }
+            )
+        }
+        #expect(vocabulary.problems.map(\.code) == [.duplicateName, .duplicateName, .duplicateName, .duplicateName])
+        #expect(vocabulary.capabilities["purchase.buy"]?.parameters.map(\.name) == ["productID"])
+        #expect(vocabulary.components["Button"]?.events == [.tap])
+        #expect(vocabulary.nativeScreens["camera"]?.parameters.count == 1)
+        #expect(vocabulary.providers["messages.timeline"]?.isPaged == true)
+    }
+
+    @Test func anIdenticalTypeMayBeRegisteredByTwoKits() {
+        let vocabulary = TestVocabulary.vocabulary { registry in registry.add(TestVocabulary.deliveryStatus) }
+        #expect(vocabulary.problems.isEmpty)
+    }
+
+    @Test func aCapabilityAPersonMustStartCantRunOnAnyEvent() {
+        let vocabulary = TestVocabulary.vocabulary { registry in
+            registry.add(Capability("call.start", effects: [.communication], trigger: .anyEvent) { _ in .null })
+            registry.add(Capability("photo.take", effects: [.camera], trigger: .anyEvent) { _ in .null })
+            registry.add(Capability("cache.trim", effects: [.storage], trigger: .anyEvent) { _ in .null })
+        }
+        #expect(vocabulary.problems.map(\.code) == [.userActionRequired, .userActionRequired])
+        #expect(vocabulary.capabilities["cache.trim"] != nil)
+        #expect(vocabulary.capabilities["call.start"] == nil)
+    }
+
+    @Test func moneyAndCommunicationRunOneCallAtATimeUnlessToldOtherwise() {
+        let capabilities = TestVocabulary.standard.capabilities
+        #expect(capabilities["purchase.buy"]?.exclusivity == .exclusive)
+        #expect(capabilities["message.send"]?.exclusivity == .exclusive)
+        #expect(capabilities["conversation.markRead"]?.exclusivity == .concurrent)
+        let overlapping = Capability("message.react", effects: [.communication], exclusivity: .concurrent) { _ in .null }
+        #expect(overlapping.exclusivity == .concurrent)
     }
 }
 

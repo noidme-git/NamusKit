@@ -10,7 +10,7 @@
 ///     events: [.tap],
 ///     accessibleName: .required(property: "title")))
 /// ```
-public struct ComponentSchema: Identifiable, Hashable, Sendable {
+public struct ComponentSchema: Hashable, Sendable {
     /// How a property may be given.
     public enum Input: String, Hashable, Sendable {
         /// A literal or a formula. A `text` property takes words, untranslated words, or a formula of type `string`.
@@ -113,9 +113,6 @@ public struct ComponentSchema: Identifiable, Hashable, Sendable {
     public let acceptsChildren: Bool
     /// Whether it needs a name for VoiceOver.
     public let accessibleName: AccessibleName
-
-    /// The component's type name, which identifies it in a registry.
-    public var id: ComponentType { type }
 
     /// A schema.
     public init(

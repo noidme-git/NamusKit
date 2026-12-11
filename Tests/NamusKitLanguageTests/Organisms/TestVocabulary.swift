@@ -16,7 +16,7 @@ enum TestVocabulary {
         registry.add(deliveryStatus)
         registry.add(availability)
         for provider in providers { registry.add(provider) }
-        registry.add(NativeScreen("camera", parameters: [Parameter("purpose", .string)]))
+        registry.add(NativeScreen("camera", parameters: [ParameterDeclaration("purpose", .string)]))
         extra(&registry)
         return registry
     }
@@ -136,21 +136,20 @@ enum TestVocabulary {
     static let capabilities: [Capability] = [
         Capability(
             "message.send",
-            parameters: [Parameter("conversationID", .id), Parameter("text", .string, isSensitive: true)],
+            parameters: [ParameterDeclaration("conversationID", .id), ParameterDeclaration("text", .string, isSensitive: true)],
             effects: [.communication]
         ) { _ in .null },
         Capability(
             "conversation.markRead",
-            parameters: [Parameter("conversationID", .id)],
+            parameters: [ParameterDeclaration("conversationID", .id)],
             effects: [.storage],
             trigger: .anyEvent
         ) { _ in .null },
         Capability(
             "purchase.buy",
-            parameters: [Parameter("productID", .id)],
+            parameters: [ParameterDeclaration("productID", .id)],
             result: .bool,
-            effects: [.money],
-            concurrency: .one
+            effects: [.money]
         ) { _ in .bool(true) }
     ]
 
@@ -198,7 +197,7 @@ enum TestVocabulary {
         },
         DataProvider(
             "messages.timeline",
-            parameters: [Parameter("conversationID", .id)],
+            parameters: [ParameterDeclaration("conversationID", .id)],
             item: messageRow,
             isLive: true,
             isPaged: true

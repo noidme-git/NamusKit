@@ -15,9 +15,10 @@ import NamusKitCore
 /// let vocabulary = Vocabulary(registry: registry, log: log)
 /// ```
 ///
-/// A registration that breaks the language's rules, such as a record with an invalid name or a capability that takes
-/// a built-in capability's name, is kept out and reported in ``problems``; a project validated against a vocabulary
-/// with problems is refused, so a mistake in Swift can't pass unnoticed.
+/// A registration that breaks the language's rules, such as a record with an invalid name, a capability that takes
+/// a built-in capability's name, or a second capability, component, provider or screen under a name already
+/// registered, is kept out and reported in ``problems``; a project validated against a vocabulary with problems is
+/// refused, so a mistake in Swift can't pass unnoticed, and no registration can quietly replace another's.
 public struct Vocabulary: Sendable {
     /// The file diagnostics about registrations name, since registrations live in Swift, not in a project's files.
     public static let registryFile = "registry"
@@ -41,8 +42,8 @@ public struct Vocabulary: Sendable {
     /// The vocabulary of everything `registry` holds.
     ///
     /// - Parameters:
-    ///   - registry: What kits and the app registered: values of ``ComponentSchema``, ``Capability``,
-    ///     ``DataProvider``, ``NativeScreen``, ``RecordType`` and ``EnumerationType``.
+    ///   - registry: What kits and the app registered with its `add` methods for ``ComponentSchema``,
+    ///     ``Capability``, ``DataProvider``, ``NativeScreen``, ``RecordType`` and ``EnumerationType``.
     ///   - log: Where the vocabulary notes what it collected and what it refused, under "language.vocabulary".
     public init(registry: Registry, log: Log = .disabled) {
         var log = log
@@ -85,13 +86,13 @@ private struct Collector {
     mutating func collect(_ registry: Registry) {
         for schema in ComponentSchema.builtIn { components[schema.type] = schema }
 
+        var registered = Registered()
+        for registration in registry.entries(of: Registration.self) { registered.append(registration.entry) }
+
         // Types first, so everything else can refer to them.
-        for record in registry.entries(of: RecordType.self) { add(record, at: ["records", record.name]) }
-        for enumeration in registry.entries(of: EnumerationType.self) {
-            add(enumeration, at: ["enumerations", enumeration.name])
-        }
-        let registeredProviders = registry.entries(of: DataProvider.self)
-        for provider in registeredProviders {
+        for record in registered.records { add(record, at: ["records", record.name]) }
+        for enumeration in registered.enumerations { add(enumeration, at: ["enumerations", enumeration.name]) }
+        for provider in registered.providers {
             let pointer = ["providers", provider.name.rawValue]
             for enumeration in provider.enumerations {
                 add(enumeration, at: pointer + ["enumerations", enumeration.name])
@@ -104,10 +105,42 @@ private struct Collector {
             }
         }
 
-        for schema in registry.entries(of: ComponentSchema.self) { add(schema) }
-        for capability in registry.entries(of: Capability.self) { add(capability) }
-        for provider in registeredProviders { add(provider) }
-        for screen in registry.entries(of: NativeScreen.self) { add(screen) }
+        for schema in registered.components { add(schema) }
+        for capability in registered.capabilities { add(capability) }
+        for provider in registered.providers { add(provider) }
+        for screen in registered.nativeScreens { add(screen) }
+    }
+
+    /// The registrations by kind, each in the order it was added.
+    private struct Registered {
+        var components: [ComponentSchema] = []
+        var capabilities: [Capability] = []
+        var providers: [DataProvider] = []
+        var nativeScreens: [NativeScreen] = []
+        var records: [RecordType] = []
+        var enumerations: [EnumerationType] = []
+
+        mutating func append(_ entry: Registration.Entry) {
+            switch entry {
+            case .component(let schema): components.append(schema)
+            case .capability(let capability): capabilities.append(capability)
+            case .provider(let provider): providers.append(provider)
+            case .nativeScreen(let screen): nativeScreens.append(screen)
+            case .record(let record): records.append(record)
+            case .enumeration(let enumeration): enumerations.append(enumeration)
+            }
+        }
+    }
+
+    /// Whether a registration is the first under its name; a later one is reported, and the first is kept.
+    mutating func isFirst(_ isRegistered: Bool, _ kind: String, _ name: String, at pointer: [String]) -> Bool {
+        guard isRegistered else { return true }
+        problem(
+            .duplicateName,
+            pointer,
+            "Two registrations name the \(kind) \(name). Each is registered once, so neither replaces the other."
+        )
+        return false
     }
 
     // MARK: Types
@@ -180,6 +213,7 @@ private struct Collector {
                 "\(schema.type) is the language's own component; register another name."
             )
         }
+        guard isFirst(components[schema.type] != nil, "component", schema.type.rawValue, at: pointer) else { return }
         guard isUnique(schema.properties.map(\.name)), isUnique(schema.slots.map(\.name)),
             isUnique(schema.events.map(\.name))
         else {
@@ -217,6 +251,19 @@ private struct Collector {
                 "A capability's name has an area and an action, such as message.send."
             )
         }
+        guard isFirst(capabilities[capability.name] != nil, "capability", capability.name.rawValue, at: pointer) else {
+            return
+        }
+        if capability.trigger == .anyEvent, !capability.effects.isDisjoint(with: Capability.Effect.needsPersonsAction) {
+            return problem(
+                .userActionRequired,
+                pointer,
+                """
+                A capability that spends money, reaches other people, or uses the camera, the microphone or the \
+                location runs only from a person's own action; its trigger can't be anyEvent.
+                """
+            )
+        }
         guard checkParameters(capability.parameters, at: pointer) else { return }
         if let result = capability.result, !checkType(result, at: pointer + ["result"], allowsText: false) { return }
         capabilities[capability.name] = capability
@@ -231,6 +278,7 @@ private struct Collector {
                 "A provider's name has an area and a name, such as messages.timeline."
             )
         }
+        guard isFirst(providers[provider.name] != nil, "provider", provider.name.rawValue, at: pointer) else { return }
         guard checkParameters(provider.parameters, at: pointer), records[provider.item.name] == provider.item else {
             return
         }
@@ -238,13 +286,15 @@ private struct Collector {
     }
 
     mutating func add(_ screen: NativeScreen) {
-        guard checkParameters(screen.parameters, at: ["nativeScreens", screen.id.rawValue]) else { return }
+        let pointer = ["nativeScreens", screen.id.rawValue]
+        guard isFirst(nativeScreens[screen.id] != nil, "native screen", screen.id.rawValue, at: pointer),
+              checkParameters(screen.parameters, at: pointer) else { return }
         nativeScreens[screen.id] = screen
     }
 
     // MARK: Checks
 
-    mutating func checkParameters(_ parameters: [Parameter], at pointer: [String]) -> Bool {
+    mutating func checkParameters(_ parameters: [ParameterDeclaration], at pointer: [String]) -> Bool {
         guard isUnique(parameters.map(\.name)) else {
             problem(.duplicateName, pointer, "Each parameter is named once.")
             return false
