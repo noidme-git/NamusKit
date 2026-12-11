@@ -98,8 +98,8 @@ extension ActionRunner {
 
     // MARK: Data
 
-    /// Reloads `source`, or loads its next page, through the app's loader, for at most the source's deadline: its
-    /// endpoint's `timeout` when it declares one, or else the limits' `actionDeadline`.
+    /// Reloads `source`, or loads its next page, through the app's loader, for at most its endpoint's `timeout` when
+    /// it's read from one that declares it, or else the limits' `loadTimeout`.
     func load(_ source: Identifier, more: Bool, from origin: Origin) async -> Outcome {
         guard let runtime else { return .failed(.cancelled) }
         let configuration = runtime.configuration
@@ -111,14 +111,20 @@ extension ActionRunner {
             return .failed(.failed)
         }
         let loader = configuration.data
-        let deadline = Self.deadline(of: request, in: runtime)
+        let limits = configuration.limits
+        let timeout = if case .endpoint(let endpoint) = request.definition.origin,
+                         let name = QualifiedName([request.source.namespace, endpoint]) {
+            limits.timeout(forEndpoint: name, in: runtime.app, otherwise: limits.loadTimeout)
+        } else {
+            limits.loadTimeout
+        }
         do {
-            try await Deadline.run(within: deadline, on: configuration.stopwatch) {
+            try await Deadline.run(within: timeout, on: configuration.stopwatch) {
                 if more { try await loader.loadMore(request) } else { try await loader.reload(request) }
             }
             return .succeeded(.null)
         } catch is Deadline.Passed {
-            dataLog.error("Source \(public: source) failed to \(public: verb): it didn't end within \(deadline)")
+            dataLog.error("Source \(public: source) failed to \(public: verb): it didn't end within \(timeout)")
             return .failed(failure())
         } catch is CancellationError {
             return .failed(.cancelled)
@@ -126,15 +132,5 @@ extension ActionRunner {
             dataLog.error("Source \(public: source) failed to \(public: verb): \(error)")
             return .failed(failure())
         }
-    }
-
-    /// How long a reload or a load of more of `request`'s source may take: its endpoint's `timeout` when it declares
-    /// one, or else the limits' `actionDeadline`.
-    static func deadline(of request: DataSourceRequest, in runtime: AppRuntime) -> Duration {
-        guard case .endpoint(let name) = request.definition.origin,
-              let timeout = runtime.app.dataFiles[request.source.namespace]?.endpoints[name]?.timeout else {
-            return runtime.configuration.limits.actionDeadline
-        }
-        return timeout
     }
 }

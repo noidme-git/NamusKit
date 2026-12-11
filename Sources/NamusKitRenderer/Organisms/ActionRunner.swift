@@ -7,8 +7,9 @@ import NamusKitUI
 ///
 /// A list runs in order. An action whose `if` is false or has no value is skipped. An action that finishes later (a
 /// capability, a reload) runs its `then` with `result`, or its `catch` with `error.kind`, then its `finally`; a
-/// refusal or a failure with no `catch` shows the renderer's own words instead. Each node's event runs one list at a
-/// time: a second tap while the first list still runs is dropped, which stops a double purchase.
+/// refusal or a failure with no `catch` shows the renderer's own words instead, unless the person chose it by
+/// cancelling or declining a permission, which shows nothing. Each node's event runs one list at a time: a second tap
+/// while the first list still runs is dropped, which stops a double purchase.
 ///
 /// A capability, anything that reaches outside the app, is checked in order before it runs, and the first check that
 /// fails refuses it (see ``Refusal``): declared in the manifest, registered in this binary, allowed by the app's
@@ -16,9 +17,15 @@ import NamusKitUI
 /// granted the system permission it declares, and not already running when it runs one call at a time. The renderer's
 /// own four (`link.open`, `api.send`, `share.show`, `permission.request`) always need a person's action, and each runs
 /// through the seam the app's configuration gives it, refused as unavailable when there's none. Work outside the app
-/// that may never return, a capability, an endpoint or a source's reload, has a deadline (the limits'
-/// `actionDeadline`, a capability's own, or an endpoint's `timeout`), after which it fails and frees its node and its
-/// one-at-a-time slot. A person isn't hurried: a link's question, a permission's prompt and the share sheet wait.
+/// that may never return has a timeout: a capability the limits' `capabilityTimeout` or its own in
+/// `capabilityTimeouts`, a source's reload the limits' `loadTimeout`, and either one reading an endpoint that
+/// declares a `timeout` that one. Once it passes, the action fails and frees its node; a capability that runs one call
+/// at a time keeps its slot until the call really ends, and a result that comes after is dropped and noted. A person
+/// isn't hurried: a link's question, a permission's prompt and the share sheet wait.
+///
+/// A run its budget ends (see below) stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
+/// after, because a `finally` that ran could start the very lists the budget stopped. A definition mustn't count on its
+/// `finally` to undo state when a run takes a thousand actions; the log notes the run at warning.
 ///
 /// Nothing is checked again that the validator proved: the types of formulas, the run graph, and the remote gate's
 /// verdicts, which leave a node a remote setting gates holding no action that navigates, writes state or reaches
@@ -221,10 +228,12 @@ final class ActionRunner {
         return true
     }
 
-    /// Whether a list started from `origin` may run its next action: its task isn't cancelled, the runtime is still
-    /// there, and its screen is still on a stack, or the list is leaving with it. Writes at debug when it ends a list.
+    /// Whether a list started from `origin` may run its next action: its task isn't cancelled, the run is still there
+    /// and hasn't ended, and its screen is still on a stack, or the list is leaving with it. Writes at debug when it
+    /// ends a list.
     func isLive(_ origin: Origin) -> Bool {
-        let isGone = Task.isCancelled || runtime == nil || (origin.session?.isStopped == true && !origin.list.isLeaving)
+        let isGone = Task.isCancelled || runtime?.isEnded != false
+            || (origin.session?.isStopped == true && !origin.list.isLeaving)
         if isGone { log.debug("Ended an action list: its screen or the app has gone") }
         return !isGone
     }
@@ -306,7 +315,7 @@ final class ActionRunner {
     }
 
     /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, a refusal or failure
-    /// shows the renderer's own words.
+    /// shows the renderer's own words, except when the person chose it: they cancelled, or declined a permission.
     private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
         guard isLive(origin) else { return }
         var inner = origin
@@ -316,7 +325,7 @@ final class ActionRunner {
             await run(action.onSuccess, from: inner)
         case .failed(let kind):
             if action.onFailure.isEmpty {
-                if kind != .cancelled, let session = origin.session {
+                if kind != .cancelled, kind != .permissionDenied, let session = origin.session {
                     if origin.mayInteract {
                         session.notice = kind == .refused ? .unavailable : .failed
                     } else {

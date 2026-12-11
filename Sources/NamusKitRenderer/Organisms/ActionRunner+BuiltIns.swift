@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitUI
 
 // The renderer's own capabilities besides `link.open`: `api.send`, `share.show` and `permission.request`, and the
 // permission step every capability that declares a permission takes. Each runs through the seam the app gave in its
@@ -8,17 +9,29 @@ import NamusKitLanguage
 extension ActionRunner {
     // MARK: Permissions
 
-    /// The refusal for a call that needs `permission`; nil when it's granted, or the person grants it now.
+    /// How a call that needs `permission` must end instead of running: refused, or failed when the system couldn't
+    /// ask; nil when the permission is granted, or the person grants it now. `authorized` and `limited` grant it.
     ///
     /// The person is asked only from their own action, on a screen still on a stack; from any other event a
     /// permission not granted already refuses the call. With no ``PermissionRequester`` the renderer can't tell, so
     /// it refuses the call as unavailable.
-    func ask(for permission: SystemPermission, from origin: Origin) async -> Refusal? {
-        guard let requester = runtime?.configuration.permissions else { return .unavailable }
-        if await requester.isGranted(permission) { return nil }
-        guard origin.isUserAction, origin.mayInteract, !Task.isCancelled else { return .permissionDenied }
+    func ask(for permission: SystemPermission, by name: QualifiedName, from origin: Origin) async -> Outcome? {
+        guard let requester = runtime?.configuration.permissions else { return refuse(name, .unavailable) }
+        if Self.grants(await requester.status(of: permission)) { return nil }
+        guard origin.isUserAction, origin.mayInteract, !Task.isCancelled else { return refuse(name, .permissionDenied) }
         log.info("Asked for the \(public: permission.rawValue) permission")
-        return await requester.request(permission) ? nil : .permissionDenied
+        do {
+            return Self.grants(try await requester.request(permission)) ? nil : refuse(name, .permissionDenied)
+        } catch {
+            let asked = permission.rawValue
+            log.error("\(public: name) failed: the system couldn't ask for the \(public: asked) permission: \(error)")
+            return .failed(failure())
+        }
+    }
+
+    /// Whether `status` lets the app use the permission: in full, or in part.
+    static func grants(_ status: PermissionStatus) -> Bool {
+        status == .authorized || status == .limited
     }
 
     /// Runs `permission.request`: asks the person for `permission`, when it isn't granted already. Succeeds once it's
@@ -26,7 +39,7 @@ extension ActionRunner {
     func requestPermission(_ permission: SystemPermission, from origin: Origin) async -> Outcome {
         let name: QualifiedName = "permission.request"
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
-        if let refusal = await ask(for: permission, from: origin) { return refuse(name, refusal) }
+        if let ended = await ask(for: permission, by: name, from: origin) { return ended }
         log.info("permission.request succeeded")
         return .succeeded(.null)
     }
@@ -40,25 +53,25 @@ extension ActionRunner {
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
         guard let runtime else { return .failed(.cancelled) }
         guard let presenter = runtime.configuration.sharing else { return refuse(name, .unavailable) }
-        let shared: SharedContent
+        let item: ShareItem
         switch content {
         case .text(let value):
             let context = ScreenContext(runtime: runtime, session: origin.session)
             guard let text = context.text(value, locals: origin.locals, roots: origin.roots) else {
                 return refuse(name, .badArgument)
             }
-            shared = .text(text)
+            item = .text(text)
         case .link(let link, let arguments):
             guard let url = url(ofLink: link, arguments: arguments, from: origin) else {
                 return refuse(name, .badArgument)
             }
-            shared = .link(url)
+            item = .link(url)
         }
         guard origin.mayInteract, !Task.isCancelled else {
             log.info("share.show was cancelled: its screen has gone")
             return .failed(.cancelled)
         }
-        guard await presenter.share(shared) else {
+        guard await presenter.share(item) else {
             log.info("share.show was cancelled")
             return .failed(.cancelled)
         }
@@ -80,8 +93,8 @@ extension ActionRunner {
     // MARK: Endpoints
 
     /// Runs `api.send`: sends the request the endpoint `endpoint` declares, with `arguments` computed and checked,
-    /// through the app's ``BackendClient``, for at most the endpoint's `timeout`, or else the limits'
-    /// `actionDeadline`, and reads the response as the endpoint's declared type through NamusKitLanguage's
+    /// through the app's ``BackendClient``, for at most the endpoint's `timeout`, or else the limits' timeout for
+    /// `api.send`, and reads the response as the endpoint's declared type through NamusKitLanguage's
     /// `ContentDecoder`, which `then` reads as `result`.
     func send(_ endpoint: QualifiedName, arguments: [Identifier: ArgumentValue], from origin: Origin) async -> Outcome {
         let name: QualifiedName = "api.send"
@@ -94,17 +107,18 @@ extension ActionRunner {
               let request = BackendRequest(endpoint: endpoint, arguments: values, in: runtime.app) else {
             return refuse(name, .badArgument)
         }
-        let deadline = declared.timeout ?? runtime.configuration.limits.actionDeadline
+        let limits = runtime.configuration.limits
+        let timeout = limits.timeout(forEndpoint: endpoint, in: runtime.app, otherwise: limits.timeout(for: name))
         let decoder = ContentDecoder(app: runtime.app, log: runtime.configuration.log)
         do {
-            let body = try await Deadline.run(within: deadline, on: runtime.configuration.stopwatch) {
+            let body = try await Deadline.run(within: timeout, on: runtime.configuration.stopwatch) {
                 try await client.send(request)
             }
             let response = try decoder.decode(body, as: declared.response, maximumBytes: request.maximumResponseBytes)
             log.info("api.send succeeded: \(public: endpoint)")
             return .succeeded(response)
         } catch is Deadline.Passed {
-            log.error("api.send failed: \(public: endpoint) didn't answer within \(deadline)")
+            log.error("api.send failed: \(public: endpoint) didn't answer within \(timeout)")
             return .failed(failure())
         } catch is CancellationError {
             log.info("api.send was cancelled")
