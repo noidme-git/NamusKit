@@ -1,22 +1,23 @@
 import SwiftUI
 
-/// Values that change how shutter buttons look and act: their diameter, how long a press must last before it records
-/// video, and the tone of the recording mark. ``ShutterButton`` draws with them.
+/// Values that change how shutter buttons look and act: their size, how long a press must last before it records
+/// video, and the tone of the recording mark and ring. ``ShutterButton`` draws with them.
 ///
-/// Every value is optional: nil keeps the theme's own. The diameter is in points at the regular density, before the
-/// theme's density scales it.
+/// Every value is optional: nil keeps the theme's own.
 ///
 /// ```swift
 /// CameraScreen()
-///     .componentTokens(\.shutterButton, ShutterButtonTokens(diameter: 88))
+///     .componentTokens(\.shutterButton, ShutterButtonTokens(holdDuration: .milliseconds(300)))
 /// ```
 ///
-/// The colour is a tone, never a colour, so the theme's checks cover it (``Theme/verify(overrides:)``). While it
+/// The button is as wide as a ring of its control size, which the theme's sizes give
+/// (``Theme/Sizes/ringDiameter(_:)``), so its recording ring fits it exactly, and it grows with Dynamic Type as rings
+/// do. The colour is a tone, never a colour, so the theme's checks cover it (``Theme/verify(overrides:)``). While it
 /// records, the mark turns from a disc into a square and a ring counts, so recording never shows by colour alone.
 /// Whatever the values, the button takes taps over at least ``HitArea/minimumSize``.
 public struct ShutterButtonTokens: Sendable, Hashable {
-    /// The diameter of the button, in points. Nil: 72 points.
-    public var diameter: CGFloat?
+    /// The control size whose ring the button is as wide as. Nil: extra large.
+    public var controlSize: ControlSize?
     /// How long a press must last before it starts a video. Nil: half a second.
     public var holdDuration: Duration?
     /// The tone of the recording mark and ring. Nil: danger.
@@ -25,11 +26,11 @@ public struct ShutterButtonTokens: Sendable, Hashable {
     /// Creates shutter button tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
-    ///   - diameter: The diameter of the button, in points.
+    ///   - controlSize: The control size whose ring the button is as wide as.
     ///   - holdDuration: How long a press must last before it starts a video.
     ///   - recordingTone: The tone of the recording mark and ring.
-    public init(diameter: CGFloat? = nil, holdDuration: Duration? = nil, recordingTone: Tone? = nil) {
-        self.diameter = diameter
+    public init(controlSize: ControlSize? = nil, holdDuration: Duration? = nil, recordingTone: Tone? = nil) {
+        self.controlSize = controlSize
         self.holdDuration = holdDuration
         self.recordingTone = recordingTone
     }
@@ -37,15 +38,21 @@ public struct ShutterButtonTokens: Sendable, Hashable {
     /// These tokens with each value `overrides` sets in place of this one.
     func overridden(by overrides: ShutterButtonTokens) -> ShutterButtonTokens {
         ShutterButtonTokens(
-            diameter: overrides.diameter ?? diameter,
+            controlSize: overrides.controlSize ?? controlSize,
             holdDuration: overrides.holdDuration ?? holdDuration,
             recordingTone: overrides.recordingTone ?? recordingTone
         )
     }
 
-    /// The button's diameter in `theme`: never under the smallest side a control takes taps over.
-    func diameter(in theme: ResolvedTheme) -> CGFloat {
-        max(Spacing.onGrid(TokenSafety.length(diameter ?? 72) * theme.density.scale), HitArea.minimumSize)
+    /// The control size whose ring the button is as wide as.
+    var resolvedControlSize: ControlSize {
+        controlSize ?? .extraLarge
+    }
+
+    /// The button's width in `theme`, while text is drawn at `textScale` times its default size: a ring's of its
+    /// control size, never under the smallest side a control takes taps over.
+    func diameter(in theme: ResolvedTheme, textScale: CGFloat) -> CGFloat {
+        max(RingMetrics.side(resolvedControlSize, sizes: theme.sizes, textScale: textScale), HitArea.minimumSize)
     }
 
     /// How long a press must last before it records: a tenth of a second at least, so a tap still takes a photo.
