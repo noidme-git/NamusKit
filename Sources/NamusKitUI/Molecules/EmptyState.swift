@@ -185,6 +185,6 @@ struct EmptyStateEvents: ShowingEvents {
 
     /// The retry failed with `error`.
     func retryFailed(_ error: any Error) {
-        log.warning("retryFailed error=\(error)")
+        log.error("retryFailed error=\(error)")
     }
 }

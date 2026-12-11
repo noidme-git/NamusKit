@@ -63,6 +63,75 @@ struct LoadedImageTests {
         #expect(log.sink.entries.map(\.message).allSatisfy { $0.hasPrefix("loading") })
     }
 
+    /// A URL session's loader throws `URLError(.cancelled)` when its task is cancelled, as when a row scrolls off
+    /// screen: once written as a failure, every fast scroll filled the log with false warnings.
+    @Test("A load or a preview cancelled with the view's task writes no failure, however the loader reports it")
+    func cancelledByURLSession() async {
+        let log = MoleculeLog()
+        let events = LoadedImageEvents(log: log.log)
+        let loader = FakeImageLoader(.urlCancelled)
+        let load = Task { @MainActor in
+            await LoadedImageLook.load(
+                Self.reference,
+                loader: loader,
+                pixelSize: Self.size,
+                stopwatch: Stopwatch(AdvancingClock()),
+                events: events
+            )
+        }
+        load.cancel()
+        #expect(await load.value == .loading)
+        let preview = Task { @MainActor in
+            await LoadedImageLook.preview(Self.reference, loader: loader, pixelSize: Self.size, events: events)
+        }
+        preview.cancel()
+        #expect(await preview.value == nil)
+        #expect(log.written.allSatisfy { $0.level == .debug && $0.message.hasPrefix("loading") }, "\(log.written)")
+    }
+
+    @Test("Once loaded, a new size keeps the image until the sharper one loads; a new image or attempt loads afresh")
+    func resizeKeepsImage() {
+        let image = Image(systemName: "photo")
+        let sharper = Image(systemName: "photo.fill")
+        let first = LoadedImageRequest(referenceID: "a", previewID: nil, attempt: 0, pixelSize: Self.size)
+        let resized = LoadedImageRequest(
+            referenceID: "a",
+            previewID: nil,
+            attempt: 0,
+            pixelSize: CGSize(width: 288, height: 384)
+        )
+        let other = LoadedImageRequest(referenceID: "b", previewID: nil, attempt: 0, pixelSize: Self.size)
+        let retried = LoadedImageRequest(referenceID: "a", previewID: nil, attempt: 1, pixelSize: Self.size)
+        #expect(LoadedImagePhase.starting(.loaded(image), request: resized, after: first) == .loaded(image))
+        #expect(LoadedImagePhase.starting(.loaded(image), request: other, after: first) == .loading)
+        #expect(LoadedImagePhase.starting(.loaded(image), request: retried, after: first) == .loading)
+        #expect(LoadedImagePhase.starting(.failed, request: resized, after: first) == .loading)
+        #expect(LoadedImagePhase.starting(.loaded(image), request: first, after: nil) == .loading)
+        // The sharper image swaps in once it's there; where it fails, the one showing stays.
+        #expect(LoadedImagePhase.finished(.loaded(sharper), showing: .loaded(image)) == .loaded(sharper))
+        #expect(LoadedImagePhase.finished(.failed, showing: .loaded(image)) == .loaded(image))
+        #expect(LoadedImagePhase.finished(.failed, showing: .loading) == .failed)
+    }
+
+    /// The preview once drew its own blur and a bare lock straight over the photo, with nothing under the lock to
+    /// keep it readable on a light or busy preview.
+    @Test(
+        "A hidden image's preview is hidden through concealed: VoiceOver hears Hidden, not the preview, in all themes",
+        arguments: Theme.Family.allCases
+    )
+    func concealedPreview(family: Theme.Family) {
+        let preview = LoadedImageConcealedPreview(
+            image: Image(systemName: "person.crop.square.fill"),
+            size: CGSize(width: 120, height: 160),
+            contentMode: .fill
+        )
+        let applied = AppliedAccessibilityReading.values(in: preview, theme: family.theme)
+        #expect(applied.contains(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden))), "\(family)")
+        #expect(applied.contains(ConcealedLook.contentAccessibility(isConcealed: true)), "\(family)")
+        let words = applied.map(AccessibilityWords.init)
+        #expect(words.contains { $0.label == "Hidden" }, "\(family)")
+    }
+
     @Test("Without a reference it's concealed and loads nothing; without a loader it falls back, at notice")
     func withoutReferenceOrLoader() async {
         let concealedLog = MoleculeLog()
@@ -196,6 +265,8 @@ final class FakeImageLoader: ImageLoader {
         case image
         case failure
         case cancelled
+        /// Cancelled as a URL session reports it.
+        case urlCancelled
     }
 
     private let outcome: Outcome
@@ -221,6 +292,7 @@ final class FakeImageLoader: ImageLoader {
         case .image: return Image(systemName: "photo")
         case .failure: throw FakeLoadFailure.offline
         case .cancelled: throw CancellationError()
+        case .urlCancelled: throw URLError(.cancelled)
         }
     }
 }

@@ -141,7 +141,7 @@ extension AccessibilityCoverageTests {
             .element(ImagePlaceholder.Reason.concealed.accessibility(label: nil))
         case .emptyStateFailure:
             .system("ContentUnavailableView reads the title, description and the Try Again button, by its title")
-        case .actionBar:
+        case .actionBar, .actionBarPrimaryDisabled:
             .element(ActionBarLook.summaryAccessibility)
         case .actionBarLoading:
             .control(
