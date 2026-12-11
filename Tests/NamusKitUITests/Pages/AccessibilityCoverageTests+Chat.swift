@@ -36,8 +36,7 @@ extension AccessibilityCoverageTests {
             )
         case .voiceClipPlayer, .voiceClipPlayerFailed, .voiceClipPlayerLoading, .voiceClipPlayerPlaying,
              .voiceClipPlayerLive, .voiceClipPlayerPaused, .voiceClipPlayerEnded:
-            // In every state it's the same adjustable element, named, with its state as its value.
-            voiceClip(state: .playing)
+            voiceClip(sample.voiceClip)
         case .transferOverlay, .transferOverlayUpload:
             transfer(.notStarted(byteCount: 2_400_000), direction: sample == .transferOverlay ? .download : .upload)
         case .transferOverlayCancelled:
@@ -76,11 +75,18 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// A 42-second voice message in `state`: the adjustable element, and the waveform inside it that takes the
-    /// touches.
-    private static func voiceClip(state: PlaybackState) -> Reading {
-        .control(
-            name: VoiceClipPlayerLook.accessibility(duration: .seconds(42), position: .zero, state: state),
+    /// The voice message `clip` describes, as the gallery draws it: the adjustable element, and the waveform inside it
+    /// that takes the touches.
+    private static func voiceClip(_ clip: VoiceClipSample?) -> Reading {
+        guard let clip else { return .addsNothing("not a voice message") }
+        return .control(
+            name: VoiceClipPlayerLook.accessibility(
+                duration: VoiceClipSample.duration,
+                position: clip.position,
+                state: clip.state,
+                isPlayed: clip.isPlayed,
+                isLive: clip.isLive
+            ),
             target: PositionInputLook.target
         )
     }
