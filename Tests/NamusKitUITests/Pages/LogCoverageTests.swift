@@ -302,6 +302,14 @@ extension LogCoverageTests {
         case .jumpButton: driveJumpButton(log)
         case .actionTile: driveActionTile(log)
         case .callRow: driveCallRow(log)
+        case .thresholdNote: driveThresholdNote(log)
+        case .completenessCard: driveCompletenessCard(log)
+        case .dataTable: driveDataTable(log)
+        case .placeRow: drivePlaceRow(log)
+        case .sharedContactCard: driveSharedContactCard(log)
+        case .securityCodeCard: driveSecurityCodeCard(log)
+        case .shutterButton: driveShutterButton(log)
+        case .themePicker: driveThemePicker(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

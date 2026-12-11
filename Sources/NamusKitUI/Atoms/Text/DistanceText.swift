@@ -19,7 +19,7 @@ import SwiftUI
 /// distance is never logged.
 ///
 /// - Made of: `Text` formatting the distance in whole units of the locale, rounded down.
-/// - Used by: an app's people and places nearby.
+/// - Used by: ``PlaceRow``, and an app's people and places nearby.
 public struct DistanceText: View {
     private let distance: Measurement<UnitLength>?
     private let floor: Measurement<UnitLength>

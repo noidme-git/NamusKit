@@ -64,7 +64,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.section-header` | ``SectionHeader`` | `actionTapped` when a person taps its action |
 | `ui.expandable-text` | ``ExpandableText`` | `expanded` and `collapsed` when a person shows the words whole or cuts them again; never the words |
 | `ui.histogram-row` | ``HistogramRow`` | `tapped` and, at debug, `selected`, with its bucket; never its words, count or share |
-| `ui.swipe-action-bar` | ``SwipeActionBar`` | `actionTapped`, with its kind, or `custom` and the redacted identifier; `enabled` at debug when a button turns on or off |
+| `ui.swipe-action-bar` | ``SwipeActionBar`` | `actionTapped`, with its kind, or `custom` and the redacted identifier; `enabled` at debug when a button turns on or off; `quota` at debug when a button's allowance moves between `some`, `none` and `unlimited`, never the count |
 | `ui.search-field` | ``SearchField`` | `submitted`, with the search's length, and `cleared`; `focusChanged` and `submitting`, as the app starts or stops searching, at debug; never the words |
 | `ui.search-suggestion-row` | ``SearchSuggestionRow`` | `chosen`, with its kind and place; `filled`; `recentDeleted`, with whether a swipe or the named action deleted it; never the words |
 | `ui.toast` | `toast(item:edge:duration:content:)` | `shown`, with its edge and whether it has an action, and `dismissed`, with why, at notice; `actionTapped`; `announced` at debug |
@@ -94,6 +94,14 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.gated-content` | ``GatedContent`` | `appeared`, `changed` and `disappeared` at notice, with its state and reason; `actionTapped`, with the reason; never the message or the content |
 | `ui.sponsored-mark` | ``SponsoredMark`` | `explainTapped` when a person taps its information button |
 | `ui.link-confirmation` | `confirmsOpeningLinks(_:)` | `asked` at notice, with whether the host is in another alphabet and whether the address names a user; `opened`, with whether it asked, and `cancelled` at info; `refused` at warning for a link that isn't a web link; never the address or the host |
+| `ui.threshold-note` | ``ThresholdNote`` | `reached` and `belowAgain` at debug; never the sentence, an amount or the progress |
+| `ui.completeness-card` | ``CompletenessCard`` | `shown`, `changed` and `disappeared` at debug, with the quarter it shows, 0 to 3, or 4 once complete; `nextStepTapped`; never the value or the next step's words |
+| `ui.data-table` | ``DataTable`` | `shown`, `changed` and `disappeared` at debug, with how many rows and columns; `rowTapped` and `unitChanged`, with the index; never a title or a cell |
+| `ui.place-row` | ``PlaceRow`` | `chosen`, with the row's index; never the name, the address, the distance or the identifier |
+| `ui.shared-contact-card` | ``SharedContactCard`` | `opened`, and `actionTapped` with its kind (`message` or `add`); never the name or the line under it |
+| `ui.shutter-button` | ``ShutterButton`` | `photoTapped`; `videoStarted`, with whether a hold (`gesture`) or the named action (`accessibilityAction`) started it; `videoStopped`, with `source=app` where the app stopped the video by setting `isRecording` to false |
+| `ui.theme-picker` | ``ThemePicker`` | `chosen`, with the family, and `appearanceChosen`, with the mode; the samples of each family write no theme change |
+| `ui.security-code-card` | ``SecurityCodeCard`` | `changedShown` at warning as a changed code shows; `scanTapped`, `copied` and `markedVerified`; never the code or what the QR code holds |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles
@@ -113,7 +121,8 @@ it gives. The app, or the view that owns the action, writes the change. None of 
 
 The conversation's shapes, marks and text write nothing either: ``BubbleShape``, ``DeliveryMark``, ``DurationText``,
 ``WaveformBars``, ``TypingDots``, ``CaptionLabelStyle``, ``DistanceText``, ``CodeGroupsText`` and `watermark(_:)`.
-None of them writes a length, a distance, a code or a watermark's text.
+None of them writes a length, a distance, a code or a watermark's text. ``ScaleIndicator`` writes nothing: it shows
+where the app's value sits, and the app writes the change that moves it.
 
 ### Levels
 

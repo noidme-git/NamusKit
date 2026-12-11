@@ -63,6 +63,12 @@ enum RingMetrics {
         growth.scaled(sizes.ringDiameter(size), textScale: textScale)
     }
 
+    /// The width of a ring of the standard thickness whose inside clears a round control `diameter` wide by `gap` all
+    /// round: the control, the gap on each side, then the ring's thickness on each side.
+    static func side(enclosing diameter: CGFloat, gap: CGFloat) -> CGFloat {
+        (TokenSafety.length(diameter) + 2 * TokenSafety.length(gap)) / (1 - 2 * thicknessShare)
+    }
+
     /// The side of the square a value fits in, inside a ring `side` wide: the largest square inside the ring's inner
     /// circle, which is the ring's width less its thickness on each side.
     static func labelSide(_ side: CGFloat) -> CGFloat {

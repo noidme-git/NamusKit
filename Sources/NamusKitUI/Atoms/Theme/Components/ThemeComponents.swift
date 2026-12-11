@@ -151,6 +151,24 @@ extension Theme {
         public var suggestionChips: SuggestionChipsTokens
         /// How quota meters look: ``QuotaMeter``.
         public var quotaMeter: QuotaMeterTokens
+        /// How scale indicators look: ``ScaleIndicator``.
+        public var scaleIndicator: ScaleIndicatorTokens
+        /// How threshold notes look: ``ThresholdNote``.
+        public var thresholdNote: ThresholdNoteTokens
+        /// How completeness cards look: ``CompletenessCard``.
+        public var completenessCard: CompletenessCardTokens
+        /// How place rows look: ``PlaceRow``.
+        public var placeRow: PlaceRowTokens
+        /// How shared contacts' cards look: ``SharedContactCard``.
+        public var sharedContactCard: SharedContactCardTokens
+        /// How shutter buttons look: ``ShutterButton``.
+        public var shutterButton: ShutterButtonTokens
+        /// How theme pickers look: ``ThemePicker``.
+        public var themePicker: ThemePickerTokens
+        /// How data tables look: ``DataTable``.
+        public var dataTable: DataTableTokens
+        /// How security code cards look: ``SecurityCodeCard``.
+        public var securityCodeCard: SecurityCodeCardTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -215,6 +233,15 @@ extension Theme {
         ///   - numberPad: How number pads look.
         ///   - suggestionChips: How suggestion chips look.
         ///   - quotaMeter: How quota meters look.
+        ///   - scaleIndicator: How scale indicators look.
+        ///   - thresholdNote: How threshold notes look.
+        ///   - completenessCard: How completeness cards look.
+        ///   - placeRow: How place rows look.
+        ///   - sharedContactCard: How shared contacts' cards look.
+        ///   - shutterButton: How shutter buttons look.
+        ///   - themePicker: How theme pickers look.
+        ///   - dataTable: How data tables look.
+        ///   - securityCodeCard: How security code cards look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -275,7 +302,16 @@ extension Theme {
             holdToConfirmButton: HoldToConfirmButtonTokens = HoldToConfirmButtonTokens(),
             numberPad: NumberPadTokens = NumberPadTokens(),
             suggestionChips: SuggestionChipsTokens = SuggestionChipsTokens(),
-            quotaMeter: QuotaMeterTokens = QuotaMeterTokens()
+            quotaMeter: QuotaMeterTokens = QuotaMeterTokens(),
+            scaleIndicator: ScaleIndicatorTokens = ScaleIndicatorTokens(),
+            thresholdNote: ThresholdNoteTokens = ThresholdNoteTokens(),
+            completenessCard: CompletenessCardTokens = CompletenessCardTokens(),
+            placeRow: PlaceRowTokens = PlaceRowTokens(),
+            sharedContactCard: SharedContactCardTokens = SharedContactCardTokens(),
+            shutterButton: ShutterButtonTokens = ShutterButtonTokens(),
+            themePicker: ThemePickerTokens = ThemePickerTokens(),
+            dataTable: DataTableTokens = DataTableTokens(),
+            securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -337,6 +373,15 @@ extension Theme {
             self.numberPad = numberPad
             self.suggestionChips = suggestionChips
             self.quotaMeter = quotaMeter
+            self.scaleIndicator = scaleIndicator
+            self.thresholdNote = thresholdNote
+            self.completenessCard = completenessCard
+            self.placeRow = placeRow
+            self.sharedContactCard = sharedContactCard
+            self.shutterButton = shutterButton
+            self.themePicker = themePicker
+            self.dataTable = dataTable
+            self.securityCodeCard = securityCodeCard
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -401,7 +446,16 @@ extension Theme {
                 holdToConfirmButton: holdToConfirmButton.overridden(by: overrides.holdToConfirmButton),
                 numberPad: numberPad.overridden(by: overrides.numberPad),
                 suggestionChips: suggestionChips.overridden(by: overrides.suggestionChips),
-                quotaMeter: quotaMeter.overridden(by: overrides.quotaMeter)
+                quotaMeter: quotaMeter.overridden(by: overrides.quotaMeter),
+                scaleIndicator: scaleIndicator.overridden(by: overrides.scaleIndicator),
+                thresholdNote: thresholdNote.overridden(by: overrides.thresholdNote),
+                completenessCard: completenessCard.overridden(by: overrides.completenessCard),
+                placeRow: placeRow.overridden(by: overrides.placeRow),
+                sharedContactCard: sharedContactCard.overridden(by: overrides.sharedContactCard),
+                shutterButton: shutterButton.overridden(by: overrides.shutterButton),
+                themePicker: themePicker.overridden(by: overrides.themePicker),
+                dataTable: dataTable.overridden(by: overrides.dataTable),
+                securityCodeCard: securityCodeCard.overridden(by: overrides.securityCodeCard)
             )
         }
 
@@ -473,7 +527,16 @@ extension Theme {
                 ("holdToConfirmButton", holdToConfirmButton != other.holdToConfirmButton),
                 ("numberPad", numberPad != other.numberPad),
                 ("suggestionChips", suggestionChips != other.suggestionChips),
-                ("quotaMeter", quotaMeter != other.quotaMeter)
+                ("quotaMeter", quotaMeter != other.quotaMeter),
+                ("scaleIndicator", scaleIndicator != other.scaleIndicator),
+                ("thresholdNote", thresholdNote != other.thresholdNote),
+                ("completenessCard", completenessCard != other.completenessCard),
+                ("placeRow", placeRow != other.placeRow),
+                ("sharedContactCard", sharedContactCard != other.sharedContactCard),
+                ("shutterButton", shutterButton != other.shutterButton),
+                ("themePicker", themePicker != other.themePicker),
+                ("dataTable", dataTable != other.dataTable),
+                ("securityCodeCard", securityCodeCard != other.securityCodeCard)
             ]
             .filter { $0.1 }
             .map { $0.0 }
