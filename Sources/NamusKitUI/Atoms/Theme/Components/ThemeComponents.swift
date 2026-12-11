@@ -75,6 +75,28 @@ extension Theme {
         public var emptyState: EmptyStateTokens
         /// How action bars look: ``ActionBar``.
         public var actionBar: ActionBarTokens
+        /// How histogram rows look: ``HistogramRow``.
+        public var histogramRow: HistogramRowTokens
+        /// How swipe action bars look: ``SwipeActionBar``.
+        public var swipeActionBar: SwipeActionBarTokens
+        /// How search fields look: ``SearchField``.
+        public var searchField: SearchFieldTokens
+        /// How search suggestion rows look: ``SearchSuggestionRow``.
+        public var searchSuggestionRow: SearchSuggestionRowTokens
+        /// How toasts look: ``Toast``.
+        public var toast: ToastTokens
+        /// How code fields look: ``CodeField``.
+        public var codeField: CodeFieldTokens
+        /// How copyable texts look: ``CopyableText``.
+        public var copyableText: CopyableTextTokens
+        /// How address cards look: ``AddressCard``.
+        public var addressCard: AddressCardTokens
+        /// How an avatar's presence dot looks: `presence(_:)` on ``Avatar``.
+        public var avatarPresence: AvatarPresenceTokens
+        /// How an avatar's edit button looks: `editable(action:)` on ``Avatar``.
+        public var avatarEditable: AvatarEditableTokens
+        /// How the ring around an avatar looks: `ring(_:)` on ``Avatar``.
+        public var avatarRing: AvatarRingTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -101,6 +123,17 @@ extension Theme {
         ///   - loadedImage: How loaded images look.
         ///   - emptyState: How empty states look when something failed.
         ///   - actionBar: How action bars look.
+        ///   - histogramRow: How histogram rows look.
+        ///   - swipeActionBar: How swipe action bars look.
+        ///   - searchField: How search fields look.
+        ///   - searchSuggestionRow: How search suggestion rows look.
+        ///   - toast: How toasts look.
+        ///   - codeField: How code fields look.
+        ///   - copyableText: How copyable texts look.
+        ///   - addressCard: How address cards look.
+        ///   - avatarPresence: How an avatar's presence dot looks.
+        ///   - avatarEditable: How an avatar's edit button looks.
+        ///   - avatarRing: How the ring around an avatar looks.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -123,7 +156,18 @@ extension Theme {
             sortMenu: SortMenuTokens = SortMenuTokens(),
             loadedImage: LoadedImageTokens = LoadedImageTokens(),
             emptyState: EmptyStateTokens = EmptyStateTokens(),
-            actionBar: ActionBarTokens = ActionBarTokens()
+            actionBar: ActionBarTokens = ActionBarTokens(),
+            histogramRow: HistogramRowTokens = HistogramRowTokens(),
+            swipeActionBar: SwipeActionBarTokens = SwipeActionBarTokens(),
+            searchField: SearchFieldTokens = SearchFieldTokens(),
+            searchSuggestionRow: SearchSuggestionRowTokens = SearchSuggestionRowTokens(),
+            toast: ToastTokens = ToastTokens(),
+            codeField: CodeFieldTokens = CodeFieldTokens(),
+            copyableText: CopyableTextTokens = CopyableTextTokens(),
+            addressCard: AddressCardTokens = AddressCardTokens(),
+            avatarPresence: AvatarPresenceTokens = AvatarPresenceTokens(),
+            avatarEditable: AvatarEditableTokens = AvatarEditableTokens(),
+            avatarRing: AvatarRingTokens = AvatarRingTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -147,6 +191,17 @@ extension Theme {
             self.loadedImage = loadedImage
             self.emptyState = emptyState
             self.actionBar = actionBar
+            self.histogramRow = histogramRow
+            self.swipeActionBar = swipeActionBar
+            self.searchField = searchField
+            self.searchSuggestionRow = searchSuggestionRow
+            self.toast = toast
+            self.codeField = codeField
+            self.copyableText = copyableText
+            self.addressCard = addressCard
+            self.avatarPresence = avatarPresence
+            self.avatarEditable = avatarEditable
+            self.avatarRing = avatarRing
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -173,7 +228,18 @@ extension Theme {
                 sortMenu: sortMenu.overridden(by: overrides.sortMenu),
                 loadedImage: loadedImage.overridden(by: overrides.loadedImage),
                 emptyState: emptyState.overridden(by: overrides.emptyState),
-                actionBar: actionBar.overridden(by: overrides.actionBar)
+                actionBar: actionBar.overridden(by: overrides.actionBar),
+                histogramRow: histogramRow.overridden(by: overrides.histogramRow),
+                swipeActionBar: swipeActionBar.overridden(by: overrides.swipeActionBar),
+                searchField: searchField.overridden(by: overrides.searchField),
+                searchSuggestionRow: searchSuggestionRow.overridden(by: overrides.searchSuggestionRow),
+                toast: toast.overridden(by: overrides.toast),
+                codeField: codeField.overridden(by: overrides.codeField),
+                copyableText: copyableText.overridden(by: overrides.copyableText),
+                addressCard: addressCard.overridden(by: overrides.addressCard),
+                avatarPresence: avatarPresence.overridden(by: overrides.avatarPresence),
+                avatarEditable: avatarEditable.overridden(by: overrides.avatarEditable),
+                avatarRing: avatarRing.overridden(by: overrides.avatarRing)
             )
         }
 
@@ -207,7 +273,18 @@ extension Theme {
                 ("sortMenu", sortMenu != other.sortMenu),
                 ("loadedImage", loadedImage != other.loadedImage),
                 ("emptyState", emptyState != other.emptyState),
-                ("actionBar", actionBar != other.actionBar)
+                ("actionBar", actionBar != other.actionBar),
+                ("histogramRow", histogramRow != other.histogramRow),
+                ("swipeActionBar", swipeActionBar != other.swipeActionBar),
+                ("searchField", searchField != other.searchField),
+                ("searchSuggestionRow", searchSuggestionRow != other.searchSuggestionRow),
+                ("toast", toast != other.toast),
+                ("codeField", codeField != other.codeField),
+                ("copyableText", copyableText != other.copyableText),
+                ("addressCard", addressCard != other.addressCard),
+                ("avatarPresence", avatarPresence != other.avatarPresence),
+                ("avatarEditable", avatarEditable != other.avatarEditable),
+                ("avatarRing", avatarRing != other.avatarRing)
             ]
             .filter { $0.1 }
             .map { $0.0 }

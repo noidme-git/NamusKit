@@ -63,10 +63,19 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.status-timeline` | ``StatusTimeline`` | `currentChanged` at debug, with the latest step's number and status, as it's announced; `expanded` and `collapsed`, with the number of the step whose details a person shows or hides |
 | `ui.section-header` | ``SectionHeader`` | `actionTapped` when a person taps its action |
 | `ui.expandable-text` | ``ExpandableText`` | `expanded` and `collapsed` when a person shows the words whole or cuts them again; never the words |
+| `ui.histogram-row` | ``HistogramRow`` | `tapped` and, at debug, `selected`, with its bucket; never its words, count or share |
+| `ui.swipe-action-bar` | ``SwipeActionBar`` | `actionTapped`, with its kind, or `custom` and the redacted identifier; `enabled` at debug when a button turns on or off |
+| `ui.search-field` | ``SearchField`` | `submitted`, with the search's length, and `cleared`; `focusChanged` and `submitting`, as the app starts or stops searching, at debug; never the words |
+| `ui.search-suggestion-row` | ``SearchSuggestionRow`` | `chosen`, with its kind and place; `filled`; `recentDeleted`, with whether a swipe or the named action deleted it; never the words |
+| `ui.toast` | `toast(item:edge:duration:content:)` | `shown`, with its edge and whether it has an action, and `dismissed`, with why, at notice; `actionTapped`; `announced` at debug |
+| `ui.code-field` | ``CodeField`` | `filled` at debug, with how many characters of how many; `pasted`; `completed`; `invalid` at warning; never the code |
+| `ui.copyable-text` | ``CopyableText`` | `copied`; never the string |
+| `ui.address-card` | ``AddressCard`` | `selected`, with the redacted identifier, `editTapped` and `deleteTapped`; never the address |
 
-Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``TagList``, ``ListRow``,
-the button styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``,
-``Separator``, text roles, the views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
+Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
+``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, the button styles
+(``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text roles, the
+views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
 (``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls and layouts that only draw
 (`legibilityScrim(edge:)`, ``FlowStack``, ``Swatch``, ``CapacityGaugeStyle`` and ``RingGaugeStyle``), the rings

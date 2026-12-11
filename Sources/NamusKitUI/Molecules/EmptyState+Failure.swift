@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -103,6 +102,7 @@ struct EmptyStateRetryButton: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @State private var isRetrying = false
 
@@ -126,7 +126,7 @@ struct EmptyStateRetryButton: View {
         .viewAccessibility(EmptyStateLook.retryAccessibility(isRetrying: isRetrying))
         .task(id: isRetrying) {
             guard isRetrying else { return }
-            await EmptyStateLook.run(retry, events: EmptyStateEvents(log: log), locale: locale)
+            await EmptyStateLook.run(retry, events: EmptyStateEvents(log: log), locale: locale, announcer: announcer)
             isRetrying = false
         }
     }
@@ -149,13 +149,13 @@ enum EmptyStateLook {
     }
 
     /// Runs `retry`, then writes to `events` that it ended. A failure is written, and VoiceOver announces it in
-    /// `locale`; a retry cancelled because the button went away is neither.
+    /// `locale` through `announcer`; a retry cancelled because the button went away is neither.
     @MainActor
     static func run(
         _ retry: EmptyStateRetry,
         events: EmptyStateEvents,
         locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+        announcer: Announcer
     ) async {
         do {
             try await retry.run()
@@ -165,7 +165,7 @@ enum EmptyStateLook {
             events.retryFailed(error)
             var words = stillFailedWords
             words.locale = locale
-            announce(String(localized: words))
+            announcer.announce(String(localized: words))
         }
         events.retrying(false)
     }

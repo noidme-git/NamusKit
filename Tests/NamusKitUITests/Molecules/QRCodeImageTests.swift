@@ -163,7 +163,7 @@ struct QRCodeImageTests {
         let label = Text(verbatim: "Your code")
         for outcome in [nil, QRCodeOutcome.tooLong, .failed] {
             let actions = QRCodeImage.accessibility(label: label, outcome: outcome, isCopyable: true).actions
-            #expect(actions == [.init(.kit(QRCodeImage.copy), runs: QRCodeAction.copy)])
+            #expect(actions == [.init(.kit(ActionWords.copy), runs: QRCodeAction.copy)])
             #expect(actions.map(\.name.english) == ["Copy"])
         }
         #expect(StringCatalogTests.kitWords.contains("Copy"))
@@ -189,11 +189,6 @@ struct QRCodeImageTests {
         QRCodeImage.perform(.copy, payload: "https://example.com/i/kq3", pasteboard: pasteboard, events: events)
         #expect(copied.strings == ["https://example.com/i/kq3"])
         #expect(sink.entries.map(\.message) == ["copied"])
-    }
-
-    @Test("What a code copies leaves the pasteboard after a short while on iOS")
-    func copyLifetime() {
-        #expect(QRCodeCopy.lifetime > .zero && QRCodeCopy.lifetime <= .seconds(300))
     }
 
     @Test("Copying writes that someone copied the code, at info, never what it holds")
