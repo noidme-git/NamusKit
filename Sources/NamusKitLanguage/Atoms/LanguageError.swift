@@ -12,7 +12,7 @@ public enum LanguageError: Error, Hashable, Sendable {
         case divisionByZero
         /// A list was read at an index it doesn't have.
         case indexOutOfRange
-        /// Prices in two currencies were added, subtracted or compared.
+        /// Money in two currencies was added, subtracted, compared or divided.
         case currencyMismatch
         /// Text given to `date` isn't an RFC 3339 date, or money's amount or currency isn't valid.
         case invalidArgument
@@ -22,8 +22,22 @@ public enum LanguageError: Error, Hashable, Sendable {
         case missingValue
         /// A value isn't of the type the formula needs: the scope doesn't match what was validated.
         case typeMismatch
-        /// Integer arithmetic overflowed.
+        /// Arithmetic overflowed: an integer past its range, or a decimal past its digits.
         case overflow
+    }
+
+    /// Why a URL can't be built for an endpoint or a link.
+    public enum URLFailure: String, Error, Hashable, Sendable {
+        /// No endpoint or link has the name, or its backend isn't declared.
+        case unknownName
+        /// A parameter the URL needs has no value.
+        case missingArgument
+        /// A value isn't one that can go into a URL, such as a list or a record.
+        case notScalar
+        /// A path value is empty, `.` or `..`, which would name no segment or walk out of the path.
+        case dotSegment
+        /// The URL would leave its base URL's scheme, host, port or path.
+        case outsideBase
     }
 
     /// Why remote settings were refused as a whole, keeping every bundled default.
@@ -55,6 +69,8 @@ public enum LanguageError: Error, Hashable, Sendable {
     case settingsRejected(SettingsRejection)
     /// Content doesn't fit its declared type at the top, so there's no value to show.
     case contentMismatch
+    /// A URL can't be built for an endpoint or a link: see the reason.
+    case urlUnavailable(URLFailure)
 
     /// Every diagnostic of ``invalid(_:)``, errors and the warnings that came with them; empty for the other cases.
     public var diagnostics: [Diagnostic] {
@@ -77,6 +93,8 @@ extension LanguageError: LoggableError {
             return "LanguageError.settingsRejected \(reason.rawValue)"
         case .contentMismatch:
             return "LanguageError.contentMismatch"
+        case .urlUnavailable(let reason):
+            return "LanguageError.urlUnavailable \(reason.rawValue)"
         }
     }
 }

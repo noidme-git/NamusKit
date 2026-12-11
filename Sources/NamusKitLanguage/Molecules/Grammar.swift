@@ -71,16 +71,19 @@ enum Grammar {
         "^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$"
     )
     static let hostPattern = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+"
+    /// A path segment of unreserved characters that isn't only dots, so never `.` or `..`.
+    static let segmentPattern = "\\.*[A-Za-z0-9_~-][A-Za-z0-9._~-]*"
     static let host = StringRule.regex("a host name in lowercase, such as img.example.com", "^\(hostPattern)$")
     static let baseURL = StringRule.regex(
-        "an https URL with a host, an optional port and path, ending in /, such as https://api.example.com/v1/",
-        "^https://\(hostPattern)(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/$",
+        "an https URL with a host, an optional port and path, ending in /, such as https://api.example.com/v1/; no "
+            + "segment is only dots",
+        "^https://\(hostPattern)(:[0-9]{1,5})?(/\(segmentPattern))*/$",
         maximumLength: 512
     )
     static let linkTemplate = StringRule.regex(
         "an https URL with a host and a path whose segments are fixed or a whole {parameter}, with no query, user "
-            + "or port, such as https://help.example.com/articles/{articleID}",
-        "^https://\(hostPattern)(/([A-Za-z0-9._~-]+|\\{[a-z][A-Za-z0-9]{0,47}\\}))*/?$",
+            + "or port, such as https://help.example.com/articles/{articleID}; no segment is only dots",
+        "^https://\(hostPattern)(/(\(segmentPattern)|\\{[a-z][A-Za-z0-9]{0,47}\\}))*/?$",
         maximumLength: 512
     )
     static let deepLinkPattern = StringRule.regex(
@@ -89,8 +92,9 @@ enum Grammar {
         maximumLength: 200
     )
     static let pathSegment = StringRule.regex(
-        "a path segment: 1 to 64 unreserved URL characters",
-        "^[A-Za-z0-9._~-]{1,64}$"
+        "a path segment: 1 to 64 unreserved URL characters, not only dots",
+        "^\(segmentPattern)$",
+        maximumLength: 64
     )
     static let staticFile = StringRule.regex(
         "a bundled JSON file beside the data file, such as helplines.json",
