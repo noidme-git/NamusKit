@@ -239,7 +239,8 @@ struct LogCoverageTests {
 
 // The switch over every component, apart from the suite so the suite's own body stays short.
 extension LogCoverageTests {
-    // swiftlint:disable cyclomatic_complexity
+    // One case a component, so it grows with the kit.
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
     /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
     static func drive(_ component: LoggedComponent, into log: Log) -> [Written] {
@@ -303,7 +304,7 @@ extension LogCoverageTests {
         case .callRow: driveCallRow(log)
         }
     }
-    // swiftlint:enable cyclomatic_complexity
+    // swiftlint:enable cyclomatic_complexity function_body_length
 }
 
 /// Where the banner's log test keeps its `isPresented`, which its close button sets and the test sets again.
