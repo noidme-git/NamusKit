@@ -88,6 +88,7 @@ struct LogCoverageTests {
         let send = try #require(try run.resolve(["children", "0"], in: session)).0
         let save = try #require(try run.resolve(["children", "1"], in: session)).0
         await run.run("tap", on: send, in: session)
+        await run.recorder.returns(.integer(1))
         await run.run("tap", on: save, in: session)
         await run.recorder.fail("note.save")
         await run.run("tap", on: save, in: session)
