@@ -202,13 +202,7 @@ public struct SendButton: View {
         case .recordStarted: events.recordStarted(source: source)
         case .recordLocked: events.recordLocked()
         case .recordFinished: events.recordSent()
-        case .recordCancelled(let reason):
-            switch reason {
-            case .tooShort: events.tooShort()
-            case .system: events.touchCancelled()
-            case .slid, .dismissed: break
-            }
-            events.recordCancelled(reason: reason)
+        case .recordCancelled(let reason): events.recordCancelled(reason: reason)
         }
         run(output)
     }
