@@ -205,7 +205,10 @@ extension FormulaTypeChecker {
             }
             return TypedValue(shared, isSensitive: isSensitive)
         case .equal, .notEqual:
-            guard let shared = table.unify(left.type, right.type), isEquatable(shared) else {
+            // Comparing with null asks whether a value is there, which any value that may be missing can answer.
+            let asksPresence = (left.type == .null && (right.type.isOptional || right.type == .any))
+                || (right.type == .null && (left.type.isOptional || left.type == .any))
+            guard asksPresence || table.unify(left.type, right.type).map(isEquatable) == true else {
                 throw mismatch(
                     "'\(operation.rawValue)' compares two values of one type; these are \(left.type) and \(right.type)."
                 )
