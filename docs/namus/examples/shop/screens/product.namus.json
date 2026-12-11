@@ -22,7 +22,7 @@
         "endpoint": "shop.addToCart",
         "with": {
           "productID": { "=": "params.productID" },
-          "quantity": { "=": "min(screen.quantity, settings.maximumQuantity)" }
+          "quantity": { "=": "screen.quantity" }
         },
         "then": [
           { "do": "state.set", "path": "app.cartCount", "value": { "=": "result.lineCount" } },

@@ -26,14 +26,9 @@
     },
     "namus": {
       "$ref": "common.schema.json#/$defs/version"
-    },
-    "renderer": {
-      "description": "a renderer version: major.minor.patch",
-      "pattern": "^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$",
-      "type": "string"
     }
   },
-  "required": ["namus", "kind", "renderer", "files"],
+  "required": ["namus", "kind", "files"],
   "title": "Namus 0.1: a lock file",
   "type": "object"
 }

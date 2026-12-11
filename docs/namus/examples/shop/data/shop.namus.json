@@ -17,7 +17,7 @@
       "stock": "Stock"
     },
     "CartSummary": { "lineCount": "integer" },
-    "SignedSettings": { "values": "string", "signature": "string" }
+    "SignedSettings": { "payload": "string", "signature": "string" }
   },
   "endpoints": {
     "products": {
