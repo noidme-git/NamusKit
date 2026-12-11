@@ -6,18 +6,21 @@ import SwiftUI
 ///
 /// Each key adds its digit to `code`, up to `length`, written in the locale's digits with a phone keypad's letters
 /// under it; the dots above fill as digits are entered, so a glance tells how many. The app checks the code once it's
-/// complete. Where it refuses one, it sets `isRejected`: the dots shake, or fade where motion is reduced, VoiceOver
-/// announces "Passcode not accepted", and the theme's warning haptic plays; the app then clears the code. Where the app
-/// locks the pad after too many tries, until `lockedUntil`, the keys wait, the pad says "Too many attempts" and counts
-/// down to the end, and VoiceOver announces it; the keys come back at that time, as the app gives it. Keys are a fixed
-/// size, so three fit across a narrow phone, and at the largest text sizes a long press shows a key large. The keys'
-/// size, the spacing, the letters and how far the dots shake come from ``NumberPadTokens``. Each key plays the theme's
-/// selection haptic.
+/// complete. Each time it refuses one, it counts the refusal in `rejections`: the dots shake at the theme's pace, or
+/// fade where motion is reduced, VoiceOver announces "Passcode not accepted", and the theme's warning haptic plays,
+/// for the second wrong code as for the first; the app then clears the code. Where the app locks the pad after too
+/// many tries, until `lockedUntil`, the keys wait, the pad says "Too many attempts" and counts down to the end, and
+/// VoiceOver announces it, as it locks or as a pad that's already locked appears; the keys come back at that time, as
+/// the app gives it. The keys are as large as the theme asks where there's room, and smaller where the space offered is
+/// narrower or shorter, so four rows of three fit a narrow phone in every theme, never below ``HitArea/minimumSize``;
+/// their digits stop growing with the text at a size that fits, and at the largest text sizes a long press shows a key
+/// large. The keys' size, the spacing, the letters and how far the dots shake come from ``NumberPadTokens``. Each key
+/// plays the theme's selection haptic.
 ///
 /// ```swift
 /// NumberPad(
 ///     code: $passcode,
-///     isRejected: lock.didRefuse,
+///     rejections: lock.refusals,
 ///     lockedUntil: lock.lockedUntil,
 ///     biometry: .faceID
 /// ) {
@@ -36,7 +39,7 @@ import SwiftUI
 /// a tap on the biometrics key, and the code completed; at warning a code the app refused. Never the digits.
 ///
 /// Don't use it for a one-time code that arrives by message: that's a ``CodeField``, which the keyboard can fill.
-/// Don't check the code inside it: the app checks it and sets `isRejected`.
+/// Don't check the code inside it: the app checks it and counts each refusal in `rejections`.
 ///
 /// - Made of: buttons in ``SecondaryButtonStyle`` for the digits, ``IconButton``s for delete and biometrics,
 ///   ``IndicatorDot``s for the digits entered, and a ``CountdownText`` to the end of a lockout.
@@ -54,7 +57,7 @@ public struct NumberPad: View {
 
     private let code: Binding<String>
     private let length: Int
-    private let isRejected: Bool
+    private let rejections: Int
     private let lockedUntil: Date?
     private let biometry: Biometry
     private let onBiometrics: (() -> Void)?
@@ -64,21 +67,22 @@ public struct NumberPad: View {
     /// - Parameters:
     ///   - code: The digits entered so far, as 0 to 9.
     ///   - length: How many digits the passcode has; at least one. Six by default.
-    ///   - isRejected: Whether the app refused the code; false by default.
+    ///   - rejections: How many codes the app has refused; 0 by default. Each rise is one refusal, shown and announced;
+    ///     setting it lower, as back to 0 once the pad unlocks, shows nothing.
     ///   - lockedUntil: When a lockout after too many tries ends; nil, the default, for none.
     ///   - biometry: The biometrics the device offers, which name the biometrics key; Face ID by default.
     ///   - onBiometrics: What the biometrics key does; nil, the default, for no such key.
     public init(
         code: Binding<String>,
         length: Int = 6,
-        isRejected: Bool = false,
+        rejections: Int = 0,
         lockedUntil: Date? = nil,
         biometry: Biometry = .faceID,
         onBiometrics: (() -> Void)? = nil
     ) {
         self.code = code
         self.length = max(length, 1)
-        self.isRejected = isRejected
+        self.rejections = rejections
         self.lockedUntil = lockedUntil
         self.biometry = biometry
         self.onBiometrics = onBiometrics
@@ -88,7 +92,8 @@ public struct NumberPad: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    @State private var rejections = 0
+    /// How many refusals the dots and the haptic have shown: one more at each of the app's.
+    @State private var refusalsShown = 0
     @State private var presses = 0
 
     /// The pad.
@@ -98,7 +103,7 @@ public struct NumberPad: View {
         TimelineView(.explicit(lockedUntil.map { [$0] } ?? [])) { context in
             let isLocked = NumberPadLook.isLocked(until: lockedUntil, at: context.date)
             VStack(spacing: spacing) {
-                NumberPadDots(count: code.wrappedValue.count, length: length, rejections: rejections)
+                NumberPadDots(count: code.wrappedValue.count, length: length, refusals: refusalsShown)
                 if isLocked, let lockedUntil {
                     NumberPadLockout(end: lockedUntil)
                 }
@@ -112,18 +117,17 @@ public struct NumberPad: View {
             }
         }
         .haptic(.selection, trigger: presses)
-        .haptic(.warning, trigger: rejections)
+        .haptic(.warning, trigger: refusalsShown)
         .onChange(of: code.wrappedValue.count) { previous, count in
             NumberPadLook.countChanged(from: previous, to: count, length: length, events: NumberPadEvents(log: log))
         }
-        .onChange(of: isRejected) { _, isRejected in
-            guard isRejected else { return }
-            rejections += 1
+        .onChange(of: rejections) { previous, current in
+            guard NumberPadLook.isRefusal(from: previous, to: current) else { return }
+            refusalsShown += 1
             NumberPadLook.rejected(events: NumberPadEvents(log: log), locale: locale, announcer: announcer)
         }
-        .onChange(of: lockedUntil) { _, lockedUntil in
-            guard lockedUntil != nil else { return }
-            announcer.announce(SpokenTitle.resource(NumberPadLook.tooManyAttemptsWords).resolved(in: locale))
+        .onChange(of: lockedUntil, initial: true) { _, lockedUntil in
+            NumberPadLook.lockoutChanged(to: lockedUntil, at: .now, locale: locale, announcer: announcer)
         }
     }
 
@@ -154,7 +158,7 @@ enum NumberPadKey: Hashable, Sendable {
 private struct NumberPadDots: View {
     let count: Int
     let length: Int
-    let rejections: Int
+    let refusals: Int
 
     @Environment(\.resolvedTheme) private var theme
 
@@ -164,7 +168,9 @@ private struct NumberPadDots: View {
             in: theme,
             standard: theme.spacing.small
         )
-        let isReduced = theme.motion == .reduced
+        let motion = theme.motion
+        let isReduced = motion == .reduced
+        let offsets = NumberPadLook.shakeOffsets(distance: isReduced ? 0 : distance)
         HStack(spacing: theme.spacing.medium) {
             ForEach(0..<length, id: \.self) { index in
                 IndicatorDot(isActive: index < count, size: .large)
@@ -172,19 +178,19 @@ private struct NumberPadDots: View {
         }
         // A code reads from left to right in every language, as digits do.
         .environment(\.layoutDirection, .leftToRight)
-        .keyframeAnimator(initialValue: NumberPadShake(), trigger: rejections) { dots, shake in
+        .keyframeAnimator(initialValue: NumberPadShake(), trigger: refusals) { dots, shake in
             dots
                 .offset(x: shake.offset)
                 .opacity(shake.opacity)
         } keyframes: { _ in
             KeyframeTrack(\.offset) {
-                for offset in NumberPadLook.shakeOffsets(distance: isReduced ? 0 : distance) {
-                    LinearKeyframe(offset, duration: NumberPadLook.shakeStep)
+                for offset in offsets {
+                    LinearKeyframe(offset, duration: NumberPadLook.shakeStep(motion))
                 }
             }
             KeyframeTrack(\.opacity) {
                 for opacity in NumberPadLook.fadeOpacities(isReduced: isReduced, floor: theme.opacities.disabled) {
-                    LinearKeyframe(opacity, duration: NumberPadLook.fadeStep)
+                    LinearKeyframe(opacity, duration: NumberPadLook.fadeStep(motion))
                 }
             }
         }
@@ -226,37 +232,32 @@ private struct NumberPadLockout: View {
 
 /// What a number pad's keys do, what it says, and what VoiceOver hears of it.
 enum NumberPadLook {
-    /// The digits of the first three rows of keys, as a phone's keypad lays them out.
-    static let digitRows = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+    /// The digits of the first three rows of keys, in the order a phone's keypad lays them out, three to a row.
+    static let rowDigits = Array(1...9)
     /// The symbol of the delete key.
     static let deleteSymbol = "delete.backward"
-    /// The largest text size a key's digit draws at: the keys keep their size so three fit across a phone, and a long
-    /// press shows a key large past it.
+    /// The largest text size a key's digit draws at: the keys don't grow with the text, so a row of three fits a
+    /// phone, and a long press shows a key large past it.
     static let largestKeyTextSize = DynamicTypeSize.xxxLarge
-    /// How long each step of the shake lasts, in seconds.
-    static let shakeStep: TimeInterval = 0.06
-    /// How long each step of the fade lasts where motion is reduced, in seconds.
-    static let fadeStep: TimeInterval = 0.15
+    /// The swings of a shake, as shares of its distance: a head shaken no, each swing smaller, settling back. The
+    /// tokens give the distance and the theme's motion the pace.
+    static let shakeShape: [CGFloat] = [1, -1, 0.6, -0.6, 0.3, 0]
 
-    /// The letters a phone's keypad gives `digit`, "ABC" for 2; nil for 0 and 1, which have none.
-    static func letters(_ digit: Int) -> String? {
-        switch digit {
-        case 2: "ABC"
-        case 3: "DEF"
-        case 4: "GHI"
-        case 5: "JKL"
-        case 6: "MNO"
-        case 7: "PQRS"
-        case 8: "TUV"
-        case 9: "WXYZ"
-        default: nil
-        }
+    /// How long each step of the shake lasts in `motion`, in seconds: the whole shake takes the theme's standard
+    /// motion, so a calm theme shakes sooner done and a lively one longer.
+    static func shakeStep(_ motion: Theme.MotionStyle) -> TimeInterval {
+        motion.duration(.standard) / Double(shakeShape.count)
+    }
+
+    /// How long each step of the fade lasts where motion is reduced, in seconds: the theme's standard motion each way.
+    static func fadeStep(_ motion: Theme.MotionStyle) -> TimeInterval {
+        motion.duration(.standard)
     }
 
     /// The offsets the dots move through as they shake, `distance` points each way, settling back; all zero where
     /// motion is reduced and the distance is zero.
     static func shakeOffsets(distance: CGFloat) -> [CGFloat] {
-        [distance, -distance, distance * 0.6, -distance * 0.6, distance * 0.3, 0]
+        shakeShape.map { $0 * distance }
     }
 
     /// The opacities the dots fade through at a refused code: down to `floor` and back where motion is reduced, so
@@ -301,6 +302,20 @@ enum NumberPadLook {
         if count >= length, previous < length {
             events.completed()
         }
+    }
+
+    /// Whether the app's count of refusals going from `previous` to `current` is a refusal: it rose. A count set lower,
+    /// as back to 0, is none.
+    static func isRefusal(from previous: Int, to current: Int) -> Bool {
+        current > previous
+    }
+
+    /// The lockout became `end`, or the pad appeared with it, at `date`: "Too many attempts" is announced in `locale`
+    /// through `announcer` while it runs; nothing for none, or one already over.
+    @MainActor
+    static func lockoutChanged(to end: Date?, at date: Date, locale: Locale, announcer: Announcer) {
+        guard isLocked(until: end, at: date) else { return }
+        announcer.announce(SpokenTitle.resource(tooManyAttemptsWords).resolved(in: locale))
     }
 
     /// The app refused the code: written to `events`, and announced in `locale` through `announcer`.

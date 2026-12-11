@@ -61,19 +61,51 @@ struct NumberPadTests {
         #expect(log.written == [LogCoverageTests.Written(.warning, "rejected")])
     }
 
+    /// A pad under an announcer that `heard` hears.
+    static func pad(rejections: Int, lockedUntil: Date?, heard: HeardAnnouncements) -> some View {
+        NumberPad(code: .constant("1234"), length: 4, rejections: rejections, lockedUntil: lockedUntil)
+            .environment(\.announcer, Announcer { heard.announce($0) })
+            .environment(\.locale, Self.english)
+    }
+
     @Test("Drawn under the announcer, a pad the app refuses announces it, and one it locks says there were too many")
     func announcesAsDrawn() {
         let heard = HeardAnnouncements()
         let end = Date.now.addingTimeInterval(300)
-        func pad(isRejected: Bool, lockedUntil: Date?) -> some View {
-            NumberPad(code: .constant("1234"), length: 4, isRejected: isRejected, lockedUntil: lockedUntil)
-                .environment(\.announcer, Announcer { heard.announce($0) })
-                .environment(\.locale, Self.english)
-        }
-        let stage = Stage(pad(isRejected: false, lockedUntil: nil))
-        stage.show(pad(isRejected: true, lockedUntil: nil))
-        stage.show(pad(isRejected: true, lockedUntil: end))
+        let stage = Stage(Self.pad(rejections: 0, lockedUntil: nil, heard: heard))
+        stage.show(Self.pad(rejections: 1, lockedUntil: nil, heard: heard))
+        stage.show(Self.pad(rejections: 1, lockedUntil: end, heard: heard))
         #expect(heard.words == ["Passcode not accepted", "Too many attempts"])
+    }
+
+    @Test("Two codes refused in a row are each announced; a count set back to 0 announces nothing")
+    func refusedTwice() {
+        let heard = HeardAnnouncements()
+        let stage = Stage(Self.pad(rejections: 0, lockedUntil: nil, heard: heard))
+        stage.show(Self.pad(rejections: 1, lockedUntil: nil, heard: heard))
+        stage.show(Self.pad(rejections: 2, lockedUntil: nil, heard: heard))
+        stage.show(Self.pad(rejections: 0, lockedUntil: nil, heard: heard))
+        #expect(heard.words == ["Passcode not accepted", "Passcode not accepted"])
+        #expect(NumberPadLook.isRefusal(from: 1, to: 2))
+        #expect(!NumberPadLook.isRefusal(from: 2, to: 0))
+        #expect(!NumberPadLook.isRefusal(from: 2, to: 2))
+    }
+
+    @Test("A pad that appears already locked says there were too many; one whose lockout is over says nothing")
+    func appearsLocked() {
+        let heard = HeardAnnouncements()
+        _ = Stage(Self.pad(rejections: 0, lockedUntil: Date.now.addingTimeInterval(300), heard: heard))
+        #expect(heard.words == ["Too many attempts"])
+        let date = Date(timeIntervalSince1970: 1_000)
+        let later = HeardAnnouncements()
+        let announcer = Announcer { later.announce($0) }
+        NumberPadLook.lockoutChanged(to: date.addingTimeInterval(-1), at: date, locale: Self.english,
+                                     announcer: announcer)
+        NumberPadLook.lockoutChanged(to: nil, at: date, locale: Self.english, announcer: announcer)
+        #expect(later.words.isEmpty)
+        NumberPadLook.lockoutChanged(to: date.addingTimeInterval(60), at: date, locale: Self.english,
+                                     announcer: announcer)
+        #expect(later.words == ["Too many attempts"])
     }
 
     @Test("The keys wait until the lockout's end and come back at it")
@@ -93,6 +125,28 @@ struct NumberPadTests {
         #expect(NumberPadLook.shakeOffsets(distance: 0).allSatisfy { $0 == 0 })
         #expect(NumberPadLook.fadeOpacities(isReduced: true, floor: 0.5) == [0.5, 1])
         #expect(NumberPadLook.fadeOpacities(isReduced: false, floor: 0.5) == [1])
+    }
+
+    @Test("The shake and the fade take the theme's pace: a calm theme's is quicker than a lively one's")
+    func pace() {
+        let steps = Double(NumberPadLook.shakeShape.count)
+        for motion in Theme.MotionStyle.allCases {
+            #expect(abs(NumberPadLook.shakeStep(motion) * steps - motion.duration(.standard)) < 1e-9, "\(motion)")
+            #expect(NumberPadLook.fadeStep(motion) == motion.duration(.standard), "\(motion)")
+        }
+        #expect(NumberPadLook.shakeStep(.calm) < NumberPadLook.shakeStep(.expressive))
+    }
+
+    @Test("Keys take the theme's side where there's room, shrink to fit four rows of three, never below the minimum")
+    func keySide() {
+        #expect(NumberPadLook.keySide(preferred: 80, spacing: 16, width: nil, height: nil) == 80)
+        #expect(NumberPadLook.keySide(preferred: 80, spacing: 16, width: 400, height: 600) == 80)
+        // A narrow phone in a comfortable theme: 100-point keys 20 apart would be 340 wide.
+        let narrow = NumberPadLook.keySide(preferred: 100, spacing: 20, width: 288, height: nil)
+        #expect(abs(NumberPadLook.gridSize(side: narrow, spacing: 20).width - 288) < 1e-9)
+        let short = NumberPadLook.keySide(preferred: 100, spacing: 20, width: nil, height: 380)
+        #expect(abs(NumberPadLook.gridSize(side: short, spacing: 20).height - 380) < 1e-9)
+        #expect(NumberPadLook.keySide(preferred: 100, spacing: 20, width: 100, height: nil) == HitArea.minimumSize)
     }
 
     @Test("Keys carry a phone keypad's letters, 2 to 9")
@@ -153,6 +207,18 @@ struct NumberPadTests {
             height: 460,
             family: family,
             direction: direction
+        )
+    }
+
+    @Test("The pad fits a narrow phone's width in every theme, its keys smaller where the theme's would be too wide",
+          arguments: Theme.Family.allCases)
+    func fitsNarrow(family: Theme.Family) throws {
+        try MoleculeDirection.expectDraws(
+            NumberPad(code: .constant("12")) {},
+            width: MoleculeScripts.narrowWidth,
+            height: 460,
+            family: family,
+            direction: .leftToRight
         )
     }
 
