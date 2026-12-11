@@ -70,6 +70,10 @@ public struct Limits: Hashable, Sendable {
     public var remoteSettingsKeys = 256
     /// The most characters in a string of content.
     public var contentStringLength = 4_096
+    /// The most bytes the project's String Catalog holds: 2 MB, for every language's words.
+    public var stringCatalogBytes = 2 * 1024 * 1024
+    /// The most characters in an identifier from content, such as a product's or a message's.
+    public var contentIdentifierLength = 128
 
     /// The standard limits; change single bounds on a copy.
     public init() {}

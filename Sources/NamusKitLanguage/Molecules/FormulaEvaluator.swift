@@ -339,7 +339,7 @@ private struct Run {
             return .number(NSDecimalNumber(decimal: fraction).doubleValue)
         case .date:
             let text = try text(arguments[0])
-            guard let date = Self.date(from: text) else { throw .invalidArgument }
+            guard let date = DateText.date(from: text) else { throw .invalidArgument }
             return .date(date)
         case .isBefore:
             guard case .date(let first) = try value(of: arguments[0]),
@@ -364,12 +364,6 @@ private struct Run {
         return try boolean(syntax)
     }
 
-    /// The moment RFC 3339 text names, with an offset and optional fractional seconds; nil for other text.
-    static func date(from text: String) -> Date? {
-        if let date = try? Date(text, strategy: .iso8601) { return date }
-        let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-        return try? fractional.parse(text)
-    }
 }
 
 /// Two numbers, promoted to one kind: integers meet decimals as decimals and numbers as numbers, decimals meet
