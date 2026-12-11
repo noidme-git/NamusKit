@@ -20,10 +20,12 @@ struct PeopleSampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let name = "Ada Lovelace"
     private static let other = "Grace Hopper"
-    private static var unavailable: Text { Text(verbatim: "Doesn't deliver here") }
+    /// The note under the unavailable card.
+    static var unavailable: Text { Text(verbatim: "Doesn't deliver here") }
     private static let width: CGFloat = 320
 
-    private static let home = PostalAddress(
+    /// The address the card samples show, the default one.
+    static let home = PostalAddress(
         id: "home",
         label: "Home",
         recipientName: name,
@@ -37,7 +39,8 @@ struct PeopleSampleView: View {
         isDefault: true
     )
 
-    private static let work = PostalAddress(
+    /// The address the unavailable card sample shows.
+    static let work = PostalAddress(
         id: "work",
         label: "Work",
         recipientName: other,

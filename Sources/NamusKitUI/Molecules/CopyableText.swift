@@ -82,10 +82,15 @@ public struct CopyableText: View {
 
     /// Copies the string, writes it, shows the checkmark and announces it.
     private func copy() {
-        CopyableTextLook.copy(text, to: pasteboard, events: CopyableTextEvents(log: log))
+        CopyableTextLook.copy(
+            text,
+            to: pasteboard,
+            events: CopyableTextEvents(log: log),
+            announcer: announcer,
+            locale: locale
+        )
         isShowingCopied = true
         copies += 1
-        announcer.announce(SpokenTitle.resource(CopyableTextLook.copiedWords).resolved(in: locale))
     }
 }
 
@@ -128,11 +133,19 @@ enum CopyableTextLook {
         )
     }
 
-    /// Puts `text` on `pasteboard`, and writes that it did to `events`, never the text.
+    /// Puts `text` on `pasteboard`, writes that it did to `events`, never the text, and announces "Copied" through
+    /// `announcer`, in `locale`.
     @MainActor
-    static func copy(_ text: String, to pasteboard: Pasteboard, events: CopyableTextEvents) {
+    static func copy(
+        _ text: String,
+        to pasteboard: Pasteboard,
+        events: CopyableTextEvents,
+        announcer: Announcer,
+        locale: Locale
+    ) {
         pasteboard.copy(text)
         events.copied()
+        announcer.announce(SpokenTitle.resource(copiedWords).resolved(in: locale))
     }
 
     /// Waits on `stopwatch` for as long as the button shows it has copied: true once that has passed, false where the

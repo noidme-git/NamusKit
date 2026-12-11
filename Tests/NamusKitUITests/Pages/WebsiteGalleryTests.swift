@@ -17,7 +17,17 @@ struct WebsiteGalleryTests {
         #expect(molecules == [
             "base.listRow", "base.listRowPlain", "base.banner", "base.bannerPlain", "base.emptyState",
             "conversation.qrCode", "gesture.selectableRow", "gesture.selectableRowSelecting",
-            "gesture.selectableRowTicked"
+            "gesture.selectableRowTicked",
+            "entry.searchField", "entry.searchFieldWithText", "entry.searchFieldSubmitting",
+            "entry.searchSuggestionRow", "entry.searchSuggestionRowRecent", "entry.searchSuggestionRowCategory",
+            "entry.codeField", "entry.codeFieldTyped", "entry.codeFieldInvalid", "entry.codeFieldAlphanumeric",
+            "entry.copyableText", "entry.copyableTextLabelled",
+            "feedback.toast", "feedback.toastWithAction", "feedback.toastWithLeading", "feedback.swipeActionBar",
+            "feedback.swipeActionBarCounted", "feedback.histogramRow", "feedback.histogramRowSelected",
+            "feedback.histogramRowEmpty",
+            "people.avatarPresence", "people.avatarPresenceLarge", "people.avatarEditable",
+            "people.avatarRingSegments", "people.avatarRingProgress", "people.addressCard",
+            "people.addressCardSelectable", "people.addressCardUnavailable"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
@@ -29,6 +39,8 @@ struct WebsiteGalleryTests {
         #expect(levels.components["ListRow"] == .molecules)
         #expect(levels.components["QRCodeImage"] == .molecules)
         #expect(levels.components["Avatar"] == .atoms)
+        #expect(levels.components["Avatar.presence"] == .molecules, "a molecule that adds to an atom")
+        #expect(levels.components["Avatar.ring"] == .molecules)
         #expect(levels.components["MediaBackdrop"] == nil, "the samples' own scaffolding isn't a component")
     }
 
@@ -66,6 +78,25 @@ struct WebsiteGalleryTests {
         #expect(names["rowTicked"] == names["row"])
         #expect(names["nested"]?.contains("Banner") == false)
         #expect(names["small"] == nil, "a nested switch's cases aren't samples")
+    }
+
+    @Test("A method a folder adds to another type counts where a case names both the type and the method")
+    func extensionMethodsCountWithTheirType() {
+        let source = """
+            extension Avatar {
+                public func presence(_ presence: Presence) -> some View { self }
+                func hidden() -> some View { self }
+            }
+
+            extension View {
+                public func toast() -> some View { self }
+            }
+            """
+        #expect(WebsiteGallery.Levels.extensionMethods(in: source) == ["Avatar.presence", "View.toast"])
+        let components = ["Avatar", "Avatar.presence", "ListRow"]
+        let named = WebsiteGallery.Levels.named(by: ["Avatar", "presence"], among: components)
+        #expect(named == ["Avatar", "Avatar.presence"])
+        #expect(WebsiteGallery.Levels.named(by: ["ProgressView", "ring", "presence"], among: components).isEmpty)
     }
 
     @Test(
