@@ -1,13 +1,15 @@
+import Accessibility
 import NamusKitCore
 import SwiftUI
 
 /// How many of something, with buttons to take one away and add one: a cart line's quantity.
 ///
-/// The number sits between a minus and a plus, on the theme's field surface. At the lowest quantity the minus becomes
-/// a trash can, where the app gives `onRemove`, so taking the last one away removes the line; without it, the minus is
-/// disabled there. At the highest the plus is disabled. Holding a button repeats it, as the system's steppers do. While
-/// the app updates the quantity, such as checking stock, the number gives way to a spinner and the buttons wait. Each
-/// change of the quantity plays the theme's selection haptic.
+/// The number sits between a minus and a plus, on the theme's field surface, as wide as its widest quantity so the
+/// buttons never move. At the lowest quantity the minus becomes a trash can, where the app gives `onRemove`, so taking
+/// the last one away removes the line; without it, the minus is disabled there. At the highest the plus is disabled.
+/// Holding the minus or the plus repeats it, as the system's steppers do; holding the trash can removes once. While
+/// the app updates the quantity, such as checking stock, the number gives way to a spinner, the buttons and VoiceOver's
+/// swipes wait, and VoiceOver announces "In progress". Each change of the quantity plays the theme's selection haptic.
 ///
 /// ```swift
 /// QuantityStepper(value: $line.quantity, in: 1...10) {
@@ -17,15 +19,16 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads it as a group: the minus, the number as an adjustable element, "Quantity, 2", which a swipe up or
-/// down changes, with a "Remove" action where the app gives `onRemove`, and the plus. Voice Control answers to
-/// "Decrease quantity" and "Increase quantity", and to "increment" and "decrement" with "Quantity"; each button shows
-/// the theme's focus ring under a keyboard. Its buttons' size, the number's role and the spacing come from
-/// ``QuantityStepperTokens`` and the theme.
+/// down changes, and the plus. A swipe down stops at the lowest quantity and never removes the line: removing is the
+/// number's separate "Remove" action, where the app gives `onRemove`, or the trash can. While the app updates it, the
+/// number's value is "In progress". Voice Control answers to "Decrease quantity" and "Increase quantity", and to
+/// "increment" and "decrement" with "Quantity"; each button shows the theme's focus ring under a keyboard. Its buttons'
+/// size, the number's role and the spacing come from ``QuantityStepperTokens`` and the theme.
 ///
 /// It writes to the log under "ui.quantity-stepper": at info each increment, decrement and remove a person asks for,
-/// with where from (a button or VoiceOver), at warning an increment refused at the highest quantity, and at debug each
-/// change of the quantity, by a person or by the app. The quantity is a count, never an amount of money or an
-/// identifier.
+/// with where from (a button or VoiceOver); at warning a step refused at the highest or lowest quantity, or while the
+/// app updates it; and at debug each change of the quantity, by a person or by the app, and each time the app starts
+/// or stops updating it. The quantity is a count, never an amount of money or an identifier.
 ///
 /// Don't use it for a value without steps or with a wide range, such as a price: that's a ``RangeSlider`` or a field.
 ///
@@ -34,7 +37,6 @@ import SwiftUI
 public struct QuantityStepper: View {
     private let value: Binding<Int>
     private let rules: QuantityStepperRules
-    private let isUpdating: Bool
 
     /// Creates a quantity stepper.
     ///
@@ -53,11 +55,11 @@ public struct QuantityStepper: View {
         onRemove: (() -> Void)? = nil
     ) {
         self.value = value
-        rules = QuantityStepperRules(range: range, step: step, onRemove: onRemove)
-        self.isUpdating = isUpdating
+        rules = QuantityStepperRules(range: range, step: step, isUpdating: isUpdating, onRemove: onRemove)
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.locale) private var locale
     @EnvironmentLog private var log
 
     /// The stepper.
@@ -66,7 +68,8 @@ public struct QuantityStepper: View {
         let state = rules.state(at: value.wrappedValue)
         let valueAccessibility = QuantityStepperLook.valueAccessibility(
             value: value.wrappedValue,
-            canRemove: rules.canRemove
+            canRemove: rules.canRemove,
+            isUpdating: rules.isUpdating
         )
         HStack(spacing: metrics.spacing) {
             if state.removesOnDecrement {
@@ -78,6 +81,7 @@ public struct QuantityStepper: View {
                 ) {
                     perform(.remove, source: .button)
                 }
+                .buttonRepeatBehavior(QuantityStepperLook.repeatBehavior(of: .remove))
             } else {
                 IconButton(
                     title: Text(QuantityStepperLook.decreaseWords),
@@ -87,9 +91,15 @@ public struct QuantityStepper: View {
                 ) {
                     perform(.decrement, source: .button)
                 }
+                .buttonRepeatBehavior(QuantityStepperLook.repeatBehavior(of: .decrement))
                 .disabled(!state.canDecrement)
             }
-            QuantityStepperValue(value: value.wrappedValue, isUpdating: isUpdating, role: metrics.valueRole)
+            QuantityStepperValue(
+                value: value.wrappedValue,
+                range: rules.range,
+                isUpdating: rules.isUpdating,
+                role: metrics.valueRole
+            )
                 .viewAccessibility(valueAccessibility) { (action: QuantityStepperAction) in
                     perform(action, source: .accessibility)
                 }
@@ -101,17 +111,20 @@ public struct QuantityStepper: View {
             ) {
                 perform(.increment, source: .button)
             }
+            .buttonRepeatBehavior(QuantityStepperLook.repeatBehavior(of: .increment))
             .disabled(!state.canIncrement)
         }
         .controlSize(metrics.controlSize)
-        .buttonRepeatBehavior(.enabled)
-        .disabled(isUpdating)
+        .disabled(rules.isUpdating)
         .padding(.horizontal, theme.spacing.xxSmall)
         .surface(.field, in: theme.corners.smallControl)
         .viewAccessibility(QuantityStepperLook.accessibility)
         .haptic(.selection, trigger: value.wrappedValue)
         .onChange(of: value.wrappedValue) { _, quantity in
             QuantityStepperEvents(log: log).changed(quantity)
+        }
+        .onChange(of: rules.isUpdating) { _, isUpdating in
+            QuantityStepperLook.updatingChanged(isUpdating, events: QuantityStepperEvents(log: log), locale: locale)
         }
     }
 
@@ -121,109 +134,35 @@ public struct QuantityStepper: View {
     }
 }
 
-/// What a person asks a quantity stepper for: one more, one fewer, or to remove the line.
-enum QuantityStepperAction: Hashable, Sendable {
-    case increment
-    case decrement
-    case remove
-}
-
-/// What a quantity stepper can do at its quantity.
-struct QuantityStepperState: Equatable {
-    /// The quantity, kept within the range.
-    let value: Int
-    /// Whether a minus is possible: the quantity is above the lowest.
-    let canDecrement: Bool
-    /// Whether a plus is possible: the quantity is below the highest.
-    let canIncrement: Bool
-    /// Whether the minus is a trash can: at the lowest quantity, where the app removes the line.
-    let removesOnDecrement: Bool
-
-    /// The state at `value` within `range`, where the app removes the line or doesn't.
-    init(value: Int, range: ClosedRange<Int>, canRemove: Bool) {
-        self.value = min(max(value, range.lowerBound), range.upperBound)
-        canDecrement = self.value > range.lowerBound
-        canIncrement = self.value < range.upperBound
-        removesOnDecrement = canRemove && !canDecrement
-    }
-}
-
-/// What a quantity stepper keeps to: its lowest and highest quantities, how far a tap goes, and what taking the last
-/// one
-/// away does.
-struct QuantityStepperRules {
-    /// The lowest and highest quantities.
-    let range: ClosedRange<Int>
-    /// How much each tap adds or takes away: at least 1.
-    let step: Int
-    /// What taking the last one away does; nil to stop at the lowest quantity.
-    let onRemove: (() -> Void)?
-
-    /// Rules within `range`, stepping by `step`, at least 1, and removing with `onRemove`.
-    init(range: ClosedRange<Int>, step: Int = 1, onRemove: (() -> Void)? = nil) {
-        self.range = range
-        self.step = max(step, 1)
-        self.onRemove = onRemove
-    }
-
-    /// Whether taking the last one away removes the line.
-    var canRemove: Bool {
-        onRemove != nil
-    }
-
-    /// What the stepper can do at `value`.
-    func state(at value: Int) -> QuantityStepperState {
-        QuantityStepperState(value: value, range: range, canRemove: canRemove)
-    }
-
-    /// Runs `action`, asked for from `source`, on `value`: a step within the range, or `onRemove` where a minus at
-    /// the lowest quantity removes the line; writing what it did, or the refusal, to `events`.
-    func perform(
-        _ action: QuantityStepperAction,
-        source: InputSource,
-        value: Binding<Int>,
-        events: QuantityStepperEvents
-    ) {
-        let state = state(at: value.wrappedValue)
-        switch action {
-        case .increment:
-            guard state.canIncrement else {
-                events.atMaximum()
-                return
-            }
-            events.incremented(source: source)
-            value.wrappedValue = min(state.value + step, range.upperBound)
-        case .decrement where state.removesOnDecrement, .remove:
-            guard let onRemove else { return }
-            events.removeTapped(source: source)
-            onRemove()
-        case .decrement:
-            guard state.canDecrement else { return }
-            events.decremented(source: source)
-            value.wrappedValue = max(state.value - step, range.lowerBound)
-        }
-    }
-}
-
 /// The number between a stepper's buttons, or a spinner while the app updates it, as wide as its widest number so
-/// the buttons don't move.
+/// the buttons don't move: the range's two ends, drawn hidden under it, hold its width.
 private struct QuantityStepperValue: View {
     let value: Int
+    let range: ClosedRange<Int>
     let isUpdating: Bool
     let role: TextRole
 
     var body: some View {
         ZStack {
-            Text(value, format: .number)
-                .monospacedDigit()
-                .textRole(role)
-                .lineLimit(1)
+            number(range.lowerBound)
+                .hidden()
+            number(range.upperBound)
+                .hidden()
+            number(value)
                 .opacity(isUpdating ? 0 : 1)
             if isUpdating {
                 ProgressView()
                     .controlSize(.small)
             }
         }
+    }
+
+    /// `quantity` as the stepper writes it.
+    private func number(_ quantity: Int) -> some View {
+        Text(quantity, format: .number)
+            .monospacedDigit()
+            .textRole(role)
+            .lineLimit(1)
     }
 }
 
@@ -232,13 +171,17 @@ enum QuantityStepperLook {
     /// What VoiceOver hears of the stepper: a group, so its buttons and its number keep their own elements.
     static let accessibility = ViewAccessibility(element: .container)
 
-    /// What VoiceOver hears of the number: "Quantity", with the quantity as its value, adjusted by a swipe up or down,
-    /// and a "Remove" action where the app removes the line. Voice Control answers to "Quantity".
-    static func valueAccessibility(value: Int, canRemove: Bool) -> ViewAccessibility {
-        ViewAccessibility(
+    /// What VoiceOver hears of the number: "Quantity", with the quantity as its value, or "In progress" while the app
+    /// updates it, adjusted by a swipe up or down, and a "Remove" action where the app removes the line. Voice Control
+    /// answers to "Quantity".
+    static func valueAccessibility(value: Int, canRemove: Bool, isUpdating: Bool = false) -> ViewAccessibility {
+        let shown: ViewAccessibility.Words = isUpdating
+            ? InProgressAnnouncement.value
+            : .formatted(value, format: IntegerFormatStyle<Int>.number)
+        return ViewAccessibility(
             element: .ignoringParts,
             label: .words(.kit(quantityWords)),
-            value: .formatted(value, format: IntegerFormatStyle<Int>.number),
+            value: shown,
             actions: canRemove ? [removeAction] : [],
             adjustment: ViewAccessibility.Adjustment(
                 increment: QuantityStepperAction.increment,
@@ -246,6 +189,29 @@ enum QuantityStepperLook {
             ),
             inputLabels: [.kit(quantityWords)]
         )
+    }
+
+    /// Whether holding the button for `action` repeats it: the minus and the plus repeat, as the system's steppers do;
+    /// the trash can never does, so a hold removes the line once.
+    static func repeats(_ action: QuantityStepperAction) -> Bool {
+        action != .remove
+    }
+
+    /// The repeat behaviour of the button for `action`, as ``repeats(_:)`` decides.
+    static func repeatBehavior(of action: QuantityStepperAction) -> ButtonRepeatBehavior {
+        repeats(action) ? .enabled : .disabled
+    }
+
+    /// The app started or stopped updating the quantity: written to `events`, and announced in `locale` as it starts.
+    static func updatingChanged(
+        _ isUpdating: Bool,
+        events: QuantityStepperEvents,
+        locale: Locale,
+        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+    ) {
+        events.updating(isUpdating)
+        guard isUpdating else { return }
+        InProgressAnnouncement.announce(in: locale, announce: announce)
     }
 
     /// VoiceOver's "Remove" action, which removes the line.
@@ -280,10 +246,11 @@ enum QuantityStepperLook {
         )
     }
 
-    /// "Remove".
+    /// "Remove", keyed as the stepper's own: the English alone is used in other senses elsewhere.
     static var removeWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Remove",
+            "quantity-stepper.remove",
+            defaultValue: "Remove",
             bundle: #bundle,
             comment: "The name of a stepper's trash button, and of its action, which removes the line, as from a cart."
         )
@@ -291,7 +258,7 @@ enum QuantityStepperLook {
 }
 
 /// What a quantity stepper writes to the log, under "ui.quantity-stepper": each step and remove a person asks for,
-/// a refused step, and each change of the quantity.
+/// a refused step, each change of the quantity, and the app updating it.
 struct QuantityStepperEvents {
     private let log: Log
 
@@ -323,9 +290,24 @@ struct QuantityStepperEvents {
         log.warning("atMaximum")
     }
 
+    /// A person asked for one fewer at the lowest quantity, and was refused: a step never removes the line.
+    func atMinimum() {
+        log.warning("atMinimum")
+    }
+
+    /// A person asked for a step or a remove while the app was updating the quantity, and was refused.
+    func refusedWhileUpdating() {
+        log.warning("refused reason=updating")
+    }
+
     /// The quantity changed to `value`, by a person or by the app.
     func changed(_ value: Int) {
-        log.debug("changed value=\(value)")
+        log.debug("value n=\(value)")
+    }
+
+    /// The app started or stopped updating the quantity.
+    func updating(_ isUpdating: Bool) {
+        log.debug("updating isOn=\(isUpdating)")
     }
 }
 

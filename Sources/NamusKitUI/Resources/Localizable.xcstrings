@@ -1594,35 +1594,6 @@
         }
       }
     },
-    "Remove" : {
-      "comment" : "The name of a stepper's trash button, and of its action, which removes the line, as from a cart.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "हटाएँ"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "அகற்று"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "తీసివేయి"
-          }
-        }
-      }
-    },
     "Remove %@" : {
       "comment" : "Another name Voice Control answers to for the X button on an applied filter: Remove Red.",
       "localizations" : {
@@ -2334,6 +2305,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "చివరిగా చూసినది నిన్న %@కి"
+          }
+        }
+      }
+    },
+    "quantity-stepper.remove" : {
+      "comment" : "The name of a stepper's trash button, and of its action, which removes the line, as from a cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తీసివేయి"
           }
         }
       }

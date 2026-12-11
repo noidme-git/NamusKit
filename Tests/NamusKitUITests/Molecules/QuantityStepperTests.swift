@@ -5,6 +5,8 @@ import Testing
 
 @MainActor
 struct QuantityStepperTests {
+    static let english = Locale(identifier: "en_IN")
+
     @Test("At the lowest quantity the minus is a trash can where the app removes the line, else disabled")
     func states() {
         let lowest = QuantityStepperState(value: 1, range: 1...10, canRemove: true)
@@ -24,7 +26,7 @@ struct QuantityStepperTests {
         #expect(QuantityStepperRules(range: 1...10, onRemove: {}).state(at: 1) == lowest)
     }
 
-    @Test("A step adds or takes away the step, kept within the range; one past the highest is refused at warning")
+    @Test("A step adds or takes away the step, kept within the range; one past either end is refused at warning")
     func steps() {
         let log = MoleculeLog()
         let events = QuantityStepperEvents(log: log.log)
@@ -43,16 +45,84 @@ struct QuantityStepperTests {
         #expect(value.value == 1, "without onRemove, the lowest quantity stays")
         var removed = 0
         perform(.decrement) { removed += 1 }
+        #expect(removed == 0, "a step never removes the line, even where the app removes it")
         perform(.remove) { removed += 1 }
-        #expect(removed == 2)
+        #expect(removed == 1)
         #expect(value.value == 1)
         #expect(log.written == [
             LogCoverageTests.Written(.info, "incremented source=button"),
             LogCoverageTests.Written(.warning, "atMaximum"),
             LogCoverageTests.Written(.info, "decremented source=button"),
-            LogCoverageTests.Written(.info, "removeTapped source=button"),
+            LogCoverageTests.Written(.warning, "atMinimum"),
+            LogCoverageTests.Written(.warning, "atMinimum"),
             LogCoverageTests.Written(.info, "removeTapped source=button")
         ])
+    }
+
+    @Test("A VoiceOver swipe down at the lowest quantity keeps the line; only the named Remove action removes it")
+    func swipeDownNeverRemoves() throws {
+        let log = MoleculeLog()
+        var removed = 0
+        let drawn = DrawnAccessibility(QuantityStepper(value: .constant(1), in: 1...10) { removed += 1 }.log(log.log))
+        try drawn.adjust(.decrement)
+        #expect(removed == 0)
+        try drawn.performAction(named: "Remove")
+        #expect(removed == 1)
+        #expect(log.written == [
+            LogCoverageTests.Written(.warning, "atMinimum"),
+            LogCoverageTests.Written(.info, "removeTapped source=accessibility")
+        ])
+    }
+
+    @Test("While the app updates it, every action waits, VoiceOver hears In progress, and the start is announced")
+    func updating() {
+        let log = MoleculeLog()
+        let value = MoleculeValue(4)
+        var removed = 0
+        let rules = QuantityStepperRules(range: 1...10, isUpdating: true) { removed += 1 }
+        let events = QuantityStepperEvents(log: log.log)
+        for action in [QuantityStepperAction.increment, .decrement, .remove] {
+            rules.perform(action, source: .accessibility, value: value.binding, events: events)
+        }
+        #expect(value.value == 4)
+        #expect(removed == 0)
+        let refused = LogCoverageTests.Written(.warning, "refused reason=updating")
+        #expect(log.written == [refused, refused, refused])
+        let updating = QuantityStepperLook.valueAccessibility(value: 4, canRemove: true, isUpdating: true)
+        #expect(AccessibilityWords(updating).value == "In progress")
+        let applied = AppliedAccessibilityReading.values(
+            in: QuantityStepper(value: .constant(4), in: 1...10, isUpdating: true) {}
+        )
+        #expect(applied.contains(updating))
+        let heard = HeardAnnouncements()
+        let changes = MoleculeLog()
+        let changeEvents = QuantityStepperEvents(log: changes.log)
+        QuantityStepperLook.updatingChanged(true, events: changeEvents, locale: Self.english, announce: heard.announce)
+        QuantityStepperLook.updatingChanged(false, events: changeEvents, locale: Self.english, announce: heard.announce)
+        #expect(heard.words == ["In progress"])
+        #expect(changes.written == [
+            LogCoverageTests.Written(.debug, "updating isOn=true"),
+            LogCoverageTests.Written(.debug, "updating isOn=false")
+        ])
+    }
+
+    @Test("Holding the minus or the plus repeats it; holding the trash can removes the line once")
+    func repeats() {
+        #expect(QuantityStepperLook.repeats(.increment))
+        #expect(QuantityStepperLook.repeats(.decrement))
+        #expect(!QuantityStepperLook.repeats(.remove))
+    }
+
+    @Test("The number is as wide as the range's widest, so the buttons never move as it changes")
+    func steadyWidth() throws {
+        func width(_ value: Int, in range: ClosedRange<Int>) throws -> Int {
+            try #require(OffscreenDrawing.image(of: QuantityStepper(value: .constant(value), in: range).theme(.solid)))
+                .width
+        }
+        let narrow = try [1, 5, 9, 10].map { try width($0, in: 1...10) }
+        #expect(Set(narrow).count == 1, "\(narrow)")
+        #expect(try width(1, in: 1...1_000) == width(1_000, in: 1...1_000))
+        #expect(try width(1, in: 1...1_000) > width(1, in: 1...10), "room for the widest number")
     }
 
     @Test("VoiceOver reads the number as Quantity with its value, adjustable, with Remove where the app removes")
@@ -123,14 +193,16 @@ struct QuantityStepperTests {
     }
 
     @Test(
-        "The number draws in the script's own digits, inside the stepper, at the default size and the largest",
+        "The number draws in the script's own digits, inside a narrow phone, at the default size and the largest",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        // On a narrow phone, so a stepper that outgrew it at the largest size fails.
         try MoleculeScripts.expectNativeDigits(
             QuantityStepper(value: .constant(7), in: 1...10) {},
             sample: sample,
-            textSize: textSize
+            textSize: textSize,
+            width: MoleculeScripts.narrowWidth
         )
     }
 
