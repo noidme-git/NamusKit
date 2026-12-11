@@ -53,6 +53,30 @@ extension Theme {
         public var expandableText: ExpandableTextTokens
         /// How fact rows look: ``FactRow``.
         public var factRow: FactRowTokens
+        /// How timestamp lines look: ``TimestampLine``.
+        public var timestampLine: TimestampLineTokens
+        /// How inline notices look: ``InlineNotice``.
+        public var inlineNotice: InlineNoticeTokens
+        /// How typing indicators look: ``TypingIndicator``.
+        public var typingIndicator: TypingIndicatorTokens
+        /// How reaction strips look: ``ReactionStrip``.
+        public var reactionStrip: ReactionStripTokens
+        /// How reaction pickers look: ``ReactionPicker``.
+        public var reactionPicker: ReactionPickerTokens
+        /// How voice clip players look: ``VoiceClipPlayer``.
+        public var voiceClipPlayer: VoiceClipPlayerTokens
+        /// How transfer overlays look: ``TransferOverlay``.
+        public var transferOverlay: TransferOverlayTokens
+        /// How send buttons look: ``SendButton``.
+        public var sendButton: SendButtonTokens
+        /// How action tiles look: ``ActionTile``.
+        public var actionTile: ActionTileTokens
+        /// How call headers look: ``CallHeader``.
+        public var callHeader: CallHeaderTokens
+        /// How call rows look: ``CallRow``.
+        public var callRow: CallRowTokens
+        /// How jump buttons look: ``JumpButton``.
+        public var jumpButton: JumpButtonTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -69,6 +93,18 @@ extension Theme {
         ///   - sectionHeader: How section headers look.
         ///   - expandableText: How expandable text looks.
         ///   - factRow: How fact rows look.
+        ///   - timestampLine: How timestamp lines look.
+        ///   - inlineNotice: How inline notices look.
+        ///   - typingIndicator: How typing indicators look.
+        ///   - reactionStrip: How reaction strips look.
+        ///   - reactionPicker: How reaction pickers look.
+        ///   - voiceClipPlayer: How voice clip players look.
+        ///   - transferOverlay: How transfer overlays look.
+        ///   - sendButton: How send buttons look.
+        ///   - actionTile: How action tiles look.
+        ///   - callHeader: How call headers look.
+        ///   - callRow: How call rows look.
+        ///   - jumpButton: How jump buttons look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -81,7 +117,19 @@ extension Theme {
             statusTimeline: StatusTimelineTokens = StatusTimelineTokens(),
             sectionHeader: SectionHeaderTokens = SectionHeaderTokens(),
             expandableText: ExpandableTextTokens = ExpandableTextTokens(),
-            factRow: FactRowTokens = FactRowTokens()
+            factRow: FactRowTokens = FactRowTokens(),
+            timestampLine: TimestampLineTokens = TimestampLineTokens(),
+            inlineNotice: InlineNoticeTokens = InlineNoticeTokens(),
+            typingIndicator: TypingIndicatorTokens = TypingIndicatorTokens(),
+            reactionStrip: ReactionStripTokens = ReactionStripTokens(),
+            reactionPicker: ReactionPickerTokens = ReactionPickerTokens(),
+            voiceClipPlayer: VoiceClipPlayerTokens = VoiceClipPlayerTokens(),
+            transferOverlay: TransferOverlayTokens = TransferOverlayTokens(),
+            sendButton: SendButtonTokens = SendButtonTokens(),
+            actionTile: ActionTileTokens = ActionTileTokens(),
+            callHeader: CallHeaderTokens = CallHeaderTokens(),
+            callRow: CallRowTokens = CallRowTokens(),
+            jumpButton: JumpButtonTokens = JumpButtonTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -95,6 +143,18 @@ extension Theme {
             self.sectionHeader = sectionHeader
             self.expandableText = expandableText
             self.factRow = factRow
+            self.timestampLine = timestampLine
+            self.inlineNotice = inlineNotice
+            self.typingIndicator = typingIndicator
+            self.reactionStrip = reactionStrip
+            self.reactionPicker = reactionPicker
+            self.voiceClipPlayer = voiceClipPlayer
+            self.transferOverlay = transferOverlay
+            self.sendButton = sendButton
+            self.actionTile = actionTile
+            self.callHeader = callHeader
+            self.callRow = callRow
+            self.jumpButton = jumpButton
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -111,7 +171,19 @@ extension Theme {
                 statusTimeline: statusTimeline.overridden(by: overrides.statusTimeline),
                 sectionHeader: sectionHeader.overridden(by: overrides.sectionHeader),
                 expandableText: expandableText.overridden(by: overrides.expandableText),
-                factRow: factRow.overridden(by: overrides.factRow)
+                factRow: factRow.overridden(by: overrides.factRow),
+                timestampLine: timestampLine.overridden(by: overrides.timestampLine),
+                inlineNotice: inlineNotice.overridden(by: overrides.inlineNotice),
+                typingIndicator: typingIndicator.overridden(by: overrides.typingIndicator),
+                reactionStrip: reactionStrip.overridden(by: overrides.reactionStrip),
+                reactionPicker: reactionPicker.overridden(by: overrides.reactionPicker),
+                voiceClipPlayer: voiceClipPlayer.overridden(by: overrides.voiceClipPlayer),
+                transferOverlay: transferOverlay.overridden(by: overrides.transferOverlay),
+                sendButton: sendButton.overridden(by: overrides.sendButton),
+                actionTile: actionTile.overridden(by: overrides.actionTile),
+                callHeader: callHeader.overridden(by: overrides.callHeader),
+                callRow: callRow.overridden(by: overrides.callRow),
+                jumpButton: jumpButton.overridden(by: overrides.jumpButton)
             )
         }
 
@@ -135,7 +207,19 @@ extension Theme {
                 ("statusTimeline", statusTimeline != other.statusTimeline),
                 ("sectionHeader", sectionHeader != other.sectionHeader),
                 ("expandableText", expandableText != other.expandableText),
-                ("factRow", factRow != other.factRow)
+                ("factRow", factRow != other.factRow),
+                ("timestampLine", timestampLine != other.timestampLine),
+                ("inlineNotice", inlineNotice != other.inlineNotice),
+                ("typingIndicator", typingIndicator != other.typingIndicator),
+                ("reactionStrip", reactionStrip != other.reactionStrip),
+                ("reactionPicker", reactionPicker != other.reactionPicker),
+                ("voiceClipPlayer", voiceClipPlayer != other.voiceClipPlayer),
+                ("transferOverlay", transferOverlay != other.transferOverlay),
+                ("sendButton", sendButton != other.sendButton),
+                ("actionTile", actionTile != other.actionTile),
+                ("callHeader", callHeader != other.callHeader),
+                ("callRow", callRow != other.callRow),
+                ("jumpButton", jumpButton != other.jumpButton)
             ]
             .filter { $0.1 }
             .map { $0.0 }
