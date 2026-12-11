@@ -51,7 +51,8 @@ quantity changes and at no other time. Every write, from an action or a control'
 its type, its range and its length. A write that doesn't fit is refused and logged, and the state keeps its value.
 App state declared `persist` is kept in the `KeyValueStore` you pass as `keptState`, under one key per app (an
 ``AppHostModule`` keys it by its own identifier and folder), and the module adds a data wipe step that erases it,
-whether or not the project has loaded.
+whether or not the project has loaded. While the app runs, the wipe also puts its kept values back to their initial
+ones, so a later write keeps only what was written after the wipe.
 
 ### Data
 

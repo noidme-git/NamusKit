@@ -21,7 +21,8 @@ import Observation
 ///
 /// A project that doesn't validate doesn't stop the app: the host shows that it couldn't start, with Try Again. The
 /// module also adds a data wipe step that erases the app state it kept, under a key made from its own identifier and
-/// folder, so a wipe erases it whether or not the project has loaded.
+/// folder, so a wipe erases it whether or not the project has loaded, and puts the kept values of the app while it
+/// runs back to their initial ones, so a write after the wipe can't save them again.
 public struct AppHostModule: Module {
     /// The module's identifier.
     public let id: ModuleID
@@ -68,11 +69,17 @@ public struct AppHostModule: Module {
         app = HostedApp(configuration: configuration)
     }
 
-    /// Adds the renderer's components, the configuration's adapters and native screens, and the wipe of kept state.
+    /// Adds the renderer's components, the configuration's adapters and native screens, and the wipe of kept state,
+    /// as a step named after the module, so an app with several renderer modules has one step for each.
     public func register(into registry: inout Registry) {
         adapters.register(into: &registry)
         let app = app
-        registry.add(DataWipe.Step("renderer.state") { await app.eraseKeptState() })
+        registry.add(DataWipe.Step(Self.wipeStepID(forModule: id)) { await app.eraseKeptState() })
+    }
+
+    /// The name of the wipe step of the module `id`, unique among the app's renderer modules.
+    static func wipeStepID(forModule id: ModuleID) -> String {
+        "renderer.state:\(id.rawValue)"
     }
 
     /// Validates the project against everything the app's modules registered, and hands it to the host.
@@ -114,6 +121,8 @@ public final class HostedApp {
 
     @ObservationIgnored private var loader: (@Sendable () async throws(LanguageError) -> ValidatedApp)?
     @ObservationIgnored private var attempts = 0
+    /// The runs made for the hosts drawing the app, held weakly: a host lets its run go when it goes.
+    @ObservationIgnored private var runs: [WeakRuntime] = []
     @ObservationIgnored private let log: Log
 
     init(configuration: RendererConfiguration) {
@@ -156,8 +165,17 @@ public final class HostedApp {
         }
     }
 
+    /// A run of `app` for a host to draw, which a data wipe reaches while it lasts.
+    func runtime(for app: ValidatedApp) -> AppRuntime {
+        let runtime = AppRuntime(app: app, configuration: configuration)
+        runs.removeAll { $0.runtime == nil }
+        runs.append(WeakRuntime(runtime: runtime))
+        return runtime
+    }
+
     /// Erases the app state the renderer kept, for a data wipe: under the configuration's key, known before the app
-    /// loads, or the loaded app's own.
+    /// loads, or the loaded app's own. Each run still drawn first puts its kept values back to their initial ones
+    /// without saving, so its next write can't keep what the wipe erased.
     func eraseKeptState() {
         guard let store = configuration.keptState else {
             log.debug("Nothing to erase: no app state is kept")
@@ -172,7 +190,17 @@ public final class HostedApp {
             log.warning("Couldn't erase the kept app state: its key waits for the app to load")
             return
         }
+        let running = runs.compactMap(\.runtime)
+        for runtime in running {
+            runtime.appState.forgetKept()
+        }
         PersistedState(key: key, store: store).remove()
-        log.info("Erased the kept app state")
+        log.info("Erased the kept app state, and reset it in \(running.count) running app(s)")
     }
+}
+
+/// A run a host draws, held without keeping it.
+@MainActor
+private struct WeakRuntime {
+    weak var runtime: AppRuntime?
 }

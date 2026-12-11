@@ -42,9 +42,9 @@ enum StateRejection: String, Error, Hashable, Sendable {
 /// one key, and read back through the same checks as any write: a kept value that no longer fits its declaration is
 /// dropped for the initial one.
 ///
-/// It writes under "renderer.state": at debug each write and reset, by path; at warning each refusal, with the path and
-/// the reason, kept values that no longer fit or can't be read, and, once per key, a value with no stored form; at
-/// error a save that failed. Never a value.
+/// It writes under "renderer.state": at debug each write and reset, by path; at info the kept values a data wipe put
+/// back, by count; at warning each refusal, with the path and the reason, kept values that no longer fit or can't be
+/// read, and, once per key, a value with no stored form; at error a save that failed. Never a value.
 @MainActor
 final class StateStore {
     /// The scope the store holds.
@@ -176,6 +176,21 @@ final class StateStore {
         cell.value = initial
         log.debug("Reset \(public: path)")
         if let declaration = declarations[key], declaration.isPersisted, !declaration.isSensitive { keep() }
+    }
+
+    /// Puts every kept key back to its initial value without saving, for a data wipe erasing what was kept: the next
+    /// write then saves only values written after the wipe, never the ones it erased. A store that keeps nothing
+    /// changes nothing.
+    func forgetKept() {
+        guard persistence != nil else { return }
+        var forgotten = 0
+        for (key, declaration) in declarations where declaration.isPersisted && !declaration.isSensitive {
+            let initial = initialValues[key] ?? .null
+            guard let cell = cells[key], cell.value != initial else { continue }
+            cell.value = initial
+            forgotten += 1
+        }
+        log.info("Forgot the kept app state: \(forgotten) value(s) back to their initial ones")
     }
 
     /// Whether the state at `key` is declared sensitive.
