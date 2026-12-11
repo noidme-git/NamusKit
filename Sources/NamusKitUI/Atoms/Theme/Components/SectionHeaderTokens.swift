@@ -18,7 +18,8 @@ public struct SectionHeaderTokens: Sendable, Hashable {
     public var titleTextRole: TextRole?
     /// The tone the action's words are drawn in. Nil: the accent.
     public var actionTone: Tone?
-    /// The space between the title, its count and the action. Nil: the theme's small space.
+    /// The space between the title, with its count, and the action. Nil: the theme's small space. The count keeps the
+    /// theme's extra-small space after the title, so it reads as the title's.
     public var spacing: CGFloat?
 
     /// Creates section header tokens; each value left out keeps the theme's.
@@ -26,7 +27,7 @@ public struct SectionHeaderTokens: Sendable, Hashable {
     /// - Parameters:
     ///   - titleTextRole: The role the title is drawn in.
     ///   - actionTone: The tone the action's words are drawn in.
-    ///   - spacing: The space between the title, its count and the action.
+    ///   - spacing: The space between the title, with its count, and the action.
     public init(titleTextRole: TextRole? = nil, actionTone: Tone? = nil, spacing: CGFloat? = nil) {
         self.titleTextRole = titleTextRole
         self.actionTone = actionTone
@@ -52,7 +53,7 @@ public struct SectionHeaderTokens: Sendable, Hashable {
         actionTone ?? .accent
     }
 
-    /// The space between the title, its count and the action in `theme`.
+    /// The space between the title, with its count, and the action in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
         TokenSafety.densityLength(spacing, otherwise: theme.spacing.small, in: theme)
     }

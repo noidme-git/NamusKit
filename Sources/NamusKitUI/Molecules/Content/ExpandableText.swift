@@ -17,14 +17,14 @@ import SwiftUI
 ///
 /// VoiceOver reads the words whole, cut or not, then the button, "Read more" or "Read less", which Voice Control
 /// answers to. Hardware keyboards and Full Keyboard Access reach the button, which shows the theme's focus ring and
-/// takes taps over at least ``HitArea/minimumSize``.
+/// takes taps over at least ``HitArea/minimumSize``; disabled, its words turn to the secondary text colour.
 ///
 /// It writes to the log under "ui.expandable-text", at info, each time people show the words whole or cut them again;
 /// never the words.
 ///
 /// Don't use it for words people must read before they act, such as terms they agree to: show those whole.
 ///
-/// - Made of: the words in a text role, and a button in the theme's tone.
+/// - Made of: the words in a text role, and a button in ``TextButtonStyle``.
 /// - Used by: an app's descriptions, profiles, reviews and captions.
 public struct ExpandableText: View {
     private let text: Text
@@ -94,10 +94,8 @@ public struct ExpandableText: View {
                     Self.toggle(expansion, motion: theme.motion, events: ExpandableTextEvents(log: log))
                 } label: {
                     Text(ExpandableTextLook.buttonTitle(isExpanded: isExpanded))
-                        .textLook(.controlLabel(.subheadline))
-                        .foregroundStyle(theme.palette[tokens.resolvedActionTone].text)
                 }
-                .buttonStyle(MarkButtonStyle(focusShape: theme.corners.smallControl))
+                .buttonStyle(TextButtonStyle(tone: tokens.resolvedActionTone))
             }
         }
     }
