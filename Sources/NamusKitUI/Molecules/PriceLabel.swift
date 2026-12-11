@@ -7,8 +7,9 @@ import SwiftUI
 /// percent and left out under 1%, so the label never promises more than the saving; with no original price, or one no
 /// higher than the price, it shows the price alone. The wording of the caption, the original price's caption (such as
 /// "MRP") and the unit are the app's, as the rules of its market ask. An amount of zero reads "Free", unless the app
-/// asks for the amount. A price that can't be bought now, such as one out of stock, is drawn in the disabled colour and
-/// read with "Unavailable" after it, so the state shows by words as well as colour.
+/// asks for the amount. A price that can't be bought now, such as one out of stock, is drawn in the disabled colour
+/// with "Unavailable" written under it, and read with "Unavailable" after it, so the state shows by words as well as
+/// colour, to everyone.
 ///
 /// ```swift
 /// PriceLabel(
@@ -57,8 +58,8 @@ public struct PriceLabel: View {
     ///   - unitPrice: The price of one unit, shown after the price.
     ///   - emphasis: How much the price stands out: regular in a list, prominent on a product's page.
     ///   - zero: What an amount of zero reads: "Free" by default, or the amount.
-    ///   - isAvailable: Whether it can be bought now; an unavailable price is drawn in the disabled colour and read
-    ///     as "Unavailable".
+    ///   - isAvailable: Whether it can be bought now; an unavailable price is drawn in the disabled colour, with
+    ///     "Unavailable" written under it and read after it.
     public init(
         _ price: Price,
         original: Price? = nil,
@@ -87,22 +88,31 @@ public struct PriceLabel: View {
         let metrics = PriceLabelMetrics(tokens, in: theme)
         let look = PriceLabelLook(price: price, original: original)
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-            // On one line, on the prices' baseline, where it fits; else wrapped, the price first.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
-                    parts(look, metrics: metrics)
+            VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+                // On one line, on the prices' baseline, where it fits; else wrapped, the price first.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
+                        parts(look, metrics: metrics)
+                    }
+                    FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: theme.spacing.xxSmall) {
+                        parts(look, metrics: metrics)
+                    }
                 }
-                FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: theme.spacing.xxSmall) {
-                    parts(look, metrics: metrics)
+                if let caption {
+                    caption
+                        .textRole(metrics.captionRole)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let caption {
-                caption
+            .opacity(isAvailable ? 1 : theme.opacities.disabled)
+            if !isAvailable {
+                // Written at full strength, so it reads; VoiceOver hears it once, as the label's value.
+                Text(Self.unavailableWords)
                     .textRole(metrics.captionRole)
                     .fixedSize(horizontal: false, vertical: true)
+                    .viewAccessibility(.hidden)
             }
         }
-        .opacity(isAvailable ? 1 : theme.opacities.disabled)
         .viewAccessibility(Self.accessibility(isAvailable: isAvailable))
     }
 
@@ -126,11 +136,16 @@ public struct PriceLabel: View {
 
     /// "Unavailable": what VoiceOver adds to a price that can't be bought now.
     static var unavailable: ViewAccessibility.Words {
-        .kit(LocalizedStringResource(
+        .kit(unavailableWords)
+    }
+
+    /// "Unavailable": written under a price that can't be bought now, and read by VoiceOver after it.
+    static var unavailableWords: LocalizedStringResource {
+        LocalizedStringResource(
             "Unavailable",
             bundle: #bundle,
-            comment: "VoiceOver's reading of a price that can't be bought now, as one out of stock, after the price."
-        ))
+            comment: "Under a price that can't be bought now, as one out of stock; VoiceOver reads it after the price."
+        )
     }
 }
 

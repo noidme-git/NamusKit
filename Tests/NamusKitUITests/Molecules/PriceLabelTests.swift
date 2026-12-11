@@ -39,6 +39,21 @@ struct PriceLabelTests {
         #expect(words.contains { $0.label == "50 percent off" })
     }
 
+    @Test("One that can't be bought writes Unavailable under it, not only dims it, and VoiceOver hears the word once")
+    func unavailableIsWritten() throws {
+        #expect(BuiltStrings.string(PriceLabel.unavailableWords, in: Locale(identifier: "en_IN")) == "Unavailable")
+        let available = try #require(OffscreenDrawing.image(of: PriceLabel(Self.rupees(499)).theme(.solid)))
+        let unavailable = try #require(
+            OffscreenDrawing.image(of: PriceLabel(Self.rupees(499), isAvailable: false).theme(.solid))
+        )
+        #expect(unavailable.height > available.height, "a line of words under the price")
+        // The written word is hidden from VoiceOver, which hears it as the label's value instead.
+        let hidden = { (view: PriceLabel) in
+            AppliedAccessibilityReading.values(in: view).filter { $0 == .hidden }.count
+        }
+        #expect(hidden(PriceLabel(Self.rupees(499), isAvailable: false)) == hidden(PriceLabel(Self.rupees(499))) + 1)
+    }
+
     @Test(
         "Its caption hangs from the leading edge under the prices, left or right by direction, in every theme",
         arguments: Theme.Family.allCases, MoleculeDirection.directions

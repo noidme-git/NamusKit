@@ -1856,7 +1856,7 @@
       }
     },
     "Unavailable" : {
-      "comment" : "VoiceOver's reading of a price that can't be bought now, as one out of stock, after the price.",
+      "comment" : "Under a price that can't be bought now, as one out of stock; VoiceOver reads it after the price.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
