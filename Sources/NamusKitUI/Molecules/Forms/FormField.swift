@@ -235,6 +235,7 @@ public struct FormField: View {
     /// one to the other and the keyboard stays; a text field that grows from three lines on the vertical axis; or a
     /// text field of one line.
     @ViewBuilder private var input: some View {
+        let prompt = FormFieldLook.prompt(prompt)
         if isSecure {
             ZStack(alignment: .leading) {
                 field(.hidden) { SecureField(text: text, prompt: prompt) { label } }

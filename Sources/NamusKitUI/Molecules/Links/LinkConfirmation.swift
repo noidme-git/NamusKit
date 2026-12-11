@@ -170,14 +170,9 @@ enum LinkConfirmationLook {
         )
     }
 
-    /// "Cancel": the button that leaves the link unopened.
+    /// "Cancel", the kit's shared word: the button that leaves the link unopened.
     static var cancelWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "link-confirmation.cancel",
-            defaultValue: "Cancel",
-            bundle: #bundle,
-            comment: "The button that closes a question asked before a link opens, leaving the link unopened."
-        )
+        KitWords.cancel
     }
 
     /// The question's words in `locale`: any warnings, then where the link goes by its host, then its whole address,

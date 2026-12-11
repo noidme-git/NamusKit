@@ -99,6 +99,12 @@ enum FormFieldLook {
         isRevealed ? "eye.slash" : "eye"
     }
 
+    /// What the empty input shows: the app's example, or nothing, never the label, which is drawn above the input
+    /// already (an input given no prompt shows its label in its place).
+    static func prompt(_ prompt: Text?) -> Text {
+        prompt ?? Text(verbatim: "")
+    }
+
     /// The input that shows: the text field while what's typed is revealed (or the field isn't secure), else the
     /// secure field.
     static func input(isRevealed: Bool) -> FormFieldInput {

@@ -7,7 +7,7 @@ struct KitWordsTests {
     @Test(
         "Each shared word is one catalogue entry, in English as the views show it",
         arguments: [
-            (KitWords.copy, "Copy"), (KitWords.delete, "Delete"), (KitWords.dismiss, "Dismiss"),
+            (KitWords.cancel, "Cancel"), (KitWords.copy, "Copy"), (KitWords.delete, "Delete"), (KitWords.dismiss, "Dismiss"),
             (KitWords.send, "Send"), (KitWords.tryAgain, "Try Again"), (KitWords.unavailable, "Unavailable")
         ]
     )
