@@ -149,7 +149,7 @@ extension Linker {
                     .unknownSettings,
                     file: file,
                     at: root.appending("settings"),
-                    "No settings file is named \(settings).namus.json."
+                    "No settings file is named \(settings)\(FileFormat.fileSuffix)."
                 )
             }
         } else if let settings = project.settings {

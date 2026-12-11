@@ -364,8 +364,7 @@ locale and the number of arguments its format places; a key nothing uses is a wa
 {
   "files": { "app.namus.json": "sha256-…", "screens/home.namus.json": "sha256-…" },
   "kind": "lock",
-  "namus": "0.1",
-  "renderer": "0.1.0"
+  "namus": "0.1"
 }
 ```
 
@@ -473,7 +472,6 @@ old for. 0.1 is the first version.
 | `ContentDecoder(app:limits:log:)` | `decode(_:as:maximumBytes:)` for endpoint and socket content |
 | `SettingsVerifier(app:limits:log:)` | `verify(_:)` for a remote settings payload |
 | `FormulaEvaluator` | runs a formula in an `EvaluationScope` |
-| `ProjectCheck(vocabulary:limits:configuration:log:)` | `validate(projectAt:checksLock:)` and `lockFile(forProjectAt:renderer:)`, for build tools |
+| `ProjectCheck(vocabulary:limits:configuration:log:)` | `validate(projectAt:checksLock:)` and `lockfile(forProjectAt:)`, for build tools |
 | `SchemaWriter` | the JSON Schemas of every file kind |
-| `HashLock` | the lock's digests and bytes |
-| `Migrator`, `Migration` | format migrations |
+| `Lockfile` | the lockfile's digests and bytes, and its read `Contents` |

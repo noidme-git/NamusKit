@@ -3,7 +3,7 @@ extension Grammar {
 
     /// The keys every file begins with.
     static func header(_ kind: String) -> [ObjectShape.Field] {
-        [.key("namus", .reference("version")), .key("kind", .constant(kind)), .key("id", .reference("identifier"))]
+        [.key(FileFormat.versionKey, .reference("version")), .key("kind", .constant(kind)), .key("id", .reference("identifier"))]
     }
 
     /// The root shape of each file kind.
@@ -226,9 +226,8 @@ extension Grammar {
     )
 
     static let lock: Shape = .object(ObjectShape([
-        .key("namus", .reference("version")),
+        .key(FileFormat.versionKey, .reference("version")),
         .key("kind", .constant("lock")),
-        .key("renderer", .string(rendererVersion)),
         .key("files", .map(keys: lockPath, values: .string(fileHash), minimum: 1, maximum: Limits.standard.files))
     ]))
 }

@@ -18,18 +18,22 @@ import NamusKitWire
 public struct DefinitionReader: Sendable {
     /// The limits files are held to.
     public let limits: Limits
-    /// The migrations older files go through.
-    public let migrator: Migrator
+    /// The kit's own migrations, which older files go through: the format is the kit's, so its migrations are too.
+    let migrator: Migrator
     private let log: Log
 
-    /// A reader held to `limits`, migrating older files with `migrator`.
+    /// A reader held to `limits`, bringing files in older format versions up to date with the kit's migrations.
     ///
     /// - Parameters:
     ///   - limits: The bounds every file is held to.
-    ///   - migrator: The steps that bring older files up to date.
     ///   - log: Where the reader notes each file read, migrated or refused, under "language.reader": the file's kind,
     ///     version and diagnostic codes, never its content.
-    public init(limits: Limits = .standard, migrator: Migrator = Migrator(), log: Log = .disabled) {
+    public init(limits: Limits = .standard, log: Log = .disabled) {
+        self.init(limits: limits, migrator: .standard, log: log)
+    }
+
+    /// A reader with its own migrations, for testing the steps a later format version adds.
+    init(limits: Limits = .standard, migrator: Migrator, log: Log = .disabled) {
         self.limits = limits
         self.migrator = migrator
         var log = log
@@ -101,18 +105,21 @@ public struct DefinitionReader: Sendable {
         guard scan.diagnostics.isEmpty else { throw .invalid(scan.diagnostics) }
 
         guard case .object(let members) = document else {
-            throw refuse(.wrongKind, "A file is a JSON object, beginning with \"namus\", \"kind\" and \"id\".")
+            throw refuse(
+                .wrongKind,
+                "A file is a JSON object, beginning with \"\(FileFormat.versionKey)\", \"kind\" and \"id\"."
+            )
         }
-        guard case .string(let versionText)? = members["namus"] else {
+        guard case .string(let versionText)? = members[FileFormat.versionKey] else {
             throw refuse(
                 .missingKey,
-                "Every file begins with \"namus\": the format version, such as \"\(FormatVersion.current)\"."
+                "Every file begins with \"\(FileFormat.versionKey)\": the format version, such as \"\(FormatVersion.current)\"."
             )
         }
         guard let version = FormatVersion(versionText) else {
             throw refuse(
                 .invalidFormat,
-                at: JSONPointer.root.appending("namus"),
+                at: JSONPointer.root.appending(FileFormat.versionKey),
                 "Expected a version: major.minor, such as \(FormatVersion.current)."
             )
         }

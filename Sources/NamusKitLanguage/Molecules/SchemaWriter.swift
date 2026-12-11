@@ -38,7 +38,7 @@ public struct SchemaWriter: Sendable {
         definitions["comment"] = schema(.string(Grammar.comment), references: "#/$defs/")
         return .object([
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "title": .string("Namus \(FormatVersion.current): the shapes every file kind shares"),
+            "title": .string("\(FileFormat.title) \(FormatVersion.current): the shapes every file kind shares"),
             "$defs": .object(definitions)
         ])
     }
@@ -48,7 +48,7 @@ public struct SchemaWriter: Sendable {
         guard let shape = Grammar.files[kind],
               case .object(var members) = schema(shape, references: "\(Self.commonFile)#/$defs/") else { return .null }
         members["$schema"] = "https://json-schema.org/draft/2020-12/schema"
-        members["title"] = .string("Namus \(FormatVersion.current): a \(kind) file")
+        members["title"] = .string("\(FileFormat.title) \(FormatVersion.current): a \(kind) file")
         return .object(members)
     }
 

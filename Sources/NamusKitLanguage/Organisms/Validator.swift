@@ -109,7 +109,7 @@ struct Validator {
                         file: path,
                         at: .root,
                         """
-                        No file of a project goes here. A project has app.namus.json, screens/, fragments/, themes/, \
+                        No file of a project goes here. A project has \(FileFormat.manifestPath), screens/, fragments/, themes/, \
                         data/, a settings file, a String Catalog and the lock.
                         """
                     )
@@ -136,7 +136,7 @@ struct Validator {
                     .missingManifest,
                     file: FileRole.manifestPath,
                     at: .root,
-                    "A project has one app manifest, app.namus.json, at the top of its folder."
+                    "A project has one app manifest, \(FileFormat.manifestPath), at the top of its folder."
                 )
             )
         }
@@ -201,7 +201,7 @@ struct Validator {
                     .kindMismatch,
                     file: path,
                     at: JSONPointer.root.appending("kind"),
-                    "The lock is namus.lock.json, at the top of the project."
+                    "The lockfile is \(Lockfile.fileName), at the top of the project."
                 )
             ]
         }
@@ -267,8 +267,8 @@ enum FileRole: Equatable {
     /// Nothing of a project goes here.
     case unexpected
 
-    static let manifestPath = "app.namus.json"
-    static let suffix = ".namus.json"
+    static let manifestPath = FileFormat.manifestPath
+    static let suffix = FileFormat.fileSuffix
 
     /// The folders of each kind of definition.
     static let folders = ["screens": "screen", "fragments": "fragment", "themes": "theme", "data": "data"]
@@ -281,7 +281,7 @@ enum FileRole: Equatable {
             let name = parts[0]
             if name == Self.manifestPath {
                 self = .definition(kind: "app", id: nil)
-            } else if name == HashLock.fileName {
+            } else if name == Lockfile.fileName {
                 self = .lock
             } else if name.hasSuffix(".xcstrings"), name.count > ".xcstrings".count {
                 self = .catalog

@@ -98,74 +98,73 @@ import Testing
     }
 }
 
-@Suite struct HashLockTests {
+@Suite struct LockfileTests {
     let project = TestProject.minimal
 
     @Test func aDigestIsSHA256InBase64URL() {
         // The SHA-256 of no bytes.
-        #expect(HashLock.digest(of: Data()) == "sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU")
+        #expect(Lockfile.digest(of: Data()) == "sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU")
     }
 
     @Test func theLockListsEveryFileButItselfAndTheFixtures() throws {
         let files = project.with("fixtures/sample.json", "{}").projectFiles.contents
-        let lock = HashLock().lockFile(for: files, renderer: "0.1.0")
-        guard case .lock(let read) = try DefinitionReader().read(lock, path: HashLock.fileName) else {
+        let lock = Lockfile().contents(for: files)
+        guard case .lock(let read) = try DefinitionReader().read(lock, path: Lockfile.fileName) else {
             Issue.record("The lock isn't read as a lock")
             return
         }
         #expect(Set(read.files.keys) == Set(files.keys).subtracting(["fixtures/sample.json"]))
-        #expect(read.renderer == "0.1.0")
     }
 
     @Test func theSameFilesGiveTheSameLock() {
         let files = project.projectFiles.contents
         #expect(
-            HashLock().lockFile(for: files, renderer: "0.1.0") == HashLock().lockFile(for: files, renderer: "0.1.0")
+            Lockfile().contents(for: files) == Lockfile().contents(for: files)
         )
     }
 
     @Test func aLockedProjectPasses() {
-        #expect(HashLock().verify(project.lockedFiles, reader: DefinitionReader()).isEmpty)
+        #expect(Lockfile().verify(project.lockedFiles, reader: DefinitionReader()).isEmpty)
     }
 
     @Test func aProjectWithNoLockIsRefused() {
-        #expect(HashLock().verify(project.projectFiles, reader: DefinitionReader()).map(\.code) == [.lockMissing])
+        #expect(Lockfile().verify(project.projectFiles, reader: DefinitionReader()).map(\.code) == [.lockMissing])
     }
 
     @Test func aChangedFileIsRefused() {
         var files = project.lockedFiles
         files.contents["screens/home.namus.json"]?.append(contentsOf: Data(" ".utf8))
-        #expect(HashLock().verify(files, reader: DefinitionReader()).map(\.code) == [.hashMismatch])
+        #expect(Lockfile().verify(files, reader: DefinitionReader()).map(\.code) == [.hashMismatch])
     }
 
     @Test func aFileTheLockDoesntListIsRefused() {
         var files = project.lockedFiles
         files.contents["screens/extra.namus.json"] = Data("{}".utf8)
-        #expect(HashLock().verify(files, reader: DefinitionReader()).map(\.code) == [.unlockedFile])
+        #expect(Lockfile().verify(files, reader: DefinitionReader()).map(\.code) == [.unlockedFile])
     }
 
     @Test func aFileTheLockListsThatsGoneIsRefused() {
         var files = project.lockedFiles
         files.contents["themes/brand.namus.json"] = nil
-        #expect(HashLock().verify(files, reader: DefinitionReader()).map(\.code) == [.lockedFileMissing])
+        #expect(Lockfile().verify(files, reader: DefinitionReader()).map(\.code) == [.lockedFileMissing])
     }
 
     @Test func aLockThatIsntALockIsRefused() {
         var files = project.projectFiles
-        files.contents[HashLock.fileName] = Data(TestProject.theme.utf8)
-        #expect(HashLock().verify(files, reader: DefinitionReader()).map(\.code) == [.kindMismatch])
+        files.contents[Lockfile.fileName] = Data(TestProject.theme.utf8)
+        #expect(Lockfile().verify(files, reader: DefinitionReader()).map(\.code) == [.kindMismatch])
     }
 
     @Test func fixturesNeedNoLockEntry() {
         var files = project.lockedFiles
         files.contents["fixtures/new.json"] = Data("[]".utf8)
-        #expect(HashLock().verify(files, reader: DefinitionReader()).isEmpty)
+        #expect(Lockfile().verify(files, reader: DefinitionReader()).isEmpty)
     }
 
     @Test(arguments: ExampleProjects.names)
     func theExamplesLocksMatchTheirFiles(name: String) throws {
         let files = try ExampleProjects.files(name)
-        #expect(HashLock().verify(files, reader: DefinitionReader()).isEmpty)
-        #expect(HashLock().lockFile(for: files.contents, renderer: "0.1.0") == files.contents[HashLock.fileName])
+        #expect(Lockfile().verify(files, reader: DefinitionReader()).isEmpty)
+        #expect(Lockfile().contents(for: files.contents) == files.contents[Lockfile.fileName])
     }
 }

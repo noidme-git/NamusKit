@@ -122,7 +122,7 @@ struct LogCoverageTests {
             let check = ProjectCheck(vocabulary: TestVocabulary.standard, log: log)
             #expect(check.validate(projectAt: folder, checksLock: false).isValid)
             #expect(check.validate(projectAt: folder).isValid == false)
-            _ = try check.lockFile(forProjectAt: folder, renderer: "0.1.0")
+            _ = try check.lockfile(forProjectAt: folder)
         }
         expectEntry(.info, "language.check", "The project is valid, with 0 warning(s)")
         expectEntry(.notice, "language.check", "The project has 1 error(s) and 0 warning(s)")
@@ -257,7 +257,7 @@ enum LogCoverage {
         "AppLoader": "language.loader",
         "ContentDecoder": "language.content",
         "DefinitionReader": "language.reader",
-        "HashLock": "language.lock",
+        "Lockfile": "language.lock",
         "ProjectCheck": "language.check",
         "SettingsVerifier": "language.settings",
         "Vocabulary": "language.vocabulary"
@@ -288,9 +288,6 @@ enum LogCoverage {
         "LanguageError": "The kit's error, logged by its case, counts and codes through LoggableError.",
         "Limits": "A value of bounds.",
         "LocalizedText": "A value: a string key and its arguments.",
-        "LockFile": "A value read from the lock, which the lock check logs by count.",
-        "Migration": "A rewrite the reader runs and logs by version.",
-        "Migrator": "Pure rewriting the reader runs and logs by version.",
         "NativeScreen": "A registration, logged by the vocabulary by count.",
         "Node": "A value read from a definition.",
         "ParameterDeclaration": "A value in a registration.",

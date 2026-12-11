@@ -228,10 +228,10 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
             ]
             for (group, codes) in groups.enumerated() {
                 if let index = codes.firstIndex(of: self) {
-                    return "N" + Self.twoDigits(group + 1) + Self.twoDigits(index + 1)
+                    return FileFormat.codePrefix + Self.twoDigits(group + 1) + Self.twoDigits(index + 1)
                 }
             }
-            return "N0000"
+            return FileFormat.codePrefix + "0000"
         }
 
         private static func twoDigits(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
