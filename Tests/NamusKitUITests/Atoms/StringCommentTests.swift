@@ -28,12 +28,18 @@ struct StringCommentTests {
         // Most of the kit's words are declared this way; a pattern that stopped finding them would pass vacuously.
         #expect(declarations.count > 40)
         for declaration in declarations {
+            // The source doesn't say whether an interpolation is a number or a string, so a key such as
+            // "\(position) of \(total)" can name "%lld of %lld" and another word's "%@ of %@": the word it declares
+            // is the one with its comment, and exactly one may have it.
             let keys = catalog.strings.keys.filter { Self.key(declaration.key, names: $0) }
-            #expect(keys.count == 1, "\(declaration.key) in \(declaration.file) names \(keys.count) catalogue words")
-            guard let key = keys.first else { continue }
+            #expect(!keys.isEmpty, "\(declaration.key) in \(declaration.file) names no catalogue word")
+            let declared = keys.filter { catalog.strings[$0]?.comment == declaration.comment }
             #expect(
-                catalog.strings[key]?.comment == declaration.comment,
-                "\(key) in \(declaration.file): the source says \"\(declaration.comment)\""
+                declared.count == 1,
+                """
+                \(declaration.key) in \(declaration.file) names \(declared.count) catalogue words with the comment \
+                "\(declaration.comment)"
+                """
             )
         }
     }
@@ -43,6 +49,8 @@ struct StringCommentTests {
         #expect(Self.key(#"\(position) of \(total)"#, names: "%lld of %lld"))
         #expect(Self.key(#"Original price \(format(price, style: style(for: price)))"#, names: "Original price %@"))
         #expect(!Self.key(#"\(count) in common"#, names: "In common"))
+        // The source can't tell a number from a string, so the comment picks between such words.
+        #expect(Self.key(#"\(position) of \(total)"#, names: "%@ of %@"))
         #expect(Self.key("Hidden", names: "Hidden"))
     }
 

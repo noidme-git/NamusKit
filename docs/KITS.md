@@ -73,9 +73,11 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 - **No prefixes on types.** The module is the namespace (`NamusKitUI.Theme`). The one exception: avoid names Apple's
   frameworks already use in the same context (`Button`, `Label`, `Color`, `Image`, `Logger`, `Task`, `Clock`). Pick
   a more specific role name instead (`PrimaryButtonStyle`, `Avatar`, `LogSink`).
-- **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "route" picks a network
-  path, "policy" decides, "budget" paces. Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`,
-  `seal`/`open`, `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
+- **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "policy" decides,
+  "budget" paces. "Route" alone is the place in an app a link leads to (NamusKitApp's `Route` and `RouteTable`); a
+  path that traffic or sound takes is always qualified, as a "network route" (`NetworkRoute`) or an "audio route"
+  (`AudioRoute`). Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`, `seal`/`open`,
+  `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
   (`authenticationFailed`); what a kit attaches to requests to prove who sends them is a "credential".
 - **A shared type name has one owner.** NamusKitIdentity owns `Signature`, `SigningKey` and `VerifyingKey` for
   Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
@@ -155,6 +157,12 @@ all of this on every test run; a kit whose move into the levels hasn't merged ye
 - **Code uses its own level and those below.** An atom never uses a molecule, and a molecule never uses an organism.
   A nested type's namespace doesn't count: `GroupStore.Limits`, declared with the molecules, is a molecule although
   `GroupStore` is an organism.
+- **Component tokens sit below the atoms.** In NamusKitUI, a component's tokens type (`ChipTokens`,
+  `PriceLabelTokens`) and the theme's registry of them, `Theme.Components`, are named design decisions, not views:
+  they sit in `Atoms/Theme/Components`, at the tokens' level beneath the atoms. So `Theme.Components` holds the tokens
+  of a component at any level, and a tokens type's documentation names the component it styles; no code there uses
+  the component. A new component's tokens are added at the end of `Theme.Components`, its initialiser and
+  `overridden(by:)`.
 - **Extensions sit with what they add.** A file that only adds a nested value, error or protocol to a type sits where
   that nested type belongs; a file that adds behaviour to a service sits with the service.
 - **A seam's implementations are organisms.** The system one (keychain, disk, network, a system framework) and its

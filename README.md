@@ -230,6 +230,14 @@ Kits ready on `main`:
   carried on after a relaunch; and nearby channels, the geohash cell the person is in and the eight around it. Every
   model starts at the coarsest precision, the search is told only the coarse location, no model asks for permission
   by itself, and the log carries places and people only redacted.
+- **NamusKitApp** (Scaffold): the frame an app starts from: each part of the app is a module that names the modules
+  and capabilities it needs, what it offers and the routes its links lead to, and the app lists its modules once. An
+  app model checks the dependency graph, starts the modules in order, each within a time limit on an injected clock,
+  carries on when an optional one fails and reports why, tells the running modules when a scene goes to the
+  background, and stops them in reverse. A route table turns an untrusted link or notification into a typed route, or
+  refuses it with the reason, and hands it to the module that owns it; a root view installs NamusKitUI's theme and the
+  log and shows start-up progress and failures. The log carries module and route names, durations and reasons, never
+  a link's text or a parameter's value.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
