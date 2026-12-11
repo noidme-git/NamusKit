@@ -89,7 +89,9 @@ extension DefinitionDecoder {
         return AppManifest(
             version: root.version,
             id: root.identifier("id"),
-            minimumRenderer: parse(root.member("minimumRenderer"), "version", placeholder: .current, FormatVersion.init),
+            minimumRenderer: parse(
+                root.member("minimumRenderer"), "version", placeholder: .current, FormatVersion.init
+            ),
             strings: AppManifest.Strings(table: strings.string("table"), locales: strings.member("locales").strings),
             themes: AppManifest.Themes(
                 defaultTheme: theme.identifier("default"),
@@ -101,11 +103,17 @@ extension DefinitionDecoder {
             backends: root.optionalObject("backends")?.identifierMap { backend in
                 let budget = backend.optionalObject("writeBudget")
                 return AppManifest.Backend(
-                    baseURL: parse(backend.member("baseURL"), "URL", placeholder: URL.homeDirectory) { URL(string: $0) },
+                    baseURL: parse(
+                        backend.member("baseURL"), "URL", placeholder: URL.homeDirectory
+                    ) { URL(string: $0) },
                     credential: backend.optionalIdentifier("credential"),
-                    route: parse(backend.member("route"), "route", placeholder: .direct, AppManifest.Route.init(rawValue:)),
+                    route: parse(
+                        backend.member("route"), "route", placeholder: .direct, AppManifest.Route.init(rawValue:)
+                    ),
                     writeBudget: budget.map {
-                        AppManifest.Backend.WriteBudget(burst: $0.integer("burst"), refillPerSecond: $0.number("refillPerSecond"))
+                        AppManifest.Backend.WriteBudget(
+                            burst: $0.integer("burst"), refillPerSecond: $0.number("refillPerSecond")
+                        )
                     },
                     allowsSensitive: backend.bool("allowsSensitive")
                 )
@@ -115,9 +123,16 @@ extension DefinitionDecoder {
                 AppManifest.Link(
                     template: link.string("url"),
                     parameters: link.optionalObject("params")?.identifierMap { kind in
-                        parse(kind, "parameter kind", placeholder: .string, AppManifest.Link.ParameterKind.init(rawValue:))
+                        parse(
+                            kind, "parameter kind", placeholder: .string, AppManifest.Link.ParameterKind.init(rawValue:)
+                        )
                     } ?? [:],
-                    destination: parse(link.optional("opens"), "destination", absent: .inApp, AppManifest.Link.Destination.init(rawValue:))
+                    destination: parse(
+                        link.optional("opens"),
+                        "destination",
+                        absent: .inApp,
+                        AppManifest.Link.Destination.init(rawValue:)
+                    )
                 )
             } ?? [:],
             deepLinks: root.optional("deepLinks")?.elements.map { link in
@@ -155,7 +170,12 @@ extension DefinitionDecoder {
                 ScreenDefinition.Alert(
                     title: propertyValue(alert.member("title")) ?? .verbatim(""),
                     message: alert.optional("message").flatMap { propertyValue($0) },
-                    style: parse(alert.optional("style"), "alert style", absent: .alert, ScreenDefinition.Alert.Style.init(rawValue:)),
+                    style: parse(
+                        alert.optional("style"),
+                        "alert style",
+                        absent: .alert,
+                        ScreenDefinition.Alert.Style.init(rawValue:)
+                    ),
                     options: alert.array("buttons").map { button in
                         ScreenDefinition.Alert.Option(
                             title: localizedText(button.member("title")),
@@ -168,7 +188,8 @@ extension DefinitionDecoder {
             toolbar: root.optional("toolbar")?.elements.map { item in
                 ScreenDefinition.ToolbarEntry(
                     placement: parse(
-                        item.member("placement"), "placement", placeholder: .primaryAction, ScreenDefinition.ToolbarPlacement.init
+                        item.member("placement"), "placement", placeholder: .primaryAction,
+                        ScreenDefinition.ToolbarPlacement.init
                     ),
                     item: node(item.member("item"))
                 )
@@ -200,7 +221,9 @@ extension DefinitionDecoder {
         return ThemeDefinition(
             version: root.version,
             id: root.identifier("id"),
-            family: parse(root.member("family"), "theme family", placeholder: .glass, ThemeDefinition.Family.init(rawValue:)),
+            family: parse(
+                root.member("family"), "theme family", placeholder: .glass, ThemeDefinition.Family.init(rawValue:)
+            ),
             brand: ThemeDefinition.Brand(
                 accent: brand.string("accent"),
                 success: brand.optionalString("success"),
@@ -236,7 +259,9 @@ extension DefinitionDecoder {
             endpoints: root.optionalObject("endpoints")?.identifierMap { endpoint in
                 DataDefinition.Endpoint(
                     backend: endpoint.identifier("backend"),
-                    method: parse(endpoint.member("method"), "method", placeholder: .get, DataDefinition.Method.init(rawValue:)),
+                    method: parse(
+                        endpoint.member("method"), "method", placeholder: .get, DataDefinition.Method.init(rawValue:)
+                    ),
                     path: endpoint.member("path").elementValues.map { part($0) },
                     parameters: parameters(endpoint.optionalObject("params")),
                     query: Dictionary(
@@ -292,7 +317,12 @@ extension DefinitionDecoder {
             id: root.identifier("id"),
             values: root.object("values").identifierMap { setting in
                 SettingsDefinition.Setting(
-                    kind: parse(setting.member("type"), "setting type", placeholder: .string, SettingsDefinition.Kind.init(rawValue:)),
+                    kind: parse(
+                        setting.member("type"),
+                        "setting type",
+                        placeholder: .string,
+                        SettingsDefinition.Kind.init(rawValue:)
+                    ),
                     defaultValue: literal(setting.member("default")),
                     range: range(setting.optional("range")),
                     choices: setting.optional("choices")?.strings.compactMap(Identifier.init(rawValue:)) ?? [],
@@ -305,7 +335,10 @@ extension DefinitionDecoder {
                 guard let key = try? VerifyingKey(base64URLEncoded: keyText.stringValue) else {
                     reject(Diagnostic(
                         .invalidFormat, file: file, at: keyText.pointer,
-                        "The key isn't an Ed25519 public key: a valid point, not of small order, in 43 characters of base64url."
+                        """
+                        The key isn't an Ed25519 public key: a valid point, not of small order, in 43 characters \
+                        of base64url.
+                        """
                     ))
                     return nil
                 }

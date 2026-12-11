@@ -68,7 +68,11 @@ public struct SettingsVerifier: Sendable {
     ///   - now: The current time, which the payload's expiry is checked against.
     ///   - lastSequence: The sequence of the last payload accepted; nil when none has been.
     /// - Throws: ``LanguageError/settingsRejected(_:)`` when the payload is refused as a whole.
-    public func verify(_ envelope: Data, at now: Date, lastSequence: Int? = nil) throws(LanguageError) -> VerifiedSettings {
+    public func verify(
+        _ envelope: Data,
+        at now: Date,
+        lastSequence: Int? = nil
+    ) throws(LanguageError) -> VerifiedSettings {
         do {
             let verified = try check(envelope, at: now, lastSequence: lastSequence)
             if verified.droppedCount > 0 {

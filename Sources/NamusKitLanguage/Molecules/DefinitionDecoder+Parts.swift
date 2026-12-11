@@ -29,7 +29,9 @@ extension DefinitionDecoder {
                 modifiers.padding = .all(spacing)
             } else {
                 let edges = Set(padding.member("edges").strings.compactMap(Node.Modifiers.PaddingEdge.init(rawValue:)))
-                let amount = parse(padding.member("amount"), "spacing", placeholder: .medium, Node.Modifiers.Spacing.init(rawValue:))
+                let amount = parse(
+                    padding.member("amount"), "spacing", placeholder: .medium, Node.Modifiers.Spacing.init(rawValue:)
+                )
                 modifiers.padding = .edges(edges, amount)
             }
         }
@@ -92,7 +94,12 @@ extension DefinitionDecoder {
             effect = .present(
                 screen: value.identifier("screen"),
                 arguments: with,
-                style: parse(value.optional("style"), "presentation style", absent: .sheet, Action.PresentationStyle.init(rawValue:))
+                style: parse(
+                    value.optional("style"),
+                    "presentation style",
+                    absent: .sheet,
+                    Action.PresentationStyle.init(rawValue:)
+                )
             )
         case "navigate.back": effect = .back
         case "navigate.dismiss": effect = .dismiss
@@ -113,7 +120,12 @@ extension DefinitionDecoder {
             }
         case "permission.request":
             effect = .requestPermission(
-                parse(value.member("permission"), "permission", placeholder: .notifications, SystemPermission.init(rawValue:))
+                parse(
+                    value.member("permission"),
+                    "permission",
+                    placeholder: .notifications,
+                    SystemPermission.init(rawValue:)
+                )
             )
         default:
             guard let capability = QualifiedName(rawValue: name) else { return nil }

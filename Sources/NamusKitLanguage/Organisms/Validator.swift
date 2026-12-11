@@ -109,8 +109,8 @@ struct Validator {
                         file: path,
                         at: .root,
                         """
-                        No file of a project goes here. A project has \(FileFormat.manifestPath), screens/, fragments/, themes/, \
-                        data/, a settings file, a String Catalog and the lock.
+                        No file of a project goes here. A project has \(FileFormat.manifestPath), screens/, \
+                        fragments/, themes/, data/, a settings file, a String Catalog and the lock.
                         """
                     )
                 )
