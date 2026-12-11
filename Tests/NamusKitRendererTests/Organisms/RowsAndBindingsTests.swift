@@ -21,7 +21,9 @@ struct RowsAndBindingsTests {
           "secrets": { "type": "list<string>", "initial": ["x"], "sensitive": true },
           "name": { "type": "string", "initial": "", "maxLength": 3 },
           "note": { "type": "string", "initial": "" },
-          "changes": { "type": "integer", "initial": 0 }
+          "changes": { "type": "integer", "initial": 0 },
+          "numbers": { "type": "list<integer>", "initial": [1, 2] },
+          "same": { "type": "list<string>", "initial": ["a", "a", "a"] }
         },
         """#,
         body: #"""
@@ -33,7 +35,11 @@ struct RowsAndBindingsTests {
           { "type": "TextField", "props": { "text": { "bind": "screen.name" } }, "a11y": { "label": { "verbatim": "Name" } },
             "on": { "change": [ { "do": "state.set", "path": "screen.changes", "value": { "=": "screen.changes + 1" } } ] } },
           { "type": "TextField", "props": { "text": { "bind": "screen.note" }, "axis": "vertical", "lineLimit": [1, 6] },
-            "a11y": { "label": { "verbatim": "Note" } } }
+            "a11y": { "label": { "verbatim": "Note" } } },
+          { "type": "ForEach", "props": { "items": { "=": "screen.numbers" }, "key": { "=": "item / (item - item)" } },
+            "slots": { "content": { "type": "Text", "props": { "text": { "verbatim": "Row" } } } } },
+          { "type": "ForEach", "props": { "items": { "=": "screen.same" }, "key": { "=": "item" } },
+            "slots": { "content": { "type": "Text", "props": { "text": { "=": "item" } } } } }
         ] }
         """#
     )
@@ -51,7 +57,7 @@ struct RowsAndBindingsTests {
 
     @Test func rowsAreToldApartByKeyAndARepeatedKeyIsDropped() async throws {
         let (run, session) = try await start()
-        let result = run.context(session).rows(of: try node(0, run, session))
+        let result = run.context(session).forEachContent(of: try node(0, run, session))
         #expect(result.rows.map(\.id) == ["s:a", "s:b"])
         #expect(result.dropped == 1)
         #expect(result.rows.map(\.locals.index) == [0, 1])
@@ -61,15 +67,15 @@ struct RowsAndBindingsTests {
         var limits = RendererLimits.standard
         limits.rowsPerList = 1
         let (run, session) = try await start(limits: limits)
-        let result = run.context(session).rows(of: try node(0, run, session))
+        let result = run.context(session).forEachContent(of: try node(0, run, session))
         #expect(result.rows.map(\.id) == ["s:a"])
         #expect(result.dropped == 2)
     }
 
     @Test func aRowOfSensitiveItemsHoldsASensitiveElement() async throws {
         let (run, session) = try await start()
-        let plain = run.context(session).rows(of: try node(0, run, session))
-        let secret = run.context(session).rows(of: try node(1, run, session))
+        let plain = run.context(session).forEachContent(of: try node(0, run, session))
+        let secret = run.context(session).forEachContent(of: try node(1, run, session))
         #expect(plain.rows.allSatisfy { !$0.locals.sensitiveNames.contains("item") })
         #expect(secret.rows.allSatisfy { $0.locals.sensitiveNames.contains("item") })
     }
@@ -77,9 +83,57 @@ struct RowsAndBindingsTests {
     @Test func anEmptyListDropsNothing() async throws {
         let (run, session) = try await start()
         session.store.set(.list([]), at: "tags")
-        let result = run.context(session).rows(of: try node(0, run, session))
-        #expect(result.rows.isEmpty)
-        #expect(result.dropped == 0)
+        let result = run.context(session).forEachContent(of: try node(0, run, session))
+        guard case .rows(let rows, let dropped) = result else {
+            Issue.record("An empty list drew its fallback")
+            return
+        }
+        #expect(rows.isEmpty)
+        #expect(dropped == 0)
+    }
+
+    @Test func aListWhoseKeysAllHaveNoValueDrawsItsFallback() async throws {
+        let (run, session) = try await start()
+        let result = run.context(session).forEachContent(of: try node(4, run, session))
+        guard case .fallback(let dropped) = result else {
+            Issue.record("A list that dropped every row drew rows")
+            return
+        }
+        #expect(dropped == 2)
+    }
+
+    @Test func aListOfOneRepeatedKeyDrawsItsFirstRowAndCountsTheRest() async throws {
+        let (run, session) = try await start()
+        let result = run.context(session).forEachContent(of: try node(5, run, session))
+        guard case .rows(let rows, let dropped) = result else {
+            Issue.record("A list that kept a row drew its fallback")
+            return
+        }
+        #expect(rows.map(\.id) == ["s:a"])
+        #expect(dropped == 2)
+    }
+
+    @Test func aListPastARowLimitOfNoneDrawsItsFallback() async throws {
+        var limits = RendererLimits.standard
+        limits.rowsPerList = 0
+        let (run, session) = try await start(limits: limits)
+        let result = run.context(session).forEachContent(of: try node(0, run, session))
+        guard case .fallback(let dropped) = result else {
+            Issue.record("A list that dropped every row drew rows")
+            return
+        }
+        #expect(dropped == 3)
+    }
+
+    /// The decision on its own, as a literal `key` reaches it too: the validator refuses one, and the renderer, if one
+    /// got through, would drop every item.
+    @Test(arguments: [(0, 0, false), (0, 3, true), (2, 1, false), (2, 0, false)])
+    func aListDrawsItsFallbackOnlyWhenItKeptNoneAndDroppedSome(kept: Int, dropped: Int, isFallback: Bool) {
+        let rows = (0..<kept).map { ForEachRow(id: "i:\($0)", locals: LocalScope()) }
+        let content = ForEachContent(keeping: rows, dropping: dropped)
+        if case .fallback = content { #expect(isFallback) } else { #expect(!isFallback) }
+        #expect(content.dropped == dropped)
+        #expect(content.rows.count == (isFallback ? 0 : kept))
     }
 
     // MARK: Bindings

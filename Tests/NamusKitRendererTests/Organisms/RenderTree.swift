@@ -90,16 +90,30 @@ struct RenderTree {
         case .hidden:
             return
         case .fallback(let reason, let fallback):
-            lines.append(indent + "fallback(\(reason.kind)) \(path)")
-            if let fallback {
-                walk(fallback, at: path.appending("fallback"), locals: locals, context: context, depth: depth + 1,
-                     into: &lines)
-            } else {
-                lines.append(indent + "  ImagePlaceholder reason=failed label=\(Self.quoted("Couldn't show this"))")
-            }
+            self.fallback(reason, fallback, at: path, locals: locals, context: context, depth: depth, into: &lines)
         case .component(let resolved, let modifiers):
             lines.append(indent + Self.describe(resolved, modifiers))
             contents(of: resolved, context: context, depth: depth + 1, into: &lines)
+        }
+    }
+
+    /// A node's fallback, as ``FallbackView`` draws it: the node's own, or the neutral placeholder.
+    private func fallback(
+        _ reason: FallbackReason,
+        _ fallback: Node?,
+        at path: JSONPointer,
+        locals: LocalScope,
+        context: ScreenContext,
+        depth: Int,
+        into lines: inout [String]
+    ) {
+        let indent = String(repeating: "  ", count: depth)
+        lines.append(indent + "fallback(\(reason.kind)) \(path)")
+        if let fallback {
+            walk(fallback, at: path.appending("fallback"), locals: locals, context: context, depth: depth + 1,
+                 into: &lines)
+        } else {
+            lines.append(indent + "  ImagePlaceholder reason=failed label=\(Self.quoted("Couldn't show this"))")
         }
     }
 
@@ -107,13 +121,20 @@ struct RenderTree {
         let indent = String(repeating: "  ", count: depth)
         switch node.type {
         case .forEach:
-            let result = context.rows(of: node)
-            if result.dropped > 0 { lines.append(indent + "dropped \(result.dropped)") }
             guard let content = node.node.slots["content"] else { return }
-            for row in result.rows {
-                lines.append(indent + "row")
-                walk(content, at: node.path.appending("slots").appending("content"), locals: row.locals,
-                     context: context, depth: depth + 1, into: &lines)
+            let result = context.forEachContent(of: node)
+            if result.dropped > 0 { lines.append(indent + "dropped \(result.dropped)") }
+            switch result {
+            case .fallback:
+                let reason = FallbackReason.propertyUnavailable("key")
+                fallback(reason, node.node.fallback, at: node.path, locals: node.locals, context: context,
+                         depth: depth, into: &lines)
+            case .rows(let rows, _):
+                for row in rows {
+                    lines.append(indent + "row")
+                    walk(content, at: node.path.appending("slots").appending("content"), locals: row.locals,
+                         context: context, depth: depth + 1, into: &lines)
+                }
             }
         case .dataPhase:
             guard let source = context.source(of: node.node) else {
