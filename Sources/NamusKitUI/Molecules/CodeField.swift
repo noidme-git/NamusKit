@@ -296,8 +296,9 @@ enum CodeFieldLook {
             "\(typedCount) of \(length.formatted(.number.locale(locale)))",
             bundle: #bundle,
             comment: """
-                VoiceOver's value for a code field: how many characters are typed, then how many the code has, such \
-                as 4 of 6.
+                VoiceOver's value for a code field: how many characters are typed, then how many the code has, \
+                already written as a number, such as 4 of 6. The one form is for one character typed. Keep the typed \
+                count first.
                 """
         )
     }

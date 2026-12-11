@@ -183,7 +183,7 @@ public struct AddressCard: View {
                 Button(role: .destructive) {
                     run(.delete)
                 } label: {
-                    Text(AddressCardLook.deleteWords)
+                    Text(ActionWords.delete)
                 }
             }
         } label: {
@@ -307,7 +307,7 @@ enum AddressCardLook {
             actions.append(ViewAccessibility.NamedAction(.kit(editWords), runs: Action.edit))
         }
         if offers.contains(.delete) {
-            actions.append(ViewAccessibility.NamedAction(.kit(deleteWords), runs: Action.delete))
+            actions.append(ViewAccessibility.NamedAction(.kit(ActionWords.delete), runs: Action.delete))
         }
         return ViewAccessibility(
             element: .ignoringParts,
@@ -347,15 +347,6 @@ enum AddressCardLook {
             "Edit",
             bundle: #bundle,
             comment: "The menu item and action on a saved address that opens it to change it."
-        )
-    }
-
-    /// "Delete": the action that deletes the address.
-    static var deleteWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Delete",
-            bundle: #bundle,
-            comment: "The menu item and action on a saved address that removes it."
         )
     }
 }

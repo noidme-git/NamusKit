@@ -220,8 +220,9 @@ enum SwipeActionBarLook {
             "\(count) left",
             bundle: #bundle,
             comment: """
-                VoiceOver's value for a button under a card people swipe through, such as Highlight: how many of it \
-                are left to use, such as 3 left. The one form is for a single one.
+                VoiceOver's value for a button under a card people swipe through, such as Highlight, that people can \
+                use a limited number of times: how many uses are left, such as 3 left. The one form is for a single \
+                use.
                 """
         )
     }
