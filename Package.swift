@@ -90,7 +90,7 @@ let package = Package(
         // Wave 6: screen wiring
         .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
         .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
-        .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"]),
+        .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"], resources: [.process("Resources")]),
         // The Namus language: parser, validator, formulas (no SwiftUI)
         .target(name: "NamusKitLanguage", dependencies: ["NamusKitCore", "NamusKitWire"]),
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),

@@ -139,9 +139,9 @@ struct ScriptRenderingTests {
         }
     }
 
-    /// Draws the view `make` builds around `title` at its ideal width and checks the title, drawn there, falls only on
-    /// the view's background; then, given a `width`, draws it that narrow and checks it holds as much of the title,
-    /// wrapped rather than cut short.
+    /// Draws the view `make` builds around `title` at its ideal width and checks nothing is drawn outside the view and
+    /// the title, drawn there, falls only on the view's background; then, given a `width`, draws it that narrow and
+    /// checks the same, and that it holds as much of the title, wrapped rather than cut short.
     ///
     /// A wrapped title draws the same glyphs as the one-line title, so the narrow drawing must hold all but the
     /// anti-aliasing of the ideal one's title pixels; a title that lost its last word to an ellipsis falls short.
@@ -156,15 +156,14 @@ struct ScriptRenderingTests {
         }
         let shown = Text(verbatim: title)
         let hidden = Text(verbatim: title).foregroundStyle(Color.clear)
-        let ideal = ScriptDrawing.titlePixels(
-            shown: try drawn(shown, width: nil),
-            hidden: try drawn(hidden, width: nil)
-        )
+        let shownIdeal = try drawn(shown, width: nil)
+        #expect(!shownIdeal.overflows, "drawn outside the view at its ideal width")
+        let ideal = ScriptDrawing.titlePixels(shown: shownIdeal, hidden: try drawn(hidden, width: nil))
         #expect(ideal.count > 0, "the title draws")
         #expect(ideal.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")
         guard let width else { return }
         let shownNarrow = try drawn(shown, width: width)
-        #expect(!shownNarrow.overflows)
+        #expect(!shownNarrow.overflows, "drawn outside the view at \(width) points")
         let narrow = ScriptDrawing.titlePixels(shown: shownNarrow, hidden: try drawn(hidden, width: width))
         #expect(Double(narrow.count) >= Double(ideal.count) * 0.97, "the title is cut short at \(width) points")
         #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")

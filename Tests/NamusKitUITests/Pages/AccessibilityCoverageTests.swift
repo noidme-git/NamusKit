@@ -114,6 +114,8 @@ struct AccessibilityCoverageTests {
         case .control(let sample): controlReading(of: sample)
         case .conversation(let sample): conversationReading(of: sample)
         case .gesture(let sample): gestureReading(of: sample)
+        case .progress(let sample): progressReading(of: sample)
+        case .content(let sample): contentReading(of: sample)
         }
     }
 
@@ -123,7 +125,7 @@ struct AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from a countdown the gallery draws with `secondsLeft`.
-    private static func countdown(secondsLeft: TimeInterval) -> Reading {
+    static func countdown(secondsLeft: TimeInterval) -> Reading {
         .element(CountdownSpeech.accessibility(
             now: moment,
             end: moment.addingTimeInterval(secondsLeft),
