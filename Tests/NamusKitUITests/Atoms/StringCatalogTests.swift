@@ -34,7 +34,8 @@ struct StringCatalogTests {
         // Molecules: a conversation's flags, reactions, voice messages, transfers, composer and calls.
         "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
         "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
-        "Play", "Pause", "Change speed", "Couldn't play", "Download", "Cancel download",
+        "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
+        "Cancel download",
         "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
         "Send", "Record voice message", "Save", "Send later", "Cancel", "Recording", "Recording cancelled",
         "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
