@@ -8,8 +8,9 @@ import SwiftUI
 /// ``CopyableTextTokens`` give another, and it wraps rather than being cut short. Beside it, the kit's borderless
 /// ``IconButton`` copies it; for a couple of seconds after, the button shows a checkmark in the success tone, the
 /// theme's success haptic plays, and VoiceOver announces "Copied". The string goes on this device's pasteboard only,
-/// never synced to the person's other devices, and on iOS it leaves the pasteboard after two minutes
-/// (``QRCodeCopy/lifetime``).
+/// never synced to the person's other devices, and on iOS it leaves the pasteboard after two minutes, as everything
+/// the kit copies does: long enough to paste it into a message or a form, short enough that it doesn't linger for
+/// other apps. The Mac's pasteboard has no such limit and keeps it until something else is copied.
 ///
 /// ```swift
 /// CopyableText("SAVE10")

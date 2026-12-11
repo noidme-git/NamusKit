@@ -22,7 +22,8 @@ import SwiftUI
 ///   too long. It never reads what the code holds, but offers it as an action, "Copy", which VoiceOver, Voice Control
 ///   and Full Keyboard Access list: it puts the string on the pasteboard, so someone who can't see the code can paste
 ///   it into a message instead. The string stays on this device, never on the person's others through Universal
-///   Clipboard, and on iOS it leaves the pasteboard after ``QRCodeCopy/lifetime``.
+///   Clipboard, and on iOS it leaves the pasteboard after two minutes, as everything the kit copies does. The Mac's
+///   pasteboard keeps it until something else is copied.
 ///
 /// A code is only for a camera, so give people who can't use one the same string another way on the screen: as text,
 /// such as ``CodeGroupsText`` for a pairing code, or a `ShareLink` of a link. For a code that holds something people
