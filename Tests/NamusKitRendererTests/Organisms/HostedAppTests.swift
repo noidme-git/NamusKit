@@ -10,20 +10,9 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct HostedAppTests {
-    /// A project keeping two pieces of app state.
-    static let keptProject = MiniProject.home(
-        manifest: #"""
-        "state": {
-          "count": { "type": "integer", "initial": 1, "persist": true },
-          "plan": { "type": "string", "initial": "free", "persist": true }
-        }
-        """#,
-        body: #"{ "type": "Text", "props": { "text": { "string": "home.title" } } }"#
-    )
-
     /// The app the kept project validates into.
     func keptApp() async throws -> ValidatedApp {
-        try await TestLoader.load(Self.keptProject.contents, adapters: try TestRegistrations.adapters())
+        try await TestLoader.load(KeptStateFixture.project.contents, adapters: try TestRegistrations.adapters())
     }
 
     /// Runs every wipe step `registry` holds, as an app's data wipe does.

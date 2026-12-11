@@ -70,7 +70,7 @@ extension LogCoverageTests {
     }
 
     @Test func keptStateSavedAndTooLargeIsLogged() async throws {
-        let saved = try await TestRun.start(StateStoreTests.project, keptState: InMemoryKeyValueStore())
+        let saved = try await TestRun.start(StateFixture.project, keptState: InMemoryKeyValueStore())
         saved.runtime.appState.set(.integer(4), at: "count")
         saved.runtime.stop()
         expectEntry(saved, .debug, "renderer.state", "Kept 1 value(s) of app state: 11 bytes")
@@ -78,7 +78,7 @@ extension LogCoverageTests {
 
         var limits = RendererLimits.standard
         limits.keptStateBytes = 8
-        let tooLarge = try await TestRun.start(StateStoreTests.project, keptState: InMemoryKeyValueStore(), limits: limits)
+        let tooLarge = try await TestRun.start(StateFixture.project, keptState: InMemoryKeyValueStore(), limits: limits)
         tooLarge.runtime.appState.set(.integer(4), at: "count")
         tooLarge.runtime.stop()
         expectEntry(tooLarge, .error, "renderer.state", "Couldn't keep app state: 11 bytes, past the limit of 8")
