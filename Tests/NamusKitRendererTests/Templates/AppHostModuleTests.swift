@@ -59,7 +59,7 @@ struct AppHostModuleTests {
         let sink = InMemoryLogSink()
         let (module, key) = module(keeping: kept, log: TestRun.log(sink))
         let app = try await TestLoader.load(
-            HostedAppTests.keptProject.contents,
+            KeptStateFixture.project.contents,
             adapters: try TestRegistrations.adapters()
         )
         await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
@@ -89,7 +89,7 @@ struct AppHostModuleTests {
         let kept = InMemoryKeyValueStore()
         let (module, key) = module(keeping: kept)
         let app = try await TestLoader.load(
-            StateStoreTests.project.contents,
+            StateFixture.project.contents,
             adapters: try TestRegistrations.adapters()
         )
         await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
@@ -119,7 +119,7 @@ struct AppHostModuleTests {
         let kept = InMemoryKeyValueStore()
         let (module, key) = module(keeping: kept)
         #expect(module.app.configuration.keptStateKey == key)
-        let run = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        let run = try await TestRun.start(StateFixture.project, keptState: kept, keptStateKey: key)
         run.runtime.appState.set(.integer(4), at: "count")
         run.runtime.stop()
         #expect(kept.load(key) != nil)

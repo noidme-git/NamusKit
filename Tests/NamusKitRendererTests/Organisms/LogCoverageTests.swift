@@ -231,10 +231,10 @@ struct LogCoverageTests {
         let kept = InMemoryKeyValueStore()
         let key = "renderer.state.test"
         kept.save(Data(#"{"count":99}"#.utf8), to: key)
-        let dropped = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        let dropped = try await TestRun.start(StateFixture.project, keptState: kept, keptStateKey: key)
         expectEntry(dropped, .warning, "renderer.state", "Dropped 1 kept value(s)")
         kept.save(Data("{ broken".utf8), to: key)
-        let unreadable = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        let unreadable = try await TestRun.start(StateFixture.project, keptState: kept, keptStateKey: key)
         expectEntry(unreadable, .warning, "renderer.state", "Couldn't read the kept app state")
         expectClean(dropped)
         expectClean(unreadable)
@@ -280,7 +280,7 @@ struct LogCoverageTests {
         let sink = InMemoryLogSink()
         let kept = InMemoryKeyValueStore()
         let module = AppHostModule(configuration: RendererConfiguration(keptState: kept, clock: ManualClock(), log: TestRun.log(sink)))
-        let app = try await TestLoader.load(StateStoreTests.project.contents, adapters: try TestRegistrations.adapters())
+        let app = try await TestLoader.load(StateFixture.project.contents, adapters: try TestRegistrations.adapters())
         await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
         let runtime = module.app.runtime(for: app)
         runtime.appState.set(.integer(4), at: "count")

@@ -149,3 +149,35 @@ enum SystemFixture {
         return (run, session, button)
     }
 }
+
+// MARK: Kept state
+
+/// App state held to its declaration: a count kept between runs, in a range; a sensitive code of at most four
+/// characters; and a screen's flag.
+@MainActor
+enum StateFixture {
+    static let project = MiniProject.home(
+        manifest: #"""
+        "state": {
+          "count": { "type": "integer", "initial": 1, "range": [0, 5], "persist": true },
+          "code": { "type": "string", "initial": "", "maxLength": 4, "sensitive": true }
+        }
+        """#,
+        extra: #""state": { "flag": { "type": "bool", "initial": false } },"#,
+        body: #"{ "type": "Text", "props": { "text": { "string": "home.title" } } }"#
+    )
+}
+
+/// A project keeping two pieces of app state, for a hosted app's runs and its data wipe step.
+@MainActor
+enum KeptStateFixture {
+    static let project = MiniProject.home(
+        manifest: #"""
+        "state": {
+          "count": { "type": "integer", "initial": 1, "persist": true },
+          "plan": { "type": "string", "initial": "free", "persist": true }
+        }
+        """#,
+        body: #"{ "type": "Text", "props": { "text": { "string": "home.title" } } }"#
+    )
+}

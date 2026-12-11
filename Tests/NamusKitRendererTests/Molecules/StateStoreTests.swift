@@ -9,19 +9,8 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct StateStoreTests {
-    static let project = MiniProject.home(
-        manifest: #"""
-        "state": {
-          "count": { "type": "integer", "initial": 1, "range": [0, 5], "persist": true },
-          "code": { "type": "string", "initial": "", "maxLength": 4, "sensitive": true }
-        }
-        """#,
-        extra: #""state": { "flag": { "type": "bool", "initial": false } },"#,
-        body: #"{ "type": "Text", "props": { "text": { "string": "home.title" } } }"#
-    )
-
     @Test func aWriteThatFitsIsKept() async throws {
-        let run = try await TestRun.start(Self.project)
+        let run = try await TestRun.start(StateFixture.project)
         let store = run.runtime.appState
         #expect(store.set(.integer(3), at: "count").isSuccess)
         #expect(store.value(of: "count") == .integer(3))
@@ -29,7 +18,7 @@ struct StateStoreTests {
     }
 
     @Test func aWriteThatDoesntFitIsRefusedAndTheValueStays() async throws {
-        let run = try await TestRun.start(Self.project)
+        let run = try await TestRun.start(StateFixture.project)
         let store = run.runtime.appState
         #expect(store.set(.string("3"), at: "count") == .failure(.type))
         #expect(store.set(.integer(9), at: "count") == .failure(.range))
@@ -41,7 +30,7 @@ struct StateStoreTests {
     }
 
     @Test func aResetGoesBackToTheInitialValue() async throws {
-        let run = try await TestRun.start(Self.project)
+        let run = try await TestRun.start(StateFixture.project)
         let session = try await run.top()
         #expect(session.store.set(.bool(true), at: "flag").isSuccess)
         session.store.reset("flag")
@@ -50,14 +39,14 @@ struct StateStoreTests {
 
     @Test func persistedAppStateIsKeptAcrossRunsAndNothingElseIs() async throws {
         let kept = InMemoryKeyValueStore()
-        let first = try await TestRun.start(Self.project, keptState: kept)
+        let first = try await TestRun.start(StateFixture.project, keptState: kept)
         first.runtime.appState.set(.integer(4), at: "count")
         first.runtime.appState.set(.string("1234"), at: "code")
         first.runtime.stop()
         let saved = try #require(kept.load(PersistedState.key(forApp: first.runtime.app.manifest.id)))
         #expect(String(decoding: saved, as: UTF8.self) == #"{"count":4}"#)
 
-        let second = try await TestRun.start(Self.project, keptState: kept)
+        let second = try await TestRun.start(StateFixture.project, keptState: kept)
         #expect(second.runtime.appState.value(of: "count") == .integer(4))
         #expect(second.runtime.appState.value(of: "code") == .string(""))
     }
@@ -65,7 +54,7 @@ struct StateStoreTests {
     /// Typing into a kept field: the writes wait out the delay and are saved once, with the last value.
     @Test func aRunOfWritesIsSavedOnceAfterTheDelay() async throws {
         let kept = InMemoryKeyValueStore()
-        let run = try await TestRun.start(Self.project, keptState: kept)
+        let run = try await TestRun.start(StateFixture.project, keptState: kept)
         let store = run.runtime.appState
         let key = PersistedState.key(forApp: run.runtime.app.manifest.id)
         for count in 2...4 { store.set(.integer(count), at: "count") }
@@ -85,7 +74,7 @@ struct StateStoreTests {
     /// first started, which lands one delay after the first write, holding both, not one delay after the last.
     @Test func keptStateIsSavedOneDelayAfterTheFirstWriteHoweverTheWritesGoOn() async throws {
         let kept = InMemoryKeyValueStore()
-        let run = try await TestRun.start(Self.project, keptState: kept)
+        let run = try await TestRun.start(StateFixture.project, keptState: kept)
         let store = run.runtime.appState
         let key = PersistedState.key(forApp: run.runtime.app.manifest.id)
         store.set(.integer(2), at: "count")
@@ -102,7 +91,7 @@ struct StateStoreTests {
     /// A closed store, as its run ended, drops the save waiting and keeps no later write; its values stay in memory.
     @Test func aClosedStoreKeepsNothingMore() async throws {
         let kept = InMemoryKeyValueStore()
-        let run = try await TestRun.start(Self.project, keptState: kept)
+        let run = try await TestRun.start(StateFixture.project, keptState: kept)
         let store = run.runtime.appState
         store.set(.integer(2), at: "count")
         store.close()
@@ -120,7 +109,7 @@ struct StateStoreTests {
         let kept = InMemoryKeyValueStore()
         var limits = RendererLimits.standard
         limits.keptStateBytes = 8
-        let run = try await TestRun.start(Self.project, keptState: kept, limits: limits)
+        let run = try await TestRun.start(StateFixture.project, keptState: kept, limits: limits)
         run.runtime.appState.set(.integer(4), at: "count")
         run.runtime.stop()
         #expect(kept.load(PersistedState.key(forApp: run.runtime.app.manifest.id)) == nil)
@@ -131,7 +120,7 @@ struct StateStoreTests {
 
     /// Text is measured in Unicode scalars: a letter with a hundred combining marks is a hundred and one, not one.
     @Test func textIsMeasuredInUnicodeScalars() async throws {
-        let run = try await TestRun.start(Self.project)
+        let run = try await TestRun.start(StateFixture.project)
         let store = run.runtime.appState
         let marked = "a" + String(repeating: "\u{301}", count: 100)
         #expect(marked.count == 1)
@@ -141,9 +130,9 @@ struct StateStoreTests {
 
     @Test func aKeptValueThatNoLongerFitsIsDropped() async throws {
         let kept = InMemoryKeyValueStore()
-        let probe = try await TestRun.start(Self.project)
+        let probe = try await TestRun.start(StateFixture.project)
         kept.save(Data(#"{"count":99}"#.utf8), to: PersistedState.key(forApp: probe.runtime.app.manifest.id))
-        let run = try await TestRun.start(Self.project, keptState: kept)
+        let run = try await TestRun.start(StateFixture.project, keptState: kept)
         #expect(run.runtime.appState.value(of: "count") == .integer(1))
         #expect(run.entries("renderer.state").contains {
             $0.level == .warning && $0.message == "Dropped 1 kept value(s) that no longer fit their declaration"
@@ -151,7 +140,7 @@ struct StateStoreTests {
     }
 
     @Test func screenStateEndsWithItsScreen() async throws {
-        let run = try await TestRun.start(Self.project.with(
+        let run = try await TestRun.start(StateFixture.project.with(
             "screens/next.namus.json",
             MiniProject.screen("next", body: #"{ "type": "Spacer" }"#)
         ))
