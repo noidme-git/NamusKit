@@ -14,7 +14,8 @@ At run time a renderer reads the app's values through the kit's own seams:
 
 - a ``FormulaEvaluator`` computes formulas over an ``EvaluationScope``, failing closed with a
   ``LanguageError/FormulaFailure``;
-- a ``ContentDecoder`` reads an endpoint's or a socket's content as its declared type;
+- a ``ContentDecoder`` reads an endpoint's or a socket's content as its declared type, holding each value to the
+  ``ContentRules`` a runtime holds the values it keeps to;
 - a ``SettingsVerifier`` checks a signed remote settings payload, bound to the app, an expiry and a sequence;
 - ``ValidatedApp/url(for:arguments:)`` and ``ValidatedApp/url(forLink:arguments:)`` build every request and link URL.
 
@@ -45,6 +46,7 @@ A ``ProjectCheck`` runs the same checks for build tools and writes the ``Lockfil
 - ``FormulaEvaluator``
 - ``EvaluationScope``
 - ``ContentDecoder``
+- ``ContentRules``
 - ``SettingsVerifier``
 - ``VerifiedSettings``
 
