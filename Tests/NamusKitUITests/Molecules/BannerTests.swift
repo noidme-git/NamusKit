@@ -69,6 +69,30 @@ struct BannerTests {
         #expect(toned > 0)
         #expect(close.count(of: palette.secondaryText, inColumns: 0..<close.width) == 0)
     }
+
+    /// The actions drew their own borderless look beside the kit's text button: no focus ring, no shared disabled
+    /// colour. They're text buttons in the banner's tone now, whose words must read on the tone's card.
+    @Test(
+        "A banner's actions are text buttons in its tone, which read on its card, in every tone and theme",
+        arguments: Theme.Family.allCases
+    )
+    func actionsReadOnTheCard(family: Theme.Family) throws {
+        let palette = family.theme.palette(for: .light)
+        for tone in Tone.allCases {
+            let banner = Banner(String("Offline"), tone: tone) {
+                Button(String("Settings")) {}
+            }
+            .frame(width: 240)
+            let pixels = try MoleculeDirection.draw(banner, in: family, direction: .leftToRight)
+            let words = palette[tone].text
+            #expect(pixels.count(of: words, inColumns: 0..<pixels.width) > 0, "\(family), \(tone)")
+            // The card's own colour, a few points inside its leading edge, halfway down.
+            let card = pixels.colour(column: (8 + 4) * 2, row: pixels.height / 2)
+            #expect(card.alpha == 255, "\(family), \(tone)")
+            let ratio = words.contrastRatio(with: card.colour)
+            #expect(ratio >= 4.5, "\(family), \(tone): \(ratio)")
+        }
+    }
 }
 
 /// Where a test keeps a banner's `isPresented`, counting how often it's set.
