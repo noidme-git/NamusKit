@@ -155,7 +155,7 @@ extension DefinitionDecoder {
         return ScreenDefinition(
             version: root.version,
             id: root.identifier("id"),
-            title: root.optional("title").flatMap { propertyValue($0) },
+            title: root.optional("title").map { propertyValue($0) },
             titleDisplay: root.optionalString("titleDisplay").flatMap(ScreenDefinition.TitleDisplay.init(rawValue:)),
             parameters: parameters(root.optionalObject("params")),
             state: stateDeclarations(root.optionalObject("state")),
@@ -168,8 +168,8 @@ extension DefinitionDecoder {
             actionLists: root.optionalObject("actions")?.identifierMap { actions($0) } ?? [:],
             alerts: root.optionalObject("alerts")?.identifierMap { alert in
                 ScreenDefinition.Alert(
-                    title: propertyValue(alert.member("title")) ?? .verbatim(""),
-                    message: alert.optional("message").flatMap { propertyValue($0) },
+                    title: propertyValue(alert.member("title")),
+                    message: alert.optional("message").map { propertyValue($0) },
                     style: parse(
                         alert.optional("style"),
                         "alert style",

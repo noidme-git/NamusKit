@@ -207,6 +207,18 @@ import Testing
         #expect(codes(TestProject.screen("home", body: unknownEffect)).contains(.unknownKey))
     }
 
+    @Test(arguments: [
+        #"{ "type": "Text", "props": { "text": { "unknown": 1 } } }"#,
+        #"{ "type": "Text", "a11y": { "actions": [ { "name": { "unknown": 1 }, "do": [] } ] } }"#
+    ])
+    func aValueTheDecoderCantBuildRefusesTheFile(body: String) throws {
+        // The decoder alone, past the shape check, stands for a grammar that lets through what it can't build.
+        let json = try JSONValue(parsing: Data(TestProject.screen("home", body: body).utf8))
+        var decoder = DefinitionDecoder(file: path, limits: Limits())
+        #expect(decoder.decode(json, kind: "screen") == nil)
+        #expect(decoder.diagnostics.map(\.code) == [.invalidFormat])
+    }
+
     // MARK: Versions
 
     @Test func aNewerVersionIsRefusedByName() {
