@@ -1,0 +1,188 @@
+import NamusKitCore
+import SwiftUI
+
+/// A phone number with its country calling code: the code, with its flag, as a button before the number, which asks
+/// the screen to show a list of codes to choose from.
+///
+/// ```swift
+/// PhoneField(code: form.callingCode, number: $form.number, isValid: form.numberIsValid) {
+///     isChoosingCode = true
+/// }
+/// ```
+///
+/// The field keeps to itself: choosing a code is the screen's, which shows its list in a sheet and passes the code
+/// chosen back, so the field stays one input. The number is typed on the phone pad and filled in from the person's
+/// own card where they allow it. While `isValid` is `false`, the field's edge is danger, and, with Differentiate
+/// Without Color, an exclamation mark follows the number; say why near it, as with any field. It's drawn as the kit's
+/// other fields are, on the theme's ``SurfaceRole/field`` surface, with an accent edge while it has focus, the code
+/// in a ``TextButtonStyle`` button in the tone from the ``PhoneFieldTokens``.
+///
+/// VoiceOver reads the code button as "Country code", its value the region's name and the code, such as "India, +91",
+/// and the number as "Phone number"; Voice Control answers to both names, and the code button takes taps over at least
+/// ``HitArea/minimumSize`` and shows the theme's focus ring.
+///
+/// It writes to the log under "ui.phone-field": at info each tap on the code; at debug as it gains and loses focus and
+/// as it turns valid again; at warning as it turns, or shows up, invalid. Never the number or the code.
+///
+/// Don't check the number inside the view: pass the app's own check as `isValid`. Don't use it for a one-time code
+/// sent by text: that's a code field.
+///
+/// - Made of: a button in ``TextButtonStyle`` with the code and an ``Icon``, a text field, and the kit's field layout.
+/// - Used by: an app's sign-in, sign-up and contact forms.
+public struct PhoneField: View {
+    private let code: CallingCode
+    private let number: Binding<String>
+    private let isValid: Bool
+    private let onChooseCode: () -> Void
+
+    /// Creates a phone number field.
+    ///
+    /// - Parameters:
+    ///   - code: The calling code chosen.
+    ///   - number: The number typed, without the code.
+    ///   - isValid: Whether the app's own check accepts the number; `true` by default.
+    ///   - onChooseCode: What a tap on the code does: show the list of codes.
+    public init(
+        code: CallingCode,
+        number: Binding<String>,
+        isValid: Bool = true,
+        onChooseCode: @escaping () -> Void
+    ) {
+        self.code = code
+        self.number = number
+        self.isValid = isValid
+        self.onChooseCode = onChooseCode
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.locale) private var locale
+    @EnvironmentLog private var log
+    @FocusState private var isFocused: Bool
+
+    /// The field.
+    public var body: some View {
+        let tokens = theme.components.phoneField
+        let symbol = FieldLook.symbol(isInvalid: !isValid, differentiatesWithoutColor: theme.differentiatesWithoutColor)
+        HStack(spacing: tokens.spacing(in: theme)) {
+            Button {
+                PhoneFieldLook.chooseCode(onChooseCode, events: PhoneFieldEvents(log: log))
+            } label: {
+                HStack(spacing: theme.spacing.xxSmall) {
+                    if let flag = code.flag {
+                        Text(verbatim: flag)
+                    }
+                    Text(verbatim: code.shown(in: locale))
+                    Icon(systemImage: PhoneFieldLook.chooseSymbol, coloring: .inherited, textStyle: .caption)
+                }
+            }
+            .buttonStyle(TextButtonStyle(tone: tokens.resolvedTone))
+            .viewAccessibility(PhoneFieldLook.codeAccessibility(code))
+            TextField(text: number) {
+                Text(PhoneFieldLook.phoneNumber)
+            }
+            .phoneNumberEntry()
+            .textFieldStyle(.plain)
+            .focused($isFocused)
+            .viewAccessibility(PhoneFieldLook.numberAccessibility)
+            if let symbol {
+                Icon(systemImage: symbol, coloring: .danger)
+            }
+        }
+        .fieldLayout(isFocused: isFocused, isInvalid: !isValid)
+        .onChange(of: isFocused) { _, isFocused in
+            FieldEvents(log: log, category: PhoneFieldEvents.category).focusChanged(isFocused: isFocused)
+        }
+        .onChange(of: isValid, initial: true) { wasValid, isValid in
+            FieldEvents(log: log, category: PhoneFieldEvents.category)
+                .validityChanged(from: !wasValid, to: !isValid)
+        }
+    }
+}
+
+extension View {
+    /// Takes a phone number: the phone pad where there is one, and the person's own number offered from their card.
+    fileprivate func phoneNumberEntry() -> some View {
+        #if os(iOS)
+        keyboardType(.phonePad).textContentType(.telephoneNumber)
+        #else
+        textContentType(.telephoneNumber)
+        #endif
+    }
+}
+
+/// A phone number field's words and symbols, what VoiceOver hears of it, and what a tap on its code does.
+enum PhoneFieldLook {
+    /// The symbol after the code, saying it opens a list.
+    static let chooseSymbol = "chevron.down"
+
+    /// "Country code": the code button's name.
+    static var countryCode: LocalizedStringResource {
+        LocalizedStringResource(
+            "Country code",
+            bundle: #bundle,
+            comment: "The spoken name of the button before a phone number that shows the country's calling code, such as +91."
+        )
+    }
+
+    /// "Phone number": the number's name.
+    static var phoneNumber: LocalizedStringResource {
+        LocalizedStringResource(
+            "Phone number",
+            bundle: #bundle,
+            comment: "The name of the field where a person types their phone number, after the country calling code."
+        )
+    }
+
+    /// What VoiceOver hears of the code button: "Country code", then the region and the code, such as "India, +91";
+    /// Voice Control answers to "Country code".
+    static func codeAccessibility(_ code: CallingCode) -> ViewAccessibility {
+        ViewAccessibility(
+            label: .words(.kit(countryCode)),
+            value: .formatted(code, format: CallingCodeSpokenStyle()),
+            inputLabels: [.kit(countryCode)]
+        )
+    }
+
+    /// What VoiceOver hears of the number: the field as the system reads it, named "Phone number", which Voice Control
+    /// answers to.
+    static let numberAccessibility = ViewAccessibility(inputLabels: [.kit(phoneNumber)])
+
+    /// What a tap on the code does: writes it to `events`, then runs `onChooseCode`.
+    static func chooseCode(_ onChooseCode: () -> Void, events: PhoneFieldEvents) {
+        events.codeTapped()
+        onChooseCode()
+    }
+}
+
+/// What a phone number field writes to the log, under "ui.phone-field": a tap on its code, and, through
+/// ``FieldEvents``, its focus and validity. Never the number or the code.
+struct PhoneFieldEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.phone-field"
+
+    /// Events written to `log`, under the phone number field's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// A person tapped the code, to choose another.
+    func codeTapped() {
+        log.info("codeTapped")
+    }
+}
+
+#Preview("Phone field") {
+    ThemesPreview {
+        VStack {
+            PhoneField(code: CallingCode(region: Locale.Region("IN"), number: 91), number: .constant("")) {}
+            PhoneField(
+                code: CallingCode(region: Locale.Region("IN"), number: 91),
+                number: .constant("98765"),
+                isValid: false
+            ) {}
+        }
+        .frame(width: 300)
+    }
+}
