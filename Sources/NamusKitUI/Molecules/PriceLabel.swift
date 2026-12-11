@@ -24,9 +24,10 @@ import SwiftUI
 /// ```
 ///
 /// Its parts sit side by side, the price first, and wrap onto more lines at the accessibility text sizes, as
-/// ``PriceText`` and ``OriginalPriceText`` stack their own. VoiceOver reads it as one element: "499 Indian rupees,
-/// Original price 999 Indian rupees, 50 percent off, Incl. of all taxes". It looks the way ``PriceLabelTokens`` and the
-/// theme say: the space between its parts, the discount's tone and the caption's role.
+/// ``PriceText`` and ``OriginalPriceText`` stack their own. It keeps room around its words for the marks Devanagari,
+/// Tamil and Telugu draw past their lines, so a caption's marks stay inside it. VoiceOver reads it as one element:
+/// "499 Indian rupees, Original price 999 Indian rupees, 50 percent off, Incl. of all taxes". It looks the way
+/// ``PriceLabelTokens`` and the theme say: the space between its parts, the discount's tone and the caption's role.
 ///
 /// It only draws, and writes nothing to the log: an amount is never logged, and the app writes the change that sets
 /// it.
@@ -113,6 +114,7 @@ public struct PriceLabel: View {
                     .viewAccessibility(.hidden)
             }
         }
+        .textInkRoom()
         .viewAccessibility(Self.accessibility(isAvailable: isAvailable))
     }
 

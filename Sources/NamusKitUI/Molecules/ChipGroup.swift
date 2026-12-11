@@ -11,7 +11,7 @@ import SwiftUI
 /// announcement, "You can choose up to 5", and "3 of 5" shows beside the title. With one allowed, choosing another
 /// moves the choice, and tapping the chosen one clears it. The chips wrap onto lines, or scroll sideways on one line,
 /// from the leading edge, so they mirror in right-to-left languages. An accessory after the chips takes what the app
-/// adds, such as a "+" chip for a new list.
+/// adds, such as a "+" chip for a new list. Its title keeps room for the marks its script draws past its lines.
 ///
 /// ```swift
 /// ChipGroup("Size", options: sizes.map { FilterFacet.Option(id: $0.id, title: Text($0.name)) }, selection: $size)
@@ -246,6 +246,7 @@ public struct ChipGroup<Accessory: View>: View {
                         .textRole(.secondary)
                 }
             }
+            .textInkRoom([.top, .horizontal])
             switch layout {
             case .wrapping:
                 FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: metrics.lineSpacing) {
@@ -337,35 +338,6 @@ enum ChipGroupLook {
             bundle: #bundle,
             comment: "Announced when someone tries to choose more options than a group of chips allows."
         )
-    }
-}
-
-/// What a chip group writes to the log, under "ui.chip-group": each option a person turns on or off, by position, how
-/// many are chosen, and a tap refused at the limit. Never an option's title or identifier.
-struct ChipGroupEvents {
-    private let log: Log
-
-    /// The category its entries carry.
-    static let category = "ui.chip-group"
-
-    /// Events written to `log`, under the chip group's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// A person turned the option at `index` on or off.
-    func toggled(index: Int, isOn: Bool) {
-        log.info("chipToggled index=\(index) isOn=\(isOn)")
-    }
-
-    /// How many are chosen changed to `count`, by a person or by the app.
-    func selectionCount(_ count: Int) {
-        log.debug("selectionCount count=\(count)")
-    }
-
-    /// A tap was refused: `limit` are already chosen.
-    func limitReached(_ limit: Int) {
-        log.warning("limitReached limit=\(limit)")
     }
 }
 

@@ -7,8 +7,9 @@ import SwiftUI
 /// fifth), then the average with one decimal and the count in parentheses, in its short form: "4.3 (1.2K)". The compact
 /// style draws one full symbol before the average and the count, for a dense row or a card. At the accessibility text
 /// sizes, in either style, the average and the count move under the symbols. Before anyone has rated it, it says "No
-/// ratings yet", rather than an average of nothing. The numbers are written as the locale writes them,
-/// and the symbols fill from the leading edge, so they mirror in right-to-left languages.
+/// ratings yet", rather than an average of nothing. The numbers are written as the locale writes them, inside room it
+/// keeps for the marks the locale's digits and words draw past their lines, and the symbols fill from the leading
+/// edge, so they mirror in right-to-left languages.
 ///
 /// ```swift
 /// RatingIndicator(product.rating)
@@ -87,6 +88,7 @@ public struct RatingIndicator: View {
                 .lineLimit(theme.labelLineLimit)
             }
         }
+        .textInkRoom()
         .viewAccessibility(RatingIndicatorLook.accessibility(summary))
     }
 
