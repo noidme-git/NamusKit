@@ -8,7 +8,7 @@ import Testing
 @MainActor
 struct SendButtonTests {
     /// The moment each touch starts.
-    static let start = Date(timeIntervalSince1970: 1_796_000_000)
+    nonisolated static let start = Date(timeIntervalSince1970: 1_796_000_000)
 
     @Test("A tap sends, or saves; held half a second, Send asks to send later where the app can, else sends")
     func tapsAndHolds() {
@@ -60,7 +60,7 @@ struct SendButtonTests {
         #expect(gesture.phase == .idle)
     }
 
-    @Test("Sliding up locks a recording; a tap on the locked button sends it")
+    @Test("Sliding up locks a recording: the touch that locked it lifts with nothing more, and a new tap sends it")
     func slideToLock() {
         var gesture = SendButtonGesture()
         _ = gesture.pressed(at: Self.start, mode: .record)
@@ -68,9 +68,82 @@ struct SendButtonTests {
         #expect(gesture.moved(by: upwards, layoutDirection: .leftToRight) == [.recordLocked])
         #expect(gesture.phase == .locked)
         #expect(!gesture.isPressed)
+        // The same finger goes on moving, as almost every real swipe does, then lifts: the recording stays locked.
+        let further = CGSize(width: 0, height: -SendButtonGesture.lockDistance - 8)
+        #expect(gesture.moved(by: further, layoutDirection: .leftToRight).isEmpty)
+        #expect(gesture.pressed(at: Self.start.addingTimeInterval(1), mode: .record).isEmpty)
+        #expect(gesture.released(at: Self.start.addingTimeInterval(1.2), mode: .record, canSchedule: false).isEmpty)
+        #expect(gesture.phase == .locked)
+        #expect(!gesture.isTouching)
+        // A new touch sends it.
         #expect(gesture.pressed(at: Self.start.addingTimeInterval(4), mode: .record).isEmpty)
+        #expect(gesture.phase == .lockedPressing)
         #expect(gesture.released(at: Self.start.addingTimeInterval(4.1), mode: .record, canSchedule: false)
             == [.recordFinished])
+        #expect(gesture.phase == .idle)
+    }
+
+    @Test("A held recording whose touch the system takes is cancelled, and the next touch starts afresh")
+    func systemCancelsRecording() {
+        var gesture = SendButtonGesture()
+        _ = gesture.pressed(at: Self.start, mode: .record)
+        #expect(gesture.touchCancelled() == [.recordCancelled(.system)])
+        #expect(gesture.phase == .idle)
+        #expect(!gesture.isTouching)
+        #expect(gesture.cancelCount == 1)
+        // Nothing more once it's over: a second cancel or a late release does nothing.
+        #expect(gesture.touchCancelled().isEmpty)
+        #expect(gesture.released(at: Self.start.addingTimeInterval(2), mode: .record, canSchedule: false).isEmpty)
+        #expect(gesture.pressed(at: Self.start.addingTimeInterval(3), mode: .record) == [.recordStarted])
+        #expect(gesture.recordingCount == 2)
+    }
+
+    @Test("A press the system takes does nothing; a finger taken off a locked recording leaves it locked")
+    func systemCancelsPress() {
+        var gesture = SendButtonGesture()
+        _ = gesture.pressed(at: Self.start, mode: .send)
+        #expect(gesture.touchCancelled() == [.pressAbandoned])
+        #expect(gesture.phase == .idle)
+        _ = gesture.pressed(at: Self.start, mode: .send)
+        #expect(gesture.released(at: Self.start.addingTimeInterval(0.1), mode: .send, canSchedule: true) == [.send])
+        gesture.apply([.recordStarted, .recordLocked], at: Self.start)
+        _ = gesture.pressed(at: Self.start.addingTimeInterval(2), mode: .record)
+        #expect(gesture.touchCancelled().isEmpty)
+        #expect(gesture.phase == .locked)
+        #expect(SendButtonGesture.Output.pressAbandoned.recordingEvent == nil)
+    }
+
+    @Test("A press that slides off Send and lifts away from it does nothing; within the margin it still sends")
+    func slideOff() {
+        let size = CGSize(width: 44, height: 44)
+        let margin = SendButtonGesture.releaseMargin
+        #expect(SendButtonGesture.isInside(CGPoint(x: 22, y: 22), size: size))
+        #expect(SendButtonGesture.isInside(CGPoint(x: 44 + margin - 1, y: 22), size: size))
+        #expect(!SendButtonGesture.isInside(CGPoint(x: 44 + margin + 1, y: 22), size: size))
+        #expect(!SendButtonGesture.isInside(CGPoint(x: 22, y: -margin - 1), size: size))
+        var gesture = SendButtonGesture()
+        _ = gesture.pressed(at: Self.start, mode: .send)
+        #expect(gesture.lift(after: 0.1, mode: .send, inside: false) == [.pressAbandoned])
+        _ = gesture.pressed(at: Self.start, mode: .save)
+        #expect(gesture.lift(after: 0.1, mode: .save, inside: false) == [.pressAbandoned])
+        // A held recording lifted anywhere is still sent: sliding away is how it's cancelled.
+        _ = gesture.pressed(at: Self.start, mode: .record)
+        #expect(gesture.lift(after: 2, mode: .record, inside: false) == [.recordFinished])
+    }
+
+    @Test("The tokens set how long Send is held to send later and the shortest recording kept")
+    func holdTimes() {
+        let tokens = SendButtonTokens(scheduleHold: .seconds(1), shortestRecording: .seconds(2))
+        var gesture = SendButtonGesture()
+        _ = gesture.pressed(at: Self.start, mode: .send)
+        #expect(gesture.lift(after: 0.6, mode: .send, tokens: tokens) == [.send])
+        _ = gesture.pressed(at: Self.start, mode: .send)
+        #expect(gesture.lift(after: 1, mode: .send, tokens: tokens) == [.schedule])
+        _ = gesture.pressed(at: Self.start, mode: .record)
+        #expect(gesture.lift(after: 1.5, mode: .record, tokens: tokens) == [.recordCancelled(.tooShort)])
+        #expect(SendButtonTokens().resolvedScheduleHold == 0.5)
+        #expect(SendButtonTokens().resolvedShortestRecording == 0.5)
+        #expect(SendButtonTokens(scheduleHold: .seconds(-1)).resolvedScheduleHold == 0)
     }
 
     @Test("Activating the button without a touch sends or saves, starts a locked recording, or sends a locked one")
@@ -105,7 +178,7 @@ struct SendButtonTests {
         let recording = SendButtonLook(mode: .record, phase: .locked, tone: .accent).accessibility(canSchedule: true)
         #expect(recording.actions.map(\.name.english) == ["Send", "Cancel"])
         #expect(recording.actions.map { $0.action.value(as: SendButtonGesture.Output.self) }
-            == [.recordFinished, .recordCancelled(.cancelled)])
+            == [.recordFinished, .recordCancelled(.dismissed)])
         let send = SendButtonLook(mode: .send, phase: .idle, tone: .accent)
         #expect(send.accessibility(canSchedule: true).actions.map(\.name.english) == ["Send later"])
         #expect(send.accessibility(canSchedule: false).actions.isEmpty)
@@ -119,6 +192,8 @@ struct SendButtonTests {
         }
         #expect(announced(.recordStarted) == "Recording")
         #expect(announced(.recordCancelled(.slid)) == "Recording cancelled")
+        #expect(announced(.recordCancelled(.system)) == "Recording cancelled")
+        #expect(announced(.pressAbandoned) == nil)
         #expect(announced(.send) == nil)
         #expect(announced(.recordFinished) == nil)
     }
@@ -153,5 +228,28 @@ struct SendButtonTests {
         #expect(SendButtonTokens().resolvedControlSize == .large)
         let components = Theme.Components(sendButton: SendButtonTokens(tone: .success))
         #expect(components.overriddenNames == ["sendButton"])
+        let held = SendButtonTokens(scheduleHold: .seconds(1))
+            .overridden(by: SendButtonTokens(shortestRecording: .seconds(2)))
+        #expect(held.scheduleHold == .seconds(1))
+        #expect(held.shortestRecording == .seconds(2))
+    }
+}
+
+extension SendButtonGesture {
+    /// The finger lifts `seconds` after ``SendButtonTests/start``, over the button or off it (`inside`).
+    mutating func lift(
+        after seconds: TimeInterval,
+        mode: SendButton.Mode,
+        inside: Bool = true,
+        canSchedule: Bool = true,
+        tokens: SendButtonTokens = SendButtonTokens()
+    ) -> [Output] {
+        released(
+            at: SendButtonTests.start.addingTimeInterval(seconds),
+            isInside: inside,
+            mode: mode,
+            canSchedule: canSchedule,
+            tokens: tokens
+        )
     }
 }
