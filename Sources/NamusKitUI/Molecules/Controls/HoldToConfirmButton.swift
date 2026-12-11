@@ -135,13 +135,12 @@ public struct HoldToConfirmButton: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
+    @TextScale(relativeTo: .caption) private var ringTextScale
     @FocusState private var isFocused: Bool
     /// How far the hold has gone, from 0 to 1, which the ring shows.
     @State private var held = 0.0
     /// Whether the question is showing.
     @State private var isAsking = false
-    /// Whether the hold that's emptying the ring completed, so its emptying isn't a cancel.
-    @State private var holdCompleted = false
 
     /// The button.
     public var body: some View {
@@ -150,15 +149,19 @@ public struct HoldToConfirmButton: View {
         let shape = theme.corners.button
         let colors = ButtonColors.colors(.tinted, tone: tone, isEnabled: isEnabled, in: theme.palette)
         let accessibility = HoldToConfirmLook.accessibility(title: title, isEnabled: isEnabled)
+        let ringSide = RingMetrics.side(HoldToConfirmLook.ringSize, sizes: theme.sizes, textScale: ringTextScale)
         HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)) {
             ZStack {
                 ProgressView(value: held)
                     .progressViewStyle(.ring(tone: tone))
-                    .controlSize(.mini)
+                    .controlSize(HoldToConfirmLook.ringSize)
                 if let symbol = tokens.symbol {
                     Icon(systemImage: symbol, coloring: .inherited, textStyle: .caption)
                 }
             }
+            // The ring sits on the title's line and reaches into the padding above and below it, so the button is as
+            // tall as the kit's other buttons of its size, whose height is the title's line and the padding.
+            .frame(width: ringSide, height: 0)
             title
                 .textLook(.controlLabel(metrics.textStyle))
                 .multilineTextAlignment(.leading)
@@ -172,10 +175,16 @@ public struct HoldToConfirmButton: View {
         .contentShape(shape)
         .focusRing(isFocused: isFocused, in: shape)
         .pressResponse(isPressed: held > 0, settles: false)
-        .holdAction(duration: duration, progress: $held, label: title, accessibility: .ownedByControl) { _ in
-            holdCompleted = true
-            HoldToConfirmLook.confirm(source: .hold, events: HoldToConfirmButtonEvents(log: log), action: action)
-        }
+        .holdAction(
+            duration: duration,
+            progress: $held,
+            label: title,
+            accessibility: .ownedByControl,
+            report: { HoldToConfirmLook.report($0, events: HoldToConfirmButtonEvents(log: log)) },
+            perform: { _ in
+                HoldToConfirmLook.confirm(source: .hold, events: HoldToConfirmButtonEvents(log: log), action: action)
+            }
+        )
         .focusable(isEnabled)
         .focused($isFocused)
         .onKeyPress(keys: [.return, .space]) { _ in
@@ -196,16 +205,8 @@ public struct HoldToConfirmButton: View {
                 title
             }
             Button(role: .cancel) {} label: {
-                Text(HoldToConfirmLook.cancelWords)
+                Text(KitWords.cancel)
             }
-        }
-        .onChange(of: held) { previous, current in
-            holdCompleted = HoldToConfirmLook.progressChanged(
-                from: previous,
-                to: current,
-                holdCompleted: holdCompleted,
-                events: HoldToConfirmButtonEvents(log: log)
-            )
         }
     }
 
@@ -216,8 +217,11 @@ public struct HoldToConfirmButton: View {
     }
 }
 
-/// What a hold-to-confirm button says, how it reads the hold's progress, and what confirming does.
+/// What a hold-to-confirm button says, what it writes of a hold, and what confirming does.
 enum HoldToConfirmLook {
+    /// The size of the ring at the button's leading edge: the smallest, which sits on the title's line.
+    static let ringSize = ControlSize.mini
+
     /// The one action activating the button runs: ask first.
     enum Ask: Hashable, Sendable {
         /// Show the question.
@@ -238,26 +242,15 @@ enum HoldToConfirmLook {
         action()
     }
 
-    /// What the hold's progress going from `previous` to `current` means: a hold beginning as it leaves zero, and one
-    /// let go early as it returns to zero, unless `holdCompleted` says the hold acted; each written to `events`.
-    /// Returns whether a completed hold is still emptying the ring.
-    static func progressChanged(
-        from previous: Double,
-        to current: Double,
-        holdCompleted: Bool,
-        events: HoldToConfirmButtonEvents
-    ) -> Bool {
-        if previous <= 0, current > 0 {
+    /// Writes what the hold told, `report`, to `events`: a hold beginning, or one let go early, with how far it got in
+    /// quarters. A hold that ran its time tells neither, whichever order SwiftUI reports its release and completion.
+    static func report(_ report: HoldReport, events: HoldToConfirmButtonEvents) {
+        switch report {
+        case .began:
             events.holdBegan()
-            return false
+        case .letGo(let progress):
+            events.holdCancelled(band: band(of: progress))
         }
-        if previous > 0, current <= 0 {
-            if !holdCompleted {
-                events.holdCancelled(band: band(of: previous))
-            }
-            return false
-        }
-        return holdCompleted
     }
 
     /// How far a hold got, in quarters: 0 for less than a quarter, up to 3 for three quarters or more.
@@ -289,18 +282,6 @@ enum HoldToConfirmLook {
             comment: """
                 VoiceOver's hint on a button that acts only when held down, such as one that sends an SOS: activating \
                 it with VoiceOver shows a question to confirm first, instead of holding.
-                """
-        )
-    }
-
-    /// "Cancel": the question's button that leaves things as they were.
-    static var cancelWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Cancel",
-            bundle: #bundle,
-            comment: """
-                The button in the question asked before an action that's hard to undo, such as sending an SOS, that \
-                leaves things as they were and closes the question.
                 """
         )
     }

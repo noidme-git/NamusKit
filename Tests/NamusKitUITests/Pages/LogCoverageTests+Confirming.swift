@@ -113,12 +113,11 @@ extension LogCoverageTests {
         // Drawing it writes nothing; the hold's progress and the question go through the seams its views call.
         _ = Stage(HoldToConfirmButton(appText, confirmationTitle: Text(verbatim: appText)) {}.log(log))
         let events = HoldToConfirmButtonEvents(log: log)
-        var completed = HoldToConfirmLook.progressChanged(from: 0, to: 0.2, holdCompleted: false, events: events)
-        completed = HoldToConfirmLook.progressChanged(from: 0.6, to: 0, holdCompleted: completed, events: events)
-        // A completed hold emptying the ring is no cancel.
-        _ = HoldToConfirmLook.progressChanged(from: 0, to: 0.1, holdCompleted: false, events: events)
+        HoldToConfirmLook.report(.began, events: events)
+        HoldToConfirmLook.report(.letGo(progress: 0.6), events: events)
+        // A hold that runs its time reports only that it began, then confirms.
+        HoldToConfirmLook.report(.began, events: events)
         HoldToConfirmLook.confirm(source: .hold, events: events) {}
-        _ = HoldToConfirmLook.progressChanged(from: 1, to: 0, holdCompleted: true, events: events)
         HoldToConfirmLook.confirm(source: .accessibility, events: events) {}
         return [
             Written(.debug, "holdBegan"),

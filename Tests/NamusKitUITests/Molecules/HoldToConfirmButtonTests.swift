@@ -12,20 +12,43 @@ struct HoldToConfirmButtonTests {
         #expect(HoldToConfirmLook.band(of: progress) == quarters)
     }
 
-    @Test("A hold begins as the ring leaves empty, and is cancelled as it empties, unless the hold acted")
-    func progress() {
+    /// What the button writes for a hold of two seconds that goes through `events`, as the hold's phases report them.
+    static func written(_ events: [HoldPhase.Event]) -> [LogCoverageTests.Written] {
         let log = MoleculeLog()
-        let events = HoldToConfirmButtonEvents(log: log.log)
-        #expect(!HoldToConfirmLook.progressChanged(from: 0, to: 0.05, holdCompleted: false, events: events))
-        #expect(!HoldToConfirmLook.progressChanged(from: 0.05, to: 0.3, holdCompleted: false, events: events))
-        #expect(!HoldToConfirmLook.progressChanged(from: 0.3, to: 0, holdCompleted: false, events: events))
-        // A completed hold keeps its mark while the ring is full, and empties without a cancel.
-        #expect(HoldToConfirmLook.progressChanged(from: 1, to: 0.5, holdCompleted: true, events: events))
-        #expect(!HoldToConfirmLook.progressChanged(from: 0.5, to: 0, holdCompleted: true, events: events))
-        #expect(log.written == [
+        let buttonEvents = HoldToConfirmButtonEvents(log: log.log)
+        var phase = HoldPhase.idle
+        for event in events {
+            let step = phase.next(event, duration: 2)
+            phase = step.phase
+            if let report = step.report {
+                HoldToConfirmLook.report(report, events: buttonEvents)
+            }
+            if step.acts {
+                HoldToConfirmLook.confirm(source: .hold, events: buttonEvents) {}
+            }
+        }
+        return log.written
+    }
+
+    @Test("A hold let go early is written as begun and cancelled, with how far it got")
+    func letGo() {
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        #expect(Self.written([.pressed(start), .released(start.addingTimeInterval(0.6))]) == [
             LogCoverageTests.Written(.debug, "holdBegan"),
             LogCoverageTests.Written(.debug, "holdCancelled band=1")
         ])
+    }
+
+    @Test("A hold that runs its time is confirmed, never cancelled, whether SwiftUI tells of the release first or last")
+    func completedHold() {
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        let end = start.addingTimeInterval(2)
+        let confirmed = [
+            LogCoverageTests.Written(.debug, "holdBegan"),
+            LogCoverageTests.Written(.info, "confirmed source=hold")
+        ]
+        #expect(Self.written([.pressed(start), .completed, .released(end)]) == confirmed)
+        #expect(Self.written([.pressed(start), .released(end), .completed]) == confirmed)
     }
 
     @Test("Confirming writes where from, never the title, and runs the action once")
@@ -54,7 +77,7 @@ struct HoldToConfirmButtonTests {
         let disabled = HoldToConfirmLook.accessibility(title: Text(verbatim: "Send SOS"), isEnabled: false)
         #expect(disabled.hint == nil)
         #expect(disabled.activation == nil)
-        #expect(BuiltStrings.string(HoldToConfirmLook.cancelWords, in: Locale(identifier: "en")) == "Cancel")
+        #expect(BuiltStrings.string(KitWords.cancel, in: Locale(identifier: "en")) == "Cancel")
     }
 
     @Test("As drawn, activating the button asks first: the action doesn't run, and the hold offers no action")
@@ -80,15 +103,37 @@ struct HoldToConfirmButtonTests {
         #expect(HoldToConfirmButtonTokens().symbol == nil)
     }
 
+    /// The button, titled "Send SOS", in danger.
+    static var sendSOS: HoldToConfirmButton {
+        HoldToConfirmButton(String("Send SOS"), tone: .danger, confirmationTitle: Text(verbatim: "Send?")) {}
+    }
+
+    /// How tall the kit's other buttons of the hold-to-confirm button's size are in `family`, with the same title: its
+    /// line and the theme's padding for the size, as ``ButtonMetrics`` gives it.
+    static func kitButtonHeight(in family: Theme.Family) throws -> CGFloat {
+        let button = Button(String("Send SOS")) {}
+            .buttonStyle(.secondary)
+            .controlSize(family.theme.components.holdToConfirmButton.controlSize ?? .large)
+        let image = try #require(OffscreenDrawing.image(of: button.theme(family.theme), scale: 1))
+        return CGFloat(image.height)
+    }
+
+    @Test("The ring sits on the title's line, so the button is as tall as the kit's other buttons of its size",
+          arguments: Theme.Family.allCases)
+    func height(family: Theme.Family) throws {
+        let image = try #require(OffscreenDrawing.image(of: Self.sendSOS.theme(family.theme), scale: 1))
+        #expect(CGFloat(image.height) == (try Self.kitButtonHeight(in: family)), "\(family)")
+    }
+
     @Test(
         "The ring and title draw inside the frame in every theme and both directions",
         arguments: Theme.Family.allCases, MoleculeDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         try MoleculeDirection.expectDraws(
-            HoldToConfirmButton(String("Send SOS"), tone: .danger, confirmationTitle: Text(verbatim: "Send?")) {},
+            Self.sendSOS,
             width: 220,
-            height: 56,
+            height: try Self.kitButtonHeight(in: family),
             family: family,
             direction: direction
         )
