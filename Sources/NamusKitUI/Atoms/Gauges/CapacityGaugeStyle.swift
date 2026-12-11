@@ -25,7 +25,7 @@ import SwiftUI
 /// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`.
 ///
 /// - Made of: the gauge's labels in text looks, over the kit's filled track.
-/// - Used by: an app's histograms, claimed deals and profile completeness.
+/// - Used by: ``ThresholdNote``, and an app's histograms, claimed deals and profile completeness.
 public struct CapacityGaugeStyle: GaugeStyle {
     private let tone: Tone
 

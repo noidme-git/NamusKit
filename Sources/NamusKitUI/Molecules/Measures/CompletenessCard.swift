@@ -20,11 +20,10 @@ import SwiftUI
 ///
 /// VoiceOver reads the card as a group named "Complete": the ring as one element, "Complete, 60 percent", rounded down
 /// so it says 100 only once it's complete; then the next step as a button, or "All done", the checkmark beside it
-/// left out. When it becomes complete while it shows,
-/// VoiceOver announces "All done". The button shows the theme's focus ring and takes taps over at least
-/// ``HitArea/minimumSize``. It writes to the log under "ui.completeness-card": at debug, the quarter it shows as it
-/// appears and as that changes, 0 to 3, or 4 once complete, never the value itself; and at info, a tap on the next
-/// step, never its words.
+/// left out. When it becomes complete while it shows, VoiceOver announces "All done". The button shows the theme's
+/// focus ring and takes taps over at least ``HitArea/minimumSize``. It writes to the log under "ui.completeness-card":
+/// at debug, the quarter it shows as it appears and as that changes, 0 to 3, or 4 once complete, never the value
+/// itself; and at info, a tap on the next step, never its words.
 ///
 /// Don't use it for progress people wait on: that's a `ProgressView`. Give one next step, the one that adds most.
 ///
