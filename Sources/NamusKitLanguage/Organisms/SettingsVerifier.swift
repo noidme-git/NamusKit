@@ -35,7 +35,8 @@ public struct VerifiedSettings: Hashable, Sendable {
 /// key is held alone: one that isn't declared, isn't marked `remote`, or whose value is outside its type, range,
 /// choices or length is dropped and counted, and the rest are accepted. A setting is a value, never behaviour; the
 /// validator has already made sure no remote value decides whether a person can reach a screen, a link or a
-/// capability, or change state that could decide it later.
+/// capability, or change state that could decide it later: not through a guard, a list's rows or a node's fallback,
+/// and not through state a remote limit bounds, which it follows as far as the value is carried.
 ///
 /// ```swift
 /// let verifier = SettingsVerifier(app: app, log: log)

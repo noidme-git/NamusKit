@@ -27,11 +27,11 @@ extension Linker {
         }
 
         var element = TypedValue(.any)
-        var isRemote = false
+        var reach = RemoteReach.none
         if case .formula(let items)? = node.properties["items"] {
-            // A list a remote value chose decides which rows, and so which of their actions, a person can reach.
-            isRemote = scope.formulas.readsRemote(items)
-            if isRemote { content.isGated = true }
+            // Which rows a remote value chose is gated with the node (see `remoteGate`); each row's element is as
+            // remote as the list.
+            reach = scope.formulas.remoteReach(of: items)
             if let list = check(items, in: scope.formulas, file: file, at: props.appending("items")) {
                 switch list.type {
                 case .list(let type): element = TypedValue(type, isSensitive: list.isSensitive)
@@ -61,8 +61,8 @@ extension Linker {
             )
         }
         content.formulas = scope.formulas
-            .binding(name.rawValue, to: element, isRemote: isRemote)
-            .binding(EvaluationScope.Root.index.name, to: TypedValue(.integer), isRemote: isRemote)
+            .binding(name.rawValue, to: element, reach: reach)
+            .binding(EvaluationScope.Root.index.name, to: TypedValue(.integer), reach: reach)
 
         if case .formula(let key)? = node.properties["key"] {
             if let keyType = check(key, in: content.formulas, file: file, at: props.appending("key")) {
@@ -168,7 +168,7 @@ extension Linker {
             }
         }
         let parameters = fragment.value.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: true) }
-        let sensitive = checkArguments(
+        let flow = checkArguments(
             arguments,
             against: parameters,
             in: scope.formulas,
@@ -176,8 +176,11 @@ extension Linker {
             at: props,
             sink: nil
         )
-        for name in sensitive {
+        for name in flow.sensitive {
             discoveredSensitive.insert(ParameterKey(owner: .fragment(id), name: name))
+        }
+        for name in flow.bounded {
+            discoveredBoundedParameters.insert(ParameterKey(owner: .fragment(id), name: name))
         }
     }
 }

@@ -92,13 +92,14 @@ extension Linker {
     // MARK: Remote settings
 
     // A remote value is only ever shown. The validator follows it by the paths a formula reads (see
-    // `FormulaContext.remotePaths`) and by control flow: a guard that reads one (`if`, `disabled`, `concealed` or
-    // `skeleton`, which also cover everything a node holds) and the rows of a `ForEach` over a list one chose make a
-    // gated scope. A gated scope holds no guarded effect: nothing that navigates, opens a link or uses a capability,
-    // and nothing that writes state, which a later guard could read. Named lists and alerts are followed to what they
-    // run. A component's own non-text value read from one is refused in a node that holds a guarded effect, and the
-    // value itself is refused in a state write or an argument to a parameter, so it can't be carried somewhere else
-    // and decide there.
+    // `FormulaContext.remotePaths`), and by control flow, which `remoteGate(of:schema:in:)` decides for every node:
+    // a guard that reads one, a property that picks between a node and its fallback, or a component's own non-text
+    // value (such as which rows a `ForEach` lists) makes a gated scope, as an action's `if` does for the action. A
+    // gated scope holds no guarded effect: nothing that navigates, opens a link or uses a capability, and nothing that
+    // writes state, which a later guard could read. Named lists, alerts and fragments are followed to what they run.
+    // A value a remote value chose is refused in a state write or an argument, so it can't be carried somewhere else
+    // and decide there. A value it only bounds, as a remote limit bounds the state a control binds, is followed
+    // instead: into the state written from it and the parameters given it, where it gates as a remote value does.
 
     /// A named part a search for guarded effects has entered, so a cycle of lists, alerts or fragments ends.
     enum EffectSource: Hashable {
@@ -173,16 +174,13 @@ extension Linker {
     ///
     /// - Parameters:
     ///   - screen: The screen whose named lists and alerts the node's actions follow; nil in a fragment.
-    ///   - countsOwnBindings: Whether the node's own bindings count. A component's own values bound its own
-    ///     binding, as a limit does, which a remote value may change; what the node holds always counts.
     ///   - visited: The lists, alerts and fragments already entered.
     func containsGuardedEffect(
         _ node: Node,
         in screen: ScreenDefinition?,
-        countsOwnBindings: Bool = true,
         visited: Set<EffectSource> = []
     ) -> Bool {
-        if (countsOwnBindings && node.properties.values.contains(where: \.isBinding))
+        if node.properties.values.contains(where: \.isBinding)
             || node.events.values.contains(where: { containsGuardedEffect($0, in: screen, visited: visited) })
             || node.accessibility.actions.contains(where: {
                 containsGuardedEffect($0.actions, in: screen, visited: visited)
@@ -198,9 +196,21 @@ extension Linker {
     }
 }
 
-private extension PropertyValue {
+extension PropertyValue {
     /// Whether the value is a two-way binding to state.
     var isBinding: Bool {
         if case .binding = self { true } else { false }
+    }
+
+    /// The formulas the value computes: the formula itself, or the arguments of its words.
+    var formulas: [Formula] {
+        switch self {
+        case .formula(let formula):
+            [formula]
+        case .localized(let text):
+            text.arguments.compactMap { if case .formula(let formula) = $0 { formula } else { nil } }
+        case .literal, .verbatim, .binding:
+            []
+        }
     }
 }

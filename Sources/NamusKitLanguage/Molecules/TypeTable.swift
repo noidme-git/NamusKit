@@ -186,24 +186,46 @@ struct TypeTable: Sendable {
     }
 }
 
+/// How far a remote payload reaches a value: whether it can only bound the value, or set it.
+enum RemoteReach: Int, Comparable, Sendable {
+    /// No remote payload reaches the value.
+    case none
+    /// A remote value bounds what the value can be, without setting it: state a control binds under a remote limit,
+    /// such as a quantity a person picks up to a remote maximum, and whatever is carried from it into state or a
+    /// parameter.
+    case bounded
+    /// A remote value is the value, or chose it: a remote setting, or an element of a list one chose.
+    case chosen
+
+    static func < (lhs: RemoteReach, rhs: RemoteReach) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
 /// What a formula may read where it's written: the type of each root, and the paths proven present there.
 struct FormulaContext: Sendable {
     /// The roots by name.
     var roots: [String: TypedValue]
     /// Paths proven not null where the formula is, by an enclosing `if` or a data phase's `loaded` slot.
     var facts: Set<String> = []
-    /// The paths whose values a remote payload can change: each remote setting, as `settings.<key>`, and each name
-    /// bound to a value read from one, such as a `ForEach`'s element over a list a remote setting chose.
-    var remotePaths: Set<String> = []
+    /// The paths a remote payload reaches, and how far: each remote setting, as `settings.<key>`; each name bound to
+    /// a value read from one, such as a `ForEach`'s element; and the state and parameters a remote value bounds.
+    var remotePaths: [String: RemoteReach] = [:]
 
-    /// Whether `formula` reads a value a remote payload can change, anywhere in it: a formula that reads one is
-    /// remote as a whole, whatever else it reads.
-    func readsRemote(_ formula: Formula) -> Bool {
-        formula.paths.contains { path in
-            remotePaths.contains { remote in
-                path == remote || path.hasPrefix(remote + ".") || path.hasPrefix(remote + "[")
+    /// How far a remote payload reaches `formula`: the furthest reach of any path it reads, since a formula that
+    /// reads a remote value is remote as a whole, whatever else it reads.
+    func remoteReach(of formula: Formula) -> RemoteReach {
+        var reach = RemoteReach.none
+        for path in formula.paths {
+            for (remote, pathReach) in remotePaths where pathReach > reach
+                && (path == remote || path.hasPrefix(remote + ".") || path.hasPrefix(remote + "[")) {
+                reach = pathReach
             }
         }
+        return reach
+    }
+
+    /// Whether a remote payload reaches `formula` at all, so the formula can't decide what a person can reach.
+    func readsRemote(_ formula: Formula) -> Bool {
+        remoteReach(of: formula) != .none
     }
 
     func adding(_ facts: Set<String>) -> FormulaContext {
@@ -212,15 +234,12 @@ struct FormulaContext: Sendable {
         return context
     }
 
-    /// The context with `name` bound to `value`, remote when `isRemote`; a binding hides an outer one of its name.
-    func binding(_ name: String, to value: TypedValue, isRemote: Bool = false) -> FormulaContext {
+    /// The context with `name` bound to `value`, which a remote payload reaches as far as `reach`; a binding hides
+    /// an outer one of its name.
+    func binding(_ name: String, to value: TypedValue, reach: RemoteReach = .none) -> FormulaContext {
         var context = self
         context.roots[name] = value
-        if isRemote {
-            context.remotePaths.insert(name)
-        } else {
-            context.remotePaths.remove(name)
-        }
+        context.remotePaths[name] = reach == .none ? nil : reach
         return context
     }
 }
