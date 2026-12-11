@@ -26,6 +26,35 @@ struct QuantityStepperTests {
         #expect(QuantityStepperRules(range: 1...10, onRemove: {}).state(at: 1) == lowest)
     }
 
+    @Test("The first button is the minus, disabled at the lowest quantity, or there the trash can that removes")
+    func decreaseButton() {
+        let minus = QuantityStepperDecrease(QuantityStepperState(value: 2, range: 1...10, canRemove: true))
+        #expect(minus.systemImage == "minus" && minus.action == .decrement && minus.role == nil && minus.isEnabled)
+        #expect(minus.style == .borderless)
+        let trash = QuantityStepperDecrease(QuantityStepperState(value: 1, range: 1...10, canRemove: true))
+        #expect(trash.systemImage == "trash" && trash.action == .remove && trash.role == .destructive)
+        #expect(trash.style == .borderless(.danger) && trash.isEnabled)
+        #expect(trash.title.key == QuantityStepperLook.removeWords.key)
+        let stopped = QuantityStepperDecrease(QuantityStepperState(value: 1, range: 1...10, canRemove: false))
+        #expect(stopped.action == .decrement && !stopped.isEnabled)
+    }
+
+    /// An if/else built a different minus and trash can, so at 1 the button under VoiceOver's or the keyboard's focus
+    /// was replaced: focus jumped away, and a quick second tap meant for the minus landed on the trash can.
+    @Test("The minus and the trash can are one button, so it keeps its identity and focus as the quantity reaches 1")
+    func decreaseKeepsIdentity() {
+        let stepper = QuantityStepper(value: .constant(2), in: 1...10) {}
+        let structure = String(reflecting: type(of: stepper.body))
+        #expect(structure.components(separatedBy: "IconButton").count - 1 == 2, "the minus or trash, and the plus")
+    }
+
+    @Test("A quantity the app sets outside the range is shown and read as the nearest end, as the buttons treat it")
+    func outOfRangeShownWithinRange() {
+        let applied = AppliedAccessibilityReading.values(in: QuantityStepper(value: .constant(0), in: 1...10) {})
+        #expect(applied.contains(QuantityStepperLook.valueAccessibility(value: 1, canRemove: true)))
+        #expect(!applied.contains(QuantityStepperLook.valueAccessibility(value: 0, canRemove: true)))
+    }
+
     @Test("A step adds or takes away the step, kept within the range; one past either end is refused at warning")
     func steps() {
         let log = MoleculeLog()

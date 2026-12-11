@@ -31,7 +31,7 @@ struct WebsiteGalleryTests {
             "display.priceLabel", "display.priceLabelDiscounted", "display.priceLabelUnavailable",
             "display.ratingIndicator", "display.ratingIndicatorCompact", "display.ratingIndicatorEmpty",
             "display.loadedImage", "display.loadedImageConcealed", "display.emptyStateFailure", "display.actionBar",
-            "display.actionBarLoading",
+            "display.actionBarLoading", "display.actionBarPrimaryDisabled",
             "entry.searchField", "entry.searchFieldWithText", "entry.searchFieldSubmitting",
             "entry.searchSuggestionRow", "entry.searchSuggestionRowRecent", "entry.searchSuggestionRowCategory",
             "entry.codeField", "entry.codeFieldTyped", "entry.codeFieldInvalid", "entry.codeFieldAlphanumeric",

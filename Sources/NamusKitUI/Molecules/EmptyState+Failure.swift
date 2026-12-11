@@ -16,8 +16,8 @@ extension EmptyState where Actions == EmptyView {
     /// what loaded in its place. The symbol is the theme's for a failure unless you give one (``EmptyStateTokens``).
     ///
     /// It writes to the log under "ui.empty-state", besides what every empty state writes: at info a person asking to
-    /// try again, at debug when the retry starts and ends, and at warning a retry that failed, with the error's
-    /// summary.
+    /// try again, at debug when the retry starts and ends, and at error a retry that failed, with the error's
+    /// summary: the app's action failed, and the failure stays on screen.
     ///
     /// Don't use it for content that's still loading the first time: show placeholders with `skeleton(_:)`.
     ///

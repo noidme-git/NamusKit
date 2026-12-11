@@ -5,11 +5,14 @@ import SwiftUI
 /// summary at its leading edge, such as a price, and one or two buttons.
 ///
 /// It's drawn on the theme's ``SurfaceRole/bar`` surface, with the theme's edge for a bar, across the screen's width;
-/// put it in the screen's bottom safe area inset so content scrolls under it. Its height is its content's and its
-/// padding's, from ``ActionBarTokens``. The primary action is in the ``PrimaryButtonStyle``, the secondary before it in
-/// the ``SecondaryButtonStyle``; with no summary, they share the bar's width. While the app works on the primary
-/// action, `isLoading` shows a spinner in its button, which waits, and VoiceOver announces "In progress". At
-/// accessibility text sizes the summary sits above the buttons.
+/// put it in the screen's bottom safe area inset so content scrolls under it. Its surface reaches on into the safe area
+/// below it, as the system's bars do, so nothing shows through under it above the home indicator. Its height is its
+/// content's and its padding's, from ``ActionBarTokens``. The primary action is in the ``PrimaryButtonStyle``, the
+/// secondary before it in the ``SecondaryButtonStyle``; with no summary, they share the bar's width. While the app
+/// works on the primary action, `isLoading` shows a spinner in its button, which waits, and VoiceOver announces "In
+/// progress". At accessibility text sizes the summary sits above the buttons. An action that can't be taken yet, such
+/// as "Place order" before an address is chosen, is disabled on its own with `isEnabled`; `.disabled(_:)` on the bar
+/// disables both.
 ///
 /// ```swift
 /// .safeAreaInset(edge: .bottom) {
@@ -91,7 +94,7 @@ public struct ActionBar<Summary: View>: View {
         .padding(.vertical, metrics.padding.vertical)
         .padding(.horizontal, metrics.padding.horizontal)
         .frame(maxWidth: .infinity)
-        .surface(.bar)
+        .surface(.bar, extendingInto: .bottom)
         .viewAccessibility(ActionBarLook.accessibility)
         .onChange(of: isLoading) { _, isLoading in
             ActionBarLook.loadingChanged(
@@ -116,17 +119,19 @@ extension ActionBar where Summary == EmptyView {
     }
 }
 
-/// An action a bar offers: its title, an optional symbol, its role, and what it does.
+/// An action a bar offers: its title, an optional symbol, its role, whether it can be taken now, and what it does.
 ///
 /// ```swift
 /// BarAction("Buy now") { buy() }
 /// BarAction("Add to cart", systemImage: "cart.badge.plus") { add() }
 /// BarAction("Decline", role: .destructive) { decline() }
+/// BarAction("Place order", isEnabled: cart.address != nil) { placeOrder() }
 /// ```
 public struct BarAction {
     let title: Text
     let systemImage: String?
     let role: ButtonRole?
+    let isEnabled: Bool
     let perform: () -> Void
 
     /// Creates an action titled by a localized string from the app's main bundle.
@@ -135,14 +140,17 @@ public struct BarAction {
     ///   - titleKey: What the action does, such as "Buy now".
     ///   - systemImage: An SF Symbol before the title; none by default.
     ///   - role: The action's role, such as destructive; none by default.
+    ///   - isEnabled: Whether it can be taken now: disabled, its button is dimmed and takes no taps, while the bar's
+    ///     other action stays live; enabled by default.
     ///   - action: What it does.
     public init(
         _ titleKey: LocalizedStringKey,
         systemImage: String? = nil,
         role: ButtonRole? = nil,
+        isEnabled: Bool = true,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(titleKey), systemImage: systemImage, role: role, perform: action)
+        self.init(title: Text(titleKey), systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
     }
 
     /// Creates an action titled by a localized string resource, such as one from a package's own bundle.
@@ -151,9 +159,16 @@ public struct BarAction {
         _ titleResource: LocalizedStringResource,
         systemImage: String? = nil,
         role: ButtonRole? = nil,
+        isEnabled: Bool = true,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(titleResource), systemImage: systemImage, role: role, perform: action)
+        self.init(
+            title: Text(titleResource),
+            systemImage: systemImage,
+            role: role,
+            isEnabled: isEnabled,
+            perform: action
+        )
     }
 
     /// Creates an action titled by a string shown as it is.
@@ -162,20 +177,34 @@ public struct BarAction {
         _ title: Title,
         systemImage: String? = nil,
         role: ButtonRole? = nil,
+        isEnabled: Bool = true,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(title), systemImage: systemImage, role: role, perform: action)
+        self.init(title: Text(title), systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
     }
 
     /// Creates an action titled by a `Text` you have formatted or styled.
-    public init(_ title: Text, systemImage: String? = nil, role: ButtonRole? = nil, action: @escaping () -> Void) {
-        self.init(title: title, systemImage: systemImage, role: role, perform: action)
+    public init(
+        _ title: Text,
+        systemImage: String? = nil,
+        role: ButtonRole? = nil,
+        isEnabled: Bool = true,
+        action: @escaping () -> Void
+    ) {
+        self.init(title: title, systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
     }
 
-    private init(title: Text, systemImage: String?, role: ButtonRole?, perform: @escaping () -> Void) {
+    private init(
+        title: Text,
+        systemImage: String?,
+        role: ButtonRole?,
+        isEnabled: Bool,
+        perform: @escaping () -> Void
+    ) {
         self.title = title
         self.systemImage = systemImage
         self.role = role
+        self.isEnabled = isEnabled
         self.perform = perform
     }
 }
@@ -218,7 +247,7 @@ private struct ActionBarButton: View {
             }
             .frame(maxWidth: fills ? .infinity : nil)
         }
-        .disabled(isLoading)
+        .disabled(ActionBarLook.isDisabled(action, isLoading: isLoading))
         .viewAccessibility(ActionBarLook.buttonAccessibility(isLoading: isLoading))
         switch kind {
         case .primary: button.buttonStyle(.primary)
@@ -239,6 +268,11 @@ enum ActionBarLook {
     /// while it loads.
     static func buttonAccessibility(isLoading: Bool) -> ViewAccessibility {
         ViewAccessibility(value: isLoading ? InProgressAnnouncement.value : nil)
+    }
+
+    /// Whether the button for `action` takes no taps: while the app works on it, or where it can't be taken yet.
+    static func isDisabled(_ action: BarAction, isLoading: Bool) -> Bool {
+        !action.isEnabled || isLoading
     }
 
     /// What a tap on `action`, the bar's `kind` of action, does: writes it to `events`, then runs it.

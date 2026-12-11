@@ -111,6 +111,24 @@ struct ActionBarTests {
         )
     }
 
+    @Test("An action that can't be taken yet is disabled on its own, while the other stays live")
+    func actionDisabled() {
+        let waiting = BarAction(String("Place order"), isEnabled: false) {}
+        let live = BarAction(String("Save for later")) {}
+        #expect(ActionBarLook.isDisabled(waiting, isLoading: false))
+        #expect(!ActionBarLook.isDisabled(live, isLoading: false))
+        #expect(ActionBarLook.isDisabled(live, isLoading: true), "a loading action waits")
+        #expect(DisplaySample.allCases.contains(.actionBarPrimaryDisabled), "the gallery shows it")
+    }
+
+    /// Its surface stopped above the bottom inset, so content scrolled under it showed through a strip below it.
+    @Test("In the screen's bottom safe area inset, its surface reaches the screen's bottom edge")
+    func reachesBottomEdge() throws {
+        let bar = ActionBar(primary: BarAction(String("Buy now")) {})
+        let screen = try SurfaceSafeAreaTests.screen(with: bar)
+        #expect(screen.colour(column: screen.width / 2, row: screen.height - 1).alpha == 255)
+    }
+
     @Test("Its padding and spacing come from its tokens, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

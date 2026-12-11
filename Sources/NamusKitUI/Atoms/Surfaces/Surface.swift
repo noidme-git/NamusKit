@@ -24,6 +24,17 @@ extension View {
     /// A surface only draws, and writes nothing to the log. It changes nothing VoiceOver reads: what's on it is read as
     /// it is, and a selected or focused state is the view's to say, as its traits.
     ///
+    /// A bar along a screen's edge, put in the safe area inset there, asks for its surface to reach into that edge's
+    /// safe area with `extendingInto`, as the system's own bars do, so content scrolling under it never shows through a
+    /// strip below it, such as above the home indicator. Only what the surface draws reaches there: its fill, its glass
+    /// and its dimming. Its content, edge and taps stay inside the view.
+    ///
+    /// ```swift
+    /// HStack { ... }
+    ///     .padding(theme.spacing.medium)
+    ///     .surface(.bar, extendingInto: .bottom)
+    /// ```
+    ///
     /// Don't draw a text field with this alone: an input people type into takes
     /// `fieldSurface(isFocused:isInvalid:)`, which draws it on the field surface and writes its focus and validity.
     /// Don't add a second background under or over it: the surface is the view's one background.
@@ -41,19 +52,25 @@ extension View {
     ///   - isInteractive: Whether people act on the surface itself, as on a card that's a button: its edge is a
     ///     control's, and glass reacts to touch. Fields, chips and floating controls always count as interactive for
     ///     their edges.
+    ///   - edges: The safe area edges the surface reaches into, for a bar along a screen's edge; none by default.
+    ///     Glass that reaches into them is drawn behind the content, so don't extend a surface people act on.
     public func surface(
         _ role: SurfaceRole,
         isSelected: Bool = false,
         isFocused: Bool = false,
         isInvalid: Bool = false,
-        isInteractive: Bool = false
+        isInteractive: Bool = false,
+        extendingInto edges: Edge.Set = []
     ) -> some View {
-        surface(SurfaceRequest(
-            role: role,
-            isSelected: isSelected,
-            isFocused: isFocused,
-            isInvalid: isInvalid,
-            isInteractive: isInteractive
+        modifier(RoleShapedSurface(
+            request: SurfaceRequest(
+                role: role,
+                isSelected: isSelected,
+                isFocused: isFocused,
+                isInvalid: isInvalid,
+                isInteractive: isInteractive
+            ),
+            extendedEdges: edges
         ))
     }
 
@@ -89,12 +106,12 @@ extension View {
 
     /// Draws this view on the surface `request` asks for, in its role's shape.
     func surface(_ request: SurfaceRequest) -> some View {
-        modifier(RoleShapedSurface(request: request))
+        modifier(RoleShapedSurface(request: request, extendedEdges: []))
     }
 
     /// Draws this view on the surface `request` asks for, in `shape`.
     func surface(_ request: SurfaceRequest, in shape: some InsettableShape) -> some View {
-        modifier(SurfaceModifier(request: request, shape: shape))
+        modifier(SurfaceModifier(request: request, shape: shape, extendedEdges: []))
     }
 }
 
@@ -224,19 +241,30 @@ enum SurfaceEdge: Hashable {
 /// A surface in its role's shape, from the theme's corners.
 private struct RoleShapedSurface: ViewModifier {
     let request: SurfaceRequest
+    let extendedEdges: Edge.Set
 
     @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
-        content.modifier(SurfaceModifier(request: request, shape: theme.corners.shape(for: request.role)))
+        content.modifier(SurfaceModifier(
+            request: request,
+            shape: theme.corners.shape(for: request.role),
+            extendedEdges: extendedEdges
+        ))
     }
 }
 
 /// Draws a surface in one view structure, whatever its material: switching themes or settings changes values, not
 /// views, so the content keeps its identity and state.
+///
+/// Its fill, glass and dimming reach into the safe area's `extendedEdges`; with none, they keep to the view. Glass
+/// that reaches there is drawn on a layer behind the content, since glass on the content itself can't; elsewhere it's
+/// on the content, so interactive glass reacts to touch. Either way the same views are drawn: only the glass each
+/// layer takes changes.
 private struct SurfaceModifier<Outline: InsettableShape>: ViewModifier {
     let request: SurfaceRequest
     let shape: Outline
+    let extendedEdges: Edge.Set
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
@@ -244,12 +272,14 @@ private struct SurfaceModifier<Outline: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         let look = SurfaceLook(request, in: theme)
         let shadow = theme.elevation.shadow(level: look.elevation)
+        let extends = !extendedEdges.isEmpty
         content
             .foregroundStyle(look.foreground.shapeStyle)
             .background {
                 shape
                     .fill(look.fill.shapeStyle)
                     .shadow(color: shadow?.color ?? .clear, radius: shadow?.radius ?? 0, y: shadow?.yOffset ?? 0)
+                    .ignoresSafeArea(.container, edges: extendedEdges)
             }
             .overlay(
                 shape.strokeBorder(
@@ -257,8 +287,14 @@ private struct SurfaceModifier<Outline: InsettableShape>: ViewModifier {
                     lineWidth: look.edge?.width.points(displayScale: displayScale) ?? 0
                 )
             )
-            .glassEffect(look.glass, in: shape)
-            .background(Color.black.opacity(look.dimming), in: shape)
+            .glassEffect(extends ? .identity : look.glass, in: shape)
+            .background {
+                shape
+                    .fill(Color.clear)
+                    .glassEffect(extends ? look.glass : .identity, in: shape)
+                    .background(Color.black.opacity(look.dimming), in: shape)
+                    .ignoresSafeArea(.container, edges: extendedEdges)
+            }
     }
 }
 
