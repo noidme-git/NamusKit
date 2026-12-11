@@ -16,23 +16,24 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// A press held for the tokens' hold time starts a video, and lifting the finger stops it; a tap while a video records
-/// stops it too. The app keeps whether it records in `isRecording`, so it can stop a recording itself, such as at its
-/// longest, by setting it to false. The button is a disc on the theme's surface over media, as wide as a ring of the
-/// tokens' control size; while it records, its mark turns from a disc into a square in the recording tone and a ring
-/// counts round it, filling with `recordingProgress` or turning while that's nil, so recording never shows by colour
-/// alone. Each photo plays the theme's impact haptic. Disabled, as `.disabled(true)` makes it, it fades and doesn't
-/// act.
+/// A press held for the tokens' hold time, the kit's long press unless they say, starts a video, and lifting the finger
+/// stops it; a tap while a video records stops it too. The app keeps whether it records in `isRecording`, so it can
+/// stop a recording itself, such as at its longest, by setting it to false. The button is a disc on the theme's surface
+/// over media, as wide as a ring of the tokens' control size, and dims while a finger is on it; while it records, its
+/// mark turns from a disc into a square in the recording tone and a ring as wide as the button counts round it,
+/// filling with `recordingProgress` or turning while that's nil, so recording never shows by colour alone. Each photo
+/// plays the theme's impact haptic. Disabled, as `.disabled(true)` makes it, it fades, takes no photo, starts no video
+/// and offers no action; a video it records still stops as the finger lifts, so nothing records without a finger.
 ///
-/// - States: idle; recording, with or without its progress; disabled.
+/// - States: idle; pressed; recording, with or without its progress; disabled.
 /// - Interactions: tap; press and hold, then lift.
 ///
-/// VoiceOver reads it as a button, "Take photo", whose double tap takes one, with "Record video" among its actions,
-/// which starts a video that records until the button, then "Stop recording", is activated again. Voice Control answers
-/// to the same words, and VoiceOver announces "Recording video" as a video starts and "Video recording stopped" as it
-/// stops, whoever stopped it. It shows the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. It
-/// writes to the log under "ui.shutter-button", at info, each photo, each video started, with whether a hold or the
-/// named action started it, and each video stopped.
+/// VoiceOver reads it as a button, "Take photo", whose double tap takes one, with "Record video" among its actions
+/// while it's enabled, which starts a video that records until the button, then "Stop recording", is activated again.
+/// Voice Control answers to the same words, and VoiceOver announces "Recording video" as a video starts and "Video
+/// recording stopped" as it stops, whoever stopped it. It shows the theme's focus ring and takes taps over at least
+/// ``HitArea/minimumSize``. It writes to the log under "ui.shutter-button", at info, each photo, each video started,
+/// with whether a hold or the named action started it, and each video stopped.
 ///
 /// Don't use it for anything but a camera's shutter: a button that starts a recording of sound is a send button's
 /// microphone. The kit draws no camera: the app's preview sits behind it.
@@ -40,7 +41,7 @@ import SwiftUI
 /// - Made of: a circle on the theme's surface over media, its mark in the surface's colour or the recording tone, and
 ///   a progress view in ``RingProgressViewStyle``, from ``ShutterButtonTokens``. Its touch has rules of its own rather
 ///   than `holdAction(duration:progress:label:perform:)`'s, which acts once and takes no tap: a tap here takes a photo,
-///   and lifting the finger stops the video.
+///   and lifting the finger stops the video. Its hold time is the kit's long press, as ``SendButton``'s is.
 /// - Used by: an app's camera screens.
 public struct ShutterButton: View {
     private let isRecording: Binding<Bool>
@@ -77,6 +78,7 @@ public struct ShutterButton: View {
     @Environment(\.viewClock) private var clock
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
+    @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
     @GestureState private var touchIsDown = false
     @State private var gesture = ShutterButtonGesture()
@@ -92,24 +94,23 @@ public struct ShutterButton: View {
             ShutterFace(isRecording: recording, recordingProgress: recordingProgress, tokens: tokens)
         }
         .buttonStyle(MarkButtonStyle(focusShape: .circle))
+        // The touch below takes the press from the button, so the button can't show it: the face dims here instead.
+        .pressResponse(isPressed: gesture.isTouching, settles: false)
         .highPriorityGesture(touches)
-        .viewAccessibility(ShutterButtonLook.accessibility(isRecording: recording)) { output in
+        .viewAccessibility(ShutterButtonLook.accessibility(isRecording: recording, isEnabled: isEnabled)) { output in
             run([output], source: .accessibilityAction)
         }
         .haptic(.impact, trigger: photos)
         .task(id: gesture.pressCount) {
-            guard gesture.isTouching else { return }
-            do {
-                try await clock.stopwatch().sleep(for: tokens.resolvedHoldDuration)
-            } catch {
-                return
+            let outputs = await gesture.waitForHold(tokens.resolvedHoldDuration, stopwatch: clock.stopwatch()) {
+                isRecording.wrappedValue
             }
-            run(gesture.holdReached(isRecording: isRecording.wrappedValue), source: .gesture)
+            run(outputs, source: .gesture)
         }
         .onChange(of: touchIsDown) { _, isDown in
             // A touch the system took ends without `onEnded`: it ends here, so nothing records without a finger.
             guard !isDown else { return }
-            run(gesture.touchCancelled(isRecording: isRecording.wrappedValue), source: .gesture)
+            run(gesture.touchEnded(isRecording: isRecording.wrappedValue), source: .gesture)
         }
         .onChange(of: recording) { _, recording in
             ShutterButtonLook.announce(isRecording: recording, locale: locale, announcer: announcer)
@@ -128,9 +129,10 @@ public struct ShutterButton: View {
             }
     }
 
-    /// Does what `outputs` ask, in order: each written, the recording set, and the app's closure run.
+    /// Does what `outputs` ask, in order, those the button's state allows: each written, the recording set, and the
+    /// app's closure run.
     private func run(_ outputs: [ShutterButtonGesture.Output], source: ActionSource) {
-        for output in outputs {
+        for output in ShutterButtonLook.allowed(outputs, isEnabled: isEnabled) {
             ShutterButtonLook.perform(
                 output,
                 source: source,
@@ -151,7 +153,7 @@ public struct ShutterButton: View {
     }
 }
 
-/// The shutter's disc, its mark, and the ring while it records.
+/// The shutter's disc, its mark, and the ring while it records, exactly as wide as the disc.
 private struct ShutterFace: View {
     let isRecording: Bool
     let recordingProgress: Double?
@@ -173,8 +175,7 @@ private struct ShutterFace: View {
             .overlay {
                 if isRecording {
                     ShutterButtonLook.ring(progress: recordingProgress)
-                        .progressViewStyle(.ring(tone: tone))
-                        .controlSize(tokens.resolvedControlSize)
+                        .progressViewStyle(ShutterButtonLook.ringStyle(tone: tone, diameter: side))
                         .viewAccessibility(.hidden)
                 }
             }
@@ -196,6 +197,18 @@ enum ShutterButtonLook {
         diameter * (isRecording ? recordingMarkShare : idleMarkShare)
     }
 
+    /// The ring's style while a video records: in `tone`, exactly as wide as the button, `diameter`, which it rings.
+    @MainActor
+    static func ringStyle(tone: Tone, diameter: CGFloat) -> RingProgressViewStyle {
+        RingProgressViewStyle(tone: tone, side: diameter)
+    }
+
+    /// The outputs the button does in its state: all while it's enabled; disabled, only a video stopping, so a video
+    /// it records still stops as the finger lifts, and nothing starts.
+    static func allowed(_ outputs: [ShutterButtonGesture.Output], isEnabled: Bool) -> [ShutterButtonGesture.Output] {
+        isEnabled ? outputs : outputs.filter { $0 == .videoStopped }
+    }
+
     /// The ring while a video records: filling with `progress`, kept between 0 and 1, or turning while it's nil.
     @ViewBuilder
     static func ring(progress: Double?) -> some View {
@@ -206,11 +219,12 @@ enum ShutterButtonLook {
         }
     }
 
-    /// What VoiceOver hears of the button: "Take photo", with "Record video" among its actions, or "Stop recording"
-    /// while a video records; Voice Control answers to the same words.
-    static func accessibility(isRecording: Bool) -> ViewAccessibility {
+    /// What VoiceOver hears of the button: "Take photo", with "Record video" among its actions while it's enabled, or
+    /// "Stop recording" while a video records; Voice Control answers to the same words. Disabled, it offers no action.
+    static func accessibility(isRecording: Bool, isEnabled: Bool) -> ViewAccessibility {
         let name = isRecording ? stopRecording : takePhoto
-        let actions = ShutterButtonGesture.recordAction(isRecording: isRecording).map { output in
+        let outputs = isEnabled ? ShutterButtonGesture.recordAction(isRecording: isRecording) : []
+        let actions = outputs.map { output in
             ViewAccessibility.NamedAction(.kit(recordVideo), runs: output)
         }
         return ViewAccessibility(

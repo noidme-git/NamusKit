@@ -3,88 +3,21 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The camera's shutter: its touch's rules, its words, its announcements, its log and its tokens.
+/// The camera's shutter as drawn: its words, its announcements, its log, its tokens and its ring; its touch has
+/// ``ShutterButtonGestureTests``.
 @MainActor
 struct ShutterButtonTests {
     static let english = Locale(identifier: "en_IN")
-
-    // MARK: - The touch's rules
-
-    @Test("A tap, the finger lifting before the hold time, takes a photo")
-    func tapTakesPhoto() {
-        var gesture = ShutterButtonGesture()
-        #expect(gesture.pressed().isEmpty)
-        #expect(gesture.isTouching)
-        #expect(gesture.released(isRecording: false) == [.photo])
-        #expect(!gesture.isTouching)
-    }
-
-    @Test("A press held for the hold time starts a video; lifting the finger stops it, with no photo")
-    func holdRecords() {
-        var gesture = ShutterButtonGesture()
-        _ = gesture.pressed()
-        #expect(gesture.holdReached(isRecording: false) == [.videoStarted])
-        #expect(gesture.holdReached(isRecording: true).isEmpty, "a hold starts one video")
-        #expect(gesture.released(isRecording: true) == [.videoStopped])
-    }
-
-    @Test("A hold whose video the app already stopped, at its longest, does nothing more as the finger lifts")
-    func appStoppedFirst() {
-        var gesture = ShutterButtonGesture()
-        _ = gesture.pressed()
-        _ = gesture.holdReached(isRecording: false)
-        #expect(gesture.released(isRecording: false).isEmpty, "no photo after a video")
-    }
-
-    @Test("A tap while a video records stops it; a hold while one records starts none")
-    func tapStops() {
-        var gesture = ShutterButtonGesture()
-        _ = gesture.pressed()
-        #expect(gesture.holdReached(isRecording: true).isEmpty)
-        #expect(gesture.released(isRecording: true) == [.videoStopped])
-    }
-
-    @Test("A touch the system takes stops the video it held, and a tap it takes takes no photo")
-    func cancelled() {
-        var held = ShutterButtonGesture()
-        _ = held.pressed()
-        _ = held.holdReached(isRecording: false)
-        #expect(held.touchCancelled(isRecording: true) == [.videoStopped])
-        #expect(held.released(isRecording: true).isEmpty, "the touch already ended")
-        var tapped = ShutterButtonGesture()
-        _ = tapped.pressed()
-        #expect(tapped.touchCancelled(isRecording: false).isEmpty)
-        #expect(tapped.holdReached(isRecording: false).isEmpty, "the wait ended with the touch")
-    }
-
-    @Test("Each new touch, and only a new one, restarts the wait for the hold")
-    func pressCount() {
-        var gesture = ShutterButtonGesture()
-        _ = gesture.pressed()
-        _ = gesture.pressed()
-        #expect(gesture.pressCount == 1, "a finger moving is the same touch")
-        _ = gesture.released(isRecording: false)
-        _ = gesture.pressed()
-        #expect(gesture.pressCount == 2)
-    }
-
-    @Test("Activating the button takes a photo, or stops the video; the named action starts one, unless one records")
-    func activations() {
-        #expect(ShutterButtonGesture.activation(isRecording: false) == [.photo])
-        #expect(ShutterButtonGesture.activation(isRecording: true) == [.videoStopped])
-        #expect(ShutterButtonGesture.recordAction(isRecording: false) == [.videoStarted])
-        #expect(ShutterButtonGesture.recordAction(isRecording: true).isEmpty)
-    }
 
     // MARK: - Words, actions and announcements
 
     @Test("It reads Take photo, with Record video among its actions; Stop recording while it records, with none")
     func words() {
-        let idle = AccessibilityWords(ShutterButtonLook.accessibility(isRecording: false))
+        let idle = AccessibilityWords(ShutterButtonLook.accessibility(isRecording: false, isEnabled: true))
         #expect(idle.label == "Take photo")
         #expect(idle.actionNames == ["Record video"])
         #expect(idle.inputLabels == ["Take photo"], "Voice Control answers to the same words")
-        let recording = AccessibilityWords(ShutterButtonLook.accessibility(isRecording: true))
+        let recording = AccessibilityWords(ShutterButtonLook.accessibility(isRecording: true, isEnabled: true))
         #expect(recording.label == "Stop recording")
         #expect(recording.actionNames.isEmpty)
         #expect(recording.inputLabels == ["Stop recording"])
@@ -94,8 +27,33 @@ struct ShutterButtonTests {
     func drawn() {
         let button = ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}
         let applied = AppliedAccessibilityReading.values(in: button)
-        #expect(applied.contains(ShutterButtonLook.accessibility(isRecording: false)))
+        #expect(applied.contains(ShutterButtonLook.accessibility(isRecording: false, isEnabled: true)))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
+    }
+
+    @Test("Disabled, it offers no Record video, so VoiceOver and Voice Control can't start a video either")
+    func disabledOffersNothing() throws {
+        let isRecording = HeldValue(false)
+        var started = 0
+        let drawn = DrawnAccessibility(
+            ShutterButton(isRecording: isRecording.binding) {} onVideoStart: { started += 1 } onVideoStop: {}
+                .environment(\.announcer, Announcer { _ in })
+                .disabled(true)
+        )
+        #expect(drawn.applied.contains(ShutterButtonLook.accessibility(isRecording: false, isEnabled: false)))
+        #expect(ShutterButtonLook.accessibility(isRecording: false, isEnabled: false).actions.isEmpty)
+        #expect(AccessibilityWords(ShutterButtonLook.accessibility(isRecording: false, isEnabled: false)).label
+            == "Take photo")
+        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Record video") }
+        #expect(started == 0)
+        #expect(!isRecording.value)
+    }
+
+    @Test("Disabled, it takes no photo and starts no video, but a video it records still stops")
+    func disabledStartsNothing() {
+        let all: [ShutterButtonGesture.Output] = [.photo, .videoStarted, .videoStopped]
+        #expect(ShutterButtonLook.allowed(all, isEnabled: true) == all)
+        #expect(ShutterButtonLook.allowed(all, isEnabled: false) == [.videoStopped])
     }
 
     @Test("VoiceOver's Record video starts a video: the app's closure, the recording set, written as from the action")
@@ -167,19 +125,37 @@ struct ShutterButtonTests {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
         let standard = ShutterButtonTokens()
         #expect(standard.resolvedControlSize == .extraLarge)
-        #expect(standard.resolvedHoldDuration == .milliseconds(500))
+        #expect(standard.resolvedHoldDuration == TokenSafety.seconds(LongPress.duration), "the kit's long press")
+        #expect(standard.resolvedHoldDuration == SendButtonTokens().resolvedScheduleHold, "held as Send is")
         #expect(standard.resolvedRecordingTone == .danger)
         let side = RingMetrics.side(.extraLarge, sizes: theme.sizes, textScale: 1)
         #expect(standard.diameter(in: theme, textScale: 1) == max(side, HitArea.minimumSize))
         let small = ShutterButtonTokens(controlSize: .mini)
         #expect(small.diameter(in: theme, textScale: 1) >= HitArea.minimumSize)
-        #expect(ShutterButtonTokens(holdDuration: .zero).resolvedHoldDuration == .milliseconds(100))
+        #expect(ShutterButtonTokens(holdDuration: .zero).resolvedHoldDuration == ShutterButtonTokens.shortestHold)
+        #expect(ShutterButtonTokens(holdDuration: .seconds(-2)).resolvedHoldDuration == 0.1)
         let custom = standard.overridden(
             by: ShutterButtonTokens(holdDuration: .milliseconds(300), recordingTone: .accent)
         )
-        #expect(custom.resolvedHoldDuration == .milliseconds(300))
+        #expect(custom.resolvedHoldDuration == 0.3)
         #expect(custom.resolvedRecordingTone == .accent)
         #expect(Theme.Components().names(differingFrom: Theme.Components(shutterButton: custom)) == ["shutterButton"])
+    }
+
+    /// The disc grew with the body's text scale and the ring with the caption's, so at xxxLarge the ring was about 8
+    /// points smaller than the disc, and at the mini size 32 points inside a 44-point button.
+    @Test("Its recording ring is exactly as wide as the button, at every text size and control size")
+    func ringFitsButton() {
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        for size in [ControlSize.mini, .small, .regular, .large, .extraLarge] {
+            let tokens = ShutterButtonTokens(controlSize: size)
+            for textScale in [1, 1.25, 1.35, 1.5, 2] as [CGFloat] {
+                let diameter = tokens.diameter(in: theme, textScale: textScale)
+                let style = ShutterButtonLook.ringStyle(tone: .danger, diameter: diameter)
+                let side = RingProgressLook.side(style.side, controlSize: size, sizes: theme.sizes, textScale: 1)
+                #expect(side == diameter, "\(size) at \(textScale)")
+            }
+        }
     }
 
     @Test(

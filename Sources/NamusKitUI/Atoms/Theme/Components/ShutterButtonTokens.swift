@@ -11,14 +11,15 @@ import SwiftUI
 /// ```
 ///
 /// The button is as wide as a ring of its control size, which the theme's sizes give
-/// (``Theme/Sizes/ringDiameter(_:)``), so its recording ring fits it exactly, and it grows with Dynamic Type as rings
-/// do. The colour is a tone, never a colour, so the theme's checks cover it (``Theme/verify(overrides:)``). While it
-/// records, the mark turns from a disc into a square and a ring counts, so recording never shows by colour alone.
-/// Whatever the values, the button takes taps over at least ``HitArea/minimumSize``.
+/// (``Theme/Sizes/ringDiameter(_:)``), and grows with Dynamic Type as rings do; its recording ring is drawn at the
+/// button's own width, so it fits it exactly at every text size. The colour is a tone, never a colour, so the theme's
+/// checks cover it (``Theme/verify(overrides:)``). While it records, the mark turns from a disc into a square and a
+/// ring counts, so recording never shows by colour alone. Whatever the values, the button takes taps over at least
+/// ``HitArea/minimumSize``, and a hold lasts at least a tenth of a second, so a tap still takes a photo.
 public struct ShutterButtonTokens: Sendable, Hashable {
     /// The control size whose ring the button is as wide as. Nil: extra large.
     public var controlSize: ControlSize?
-    /// How long a press must last before it starts a video. Nil: half a second.
+    /// How long a press must last before it starts a video. Nil: the kit's long press, half a second.
     public var holdDuration: Duration?
     /// The tone of the recording mark and ring. Nil: danger.
     public var recordingTone: Tone?
@@ -55,9 +56,13 @@ public struct ShutterButtonTokens: Sendable, Hashable {
         max(RingMetrics.side(resolvedControlSize, sizes: theme.sizes, textScale: textScale), HitArea.minimumSize)
     }
 
-    /// How long a press must last before it records: a tenth of a second at least, so a tap still takes a photo.
-    var resolvedHoldDuration: Duration {
-        max(holdDuration ?? .milliseconds(500), .milliseconds(100))
+    /// The shortest hold, in seconds, whatever the tokens say: a tenth of a second, so a tap still takes a photo.
+    static let shortestHold: TimeInterval = 0.1
+
+    /// How long a press must last before it records, in seconds: the kit's long press unless the tokens say, and never
+    /// under ``shortestHold``.
+    var resolvedHoldDuration: TimeInterval {
+        max(TokenSafety.seconds(holdDuration ?? LongPress.duration), Self.shortestHold)
     }
 
     /// The tone of the recording mark and ring.
