@@ -27,7 +27,7 @@ import SwiftUI
 ///
 /// - Made of: a shape in the theme's small-control corners, filled or ringed in the palette's colours, with a number or
 ///   an ``Icon`` in the colour that reads on it.
-/// - Used by: an app's step bars and timelines, with ``StepConnector``.
+/// - Used by: ``StepProgress``, ``StatusTimeline``, and an app's step bars and timelines, with ``StepConnector``.
 public struct StepMarker: View {
     private let status: ProgressStep.Status
     private let number: Int?

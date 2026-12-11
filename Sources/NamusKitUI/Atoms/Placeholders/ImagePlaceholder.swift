@@ -58,11 +58,7 @@ public struct ImagePlaceholder: View {
                     comment: "VoiceOver's reading of an image that failed to load, after the image's label."
                 ))
             case .concealed:
-                .kit(LocalizedStringResource(
-                    "Hidden",
-                    bundle: #bundle,
-                    comment: "VoiceOver's reading of an image hidden until the person may see it, after its label."
-                ))
+                .kit(ConcealedLook.hidden)
             }
         }
 

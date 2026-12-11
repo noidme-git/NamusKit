@@ -95,7 +95,7 @@ private struct SnapsToCornersModifier: ViewModifier {
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: CornerSnap.minimumDistance)
+        DragGesture(minimumDistance: HitArea.dragDistance)
             .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
                 translation = value.translation
@@ -126,9 +126,6 @@ private struct SnapsToCornersModifier: ViewModifier {
 /// `offset(_:)` moves toward the trailing edge, so the drag is turned for the offset, and corners are found on the
 /// screen, then named leading or trailing.
 enum CornerSnap {
-    /// How far a finger moves before the drag counts as one: a quarter of the minimum tap area, so taps stay taps.
-    static let minimumDistance = HitArea.minimumSize / 4
-
     /// `corner` if it's allowed, else the first allowed corner, else `corner` all the same.
     static func resting(_ corner: ScreenCorner, allowed: ScreenCorner.Set) -> ScreenCorner {
         allowed.contains(ScreenCorner.Set(corner)) ? corner : allowed.corners.first ?? corner

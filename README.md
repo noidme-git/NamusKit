@@ -223,6 +223,13 @@ Kits ready on `main`:
   change, searches titles, keywords and options, shows a setting only while its condition holds, resets, exports and
   imports, runs actions and streams every change to the kits that follow them. Private settings stay out of exports
   and imports, and the log carries keys and counts, never a value someone typed, a title or a search.
+- **NamusKitPlacesUI** (Screens): the models behind an app's location screens, drawing no views and no live maps: a
+  place picker that finds where the person is at the precision the app or the person chooses and the places the app's
+  search finds near them, with distances never shown finer than the locations behind them; live-location sharing,
+  one Places share for each recipient handed to the app's sender, extended, stopped one by one or all at once and
+  carried on after a relaunch; and nearby channels, the geohash cell the person is in and the eight around it. Every
+  model starts at the coarsest precision, the search is told only the coarse location, no model asks for permission
+  by itself, and the log carries places and people only redacted.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

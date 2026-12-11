@@ -51,12 +51,18 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.field` | `fieldSurface(isFocused:isInvalid:)` | `focusChanged`, `invalid` when it turns or shows up invalid, `valid` when it's valid again |
 | `ui.banner` | ``Banner`` | `appeared`, `changed` and `disappeared`, with its tone, parts and when it announces itself; `announced` at debug, with whether it spoke its title; `closed` when a person closes it |
 | `ui.empty-state` | ``EmptyState`` | `appeared`, `changed` and `disappeared`, with its parts |
-| `ui.countdown` | ``CountdownText`` | `appeared` and `phaseChanged`, with its phase: `running`, `endingSoon` or `ended` |
+| `ui.countdown` | ``CountdownText``, ``Countdown`` | `appeared` and `phaseChanged`, with its phase: `running`, `endingSoon` or `ended`; `announced` at debug, with the phase a ``Countdown`` posted an announcement for |
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
 | `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 | `ui.qr-code` | ``QRCodeImage`` | `drawn`, `tooLong` when the string doesn't fit a code, `drawFailed`, once for each string; `copied` when someone copies it; never the string or its length |
 | `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
+| `ui.rating-picker` | ``RatingPicker`` | `valueChanged` at debug whenever the rating changes; `rated`, with the stars and how (`tap`, `drag`, `accessibility` or `keyboard`), and `cleared` when a person changes it |
+| `ui.page-indicator` | ``PageIndicator`` | `pageChanged` at debug whenever the page changes; `dotTapped` for a tap that steps a page toward it, `scrubbed` for a drag that ends on another page, or `adjusted` with `accessibility` or `keyboard`, with the page a person goes to |
+| `ui.step-progress` | ``StepProgress`` | `currentChanged` at debug, with the step's number and status, as the task moves on or fails, and as it's announced; `stepTapped`, with the number of a step a person goes back to |
+| `ui.status-timeline` | ``StatusTimeline`` | `currentChanged` at debug, with the latest step's number and status, as it's announced; `expanded` and `collapsed`, with the number of the step whose details a person shows or hides |
+| `ui.section-header` | ``SectionHeader`` | `actionTapped` when a person taps its action |
+| `ui.expandable-text` | ``ExpandableText`` | `expanded` and `collapsed` when a person shows the words whole or cuts them again; never the words |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
