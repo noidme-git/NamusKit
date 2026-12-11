@@ -147,6 +147,8 @@ struct FormulaParser {
 
     private mutating func primary() throws(FormulaSyntaxError) -> FormulaSyntax {
         guard let token = peek else { throw expected("a value") }
+        // A problem with the token itself, such as a function's name, is placed at its start.
+        let start = starts[position]
         position += 1
         switch token {
         case .integer(let value): return try node(.integer(value))
@@ -161,7 +163,8 @@ struct FormulaParser {
                 throw FormulaSyntaxError(
                     kind: .unknownFunction,
                     message: "'\(name)' isn't a function. The functions are: "
-                        + FormulaFunction.allCases.map(\.name).joined(separator: ", ") + "."
+                        + FormulaFunction.allCases.map(\.name).joined(separator: ", ") + ".",
+                    offset: start
                 )
             }
             var arguments: [FormulaSyntax] = []
@@ -172,7 +175,8 @@ struct FormulaParser {
             guard function.arities.contains(arguments.count) else {
                 throw FormulaSyntaxError(
                     kind: .syntax,
-                    message: "\(name) takes \(Self.describe(function.arities)) arguments, not \(arguments.count)."
+                    message: "\(name) takes \(Self.describe(function.arities)) arguments, not \(arguments.count).",
+                    offset: start
                 )
             }
             return try node(.call(function, arguments))
@@ -181,7 +185,7 @@ struct FormulaParser {
             guard take(")") else { throw expected("')'") }
             return inner
         case .symbol(let symbol):
-            throw FormulaSyntaxError(kind: .syntax, message: "Unexpected '\(symbol)'.")
+            throw FormulaSyntaxError(kind: .syntax, message: "Unexpected '\(symbol)'.", offset: start)
         }
     }
 
