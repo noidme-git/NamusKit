@@ -193,7 +193,7 @@ struct LogCoverageTests {
     }
 
     @Test func linkAndCapabilityRefusalsAreLoggedByReason() async throws {
-        let run = try await TestRun.start(ActionTests.project, allowing: ActionTests.everything)
+        let run = try await TestRun.start(ActionsFixture.project, allowing: ActionsFixture.everything)
         let session = try await run.top()
         let buttons = try (0..<6).map { try #require(try run.resolve(["children", String($0)], in: session)).0 }
         await run.run("tap", on: buttons[2], in: session, isUserAction: false)

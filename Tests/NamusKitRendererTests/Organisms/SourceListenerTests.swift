@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import Observation
 import Synchronization
 import Testing
 @testable import NamusKitRenderer
@@ -83,32 +84,110 @@ struct SourceListenerTests {
         #expect(!loader.hasEnded(1))
     }
 
+    /// One observation per listener, however many changes have settled: after five settled changes, one write
+    /// computes the arguments once and starts one wait to settle.
+    @Test func oneWriteComputesTheArgumentsOnceHoweverManyChangesSettledBefore() async throws {
+        let loader = ScriptedDataSources()
+        let (run, session) = try await start(loader)
+        let definition = try #require(run.runtime.app.source(named: "chat.timeline"))
+        let query = Query()
+        let cell = SourceCell(.loading)
+        let listener = SourceListener(
+            name: "search",
+            cell: cell,
+            source: "chat.timeline",
+            definition: definition,
+            valueType: .list(.named("MessageRow")),
+            arguments: {
+                query.evaluations += 1
+                return ["conversationID": .string(query.text)]
+            },
+            loader: loader,
+            types: run.runtime.types,
+            bounds: ContentBounds(Limits.standard),
+            pagedListLength: nil,
+            delay: .milliseconds(300),
+            stopwatch: run.runtime.configuration.stopwatch,
+            throttle: run.runtime.throttle,
+            log: .disabled
+        )
+        listener.start()
+        defer { listener.stop() }
+        for change in 1...5 {
+            let sleeping = run.clock.sleeperCount
+            query.text = "q-\(change)"
+            await run.clock.waitForSleepers(count: sleeping + 1)
+            let settling = try #require(listener.settling)
+            run.clock.advance(by: .milliseconds(300))
+            await settling.value
+        }
+        _ = session
+        let evaluated = query.evaluations
+        let sleeping = run.clock.sleeperCount
+        query.text = "q-6"
+        await run.clock.waitForSleepers(count: sleeping + 1)
+        let settling = try #require(listener.settling)
+        run.clock.advance(by: .milliseconds(300))
+        await settling.value
+        // Once the write has settled: computed once to see the change and once to ask, never once per earlier change.
+        #expect(query.evaluations == evaluated + 2)
+        #expect(cell.request?.arguments == ["conversationID": .string("q-6")])
+    }
+
     // MARK: The door
 
     /// A value from a loader is rebuilt from the declared type: a field nothing declares is dropped.
     @Test func aFieldNothingDeclaresIsDropped() async throws {
         let loader = ScriptedDataSources()
         let (run, session) = try await start(loader)
-        guard case .record(var fields) = Self.message("m-1") else { return }
+        guard case .record(var fields) = Self.message("m-1") else { throw BuiltInFailure.notDrawn }
         fields["secret"] = .string("x")
         loader.send(.loaded(.list([.record(fields)])), on: 1)
         await run.until { session.sources["timeline"]?.state.phase == .loaded }
-        guard case .list(let items)? = session.sources["timeline"]?.state.value, case .record(let kept)? = items.first else {
-            Issue.record("The timeline didn't load")
+        let value = try #require(session.sources["timeline"]?.state.value)
+        guard case .list(let items) = value, case .record(let kept)? = items.first else {
+            Issue.record("The timeline holds \(value), not a list of records")
             return
         }
         #expect(kept["secret"] == nil)
         #expect(kept["text"] == .string("Hello"))
     }
 
-    /// Text that breaks the content rules, text past the content length and a paged list past the rows a list draws
-    /// each fail the source, keeping what it showed.
+    /// One item that breaks the content rules or the content length is dropped, and counted once at warning; the
+    /// other items still show, so one message can't empty a timeline.
     @Test(arguments: [
-        ScriptedDataSources.Case(value: .list([message("m-1", text: "Hi \u{202E}there")]), reason: "a bidi override"),
-        ScriptedDataSources.Case(value: .list([message("m-1", text: String(repeating: "a", count: Limits.standard.contentStringLength + 1))]), reason: "text past the content length"),
+        ScriptedDataSources.Case(value: message("m-2", text: "Hi \u{202E}there"), reason: "a bidi override"),
+        ScriptedDataSources.Case(value: message("m-2", text: String(repeating: "a", count: Limits.standard.contentStringLength + 1)), reason: "text past the content length"),
+        ScriptedDataSources.Case(value: .string("not a message"), reason: "a value of another type")
+    ])
+    func anItemThatDoesntFitIsDroppedAndTheRestShow(_ given: ScriptedDataSources.Case) async throws {
+        let loader = ScriptedDataSources()
+        let (run, session) = try await start(loader)
+        loader.send(.loaded(.list([Self.message("m-1"), given.value, Self.message("m-3")])), on: 1)
+        await run.until { session.sources["timeline"]?.state.phase == .loaded }
+        #expect(session.sources["timeline"]?.state.value == .list([Self.message("m-1"), Self.message("m-3")]), "\(given.reason)")
+        let warnings = run.entries("renderer.data").filter { $0.level == .warning }.map(\.message)
+        #expect(warnings == ["Source timeline dropped 1 item(s) that don't fit list<MessageRow>"])
+    }
+
+    /// Text a person pasted keeps its tabs and returns: NamusKitLanguage's content rules keep them, so no item drops.
+    @Test func textWithATabAndAReturnIsKept() async throws {
+        let loader = ScriptedDataSources()
+        let (run, session) = try await start(loader)
+        let pasted = Value.list([Self.message("m-1", text: "a\tb"), Self.message("m-2", text: "line\r\nline")])
+        loader.send(.loaded(pasted), on: 1)
+        await run.until { session.sources["timeline"]?.state.phase == .loaded }
+        #expect(session.sources["timeline"]?.state.value == pasted)
+        #expect(!run.entries("renderer.data").contains { $0.level == .warning })
+    }
+
+    /// A value that doesn't fit as a whole, or a paged list with more items than a list draws, fails the source,
+    /// keeping what it showed.
+    @Test(arguments: [
+        ScriptedDataSources.Case(value: .string("not a list"), reason: "a value of another type"),
         ScriptedDataSources.Case(value: .list((1...3).map { message("m-\($0)") }), reason: "a paged list past the rows a list draws")
     ])
-    func aValueThatDoesntFitFailsTheSource(_ given: ScriptedDataSources.Case) async throws {
+    func aValueThatDoesntFitAsAWholeFailsTheSource(_ given: ScriptedDataSources.Case) async throws {
         var limits = RendererLimits.standard
         limits.rowsPerList = 2
         let loader = ScriptedDataSources()
@@ -158,121 +237,10 @@ struct SourceListenerTests {
     }
 }
 
-/// A loader a test scripts: it records every request, sends each stream what the test sends it, records each stream
-/// that ended, and can hold reloads open until they're cancelled.
-final class ScriptedDataSources: DataSourceLoader, Sendable {
-    /// A value a test hands the source, and why it doesn't fit.
-    struct Case: Sendable, CustomTestStringConvertible {
-        let value: Value
-        let reason: String
-        var testDescription: String { reason }
-    }
-
-    private struct State {
-        var requests: [DataSourceRequest] = []
-        var streams: [AsyncStream<DataSourceState>.Continuation] = []
-        var ended: Set<Int> = []
-        var reloads = 0
-        var cancelledReloads = 0
-        var holdsReloads = false
-        var heldReloads: [Int: CheckedContinuation<Void, Never>] = [:]
-        var waiters: [(condition: @Sendable (State) -> Bool, continuation: CheckedContinuation<Void, Never>)] = []
-    }
-
-    private let state = Mutex(State())
-
-    /// The requests, in the order they came.
-    var requests: [DataSourceRequest] { state.withLock { $0.requests } }
-
-    /// Whether reloads wait until they're cancelled.
-    var holdsReloads: Bool {
-        get { state.withLock { $0.holdsReloads } }
-        set { state.withLock { $0.holdsReloads = newValue } }
-    }
-
-    /// Whether the stream of the `index`th request ended.
-    func hasEnded(_ index: Int) -> Bool { state.withLock { $0.ended.contains(index) } }
-
-    func states(of request: DataSourceRequest) -> AsyncStream<DataSourceState> {
-        let (stream, continuation) = AsyncStream.makeStream(of: DataSourceState.self, bufferingPolicy: .bufferingNewest(1))
-        let index = change {
-            $0.requests.append(request)
-            $0.streams.append(continuation)
-            return $0.requests.count - 1
-        }
-        continuation.onTermination = { [weak self] _ in self?.change { $0.ended.insert(index) } }
-        continuation.yield(.loading)
-        return stream
-    }
-
-    /// Sends `state` on the stream of the `index`th request.
-    func send(_ state: DataSourceState, on index: Int) {
-        let continuation = self.state.withLock { $0.streams[index] }
-        continuation.yield(state)
-    }
-
-    func reload(_ request: DataSourceRequest) async throws {
-        let (number, holds) = change { state -> (Int, Bool) in
-            state.reloads += 1
-            return (state.reloads, state.holdsReloads)
-        }
-        guard holds else { return }
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                let cancelled = change { state -> Bool in
-                    guard state.cancelledReloads < number else { return true }
-                    state.heldReloads[number] = continuation
-                    return false
-                }
-                if cancelled { continuation.resume() }
-            }
-        } onCancel: {
-            let held = change { state -> CheckedContinuation<Void, Never>? in
-                state.cancelledReloads += 1
-                return state.heldReloads.removeValue(forKey: number)
-            }
-            held?.resume()
-        }
-        throw CancellationError()
-    }
-
-    func loadMore(_ request: DataSourceRequest) async throws {
-        try await reload(request)
-    }
-
-    // MARK: Waiting
-
-    func waitForRequests(_ count: Int) async { await wait { $0.requests.count >= count } }
-    func waitForEnd(of index: Int) async { await wait { $0.ended.contains(index) } }
-    func waitForReloads(_ count: Int) async { await wait { $0.reloads >= count } }
-    func waitForCancelledReloads(_ count: Int) async { await wait { $0.cancelledReloads >= count } }
-
-    private func wait(until condition: @escaping @Sendable (State) -> Bool) async {
-        await withCheckedContinuation { continuation in
-            let ready = state.withLock { state -> Bool in
-                guard !condition(state) else { return true }
-                state.waiters.append((condition, continuation))
-                return false
-            }
-            if ready { continuation.resume() }
-        }
-    }
-
-    /// Changes the state, and wakes the waiters whose condition now holds.
-    @discardableResult
-    private func change<Output>(_ body: (inout State) -> Output) -> Output {
-        let (result, ready) = state.withLock { state -> (Output, [CheckedContinuation<Void, Never>]) in
-            let result = body(&state)
-            let snapshot = state
-            var ready: [CheckedContinuation<Void, Never>] = []
-            state.waiters.removeAll { waiter in
-                guard waiter.condition(snapshot) else { return false }
-                ready.append(waiter.continuation)
-                return true
-            }
-            return (result, ready)
-        }
-        for continuation in ready { continuation.resume() }
-        return result
-    }
+/// A search field's text, observed, and how many times the arguments read it.
+@MainActor
+@Observable
+final class Query {
+    var text = "q-0"
+    @ObservationIgnored var evaluations = 0
 }

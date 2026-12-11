@@ -76,8 +76,9 @@ struct AppHostModuleTests {
 
         runtime.appState.set(.integer(2), at: "count")
         runtime.appState.saveKept()
+        #expect(kept.load(key) == nil)
         let nextRun = module.app.runtime(for: app)
-        #expect(nextRun.appState.value(of: "count") == .integer(2))
+        #expect(nextRun.appState.value(of: "count") == .integer(1))
         #expect(nextRun.appState.value(of: "plan") == .string("free"))
         let infos = sink.entries.filter { $0.level == .info }.map { "\($0.category): \($0.message)" }
         #expect(infos.contains("renderer.state: Forgot the kept app state: 2 value(s) back to their initial ones"))

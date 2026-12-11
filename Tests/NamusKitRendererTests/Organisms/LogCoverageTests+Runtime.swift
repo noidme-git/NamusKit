@@ -13,8 +13,11 @@ import Testing
 ///
 /// More types that don't log, and why:
 /// - `Deadline`, `ContentBounds`, `ValueJSON` and `BackendRequest`'s composition from an endpoint are pure: the
-///   runner, the source listener and the remote settings that call them log what they decide.
-/// - `BackendRequest`, `SharedContent` and the seams (`BackendClient`, `PermissionRequester`, `SharePresenter`) are
+///   runner, the source listener and the remote settings that call them log what they decide, a capability that ends
+///   after its timeout included.
+/// - `ScreenSession` and `SourceCell` hold a screen's state and tasks; the runtime logs each session made, let go and
+///   ended, and the runner each list it refuses to start.
+/// - `BackendRequest`, `ShareItem` and the seams (`BackendClient`, `PermissionRequester`, `SharePresenter`) are
 ///   values and protocols; the app's own implementations log under their own kits.
 extension LogCoverageTests {
     /// Expects no entry under "renderer" to show personal text. NamusKitLanguage's own entries, from the settings
@@ -37,7 +40,7 @@ extension LogCoverageTests {
         expectRendererClean(budget)
 
         var deadlines = RendererLimits.standard
-        deadlines.capabilityDeadlines["note.save"] = .seconds(1)
+        deadlines.capabilityTimeouts["note.save"] = .seconds(1)
         let late = try await TestRun.start(Self.project, allowing: ["note.save"], limits: deadlines)
         let session = try await late.top()
         await late.recorder.hold("note.save")
@@ -48,7 +51,22 @@ extension LogCoverageTests {
         await task.value
         await late.recorder.release()
         expectEntry(late, .error, "renderer.actions", "note.save failed: it didn't end within 1.0 seconds")
+        await late.until(logged: { $0.level == .warning && $0.message == "note.save succeeded after its timeout: its result was dropped" })
         expectClean(late)
+
+        var misspelt = RendererLimits.standard
+        misspelt.capabilityTimeouts["note.sav"] = .seconds(5)
+        let noted = try await TestRun.start(Self.project, allowing: ["note.save"], limits: misspelt)
+        expectEntry(noted, .warning, "renderer", "The limits give a timeout to note.sav, which the app doesn't declare")
+        expectClean(noted)
+    }
+
+    @Test func theEndOfARunIsLogged() async throws {
+        let run = try await TestRun.start(Self.project)
+        _ = try await run.top()
+        run.runtime.end()
+        expectEntry(run, .debug, "renderer", "Ended the run for good: 1 screen(s)")
+        expectClean(run)
     }
 
     @Test func keptStateSavedAndTooLargeIsLogged() async throws {
@@ -80,8 +98,11 @@ extension LogCoverageTests {
         await settling.value
         await loader.waitForRequests(3)
         loader.send(.loaded(.list([SourceListenerTests.message("m-1", text: "Hello \u{202E}secret")])), on: 2)
+        await run.until { session.sources["timeline"]?.state.value == .list([]) }
+        loader.send(.loaded(.string("Hello")), on: 2)
         await run.until { session.sources["timeline"]?.state.error == .failed }
         expectEntry(run, .debug, "renderer.data", "Source timeline asked again: its arguments changed")
+        expectEntry(run, .warning, "renderer.data", "Source timeline dropped 1 item(s) that don't fit list<MessageRow>")
         expectEntry(run, .warning, "renderer.data", "Source timeline failed: the loader gave a value that doesn't fit")
         expectClean(run)
         expectRendererClean(run)
@@ -97,6 +118,28 @@ extension LogCoverageTests {
         expectEntry(run, .notice, "renderer.settings", "Applied 1 remote setting(s), until 2026-01-01T02:00:00Z")
         expectEntry(run, .notice, "renderer.settings", "The remote settings expired: every setting is back to its default")
         expectRendererClean(run)
+
+        let failing = try await TestRun.start(RemoteSettingsTests.project) { $0.backends = ScriptedBackends(answers: [:]) }
+        await failing.until(logged: { $0.category == "renderer.settings" && $0.level == .warning })
+        expectEntry(failing, .warning, "renderer.settings", "Couldn't refresh the remote settings: ScriptedBackends.Unanswered; trying again in 30.0 seconds")
+        expectRendererClean(failing)
+    }
+
+    /// A kept payload that expired is noted at debug; one refused for any other reason, such as one changed on disk, at
+    /// warning.
+    @Test func keptRemoteSettingsRefusedAreLoggedByWhy() async throws {
+        let kept = InMemoryKeyValueStore()
+        kept.save(try RemoteSettingsTests.envelope(limit: 5, expires: "2025-12-31T23:00:00Z"), to: "app.state.settings")
+        let expired = try await TestRun.start(RemoteSettingsTests.project, keptState: kept, keptStateKey: "app.state") { $0.backends = ScriptedBackends(answers: [:]) }
+        expectEntry(expired, .debug, "renderer.settings", "The kept remote settings expired")
+
+        var tampered = try RemoteSettingsTests.envelope(limit: 5)
+        tampered[tampered.count / 2] ^= 0x01
+        kept.save(tampered, to: "app.state.settings")
+        let refused = try await TestRun.start(RemoteSettingsTests.project, keptState: kept, keptStateKey: "app.state") { $0.backends = ScriptedBackends(answers: [:]) }
+        expectEntry(refused, .warning, "renderer.settings", "Refused the kept remote settings: LanguageError")
+        expectRendererClean(expired)
+        expectRendererClean(refused)
     }
 
     @Test func theNetworkIsLogged() async throws {
@@ -111,9 +154,9 @@ extension LogCoverageTests {
     }
 
     @Test func permissionsSharingAndEndpointsAreLogged() async throws {
-        let permissions = ScriptedPermissions(granted: [], answers: [.camera: true])
+        let permissions = ScriptedPermissions(answers: [.camera: .authorized])
         let sharing = ScriptedSharing(shares: true)
-        let (run, session, buttons) = try await BuiltInTests().systemScreen {
+        let (run, session, buttons) = try await SystemFixture.screen {
             $0.permissions = permissions
             $0.sharing = sharing
         }
@@ -124,8 +167,14 @@ extension LogCoverageTests {
         expectEntry(run, .info, "renderer.actions", "share.show succeeded")
         expectClean(run)
 
+        let failing = ScriptedPermissions(answers: [:], failsToAsk: true)
+        let (unasked, unaskedSession, unaskedButtons) = try await SystemFixture.screen { $0.permissions = failing }
+        await unasked.run("tap", on: unaskedButtons[0], in: unaskedSession)
+        expectEntry(unasked, .error, "renderer.actions", "camera.scan failed: the system couldn't ask for the camera permission")
+        expectClean(unasked)
+
         let backends = ScriptedBackends(answers: ["shop.addToCart": Data(#"{"lineCount":1}"#.utf8)])
-        let (shop, shopSession, add) = try await BuiltInTests().productScreen(backends: backends)
+        let (shop, shopSession, add) = try await SystemFixture.productScreen(backends: backends)
         await shop.run("tap", on: add, in: shopSession)
         expectEntry(shop, .info, "renderer.actions", "api.send succeeded: shop.addToCart")
         expectRendererClean(shop)

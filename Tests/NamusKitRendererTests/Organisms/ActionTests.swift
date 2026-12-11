@@ -13,85 +13,12 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct ActionTests {
-    static let manifest = #"""
-    "capabilities": ["message.send", "note.save", "link.open"],
-    "links": {
-      "help": { "url": "https://help.example.com/articles/{articleID}", "params": { "articleID": "id" }, "opens": "browser" },
-      "order": { "url": "https://shop.example.com/orders/{orderID}", "params": { "orderID": "id" } }
-    }
-    """#
-
-    static let state = #"""
-    "state": {
-      "draft": { "type": "string", "initial": "Hello", "sensitive": true },
-      "saved": { "type": "integer", "initial": 0 },
-      "outcome": { "type": "string", "initial": "" }
-    },
-    "actions": {
-      "first": [ { "do": "state.set", "path": "screen.outcome", "value": "first" }, { "do": "run", "actions": "second" } ],
-      "second": [ { "do": "state.set", "path": "screen.outcome", "value": "second" } ]
-    },
-    "alerts": {
-      "confirmSend": {
-        "title": { "string": "home.title" },
-        "buttons": [
-          { "title": { "string": "common.send" },
-            "do": [ { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } } } ] },
-          { "title": { "string": "common.cancel" }, "role": "cancel" }
-        ]
-      }
-    },
-    """#
-
-    static let body = #"""
-    { "type": "VStack", "children": [
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } },
-          "then": [ { "do": "state.set", "path": "screen.outcome", "value": "sent" } ],
-          "catch": [ { "do": "state.set", "path": "screen.outcome", "value": "caught" } ] } ] } },
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "note.save", "with": { "text": "note" },
-          "then": [ { "do": "state.set", "path": "screen.saved", "value": { "=": "result" } } ] } ] } },
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "link.open", "link": "help", "with": { "articleID": "a-1" },
-          "then": [ { "do": "state.set", "path": "screen.outcome", "value": "opened" } ],
-          "catch": [ { "do": "state.set", "path": "screen.outcome", "value": "declined" } ] } ] } },
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "link.open", "link": "order", "with": { "orderID": "o-1" } } ] } },
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "alert.show", "alert": "confirmSend" } ] } },
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } } } ] } },
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "run", "actions": "first" } ] } }
-    ] }
-    """#
-
-    static let project = MiniProject.home(manifest: manifest, extra: state, body: body)
-        .adding(words: ["common.send": "Send", "common.cancel": "Cancel"])
-
-    static let everything: Set<QualifiedName> = ["message.send", "note.save", "link.open"]
-
-    /// A run of the project allowing `allowed`, its home screen, and its buttons in order.
-    func start(allowing allowed: Set<QualifiedName> = everything, limits: RendererLimits = .standard) async throws
-        -> (TestRun, ScreenSession, [ResolvedNode]) {
-        let run = try await TestRun.start(Self.project, allowing: allowed, limits: limits)
-        let session = try await run.top()
-        var buttons: [ResolvedNode] = []
-        for index in 0..<7 {
-            buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0)
-        }
-        return (run, session, buttons)
-    }
-
     func state(_ key: Identifier, in session: ScreenSession) -> Value? {
         session.store.value(of: key)
     }
 
-    // MARK: Capabilities
-
     @Test func anAllowedCapabilityGetsItsCheckedArgumentsAndRunsItsThen() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         #expect(await run.run("tap", on: buttons[0], in: session))
         #expect(await run.recorder.calls == [
             CapabilityRecorder.Call(
@@ -104,7 +31,7 @@ struct ActionTests {
     }
 
     @Test func aCapabilityTheAppDoesntAllowIsRefusedAndItsCatchRuns() async throws {
-        let (run, session, buttons) = try await start(allowing: [])
+        let (run, session, buttons) = try await ActionsFixture.start(allowing: [])
         await run.run("tap", on: buttons[0], in: session)
         #expect(await run.recorder.calls.isEmpty)
         #expect(state("outcome", in: session) == .string("caught"))
@@ -114,13 +41,13 @@ struct ActionTests {
     }
 
     @Test func aRefusalWithNoCatchSaysTheActionIsntAvailable() async throws {
-        let (run, session, buttons) = try await start(allowing: [])
+        let (run, session, buttons) = try await ActionsFixture.start(allowing: [])
         await run.run("tap", on: buttons[5], in: session)
         #expect(session.notice == .unavailable)
     }
 
     @Test func aFailureWithNoCatchSaysItDidntWork() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.recorder.fail("message.send")
         await run.run("tap", on: buttons[5], in: session)
         #expect(session.notice == .failed)
@@ -128,7 +55,7 @@ struct ActionTests {
     }
 
     @Test func aCapabilityAPersonMustStartIsRefusedFromAnyOtherEvent() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.run("tap", on: buttons[0], in: session, isUserAction: false)
         #expect(await run.recorder.calls.isEmpty)
         #expect(state("outcome", in: session) == .string("caught"))
@@ -136,7 +63,7 @@ struct ActionTests {
     }
 
     @Test func aCapabilityItsKitAllowsOnAnyEventRunsWithoutAPerson() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.recorder.returns(.integer(3))
         await run.run("tap", on: buttons[1], in: session, isUserAction: false)
         #expect(await run.recorder.calls.map(\.name) == ["note.save"])
@@ -144,7 +71,7 @@ struct ActionTests {
     }
 
     @Test func aResultThatDoesntFitItsTypeIsAFailure() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.recorder.returns(.string("three"))
         await run.run("tap", on: buttons[1], in: session)
         #expect(state("saved", in: session) == .integer(0))
@@ -152,7 +79,7 @@ struct ActionTests {
     }
 
     @Test func anExclusiveCapabilityIsBusyWhileACallRuns() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.recorder.hold("message.send")
         let first = try #require(run.start("tap", on: buttons[0], in: session))
         await run.recorder.waitUntilHeld(1)
@@ -169,7 +96,7 @@ struct ActionTests {
     @Test func namedListsNestNoDeeperThanTheRunDepth() async throws {
         var limits = RendererLimits.standard
         limits.runDepth = 1
-        let (run, session, buttons) = try await start(limits: limits)
+        let (run, session, buttons) = try await ActionsFixture.start(limits: limits)
         await run.run("tap", on: buttons[6], in: session)
         #expect(state("outcome", in: session) == .string("first"))
         #expect(run.entries("renderer.actions").contains {
@@ -178,7 +105,7 @@ struct ActionTests {
     }
 
     @Test func namedListsWithinTheRunDepthRunInOrder() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.run("tap", on: buttons[6], in: session)
         #expect(state("outcome", in: session) == .string("second"))
     }
@@ -186,7 +113,7 @@ struct ActionTests {
     // MARK: One list at a time
 
     @Test func aSecondTapWhileTheFirstListRunsIsDropped() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.recorder.hold("note.save")
         let first = try #require(run.start("tap", on: buttons[1], in: session))
         #expect(run.start("tap", on: buttons[1], in: session) == nil)
@@ -200,7 +127,7 @@ struct ActionTests {
     // MARK: Links
 
     @Test func aLinkOutOfTheAppOpensOnlyOnceThePersonConfirms() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         let task = try #require(run.start("tap", on: buttons[2], in: session))
         await run.until { session.pendingLink != nil }
         #expect(session.pendingLink?.destination.host == "help.example.com")
@@ -212,7 +139,7 @@ struct ActionTests {
     }
 
     @Test func aLinkThePersonDeclinesStaysClosedAndRunsItsCatch() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         let task = try #require(run.start("tap", on: buttons[2], in: session))
         await run.until { session.pendingLink != nil }
         session.answerPendingLink(false)
@@ -223,21 +150,21 @@ struct ActionTests {
     }
 
     @Test func aLinkIsNeverOfferedWithoutAPersonsAction() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.run("tap", on: buttons[2], in: session, isUserAction: false)
         #expect(session.pendingLink == nil)
         #expect(run.entries("renderer.actions").contains { $0.message == "Refused link.open: notUserAction" })
     }
 
     @Test func aLinkInTheAppGoesToTheAppsRoutes() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.run("tap", on: buttons[3], in: session)
         #expect(run.links.inside == [URL(string: "https://shop.example.com/orders/o-1")])
         #expect(session.pendingLink == nil)
     }
 
     @Test func aLinkTheAppsRoutesDontOpenFails() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         run.links.opensInside = false
         await run.run("tap", on: buttons[3], in: session)
         #expect(session.notice == .failed)
@@ -246,7 +173,7 @@ struct ActionTests {
     // MARK: Alerts
 
     @Test func anAlertsOptionRunsAsThePersonsOwnAction() async throws {
-        let (run, session, buttons) = try await start()
+        let (run, session, buttons) = try await ActionsFixture.start()
         await run.run("tap", on: buttons[4], in: session)
         #expect(session.alert == "confirmSend")
         let option = try #require(session.definition?.alerts["confirmSend"]?.options.first)

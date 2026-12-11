@@ -54,11 +54,44 @@ struct HostedAppTests {
         #expect(runtime.appState.value(of: "count") == .integer(1))
         #expect(runtime.appState.value(of: "plan") == .string("free"))
 
+        // The ended run is closed: a write it takes after the wipe is never kept.
         runtime.appState.set(.integer(2), at: "count")
         runtime.appState.saveKept()
+        #expect(kept.load(key) == nil)
         let nextRun = hosted.runtime(for: app)
-        #expect(nextRun.appState.value(of: "count") == .integer(2))
+        #expect(nextRun.appState.value(of: "count") == .integer(1))
         #expect(nextRun.appState.value(of: "plan") == .string("free"))
+    }
+
+    /// A screen torn down after a wipe can't keep state from before it: its `disappear` list, which writes a kept key,
+    /// doesn't start in the ended run, and no save lands once the delay has passed.
+    @Test func aDisappearListAfterAWipeKeepsNothing() async throws {
+        let kept = InMemoryKeyValueStore()
+        let clock = ManualClock()
+        let project = MiniProject.home(
+            manifest: #""state": { "count": { "type": "integer", "initial": 1, "persist": true } }"#,
+            extra: #""on": { "disappear": [ { "do": "state.set", "path": "app.count", "value": 9 } ] },"#,
+            body: #"{ "type": "Spacer" }"#
+        )
+        let app = try await TestLoader.load(project.contents, adapters: try TestRegistrations.adapters())
+        let hosted = HostedApp(app: app, configuration: RendererConfiguration(keptState: kept, clock: clock))
+        let runtime = hosted.runtime(for: app)
+        let root = try #require(runtime.navigation.roots[NavigationModel.stackID])
+        let session = try #require(runtime.prepare(root))
+        runtime.appState.set(.integer(4), at: "count")
+        let save = try #require(runtime.appState.pendingSave)
+
+        hosted.eraseKeptState()
+        let disappear = runtime.runner.start(.disappear, of: session)
+        await disappear?.value
+        clock.advance(by: RendererLimits.standard.keptStateDelay * 2)
+        // The save the write started has ended, so nothing can land after the checks below.
+        await save.value
+
+        #expect(disappear == nil)
+        #expect(runtime.appState.pendingSave == nil)
+        #expect(kept.load(PersistedState.key(forApp: app.manifest.id)) == nil)
+        #expect(runtime.appState.value(of: "count") == .integer(1))
     }
 
     @Test func itsStepIsNamedAfterTheKeyItsStateIsKeptUnder() async throws {
@@ -117,7 +150,7 @@ struct HostedAppTests {
     /// A wipe starts the app over: the run drawn ends, its screens stop, a list still running is cancelled before its
     /// `then` can write, and the hosts get a fresh run.
     @Test func aWipeEndsEveryRunAndStartsTheAppOver() async throws {
-        let run = try await TestRun.start(ActionTests.project, allowing: ActionTests.everything)
+        let run = try await TestRun.start(ActionsFixture.project, allowing: ActionsFixture.everything)
         let session = try await run.top()
         await run.recorder.hold("note.save")
         let button = try #require(try run.resolve(["children", "1"], in: session)).0

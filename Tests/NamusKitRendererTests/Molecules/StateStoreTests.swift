@@ -81,6 +81,40 @@ struct StateStoreTests {
         ])
     }
 
+    /// Saving is throttled, not put off while writes go on: a write 0.9 seconds after the first joins the save the
+    /// first started, which lands one delay after the first write, holding both, not one delay after the last.
+    @Test func keptStateIsSavedOneDelayAfterTheFirstWriteHoweverTheWritesGoOn() async throws {
+        let kept = InMemoryKeyValueStore()
+        let run = try await TestRun.start(Self.project, keptState: kept)
+        let store = run.runtime.appState
+        let key = PersistedState.key(forApp: run.runtime.app.manifest.id)
+        store.set(.integer(2), at: "count")
+        let pending = try #require(store.pendingSave)
+        run.clock.advance(by: .milliseconds(900))
+        store.set(.integer(3), at: "count")
+        #expect(store.pendingSave == pending)
+        run.clock.advance(by: .milliseconds(100))
+        await pending.value
+        #expect(kept.load(key).map { String(decoding: $0, as: UTF8.self) } == #"{"count":3}"#)
+        #expect(store.pendingSave == nil)
+    }
+
+    /// A closed store, as its run ended, drops the save waiting and keeps no later write; its values stay in memory.
+    @Test func aClosedStoreKeepsNothingMore() async throws {
+        let kept = InMemoryKeyValueStore()
+        let run = try await TestRun.start(Self.project, keptState: kept)
+        let store = run.runtime.appState
+        store.set(.integer(2), at: "count")
+        store.close()
+        #expect(store.pendingSave == nil)
+        store.set(.integer(3), at: "count")
+        store.saveKept()
+        run.clock.advance(by: RendererLimits.standard.keptStateDelay * 2)
+        #expect(store.pendingSave == nil)
+        #expect(kept.load(PersistedState.key(forApp: run.runtime.app.manifest.id)) == nil)
+        #expect(store.value(of: "count") == .integer(3))
+    }
+
     /// Kept state that would save past the byte limit isn't written: what was kept before stays, and it's logged.
     @Test func aSavePastTheByteLimitIsRefusedAndLogged() async throws {
         let kept = InMemoryKeyValueStore()

@@ -17,15 +17,20 @@ import Testing
 struct RemoteSettingsTests {
     nonisolated static let signer = SigningKey(testSeed: "renderer remote settings")
 
-    static let project = MiniProject.home(
-        manifest: #"""
-        "backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } },
-        "settings": "settings"
-        """#,
-        body: #"{ "type": "Spacer" }"#
-    )
-    .with("data/config.namus.json", #"{ "namus": "0.1", "kind": "data", "id": "config", "endpoints": { "settings": { "backend": "api", "method": "GET", "path": ["settings"], "response": "string" } } }"#)
-    .with("settings.namus.json", #"{ "namus": "0.1", "kind": "settings", "id": "settings", "values": { "limit": { "type": "integer", "default": 10, "range": [1, 20], "remote": true } }, "remote": { "endpoint": "config.settings", "signedBy": "\#(signer.verifyingKey.base64URLEncodedString())", "refresh": "PT1H" } }"#)
+    static let project = project(refresh: "PT1H")
+
+    /// The project with remote settings fetched again each `refresh`.
+    static func project(refresh: String) -> MiniProject {
+        MiniProject.home(
+            manifest: #"""
+            "backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } },
+            "settings": "settings"
+            """#,
+            body: #"{ "type": "Spacer" }"#
+        )
+        .with("data/config.namus.json", #"{ "namus": "0.1", "kind": "data", "id": "config", "endpoints": { "settings": { "backend": "api", "method": "GET", "path": ["settings"], "response": "string" } } }"#)
+        .with("settings.namus.json", #"{ "namus": "0.1", "kind": "settings", "id": "settings", "values": { "limit": { "type": "integer", "default": 10, "range": [1, 20], "remote": true } }, "remote": { "endpoint": "config.settings", "signedBy": "\#(signer.verifyingKey.base64URLEncodedString())", "refresh": "\#(refresh)" } }"#)
+    }
 
     /// The signed envelope of `limit`, at `sequence`, valid until `expires`.
     static func envelope(limit: Int, sequence: Int = 1, expires: String = "2026-01-01T02:00:00Z") throws -> Data {
@@ -49,7 +54,7 @@ struct RemoteSettingsTests {
         let run = try await start(backends)
         await run.until { limit(run) == .integer(5) }
         let request = try #require(backends.requests.first)
-        #expect(request.url.absoluteString == "https://api.example.com/v1/settings")
+        #expect(request.path.description == "settings" && request.query.isEmpty)
         #expect(request.method == .get && request.body == nil && !request.isWrite)
         #expect(run.entries("renderer.settings").contains { $0.level == .notice && $0.message.hasPrefix("Applied 1 remote setting(s)") })
     }
@@ -77,11 +82,87 @@ struct RemoteSettingsTests {
         await second.runtime.remoteSettings?.fetch()
         #expect(limit(second) == .integer(5))
         #expect(second.runtime.remoteSettings?.sequence == 2)
-        #expect(second.entries("renderer.settings").contains { $0.level == .warning && $0.message.hasPrefix("Couldn't refresh the remote settings") })
+        #expect(second.entries("renderer.settings").contains { $0.level == .warning && $0.message == "Refused the fetched remote settings: replayed" })
     }
 
     @Test func withNoBackendClientEverySettingKeepsItsDefault() async throws {
         let run = try await TestRun.start(Self.project)
         #expect(limit(run) == .integer(10))
+    }
+
+    // MARK: When fetches go
+
+    /// Settings are fetched again once their `refresh` has passed since the last fetch ended.
+    @Test func settingsAreFetchedAgainAfterTheirRefresh() async throws {
+        let backends = ScriptedBackends(answers: ["config.settings": try Self.envelope(limit: 5)])
+        let run = try await start(backends)
+        // Applied, the first fetch has ended, so the next is due one refresh after it.
+        await run.until { limit(run) == .integer(5) }
+        run.clock.advance(by: .seconds(3_600))
+        await backends.waitForRequests(to: "config.settings", count: 2)
+    }
+
+    /// Stopped while the app doesn't show, the settings leave nothing on the clock that could fetch them, however far
+    /// it moves.
+    @Test func stoppedSettingsLeaveNoFetchWaiting() async throws {
+        let app = try await TestLoader.load(Self.project.contents, adapters: try TestRegistrations.adapters())
+        let clock = ManualClock()
+        let sink = InMemoryLogSink()
+        let signal = LogSignal()
+        let backends = ScriptedBackends(answers: [:])
+        let settings = try #require(RemoteSettings(
+            app: app,
+            client: backends,
+            store: nil,
+            storeKey: nil,
+            stopwatch: Stopwatch(clock),
+            startDate: TestRun.startDate,
+            limits: .standard,
+            log: TestRun.log(sink, signal: signal)
+        ) { _ in })
+        settings.start()
+        // The first fetch failed: its warning is written as it ends, so the one sleep that follows is the wait to retry.
+        await signal.wait(for: { $0.level == .warning }, in: sink)
+        await clock.waitForSleepers(count: 1)
+
+        settings.stop()
+        #expect(clock.sleeperCount == 0)
+        clock.advance(by: .seconds(24 * 3_600))
+        #expect(backends.requests.count == 1)
+    }
+
+    /// A `refresh` of no time is held to the limits' minimum, and a client that fails at once is tried again after a
+    /// wait that doubles from 30 seconds up to that minimum: a bounded number of fetches, never a busy loop.
+    @Test func aFailingFetchIsTriedAgainAfterAGrowingWaitAndARefreshOfNoTimeIsHeldToTheMinimum() async throws {
+        let app = try await TestLoader.load(Self.project(refresh: "PT0S").contents, adapters: try TestRegistrations.adapters())
+        let clock = ManualClock()
+        let stopwatch = Stopwatch(clock)
+        let settings = try #require(RemoteSettings(
+            app: app,
+            client: ScriptedBackends(answers: [:]),
+            store: nil,
+            storeKey: nil,
+            stopwatch: stopwatch,
+            startDate: TestRun.startDate,
+            limits: .standard,
+            log: .disabled
+        ) { _ in })
+        var waits: [Duration] = []
+        for _ in 0..<8 {
+            await settings.fetch()
+            waits.append(settings.nextFetch - stopwatch.elapsed)
+        }
+        #expect(waits == [30, 60, 120, 240, 480, 900, 900, 900].map { Duration.seconds($0) })
+    }
+
+    /// A fetch cut short as the app stops showing is tried again as soon as it shows again, not a whole refresh later.
+    @Test func aFetchCutShortIsTriedAgainOnTheNextStart() async throws {
+        let backends = ScriptedBackends(answers: ["config.settings": try Self.envelope(limit: 5)], holding: ["config.settings"])
+        let run = try await start(backends)
+        await backends.waitForRequests(to: "config.settings", count: 1)
+        run.runtime.stop()
+        run.runtime.start()
+        await backends.waitForRequests(to: "config.settings", count: 2)
+        backends.release()
     }
 }
