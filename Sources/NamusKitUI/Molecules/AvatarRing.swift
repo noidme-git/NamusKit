@@ -37,49 +37,15 @@ extension Avatar {
     ///
     /// Don't use the progress ring alone to say how long is left: say it in words too, such as "Expires in 3 h".
     ///
+    /// It returns a ``DecoratedAvatar``, so a presence dot, which then sits on the ring's edge, and an edit button can
+    /// be added to the same avatar.
+    ///
     /// - Made of: an ``Avatar`` and a ``SegmentedRing``, or the kit's ring renderer as the progress ring draws it.
     /// - Used by: an app's update lists, chat headers and new-matches strips.
     ///
     /// - Parameter ring: What the ring shows.
-    public func ring(_ ring: AvatarRing) -> some View {
-        AvatarRingView(avatar: self, ring: ring)
-    }
-}
-
-/// An avatar inside its ring.
-private struct AvatarRingView: View {
-    let avatar: Avatar
-    let ring: AvatarRing
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        let tokens = theme.components.avatarRing
-        let thickness = theme.borders.emphasized.points(displayScale: displayScale)
-        let gap = TokenSafety.spacing(tokens.gap, in: theme, standard: theme.spacing.xxSmall)
-        avatar
-            .padding(gap + thickness)
-            .overlay {
-                switch ring {
-                case .segments(let seen):
-                    SegmentedRing(seen: seen)
-                case .progress(let fraction, let tone):
-                    RingRenderer(
-                        track: theme.palette.fill,
-                        trackThickness: .points(thickness),
-                        arcs: [
-                            RingRenderer.Arc(
-                                start: 0,
-                                end: AvatarRingLook.shownFraction(fraction),
-                                color: theme.palette[tone].text,
-                                thickness: .points(thickness)
-                            )
-                        ]
-                    )
-                }
-            }
-            .viewAccessibility(AvatarRingLook.accessibility(ring))
+    public func ring(_ ring: AvatarRing) -> DecoratedAvatar {
+        DecoratedAvatar(self).ring(ring)
     }
 }
 
@@ -90,15 +56,14 @@ enum AvatarRingLook {
         fraction.shownFraction ?? 0
     }
 
-    /// What VoiceOver hears of an avatar in `ring`: its name and the ring as one element. Updates read the segmented
-    /// ring's own value, joined in; progress reads its share as a whole percentage.
-    @MainActor
-    static func accessibility(_ ring: AvatarRing) -> ViewAccessibility {
+    /// What VoiceOver hears of `ring` after the avatar's name: for progress, its share as a whole percentage; for
+    /// updates nothing here, since the segmented ring's own value is joined in.
+    static func value(_ ring: AvatarRing) -> Text? {
         switch ring {
         case .segments:
-            ViewAccessibility(element: .combined)
+            nil
         case .progress(let fraction, _):
-            ViewAccessibility(element: .combined, value: .given(PercentReading.spokenText(shownFraction(fraction))))
+            PercentReading.spokenText(shownFraction(fraction))
         }
     }
 }

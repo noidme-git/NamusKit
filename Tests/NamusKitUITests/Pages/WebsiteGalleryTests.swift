@@ -40,7 +40,8 @@ struct WebsiteGalleryTests {
             "feedback.swipeActionBarCounted", "feedback.histogramRow", "feedback.histogramRowSelected",
             "feedback.histogramRowEmpty",
             "people.avatarPresence", "people.avatarPresenceLarge", "people.avatarEditable",
-            "people.avatarRingSegments", "people.avatarRingProgress", "people.addressCard",
+            "people.avatarRingSegments", "people.avatarRingProgress", "people.avatarDecorated",
+            "people.addressCard",
             "people.addressCardSelectable", "people.addressCardUnavailable"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)

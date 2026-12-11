@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// The samples of the molecules about a person and where they live: an avatar's presence dot, edit button and ring,
-/// and a saved address on a card.
+/// alone and together, and a saved address on a card.
 enum PeopleSample: String, CaseIterable {
     case avatarPresence
     case avatarPresenceLarge
     case avatarEditable
     case avatarRingSegments
     case avatarRingProgress
+    case avatarDecorated
     case addressCard
     case addressCardSelectable
     case addressCardUnavailable
@@ -63,6 +64,8 @@ struct PeopleSampleView: View {
             Avatar(Self.name).ring(AvatarRing.segments(seen: [true, false, false]))
         case .avatarRingProgress:
             Avatar(Self.other, size: .large).ring(AvatarRing.progress(0.4, tone: .warning))
+        case .avatarDecorated:
+            Avatar(Self.other, size: .large).ring(AvatarRing.segments(seen: [true, false])).presence(.online)
         case .addressCard:
             AddressCard(Self.home, onEdit: {}, onDelete: {})
                 .frame(width: Self.width)
