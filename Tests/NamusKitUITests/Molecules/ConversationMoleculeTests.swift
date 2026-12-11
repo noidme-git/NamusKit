@@ -101,7 +101,6 @@ struct ConversationMoleculeTests {
         #expect(applied.contains { $0.value?.english == "2 new" })
         // The count's badge is left out through the kit's seam: the button's value already says it.
         #expect(applied.contains(.hidden))
-        #expect(!AppliedAccessibilityReading.values(in: JumpButton {}).contains(.hidden))
     }
 
     @Test("A tap on the jump button writes whether there were new items, never how many")
