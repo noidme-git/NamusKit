@@ -40,8 +40,8 @@ import Testing
     // MARK: Strict JSON
 
     @Test(arguments: [
-        #"{ "namus": "0.1", "namus": "0.1", "kind": "theme", "id": "brand", "family": "solid", "brand": { "accent": "#1F7A6D" } }"#,
-        #"{ "namus": "0.1", "kind": "theme", "id": "brand", "family": "solid", "brand": { "accent": "#1F7A6D", "accent": "#000000" } }"#,
+        ##"{ "namus": "0.1", "namus": "0.1", "kind": "theme", "id": "brand", "family": "solid", "brand": { "accent": "#1F7A6D" } }"##,
+        ##"{ "namus": "0.1", "kind": "theme", "id": "brand", "family": "solid", "brand": { "accent": "#1F7A6D", "accent": "#000000" } }"##,
         #"{ "namus": "0.1", "kind": "screen", "id": "home", "body": { "type": "Text", "props": { "text": { "verbatim": "a" }, "text": { "verbatim": "b" } } } }"#,
         "{ \"namus\": \"0.1\", \"kind\": \"screen\", \"id\": \"home\", \"body\": { \"type\": \"Spacer\", \"props\": { \"caf\u{E9}\": 1, \"cafe\u{301}\": 2 } } }"
     ])
