@@ -248,6 +248,69 @@ extension ValidatorActionTests {
         try withSettings.home(extra: extra, body: text).validate()
     }
 
+    // MARK: A required property with no fallback
+
+    /// Screen state with a string `label` and a list of strings `names`, which starts empty.
+    var labelAndNames: String {
+        #"""
+            "state": { "label": { "type": "string", "initial": "" },
+              "names": { "type": "list<string>", "initial": [] } },
+            """#
+    }
+
+    /// A button with no fallback, whose required title is `title`, and whose tap navigates.
+    func navigatingButton(title: String) -> String {
+        #"""
+            { "type": "Button", "props": { "title": { "=": "\#(title)" } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+    }
+
+    @Test(arguments: [
+        // A remote bool picks a title that is there over one that fails (the list is empty).
+        "settings.isEnabled ? screen.label : screen.names[0]",
+        // A remote integer picks whether the index is in range.
+        "screen.names[settings.limit]"
+    ])
+    func aRemoteValueInARequiredPropertyDoesntDecideAFeature(title: String) {
+        let errors = remoteErrors(extra: labelAndNames, body: navigatingButton(title: title))
+        #expect(errors == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteValueReadAsItIsInRequiredWordsIsFine() throws {
+        let button = #"""
+            { "type": "Button", "props": { "title": { "string": "home.count", "args": [ { "=": "settings.limit" } ] } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+        try withSettings.adding(words: ["home.count": "%lld items"]).home(body: button).validate()
+    }
+
+    @Test func aRemoteValueThatCanFailInRequiredWordsDoesntDecideAFeature() {
+        let button = #"""
+            { "type": "Button",
+              "props": { "title": { "string": "home.name", "args": [ { "=": "screen.names[settings.limit]" } ] } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+        let errors = withSettings.adding(words: ["home.name": "%@"]).home(extra: labelAndNames, body: button).errors()
+        #expect(errors == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteValueInARequiredPropertyOfANodeThatOnlyShowsIsFine() throws {
+        let text = #"""
+            { "type": "Text", "props": { "text": { "=": "settings.isEnabled ? screen.label : screen.names[0]" } } }
+            """#
+        try withSettings.home(extra: labelAndNames, body: text).validate()
+    }
+
+    @Test func aRemoteValueInAnOptionalTextPropertyIsFine() throws {
+        let row = #"""
+            { "type": "ListRow",
+              "props": { "title": { "string": "home.title" }, "subtitle": { "=": "screen.names[settings.limit]" } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+        try withSettings.home(extra: labelAndNames, body: row).validate()
+    }
+
     // MARK: State a remote limit bounds
 
     /// Screen state with an integer `quantity` and a bool `flag`, and `extra` screen keys after it.

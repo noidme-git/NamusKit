@@ -70,33 +70,50 @@ extension Linker {
     ///
     /// - its `if`, `disabled`, `concealed` or `skeleton`, which decide whether a person can use the node and all it
     ///   holds;
-    /// - any of its properties, of any type, when it has a fallback: a required property with no value, or whose
-    ///   formula fails, draws the fallback instead of the node, so the remote value picks between the two;
+    /// - any of its properties, of any type, when it has a fallback;
+    /// - a required property, of any type and with or without a fallback, through a formula that can be unavailable
+    ///   at run time (see `canBeUnavailable(_:in:)`): an unavailable required value replaces the node with its
+    ///   fallback or, with none, with the renderer's neutral placeholder, so the remote value picks whether the node
+    ///   is there;
     /// - one of its component's own non-text values, such as whether it's visible, which rows it lists or a limit.
-    ///   Words only show. A limit only bounds the node's own binding, so that binding stays, and its state is then
-    ///   followed as bounded by a remote value (`RemoteReach.bounded`), which a later guard can't read.
+    ///   Words that are always there only show. A limit only bounds the node's own binding, so that binding stays,
+    ///   and its state is then followed as bounded by a remote value (`RemoteReach.bounded`), which a later guard
+    ///   can't read.
     ///
     /// A Fragment's other properties are arguments, followed into its parameters instead.
     private func remoteGate(of node: Node, schema: ComponentSchema?, in outer: NodeScope) -> NodeScope {
         var scope = outer
         scope.bindsUnderRemoteLimit = false
         guard !scope.isGated else { return scope }
-        let readsRemote = { (formula: Formula) in scope.formulas.readsRemote(formula) }
+        let context = scope.formulas
         let guards = [node.modifiers.disabled, node.modifiers.concealed, node.modifiers.skeleton]
             .flatMap { $0?.formulas ?? [] } + (node.condition.map { [$0] } ?? [])
-        if guards.contains(where: readsRemote) {
+        // Each property a remote value reaches: its declaration, and the formulas in it that read the remote value.
+        let remote = node.properties.compactMap { name, value -> (ComponentSchema.Property?, [Formula])? in
+            let formulas = value.formulas.filter(context.readsRemote)
+            return formulas.isEmpty ? nil : (schema?.property(named: name), formulas)
+        }
+        let decidesPresence = remote.contains { property, formulas in
+            node.fallback != nil
+                || (property?.isRequired == true && formulas.contains { canBeUnavailable($0, in: context) })
+        }
+        if guards.contains(where: context.readsRemote) || decidesPresence {
             scope.isGated = true
-        } else if node.fallback != nil,
-                  node.properties.values.contains(where: { $0.formulas.contains(where: readsRemote) }) {
-            scope.isGated = true
-        } else if node.properties.contains(where: { name, value in
-            guard let property = schema?.property(named: name), property.type.unwrapped != .text else { return false }
-            return value.formulas.contains(where: readsRemote)
-        }) {
+        } else if remote.contains(where: { property, _ in property.map { $0.type.unwrapped != .text } ?? false }) {
             scope.isGated = true
             scope.bindsUnderRemoteLimit = true
         }
         return scope
+    }
+
+    /// Whether `formula` can be unavailable at run time where it's written: anything but reading a value that's
+    /// always there. An index, arithmetic, a function or a conditional can fail (an index out of range, a division
+    /// by zero, two currencies), and so can a value that may be missing.
+    private func canBeUnavailable(_ formula: Formula, in context: FormulaContext) -> Bool {
+        guard formula.syntax.path != nil,
+              let value = try? FormulaTypeChecker(table: table).check(formula, in: context)
+        else { return true }
+        return value.type.isOptional
     }
 
     /// The node's properties, by the kind of node; returns the scopes its slots are checked in, when they differ.
