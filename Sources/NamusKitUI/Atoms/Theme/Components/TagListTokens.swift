@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// ```swift
 /// ProfileInterests()
-///     .componentTokens(\.tagList, TagListTokens(highlightTone: .success, highlightSymbol: "star"))
+///     .componentTokens(\.tagList, TagListTokens(highlightTone: .success, highlightSymbol: "person.2.fill"))
 /// ```
 ///
 /// The colour is a tone, never a colour, so the theme's checks cover it (``Theme/verify(overrides:)``). Whatever the
@@ -15,7 +15,7 @@ import SwiftUI
 public struct TagListTokens: Sendable, Hashable {
     /// The tone a highlighted tag is drawn in. Nil: the accent.
     public var highlightTone: Tone?
-    /// The SF Symbol a highlighted tag leads with. Nil: two people, "person.2".
+    /// The SF Symbol a highlighted tag leads with, one that says "in common". Nil: two people, "person.2".
     public var highlightSymbol: String?
 
     /// Creates tag list tokens; each value left out keeps the theme's.
