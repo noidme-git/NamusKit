@@ -18,9 +18,9 @@ import SwiftUI
 ///
 /// VoiceOver reads it as one element: the app's sentence, then how far along it is as a whole percentage, rounded
 /// down, so it says "100 percent" only once it's reached. When the threshold is reached while it shows, VoiceOver
-/// announces the sentence, where it was given as a key, a resource or a string, or the kit's "Reached" where it was a
-/// `Text`. It writes to the log under "ui.threshold-note", at debug, each time the threshold is reached and each time
-/// it's no longer: never the sentence, an amount or the progress.
+/// announces the sentence, where it was given as a resource or a string, or the kit's "Reached" where it was a key or a
+/// `Text`, whose words the kit can't read back. It writes to the log under "ui.threshold-note", at debug, each time the
+/// threshold is reached and each time it's no longer: never the sentence, an amount or the progress.
 ///
 /// Don't use it for progress people wait on, such as a download: that's a `ProgressView`. Don't make up an urgency the
 /// app's numbers don't have.

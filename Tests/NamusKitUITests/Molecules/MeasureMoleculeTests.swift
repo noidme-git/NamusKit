@@ -106,7 +106,7 @@ struct MeasureMoleculeTests {
         #expect(gauge.englishValue == "99%")
     }
 
-    @Test("Reaching the threshold while it shows announces the app's sentence, or Reached for a Text, and only then")
+    @Test("Reaching the threshold while it shows announces the app's sentence, or Reached for a key or a Text, once")
     func thresholdAnnounces() {
         let heard = HeardAnnouncements()
         func note(_ progress: Double, sentence: String?) -> some View {
@@ -120,12 +120,20 @@ struct MeasureMoleculeTests {
             .environment(\.announcer, Announcer { heard.announce($0) })
             .environment(\.locale, Self.english)
         }
+        func keyed(_ progress: Double) -> some View {
+            ThresholdNote(LocalizedStringKey("Free delivery unlocked"), progress: progress)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Self.english)
+        }
         let given = Stage(note(0.5, sentence: "Free delivery unlocked"))
         given.show(note(1, sentence: "Free delivery unlocked"))
         given.show(note(0.4, sentence: "Free delivery unlocked"))
         let text = Stage(note(0.8, sentence: nil))
         text.show(note(1.2, sentence: nil))
-        #expect(heard.words == ["Free delivery unlocked", "Reached"])
+        // A key's words are looked up where the app's strings are, which the kit can't read back.
+        let key = Stage(keyed(0.8))
+        key.show(keyed(1))
+        #expect(heard.words == ["Free delivery unlocked", "Reached", "Reached"])
         #expect(String(localized: ThresholdNoteLook.reached) == "Reached")
     }
 
@@ -196,6 +204,7 @@ struct MeasureMoleculeTests {
         let applied = AppliedAccessibilityReading.values(in: card)
         #expect(applied.contains(CompletenessCardLook.accessibility))
         #expect(CompletenessCardLook.accessibility.element == .container)
+        #expect(CompletenessCardLook.accessibility.englishLabel == "Complete", "a labelled group, as a molecule is")
         #expect(applied.contains(GaugeLook.accessibility(value: 0.6)))
         #expect(GaugeLook.accessibility(value: 0.6).englishValue == "60%")
         #expect(applied.contains(ButtonChromeLook.labelAccessibility), "the next step takes the focus ring")
