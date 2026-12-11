@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$comment": {
+      "$ref": "common.schema.json#/$defs/comment"
+    },
+    "brand": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "accent": {
+          "description": "a colour: # and six uppercase hex digits, such as #6B4FD8",
+          "pattern": "^#[0-9A-F]{6}$",
+          "type": "string"
+        },
+        "danger": {
+          "description": "a colour: # and six uppercase hex digits, such as #6B4FD8",
+          "pattern": "^#[0-9A-F]{6}$",
+          "type": "string"
+        },
+        "success": {
+          "description": "a colour: # and six uppercase hex digits, such as #6B4FD8",
+          "pattern": "^#[0-9A-F]{6}$",
+          "type": "string"
+        },
+        "tintsSurfaces": {
+          "type": "boolean"
+        },
+        "typography": {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "common.schema.json#/$defs/comment"
+            },
+            "design": {
+              "enum": ["default", "rounded", "serif", "monospaced"],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "warning": {
+          "description": "a colour: # and six uppercase hex digits, such as #6B4FD8",
+          "pattern": "^#[0-9A-F]{6}$",
+          "type": "string"
+        }
+      },
+      "required": ["accent"],
+      "type": "object"
+    },
+    "components": {
+      "$ref": "common.schema.json#/$defs/componentTokens"
+    },
+    "family": {
+      "enum": ["glass", "solid", "elevated", "outlined", "immersive", "highContrast"],
+      "type": "string"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "kind": {
+      "const": "theme"
+    },
+    "namus": {
+      "$ref": "common.schema.json#/$defs/version"
+    }
+  },
+  "required": ["namus", "kind", "id", "family", "brand"],
+  "title": "Namus 0.1: a theme file",
+  "type": "object"
+}

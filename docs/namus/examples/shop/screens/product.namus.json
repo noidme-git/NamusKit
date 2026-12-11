@@ -1,0 +1,175 @@
+{
+  "namus": "0.1",
+  "kind": "screen",
+  "id": "product",
+  "title": { "string": "product.screenTitle" },
+  "titleDisplay": "inline",
+  "params": { "productID": "id" },
+  "state": {
+    "quantity": { "type": "integer", "initial": 1, "range": [1, 20] },
+    "isAdding": { "type": "bool", "initial": false },
+    "showsAdded": { "type": "bool", "initial": false }
+  },
+  "data": {
+    "product": { "source": "shop.product", "with": { "id": { "=": "params.productID" } } }
+  },
+  "on": { "refresh": [ { "do": "data.reload", "source": "product" } ] },
+  "actions": {
+    "addToCart": [
+      { "do": "state.set", "path": "screen.isAdding", "value": true },
+      {
+        "do": "api.send",
+        "endpoint": "shop.addToCart",
+        "with": {
+          "productID": { "=": "params.productID" },
+          "quantity": { "=": "screen.quantity" }
+        },
+        "then": [
+          { "do": "state.set", "path": "app.cartCount", "value": { "=": "result.lineCount" } },
+          { "do": "state.set", "path": "screen.showsAdded", "value": true }
+        ],
+        "catch": [ { "do": "alert.show", "alert": "addFailed" } ],
+        "finally": [ { "do": "state.set", "path": "screen.isAdding", "value": false } ]
+      }
+    ]
+  },
+  "alerts": {
+    "addFailed": {
+      "title": { "string": "product.addFailed.title" },
+      "message": { "string": "product.addFailed.message" },
+      "buttons": [
+        { "title": { "string": "common.retry" }, "do": [ { "do": "run", "actions": "addToCart" } ] },
+        { "title": { "string": "common.cancel" }, "role": "cancel" }
+      ]
+    }
+  },
+  "body": {
+    "type": "DataPhase",
+    "props": { "data": "product" },
+    "slots": {
+      "loading": { "type": "ProgressView" },
+      "failed": {
+        "type": "EmptyState",
+        "props": {
+          "title": { "string": "common.loadFailed.title" },
+          "systemImage": "wifi.exclamationmark",
+          "description": { "string": "common.loadFailed.description" }
+        },
+        "slots": {
+          "actions": {
+            "type": "Button",
+            "props": { "title": { "string": "common.retry" }, "style": "secondary" },
+            "on": { "tap": [ { "do": "data.reload", "source": "product" } ] }
+          }
+        }
+      },
+      "loaded": {
+        "type": "ScrollView",
+        "children": [
+          {
+            "type": "VStack",
+            "props": { "alignment": "leading", "spacing": "medium" },
+            "modifiers": { "padding": "large" },
+            "children": [
+              {
+                "type": "Banner",
+                "if": { "=": "screen.showsAdded" },
+                "props": {
+                  "title": { "string": "product.added.title" },
+                  "message": { "string": "product.added.message", "args": [ { "=": "app.cartCount" } ] },
+                  "systemImage": "checkmark.circle",
+                  "tone": "success",
+                  "isPresented": { "bind": "screen.showsAdded" }
+                }
+              },
+              {
+                "type": "ProductImage",
+                "if": { "=": "data.product.value.image != null" },
+                "props": { "image": { "=": "data.product.value.image" } }
+              },
+              {
+                "type": "Text",
+                "props": { "text": { "=": "data.product.value.title" }, "role": "title" },
+                "a11y": { "isHeader": true }
+              },
+              {
+                "type": "Text",
+                "if": { "=": "data.product.value.brand != null" },
+                "props": { "text": { "=": "data.product.value.brand" }, "role": "secondary" }
+              },
+              {
+                "type": "HStack",
+                "props": { "alignment": "firstTextBaseline", "spacing": "small" },
+                "a11y": { "combine": true },
+                "children": [
+                  {
+                    "type": "PriceText",
+                    "props": { "price": { "=": "data.product.value.price" }, "emphasis": "prominent" }
+                  },
+                  {
+                    "type": "OriginalPriceText",
+                    "if": { "=": "data.product.value.originalPrice != null" },
+                    "props": {
+                      "price": { "=": "data.product.value.originalPrice" },
+                      "caption": { "string": "product.mrpCaption" }
+                    }
+                  },
+                  {
+                    "type": "Badge",
+                    "if": { "=": "data.product.value.originalPrice != null" },
+                    "props": {
+                      "fraction": { "=": "1 - (ratio(data.product.value.price, data.product.value.originalPrice) ?? 1)" }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "HStack",
+                "if": { "=": "settings.showsRatings && data.product.value.rating != null" },
+                "props": { "spacing": "xSmall" },
+                "a11y": { "combine": true },
+                "children": [
+                  { "type": "RatingSymbol", "props": { "fill": 1 }, "a11y": { "hidden": true } },
+                  {
+                    "type": "Text",
+                    "props": {
+                      "text": {
+                        "string": "product.rating",
+                        "args": [
+                          { "=": "data.product.value.rating.average" },
+                          { "=": "data.product.value.rating.count" }
+                        ]
+                      },
+                      "role": "secondary"
+                    }
+                  }
+                ]
+              },
+              { "type": "AvailabilityText", "props": { "status": { "=": "data.product.value.stock.status" } } },
+              {
+                "type": "Stepper",
+                "props": {
+                  "label": { "string": "product.quantity", "args": [ { "=": "screen.quantity" } ] },
+                  "value": { "bind": "screen.quantity" },
+                  "minimum": 1,
+                  "maximum": { "=": "settings.maximumQuantity" }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "bottomBar": {
+    "type": "Button",
+    "if": { "=": "data.product.phase == 'loaded'" },
+    "props": { "title": { "string": "product.addToCart" }, "style": "primary" },
+    "modifiers": {
+      "frame": { "width": "fill" },
+      "padding": "medium",
+      "disabled": { "=": "!data.product.value.stock.isAvailable || screen.isAdding" }
+    },
+    "on": { "tap": [ { "do": "run", "actions": "addToCart" } ] }
+  }
+}
