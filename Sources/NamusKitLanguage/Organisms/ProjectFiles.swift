@@ -103,9 +103,11 @@ struct ProjectFolder {
         return files
     }
 
+    /// The path of `file` in the project. The enumerator builds each URL from the resolved root, so a link keeps its
+    /// own path here rather than its target's.
     private func relativePath(of file: URL, in root: URL) -> String {
         let base = root.standardizedFileURL.pathComponents
-        let components = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        let components = file.standardizedFileURL.pathComponents
         guard components.starts(with: base) else { return file.lastPathComponent }
         return components.dropFirst(base.count).joined(separator: "/")
     }
