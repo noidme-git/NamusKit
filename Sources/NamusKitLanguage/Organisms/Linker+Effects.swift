@@ -39,9 +39,9 @@ extension Linker {
         if let range = declaration.range, let number = Self.number(of: value), !range.contains(number) {
             report(.valueOutOfRange, file: scope.file, at: valuePointer, "The value is outside \(path)'s range.")
         }
-        if let maximum = declaration.maximumLength, case .string(let text) = value,
-           text.unicodeScalars.count > maximum {
-            report(.valueOutOfRange, file: scope.file, at: valuePointer, "The text is longer than \(path)'s maxLength.")
+        if case .string(let text) = value, text.unicodeScalars.count > maximumLength(of: declaration) {
+            let bound = declaration.maximumLength == nil ? "state holds" : "\(path)'s maxLength"
+            report(.valueOutOfRange, file: scope.file, at: valuePointer, "The text is longer than \(bound).")
         }
     }
 

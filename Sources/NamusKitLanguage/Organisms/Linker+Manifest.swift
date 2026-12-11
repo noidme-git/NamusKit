@@ -268,6 +268,12 @@ extension Linker {
 
     // MARK: State
 
+    /// The most characters text in state of `declaration` holds: its declared `maxLength`, or the limits' bound for
+    /// state, as the app holds it at run time.
+    func maximumLength(of declaration: StateDeclaration) -> Int {
+        declaration.maximumLength ?? limits.stateStringLength
+    }
+
     mutating func checkStateDeclaration(
         _ declaration: StateDeclaration,
         scope: StatePath.Scope,
@@ -296,18 +302,20 @@ extension Linker {
                 report(.invalidFormat, file: file, at: pointer.appending("range"), "Only a number has a range.")
             }
         }
-        if let maximumLength = declaration.maximumLength {
-            switch declaration.type.unwrapped {
-            case .string, .id:
-                if case .string(let text)? = initial, text.unicodeScalars.count > maximumLength {
-                    report(
-                        .valueOutOfRange,
-                        file: file,
-                        at: pointer.appending("initial"),
-                        "The initial text is longer than the declared maxLength."
-                    )
-                }
-            default:
+        switch declaration.type.unwrapped {
+        case .string, .id:
+            if case .string(let text)? = initial, text.unicodeScalars.count > maximumLength(of: declaration) {
+                report(
+                    .valueOutOfRange,
+                    file: file,
+                    at: pointer.appending("initial"),
+                    declaration.maximumLength == nil
+                        ? "The initial text is longer than state holds: at most \(limits.stateStringLength) characters."
+                        : "The initial text is longer than the declared maxLength."
+                )
+            }
+        default:
+            if declaration.maximumLength != nil {
                 report(.invalidFormat, file: file, at: pointer.appending("maxLength"), "Only text has a maxLength.")
             }
         }

@@ -17,8 +17,8 @@ import Testing
     /// An expiry a day after ``now``, as RFC 3339.
     static let tomorrow = "2027-01-16T08:00:00Z"
 
-    /// An app whose settings take remote values signed by ``signer``.
-    func app() throws -> ValidatedApp {
+    /// An app whose settings take remote values signed by ``signer``, validated with `limits`.
+    func app(limits: Limits = .standard) throws -> ValidatedApp {
         let publicKey = signer.verifyingKey.base64URLEncodedString()
         return try TestProject.minimal
             .manifest(
@@ -47,7 +47,7 @@ import Testing
                   "remote": { "endpoint": "config.settings", "signedBy": "\#(publicKey)", "refresh": "PT1H" } }
                 """#
             )
-            .validate()
+            .validate(limits: limits)
     }
 
     /// The canonical payload text binding `values` to an app, an expiry and a sequence.
