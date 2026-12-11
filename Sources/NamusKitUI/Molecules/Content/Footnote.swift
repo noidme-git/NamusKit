@@ -13,10 +13,10 @@ import SwiftUI
 /// ```
 ///
 /// The line is in the footnote role unless the ``FootnoteTokens`` say otherwise, and wraps rather than being cut
-/// short. Given `learnMore`, a "Learn more" button follows it, a ``TextButtonStyle`` button in the accent, which takes
-/// taps over at least ``HitArea/minimumSize``, shows the theme's focus ring under a keyboard and answers to its words in
-/// Voice Control. It opens a sheet with the full explanation, which scrolls when it's long, and a "Done" button to close
-/// it, on the theme's ``SurfaceRole/sheet`` surface.
+/// short. Given `learnMore`, a "Learn more" button follows it, a ``TextButtonStyle`` button in the accent, which
+/// takes taps over at least ``HitArea/minimumSize``, shows the theme's focus ring under a keyboard and answers to its
+/// words in Voice Control. It opens a sheet with the full explanation, which scrolls when it's long, and a "Done"
+/// button to close it, on the theme's ``SurfaceRole/sheet`` surface.
 ///
 /// VoiceOver reads the line, then the button; in the sheet, the explanation, then "Done".
 ///
@@ -90,7 +90,7 @@ public struct Footnote: View {
 }
 
 /// The sheet with a footnote's full explanation, and a "Done" button that closes it.
-private struct FootnoteSheet: View {
+struct FootnoteSheet: View {
     let explanation: Text
     let isPresented: Binding<Bool>
 
@@ -130,7 +130,10 @@ enum FootnoteLook {
         LocalizedStringResource(
             "Learn more",
             bundle: #bundle,
-            comment: "A button after a short note under a setting or a form; it opens a sheet with the full explanation."
+            comment: """
+                A button after a short note under a setting or a form; \
+                it opens a sheet with the full explanation.
+                """
         )
     }
 

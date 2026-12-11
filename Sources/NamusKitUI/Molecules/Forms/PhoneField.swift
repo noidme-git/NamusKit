@@ -120,7 +120,10 @@ enum PhoneFieldLook {
         LocalizedStringResource(
             "Country code",
             bundle: #bundle,
-            comment: "The spoken name of the button before a phone number that shows the country's calling code, such as +91."
+            comment: """
+                The spoken name of the button before a phone number \
+                that shows the country's calling code, such as +91.
+                """
         )
     }
 

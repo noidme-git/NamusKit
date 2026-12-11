@@ -20,9 +20,9 @@ import SwiftUI
 ///
 /// While it's ``GateState/locked``, the content is blurred past recognition under a lock and the app's message, which
 /// says why it's hidden, and the action follows it as a ``SecondaryButtonStyle`` button. Once the action is taken and
-/// waits on someone else, ``GateState/requested``, the button says "Requested" and takes no taps. ``GateState/unlocked``
-/// shows the content as it is, with no button. Content and button sit on the theme's ``SurfaceRole/card``, with the
-/// space from the ``GatedContentTokens``.
+/// waits on someone else, ``GateState/requested``, the button says "Requested" and takes no taps.
+/// ``GateState/unlocked`` shows the content as it is, with no button. Content and button sit on the theme's
+/// ``SurfaceRole/card``, with the space from the ``GatedContentTokens``.
 ///
 /// The message is the real reason, and the action the real way forward: the ``GateReason`` says which, and the log
 /// writes it. Keep what the person may not see off the device until they may, as `concealed(_:label:)` says: this only
@@ -33,8 +33,8 @@ import SwiftUI
 /// ring. When the state changes while it shows, VoiceOver hears "Locked", "Requested" or "Unlocked".
 ///
 /// It writes to the log under "ui.gated-content": at notice as it appears, as its state or reason changes and as it
-/// goes, with both; at info each tap on its action, with the reason; and at debug as it announces a change. The
-/// concealment writes under "ui.concealed" as the content is hidden or shown. Never the message or the content.
+/// goes, with both; and at info each tap on its action, with the reason. The concealment writes under "ui.concealed"
+/// as the content is hidden or shown. Never the message or the content.
 ///
 /// Don't use it to hurry anyone or to hide a price: the message says what's true, and the action does what it says.
 ///
@@ -107,7 +107,7 @@ public struct GatedContent<Content: View>: View {
         .viewAccessibility(GatedContentLook.accessibility)
         .logsShowing(GatedContentSummary(state: state, reason: reason), as: GatedContentEvents.self)
         .onChange(of: state) { _, state in
-            GatedContentLook.stateChanged(to: state, events: GatedContentEvents(log: log), locale: locale)
+            GatedContentLook.stateChanged(to: state, locale: locale)
         }
     }
 }
@@ -173,7 +173,10 @@ enum GatedContentLook {
                 "gated-content.unlocked",
                 defaultValue: "Unlocked",
                 bundle: #bundle,
-                comment: "What VoiceOver says when hidden photos or details become visible, such as after an accepted request."
+                comment: """
+                    What VoiceOver says when hidden photos or details become \
+                    visible, such as after an accepted request.
+                    """
             )
         }
     }
@@ -184,16 +187,15 @@ enum GatedContentLook {
         action()
     }
 
-    /// The state changed to `state` while the content showed: announced in `locale`, and written to `events`.
+    /// The state changed to `state` while the content showed: announced in `locale`. The log has it from the change of
+    /// what the content shows.
     static func stateChanged(
         to state: GateState,
-        events: GatedContentEvents,
         locale: Locale,
         announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
     ) {
         var words = announcement(for: state)
         words.locale = locale
-        events.announced(state)
         announce(String(localized: words))
     }
 }
@@ -229,11 +231,6 @@ struct GatedContentEvents: ShowingEvents {
     /// A person tapped the way forward for content hidden for `reason`.
     func actionTapped(reason: GateReason) {
         log.info("actionTapped reason=\(name: reason)")
-    }
-
-    /// The content announced its change to `state`.
-    func announced(_ state: GateState) {
-        log.debug("announced state=\(name: state)")
     }
 }
 

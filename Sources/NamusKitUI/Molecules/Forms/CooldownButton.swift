@@ -24,7 +24,7 @@ import SwiftUI
 /// read, or else "Available now". Voice Control answers to its title.
 ///
 /// It writes to the log under "ui.cooldown-button": at debug its phase as it appears and each change, `cooling`,
-/// `ready` or `working`, and as it announces it's ready; at info each tap. Never its title or the time left.
+/// `ready` or `working`; at info each tap. Never its title or the time left.
 ///
 /// Don't use it to hurry anyone: it waits for the app's real date. Don't use it for a countdown that isn't a wait
 /// before an action: that's ``CountdownText``.
@@ -296,12 +296,11 @@ enum CooldownButtonLook {
         guard previous == .cooling, phase == .ready else { return }
         var words = readyAnnouncement(spokenTitle: spokenTitle)
         words.locale = locale
-        events.announced(spoken: spokenTitle != nil)
         announce(String(localized: words))
     }
 }
 
-/// What a cooldown button writes to the log, under "ui.cooldown-button": its phase, taps and announcements. Never its
+/// What a cooldown button writes to the log, under "ui.cooldown-button": its phase and taps. Never its
 /// title or the time left.
 struct CooldownButtonEvents {
     private let log: Log
@@ -322,11 +321,6 @@ struct CooldownButtonEvents {
     /// A person tapped the button.
     func tapped() {
         log.info("tapped")
-    }
-
-    /// The button announced it's ready, naming itself (`spoken`) or not.
-    func announced(spoken: Bool) {
-        log.debug("announced spoken=\(spoken)")
     }
 }
 
