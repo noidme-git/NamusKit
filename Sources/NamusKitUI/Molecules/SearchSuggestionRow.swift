@@ -39,8 +39,8 @@ import SwiftUI
 /// Don't use it for a search result: that's the app's own row for what was found. Don't search inside it: the matches
 /// come from the app.
 ///
-/// - Made of: an ``Icon`` of its kind, a ``MatchHighlightText`` of its words, and an ``IconButton`` to fill the field;
-///   the kit's edge swipe for a recent search people can delete.
+/// - Made of: an ``Icon`` of its kind, a ``MatchHighlightText`` of its words with a ``TextMarkRoom`` above and below
+///   them, and an ``IconButton`` to fill the field; the kit's edge swipe for a recent search people can delete.
 /// - Used by: an app's search suggestions, recent searches and categories under a ``SearchField``.
 public struct SearchSuggestionRow: View {
     /// What a suggestion is.
@@ -131,6 +131,7 @@ public struct SearchSuggestionRow: View {
             HStack(spacing: spacing) {
                 Icon(systemImage: SearchSuggestionRowLook.symbol(of: kind, tokens: tokens))
                 MatchHighlightText(text, highlights: highlights)
+                    .textMarkRoom(.vertical)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minHeight: theme.density.minimumRowHeight)
