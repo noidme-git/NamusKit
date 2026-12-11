@@ -47,6 +47,27 @@ struct SearchFieldTests {
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Red") })
     }
 
+    /// The ring took the clear button's place and VoiceOver heard nothing of it.
+    @Test("Searching starts with \"In progress\" announced and written at debug; stopping is only written")
+    func searchingIsAnnounced() {
+        let log = MoleculeLog()
+        let heard = HeardAnnouncements()
+        func field(isSubmitting: Bool) -> some View {
+            SearchField(String("Search"), text: .constant("Red shoes"), isSubmitting: isSubmitting)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Locale(identifier: "en"))
+                .log(log.log)
+        }
+        let stage = Stage(field(isSubmitting: false))
+        stage.show(field(isSubmitting: true))
+        stage.show(field(isSubmitting: false))
+        #expect(heard.words == ["In progress"])
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "submitting isSubmitting=true"),
+            LogCoverageTests.Written(.debug, "submitting isSubmitting=false")
+        ])
+    }
+
     @Test("The field draws inside its frame in every theme and both directions, with words and while searching",
           arguments: Theme.Family.allCases, MoleculeDirection.directions)
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
