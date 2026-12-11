@@ -130,17 +130,24 @@ enum MoleculeScripts {
         #expect(!drawn.overflows, "drawn outside its frame", sourceLocation: sourceLocation)
     }
 
-    /// Checks that `view`'s numbers draw in the script's own digits, not Latin ones, and inside its frame.
+    /// Checks that `view`'s numbers draw in the script's own digits, not Latin ones, and inside its frame, `width`
+    /// points wide or at its ideal width.
     static func expectNativeDigits(
         _ view: some View,
         sample: ScriptSample,
         textSize: DynamicTypeSize,
+        width: CGFloat? = nil,
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
-        let native = try ScriptDrawing.draw(view, textSize: textSize, locale: sample.nativeDigits)
+        let native = try ScriptDrawing.draw(view, textSize: textSize, locale: sample.nativeDigits, width: width)
         #expect(native.pixels.isVisible(inside: native.frame), sourceLocation: sourceLocation)
         #expect(!native.overflows, "drawn outside its frame", sourceLocation: sourceLocation)
-        let latin = try ScriptDrawing.draw(view, textSize: textSize, locale: ScriptRenderingTests.latinDigits)
+        let latin = try ScriptDrawing.draw(
+            view,
+            textSize: textSize,
+            locale: ScriptRenderingTests.latinDigits,
+            width: width
+        )
         #expect(ScriptDrawing.differ(native, latin), "drawn in the script's digits", sourceLocation: sourceLocation)
     }
 }
