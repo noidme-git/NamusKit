@@ -199,9 +199,8 @@ struct ShapeChecker {
         if let nearest = candidates.first, Diagnostic.isNearMiss(nearest, of: tag) {
             message += " Did you mean \(nearest)?"
         }
-        return [
-            Diagnostic(.notOneOf, file: site.file, at: site.pointer.appending(tagged.tag), message, candidates: candidates)
-        ]
+        let pointer = site.pointer.appending(tagged.tag)
+        return [Diagnostic(.notOneOf, file: site.file, at: pointer, message, candidates: candidates)]
     }
 
     private static func check(
