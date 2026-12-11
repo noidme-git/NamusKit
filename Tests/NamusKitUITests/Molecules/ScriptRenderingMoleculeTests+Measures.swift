@@ -94,9 +94,9 @@ extension ScriptRenderingMoleculeTests {
         "A shared contact's line shows whole under the name, with its buttons inside a narrow phone",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
-    func contactCard(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+    func sharedContactCard(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { line in
-            ContactCard(sample.name, subtitle: line, relation: .unknown) {} onAction: { _ in }
+            SharedContactCard(sample.name, subtitle: line, relation: .unknown) {} onAction: { _ in }
         }
     }
 }

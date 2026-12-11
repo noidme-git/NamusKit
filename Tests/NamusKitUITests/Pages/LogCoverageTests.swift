@@ -150,7 +150,7 @@ struct LogCoverageTests {
         case .completenessCard: driveCompletenessCard(log)
         case .dataTable: driveDataTable(log)
         case .placeRow: drivePlaceRow(log)
-        case .contactCard: driveContactCard(log)
+        case .sharedContactCard: driveSharedContactCard(log)
         case .securityCodeCard: driveSecurityCodeCard(log)
         case .shutterButton: driveShutterButton(log)
         case .themePicker: driveThemePicker(log)
