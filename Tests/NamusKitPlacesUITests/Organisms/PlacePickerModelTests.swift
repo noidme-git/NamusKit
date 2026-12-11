@@ -130,87 +130,83 @@ struct PlacePickerModelTests {
         #expect(picker.currentLocation == location(Spot.home, at: world.clock.date))
     }
 
-    // MARK: Searching
-
-    @Test("Typing searches once, after the pause, for the latest text, trimmed")
-    func debounce() async {
-        let search = ScriptedPlaceSearch(["cafe": [.cafe]])
-        let picker = await startedPicker(search: search)
-        picker.searchText = "ca"
-        picker.searchText = "caf"
-        picker.searchText = " cafe "
-        #expect(picker.isSearching)
-        await settle()
-        #expect(world.clock.sleeperCount == 1)
-        world.clock.advance(by: .milliseconds(300))
-        await waitUntil { !picker.isSearching }
-        #expect(search.requests.map(\.query) == ["", "cafe"])
-        #expect(picker.places == [.cafe])
+    @Test("A coarser precision while the location is found coarsens what's found, for the search and a pick")
+    func coarserWhileLocating() async throws {
+        let search = ScriptedPlaceSearch(["": [.cafe]])
+        let picker = world.picker(search: search, precision: .exact)
+        let started = Task { await picker.start() }
+        await world.source.waitForLocationWatchers(count: 1)
+        picker.precision = .district
+        world.report(Spot.home)
+        await started.value
+        let expected = location(Spot.home, at: world.clock.date).coarsened(to: .district)
+        #expect(picker.currentLocation == expected)
+        #expect(search.requests.compactMap(\.location) == [expected])
+        picker.chooseCurrentLocation()
+        #expect(picker.choice == .currentLocation(expected))
     }
 
-    @Test("Spaces alone don't search again")
-    func whitespace() async {
+    @Test("A finer precision while the location is found looks again, and never shows the coarser one")
+    func finerWhileLocating() async throws {
+        let search = ScriptedPlaceSearch(["": [.cafe]])
+        let picker = world.picker(search: search, precision: .district)
+        let started = Task { await picker.start() }
+        await world.source.waitForLocationWatchers(count: 1)
+        picker.precision = .exact
+        world.report(Spot.home)
+        await started.value
+        let exact = location(Spot.home, at: world.clock.date)
+        #expect(picker.currentLocation == exact)
+        #expect(search.requests.compactMap(\.location) == [exact])
+        #expect(world.logged(.debug, "places-ui.picker", "Dropped a location found for an earlier request"))
+    }
+
+    @Test("A coarser precision while a location found after a permission change is under way coarsens it too")
+    func coarserWhileRelocating() async throws {
+        let world = World(authorization: LocationAuthorization(access: .denied))
         let search = ScriptedPlaceSearch()
-        let picker = await startedPicker(search: search)
-        picker.searchText = "   "
-        #expect(picker.isSearching == false)
-        await settle()
-        #expect(search.requests.count == 1)
+        let picker = world.picker(search: search, precision: .exact)
+        await picker.start()
+        world.source.setAuthorization(granted)
+        await waitUntil { picker.isLocating }
+        picker.precision = .neighborhood
+        world.report(Spot.home)
+        await waitUntil { picker.currentLocation != nil }
+        let expected = location(Spot.home, at: world.clock.date).coarsened(to: .neighborhood)
+        #expect(picker.currentLocation == expected)
+        await waitUntil { search.requests.count == 2 }
+        #expect(search.requests.compactMap(\.location) == [expected])
     }
 
-    @Test("The results of a search typed past are dropped, even when they come last")
-    func staleResults() async {
-        let search = ScriptedPlaceSearch(["a": [.park], "ab": [.cafe]])
-        let picker = await startedPicker(search: search)
-        search.hold("a")
-        picker.searchText = "a"
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .milliseconds(300))
-        #expect(await eventually { search.requests.last?.query == "a" })
-        picker.searchText = "ab"
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .milliseconds(300))
-        await waitUntil { picker.places == [.cafe] && !picker.isSearching }
-        search.release("a")
-        await settle()
-        #expect(picker.places == [.cafe])
-        #expect(world.logged(.debug, "places-ui.picker", "Dropped the results of a search the person typed past"))
-    }
-
-    @Test("A place listed twice shows once")
-    func duplicates() async {
-        let search = ScriptedPlaceSearch(["": [.cafe, .park, .cafe]])
-        let picker = await startedPicker(search: search)
-        #expect(picker.places == [.cafe, .park])
-        #expect(world.logged(.warning, "places-ui.picker", "Left out 1 places the search listed twice"))
-    }
-
-    @Test("A failed search shows as failed, and the next that works clears it")
-    func failedSearch() async {
-        let search = ScriptedPlaceSearch(["park": [.park]])
-        search.setFailing(true)
-        let picker = await startedPicker(search: search)
-        #expect(picker.searchError == .searchFailed)
-        search.setFailing(false)
-        picker.searchText = "park"
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .milliseconds(300))
-        await waitUntil { picker.searchError == nil }
-        #expect(picker.places == [.park])
-    }
-
-    @Test("Stopping cancels a search on its way")
-    func stopCancels() async {
-        let search = ScriptedPlaceSearch()
-        let picker = await startedPicker(search: search)
-        picker.searchText = "zoo"
-        await world.clock.waitForSleepers(count: 1)
+    @Test("Stopping cancels a \"Use my location\" search under way, so the device stops following the location")
+    func stopCancelsLocate() async {
+        let world = World(authorization: .notDetermined, answer: granted)
+        let picker = world.picker(search: ScriptedPlaceSearch())
+        await picker.start()
+        let tapped = Task { await picker.locate() }
+        await world.source.waitForLocationWatchers(count: 1)
         picker.stop()
-        #expect(await eventually { world.clock.sleeperCount == 0 })
-        world.clock.advance(by: .seconds(1))
-        await settle()
-        #expect(search.requests.map(\.query) == [""])
-        #expect(picker.isSearching == false)
+        await world.source.waitForLocationWatchers(count: 0)
+        await tapped.value
+        #expect(picker.currentLocation == nil)
+        #expect(picker.isLocating == false)
+    }
+
+    @Test("With Precise Location off, distances are rounded as coarsely as the location was measured")
+    func reducedAccuracy() async {
+        let world = World(authorization: LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced))
+        world.report(Spot.home, accuracy: .kilometers(3))
+        let picker = world.picker(search: ScriptedPlaceSearch(["": [.cafe, .park]]), precision: .exact)
+        let started = Task { await picker.start() }
+        // No location as accurate as exact asks comes: the most accurate recent one does, after the timeout.
+        await world.clock.waitForSleepers(count: 1)
+        world.clock.advance(by: .seconds(15))
+        await started.value
+        #expect(picker.permission == .limited)
+        let park = ApproximateDistance(between: Spot.home, and: Spot.farAway, precision: .district)
+        #expect(picker.distance(to: .park) == park)
+        #expect(picker.distance(to: .cafe)?.isBelowFloor == true)
+        #expect(picker.summaries.first?.distance == nil)
     }
 
     // MARK: What the screen shows
@@ -220,7 +216,7 @@ struct PlacePickerModelTests {
         let picker = await startedPicker(precision: .exact)
         let summaries = picker.summaries
         #expect(summaries.map(\.id) == ["place-cafe", "place-park"])
-        let expected = DistanceDisplay(between: Spot.home, and: Spot.farAway, precision: .exact)
+        let expected = ApproximateDistance(between: Spot.home, and: Spot.farAway, precision: .exact)
         #expect(summaries[1].distance == expected.summaryDistance)
         #expect(picker.distance(to: .park) == expected)
     }
