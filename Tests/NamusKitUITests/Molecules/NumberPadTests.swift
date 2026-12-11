@@ -1,0 +1,169 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+@MainActor
+struct NumberPadTests {
+    static let english = Locale(identifier: "en")
+
+    @Test("Digits add up to the length; delete takes the last; biometrics runs the app's; no digit is logged")
+    func press() {
+        let log = MoleculeLog()
+        let events = NumberPadEvents(log: log.log)
+        let code = HeldValue("")
+        for digit in [4, 8, 2, 9, 1] {
+            NumberPadLook.press(.digit(digit), code: code.binding, length: 4, events: events, onBiometrics: nil)
+        }
+        #expect(code.value == "4829")
+        NumberPadLook.press(.digit(12), code: HeldValue("").binding, length: 4, events: events, onBiometrics: nil)
+        NumberPadLook.press(.delete, code: code.binding, length: 4, events: events, onBiometrics: nil)
+        #expect(code.value == "482")
+        let empty = HeldValue("")
+        NumberPadLook.press(.delete, code: empty.binding, length: 4, events: events, onBiometrics: nil)
+        #expect(empty.value.isEmpty)
+        var unlocked = 0
+        NumberPadLook.press(.biometrics, code: code.binding, length: 4, events: events) { unlocked += 1 }
+        #expect(unlocked == 1)
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "deleteTapped"),
+            LogCoverageTests.Written(.info, "deleteTapped"),
+            LogCoverageTests.Written(.info, "biometricsTapped")
+        ])
+        #expect(log.sink.entries.allSatisfy { !$0.message.contains("48") })
+    }
+
+    @Test("How many digits are entered is written as it changes, and the code completed once, as it reaches the length")
+    func counts() {
+        let log = MoleculeLog()
+        let events = NumberPadEvents(log: log.log)
+        NumberPadLook.countChanged(from: 5, to: 6, length: 6, events: events)
+        NumberPadLook.countChanged(from: 6, to: 5, length: 6, events: events)
+        NumberPadLook.countChanged(from: 5, to: 0, length: 6, events: events)
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "entered count=6"),
+            LogCoverageTests.Written(.info, "completed"),
+            LogCoverageTests.Written(.debug, "entered count=5"),
+            LogCoverageTests.Written(.debug, "entered count=0")
+        ])
+    }
+
+    @Test("A refused code is written at warning and announced")
+    func rejected() {
+        let log = MoleculeLog()
+        let heard = HeardAnnouncements()
+        NumberPadLook.rejected(
+            events: NumberPadEvents(log: log.log),
+            locale: Self.english,
+            announcer: Announcer { heard.announce($0) }
+        )
+        #expect(heard.words == ["Passcode not accepted"])
+        #expect(log.written == [LogCoverageTests.Written(.warning, "rejected")])
+    }
+
+    @Test("Drawn under the announcer, a pad the app refuses announces it, and one it locks says there were too many")
+    func announcesAsDrawn() {
+        let heard = HeardAnnouncements()
+        let end = Date.now.addingTimeInterval(300)
+        func pad(isRejected: Bool, lockedUntil: Date?) -> some View {
+            NumberPad(code: .constant("1234"), length: 4, isRejected: isRejected, lockedUntil: lockedUntil)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Self.english)
+        }
+        let stage = Stage(pad(isRejected: false, lockedUntil: nil))
+        stage.show(pad(isRejected: true, lockedUntil: nil))
+        stage.show(pad(isRejected: true, lockedUntil: end))
+        #expect(heard.words == ["Passcode not accepted", "Too many attempts"])
+    }
+
+    @Test("The keys wait until the lockout's end and come back at it")
+    func lockout() {
+        let end = Date(timeIntervalSince1970: 1_000)
+        #expect(NumberPadLook.isLocked(until: end, at: Date(timeIntervalSince1970: 999)))
+        #expect(!NumberPadLook.isLocked(until: end, at: end))
+        #expect(!NumberPadLook.isLocked(until: nil, at: end))
+        #expect(NumberPadLook.lockoutAccessibility.englishLabel == "Try again in")
+    }
+
+    @Test("A refused code shakes the dots, settling back; where motion is reduced they fade instead and don't move")
+    func shake() {
+        let offsets = NumberPadLook.shakeOffsets(distance: 8)
+        #expect(offsets.last == 0)
+        #expect(offsets.map(abs).max() == 8)
+        #expect(NumberPadLook.shakeOffsets(distance: 0).allSatisfy { $0 == 0 })
+        #expect(NumberPadLook.fadeOpacities(isReduced: true, floor: 0.5) == [0.5, 1])
+        #expect(NumberPadLook.fadeOpacities(isReduced: false, floor: 0.5) == [1])
+    }
+
+    @Test("Keys carry a phone keypad's letters, 2 to 9")
+    func letters() {
+        #expect(NumberPadLook.letters(2) == "ABC")
+        #expect(NumberPadLook.letters(7) == "PQRS")
+        #expect(NumberPadLook.letters(0) == nil)
+        #expect(NumberPadLook.letters(1) == nil)
+    }
+
+    @Test("VoiceOver reads the dots as how many digits are entered, never the digits; each key by its digit")
+    func spokenWords() {
+        let dots = NumberPadLook.dotsAccessibility(count: 2, length: 6)
+        #expect(dots.element == .ignoringParts)
+        #expect(dots.englishLabel == "Passcode")
+        #expect(dots.englishValue == "2 of 6 digits entered")
+        #expect(NumberPadLook.dotsAccessibility(count: 9, length: 6).englishValue == "6 of 6 digits entered")
+        let key = NumberPadLook.keyAccessibility(7)
+        #expect(key.englishLabel == "7")
+        #expect(key.inputLabels.map(\.english) == ["7"])
+        #expect(key.showsLargeContentViewer)
+        #expect(BuiltStrings.string(NumberPadLook.deleteWords, in: Self.english) == "Delete digit")
+        #expect(BuiltStrings.string(NumberPadLook.biometricsWords(.touchID), in: Self.english) == "Use Touch ID")
+        #expect(NumberPadLook.biometricsSymbol(.faceID) == "faceid")
+    }
+
+    @Test("As drawn, every key is a kit button, taking the keyboard's focus ring and taps over the minimum area")
+    func keys() {
+        let applied = AppliedAccessibilityReading.values(in: NumberPad(code: .constant("")) {})
+        // Ten digits, delete and biometrics.
+        #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 12)
+        #expect(applied.filter(\.showsLargeContentViewer).count >= 10)
+    }
+
+    @Test(
+        "How many digits are entered reads in each language, its numbers in the order it puts them",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
+        arguments: [
+            ("en", "2 of 6 digits entered"),
+            ("hi", "6 में से 2 अंक दर्ज किए गए"),
+            ("ta", "6-இல் 2 இலக்கங்கள் உள்ளிடப்பட்டன"),
+            ("te", "6 లో 2 అంకెలు నమోదు చేశారు")
+        ]
+    )
+    func entered(language: String, words: String) throws {
+        let locale = try #require(BuiltStrings.languages[language])
+        #expect(BuiltStrings.string(NumberPadLook.enteredWords(2, of: 6), in: locale) == words)
+    }
+
+    @Test(
+        "The keys lay out as a phone's keypad in every theme and both directions, inside the frame",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func draws(family: Theme.Family, direction: LayoutDirection) throws {
+        try MoleculeDirection.expectDraws(
+            NumberPad(code: .constant("12")) {},
+            width: 300,
+            height: 460,
+            family: family,
+            direction: direction
+        )
+    }
+
+    @Test("Keys keep their size, so the pad fits a narrow phone at the largest text size, in each script's digits",
+          arguments: ScriptSample.all)
+    func scripts(sample: ScriptSample) throws {
+        try MoleculeScripts.expectInside(
+            NumberPad(code: .constant("12")) {},
+            textSize: .accessibility5,
+            locale: sample.nativeDigits,
+            width: MoleculeScripts.narrowWidth
+        )
+    }
+}
