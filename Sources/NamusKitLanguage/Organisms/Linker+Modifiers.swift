@@ -93,13 +93,13 @@ extension Linker {
 
     // A remote value is only ever shown. The validator follows it by the paths a formula reads (see
     // `FormulaContext.remotePaths`), and by control flow, which `remoteGate(of:schema:in:)` decides for every node:
-    // a guard that reads one, a property that picks between a node and its fallback, or a component's own non-text
-    // value (such as which rows a `ForEach` lists) makes a gated scope, as an action's `if` does for the action. A
-    // gated scope holds no guarded effect: nothing that navigates, opens a link or uses a capability, and nothing that
-    // writes state, which a later guard could read. Named lists, alerts and fragments are followed to what they run.
-    // A value a remote value chose is refused in a state write or an argument, so it can't be carried somewhere else
-    // and decide there. A value it only bounds, as a remote limit bounds the state a control binds, is followed
-    // instead: into the state written from it and the parameters given it, where it gates as a remote value does.
+    // a node is gated unless every value in it that a remote value reaches is on that gate's allowlist, as an
+    // action's `if` gates the action. A gated scope holds no guarded effect: nothing that navigates, opens a link or
+    // uses a capability, and nothing that writes state, which a later guard could read. Named lists, alerts and
+    // fragments are followed to what they run. A value a remote value chose is refused in a state write or an
+    // argument, so it can't be carried somewhere else and decide there. A value it only bounds, as a remote limit
+    // bounds the state a control binds, is followed instead: into the state written from it and the parameters given
+    // it, where it gates as a remote value does.
 
     /// A named part a search for guarded effects has entered, so a cycle of lists, alerts or fragments ends.
     enum EffectSource: Hashable {

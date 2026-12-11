@@ -351,24 +351,34 @@ rest apply.
 
 **What a setting can't do.** A setting is a value, never behaviour. A remote value is only shown: the validator
 follows it through every formula that reads it, and through a `ForEach` element taken from a list it chose. One rule
-decides, for every kind of node, whether a remote value gates the node: it does when the value reaches
+decides, for every kind of node, whether a remote value gates the node, and it fails closed. A `Fragment` node is
+first expanded: its properties other than `fragment` are bound, as arguments, to the parameters of the fragment it
+names, and the fragment's body is checked with a parameter followed as bounded when any `Fragment` node binds a
+bounded value to it (a value a remote value chose is refused as an argument, below). Then every value in the node that a remote value reaches is collected: its `if`, `disabled`,
+`concealed`, `skeleton` and `surface`, what VoiceOver reads, and every property, declared or not, required or not,
+of any type, including the arguments of words and the formulas nested in them. The node is gated unless every one
+of those values is on this allowlist, and each entry needs the node to have no `fallback` and every formula that
+reads the remote value to be a plain read of a value that's always there (a setting has its default, bounded state
+its initial value, and a value that may be missing has an optional type), so it's never unavailable at run time and
+can't swap the node for its fallback or placeholder:
 
-- the node's `if`, `disabled`, `concealed` or `skeleton`;
-- any of the node's properties, of any type, when the node has a `fallback`;
-- a required property, of any type including text and whether or not the node has a `fallback`, through a formula
-  that can be unavailable at run time: anything but reading a value that's always there, such as an index, arithmetic,
-  a function, a conditional or a value that may be missing. An unavailable required value replaces the node with its
-  fallback or the renderer's placeholder, so a remote value there decides whether the node is there;
-- one of the component's own non-text values, such as whether it's visible, a `ForEach`'s items, or a limit such as a
-  `Stepper`'s `maximum`. Words that read a remote value as it is, such as `{"string": "cart.limit", "args": [{"=":
-  "settings.maximumQuantity"}]}`, only show.
+| Shape | Where | What it decides | Why |
+|---|---|---|---|
+| words read as they are, such as `{"string": "cart.limit", "args": [{"=": "settings.maximumQuantity"}]}` | a text property the component declares, or an `a11y` label, hint, value or action name | nothing: the node isn't gated | words only show |
+| a value read as it is, such as a `Stepper`'s `maximum` | a non-text value property the component declares | the node is gated, but keeps its own binding | a limit only bounds what the node's own binding holds |
+| a bounded value read as it is, such as `screen.quantity` | an argument to a parameter the fragment declares | nothing: the node isn't gated | the parameter is followed as bounded in the fragment's body |
+
+Everything else gates the node: a guard, a surface, a property or parameter nothing declares, any formula that can be
+unavailable (an index, arithmetic, a function, a conditional, `??` or a value that may be missing), any value on a
+node with a `fallback`, and any place or shape this list doesn't name, including a node kind, property or parameter
+added later.
 
 A gated node, and everything it holds (children, slots, fallback, events, accessibility actions and inserted
 fragments), may not navigate, open a link, use a capability or write state (a `state.set`, a `state.reset` or a
 binding, which a later `if` could read), directly, through a named list, through an alert's options, or through a
 fragment. An action's own `if` gates the action the same way.
 
-Only the node's own binding stays when the gate is its own non-text value: a remote limit bounds what a person can
+Only the node's own binding stays, and only when the gate is the allowlist's second entry: a remote limit bounds what a person can
 pick, so the bound state is then followed as bounded by a remote value, and so is every piece of state written from
 it and every screen or fragment parameter given it. A guard, a `ForEach`'s items or a fallback choice that reads
 bounded state gates its node as a remote value does, so a remote limit can't decide through the state it bounds

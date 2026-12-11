@@ -29,8 +29,8 @@ extension Linker {
         var element = TypedValue(.any)
         var reach = RemoteReach.none
         if case .formula(let items)? = node.properties["items"] {
-            // Which rows a remote value chose is gated with the node (see `remoteGate`); each row's element is as
-            // remote as the list.
+            // Which rows a remote value chose is gated with the node (see `remoteGate(of:schema:in:)`); each row's
+            // element is as remote as the list.
             reach = scope.formulas.remoteReach(of: items)
             if let list = check(items, in: scope.formulas, file: file, at: props.appending("items")) {
                 switch list.type {
@@ -128,7 +128,9 @@ extension Linker {
         return ["loaded": loaded, "empty": loaded, "failed": failed]
     }
 
-    /// Checks a `Fragment` node: the fragment it names, and its other properties as the fragment's parameters.
+    /// Checks a `Fragment` node: the fragment it names, and its other properties as arguments to the fragment's
+    /// parameters. Whether a remote value in an argument gates the node is decided where every node's is, by
+    /// `remoteGate(of:schema:in:)`.
     mutating func checkFragmentNode(_ node: Node, in scope: NodeScope, at pointer: JSONPointer) {
         let file = scope.file
         let props = pointer.appending("props")
