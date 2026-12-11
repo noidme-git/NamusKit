@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$comment": {
+      "$ref": "common.schema.json#/$defs/comment"
+    },
+    "endpoints": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "backend": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "body": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "$comment": {
+                  "$ref": "common.schema.json#/$defs/comment"
+                },
+                "param": {
+                  "$ref": "common.schema.json#/$defs/identifier"
+                }
+              },
+              "required": ["param"],
+              "type": "object"
+            },
+            "maxProperties": 32,
+            "propertyNames": {
+              "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+              "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "isIdempotent": {
+            "type": "boolean"
+          },
+          "maxResponseBytes": {
+            "maximum": 8388608,
+            "minimum": 1024,
+            "type": "integer"
+          },
+          "method": {
+            "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"],
+            "type": "string"
+          },
+          "params": {
+            "$ref": "common.schema.json#/$defs/parameters"
+          },
+          "path": {
+            "items": {
+              "oneOf": [
+                {
+                  "description": "a path segment: 1 to 64 unreserved URL characters",
+                  "pattern": "^[A-Za-z0-9._~-]{1,64}$",
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "$comment": {
+                      "$ref": "common.schema.json#/$defs/comment"
+                    },
+                    "param": {
+                      "$ref": "common.schema.json#/$defs/identifier"
+                    }
+                  },
+                  "required": ["param"],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          },
+          "query": {
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "description": "a fixed query value of at most 256 characters",
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "$comment": {
+                      "$ref": "common.schema.json#/$defs/comment"
+                    },
+                    "param": {
+                      "$ref": "common.schema.json#/$defs/identifier"
+                    }
+                  },
+                  "required": ["param"],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxProperties": 16,
+            "propertyNames": {
+              "description": "a path segment: 1 to 64 unreserved URL characters",
+              "pattern": "^[A-Za-z0-9._~-]{1,64}$",
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "response": {
+            "$ref": "common.schema.json#/$defs/type"
+          },
+          "timeout": {
+            "$ref": "common.schema.json#/$defs/duration"
+          }
+        },
+        "required": ["backend", "method", "path", "response"],
+        "type": "object"
+      },
+      "maxProperties": 64,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "kind": {
+      "const": "data"
+    },
+    "namus": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "sources": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": ["endpoint"]
+          },
+          {
+            "required": ["provider"]
+          },
+          {
+            "required": ["socket"]
+          },
+          {
+            "required": ["static", "staticType"]
+          }
+        ],
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "cache": {
+            "additionalProperties": false,
+            "properties": {
+              "$comment": {
+                "$ref": "common.schema.json#/$defs/comment"
+              },
+              "maxAge": {
+                "$ref": "common.schema.json#/$defs/duration"
+              },
+              "storage": {
+                "enum": ["memory", "disk"],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "endpoint": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "pageSize": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "$ref": "common.schema.json#/$defs/qualifiedName"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "socket": {
+            "additionalProperties": false,
+            "properties": {
+              "$comment": {
+                "$ref": "common.schema.json#/$defs/comment"
+              },
+              "backend": {
+                "$ref": "common.schema.json#/$defs/identifier"
+              },
+              "message": {
+                "$ref": "common.schema.json#/$defs/type"
+              },
+              "path": {
+                "items": {
+                  "description": "a path segment: 1 to 64 unreserved URL characters",
+                  "pattern": "^[A-Za-z0-9._~-]{1,64}$",
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array"
+              }
+            },
+            "required": ["backend", "path", "message"],
+            "type": "object"
+          },
+          "static": {
+            "description": "a bundled JSON file beside the data file, such as helplines.json",
+            "pattern": "^[a-z][A-Za-z0-9-]{0,47}\\.json$",
+            "type": "string"
+          },
+          "staticType": {
+            "$ref": "common.schema.json#/$defs/type"
+          }
+        },
+        "type": "object"
+      },
+      "maxProperties": 64,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "types": {
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "additionalProperties": {
+              "$ref": "common.schema.json#/$defs/type"
+            },
+            "maxProperties": 64,
+            "minProperties": 1,
+            "propertyNames": {
+              "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+              "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+              "type": "string"
+            },
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "$comment": {
+                "$ref": "common.schema.json#/$defs/comment"
+              },
+              "enum": {
+                "items": {
+                  "$ref": "common.schema.json#/$defs/identifier"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              }
+            },
+            "required": ["enum"],
+            "type": "object"
+          }
+        ]
+      },
+      "maxProperties": 64,
+      "propertyNames": {
+        "description": "a type name: upper camel case, 1 to 48 characters, such as Product",
+        "pattern": "^[A-Z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    }
+  },
+  "required": ["namus", "kind", "id"],
+  "title": "Namus 0.1: a data file",
+  "type": "object"
+}
