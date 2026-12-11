@@ -32,7 +32,7 @@ import SwiftUI
 /// screen more than one: it's the main action, and the actions beside it are ``SecondaryButtonStyle``'s.
 ///
 /// - Made of: the tone's fill and content colour, in the theme's button shape and padding.
-/// - Used by: an app's main actions.
+/// - Used by: ``SecurityCodeCard``'s Mark as verified, and an app's main actions.
 public struct PrimaryButtonStyle: ButtonStyle {
     private let tone: Tone
     private let shape: ButtonBorderShape?
@@ -66,7 +66,7 @@ public struct PrimaryButtonStyle: ButtonStyle {
 /// ``PrimaryButtonStyle``.
 ///
 /// - Made of: the tone's quiet surface and text colour, in the theme's button shape and padding.
-/// - Used by: an app's actions beside the main one.
+/// - Used by: ``SecurityCodeCard``'s Scan code and Copy, and an app's actions beside the main one.
 public struct SecondaryButtonStyle: ButtonStyle {
     private let tone: Tone
     private let shape: ButtonBorderShape?
@@ -168,7 +168,8 @@ public struct FloatingButtonStyle: ButtonStyle {
 /// ``SecondaryButtonStyle``'s.
 ///
 /// - Made of: the label in the control-label text look and the tone's text colour, the theme's focus ring and press.
-/// - Used by: ``SectionHeader``, ``ExpandableText``, ``Banner``'s actions, and an app's actions inside content.
+/// - Used by: ``SectionHeader``, ``ExpandableText``, ``Banner``'s actions, ``CompletenessCard``'s next step,
+///   ``SharedContactCard``'s actions, and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone
 
