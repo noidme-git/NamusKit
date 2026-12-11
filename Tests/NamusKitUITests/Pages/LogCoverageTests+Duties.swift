@@ -54,6 +54,7 @@ extension LogCoverageTests {
         case tagList
         case priceLabel, ratingIndicator
         case avatarPresence, avatarRing
+        case avatarStack, receiptRow
 
         /// Why it writes nothing.
         var reason: String {
@@ -148,8 +149,10 @@ extension LogCoverageTests {
                 "PriceLabel only shows the prices it's given; an amount is never logged, and the app writes the change."
             case .ratingIndicator:
                 "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
-            case .avatarPresence, .avatarRing:
+            case .avatarPresence, .avatarRing, .avatarStack:
                 peopleReason
+            case .receiptRow:
+                "ReceiptRow only shows the status or member and the date it's given; the app writes the receipts."
             }
         }
     }

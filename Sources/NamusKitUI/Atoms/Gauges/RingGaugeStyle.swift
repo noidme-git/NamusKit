@@ -26,11 +26,28 @@ import SwiftUI
 /// percentage, or none: a count or any other figure in it would reach only the people who see it. It writes nothing
 /// to the log; the view that sets its value writes the change.
 ///
-/// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`.
+/// ## As a score
+///
+/// A score, such as how complete a profile is or how well two people match, is this gauge and no type of its own: the
+/// app gives the share, the words that say what it measures, and the tone of its band, which it decides by its own
+/// thresholds, such as the warning below a third and success above two thirds. VoiceOver reads it as "Complete, 60
+/// percent".
+///
+/// ```swift
+/// Gauge(value: score) {
+///     Text("Complete")
+/// } currentValueLabel: {
+///     Text(score, format: .percent.precision(.fractionLength(0)).rounded(rule: .down))
+/// }
+/// .gaugeStyle(.ring(tone: score < 1 / 3 ? .warning : score > 2 / 3 ? .success : .accent))
+/// ```
+///
+/// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`. Don't show a score
+/// the app hasn't worked out: the kit doesn't make one up.
 ///
 /// - Made of: the kit's ring renderer, filled to the value in the track's colours, the value's label inside, and the
 ///   label below in a text role.
-/// - Used by: an app's scores and completeness.
+/// - Used by: an app's scores, such as compatibility, and completeness.
 public struct RingGaugeStyle: GaugeStyle {
     private let tone: Tone
 

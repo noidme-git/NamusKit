@@ -42,8 +42,16 @@ struct WebsiteGalleryTests {
             "people.avatarPresence", "people.avatarPresenceLarge", "people.avatarEditable",
             "people.avatarRingSegments", "people.avatarRingProgress", "people.avatarDecorated",
             "people.addressCard",
-            "people.addressCardSelectable", "people.addressCardUnavailable"
+            "people.addressCardSelectable", "people.addressCardUnavailable",
+            "people.avatarStack", "people.avatarStackOverflow",
+            "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
+            "entry.numberPadLocked",
+            "input.pollOptionRow", "input.pollOptionRowResults", "input.suggestionChips", "input.holdToConfirmButton",
+            "display.quotaMeter", "display.quotaMeterExhausted", "display.quotaMeterUnlimited", "display.receiptRow",
+            "display.receiptRowMember"
         ])
+        // A score is a ring gauge, an atom's style, and no molecule of its own.
+        #expect(entries.first { $0.id == "control.scoreGauge" }?.level == .atoms)
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
     }

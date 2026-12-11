@@ -129,6 +129,12 @@ struct LogCoverageTests {
         case .codeField: driveCodeField(log)
         case .copyableText: driveCopyableText(log)
         case .addressCard: driveAddressCard(log)
+        case .couponField: driveCouponField(log)
+        case .numberPad: driveNumberPad(log)
+        case .pollOptionRow: drivePollOptionRow(log)
+        case .suggestionChips: driveSuggestionChips(log)
+        case .holdToConfirmButton: driveHoldToConfirmButton(log)
+        case .quotaMeter: driveQuotaMeter(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity
