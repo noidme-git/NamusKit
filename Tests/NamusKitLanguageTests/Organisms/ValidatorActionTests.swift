@@ -57,6 +57,25 @@ import Testing
         #expect(project.errors() == [.capabilityNotDeclared])
     }
 
+    @Test func aMisspeltActionOfTheLanguageNamesTheOneMeant() throws {
+        let set = #"[ { "do": "state.sett", "path": "screen.copy", "value": "x" } ]"#
+        let diagnostics = project().home(body: button(set)).diagnostics().filter { $0.severity == .error }
+        #expect(diagnostics.map(\.code) == [.notOneOf])
+        let diagnostic = try #require(diagnostics.first)
+        #expect(diagnostic.pointer.description.hasSuffix("/do"))
+        #expect(diagnostic.candidates.first == "state.set")
+        #expect(diagnostic.message.contains("Did you mean state.set?"))
+    }
+
+    @Test func anUnknownNameComesWithTheNamesNearestIt() throws {
+        let push = #"[ { "do": "navigate.push", "screen": "hme" } ]"#
+        let errors = project().home(body: button(push)).diagnostics().filter { $0.severity == .error }
+        let diagnostic = try #require(errors.first)
+        #expect(diagnostic.code == .unknownScreen)
+        #expect(diagnostic.candidates == ["home", "camera"])
+        #expect(diagnostic.message.hasSuffix("Did you mean home?"))
+    }
+
     @Test func aCapabilityDeclaredIsRegistered() {
         let project = project(capabilities: ["api.send", "payment.charge"]).home(body: button(save(#""hello""#)))
         #expect(project.errors() == [.capabilityNotRegistered])

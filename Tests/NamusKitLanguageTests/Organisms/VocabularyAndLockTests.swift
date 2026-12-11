@@ -46,6 +46,28 @@ import Testing
         #expect(vocabulary.problems.allSatisfy { $0.file == Vocabulary.registryFile })
     }
 
+    @Test func noCapabilityIsRegisteredInAnAreaOfTheLanguagesOwnActions() {
+        let names: [QualifiedName] = ["navigate.push", "state.sett", "navigate.forward", "data.export", "theme.pick"]
+        let vocabulary = Vocabulary(
+            registry: {
+                var registry = Registry()
+                for name in names { registry.add(Capability(name, effects: [.storage]) { _ in .null }) }
+                registry.add(Capability("navigation.share", effects: [.storage]) { _ in .null })
+                return registry
+            }()
+        )
+        #expect(vocabulary.problems.map(\.code) == Array(repeating: .duplicateName, count: names.count))
+        #expect(Set(vocabulary.capabilities.keys) == ["navigation.share"])
+    }
+
+    @Test func theGrammarListsExactlyTheLanguagesOwnActions() {
+        guard case .tagged(let tagged) = Grammar.action else {
+            Issue.record("An action is a tagged shape")
+            return
+        }
+        #expect(Set(tagged.cases.map(\.value)) == Action.builtInNames)
+    }
+
     @Test func aProviderWhoseItemTypeIsDeclaredTwiceDifferentlyIsKeptOut() {
         let vocabulary = TestVocabulary.vocabulary { registry in
             registry.add(RecordType("MessageRow", fields: [RecordType.Field("id", .id)]))
