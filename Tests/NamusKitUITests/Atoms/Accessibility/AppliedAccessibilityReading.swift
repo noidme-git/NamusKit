@@ -26,6 +26,86 @@ enum AppliedAccessibilityReading {
     }
 }
 
+/// A view drawn off screen, and kept drawn, so a test runs its accessibility actions as VoiceOver does: a swipe up or
+/// down on an adjustable element, a named action, or activation. Each runs what the drawn view gave
+/// `viewAccessibility(_:perform:)`, read through ``AppliedAccessibilityActions``: so a test checks what a real
+/// component does when VoiceOver asks, not a value or a rule it called itself.
+@MainActor
+final class DrawnAccessibility {
+    /// Why an action couldn't run.
+    enum Missing: Error {
+        case adjustable
+        case namedAction(String)
+        case activation
+    }
+
+    private let renderer: ImageRenderer<AnyView>
+    private let recording: Recording
+
+    /// Draws `view` under `theme`.
+    init(_ view: some View, theme: Theme = .glass) {
+        let recording = Recording()
+        self.recording = recording
+        renderer = ImageRenderer(content: AnyView(
+            view
+                .theme(theme)
+                .overlayPreferenceValue(AppliedAccessibilityActions.self) { performers -> Color in
+                    recording.performers = performers
+                    return Color.clear
+                }
+        ))
+        _ = renderer.cgImage
+    }
+
+    /// Every value the drawn views applied, inner views first.
+    var applied: [ViewAccessibility] {
+        recording.performers.map(\.accessibility)
+    }
+
+    /// Swipes up, for `.increment`, or down on the first adjustable element whose value `matches`.
+    func adjust(
+        _ direction: AccessibilityAdjustmentDirection,
+        where matches: (ViewAccessibility) -> Bool = { _ in true }
+    ) throws {
+        guard let performer = recording.performers.first(where: {
+            $0.accessibility.adjustment != nil && matches($0.accessibility)
+        }), let adjustment = performer.accessibility.adjustment else {
+            throw Missing.adjustable
+        }
+        switch direction {
+        case .increment: performer.perform(adjustment.increment)
+        case .decrement: performer.perform(adjustment.decrement)
+        @unknown default: throw Missing.adjustable
+        }
+    }
+
+    /// Runs the first action offered under `name`, in English, as VoiceOver's Actions rotor does.
+    func performAction(named name: String) throws {
+        for performer in recording.performers {
+            if let named = performer.accessibility.actions.first(where: { $0.name.spokenEnglish == name }) {
+                performer.perform(named.action)
+                return
+            }
+        }
+        throw Missing.namedAction(name)
+    }
+
+    /// Activates the first element whose value `matches` and runs an action of its own, as a double tap does.
+    func activate(where matches: (ViewAccessibility) -> Bool = { _ in true }) throws {
+        guard let performer = recording.performers.first(where: {
+            $0.accessibility.activation != nil && matches($0.accessibility)
+        }), let activation = performer.accessibility.activation else {
+            throw Missing.activation
+        }
+        performer.perform(activation)
+    }
+
+    /// Where the drawing leaves what it read.
+    private final class Recording {
+        var performers: [AppliedAccessibilityActions.Performer] = []
+    }
+}
+
 /// What a ``ViewAccessibility`` gives VoiceOver and touch besides its words: whether it's skipped, how its parts make
 /// up elements, where its label comes from, whether it has a value and a hint, its traits, whether activating it runs
 /// an action of its own, how many actions it offers by name, whether it's adjustable, its tap area and whether a long

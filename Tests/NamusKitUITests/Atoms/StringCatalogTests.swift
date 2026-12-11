@@ -26,7 +26,11 @@ struct StringCatalogTests {
         "Rating", "No rating", "%lld of %lld", "In common", "%lld in common", "Ending soon",
         "Step %lld of %lld, not started", "Step %lld of %lld, current", "Step %lld of %lld, done",
         "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read more",
-        "Read less"
+        "Read less",
+        // Molecules: prices, ratings, choosing and adjusting, images, failures.
+        "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
+        "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
+        "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -39,7 +43,9 @@ struct StringCatalogTests {
         "step-status.failed": "Failed",
         // A countdown's end, a page indicator's name, and the names of the step bar, timeline and tag list groups.
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
-        "status-timeline.name": "History", "tag-list.name": "Tags"
+        "status-timeline.name": "History", "tag-list.name": "Tags",
+        // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
+        "quantity-stepper.remove": "Remove"
     ]
 
     let catalog: StringCatalog

@@ -116,6 +116,8 @@ struct AccessibilityCoverageTests {
         case .gesture(let sample): gestureReading(of: sample)
         case .progress(let sample): progressReading(of: sample)
         case .content(let sample): contentReading(of: sample)
+        case .input(let sample): inputReading(of: sample)
+        case .display(let sample): displayReading(of: sample)
         }
     }
 

@@ -27,7 +27,9 @@ extension Theme {
     /// tokens, and give their colours as a ``Tone``, never as a colour, so ``verify(overrides:)`` checks that they
     /// read: a theme's own alone, a part of the app's when it passes them as the overrides.
     ///
-    /// The tokens of more components follow the same pattern as they're added.
+    /// The tokens of more components follow the same pattern as they're added, at the end. Tokens are design decisions
+    /// below every level of component, so this registry holds a molecule's or an organism's as well as an atom's, and
+    /// names the component each styles, without using it.
     public struct Components: Sendable, Hashable {
         /// How chips look: ``Chip`` and ``ChipToggleStyle``.
         public var chip: ChipTokens
@@ -53,6 +55,26 @@ extension Theme {
         public var expandableText: ExpandableTextTokens
         /// How fact rows look: ``FactRow``.
         public var factRow: FactRowTokens
+        /// How price labels look: ``PriceLabel``.
+        public var priceLabel: PriceLabelTokens
+        /// How rating indicators look: ``RatingIndicator``.
+        public var ratingIndicator: RatingIndicatorTokens
+        /// How quantity steppers look: ``QuantityStepper``.
+        public var quantityStepper: QuantityStepperTokens
+        /// How range sliders look: ``RangeSlider``.
+        public var rangeSlider: RangeSliderTokens
+        /// How chip groups lay out their chips: ``ChipGroup``.
+        public var chipGroup: ChipGroupTokens
+        /// How filter tokens look: ``FilterToken``.
+        public var filterToken: FilterTokenTokens
+        /// How sort menus look: ``SortMenu``.
+        public var sortMenu: SortMenuTokens
+        /// How loaded images look: ``LoadedImage``.
+        public var loadedImage: LoadedImageTokens
+        /// How empty states look when something failed: ``EmptyState``.
+        public var emptyState: EmptyStateTokens
+        /// How action bars look: ``ActionBar``.
+        public var actionBar: ActionBarTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -69,6 +91,16 @@ extension Theme {
         ///   - sectionHeader: How section headers look.
         ///   - expandableText: How expandable text looks.
         ///   - factRow: How fact rows look.
+        ///   - priceLabel: How price labels look.
+        ///   - ratingIndicator: How rating indicators look.
+        ///   - quantityStepper: How quantity steppers look.
+        ///   - rangeSlider: How range sliders look.
+        ///   - chipGroup: How chip groups lay out their chips.
+        ///   - filterToken: How filter tokens look.
+        ///   - sortMenu: How sort menus look.
+        ///   - loadedImage: How loaded images look.
+        ///   - emptyState: How empty states look when something failed.
+        ///   - actionBar: How action bars look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -81,7 +113,17 @@ extension Theme {
             statusTimeline: StatusTimelineTokens = StatusTimelineTokens(),
             sectionHeader: SectionHeaderTokens = SectionHeaderTokens(),
             expandableText: ExpandableTextTokens = ExpandableTextTokens(),
-            factRow: FactRowTokens = FactRowTokens()
+            factRow: FactRowTokens = FactRowTokens(),
+            priceLabel: PriceLabelTokens = PriceLabelTokens(),
+            ratingIndicator: RatingIndicatorTokens = RatingIndicatorTokens(),
+            quantityStepper: QuantityStepperTokens = QuantityStepperTokens(),
+            rangeSlider: RangeSliderTokens = RangeSliderTokens(),
+            chipGroup: ChipGroupTokens = ChipGroupTokens(),
+            filterToken: FilterTokenTokens = FilterTokenTokens(),
+            sortMenu: SortMenuTokens = SortMenuTokens(),
+            loadedImage: LoadedImageTokens = LoadedImageTokens(),
+            emptyState: EmptyStateTokens = EmptyStateTokens(),
+            actionBar: ActionBarTokens = ActionBarTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -95,6 +137,16 @@ extension Theme {
             self.sectionHeader = sectionHeader
             self.expandableText = expandableText
             self.factRow = factRow
+            self.priceLabel = priceLabel
+            self.ratingIndicator = ratingIndicator
+            self.quantityStepper = quantityStepper
+            self.rangeSlider = rangeSlider
+            self.chipGroup = chipGroup
+            self.filterToken = filterToken
+            self.sortMenu = sortMenu
+            self.loadedImage = loadedImage
+            self.emptyState = emptyState
+            self.actionBar = actionBar
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -111,12 +163,22 @@ extension Theme {
                 statusTimeline: statusTimeline.overridden(by: overrides.statusTimeline),
                 sectionHeader: sectionHeader.overridden(by: overrides.sectionHeader),
                 expandableText: expandableText.overridden(by: overrides.expandableText),
-                factRow: factRow.overridden(by: overrides.factRow)
+                factRow: factRow.overridden(by: overrides.factRow),
+                priceLabel: priceLabel.overridden(by: overrides.priceLabel),
+                ratingIndicator: ratingIndicator.overridden(by: overrides.ratingIndicator),
+                quantityStepper: quantityStepper.overridden(by: overrides.quantityStepper),
+                rangeSlider: rangeSlider.overridden(by: overrides.rangeSlider),
+                chipGroup: chipGroup.overridden(by: overrides.chipGroup),
+                filterToken: filterToken.overridden(by: overrides.filterToken),
+                sortMenu: sortMenu.overridden(by: overrides.sortMenu),
+                loadedImage: loadedImage.overridden(by: overrides.loadedImage),
+                emptyState: emptyState.overridden(by: overrides.emptyState),
+                actionBar: actionBar.overridden(by: overrides.actionBar)
             )
         }
 
         /// The names of the components these overrides change, as the log writes them: "chip", "iconButton",
-        /// "bubble".
+        /// "bubble", "priceLabel" and so on.
         var overriddenNames: [String] {
             names(differingFrom: Components())
         }
@@ -135,7 +197,17 @@ extension Theme {
                 ("statusTimeline", statusTimeline != other.statusTimeline),
                 ("sectionHeader", sectionHeader != other.sectionHeader),
                 ("expandableText", expandableText != other.expandableText),
-                ("factRow", factRow != other.factRow)
+                ("factRow", factRow != other.factRow),
+                ("priceLabel", priceLabel != other.priceLabel),
+                ("ratingIndicator", ratingIndicator != other.ratingIndicator),
+                ("quantityStepper", quantityStepper != other.quantityStepper),
+                ("rangeSlider", rangeSlider != other.rangeSlider),
+                ("chipGroup", chipGroup != other.chipGroup),
+                ("filterToken", filterToken != other.filterToken),
+                ("sortMenu", sortMenu != other.sortMenu),
+                ("loadedImage", loadedImage != other.loadedImage),
+                ("emptyState", emptyState != other.emptyState),
+                ("actionBar", actionBar != other.actionBar)
             ]
             .filter { $0.1 }
             .map { $0.0 }
