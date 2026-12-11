@@ -44,7 +44,7 @@ public struct AppHost: View {
     public var body: some View {
         switch source {
         case .app(let app, let configuration):
-            RuntimeHost(app: app, configuration: configuration)
+            RuntimeHost { AppRuntime(app: app, configuration: configuration) }
         case .hosted(let hosted):
             HostedAppView(hosted: hosted)
         }
@@ -60,7 +60,7 @@ private struct HostedAppView: View {
         case .loading:
             ProgressView()
         case .ready(let app, let attempt):
-            RuntimeHost(app: app, configuration: hosted.configuration).id(attempt)
+            RuntimeHost { hosted.runtime(for: app) }.id(attempt)
         case .failed:
             EmptyState(Text(RendererStrings.couldNotStart), systemImage: "exclamationmark.triangle") {
                 Button(RendererStrings.tryAgain) { hosted.retry() }
@@ -72,8 +72,9 @@ private struct HostedAppView: View {
 
 /// Makes the app's runtime once, when the host first appears, and draws it.
 private struct RuntimeHost: View {
-    let app: ValidatedApp
-    let configuration: RendererConfiguration
+    /// Makes the run: directly for an app given to the host, through its ``HostedApp`` for one a module loads, so a
+    /// data wipe reaches its state.
+    let makeRuntime: @MainActor () -> AppRuntime
 
     @State private var runtime: AppRuntime?
 
@@ -81,7 +82,7 @@ private struct RuntimeHost: View {
         if let runtime {
             RuntimeView(runtime: runtime)
         } else {
-            Color.clear.onAppear { runtime = AppRuntime(app: app, configuration: configuration) }
+            Color.clear.onAppear { runtime = makeRuntime() }
         }
     }
 }

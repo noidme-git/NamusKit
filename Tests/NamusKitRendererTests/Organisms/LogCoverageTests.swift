@@ -253,14 +253,19 @@ struct LogCoverageTests {
         #expect(sink.entries.contains { $0.level == .warning && $0.category == "renderer.data" && $0.message == "Source missing can't reload: it isn't listening" })
     }
 
-    @Test func aWipeIsLogged() {
+    @Test func aWipeIsLogged() async throws {
         let sink = InMemoryLogSink()
         let kept = InMemoryKeyValueStore()
         let module = AppHostModule(configuration: RendererConfiguration(keptState: kept, clock: ManualClock(), log: TestRun.log(sink)))
+        let app = try await TestLoader.load(StateStoreTests.project.contents, adapters: try TestRegistrations.adapters())
+        await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
+        let runtime = module.app.runtime(for: app)
+        runtime.appState.set(.integer(4), at: "count")
         module.app.eraseKeptState()
         let nothing = HostedApp(configuration: RendererConfiguration(clock: ManualClock(), log: TestRun.log(sink)))
         nothing.eraseKeptState()
-        #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.host" && $0.message == "Erased the kept app state" })
+        #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.host" && $0.message == "Erased the kept app state, and reset it in 1 running app(s)" })
+        #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.state" && $0.message == "Forgot the kept app state: 1 value(s) back to their initial ones" })
         #expect(sink.entries.contains { $0.level == .debug && $0.category == "renderer.host" && $0.message == "Nothing to erase: no app state is kept" })
     }
 
