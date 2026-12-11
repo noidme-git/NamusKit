@@ -30,7 +30,7 @@ import SwiftUI
 ///
 /// - Made of: the kit's ring renderer, filled to the value in the track's colours, the value's label inside, and the
 ///   label below in a text role.
-/// - Used by: an app's scores and completeness.
+/// - Used by: ``CompletenessCard``, and an app's scores and completeness.
 public struct RingGaugeStyle: GaugeStyle {
     private let tone: Tone
 
