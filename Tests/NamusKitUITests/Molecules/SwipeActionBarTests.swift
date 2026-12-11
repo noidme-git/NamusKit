@@ -77,14 +77,44 @@ struct SwipeActionBarTests {
     func effectReads() {
         let effect = SwipeActionBarLook.buttonAccessibility(quota: nil, effectProgress: 0.409)
         #expect(effect.element == .combined)
-        #expect(effect.englishValue == "40%")
+        guard case .given(let alone)? = effect.value else {
+            Issue.record("the effect reads in the kit's words round its percentage")
+            return
+        }
+        #expect(alone.spokenWords == "40% left", "40% of what: of the effect's time")
         let both = SwipeActionBarLook.buttonAccessibility(quota: .unlimited, effectProgress: 0.4)
         guard case .given(let words)? = both.value else {
             Issue.record("the allowance and the effect read as one value")
             return
         }
         #expect(words.spokenWords.hasPrefix("Unlimited"))
-        #expect(words.spokenWords.contains("40%"))
+        #expect(words.spokenWords.hasSuffix("40% left"))
+    }
+
+    /// The ring took its width from the ring sizes, so at the default size it floated 8 to 10 points off the button,
+    /// and a button an app made wider than the ring had the ring drawn over its face.
+    @Test(
+        "A timed effect's ring clears its button by the tokens' gap, at every size, text scale and button width",
+        arguments: [IconButtonTokens(), IconButtonTokens(diameters: [.regular: 64, .large: 80])]
+    )
+    func ringEnclosesButton(buttons: IconButtonTokens) {
+        let theme = ResolvedTheme(theme: Theme(components: Theme.Components(iconButton: buttons)), settings: .standard)
+        for tokens in [SwipeActionBarTokens(), SwipeActionBarTokens(ringGap: 10)] {
+            let gap = tokens.ringGap(in: theme)
+            for size in [ControlSize.regular, .large] {
+                for textScale in [1, 1.5, 2] as [CGFloat] {
+                    let button = IconButtonMetrics(buttons, size: size, in: theme, textScale: textScale)
+                    let ring = SwipeActionBarLook.ringSide(around: button, tokens: tokens, in: theme)
+                    let inside = ring * (1 - 2 * RingMetrics.thicknessShare)
+                    #expect(abs(inside - (button.diameter + 2 * gap)) < 0.001, "\(size) at \(textScale)")
+                    let room = SwipeActionBarLook.ringRoom(ring: ring, button: button)
+                    #expect(abs(button.diameter + 2 * room - ring) < 0.001, "the button takes the ring's room")
+                }
+            }
+        }
+        #expect(SwipeActionBarTokens().ringGap(in: theme) == theme.spacing.xxSmall)
+        let none = IconButtonMetrics(buttons, size: .regular, in: theme, textScale: 1)
+        #expect(SwipeActionBarLook.ringRoom(ring: nil, button: none) == 0, "no room kept without a ring")
     }
 
     @Test("A long press shows each button large, with an allowance or an effect or neither")

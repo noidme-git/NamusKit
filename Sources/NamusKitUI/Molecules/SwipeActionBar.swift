@@ -10,8 +10,10 @@ import SwiftUI
 /// decide, so they're larger than the rest. An allowance, such as the highlights left today, shows as a ``Badge`` at
 /// the button's corner: how many are left, or an infinity symbol where they're unlimited, and only the app's real
 /// ``Quota``: the kit never makes one up. While a timed effect runs, such as a boost for the next half hour, a progress
-/// ring round the button shows how much of it is left, from the app's `effectProgress`. Sizes and spacing come from
-/// ``SwipeActionBarTokens``, and the buttons' own look from ``IconButtonTokens``. The buttons keep their row and grow
+/// ring round the button shows how much of it is left, from the app's `effectProgress`: as wide as the button and the
+/// tokens' gap on each side, at every size the button takes, and the button takes the ring's room in the row while it
+/// shows. Sizes and spacing come from ``SwipeActionBarTokens``, and the buttons' own look from ``IconButtonTokens``.
+/// The buttons keep their row and grow
 /// with Dynamic Type, as icon buttons do, as far as the row still fits the width it's offered; past that they stop
 /// growing, at the largest text size that fits, down to the default size, and a long press shows a button large, as a
 /// tab bar's items do. A tap plays the theme's haptic: a selection for undo and the app's own, an impact for the rest,
@@ -31,7 +33,7 @@ import SwiftUI
 ///
 /// VoiceOver reads each button by what it does, "Pass", "Undo", "Highlight", "Like" or "Boost" in the kit's words, or
 /// the app's title for its own, with its allowance as its value, such as "3 left" or "Unlimited", and how much of a
-/// timed effect is left as a percentage after it; a disabled button reads as dimmed.
+/// timed effect is left after it, such as "40% left"; a disabled button reads as dimmed.
 /// Voice Control answers to the same names, and each button shows the theme's focus ring under a keyboard. They're the
 /// card's actions for people who can't swipe: give the card the same ones as accessibility actions too.
 ///
@@ -167,49 +169,6 @@ public struct SwipeActionBar: View {
     }
 }
 
-/// One button of a swipe action bar: a floating icon button in its kind's tone, its count at its corner, playing its
-/// kind's haptic on each tap.
-private struct SwipeActionButton: View {
-    let action: SwipeActionBar.Action
-    let tokens: SwipeActionBarTokens
-    let tap: () -> Void
-
-    @State private var taps = 0
-
-    var body: some View {
-        let kind = action.kind
-        IconButton(
-            title: SwipeActionBarLook.title(of: kind),
-            systemImage: SwipeActionBarLook.symbol(of: kind),
-            style: .floating(tint: SwipeActionBarLook.tone(of: kind)),
-            role: nil
-        ) {
-            taps += 1
-            tap()
-        }
-        .controlSize(SwipeActionBarLook.controlSize(of: kind, tokens: tokens))
-        .haptic(SwipeActionBarLook.haptic(of: kind), trigger: taps)
-        .disabled(!action.isEnabled)
-        .overlay {
-            if let progress = action.effectProgress {
-                ProgressView(value: TrackLook.share(progress))
-                    .progressViewStyle(.ring(tone: SwipeActionBarLook.tone(of: kind) ?? .accent))
-                    .controlSize(SwipeActionBarLook.controlSize(of: kind, tokens: tokens))
-                    .viewAccessibility(.hidden)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if let quota = action.quota {
-                SwipeActionQuotaBadge(quota: quota, tone: SwipeActionBarLook.tone(of: kind) ?? .accent)
-                    .viewAccessibility(.hidden)
-            }
-        }
-        .viewAccessibility(
-            SwipeActionBarLook.buttonAccessibility(quota: action.quota, effectProgress: action.effectProgress)
-        )
-    }
-}
-
 /// What a swipe action bar's buttons show, what VoiceOver hears of them, and what a tap does.
 enum SwipeActionBarLook {
     /// What VoiceOver hears of the bar: a group whose buttons keep their own names.
@@ -223,23 +182,54 @@ enum SwipeActionBarLook {
     static let smallerTextSizeLimit = DynamicTypeSize.large
 
     /// What VoiceOver hears of a button besides its name: its allowance as its value, such as "3 left" or
-    /// "Unlimited", then how much of a timed effect is left, such as "40%"; nothing more for a button with neither.
-    /// A long press at the largest text sizes shows the button large, since the bar may stop it growing with the text.
+    /// "Unlimited", then how much of a timed effect is left, such as "40% left"; nothing more for a button with
+    /// neither. A long press at the largest text sizes shows the button large, since the bar may stop it growing with
+    /// the text.
     static func buttonAccessibility(quota: Quota?, effectProgress: Double?) -> ViewAccessibility {
         let allowance = quota.map { quota in quota.shownRemaining.map { leftWords($0) } ?? unlimitedWords }
-        let value: ViewAccessibility.Words? = switch (allowance, effectProgress) {
-        case (let allowance?, let progress?):
-            SpokenList.joined([Text(allowance), PercentReading.spokenText(progress)]).map { .given($0) }
+        let effect = effectProgress.map(effectLeftWords)
+        let value: ViewAccessibility.Words? = switch (allowance, effect) {
+        case (let allowance?, let effect?):
+            SpokenList.joined([Text(allowance), effect]).map { .given($0) }
         case (let allowance?, nil):
             .kit(allowance)
-        case (nil, let progress?):
-            PercentReading.spokenValue(progress)
+        case (nil, let effect?):
+            .given(effect)
         case (nil, nil):
             nil
         }
         var accessibility = value.map { ViewAccessibility(element: .combined, value: $0) } ?? ViewAccessibility()
         accessibility.showsLargeContentViewer = true
         return accessibility
+    }
+
+    /// "40% left": how much of a timed effect, such as a boost, is left, as a whole percentage rounded down, in the
+    /// locale of the view that reads it.
+    static func effectLeftWords(_ progress: Double) -> Text {
+        Text(
+            "\(PercentReading.spokenText(progress)) left",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's value for a button under a card people swipe through, such as Boost, while what it started \
+                runs for a while: how much of that time is left, as a percentage, such as 40% left.
+                """
+        )
+    }
+
+    /// The width of the ring round a button `metrics` draws while a timed effect runs: the button, the tokens' gap on
+    /// each side, and the ring's thickness, so the ring's inside clears the button at every size it takes.
+    static func ringSide(
+        around metrics: IconButtonMetrics,
+        tokens: SwipeActionBarTokens,
+        in theme: ResolvedTheme
+    ) -> CGFloat {
+        RingMetrics.side(enclosing: metrics.diameter, gap: tokens.ringGap(in: theme))
+    }
+
+    /// The room a button keeps round it for its `ring`, on each side: what the ring reaches past the button, or none
+    /// while no ring shows.
+    static func ringRoom(ring: CGFloat?, button metrics: IconButtonMetrics) -> CGFloat {
+        ring.map { max(($0 - metrics.diameter) / 2, 0) } ?? 0
     }
 
     /// The theme's haptic a tap on the kind's button plays: a selection for undo and the app's own, which only change

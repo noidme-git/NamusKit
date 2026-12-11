@@ -49,9 +49,9 @@ struct StringCatalogTests {
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
         "Info",
         // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
-        "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
-        "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
-        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
+        "%@, %@", "%lld left", "%@ left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear",
+        "Recent search", "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@",
+        "Code not accepted", "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
         // Molecules, batch P2b: measures, sharing, the shutter, the theme picker and allowances.
         "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
         "Recording video", "Video recording stopped", "Appearance", "%@: %@", "Units", "%lld rows", "Unlimited",
