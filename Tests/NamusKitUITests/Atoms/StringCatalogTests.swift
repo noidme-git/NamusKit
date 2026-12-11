@@ -30,7 +30,13 @@ struct StringCatalogTests {
         // Molecules: prices, ratings, choosing and adjusting, images, failures.
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
         "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
-        "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load"
+        "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
+        // Molecules: forms and common, batch C2.
+        "Country code", "Phone number", "%@, required", "%lld/%lld", "%lld characters left",
+        "%lld characters over the limit", "Show password", "Hide password", "Available in %@", "%@ is available",
+        "Available now", "Learn more", "Sponsored", "Why am I seeing this ad?", "Why this ad", "Open this link?",
+        "It goes to %@.", "This address is written in another alphabet, so it can look like a site you know.",
+        "This address has a name before an @, which can hide the site it really goes to."
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -45,7 +51,10 @@ struct StringCatalogTests {
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
         "status-timeline.name": "History", "tag-list.name": "Tags",
         // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
-        "quantity-stepper.remove": "Remove"
+        "quantity-stepper.remove": "Remove",
+        // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
+        "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
+        "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open", "link-confirmation.cancel": "Cancel"
     ]
 
     let catalog: StringCatalog
