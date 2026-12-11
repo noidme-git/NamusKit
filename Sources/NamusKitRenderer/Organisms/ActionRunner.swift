@@ -20,8 +20,15 @@ import NamusKitUI
 /// verdicts, which leave a node a remote setting gates holding no action that navigates, writes state or reaches
 /// outside the app.
 ///
+/// A list belongs to where it started: a screen's session owns the lists its nodes, alerts and events start, and the
+/// runtime owns the ones a tab starts. Stopping either cancels them, and a list checks before each action that it's
+/// still live, so a list that outlives its screen, or the app's host, ends quietly instead of pushing, presenting or
+/// waiting for a person who will never see the question. The runner holds the runtime weakly: once the host lets the
+/// runtime go, nothing more runs.
+///
 /// It writes under "renderer.actions": at info each list run, by event and node, and each capability that succeeded
-/// or was cancelled; at debug each second tap dropped; at warning each refusal, by capability and reason; at error
+/// or was cancelled; at debug each second tap dropped and each list that ended because its screen went; at warning
+/// each refusal, by capability and reason, and each action that names something the screen doesn't hold; at error
 /// each failure, with the error's summary. Never an argument, a value or a word.
 @MainActor
 final class ActionRunner {
@@ -33,12 +40,15 @@ final class ActionRunner {
         var isUserAction: Bool
         var depth = 0
         var roots = ScreenContext.ActionRoots()
+        /// Whether the list is the screen's own `disappear`, which runs as its screen leaves: it may still write state
+        /// and call capabilities, but never navigate or ask the person anything.
+        var isLeaving = false
     }
 
     /// How an action that finishes later ended.
     enum Outcome: Equatable {
         case succeeded(Value)
-        case failed(SourceState.ErrorKind)
+        case failed(DataSourceState.ErrorKind)
     }
 
     /// The capabilities the renderer provides itself.
@@ -48,7 +58,8 @@ final class ActionRunner {
         .money, .communication, .camera, .microphone, .location
     ]
 
-    unowned let runtime: AppRuntime
+    /// The running app; nil once its host let it go.
+    private(set) weak var runtime: AppRuntime?
     let log: Log
     /// The events running outside any screen, such as a tab's.
     private var runningEvents: Set<String> = []
@@ -64,9 +75,10 @@ final class ActionRunner {
 
     // MARK: Events
 
-    /// Runs `actions` for a node's `event`, unless the same node's event still runs a list.
+    /// Runs `actions` for a node's `event`, unless the same node's event still runs a list, as a task its screen's
+    /// session owns, or the runtime outside a screen.
     ///
-    /// - Returns: The task running the list, or nil when it was dropped.
+    /// - Returns: The task running the list, or nil when it was dropped or its screen has gone.
     @discardableResult
     func perform(
         _ actions: [Action],
@@ -82,73 +94,142 @@ final class ActionRunner {
             log.debug("Dropped \(public: event) on \(public: path): its list still runs")
             return nil
         }
-        if let session { session.runningEvents.insert(key) } else { runningEvents.insert(key) }
-        log.info("Ran \(public: event) on \(public: path): \(actions.count) action(s)")
         let origin = Origin(session: session, locals: locals, isUserAction: isUserAction)
-        return Task {
+        let task = own(origin) { [self] in
             await run(actions, from: origin)
             if let session { session.runningEvents.remove(key) } else { runningEvents.remove(key) }
         }
+        guard let task else {
+            log.debug("Dropped \(public: event) on \(public: path): its screen has gone")
+            return nil
+        }
+        if let session { session.runningEvents.insert(key) } else { runningEvents.insert(key) }
+        log.info("Ran \(public: event) on \(public: path): \(actions.count) action(s)")
+        return task
+    }
+
+    /// Starts `work` as a task `origin`'s session owns, or the runtime when it has none; nil when the session has
+    /// stopped or the runtime has gone.
+    private func own(_ origin: Origin, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        if let session = origin.session { return session.run(work) }
+        return runtime?.run(work)
     }
 
     /// Runs the list a screen's own `event` holds, such as `appear` or a pull to `refresh`, and returns when it ends.
+    ///
+    /// `disappear` runs even after the screen left every stack, as it does when the person goes back, but only what
+    /// stays out of sight: writing state and calling capabilities, never navigating or asking the person.
     func run(_ event: ScreenDefinition.Event, of session: ScreenSession) async {
         guard let actions = session.definition?.events[event], !actions.isEmpty else { return }
+        var origin = Origin(session: session, locals: LocalScope(), isUserAction: event.isUserAction)
+        origin.isLeaving = event == .disappear
+        guard origin.isLeaving || !session.isStopped else {
+            log.debug("Skipped \(public: event.rawValue) on \(public: session.instance.screen): the screen has gone")
+            return
+        }
         log.info("Ran \(public: event.rawValue) on \(public: session.instance.screen): \(actions.count) action(s)")
-        await run(actions, from: Origin(session: session, locals: LocalScope(), isUserAction: event.isUserAction))
+        await run(actions, from: origin)
+    }
+
+    /// Starts the list a screen's own `event` holds as a task the screen's session owns, as `appear` and `disappear`
+    /// do from the screen's view.
+    @discardableResult
+    func start(_ event: ScreenDefinition.Event, of session: ScreenSession) -> Task<Void, Never>? {
+        if event == .disappear, session.isStopped {
+            // The session no longer owns tasks; the list runs on its own, held to what a leaving screen may do.
+            return Task { await run(event, of: session) }
+        }
+        return session.run { [self] in await run(event, of: session) }
     }
 
     /// Runs the actions of an alert's option the person chose: a person's action.
-    func choose(_ option: ScreenDefinition.Alert.Option, in session: ScreenSession) {
+    ///
+    /// - Returns: The task running them, or nil when the option holds none or the screen has gone.
+    @discardableResult
+    func choose(_ option: ScreenDefinition.Alert.Option, in session: ScreenSession) -> Task<Void, Never>? {
         session.alert = nil
-        guard !option.actions.isEmpty else { return }
-        log.info("Ran an alert option on \(public: session.instance.screen): \(option.actions.count) action(s)")
+        guard !option.actions.isEmpty else { return nil }
         let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
-        Task { await run(option.actions, from: origin) }
+        let task = session.run { [self] in await run(option.actions, from: origin) }
+        if task != nil {
+            log.info("Ran an alert option on \(public: session.instance.screen): \(option.actions.count) action(s)")
+        }
+        return task
     }
 
     /// Loads `source` again when the person taps the renderer's own Try Again, under a failed source the definition
     /// gave no `failed` slot.
-    func retry(_ source: Identifier, in session: ScreenSession) {
-        log.info("Ran retry on \(public: source)")
+    ///
+    /// - Returns: The task loading it, or nil when the screen has gone.
+    @discardableResult
+    func retry(_ source: Identifier, in session: ScreenSession) -> Task<Void, Never>? {
         let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
-        Task { _ = await load(source, more: false, from: origin) }
+        let task = session.run { [self] in _ = await load(source, more: false, from: origin) }
+        if task != nil { log.info("Ran retry on \(public: source)") }
+        return task
     }
 
     // MARK: Lists
 
-    /// Runs `actions` in order.
+    /// Runs `actions` in order, while the list is live.
     func run(_ actions: [Action], from origin: Origin) async {
         for action in actions {
+            guard isLive(origin) else { return }
             await run(action, from: origin)
         }
     }
 
+    /// Whether a list started from `origin` may run its next action: its task isn't cancelled, the runtime is still
+    /// there, and its screen is still on a stack, or it's the screen's own `disappear`. Writes at debug when it ends a
+    /// list.
+    func isLive(_ origin: Origin) -> Bool {
+        let isGone = Task.isCancelled || runtime == nil || (origin.session?.isStopped == true && !origin.isLeaving)
+        if isGone { log.debug("Ended an action list: its screen or the app has gone") }
+        return !isGone
+    }
+
+    // The runtime is read afresh at each step and never held across a suspension, so a list waiting on a capability
+    // or a person never keeps a released runtime alive.
+
     private func run(_ action: Action, from origin: Origin) async {
-        let context = ScreenContext(runtime: runtime, session: origin.session)
-        if let condition = action.condition, !context.isTrue(condition, locals: origin.locals, roots: origin.roots) {
-            return
-        }
+        guard isTrue(action.condition, from: origin) else { return }
         if let outcome = await outcome(of: action.effect, from: origin) {
             await finish(action, outcome, from: origin)
-        } else if !move(action.effect, from: origin) {
-            await runInside(action.effect, from: origin, in: context)
+        } else if !move(action.effect, from: origin), let list = runInside(action.effect, from: origin) {
+            var inner = origin
+            inner.depth += 1
+            await run(list, from: inner)
         }
     }
 
-    /// Runs an effect that stays in the screen: state, alerts, the theme and named lists.
-    private func runInside(_ effect: Action.Effect, from origin: Origin, in context: ScreenContext) async {
+    /// Whether the action's `if` holds: true when it has none, false when it has no value or the runtime has gone.
+    private func isTrue(_ condition: Formula?, from origin: Origin) -> Bool {
+        guard let condition else { return true }
+        guard let runtime else { return false }
+        return ScreenContext(runtime: runtime, session: origin.session)
+            .isTrue(condition, locals: origin.locals, roots: origin.roots)
+    }
+
+    /// Runs an effect that stays in the screen: state, alerts and the theme. Returns the named list a `run` effect
+    /// names, for the caller to run nested; nil for every other effect.
+    private func runInside(_ effect: Action.Effect, from origin: Origin) -> [Action]? {
+        guard let runtime else { return nil }
+        let context = ScreenContext(runtime: runtime, session: origin.session)
         switch effect {
         case .setState(let path, let argument):
             guard let value = context.argument(argument, locals: origin.locals, roots: origin.roots) else {
                 log.warning("Skipped a write to \(public: path): its value is unavailable")
-                return
+                return nil
             }
             context.write(value, at: path)
         case .resetState(let path):
             context.store(for: path)?.reset(path.key)
         case .showAlert(let alert):
-            guard let session = origin.session, session.definition?.alerts[alert] != nil else { return }
+            guard let session = origin.session, session.definition?.alerts[alert] != nil else {
+                log.warning("Skipped the alert \(public: alert): the screen doesn't hold it")
+                return nil
+            }
+            guard !session.isStopped else { return nil }
             session.alert = alert
         case .chooseTheme(let theme):
             runtime.chooseTheme(theme)
@@ -156,34 +237,13 @@ final class ActionRunner {
             guard origin.depth < runtime.configuration.limits.runDepth,
                   let list = origin.session?.definition?.actionLists[name] else {
                 log.warning("Refused to run \(public: name): too deep, or not on this screen")
-                return
+                return nil
             }
-            var inner = origin
-            inner.depth += 1
-            await run(list, from: inner)
+            return list
         default:
-            return
+            break
         }
-    }
-
-    /// Runs a navigation effect. Returns whether `effect` was one.
-    private func move(_ effect: Action.Effect, from origin: Origin) -> Bool {
-        let navigation = runtime.navigation
-        let moved: Bool
-        switch effect {
-        case .push(let screen, let arguments):
-            navigate(to: screen, arguments: arguments, from: origin) { navigation.push($0) }
-            return true
-        case .present(let screen, let arguments, let style):
-            navigate(to: screen, arguments: arguments, from: origin) { navigation.present($0, style: style) }
-            return true
-        case .back: moved = navigation.back()
-        case .dismiss: moved = navigation.dismiss()
-        case .selectTab(let tab): moved = navigation.select(tab: tab)
-        default: return false
-        }
-        if moved { runtime.releaseSessions() }
-        return true
+        return nil
     }
 
     /// Runs an effect that finishes later and has an outcome its `then` and `catch` follow: loading data, and every
@@ -204,6 +264,7 @@ final class ActionRunner {
     /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, a refusal or failure
     /// shows the renderer's own words.
     private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
+        guard isLive(origin) else { return }
         var inner = origin
         switch outcome {
         case .succeeded(let result):
@@ -211,72 +272,14 @@ final class ActionRunner {
             await run(action.onSuccess, from: inner)
         case .failed(let kind):
             if action.onFailure.isEmpty {
-                if kind != .cancelled { origin.session?.notice = kind == .refused ? .unavailable : .failed }
+                if kind != .cancelled, origin.session?.isStopped == false {
+                    origin.session?.notice = kind == .refused ? .unavailable : .failed
+                }
             } else {
                 inner.roots.error = .record(["kind": .string(kind.rawValue)])
                 await run(action.onFailure, from: inner)
             }
         }
         await run(action.onCompletion, from: origin)
-    }
-
-    // MARK: Navigation
-
-    /// Pushes or presents `screen` with `arguments` computed and checked against its parameters. A screen whose
-    /// arguments don't fit isn't shown.
-    private func navigate(
-        to screen: Identifier,
-        arguments: [Identifier: ArgumentValue],
-        from origin: Origin,
-        move: (ScreenInstance) -> Bool
-    ) {
-        let app = runtime.app
-        let parameters: [Identifier: ValueType]
-        if let definition = app.screens[screen] {
-            parameters = definition.parameters
-        } else if let native = app.vocabulary.nativeScreens[screen] {
-            parameters = Dictionary(uniqueKeysWithValues: native.parameters.map { ($0.name, $0.type) })
-        } else {
-            log.warning("Refused to navigate to \(public: screen): the app has no such screen")
-            return
-        }
-        let context = ScreenContext(runtime: runtime, session: origin.session)
-        var values: [Identifier: Value] = [:]
-        var sensitive: Set<Identifier> = []
-        for (name, type) in parameters {
-            let value = arguments[name].flatMap { context.argument($0, locals: origin.locals, roots: origin.roots) }
-            guard let fitted = value.flatMap({ ValueCoercion.coerce($0, to: type, in: runtime.types) })
-                ?? (type.isOptional ? Value.null : nil) else {
-                log.warning("Refused to navigate to \(public: screen): the argument \(public: name) has no value")
-                return
-            }
-            values[name] = fitted
-            if case .formula(let formula)? = arguments[name], context.isSensitive(formula, locals: origin.locals) {
-                sensitive.insert(name)
-            }
-        }
-        let instance = ScreenInstance(screen: screen, arguments: values, sensitiveArguments: sensitive)
-        if move(instance) {
-            runtime.prepare(instance)
-            runtime.releaseSessions()
-        }
-    }
-
-    // MARK: Data
-
-    private func load(_ source: Identifier, more: Bool, from origin: Origin) async -> Outcome {
-        guard let request = origin.session?.sources[source]?.request else { return .failed(.failed) }
-        let loader = runtime.configuration.data
-        do {
-            if more { try await loader.loadMore(request) } else { try await loader.reload(request) }
-            return .succeeded(.null)
-        } catch is CancellationError {
-            return .failed(.cancelled)
-        } catch {
-            var dataLog = runtime.configuration.log
-            dataLog.category = "renderer.data"
-            dataLog.error("Source \(public: source) failed to \(public: more ? "load more" : "reload"): \(error)")
-            return .failed(.failed)
-        }
     }
 }

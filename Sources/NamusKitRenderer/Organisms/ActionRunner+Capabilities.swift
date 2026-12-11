@@ -20,6 +20,7 @@ extension ActionRunner {
 
     /// The first of the checks before arguments that refuses `name`; nil when it passes them.
     func check(_ name: QualifiedName, from origin: Origin) -> Refusal? {
+        guard let runtime else { return .unavailable }
         let app = runtime.app
         guard app.manifest.capabilities.contains(name) else { return .undeclared }
         let registered = app.vocabulary.capabilities[name]
@@ -39,7 +40,8 @@ extension ActionRunner {
         from origin: Origin
     ) async -> Outcome {
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
-        guard let capability = runtime.app.vocabulary.capabilities[name] else { return refuse(name, .unregistered) }
+        guard let types = runtime?.types else { return .failed(.cancelled) }
+        guard let capability = runtime?.app.vocabulary.capabilities[name] else { return refuse(name, .unregistered) }
         guard let values = checkedArguments(arguments, for: capability.parameters, from: origin) else {
             return refuse(name, .badArgument)
         }
@@ -50,7 +52,7 @@ extension ActionRunner {
         defer { if isExclusive { runningExclusive.remove(name) } }
         do {
             let result = try await capability.perform(NamusKitLanguage.Capability.Invocation(arguments: values))
-            let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: runtime.types) } ?? .null
+            let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: types) } ?? .null
             guard let fitted else {
                 log.error("\(public: name) failed: its result doesn't fit its declared type")
                 return .failed(.failed)
@@ -73,6 +75,7 @@ extension ActionRunner {
         for parameters: [ParameterDeclaration],
         from origin: Origin
     ) -> [Identifier: Value]? {
+        guard let runtime else { return nil }
         let context = ScreenContext(runtime: runtime, session: origin.session)
         guard Set(arguments.keys).isSubset(of: parameters.map(\.name)) else { return nil }
         var values: [Identifier: Value] = [:]
@@ -102,26 +105,32 @@ extension ActionRunner {
     ) async -> Outcome {
         let capability: QualifiedName = "link.open"
         if let refusal = check(capability, from: origin) { return refuse(capability, refusal) }
-        guard let link = runtime.app.manifest.links[name] else { return refuse(capability, .badArgument) }
+        guard let app = runtime?.app else { return .failed(.cancelled) }
+        guard let link = app.manifest.links[name] else { return refuse(capability, .badArgument) }
         let parameters = link.parameters.map { name, kind in
             ParameterDeclaration(name, kind == .id ? .id : .string)
         }
         guard let values = checkedArguments(arguments, for: parameters, from: origin),
-              let url = try? runtime.app.url(forLink: name, arguments: values) else {
+              let url = try? app.url(forLink: name, arguments: values),
+              let host = Self.displayedHost(of: url) else {
             return refuse(capability, .badArgument)
         }
         switch link.destination {
         case .inApp:
-            guard let opener = runtime.configuration.inAppLinks, await opener.openInApp(url) else {
+            guard let opener = runtime?.configuration.inAppLinks, await opener.openInApp(url) else {
                 log.error("link.open failed: no route opened the link \(public: name)")
                 return .failed(.failed)
             }
             log.info("link.open succeeded")
             return .succeeded(.null)
         case .browser:
-            guard let session = origin.session else { return .failed(.failed) }
+            // Only a screen on a stack can ask the person; a leaving or gone one would park the question where no one
+            // sees it, and the list would wait for good.
+            guard let session = origin.session, !session.isStopped, !origin.isLeaving, !Task.isCancelled else {
+                log.info("link.open was cancelled: its screen has gone")
+                return .failed(.cancelled)
+            }
             session.answerPendingLink(false)
-            let host = url.host(percentEncoded: false) ?? ""
             let opens = await withCheckedContinuation { continuation in
                 session.pendingLink = PendingLink(url: url, host: host, answer: continuation)
             }
@@ -129,12 +138,20 @@ extension ActionRunner {
                 log.info("link.open was cancelled")
                 return .failed(.cancelled)
             }
-            guard let openOutside = runtime.openOutside, await openOutside(url) else {
+            guard let openOutside = runtime?.openOutside, await openOutside(url) else {
                 log.error("link.open failed: the system didn't open the link \(public: name)")
                 return .failed(.failed)
             }
             log.info("link.open succeeded")
             return .succeeded(.null)
         }
+    }
+
+    /// The host the person is told a link opens, as ASCII: an internationalised name in its Punycode form, so a
+    /// look-alike host can't read as a trusted one. Nil when the link has no host.
+    static func displayedHost(of url: URL) -> String? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let host = components.encodedHost, !host.isEmpty else { return nil }
+        return host
     }
 }

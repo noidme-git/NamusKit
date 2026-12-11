@@ -11,6 +11,12 @@ import Observation
 /// is: the renderer never parses a definition again, never checks again what the validator proved (the types of
 /// formulas, the remote gate's verdicts, the run graph), and holds at run time only what a validator can't know
 /// ahead: values, a person's taps and the device's state.
+///
+/// It runs while its host shows (``start()``) and pauses while it doesn't (``stop()``): its clock and its screens'
+/// sources stop, and their state stays. Letting the runtime go ends everything it started.
+///
+/// It writes under "renderer": at debug its start and stop, its clock, and each screen's session made or let go, by
+/// the screen's identifier; at notice each theme chosen; at warning a theme refused or made with fallback colours.
 @MainActor
 @Observable
 final class AppRuntime {
@@ -44,9 +50,16 @@ final class AppRuntime {
     /// Hands a link that leads out of the app to the system; the host sets it from SwiftUI's `openURL`.
     @ObservationIgnored var openOutside: (@MainActor (URL) async -> Bool)?
 
-    @ObservationIgnored private var sessions: [UUID: ScreenSession] = [:]
+    /// Each screen instance's session, observed, so a screen draws once its session is made and draws nothing once
+    /// it's let go.
+    private var sessions: [UUID: ScreenSession] = [:]
     @ObservationIgnored private var themes: [Identifier: Theme] = [:]
     @ObservationIgnored private var clockTask: Task<Void, Never>?
+    /// Whether the host shows the app: sources listen only then.
+    @ObservationIgnored private(set) var isRunning = false
+    /// The action lists started outside any screen, such as a tab's, by a number of their own.
+    @ObservationIgnored private var tasks: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var nextTask = 0
 
     /// A runtime of `app`, configured by `configuration`.
     init(app: ValidatedApp, configuration: RendererConfiguration) {
@@ -65,8 +78,11 @@ final class AppRuntime {
             initialValues: initial,
             types: types,
             stringLength: app.limits.stateStringLength,
-            persistence: configuration.keptState.map {
-                PersistedState(key: Self.keptStateKey(for: app), store: $0)
+            persistence: configuration.keptState.map { store in
+                PersistedState(
+                    key: configuration.keptStateKey ?? PersistedState.key(forApp: app.manifest.id),
+                    store: store
+                )
             },
             log: configuration.log
         )
@@ -78,30 +94,39 @@ final class AppRuntime {
         evaluator = FormulaEvaluator(limits: app.limits)
         throttle = LogThrottle(
             stopwatch: configuration.stopwatch,
-            interval: configuration.limits.unavailableFormulaLogInterval
+            interval: configuration.limits.repeatedLogInterval
         )
         themeID = app.manifest.themes.defaultTheme
         runner = ActionRunner(runtime: self)
         theme = makeTheme(themeID)
+        for root in navigation.roots.values { prepare(root) }
     }
 
-    /// The key app state declared `persist` is kept under in the app's `KeyValueStore`.
-    static func keptStateKey(for app: ValidatedApp) -> String {
-        PersistedState.key(forProjectIn: app.manifest.id.rawValue)
+    isolated deinit {
+        clockTask?.cancel()
+        for task in tasks.values { task.cancel() }
+        for session in sessions.values { session.stop() }
     }
 
     // MARK: Sessions
 
-    /// The session of `instance`, made the first time it's asked for: its state at its initial values, and its data
-    /// sources listening.
-    func session(for instance: ScreenInstance) -> ScreenSession {
+    /// The session of `instance` if it has one; nil before it's prepared and once it's let go. Never makes one, so a
+    /// view's body can ask.
+    func existingSession(for instance: ScreenInstance) -> ScreenSession? {
+        sessions[instance.id]
+    }
+
+    /// The session of `instance`, made the first time it's prepared: its state at its initial values, and its data
+    /// sources listening while the runtime runs. Nil for a native screen, which holds no session.
+    @discardableResult
+    func prepare(_ instance: ScreenInstance) -> ScreenSession? {
         if let session = sessions[instance.id] { return session }
-        let definition = app.screens[instance.screen]
+        guard let definition = app.screens[instance.screen] else { return nil }
         var initial: [Identifier: Value] = [:]
-        for (key, declaration) in definition?.state ?? [:] { initial[key] = app.initialValue(of: declaration) }
+        for (key, declaration) in definition.state { initial[key] = app.initialValue(of: declaration) }
         let store = StateStore(
             scope: .screen,
-            declarations: definition?.state ?? [:],
+            declarations: definition.state,
             initialValues: initial,
             types: types,
             stringLength: app.limits.stateStringLength,
@@ -109,29 +134,39 @@ final class AppRuntime {
         )
         let session = ScreenSession(instance: instance, definition: definition, store: store)
         sessions[instance.id] = session
-        startSources(of: session)
+        log.debug("Made the session of screen \(public: instance.screen)")
+        if isRunning { startSources(of: session) }
         return session
     }
 
-    /// Makes the session of `instance` ahead of drawing it, when it's a definition's screen, so its sources start
-    /// outside any view's body.
-    func prepare(_ instance: ScreenInstance) {
-        guard app.screens[instance.screen] != nil else { return }
-        _ = session(for: instance)
-    }
-
-    /// Lets go of the sessions of screens no longer on any stack: their state ends with them.
+    /// Lets go of the sessions of screens no longer on any stack: their state ends with them, and the lists still
+    /// running in them stop.
     func releaseSessions() {
         let live = navigation.liveInstances
         for (id, session) in sessions where !live.contains(id) {
             session.stop()
             sessions[id] = nil
+            log.debug("Let go of the session of screen \(public: session.instance.screen)")
         }
+    }
+
+    /// Runs `work` as a task the runtime owns, for a list started outside any screen; letting the runtime go cancels
+    /// it.
+    @discardableResult
+    func run(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        let number = nextTask
+        nextTask += 1
+        let task = Task { [weak self] in
+            await work()
+            self?.tasks[number] = nil
+        }
+        tasks[number] = task
+        return task
     }
 
     /// Asks the data loader for each source `session`'s screen names, with arguments computed in the screen's scope.
     private func startSources(of session: ScreenSession) {
-        guard let definition = session.definition else { return }
+        guard !session.isListening, let definition = session.definition else { return }
         var dataLog = configuration.log
         dataLog.category = "renderer.data"
         for name in definition.data.keys.sorted() {
@@ -150,7 +185,7 @@ final class AppRuntime {
                 session.fail(name, log: dataLog)
                 continue
             }
-            let sourceRequest = SourceRequest(
+            let sourceRequest = DataSourceRequest(
                 name: name,
                 source: request.source,
                 definition: source,
@@ -200,10 +235,14 @@ final class AppRuntime {
 
     // MARK: The clock
 
-    /// Moves `env.now` on with the app's clock until ``stop()``.
+    /// Runs the app while its host shows: moves `env.now` on with the app's clock, and starts every live screen's
+    /// sources again, until ``stop()``.
     func start() {
-        guard clockTask == nil else { return }
+        guard !isRunning else { return }
+        isRunning = true
         for root in navigation.roots.values { prepare(root) }
+        for session in sessions.values { startSources(of: session) }
+        log.debug("Started: \(sessions.count) screen(s) listening, the clock every \(configuration.limits.clockTick)")
         let stopwatch = configuration.stopwatch
         let tick = configuration.limits.clockTick
         let start = configuration.startDate
@@ -219,11 +258,15 @@ final class AppRuntime {
         }
     }
 
-    /// Stops the clock and every screen's sources.
+    /// Pauses the app while its host doesn't show: stops the clock and every screen's sources, keeping every screen's
+    /// state and the lists still running, until ``start()``.
     func stop() {
+        guard isRunning else { return }
+        isRunning = false
         clockTask?.cancel()
         clockTask = nil
-        for session in sessions.values { session.stop() }
+        for session in sessions.values { session.stopListening() }
+        log.debug("Stopped: the clock and \(sessions.count) screen(s)' sources")
     }
 }
 

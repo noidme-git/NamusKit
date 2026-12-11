@@ -5,6 +5,10 @@ import SwiftUI
 
 /// Draws one screen instance: a definition's screen, or a native screen the app draws in Swift.
 ///
+/// The body only looks the screen's session up: the runtime makes it when navigation reaches the screen, and lets it
+/// go when the screen leaves every stack, so a screen still drawn while it slides away draws nothing rather than
+/// starting a new session.
+///
 /// It writes at notice under "renderer.screens" each time a screen shows or hides, by the screen's identifier, never
 /// its arguments.
 struct ScreenHost: View {
@@ -14,7 +18,9 @@ struct ScreenHost: View {
     var body: some View {
         Group {
             if runtime.app.screens[instance.screen] != nil {
-                ScreenView(session: runtime.session(for: instance), runtime: runtime)
+                if let session = runtime.existingSession(for: instance) {
+                    ScreenView(session: session, runtime: runtime)
+                }
             } else if let native = runtime.configuration.adapters.nativeScreen(instance.screen) {
                 native.makeView(instance.arguments)
             } else {
@@ -74,8 +80,8 @@ struct ScreenView: View {
                     runtime: runtime
                 ))
                 .modifier(ScreenAlerts(session: session, context: context))
-                .onAppear { Task { await runtime.runner.run(.appear, of: session) } }
-                .onDisappear { Task { await runtime.runner.run(.disappear, of: session) } }
+                .onAppear { runtime.runner.start(.appear, of: session) }
+                .onDisappear { runtime.runner.start(.disappear, of: session) }
         }
     }
 
