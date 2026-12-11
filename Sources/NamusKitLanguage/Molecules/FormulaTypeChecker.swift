@@ -200,7 +200,9 @@ struct FormulaTypeChecker: Sendable {
 
     func narrowed(_ value: TypedValue, path: String, in context: FormulaContext) -> TypedValue {
         guard case .optional(let wrapped) = value.type, context.facts.contains(path) else { return value }
-        return TypedValue(wrapped, isSensitive: value.isSensitive)
+        var present = value
+        present.type = wrapped
+        return present
     }
 
     func listElement(

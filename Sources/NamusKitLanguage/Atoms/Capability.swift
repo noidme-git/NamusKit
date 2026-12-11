@@ -60,6 +60,18 @@ public struct Capability: Sendable {
         case concurrent
     }
 
+    /// Whether a capability's result holds personal data, which decides where `then` may put it.
+    public enum ResultSensitivity: String, Hashable, Sendable {
+        /// The result is as sensitive as what the capability was given: sensitive when any argument is. The
+        /// default, since a result computed from personal data, such as a search's matches, holds it.
+        case followsArguments
+        /// The result always holds personal data, such as a contact a person picks.
+        case always
+        /// The result never holds personal data, whatever the capability was given, such as whether a purchase went
+        /// through. The kit that registers the capability vouches for it.
+        case never
+    }
+
     /// One call: the arguments, typed and checked.
     public struct Invocation: Sendable {
         /// The arguments by parameter name. A parameter given no value is absent.
@@ -77,6 +89,9 @@ public struct Capability: Sendable {
     public let parameters: [ParameterDeclaration]
     /// The type of its result, which `then` reads as `result`; nil for none.
     public let result: ValueType?
+    /// Whether its result holds personal data. A record field the result's type marks sensitive is sensitive
+    /// whatever this says.
+    public let resultSensitivity: ResultSensitivity
     /// What it touches.
     public let effects: Set<Effect>
     /// Which events may run it.
@@ -90,12 +105,15 @@ public struct Capability: Sendable {
 
     /// A capability.
     ///
-    /// - Parameter exclusivity: Whether calls may overlap; nil for the default, ``Exclusivity-swift.enum/exclusive``
-    ///   when `effects` hold money or communication, and ``Exclusivity-swift.enum/concurrent`` otherwise.
+    /// - Parameters:
+    ///   - resultSensitivity: Whether the result holds personal data; by default, as sensitive as its arguments.
+    ///   - exclusivity: Whether calls may overlap; nil for the default, ``Exclusivity-swift.enum/exclusive`` when
+    ///     `effects` hold money or communication, and ``Exclusivity-swift.enum/concurrent`` otherwise.
     public init(
         _ name: QualifiedName,
         parameters: [ParameterDeclaration] = [],
         result: ValueType? = nil,
+        resultSensitivity: ResultSensitivity = .followsArguments,
         effects: Set<Effect>,
         trigger: Trigger = .userAction,
         permission: SystemPermission? = nil,
@@ -105,6 +123,7 @@ public struct Capability: Sendable {
         self.name = name
         self.parameters = parameters
         self.result = result
+        self.resultSensitivity = resultSensitivity
         self.effects = effects
         self.trigger = trigger
         self.permission = permission

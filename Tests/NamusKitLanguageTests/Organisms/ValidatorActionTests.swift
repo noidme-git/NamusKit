@@ -257,7 +257,7 @@ import Testing
         #expect(TestProject.minimal.with("data/chat.namus.json", data).errors() == [.sensitivePersisted])
     }
 
-    @Test func filteringBySensitiveTextLeavesTheOtherFieldsAsTheyAre() throws {
+    @Test func aTapOnARowASensitiveSearchChoseSendsTheRowsOwnValues() throws {
         let body = #"""
             { "type": "DataPhase", "props": { "data": "threads" }, "slots": { "loaded": { "type": "List", "children": [ {
               "type": "ForEach",

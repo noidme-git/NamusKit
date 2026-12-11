@@ -188,6 +188,37 @@ struct Linker {
         diagnostics.append(Diagnostic(code, severity, file: file, at: pointer, message))
     }
 
+    /// Reports `written`, a name nothing declares where `names` are, with the declared names nearest it as the
+    /// diagnostic's candidates, and the nearest named in the message when it's a near miss.
+    mutating func report(
+        _ code: Diagnostic.Code,
+        file: String,
+        at pointer: JSONPointer,
+        _ message: String,
+        naming written: String,
+        among names: some Sequence<String>
+    ) {
+        guard isRecording else { return }
+        let candidates = Diagnostic.candidates(for: written, among: names)
+        var text = message
+        if let nearest = candidates.first, Diagnostic.isNearMiss(nearest, of: written) {
+            text += " Did you mean \(nearest)?"
+        } else if !candidates.isEmpty {
+            text += " The nearest names are: \(candidates.joined(separator: ", "))."
+        }
+        diagnostics.append(Diagnostic(code, file: file, at: pointer, text, candidates: candidates))
+    }
+
+    /// Every endpoint, as an action names it: `<data file>.<endpoint>`.
+    var endpointNames: [String] {
+        project.dataFiles.flatMap { id, file in file.value.endpoints.keys.map { "\(id).\($0)" } }
+    }
+
+    /// Every source, as a screen names it: `<data file>.<source>`.
+    var sourceNames: [String] {
+        project.dataFiles.flatMap { id, file in file.value.sources.keys.map { "\(id).\($0)" } }
+    }
+
     // MARK: Contexts
 
     /// What every formula may read: app state, settings and the environment. Its remote paths are the remote

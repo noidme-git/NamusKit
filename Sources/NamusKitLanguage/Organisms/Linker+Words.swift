@@ -25,7 +25,9 @@ extension Linker {
                     .unknownStringKey,
                     file: file,
                     at: pointer.appending("string"),
-                    "The String Catalog has no key \(text.key). Add it with its words in every locale."
+                    "The String Catalog has no key \(text.key). Add it with its words in every locale.",
+                    naming: text.key.rawValue,
+                    among: catalog.entries.keys
                 )
             }
         }
