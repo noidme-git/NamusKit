@@ -2,14 +2,15 @@
 /// model's clock.
 ///
 /// A start that runs over is cancelled and the module marked failed; a stop or an activity change that runs over is
-/// cancelled and logged, and the app moves on. The system gives an app a few seconds when it goes to the background,
-/// so keep ``sceneChange`` short.
+/// cancelled and logged, and the app moves on. An activity change goes to every running module at once, and
+/// ``sceneChange`` bounds the whole delivery, however many modules there are: the system gives an app only a few
+/// seconds when it goes to the background, so keep it short.
 public struct ModuleTimeouts: Sendable, Equatable {
     /// How long a module may take to start, unless ``startOverrides`` names it.
     public var start: Duration
     /// How long a module may take to stop.
     public var stop: Duration
-    /// How long a module may take over ``Module/sceneActivityChanged(to:)``.
+    /// How long the running modules together may take over ``Module/sceneActivityChanged(to:)`` for one change.
     public var sceneChange: Duration
     /// Start limits for modules that need another, such as one that opens a large store.
     public var startOverrides: [ModuleID: Duration]
@@ -19,7 +20,7 @@ public struct ModuleTimeouts: Sendable, Equatable {
     /// - Parameters:
     ///   - start: How long a module may take to start. 10 seconds by default.
     ///   - stop: How long a module may take to stop. 5 seconds by default.
-    ///   - sceneChange: How long a module may take over an activity change. 2 seconds by default.
+    ///   - sceneChange: How long the modules may take over an activity change, all together. 2 seconds by default.
     ///   - startOverrides: Start limits for particular modules.
     public init(
         start: Duration = .seconds(10),

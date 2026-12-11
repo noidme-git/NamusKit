@@ -58,7 +58,7 @@ public struct ModuleFailure: Sendable, Equatable, Identifiable {
     }
 
     /// Whether the module itself is fine, and only a module it needs didn't start.
-    public var isUnavailable: Bool {
+    public var isDependencyFailure: Bool {
         if case .dependencyUnavailable = reason { true } else { false }
     }
 

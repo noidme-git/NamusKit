@@ -1,60 +1,105 @@
 import Foundation
 import NamusKitCore
+import Synchronization
 
 extension AppModel {
     /// Records a scene's activity, and tells the running modules when the app's activity changes with it.
     ///
     /// The app's activity is the most active of its open scenes, so a second window going to the background changes
-    /// nothing while the first is active. Modules hear each change once, in start-up order and in the order the
-    /// changes came, each within its time limit; returns when they have. An ``AppRoot`` calls this for its scene.
+    /// nothing while the first is active. The change is recorded at once, in the order the calls come, and delivered
+    /// after the changes before it: every running module hears it at the same time, and the whole delivery has
+    /// ``ModuleTimeouts/sceneChange`` to end, however many modules there are. An ``AppRoot`` calls this for its scene.
     ///
     /// - Parameters:
     ///   - activity: The scene's activity now.
     ///   - scene: An identifier the scene keeps for its life.
     ///   - role: What the scene is for, for the log.
-    public func setActivity(_ activity: SceneActivity, ofScene scene: UUID, role: SceneRole = .main) async {
+    public func setActivity(_ activity: SceneActivity, ofScene scene: UUID, role: SceneRole = .main) {
         scenes[scene] = activity
         sceneLog.debug("a \(public: role) scene is \(public: activity)")
-        await updateSceneActivity()
+        updateSceneActivity()
     }
 
     /// Forgets a scene that closed, and tells the running modules when the app's activity changes without it.
-    public func removeScene(_ scene: UUID) async {
+    public func removeScene(_ scene: UUID) {
         guard scenes.removeValue(forKey: scene) != nil else { return }
         sceneLog.debug("a scene closed, \(scenes.count) open")
-        await updateSceneActivity()
+        updateSceneActivity()
+    }
+
+    /// Returns once the running modules have heard every activity change recorded so far, or their time ran out.
+    func activityDeliveries() async {
+        await sceneDelivery?.value
     }
 
     /// Works out the app's activity from its scenes, and delivers a change after the deliveries before it.
-    private func updateSceneActivity() async {
+    private func updateSceneActivity() {
         let activity = scenes.values.max() ?? .background
         guard activity != sceneActivity else { return }
         sceneActivity = activity
         sceneLog.info("the app is \(public: activity)")
+        deliverActivityChange(activity)
+    }
+
+    /// Delivers `activity`, after the deliveries already on their way, to the running modules that haven't heard it.
+    ///
+    /// - Returns: The delivery, for a caller that waits for it.
+    @discardableResult
+    func deliverActivityChange(_ activity: SceneActivity) -> Task<Void, Never> {
         let previous = sceneDelivery
         let delivery = Task {
             await previous?.value
             await self.deliver(activity)
         }
         sceneDelivery = delivery
-        await delivery.value
+        return delivery
     }
 
-    /// Tells each running module, in start-up order, that the app's activity is now `activity`.
+    /// Tells every running module that hasn't heard it that the app's activity is now `activity`, all at once, and
+    /// waits until they've taken it in or the time limit for the whole delivery has passed.
     private func deliver(_ activity: SceneActivity) async {
-        for id in started where statuses[id]?.isStarted == true {
-            guard let module = modules[id] else { continue }
-            let outcome = await timeLimit.run(within: timeouts.sceneChange) {
-                await module.sceneActivityChanged(to: activity)
+        let targets = started.filter { id in statuses[id]?.isStarted == true && toldActivity[id] != activity }
+        let modules = targets.compactMap { self.modules[$0] }
+        guard !modules.isEmpty else { return }
+        for id in targets {
+            toldActivity[id] = activity
+        }
+        let told = HeardModules()
+        let outcome = await timeLimit.run(within: timeouts.sceneChange) {
+            await withTaskGroup(of: Void.self) { group in
+                for module in modules {
+                    group.addTask {
+                        await module.sceneActivityChanged(to: activity)
+                        told.insert(module.id)
+                    }
+                }
+            }
+        }
+        let heard = told.modules
+        for id in targets {
+            if heard.contains(id) {
+                sceneLog.debug("told \(public: id) the app is \(public: activity)")
+                continue
             }
             switch outcome {
-            case .finished, .threw:
-                sceneLog.debug("told \(public: id) the app is \(public: activity)")
-            case .timedOut:
+            case .finished, .threw, .timedOut:
                 sceneLog.warning("\(public: id) took longer than \(timeouts.sceneChange) over \(public: activity)")
             case .cancelled:
                 sceneLog.warning("telling \(public: id) the app is \(public: activity) was cancelled")
             }
         }
+    }
+}
+
+/// The modules that have taken in an activity change, as each one does.
+private final class HeardModules: Sendable {
+    private let state = Mutex<Set<ModuleID>>([])
+
+    func insert(_ module: ModuleID) {
+        state.withLock { _ = $0.insert(module) }
+    }
+
+    var modules: Set<ModuleID> {
+        state.withLock { $0 }
     }
 }

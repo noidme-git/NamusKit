@@ -12,8 +12,9 @@
 /// ])
 /// ```
 ///
-/// Literal segments match whatever their letters' case; parameters keep the case the link gave. Where two routes
-/// could match one link, the one with a literal segment earlier wins: `"products/new"` before `"products/{id}"`.
+/// Literal segments are ASCII and match whatever their letters' case; parameters keep the case the link gave. Where
+/// two routes could match one link, the one with a literal segment earlier wins: `"products/new"` before
+/// `"products/{id}"`.
 public struct RoutePattern: Sendable, Hashable {
     /// The route's name, unique among the app's routes, written in code. Logs write it as it is.
     public let name: String

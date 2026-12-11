@@ -7,8 +7,12 @@ extension AppModel {
     ///
     /// Each module starts once everything it needs is running, within its time limit; one that fails, and every
     /// module that needs it, is marked failed and start-up goes on. Calling it while start-up is under way waits for
-    /// that start-up; calling it again once the app runs tries the modules that didn't start. A link opened while
-    /// the app was starting opens when start-up ends. Does nothing when the modules don't fit together.
+    /// that start-up. A link opened while the app was starting opens when start-up ends. Does nothing when the
+    /// modules don't fit together.
+    ///
+    /// Calling it again once the app runs is a retry: the modules that didn't start go back to
+    /// ``ModuleStatus/waiting`` and are tried again, while ``phase`` stays ``LifecyclePhase/running`` and the modules
+    /// already running carry on, as do links to them. ``progress`` reports the retry.
     public func start() async {
         if let stopTask {
             await stopTask.value
@@ -22,20 +26,36 @@ extension AppModel {
             return
         }
         let task = Task {
-            await self.runStartup()
+            let hasEnded = await self.runStartup()
             self.startTask = nil
+            if hasEnded {
+                await self.openPendingRoute()
+            }
         }
         startTask = task
         await task.value
     }
 
-    private func runStartup() async {
-        guard let graph else { return }
+    /// Starts the modules that aren't running; returns whether start-up ran to its end, rather than being cut short by
+    /// a stop.
+    private func runStartup() async -> Bool {
+        guard let graph else { return false }
         isStopRequested = false
         let pending = order.filter { statuses[$0]?.isStarted != true }
-        phase = .starting
+        // A retry leaves the app running: only the modules it tries are waiting again.
+        let isRetry = phase == .running
+        for id in pending {
+            statuses[id] = .waiting
+        }
+        if !isRetry {
+            phase = .starting
+        }
         progress = StartupProgress(settledCount: 0, totalCount: pending.count)
-        log.info("start-up began: \(pending.count) of \(order.count) modules to start")
+        if isRetry {
+            log.info("retry began: \(pending.count) of \(order.count) modules to start")
+        } else {
+            log.info("start-up began: \(pending.count) of \(order.count) modules to start")
+        }
         let began = stopwatch.elapsed
         for id in pending {
             guard !isStopRequested, !Task.isCancelled else { break }
@@ -47,7 +67,7 @@ extension AppModel {
         let duration = stopwatch.elapsed - began
         guard !isStopRequested, !Task.isCancelled else {
             log.notice("start-up ended early after \(duration): the app is stopping")
-            return
+            return false
         }
         phase = .running
         let failed = failures.count
@@ -59,7 +79,7 @@ extension AppModel {
         if !blockingFailures.isEmpty {
             log.error("\(blockingFailures.count) required modules aren't running")
         }
-        await openPendingRoute()
+        return true
     }
 
     private func startModule(_ id: ModuleID, graph: DependencyGraph) async {
@@ -86,7 +106,9 @@ extension AppModel {
             guard let missing else {
                 statuses[id] = .started(duration: duration)
                 started.append(id)
+                toldActivity[id] = context.sceneActivity
                 log.info("started \(public: id) in \(duration)")
+                await catchUpOnActivity(of: id)
                 return
             }
             log.error("\(public: id) started in \(duration) without providing \(public: missing.name)")
@@ -105,6 +127,14 @@ extension AppModel {
         }
         capabilities.close(for: id)
         statuses[id] = .failed(failure)
+    }
+
+    /// Tells a module that has just started of an activity change it missed while it started, after the changes
+    /// already on their way, and before the next module starts.
+    private func catchUpOnActivity(of id: ModuleID) async {
+        guard toldActivity[id] != sceneActivity else { return }
+        sceneLog.debug("\(public: id) started while the app became \(public: sceneActivity)")
+        await deliverActivityChange(sceneActivity).value
     }
 
     /// What `module` is given while it starts.
@@ -143,7 +173,8 @@ extension AppModel {
     ///
     /// A start-up under way is cancelled first: the module starting is cancelled and marked failed, and the modules
     /// after it stay waiting. Each module has its time limit to stop, after which it's cancelled and the app moves on.
-    /// A link waiting for start-up is dropped. Calling it while the app is stopping waits for that stop.
+    /// A link waiting for start-up is dropped. Calling it while the app is stopping, from anywhere, waits for that
+    /// stop: each module stops once.
     public func stop() async {
         if let stopTask {
             await stopTask.value
@@ -153,12 +184,17 @@ extension AppModel {
             isStopRequested = true
             startTask.cancel()
             await startTask.value
+            // Another call may have begun the shutdown while this one waited for start-up to end.
+            if let stopTask {
+                await stopTask.value
+                return
+            }
         }
         switch phase {
-        case .misconfigured, .idle, .stopped:
+        case .misconfigured, .idle, .stopping, .stopped:
             log.debug("nothing to stop")
             return
-        case .starting, .running, .stopping:
+        case .starting, .running:
             break
         }
         let task = Task {
@@ -179,6 +215,7 @@ extension AppModel {
             statuses[id] = .stopping
             await runStop(of: module)
             capabilities.close(for: id)
+            toldActivity[id] = nil
             statuses[id] = .stopped
         }
         started = []

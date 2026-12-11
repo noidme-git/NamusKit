@@ -5,7 +5,8 @@ public enum LifecyclePhase: Sendable, Equatable {
     case idle
     /// Starting its modules.
     case starting
-    /// Start-up ended. Some modules may have failed: see ``AppModel/failures``.
+    /// Start-up ended. Some modules may have failed: see ``AppModel/failures``. The app stays running while
+    /// ``AppModel/start()`` tries them again.
     case running
     /// Stopping its modules.
     case stopping

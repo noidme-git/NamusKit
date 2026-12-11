@@ -82,7 +82,7 @@ struct AppModelLinkTests {
         #expect(await model.open(try #require(URL(string: "shop://orders/1"))) == .opened(
             Route(name: "order", parameters: ["number": .integer(1)], source: .url)
         ))
-        #expect(await model.open(Route(name: "home")) == .opened(Route(name: "home")))
+        #expect(await model.open(path: "", from: .app) == .opened(Route(name: "home", source: .app)))
     }
 
     @Test("Links are refused once the app has stopped, and a waiting one is dropped")
@@ -102,8 +102,81 @@ struct AppModelLinkTests {
         let web = try #require(URL(string: "https://shop.example/products/1"))
         #expect(await model.open(web) == .rejected(.unacceptedLink))
         #expect(await model.open(path: "nowhere", from: .shortcut) == .rejected(.unknownRoute))
-        #expect(await model.open(Route(name: "nowhere")) == .rejected(.unknownRoute))
+        #expect(await model.open(path: "nowhere", from: .app) == .rejected(.unknownRoute))
         #expect(journal.entries(startingWith: "open").isEmpty)
+    }
+
+    @Test("Every way in checks the route's rules: a path with a missing or out-of-range parameter opens nothing")
+    func pathsAreChecked() async {
+        let search = handler("search", path: "search", parameters: ["page": .integer(in: 1...10)])
+        let model = model(appRoutes: [search])
+        await model.start()
+        #expect(await model.open(path: "search", from: .app)
+            == .rejected(.missingParameter(route: "search", parameter: "page")))
+        #expect(await model.open(path: "search", query: ["page": "11"], from: .notification)
+            == .rejected(.invalidParameter(route: "search", parameter: "page")))
+        #expect(await model.open(path: "orders/0", from: .shortcut)
+            == .rejected(.invalidParameter(route: "order", parameter: "number")))
+        #expect(journal.entries(startingWith: "open").isEmpty)
+    }
+
+    @Test("Two modules that add a route of one name are a mistake the model reports before anything starts")
+    func duplicateRouteAcrossModules() {
+        let first = TestModule(id: "first", routes: [handler("home", path: "")], journal: journal)
+        let second = TestModule(id: "second", routes: [handler("home", path: "start")], journal: journal)
+        let model = AppModel(modules: [first, second], clock: clock)
+        #expect(model.phase == .misconfigured(.duplicateRoute("home")))
+    }
+
+    @Test("A module's route and one of the app's with one name are a mistake too")
+    func duplicateRouteWithApp() {
+        let module = TestModule(id: "a", routes: [handler("home", path: "")], journal: journal)
+        let model = AppModel(modules: [module], routes: [handler("home", path: "start")], clock: clock)
+        #expect(model.phase == .misconfigured(.duplicateRoute("home")))
+    }
+
+    @Test("During a retry, a link to a running module opens, and one to the module retried waits for it")
+    func linksDuringRetry() async throws {
+        let attempts = Box<Int>(0)
+        let gate = Gate()
+        let began = Gate()
+        let catalog = TestModule(
+            id: "catalog",
+            routes: [handler("product", path: "products/{id}", parameters: ["id": .integer(in: 1...)])],
+            journal: journal,
+            body: { _ in
+                let attempt = (attempts.current ?? 0) + 1
+                attempts.set(attempt)
+                if attempt == 1 { throw TestFailure.refused }
+                began.open()
+                try await gate.wait()
+            }
+        )
+        let orders = TestModule(
+            id: "orders",
+            routes: [handler("order", path: "orders/{number}", parameters: ["number": .integer(in: 1...)])],
+            journal: journal
+        )
+        let model = AppModel(modules: [orders, catalog], linkOrigins: origins, clock: clock)
+        await model.start()
+        let retry = Task { await model.start() }
+        try await began.wait()
+        #expect(await model.open(path: "orders/3", from: .notification)
+            == .opened(Route(name: "order", parameters: ["number": .integer(3)], source: .notification)))
+        let product = await model.open(path: "products/4", from: .notification)
+        #expect(product == .deferred(Route(name: "product", parameters: ["id": .integer(4)], source: .notification)))
+        gate.open()
+        await retry.value
+        #expect(journal.entries(startingWith: "open") == [
+            "open order notification [\"number\"]", "open product notification [\"id\"]"
+        ])
+    }
+
+    @Test("A link to a module that failed is refused while no retry is under way")
+    func failedWithoutRetry() async {
+        let model = model(catalogFails: true)
+        await model.start()
+        #expect(await model.open(path: "products/1", from: .app) == .rejected(.routeUnavailable("product")))
     }
 
     @Test("A misconfigured app refuses every link")
@@ -113,6 +186,6 @@ struct AppModelLinkTests {
             routes: [handler("home", path: "")],
             clock: clock
         )
-        #expect(await model.open(Route(name: "home")) == .rejected(.unknownRoute), "no routes were read")
+        #expect(await model.open(path: "", from: .app) == .rejected(.unknownRoute), "no routes were read")
     }
 }

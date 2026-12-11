@@ -68,6 +68,42 @@ struct AppModelStopTests: ModuleTesting {
         #expect(model.phase == .stopped)
     }
 
+    @Test("Two stops during start-up stop each started module once")
+    func concurrentStopsDuringStartup() async throws {
+        let began = Gate()
+        let model = model([
+            module("first"),
+            module("second"),
+            module("gated") { _ in
+                began.open()
+                try await Gate().wait()
+            }
+        ])
+        let startup = Task { await model.start() }
+        try await began.wait()
+        let one = Task { await model.stop() }
+        let two = Task { await model.stop() }
+        await one.value
+        await two.value
+        await startup.value
+        #expect(journal.entries(startingWith: "stop") == ["stop second", "stop first"])
+        #expect(model.phase == .stopped)
+    }
+
+    @Test("A stop while another runs waits for it, and stops nothing twice")
+    func concurrentStopsWhileRunning() async {
+        let gate = Gate()
+        let model = model([module("a"), module("b", stopBody: { await gate.waitIgnoringCancellation() })])
+        await model.start()
+        let one = Task { await model.stop() }
+        await clock.waitForSleepers(count: 1)
+        let two = Task { await model.stop() }
+        gate.open()
+        await one.value
+        await two.value
+        #expect(journal.entries(startingWith: "stop") == ["stop b", "stop a"])
+    }
+
     @Test("Starting after a stop starts everything again")
     func restart() async {
         let model = model([module("a"), module("b")])

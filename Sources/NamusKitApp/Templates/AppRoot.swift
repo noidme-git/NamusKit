@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// ```swift
 /// WindowGroup {
-///     AppRoot(model: model, theme: .glass, log: log) {
+///     AppRoot(model: model, theme: .glass) {
 ///         ShopTabs()
 ///     }
 /// }
@@ -15,18 +15,18 @@ import SwiftUI
 ///
 /// While the app starts, the root shows a progress ring; once it runs, the content. It shows a failure screen instead
 /// when the modules don't fit together, a mistake in code, or when a required module isn't running, with a button
-/// that tries again. Both screens are NamusKitUI's own parts (``RingProgressViewStyle``, `EmptyState` and the primary
+/// that tries again. While a retry starts a required module again the ring shows; a retry of other modules leaves the
+/// content as it is. Both screens are NamusKitUI's own parts (``RingProgressViewStyle``, `EmptyState` and the primary
 /// button style) on the theme's background, in the kit's words.
 ///
 /// Below it, views read the model with `@Environment(AppModel.self)`, the app's clock with `@Environment(\.stopwatch)`,
-/// and NamusKitUI's views find the theme and the log. Use one root per scene, all with the same model: the model works
-/// out the app's activity from all of them.
+/// and NamusKitUI's views find the theme and the app model's log. Use one root per scene, all with the same model: the
+/// model works out the app's activity from all of them.
 ///
 /// The root writes to the log under "app.root": at notice which screen shows, at info when people try again.
 public struct AppRoot<Content: View>: View {
     private let model: AppModel
     private let theme: Theme
-    private let log: Log
     private let role: SceneRole
     private let content: Content
 
@@ -38,26 +38,23 @@ public struct AppRoot<Content: View>: View {
     /// - Parameters:
     ///   - model: The app's model, the same for every scene.
     ///   - theme: The theme the scene wears. NamusKitUI's glass theme by default.
-    ///   - log: The log the scene's views write to.
     ///   - role: What the scene is for. The main window by default.
     ///   - content: What the scene shows once the app runs.
     public init(
         model: AppModel,
         theme: Theme = .glass,
-        log: Log = .disabled,
         role: SceneRole = .main,
         @ViewBuilder content: () -> Content
     ) {
         self.model = model
         self.theme = theme
-        self.log = log
         self.role = role
         self.content = content()
     }
 
     /// The scene: progress, a failure or the content, with the theme, log and model installed.
     public var body: some View {
-        let screen = RootScreen(phase: model.phase, hasBlockingFailures: !model.blockingFailures.isEmpty)
+        let screen = RootScreen(model)
         Group {
             switch screen {
             case .progress:
@@ -74,24 +71,23 @@ public struct AppRoot<Content: View>: View {
             Task { await model.open(url) }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            let activity = SceneActivity(phase)
-            Task { await model.setActivity(activity, ofScene: sceneID, role: role) }
+            model.setActivity(SceneActivity(phase), ofScene: sceneID, role: role)
         }
         .onChange(of: screen, initial: true) { _, screen in
-            RootEvents(log: log).showing(screen)
+            RootEvents(log: model.appLog).showing(screen)
         }
         .onDisappear {
-            Task { await model.removeScene(sceneID) }
+            model.removeScene(sceneID)
         }
         .task {
             await model.start()
         }
         .theme(theme)
-        .log(log)
+        .log(model.appLog)
     }
 
     private func retry() {
-        RootEvents(log: log).retried()
+        RootEvents(log: model.appLog).retried()
         Task { await model.start() }
     }
 }
@@ -105,15 +101,32 @@ enum RootScreen: Equatable {
     /// The app's content.
     case content
 
-    /// The screen for the app in `phase`, with or without a required module that isn't running.
-    init(phase: LifecyclePhase, hasBlockingFailures: Bool) {
+    /// The screen for `model` as it is now.
+    @MainActor
+    init(_ model: AppModel) {
+        self.init(
+            phase: model.phase,
+            hasBlockingFailures: !model.blockingFailures.isEmpty,
+            isStartingRequiredModules: model.isStartingRequiredModules
+        )
+    }
+
+    /// The screen for the app in `phase`, with or without a required module that isn't running, or that a retry is
+    /// starting again.
+    init(phase: LifecyclePhase, hasBlockingFailures: Bool, isStartingRequiredModules: Bool = false) {
         switch phase {
         case .idle, .starting:
             self = .progress
         case .misconfigured:
             self = .failure(canRetry: false)
         case .running, .stopping, .stopped:
-            self = hasBlockingFailures ? .failure(canRetry: true) : .content
+            if hasBlockingFailures {
+                self = .failure(canRetry: true)
+            } else if phase == .running, isStartingRequiredModules {
+                self = .progress
+            } else {
+                self = .content
+            }
         }
     }
 

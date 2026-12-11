@@ -21,6 +21,15 @@ struct AppRootTests {
             == .failure(canRetry: false))
     }
 
+    @Test("A retry keeps the content unless it starts a required module again, when the ring shows")
+    func retryScreens() {
+        #expect(RootScreen(phase: .running, hasBlockingFailures: false, isStartingRequiredModules: false) == .content)
+        #expect(RootScreen(phase: .running, hasBlockingFailures: false, isStartingRequiredModules: true) == .progress)
+        #expect(RootScreen(phase: .running, hasBlockingFailures: true, isStartingRequiredModules: true)
+            == .failure(canRetry: true))
+        #expect(RootScreen(phase: .stopped, hasBlockingFailures: false, isStartingRequiredModules: true) == .content)
+    }
+
     @Test("A model whose required module failed leads the root to its failure screen")
     func fromModel() async {
         let model = AppModel(
@@ -29,8 +38,7 @@ struct AppRootTests {
             clock: ManualClock()
         )
         await model.start()
-        #expect(RootScreen(phase: model.phase, hasBlockingFailures: !model.blockingFailures.isEmpty)
-            == .failure(canRetry: true))
+        #expect(RootScreen(model) == .failure(canRetry: true))
     }
 
     @Test("SwiftUI's scene phases map to the app's activity")
@@ -74,7 +82,7 @@ struct AppRootTests {
     @Test("A root can be made over a model with any content")
     func builds() {
         let model = AppModel(modules: [], clock: ManualClock())
-        let root = AppRoot(model: model, theme: .glass, log: .disabled, role: SceneRole("compose")) { Text("Shop") }
+        let root = AppRoot(model: model, theme: .glass, role: SceneRole("compose")) { Text("Shop") }
         #expect(type(of: root) == AppRoot<Text>.self)
     }
 }

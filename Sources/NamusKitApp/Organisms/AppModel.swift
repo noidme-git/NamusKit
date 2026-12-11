@@ -12,16 +12,21 @@ import Observation
 /// ```swift
 /// @main
 /// struct ShopApp: App {
-///     @State private var model = AppModel(
-///         modules: [CatalogModule(), PaymentsModule(), CheckoutModule()],
-///         linkOrigins: LinkOrigins(schemes: ["shop"], hosts: ["shop.example"]),
-///         requiredModules: ["catalog"],
-///         log: log
-///     )
+///     @State private var model: AppModel
+///
+///     init() {
+///         let navigator = Navigator()
+///         _model = State(initialValue: AppModel(
+///             modules: [CatalogModule(navigator: navigator), PaymentsModule(), CheckoutModule(navigator: navigator)],
+///             linkOrigins: LinkOrigins(schemes: ["shop"], hosts: ["shop.example"]),
+///             requiredModules: ["catalog"],
+///             log: Log(category: "shop", sink: SystemLogSink(subsystem: "com.example.shop"))
+///         ))
+///     }
 ///
 ///     var body: some Scene {
 ///         WindowGroup {
-///             AppRoot(model: model, theme: .glass, log: log) { ContentView() }
+///             AppRoot(model: model, theme: .glass) { ContentView() }
 ///         }
 ///     }
 /// }
@@ -30,7 +35,8 @@ import Observation
 /// When the modules or routes don't fit together (a cycle, a missing provider, two routes for the same links), the
 /// model makes no attempt to start: its ``phase`` is ``LifecyclePhase/misconfigured(_:)`` with an error naming what to
 /// fix. When a module fails to start, it, and every module that needs it, is marked in ``statuses`` and listed in
-/// ``failures``, and the rest of the app runs; ``start()`` again tries the ones that didn't start.
+/// ``failures``, and the rest of the app runs; ``start()`` again tries the ones that didn't start, while the rest
+/// keeps running.
 ///
 /// The model writes to the log under "app.lifecycle" (each phase, and each module's start and stop with how long it
 /// took), "app.scenes" (activity changes and what each module was told), "app.routes" (each link opened, deferred or
@@ -39,7 +45,7 @@ import Observation
 @MainActor
 @Observable
 public final class AppModel {
-    /// Where the app is in its life.
+    /// Where the app is in its life. It stays ``LifecyclePhase/running`` while ``start()`` retries modules.
     public internal(set) var phase: LifecyclePhase
     /// Each module's status, by identifier.
     public internal(set) var statuses: [ModuleID: ModuleStatus]
@@ -74,6 +80,8 @@ public final class AppModel {
 
     /// The modules running, in the order they started.
     @ObservationIgnored var started: [ModuleID] = []
+    /// The activity each running module last heard, or started with.
+    @ObservationIgnored var toldActivity: [ModuleID: SceneActivity] = [:]
     /// The latest route opened while the app was starting.
     @ObservationIgnored var pendingRoute: Route?
     /// Each open scene's activity.
@@ -147,6 +155,16 @@ public final class AppModel {
     /// The failures of required modules: while there's one, the app can't be used.
     public var blockingFailures: [ModuleFailure] {
         failures.filter { requiredModules.contains($0.module) }
+    }
+
+    /// Whether a required module is waiting or starting, as during start-up or a retry of it.
+    var isStartingRequiredModules: Bool {
+        requiredModules.contains { id in
+            switch statuses[id] {
+            case .waiting?, .starting?: true
+            default: false
+            }
+        }
     }
 
     /// A copy of `log` under `category`.

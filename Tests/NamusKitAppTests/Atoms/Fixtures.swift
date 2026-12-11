@@ -108,6 +108,11 @@ final class Box<Value: Sendable>: Sendable {
     }
 }
 
+/// An entry each test module registers, named after it.
+struct Note: Identifiable, Sendable {
+    let id: String
+}
+
 /// An error a test module throws.
 enum TestFailure: Error {
     case refused
@@ -116,7 +121,7 @@ enum TestFailure: Error {
 /// A module whose start, stop and scene changes do what a test says, and write to a journal.
 struct TestModule: Module {
     let id: ModuleID
-    var dependencies: [Dependency] = []
+    var dependencies: [ModuleDependency] = []
     var capabilities: [AnyCapability] = []
     var routes: [RouteHandler] = []
     let journal: Journal
@@ -129,9 +134,7 @@ struct TestModule: Module {
 
     func register(into registry: inout Registry) {
         journal.record("register \(id)")
-        for route in routes {
-            registry.add(route)
-        }
+        registry.add(Note(id: "\(id)"))
     }
 
     func start(with context: any ModuleContext) async throws {

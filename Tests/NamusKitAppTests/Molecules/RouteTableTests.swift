@@ -80,6 +80,23 @@ struct RouteTableTests {
             < table().patterns.firstIndex { $0.name == "product" }!)
     }
 
+    @Test("A literal has one spelling but for its ASCII case: a letter Unicode lowers to ASCII doesn't match")
+    func literalSpelling() throws {
+        var table = RouteTable(origins: Self.origins)
+        try table.add(RoutePattern("bookmarks", path: "bookmarks"))
+        #expect(try table.route(for: try #require(URL(string: "shop://BookMarks"))).name == "bookmarks")
+        // KELVIN SIGN, U+212A, which Unicode lowers to "k".
+        let kelvin = try #require(URL(string: "shop://boo%E2%84%AAmarks"))
+        #expect(throws: AppError.unknownRoute) { try table.route(for: kelvin) }
+        #expect(throws: AppError.unknownRoute) { try table.route(forPath: "BOO\u{212A}MARKS", from: .notification) }
+    }
+
+    @Test("A query is read as a URL's: a plus sign stays a plus sign, and %20 is a space")
+    func plusIsLiteral() throws {
+        #expect(try route("shop://search?q=red+shoes").text("q") == "red+shoes")
+        #expect(try route("https://shop.example/search?q=red%20shoes").text("q") == "red shoes")
+    }
+
     @Test("Query parameters are read by their rules; optional ones may be left out, others ignored")
     func query() throws {
         let order = try route("shop://orders/7?receipt=true&utm_source=mail")
