@@ -1,0 +1,377 @@
+theme=glass direction=leftToRight scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=glass direction=rightToLeft scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=glass direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=solid direction=leftToRight scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=solid direction=rightToLeft scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=solid direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=elevated direction=leftToRight scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=elevated direction=rightToLeft scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=elevated direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=outlined direction=leftToRight scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=outlined direction=rightToLeft scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=outlined direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=immersive direction=leftToRight scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=immersive direction=rightToLeft scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=immersive direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=highContrast direction=leftToRight scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=highContrast direction=rightToLeft scheme=light type=large locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-
+
+theme=highContrast direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Product"
+body:
+  DataPhase data="product"
+    phase=loaded
+    ScrollView
+      VStack alignment="leading" spacing="medium" padding=large
+        Text role="title" text="Steel bottle" a11y.header
+        Text role="secondary" text="Brand"
+        HStack alignment="firstTextBaseline" spacing="small" a11y.combine
+          PriceText emphasis="prominent" price=499 INR
+          OriginalPriceText caption="MRP" price=599 INR
+          Badge fraction=0.1669449081803005
+        HStack spacing="xSmall" a11y.combine
+          RatingSymbol fill=1.0 a11y.hidden
+          Text role="secondary" text="4.5 from 12 ratings"
+        AvailabilityText status="inStock"
+        Stepper label="Quantity: 1" maximum=10 minimum=1 value=@screen.quantity=1
+bottomBar:
+  Button style="primary" title="Add to Cart" padding=medium frame=fillx-

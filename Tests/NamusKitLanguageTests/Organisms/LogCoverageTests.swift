@@ -272,6 +272,8 @@ enum LogCoverage {
         "Capability": "A registration; its owning kit logs what it does when called.",
         "ComponentSchema": "A registration, logged by the vocabulary by count.",
         "ComponentType": "A name.",
+        "ContentRules":
+            "Pure checks of values written as text; the decoder and the runtimes that call them log what they refuse.",
         "DataDefinition": "A value read from a definition.",
         "DataProvider": "A registration; its owning kit logs what its feed reads.",
         "Definition": "A value: one file read, logged by the reader by kind and size.",

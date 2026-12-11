@@ -1,0 +1,305 @@
+theme=glass direction=leftToRight scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=glass direction=rightToLeft scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=glass direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=solid direction=leftToRight scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=solid direction=rightToLeft scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=solid direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=elevated direction=leftToRight scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=elevated direction=rightToLeft scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=elevated direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=outlined direction=leftToRight scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=outlined direction=rightToLeft scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=outlined direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=immersive direction=leftToRight scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=immersive direction=rightToLeft scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=immersive direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=highContrast direction=leftToRight scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=highContrast direction=rightToLeft scheme=light type=large locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
+
+theme=highContrast direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Chats"
+body:
+  DataPhase data="conversations"
+    phase=loaded
+    List
+      ForEach items=list(1) private
+        row
+          ListRow subtitle="See you soon" title="Family" private
+            slot leading:
+              Avatar colorSeed="c-1" name="Family" size="medium" private
+            slot trailing:
+              VStack alignment="trailing" spacing="xxSmall"
+                TimestampText date=2026-01-01T00:00:00Z style="compact" private
+                HStack spacing="xxSmall"
+                  Badge count=2 private
