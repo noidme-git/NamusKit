@@ -1,5 +1,4 @@
 import Foundation
-import NamusKitApp
 import NamusKitCore
 import NamusKitLanguage
 
@@ -14,7 +13,7 @@ import NamusKitLanguage
 ///     adapters: adapters,
 ///     capabilities: CapabilityPolicy(allowing: ["link.open"]),
 ///     strings: BundleStringTable(bundle: .main),
-///     inAppLinks: appModel,
+///     inAppLinks: RouteLinkOpener(appModel),
 ///     keptState: UserDefaultsKeyValueStore(),
 ///     log: log
 /// )
@@ -28,7 +27,7 @@ public struct RendererConfiguration: Sendable {
     public var strings: any StringTable
     /// Where screens' data comes from.
     public var data: any DataSourceLoader
-    /// What opens a link that leads inside the app, such as NamusKitApp's `AppModel`; nil to refuse such links.
+    /// What opens a link that leads inside the app, such as a ``RouteLinkOpener``; nil to refuse such links.
     public var inAppLinks: (any InAppLinkOpener)?
     /// Where app state declared `persist` is kept between runs; nil to keep nothing.
     public var keptState: (any KeyValueStore)?
@@ -82,16 +81,5 @@ public struct RendererConfiguration: Sendable {
         stopwatch = Stopwatch(clock)
         self.startDate = startDate
         self.log = log
-    }
-}
-
-extension AppModel: InAppLinkOpener {
-    /// Opens `url` through the app's route table, as a link the app opened itself: true when a route opened it or
-    /// waits for start-up, false when the table refused it.
-    public func openInApp(_ url: URL) async -> Bool {
-        switch await open(url, from: .app) {
-        case .opened, .deferred: true
-        case .rejected: false
-        }
     }
 }

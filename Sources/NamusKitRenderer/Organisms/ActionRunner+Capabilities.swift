@@ -119,7 +119,7 @@ extension ActionRunner {
         }
         switch link.destination {
         case .inApp:
-            guard let opener = runtime?.configuration.inAppLinks, await opener.openInApp(url) else {
+            guard let opener = runtime?.configuration.inAppLinks, await opener.open(url) else {
                 log.error("link.open failed: no route opened the link \(public: name)")
                 return .failed(.failed)
             }

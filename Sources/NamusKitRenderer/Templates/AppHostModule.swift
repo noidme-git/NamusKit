@@ -14,7 +14,7 @@ import Observation
 /// let renderer = AppHostModule(configuration: RendererConfiguration(data: messages, keptState: settingsStore))
 /// let model = AppModel(modules: [messagesModule, renderer])
 /// // Links that lead inside the app go through the model's route table, once the model exists:
-/// renderer.app.inAppLinks = model
+/// renderer.app.inAppLinks = RouteLinkOpener(model)
 /// // In the scene:
 /// AppRoot(model: model) { AppHost(renderer.app) }
 /// ```
@@ -112,8 +112,9 @@ public final class HostedApp {
     /// What the renderer needs from the app.
     @ObservationIgnored public private(set) var configuration: RendererConfiguration
 
-    /// What opens links that lead inside the app, such as NamusKitApp's `AppModel`, which usually exists only after
-    /// its modules are made: set it before the app first loads. A run already going keeps the opener it started with.
+    /// What opens links that lead inside the app, such as a ``RouteLinkOpener`` over NamusKitApp's `AppModel`, which
+    /// usually exists only after its modules are made: set it before the app first loads. A run already going keeps
+    /// the opener it started with.
     public var inAppLinks: (any InAppLinkOpener)? {
         get { configuration.inAppLinks }
         set { configuration.inAppLinks = newValue }

@@ -47,11 +47,11 @@ public protocol StringTable: Sendable {
 
 /// Opens a link that leads to a place inside the app, as the manifest's links with an `inApp` destination do.
 ///
-/// NamusKitApp's `AppModel` is one: it checks the link against its route table and opens the route's screen. A link
-/// whose destination is the browser doesn't go through here: the renderer asks the person first, then hands it to
-/// the system.
+/// ``RouteLinkOpener`` is one, over NamusKitApp's `AppModel`: its route table checks the link and opens the route's
+/// screen. A link whose destination is the browser doesn't go through here: the renderer asks the person first, then
+/// hands it to the system.
 public protocol InAppLinkOpener: Sendable {
     /// Opens `url` inside the app. Returns whether a route took it.
     @MainActor
-    func openInApp(_ url: URL) async -> Bool
+    func open(_ url: URL) async -> Bool
 }
