@@ -211,6 +211,29 @@ ends with what it's made of and what uses it.
 - ``FeatureRowTokens``
 - ``GatedContentTokens``
 - ``SponsoredMarkTokens``
+- ``HistogramRowTokens``
+- ``SwipeActionBarTokens``
+- ``SearchFieldTokens``
+- ``SearchSuggestionRowTokens``
+- ``ToastTokens``
+- ``CodeFieldTokens``
+- ``CopyableTextTokens``
+- ``AddressCardTokens``
+- ``AvatarPresenceTokens``
+- ``AvatarEditableTokens``
+- ``AvatarRingTokens``
+- ``TimestampLineTokens``
+- ``InlineNoticeTokens``
+- ``TypingIndicatorTokens``
+- ``ReactionStripTokens``
+- ``ReactionPickerTokens``
+- ``VoiceClipPlayerTokens``
+- ``TransferOverlayTokens``
+- ``SendButtonTokens``
+- ``JumpButtonTokens``
+- ``ActionTileTokens``
+- ``CallHeaderTokens``
+- ``CallRowTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -335,7 +358,6 @@ ends with what it's made of and what uses it.
 - ``SwiftUI/View/bannerStyle(_:)``
 - ``EmptyState``
 - ``QRCodeImage``
-- ``QRCodeCopy``
 - ``SwiftUI/View/qrCodeCopyable(_:)``
 - ``RatingPicker``
 - ``PageIndicator``
@@ -380,3 +402,37 @@ ends with what it's made of and what uses it.
 - ``SponsoredMark``
 - ``LinkConfirmation``
 - ``SwiftUI/View/confirmsOpeningLinks(_:)``
+### Molecules: entry, feedback and people
+
+- ``HistogramRow``
+- ``SwipeActionBar``
+- ``SearchField``
+- ``SearchSuggestionRow``
+- ``Toast``
+- ``SwiftUI/View/toast(item:edge:duration:content:)``
+- ``CodeField``
+- ``CopyableText``
+- ``AddressCard``
+- ``Avatar/presence(_:)``
+- ``Avatar/editable(action:)``
+- ``AvatarRing``
+- ``Avatar/ring(_:)``
+- ``DecoratedAvatar``
+
+### Molecules: conversation
+
+- ``TimestampLine``
+- ``InlineNotice``
+- ``TypingIndicator``
+- ``ReactionStrip``
+- ``ReactionPicker``
+- ``VoiceClipPlayer``
+- ``TransferOverlay``
+- ``SendButton``
+- ``JumpButton``
+
+### Molecules: calls
+
+- ``ActionTile``
+- ``CallHeader``
+- ``CallRow``

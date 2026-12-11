@@ -24,7 +24,8 @@ import SwiftUI
 ///
 /// - Made of: padding of ``Spacing/xxSmall``, grown by ``DynamicTypeGrowth/withText``.
 /// - Used by: ``ListRow``, ``SectionHeader``, ``ExpandableText``, ``FactRow``, ``Countdown``, ``StepProgress``,
-///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider`` and ``ChipGroup``.
+///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider``, ``ChipGroup``,
+///   ``SearchSuggestionRow``, ``TimestampLine``, ``CallHeader`` and ``ActionTile``.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set

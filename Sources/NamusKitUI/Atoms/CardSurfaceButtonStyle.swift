@@ -18,6 +18,10 @@ import SwiftUI
 /// .buttonStyle(.cardSurface)
 /// ```
 ///
+/// A card that's one choice among others, such as an address at checkout, is selected with
+/// `.buttonStyle(.cardSurface(isSelected:))`: while it is, the card takes the theme's selected look, in the accent's
+/// colours and edged where the theme outlines selection, as a selected chip is.
+///
 /// Pressed, the card dims and settles a little, as the kit's other buttons do (only dims where motion is reduced).
 /// Under a pointer, its surface rises a level where the theme shows height, as its elevated family does: a larger
 /// shadow in a light appearance and a lighter tone in a dark one. Disabled, its words and symbols take the disabled
@@ -31,12 +35,35 @@ import SwiftUI
 /// - Made of: the theme's card surface, raised under a pointer, with the kit's press response.
 /// - Used by: an app's cards that open something.
 public struct CardSurfaceButtonStyle: ButtonStyle {
+    private let isSelected: Bool
+
     /// Creates the style.
-    public init() {}
+    ///
+    /// - Parameter isSelected: Whether the card is the one chosen among others; false by default.
+    public init(isSelected: Bool = false) {
+        self.isSelected = isSelected
+    }
 
     /// Draws the button.
     public func makeBody(configuration: Configuration) -> some View {
-        CardSurfaceButtonChrome(configuration: configuration)
+        CardSurfaceButtonChrome(configuration: configuration, isSelected: isSelected)
+    }
+
+    /// The surface a card button asks for: the card, which people act on, `isSelected` or not, carrying a label of
+    /// `role` that's enabled or not, raised `raise` levels under a pointer.
+    nonisolated static func request(
+        isSelected: Bool,
+        role: ButtonRole?,
+        isEnabled: Bool,
+        raise: Int
+    ) -> SurfaceRequest {
+        SurfaceRequest(
+            role: .card,
+            isSelected: isSelected,
+            isInteractive: true,
+            content: SurfaceContent(role: role, isEnabled: isEnabled),
+            raise: raise
+        )
     }
 }
 
@@ -45,11 +72,19 @@ extension ButtonStyle where Self == CardSurfaceButtonStyle {
     public static var cardSurface: CardSurfaceButtonStyle {
         CardSurfaceButtonStyle()
     }
+
+    /// A button that's a whole card, on the theme's card surface, in its selected look while `isSelected`.
+    ///
+    /// - Parameter isSelected: Whether the card is the one chosen among others.
+    public static func cardSurface(isSelected: Bool) -> CardSurfaceButtonStyle {
+        CardSurfaceButtonStyle(isSelected: isSelected)
+    }
 }
 
 /// A card button's surface, press, pointer and disabled looks.
 private struct CardSurfaceButtonChrome: View {
     let configuration: ButtonStyleConfiguration
+    let isSelected: Bool
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -62,15 +97,16 @@ private struct CardSurfaceButtonChrome: View {
             .clipShape(shape)
             .contentShape(shape)
             .surface(
-                SurfaceRequest(
-                    role: .card,
-                    isInteractive: true,
-                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled),
+                CardSurfaceButtonStyle.request(
+                    isSelected: isSelected,
+                    role: configuration.role,
+                    isEnabled: isEnabled,
                     raise: isHovered ? 1 : 0
                 ),
                 in: shape
             )
             .focusRing(isFocused: isFocused, in: shape)
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: .card))
             .animation(theme.motion.animation(.quick), value: isHovered)
             .onHover { isHovered = $0 }
@@ -90,5 +126,10 @@ private struct CardSurfaceButtonChrome: View {
         }
         .buttonStyle(.cardSurface)
         .disabled(true)
+        Button {} label: {
+            Text(verbatim: "Chosen")
+                .padding()
+        }
+        .buttonStyle(.cardSurface(isSelected: true))
     }
 }

@@ -54,6 +54,8 @@ extension LogCoverageTests {
         case tagList
         case priceLabel, ratingIndicator
         case featureRow
+        case avatarPresence, avatarRing
+        case timestampLine, callHeader
 
         /// Why it writes nothing.
         var reason: String {
@@ -150,6 +152,14 @@ extension LogCoverageTests {
                 "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
             case .featureRow:
                 "FeatureRow only shows the feature it's given; nothing in it can be tapped or changes by itself."
+            case .avatarPresence, .avatarRing:
+                peopleReason
+            case .timestampLine:
+                "TimestampLine only draws a message's time, status and flags; the app writes the change that sets "
+                    + "them, and a message's details are never logged."
+            case .callHeader:
+                "CallHeader only draws who a call is with and how it's going; the call's screen writes the call, and a "
+                    + "name is never logged."
             }
         }
     }
@@ -171,6 +181,11 @@ extension LogCoverageTests {
         case .display(let sample): displayDuty(of: sample)
         case .form(let sample): formDuty(of: sample)
         case .common(let sample): commonDuty(of: sample)
+        case .entry(let sample): entryDuty(of: sample)
+        case .feedback(let sample): feedbackDuty(of: sample)
+        case .people(let sample): peopleDuty(of: sample)
+        case .chat(let sample): chatDuty(of: sample)
+        case .call(let sample): callDuty(of: sample)
         }
     }
     // swiftlint:enable cyclomatic_complexity

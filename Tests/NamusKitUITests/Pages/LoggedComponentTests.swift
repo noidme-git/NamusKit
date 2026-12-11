@@ -75,6 +75,42 @@ enum LoggedComponent: String, CaseIterable {
     case sponsoredMark
     /// `confirmsOpeningLinks(_:)`: links asked about, opened, cancelled and refused.
     case linkConfirmation
+    /// ``HistogramRow``: a tap, and the app selecting it.
+    case histogramRow
+    /// ``SwipeActionBar``: a tap, and a button turned on or off.
+    case swipeActionBar
+    /// ``SearchField``: focus, a search submitted, the words cleared.
+    case searchField
+    /// ``SearchSuggestionRow``: chosen, filled in, deleted.
+    case searchSuggestionRow
+    /// `toast(item:edge:duration:content:)`: shown, announced, dismissed, its action used.
+    case toast
+    /// ``CodeField``: how much is typed, a paste, the code completed or invalid.
+    case codeField
+    /// ``CopyableText``: a copy.
+    case copyableText
+    /// ``AddressCard``: chosen, and asked to edit or delete.
+    case addressCard
+    /// ``InlineNotice``: a tap on its action.
+    case inlineNotice
+    /// ``TypingIndicator``: shown, announced and hidden.
+    case typingIndicator
+    /// ``ReactionStrip``: a tap on a reaction, and on the rest.
+    case reactionStrip
+    /// ``ReactionPicker``: a reaction chosen or taken back, and "+".
+    case reactionPicker
+    /// ``VoiceClipPlayer``: play, pause, seeks, speeds, and each change of state.
+    case voiceClipPlayer
+    /// ``TransferOverlay``: each tap, and each change of state.
+    case transferOverlay
+    /// ``SendButton``: sends, saves, sending later, and what happens to recordings.
+    case sendButton
+    /// ``JumpButton``: a tap.
+    case jumpButton
+    /// ``ActionTile``: a tap, and a toggle turned on or off.
+    case actionTile
+    /// ``CallRow``: a call back, and Info.
+    case callRow
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -112,6 +148,24 @@ enum LoggedComponent: String, CaseIterable {
         case .gatedContent: GatedContentEvents.category
         case .sponsoredMark: SponsoredMarkEvents.category
         case .linkConfirmation: LinkConfirmationEvents.category
+        case .histogramRow: HistogramRowEvents.category
+        case .swipeActionBar: SwipeActionBarEvents.category
+        case .searchField: SearchFieldEvents.category
+        case .searchSuggestionRow: SearchSuggestionRowEvents.category
+        case .toast: ToastEvents.category
+        case .codeField: CodeFieldEvents.category
+        case .copyableText: CopyableTextEvents.category
+        case .addressCard: AddressCardEvents.category
+        case .inlineNotice: InlineNoticeEvents.category
+        case .typingIndicator: TypingIndicatorEvents.category
+        case .reactionStrip: ReactionStripEvents.category
+        case .reactionPicker: ReactionPickerEvents.category
+        case .voiceClipPlayer: VoiceClipPlayerEvents.category
+        case .transferOverlay: TransferOverlayEvents.category
+        case .sendButton: SendButtonEvents.category
+        case .jumpButton: JumpButtonEvents.category
+        case .actionTile: ActionTileEvents.category
+        case .callRow: CallRowEvents.category
         }
     }
 

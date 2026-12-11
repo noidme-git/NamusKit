@@ -142,23 +142,32 @@ enum ScriptDrawing {
 
     /// What a title draws in a view: the pixels where the view drawn with the title (`shown`) differs from the same
     /// view with the title invisible (`hidden`), laid out alike; and how many of them fall on something else the view
-    /// draws, rather than on its background, the colour most of the view is.
+    /// draws, rather than on the background the title sits on: the colour most of the title's own box is, drawn
+    /// without it.
+    ///
+    /// The background is read under the title, not across the whole view: in a tile whose symbol's shape is larger
+    /// than the empty space around a short word, the shape is the colour most of the view is, and every pixel of the
+    /// word, drawn on the empty space below it, would count as drawn over the shape.
     static func titlePixels(shown: Drawn, hidden: Drawn) -> (count: Int, overlapping: Int) {
-        let background = commonest(in: hidden)
-        var count = 0
-        var overlapping = 0
+        var ink: [(column: Int, row: Int)] = []
         for row in hidden.frame.rows {
             for column in hidden.frame.columns {
-                let under = hidden.pixels.colour(column: column, row: row)
                 let drawn = shown.pixels.colour(column: column, row: row)
-                guard !isSame(drawn, under) else { continue }
-                count += 1
-                if !isSame(under, background) {
-                    overlapping += 1
+                if !isSame(drawn, hidden.pixels.colour(column: column, row: row)) {
+                    ink.append((column, row))
                 }
             }
         }
-        return (count, overlapping)
+        guard let left = ink.map(\.column).min(), let right = ink.map(\.column).max(),
+              let top = ink.map(\.row).min(), let bottom = ink.map(\.row).max() else {
+            return (0, 0)
+        }
+        let box = PixelFrame(left: left, top: top, width: right - left + 1, height: bottom - top + 1)
+        let background = commonest(in: hidden.pixels, within: box)
+        let overlapping = ink.count { pixel in
+            !isSame(hidden.pixels.colour(column: pixel.column, row: pixel.row), background)
+        }
+        return (ink.count, overlapping)
     }
 
     /// What a mark drawn over a view covers of its text: the text's ink, the pixels where the view drawn with the text
@@ -199,12 +208,12 @@ enum ScriptDrawing {
         return false
     }
 
-    /// The colour, with its opacity, that most of `drawn`'s frame is.
-    private static func commonest(in drawn: Drawn) -> (colour: SRGBColor, alpha: UInt8) {
+    /// The colour, with its opacity, that most of `frame` in `pixels` is.
+    private static func commonest(in pixels: Pixels, within frame: PixelFrame) -> (colour: SRGBColor, alpha: UInt8) {
         var counts: [SRGBColor: [UInt8: Int]] = [:]
-        for row in drawn.frame.rows {
-            for column in drawn.frame.columns {
-                let pixel = drawn.pixels.colour(column: column, row: row)
+        for row in frame.rows {
+            for column in frame.columns {
+                let pixel = pixels.colour(column: column, row: row)
                 counts[pixel.colour, default: [:]][pixel.alpha, default: 0] += 1
             }
         }

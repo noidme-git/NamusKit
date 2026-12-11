@@ -121,6 +121,11 @@ struct AccessibilityCoverageTests {
         case .display(let sample): displayReading(of: sample)
         case .form(let sample): formReading(of: sample)
         case .common(let sample): commonReading(of: sample)
+        case .entry(let sample): entryReading(of: sample)
+        case .feedback(let sample): feedbackReading(of: sample)
+        case .people(let sample): peopleReading(of: sample)
+        case .chat(let sample): chatReading(of: sample)
+        case .call(let sample): callReading(of: sample)
         }
     }
     // swiftlint:enable cyclomatic_complexity

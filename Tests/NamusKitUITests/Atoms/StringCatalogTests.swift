@@ -36,7 +36,22 @@ struct StringCatalogTests {
         "%lld characters over the limit", "Show password", "Hide password", "Available in %@", "%@ is available",
         "Available now", "Learn more", "Sponsored", "Why am I seeing this ad?", "Why this ad", "Open this link?",
         "It goes to %@.", "This address is written in another alphabet, so it can look like a site you know.",
-        "This address has a name before an @, which can hide the site it really goes to."
+        "This address has a name before an @, which can hide the site it really goes to.",
+        // Molecules: a conversation's flags, reactions, voice messages, transfers, composer and calls.
+        "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
+        "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
+        "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
+        "Cancel download",
+        "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
+        "Send", "Record voice message", "Save", "Send later", "Cancel", "Recording", "Recording cancelled",
+        "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
+        "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
+        "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
+        "Info",
+        // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
+        "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
+        "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
+        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -54,7 +69,9 @@ struct StringCatalogTests {
         "quantity-stepper.remove": "Remove",
         // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
-        "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open", "link-confirmation.cancel": "Cancel"
+        "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open", "link-confirmation.cancel": "Cancel",
+        // A badge on a voice message still arriving: "Live" is also a verb.
+        "voice-clip.live": "Live"
     ]
 
     let catalog: StringCatalog
