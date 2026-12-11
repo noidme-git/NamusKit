@@ -41,7 +41,7 @@ enum WordsFormatter {
                   let argument = convert(arguments[position], to: kind, locale: locale) else { return nil }
             placed.append(argument)
         }
-        let words = highest == 0 ? format : String(format: format, locale: locale, arguments: placed)
+        let words = String(format: format, locale: locale, arguments: placed)
         return words.count <= maximumLength ? words : nil
     }
 
