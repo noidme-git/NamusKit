@@ -1,0 +1,77 @@
+import SwiftUI
+
+/// The samples of the molecules that show and take content: ratings, tags, section headers, long words and facts.
+///
+/// The gallery groups samples by what the component is about, not by the folder its code sits in: the rating picker,
+/// a control in `Molecules/Controls`, is here beside the tags and facts it's shown with on a product or a review, as
+/// the page indicator is with the progress samples.
+enum ContentSample: String, CaseIterable {
+    case ratingPicker
+    case ratingPickerUnset
+    case ratingPickerDisabled
+    case tagList
+    case tagListPlain
+    case sectionHeader
+    case sectionHeaderPlain
+    case expandableText
+    case expandableTextExpanded
+    case factRow
+    case factRowConcealed
+    case factRowEmphasized
+}
+
+/// One of the content molecules' samples, drawn with the theme above it.
+struct ContentSampleView: View {
+    let sample: ContentSample
+
+    // The samples' words are shown as they are, so they never reach the kit's String Catalog.
+    private static let width: CGFloat = 320
+    static let interests = ["Hiking", "Jazz", "Cooking", "Travel", "Photography"]
+    static let shared: Set<String> = ["Jazz", "Travel"]
+    static let description = String(
+        repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest and a curved hem. ",
+        count: 4
+    )
+
+    var body: some View {
+        switch sample {
+        case .ratingPicker:
+            RatingPicker(selection: .constant(3))
+        case .ratingPickerUnset:
+            RatingPicker(String("Delivery"), selection: .constant(0))
+        case .ratingPickerDisabled:
+            RatingPicker(selection: .constant(4))
+                .disabled(true)
+        case .tagList:
+            TagList(Self.interests, highlighted: Self.shared)
+                .frame(width: Self.width)
+        case .tagListPlain:
+            TagList(["Waterproof", "Vegan leather", "Machine washable"])
+                .frame(width: Self.width)
+        case .sectionHeader:
+            SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {}
+                .frame(width: Self.width)
+        case .sectionHeaderPlain:
+            SectionHeader(String("Recent"))
+                .frame(width: Self.width)
+        case .expandableText:
+            ExpandableText(Self.description)
+                .frame(width: Self.width)
+        case .expandableTextExpanded:
+            ExpandableText(Self.description, isExpanded: .constant(true))
+                .frame(width: Self.width)
+        case .factRow:
+            FactRow(Fact(id: "height", label: Text(verbatim: "Height"), value: .shown(Text(verbatim: "5′ 8″"))))
+                .frame(width: Self.width)
+        case .factRowConcealed:
+            FactRow(Fact(id: "income", label: Text(verbatim: "Income"), value: .concealed))
+                .frame(width: Self.width)
+        case .factRowEmphasized:
+            FactRow(
+                Fact(id: "total", label: Text(verbatim: "Total"), value: .shown(Text(verbatim: "₹1,499"))),
+                isEmphasized: true
+            )
+            .frame(width: Self.width)
+        }
+    }
+}

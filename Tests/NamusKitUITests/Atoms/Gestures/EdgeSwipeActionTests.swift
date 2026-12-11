@@ -81,13 +81,13 @@ struct EdgeSwipeActionTests {
 
     @Test("The swipe is a quarter of a tap area from starting, and one and a half tap areas from acting")
     func distances() {
-        #expect(EdgeSwipeMetrics.minimumDistance == HitArea.minimumSize / 4)
+        #expect(HitArea.dragDistance == HitArea.minimumSize / 4)
         #expect(EdgeSwipeMetrics.threshold > HitArea.minimumSize)
     }
 
     @Test("An app may set its own threshold, never so short that a swipe acts before it starts", arguments: [
-        (nil, EdgeSwipeMetrics.threshold), (100, 100), (1, EdgeSwipeMetrics.minimumDistance),
-        (-20, EdgeSwipeMetrics.minimumDistance), (.infinity, EdgeSwipeMetrics.threshold),
+        (nil, EdgeSwipeMetrics.threshold), (100, 100), (1, HitArea.dragDistance),
+        (-20, HitArea.dragDistance), (.infinity, EdgeSwipeMetrics.threshold),
         (.nan, EdgeSwipeMetrics.threshold)
     ] as [(CGFloat?, CGFloat)])
     func resolvedThreshold(given: CGFloat?, used: CGFloat) {
