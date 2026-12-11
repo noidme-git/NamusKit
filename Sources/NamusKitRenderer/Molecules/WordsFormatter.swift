@@ -7,7 +7,14 @@ import NamusKitLanguage
 /// reads each argument as its specifier says, so a specifier that doesn't fit its value, or one that reads memory
 /// (`%s`, `%p`, `%n`), would be a crash or worse. Each argument is converted to the kind its specifier reads, a
 /// value that can't be is refused, and so is a format with a specifier outside the safe list, or one that names an
-/// argument the words weren't given. Text placed by `%@` is shown as it is: content can't become a key or Markdown.
+/// argument the words weren't given. Text placed by `%@` is shown as it is, once it holds to the language's
+/// `ContentRules` (no control character, no bidi override): content can't become a key or Markdown, or reorder the
+/// words around it.
+///
+/// A whole number is read at the width its length modifier names: `%lld`, `%ld` and the like read 64 bits, and `%d`
+/// with none, or `%hd`, reads 32, so a number that doesn't fit 32 bits is refused rather than printed wrongly. A field
+/// width or a precision past the limit the renderer is given is refused before anything is formatted, so a format
+/// can't make the formatter allocate a field of any size it names.
 ///
 /// A plural variable (`%#@count@`) takes a whole number, which the catalog's plural rules choose the form by: its
 /// inner format reads a whole number (`%lld`), so a fraction is refused rather than read as the wrong bits. `%c` is
@@ -17,8 +24,10 @@ enum WordsFormatter {
     enum Kind: Equatable {
         /// `%@`: text.
         case object
-        /// `%d`, `%lld` and the like: a whole number.
+        /// `%lld`, `%ld` and the like: a whole number in 64 bits.
         case integer
+        /// `%d`, `%hd` and the like, with no length modifier or a short one: a whole number in 32 bits.
+        case shortInteger
         /// `%f`, `%g` and the like: a double.
         case double
         /// `%#@name@`: a plural variable, which takes the whole number it counts.
@@ -27,13 +36,16 @@ enum WordsFormatter {
 
     /// The words: `format` with `arguments` placed, formatted for `locale`; nil when the format or an argument is
     /// refused, or the result is longer than `maximumLength` characters.
+    ///
+    /// - Parameter maximumWidth: The widest field, and the most digits after the point, a specifier may ask for.
     static func format(
         _ format: String,
         arguments: [Value],
         locale: Locale,
-        maximumLength: Int
+        maximumLength: Int,
+        maximumWidth: Int
     ) -> String? {
-        guard let kinds = specifiers(in: format) else { return nil }
+        guard let kinds = specifiers(in: format, maximumWidth: maximumWidth) else { return nil }
         guard kinds.keys.allSatisfy({ $0 <= arguments.count }) else { return nil }
         var placed: [any CVarArg] = []
         let highest = kinds.keys.max() ?? 0
@@ -47,8 +59,8 @@ enum WordsFormatter {
     }
 
     /// The kind each argument position is read as, from 1; nil when the format holds a specifier outside the safe
-    /// list, a width or precision read from an argument, or one position read as two kinds.
-    static func specifiers(in format: String) -> [Int: Kind]? {
+    /// list, a width or precision read from an argument or past `maximumWidth`, or one position read as two kinds.
+    static func specifiers(in format: String, maximumWidth: Int) -> [Int: Kind]? {
         var kinds: [Int: Kind] = [:]
         var next = 1
         let scalars = Array(format.unicodeScalars)
@@ -83,19 +95,30 @@ enum WordsFormatter {
                 if scalars[index] == "#" { isVariable = true }
                 index += 1
             }
+            // The width, then the precision: each a run of digits no larger than `maximumWidth`.
+            var number = 0
             while index < scalars.count, scalars[index] == "." || ("0"..."9").contains(scalars[index]) {
+                if scalars[index] == "." {
+                    number = 0
+                } else {
+                    number = number * 10 + Int(scalars[index].value - 48)
+                    guard number <= maximumWidth else { return nil }
+                }
                 index += 1
             }
             guard index < scalars.count, scalars[index] != "*" else { return nil }
-            // Length modifiers.
+            // Length modifiers: a whole number is 64 bits after any but `h`.
+            var modifiers = ""
             while index < scalars.count, "hlqLzjt".unicodeScalars.contains(scalars[index]) {
+                modifiers.unicodeScalars.append(scalars[index])
                 index += 1
             }
             guard index < scalars.count else { return nil }
+            let isWide = !modifiers.isEmpty && !modifiers.hasPrefix("h")
             let kind: Kind
             switch scalars[index] {
             case "@": kind = isVariable ? .variable : .object
-            case "d", "i", "o", "u", "x", "X": kind = .integer
+            case "d", "i", "o", "u", "x", "X": kind = isWide ? .integer : .shortInteger
             case "f", "F", "e", "E", "g", "G", "a", "A": kind = .double
             default: return nil
             }
@@ -113,6 +136,8 @@ enum WordsFormatter {
         switch kind {
         case .integer, .variable:
             return ValueCoercion.integer(of: value)
+        case .shortInteger:
+            return ValueCoercion.integer(of: value).flatMap { Int32(exactly: $0) }
         case .double:
             return ValueCoercion.double(of: value)
         case .object:
@@ -120,12 +145,13 @@ enum WordsFormatter {
         }
     }
 
-    /// The text `%@` places for `value`: content as it is, and numbers, money, moments and durations formatted for
-    /// `locale`; nil for a value that has no text, such as a list.
+    /// The text `%@` places for `value`: content as it is, when it holds to the content rules, and numbers, money,
+    /// moments and durations formatted for `locale`; nil for a value that has no text, such as a list, or text that
+    /// breaks the rules.
     static func text(of value: Value, locale: Locale) -> String? {
         switch value {
         case .string(let text):
-            return text
+            return ContentRules.isValidString(text) ? text : nil
         case .integer(let whole):
             return whole.formatted(.number.locale(locale))
         case .number(let number):

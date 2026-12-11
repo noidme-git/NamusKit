@@ -23,10 +23,29 @@ struct ValueCoercionTests {
 
     @Test func aWholeDecimalPastTwoToThe53IsTheSameWholeNumber() throws {
         let large = try #require(Decimal(string: "9007199254740993"))
-        #expect(ValueCoercion.coerce(.decimal(large), to: .integer, in: types) == .integer(9_007_199_254_740_993))
+        #expect(ValueCoercion.wholeNumber(of: large) == 9_007_199_254_740_993)
         let tooLarge = try #require(Decimal(string: "92233720368547758080"))
-        #expect(ValueCoercion.coerce(.decimal(tooLarge), to: .integer, in: types) == nil)
+        #expect(ValueCoercion.wholeNumber(of: tooLarge) == nil)
         #expect(ValueCoercion.wholeNumber(of: Decimal(-12)) == -12)
+    }
+
+    /// An integer is a whole number within ±2⁵³: at the bound it fits, one past it fits no integer, however it came.
+    @Test func anIntegerIsHeldWithinTwoToThe53() throws {
+        let bound = 9_007_199_254_740_992
+        #expect(ValueCoercion.coerce(.integer(bound), to: .integer, in: types) == .integer(bound))
+        #expect(ValueCoercion.coerce(.integer(-bound), to: .integer, in: types) == .integer(-bound))
+        #expect(ValueCoercion.coerce(.integer(bound + 1), to: .integer, in: types) == nil)
+        #expect(ValueCoercion.coerce(.integer(-bound - 1), to: .integer, in: types) == nil)
+        let past = try #require(Decimal(string: "9007199254740993"))
+        #expect(ValueCoercion.coerce(.decimal(past), to: .integer, in: types) == nil)
+        #expect(ValueCoercion.coerce(.list([.integer(1), .integer(bound + 1)]), to: .list(.integer), in: types) == nil)
+    }
+
+    /// A decimal is read with a point, whatever the locale: the one helper every decimal read goes through.
+    @Test func aDecimalIsReadTheSameInEveryLocale() {
+        #expect(ValueCoercion.decimal(writtenAs: "12.50") == Decimal(1_250) / 100)
+        #expect(ValueCoercion.decimal(writtenAs: "1e-7") == Decimal(1) / 10_000_000)
+        #expect(ValueCoercion.read(.number(2.5), as: .decimal, in: types) == .decimal(Decimal(25) / 10))
     }
 
     @Test func textMustBeCleanAndIdentifiersPlain() {
@@ -95,7 +114,7 @@ struct WordsFormatterTests {
     let english = Locale(identifier: "en_US")
 
     func format(_ format: String, _ arguments: [Value]) -> String? {
-        WordsFormatter.format(format, arguments: arguments, locale: english, maximumLength: 100)
+        WordsFormatter.format(format, arguments: arguments, locale: english, maximumLength: 100, maximumWidth: 64)
     }
 
     @Test func argumentsArePlacedInOrderOrByPosition() {
@@ -133,7 +152,41 @@ struct WordsFormatterTests {
     }
 
     @Test func wordsLongerThanTheLimitAreRefused() {
-        let words = WordsFormatter.format("%@", arguments: [.string("abcdef")], locale: english, maximumLength: 5)
+        let words = WordsFormatter.format(
+            "%@",
+            arguments: [.string("abcdef")],
+            locale: english,
+            maximumLength: 5,
+            maximumWidth: 64
+        )
         #expect(words == nil)
+    }
+
+    /// A field as wide as the limit is formatted; one wider, or a precision past it, is refused before any text is.
+    @Test func aWidthOrPrecisionPastTheLimitIsRefused() {
+        #expect(format("%64lld", [.integer(1)])?.count == 64)
+        #expect(format("%65lld", [.integer(1)]) == nil)
+        #expect(format("%999999999d", [.integer(1)]) == nil)
+        #expect(format("%.64f", [.number(1)]) != nil)
+        #expect(format("%.65f", [.number(1)]) == nil)
+        #expect(format("%1$65@", [.string("a")]) == nil)
+    }
+
+    /// `%d` reads 32 bits, so a count past them is refused rather than printed wrongly; `%lld` reads it whole.
+    @Test func aWholeNumberIsReadAtTheWidthItsModifierNames() {
+        let past32Bits = Value.integer(3_000_000_000)
+        #expect(format("%d", [.integer(2_147_483_647)]) == "2147483647")
+        #expect(format("%d", [past32Bits]) == nil)
+        #expect(format("%hd", [past32Bits]) == nil)
+        #expect(format("%lld", [past32Bits]) == "3000000000")
+        #expect(format("%ld", [past32Bits]) == "3000000000")
+        #expect(format("%1$d %1$lld", [.integer(1)]) == nil)
+    }
+
+    /// Text placed by `%@` holds to the content rules: a bidi override can't reorder the words around it.
+    @Test func textThatBreaksTheContentRulesIsRefused() {
+        #expect(format("Hi %@", [.string("Ada")]) == "Hi Ada")
+        #expect(format("Hi %@", [.string("A\u{202E}da")]) == nil)
+        #expect(format("Hi %@", [.string("A\u{0}da")]) == nil)
     }
 }
