@@ -146,6 +146,14 @@ extension Avatar {
             }
         }
 
+        /// The named size this one draws as: itself, or for a custom diameter the named size nearest it, so what sits
+        /// on an avatar, such as a presence dot, is sized by the four named sizes alone.
+        var named: Size {
+            guard case .custom(let diameter) = self else { return self }
+            let named: [Size] = [.small, .medium, .large, .extraLarge]
+            return named.min { abs($0.standardDiameter - diameter) < abs($1.standardDiameter - diameter) } ?? .medium
+        }
+
         /// The circle's diameter at `density` while text is drawn at `textScale` times its default size: a named
         /// size scaled by the density onto the 2-point grid, then grown with the text up to
         /// ``AvatarLook/growth``'s limit; a custom one as it is.

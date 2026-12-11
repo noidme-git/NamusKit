@@ -11,7 +11,7 @@ extension LogCoverageTests {
             .silent(.avatarPresence)
         case .avatarEditable:
             .writes(.iconButton)
-        case .avatarRingSegments, .avatarRingProgress:
+        case .avatarRingSegments, .avatarRingProgress, .avatarDecorated:
             .silent(.avatarRing)
         case .addressCard, .addressCardSelectable, .addressCardUnavailable:
             .writes(.addressCard)

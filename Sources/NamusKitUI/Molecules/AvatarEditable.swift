@@ -20,37 +20,14 @@ extension Avatar {
     ///
     /// Don't put it on an avatar people can't change, such as another person's.
     ///
+    /// It returns a ``DecoratedAvatar``, so a ring and a presence dot can be added to the same avatar.
+    ///
     /// - Made of: an ``Avatar`` and an ``IconButton`` on the tone's fill.
     /// - Used by: an app's profile editors and group settings.
     ///
     /// - Parameter action: What the button does, such as opening the app's photo picker.
-    public func editable(action: @escaping () -> Void) -> some View {
-        AvatarEditableView(avatar: self, action: action)
-    }
-}
-
-/// An avatar with the button that changes its picture.
-private struct AvatarEditableView: View {
-    let avatar: Avatar
-    let action: () -> Void
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        let tokens = theme.components.avatarEditable
-        avatar
-            .overlay(alignment: .bottomTrailing) {
-                IconButton(
-                    title: AvatarEditableLook.editName,
-                    otherNames: [AvatarEditableLook.otherEditName],
-                    systemImage: tokens.systemImage ?? AvatarEditableLook.systemImage,
-                    style: .primary(tokens.tone ?? .accent),
-                    role: nil,
-                    action: action
-                )
-                .controlSize(AvatarEditableLook.controlSize(for: avatar.size))
-            }
-            .viewAccessibility(AvatarEditableLook.accessibility)
+    public func editable(action: @escaping () -> Void) -> DecoratedAvatar {
+        DecoratedAvatar(self).editable(action: action)
     }
 }
 
@@ -62,14 +39,28 @@ enum AvatarEditableLook {
     /// What VoiceOver hears of the avatar and its button: each on its own, the picture and then the button.
     static let accessibility = ViewAccessibility(element: .container)
 
-    /// The button's size beside an avatar of `size`: mini beside a small one, small up to a large one, regular beside
-    /// a profile's.
+    /// The button's size beside an avatar of `size`, by its named size: mini beside a small one, small beside a
+    /// medium or a large one, regular beside a profile's.
     static func controlSize(for size: Avatar.Size) -> ControlSize {
-        switch size.standardDiameter {
-        case ..<36: .mini
-        case ..<80: .small
-        default: .regular
+        switch size.named {
+        case .small: .mini
+        case .medium, .large, .custom: .small
+        case .extraLarge: .regular
         }
+    }
+
+    /// The button that changes the picture: the kit's icon button named "Edit photo", which Voice Control also
+    /// answers to as "Change photo", with the tokens' symbol on the fill of their tone.
+    @MainActor
+    static func button(tokens: AvatarEditableTokens, action: @escaping () -> Void) -> IconButton {
+        IconButton(
+            title: editName,
+            otherNames: [otherEditName],
+            systemImage: tokens.systemImage ?? systemImage,
+            style: .primary(tokens.tone ?? .accent),
+            role: nil,
+            action: action
+        )
     }
 
     /// "Edit photo": the button's name.

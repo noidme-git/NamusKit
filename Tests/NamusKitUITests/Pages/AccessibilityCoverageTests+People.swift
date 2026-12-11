@@ -6,25 +6,20 @@ extension AccessibilityCoverageTests {
     static func peopleReading(of sample: PeopleSample) -> Reading {
         switch sample {
         case .avatarPresence:
-            .element(AvatarPresenceLook.accessibility(.online))
+            .element(DecoratedAvatarLook.accessibility(presence: .online, ring: nil))
         case .avatarPresenceLarge:
-            .element(AvatarPresenceLook.accessibility(.composing(.text)))
+            .element(DecoratedAvatarLook.accessibility(presence: .composing(.text), ring: nil))
         case .avatarEditable:
             .control(
-                name: IconButton(
-                    title: AvatarEditableLook.editName,
-                    otherNames: [AvatarEditableLook.otherEditName],
-                    systemImage: AvatarEditableLook.systemImage,
-                    style: .primary,
-                    role: nil
-                ) {}
-                .accessibility,
+                name: AvatarEditableLook.button(tokens: AvatarEditableTokens()) {}.accessibility,
                 target: ButtonChromeLook.labelAccessibility
             )
         case .avatarRingSegments:
-            .element(AvatarRingLook.accessibility(.segments(seen: [true, false, false])))
+            .element(DecoratedAvatarLook.accessibility(presence: nil, ring: .segments(seen: [true, false, false])))
         case .avatarRingProgress:
-            .element(AvatarRingLook.accessibility(.progress(0.4, tone: .warning)))
+            .element(DecoratedAvatarLook.accessibility(presence: nil, ring: .progress(0.4, tone: .warning)))
+        case .avatarDecorated:
+            .element(DecoratedAvatarLook.accessibility(presence: .online, ring: .segments(seen: [true, false])))
         case .addressCard:
             address(isSelected: false, offers: [.edit, .delete])
         case .addressCardSelectable:

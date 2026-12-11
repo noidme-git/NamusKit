@@ -6,11 +6,12 @@ extension Avatar {
     ///
     /// The dot shows for ``Presence/online`` and while the person is composing something, which means they're online
     /// too; every other state, "Active today" or a time last seen, is said in words, such as a row's subtitle, so the
-    /// dot never stands for a time. The dot is sized by the avatar, small beside a line of text and large on a profile,
-    /// and grows with Dynamic Type as the dot does. Its tone, success unless the tokens say otherwise, and the surface
-    /// the ring is drawn in, the screen's background unless the avatar sits on another, come from
-    /// ``AvatarPresenceTokens``. It sits at the trailing edge in every layout direction, so on the left in
-    /// right-to-left languages.
+    /// dot never stands for a time. The dot is sized by the avatar's named size, small beside a line of text and large
+    /// on a profile, and grows with Dynamic Type as the dot does; its centre sits where the circle's edge, or the
+    /// ring's with ``DecoratedAvatar/ring(_:)``, crosses the diagonal, inside the avatar's frame. Its tone, success
+    /// unless the tokens say otherwise, and the surface the ring is drawn in, the screen's background unless the
+    /// avatar sits on another, come from ``AvatarPresenceTokens``. It sits at the trailing edge in every layout
+    /// direction, so on the left in right-to-left languages.
     ///
     /// ```swift
     /// Avatar(contact.name, image: contact.photo)
@@ -28,66 +29,40 @@ extension Avatar {
     ///
     /// Don't use the dot alone to say someone is online where it matters, such as before a call: say it in words too.
     ///
+    /// It returns a ``DecoratedAvatar``, so a ring and an edit button can be added to the same avatar.
+    ///
     /// - Made of: an ``Avatar``, an ``IndicatorDot`` and a ring in the colour of the surface around it.
     /// - Used by: an app's conversation rows, contact lists, profile cards and chat headers.
     ///
     /// - Parameter presence: Whether the person is around, as the app may show it.
-    public func presence(_ presence: Presence) -> some View {
-        AvatarPresenceView(avatar: self, presence: presence)
-    }
-}
-
-/// An avatar with the dot that says the person is online.
-private struct AvatarPresenceView: View {
-    let avatar: Avatar
-    let presence: Presence
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.displayScale) private var displayScale
-    @TextScale(relativeTo: .body) private var textScale
-
-    var body: some View {
-        let tokens = theme.components.avatarPresence
-        let diameter = avatar.size.diameter(density: theme.density, textScale: textScale)
-        let ring = AvatarPresenceLook.ringWidth(theme.borders).points(displayScale: displayScale)
-        avatar
-            .overlay(alignment: .bottomTrailing) {
-                if presence.isOnline {
-                    IndicatorDot(tone: tokens.tone ?? .success, size: AvatarPresenceLook.dotSize(forDiameter: diameter))
-                        .padding(ring)
-                        .background {
-                            Color.clear.surface(
-                                SurfaceRequest(role: tokens.ring ?? .background),
-                                in: SurfaceShape.circle
-                            )
-                        }
-                        .padding(.trailing, AvatarPresenceLook.inset(forDiameter: diameter))
-                        .padding(.bottom, AvatarPresenceLook.inset(forDiameter: diameter))
-                }
-            }
-            .viewAccessibility(AvatarPresenceLook.accessibility(presence))
+    public func presence(_ presence: Presence) -> DecoratedAvatar {
+        DecoratedAvatar(self).presence(presence)
     }
 }
 
 /// How an avatar's presence dot is sized and placed, and what VoiceOver hears of it.
 enum AvatarPresenceLook {
-    /// How far in from the corner of the avatar's square the dot sits, as a share of the diameter: where the circle's
-    /// edge crosses the diagonal, less a little so the dot overlaps the edge rather than sitting on it.
-    static let insetShare: CGFloat = 0.06
-
-    /// The dot's size for an avatar `diameter` points across: small beside a line of text, regular in a list row, and
-    /// large in a card or a profile.
-    static func dotSize(forDiameter diameter: CGFloat) -> IndicatorDot.Size {
-        switch diameter {
-        case ..<36: .small
-        case ..<64: .regular
-        default: .large
+    /// The dot's size on an avatar of `size`: small beside a line of text, regular in a list row, and large on a
+    /// profile. It's picked by the avatar's named size, not its drawn diameter, since the dot grows with Dynamic Type
+    /// itself.
+    static func dotSize(for size: Avatar.Size) -> IndicatorDot.Size {
+        switch size.named {
+        case .small: .small
+        case .medium, .large, .custom: .regular
+        case .extraLarge: .large
         }
     }
 
-    /// How far the dot sits in from the corner of an avatar `diameter` points across.
-    static func inset(forDiameter diameter: CGFloat) -> CGFloat {
-        max(diameter, 0) * insetShare
+    /// How far in from the bottom and the trailing edges of its square a circle `diameter` points across crosses the
+    /// diagonal: where the dot's centre goes.
+    static func centreInset(forDiameter diameter: CGFloat) -> CGFloat {
+        max(diameter, 0) / 2 * (1 - 1 / 2.0.squareRoot())
+    }
+
+    /// The alignment guide that puts the centre of a dot `dotLength` points across `centreInset` points in from the
+    /// avatar's edge, or less where that would take the dot past the edge: never past it.
+    static func guide(dotLength: CGFloat, centreInset: CGFloat) -> CGFloat {
+        dotLength / 2 + max(centreInset, dotLength / 2)
     }
 
     /// The width of the ring that cuts the dot out of the picture: the theme's emphasized edge, which is at least thin.
@@ -95,10 +70,9 @@ enum AvatarPresenceLook {
         borders.emphasized
     }
 
-    /// What VoiceOver hears of an avatar with `presence`: its name and the dot as one element, with "Online" as its
-    /// value while the dot shows.
-    static func accessibility(_ presence: Presence) -> ViewAccessibility {
-        ViewAccessibility(element: .combined, value: presence.isOnline ? .kit(onlineWords) : nil)
+    /// What VoiceOver hears of `presence` after the avatar's name: "Online" while the dot shows, else nothing.
+    static func value(_ presence: Presence) -> ViewAccessibility.Words? {
+        presence.isOnline ? .kit(onlineWords) : nil
     }
 
     /// "Online": what VoiceOver reads after the name while the dot shows.

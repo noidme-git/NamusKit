@@ -383,3 +383,4 @@ ends with what it's made of and what uses it.
 - ``Avatar/editable(action:)``
 - ``AvatarRing``
 - ``Avatar/ring(_:)``
+- ``DecoratedAvatar``
