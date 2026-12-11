@@ -59,6 +59,35 @@
         }
       }
     },
+    "%@ of %@" : {
+      "comment" : "How many options are chosen of the most that may be, beside a group of chips: 3 of 5.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@ में से %1$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@-இல் %1$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@లో %1$@"
+          }
+        }
+      }
+    },
     "%@ off" : {
       "comment" : "A badge's discount, such as 50% off. The percent is already written as the language writes one.",
       "localizations" : {
@@ -142,6 +171,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ ప్లే అయింది"
+          }
+        }
+      }
+    },
+    "%@ – %@" : {
+      "comment" : "A range slider's values over its track: lower, a dash, upper: ₹1,000 – ₹5,000.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ – %2$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ – %2$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "%@, maximum" : {
+      "comment" : "VoiceOver's name for a range slider's upper thumb: the slider's title, then maximum.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, maximum"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, अधिकतम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, அதிகபட்சம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, గరిష్ఠం"
+          }
+        }
+      }
+    },
+    "%@, minimum" : {
+      "comment" : "VoiceOver's name for a range slider's lower thumb: the slider's title, then minimum.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, minimum"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, न्यूनतम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, குறைந்தபட்சம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, కనిష్ఠం"
           }
         }
       }
@@ -534,6 +650,83 @@
                 "stringUnit" : {
                   "state" : "needs_review",
                   "value" : "%lld శాతం తగ్గింపు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld ratings" : {
+      "comment" : "VoiceOver's reading of how many people rated something, after its average: 1,204 ratings.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rating"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ratings"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld रेटिंग"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld रेटिंग"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மதிப்பீடு"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மதிப்பீடுகள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld రేటింగ్"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld రేటింగ్‌లు"
                 }
               }
             }
@@ -1284,6 +1477,35 @@
         }
       }
     },
+    "Decrease quantity" : {
+      "comment" : "The spoken name of a stepper's minus button, which takes one item away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decrease quantity"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मात्रा घटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவைக் குறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పరిమాణం తగ్గించు"
+          }
+        }
+      }
+    },
     "Disappearing" : {
       "comment" : "VoiceOver's name for the timer beside a message's time: the message disappears after a while.",
       "localizations" : {
@@ -1777,6 +1999,35 @@
         }
       }
     },
+    "Increase quantity" : {
+      "comment" : "The spoken name of a stepper's plus button, which adds one item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Increase quantity"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मात्रा बढ़ाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவை அதிகரி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పరిమాణం పెంచు"
+          }
+        }
+      }
+    },
     "Info" : {
       "comment" : "The name of the button beside a call in a calls list that shows the call's details.",
       "localizations" : {
@@ -2202,6 +2453,35 @@
         }
       }
     },
+    "No ratings yet" : {
+      "comment" : "Shown, and read by VoiceOver, in place of a rating before anyone has rated something.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ratings yet"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अभी तक कोई रेटिंग नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்னும் மதிப்பீடுகள் இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇంకా రేటింగ్‌లు లేవు"
+          }
+        }
+      }
+    },
     "Not available here" : {
       "comment" : "A product's stock: it's sold, but not where the person is, such as outside the delivery area.",
       "localizations" : {
@@ -2598,6 +2878,64 @@
         }
       }
     },
+    "Quantity" : {
+      "comment" : "VoiceOver's name for the number of items in a stepper with minus and plus buttons, as in a cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantity"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मात्रा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పరిమాణం"
+          }
+        }
+      }
+    },
+    "Rated %@ out of %@" : {
+      "comment" : "VoiceOver's reading of a rating: its average, then the highest on the scale: Rated 4.3 out of 5.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rated %@ out of %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@ में से %1$@ रेटिंग"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@-இல் %1$@ மதிப்பீடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@కి %1$@ రేటింగ్"
+          }
+        }
+      }
+    },
     "Rating" : {
       "comment" : "VoiceOver's name for stars people rate something with; its value is the rating, such as 3 of 5.",
       "localizations" : {
@@ -2826,6 +3164,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రికార్డింగ్ రద్దయింది"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "comment" : "Another name Voice Control answers to for the X button on an applied filter: Remove Red.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ஐ அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ తీసివేయి"
+          }
+        }
+      }
+    },
+    "Remove filter %@" : {
+      "comment" : "The spoken name of the X button on an applied filter, then the filter's words: Remove filter Red.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove filter %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़िल्टर %@ हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ வடிப்பானை அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ఫిల్టర్ తీసివేయి"
           }
         }
       }
@@ -3062,6 +3458,35 @@
         }
       }
     },
+    "Sort" : {
+      "comment" : "The name of a menu that chooses the order results are listed in.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "क्रमबद्ध करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வரிசைப்படுத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "క్రమబద్ధీకరించు"
+          }
+        }
+      }
+    },
     "Starred" : {
       "comment" : "VoiceOver's name for the star beside a message's time: the person starred the message.",
       "localizations" : {
@@ -3236,6 +3661,35 @@
         }
       }
     },
+    "Still couldn't load" : {
+      "comment" : "Announced by VoiceOver when trying again to load something fails again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still couldn't load"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अब भी लोड नहीं हो सका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்னும் ஏற்ற முடியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇప్పటికీ లోడ్ చేయలేకపోయింది"
+          }
+        }
+      }
+    },
     "Time left" : {
       "comment" : "VoiceOver's name for a countdown; its value is the time left, such as 2 hours, 14 minutes.",
       "localizations" : {
@@ -3290,6 +3744,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈరోజు"
+          }
+        }
+      }
+    },
+    "Tries loading it again" : {
+      "comment" : "VoiceOver's hint on an image that failed to load: activating it loads it again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tries loading it again"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इसे फिर से लोड करने की कोशिश करता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மீண்டும் ஏற்ற முயல்கிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మళ్లీ లోడ్ చేయడానికి ప్రయత్నిస్తుంది"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "comment" : "The button under a message that something failed to load, which loads it again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फिर से कोशिश करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மீண்டும் முயலவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మళ్లీ ప్రయత్నించండి"
           }
         }
       }
@@ -3377,6 +3889,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సమాధానం లేని వాయిస్ కాల్"
+          }
+        }
+      }
+    },
+    "Unavailable" : {
+      "comment" : "Under a price that can't be bought now, as one out of stock; VoiceOver reads it after the price.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "उपलब्ध नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கிடைக்கவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అందుబాటులో లేదు"
           }
         }
       }
@@ -3551,6 +4092,83 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "నిన్న"
+          }
+        }
+      }
+    },
+    "You can choose up to %lld" : {
+      "comment" : "Announced when someone tries to choose more options than a group of chips allows.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You can choose up to %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You can choose up to %lld"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "आप अधिकतम %lld चुन सकते हैं"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "आप अधिकतम %lld चुन सकते हैं"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "நீங்கள் அதிகபட்சம் %lld தேர்ந்தெடுக்கலாம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "நீங்கள் அதிகபட்சம் %lld தேர்ந்தெடுக்கலாம்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "మీరు గరిష్ఠంగా %lld ఎంచుకోవచ్చు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "మీరు గరిష్ఠంగా %lld ఎంచుకోవచ్చు"
+                }
+              }
+            }
           }
         }
       }
@@ -3870,6 +4488,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పేజీ"
+          }
+        }
+      }
+    },
+    "quantity-stepper.remove" : {
+      "comment" : "The name of a stepper's trash button, and of its action, which removes the line, as from a cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తీసివేయి"
           }
         }
       }

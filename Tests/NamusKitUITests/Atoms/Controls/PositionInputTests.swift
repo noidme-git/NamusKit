@@ -64,6 +64,58 @@ struct PositionInputTests {
         #expect(rightToLeft.position(atX: 10) == 9)
     }
 
+    @Test("A row drawn inside a wider tap area counts a touch from its own left edge, in both directions")
+    func rowInsideTapArea() {
+        let leftToRight = PositionRow(width: 100, positions: 1...5, layoutDirection: .leftToRight, left: 12)
+        #expect(leftToRight.position(atX: 12 + 5) == 1)
+        #expect(leftToRight.position(atX: 12 + 95) == 5)
+        let rightToLeft = PositionRow(width: 100, positions: 1...5, layoutDirection: .rightToLeft, left: 12)
+        #expect(rightToLeft.position(atX: 12 + 95) == 1)
+        #expect(rightToLeft.position(atX: 12 + 5) == 5)
+        // The tap area beyond the row's left: the position at that end.
+        #expect(rightToLeft.position(atX: 4) == 5)
+    }
+
+    /// The row and its touches are measured in one named space. Nothing off screen can send a real touch, so this
+    /// draws where that space puts the leading position: if SwiftUI measured it from the right in right-to-left
+    /// layouts, a touch on the leading star would land on the last one. A finger on a device is still worth a check.
+    @Test(
+        "The touch space is measured as the screen shows it, so a touch on the leading position lands on it",
+        arguments: [LayoutDirection.leftToRight, .rightToLeft]
+    )
+    func touchSpaceIsTheScreens(direction: LayoutDirection) throws {
+        let side: CGFloat = 20
+        let inset: CGFloat = 12
+        let landed = MoleculeDirection.red
+        // Five positions inset in the area that takes taps, as a rating's stars sit in theirs. The leading one is
+        // drawn in the probe colour where a touch at its middle lands on position 1, and blue where it doesn't.
+        let row = HStack(spacing: 0) {
+            Color.clear
+                .frame(width: side, height: side)
+                .background {
+                    GeometryReader { proxy in
+                        let touch = proxy.frame(in: PositionInputLook.touchSpace).midX
+                        let drawn = PositionRow(
+                            width: side * 5,
+                            positions: 1...5,
+                            layoutDirection: direction,
+                            left: inset
+                        )
+                        Color(drawn.position(atX: touch) == 1 ? landed : MoleculeDirection.blue)
+                    }
+                }
+            ForEach(0..<4, id: \.self) { _ in
+                Color.clear.frame(width: side, height: side)
+            }
+        }
+        .padding(.horizontal, inset)
+        .coordinateSpace(PositionInputLook.touchSpace)
+        .environment(\.layoutDirection, direction)
+        let pixels = try #require(OffscreenDrawing.image(of: row, scale: 2).flatMap(Pixels.init))
+        #expect(pixels.count(of: landed, inColumns: 0..<pixels.width) > 0, "\(direction)")
+        #expect(pixels.count(of: MoleculeDirection.blue, inColumns: 0..<pixels.width) == 0, "\(direction)")
+    }
+
     @Test("A drag is undecided until it moves a quarter of a tap area, then scrubs or is ignored for good")
     func phases() {
         var sideways = PositionTouch(start: .zero, startingPosition: 3, row: Self.windowed)

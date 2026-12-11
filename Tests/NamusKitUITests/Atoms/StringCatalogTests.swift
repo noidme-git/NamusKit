@@ -27,6 +27,10 @@ struct StringCatalogTests {
         "Step %lld of %lld, not started", "Step %lld of %lld, current", "Step %lld of %lld, done",
         "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read more",
         "Read less",
+        // Molecules: prices, ratings, choosing and adjusting, images, failures.
+        "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
+        "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
+        "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
         // Molecules: a conversation's flags, reactions, voice messages, transfers, composer and calls.
         "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
         "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
@@ -50,6 +54,8 @@ struct StringCatalogTests {
         // A countdown's end, a page indicator's name, and the names of the step bar, timeline and tag list groups.
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
         "status-timeline.name": "History", "tag-list.name": "Tags",
+        // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
+        "quantity-stepper.remove": "Remove",
         // A badge on a voice message still arriving: "Live" is also a verb.
         "voice-clip.live": "Live"
     ]

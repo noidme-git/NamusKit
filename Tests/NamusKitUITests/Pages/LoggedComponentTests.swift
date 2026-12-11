@@ -47,6 +47,20 @@ enum LoggedComponent: String, CaseIterable {
     case sectionHeader
     /// ``ExpandableText``: words shown whole and cut again.
     case expandableText
+    /// ``QuantityStepper``: steps, removes, a refused step, and each change of the quantity.
+    case quantityStepper
+    /// ``RangeSlider``: a thumb moved, and where its values settled.
+    case rangeSlider
+    /// ``ChipGroup``: an option turned on or off, how many are chosen, a refusal at the limit.
+    case chipGroup
+    /// ``FilterToken``: a filter removed.
+    case filterToken
+    /// ``SortMenu``: opened, an order chosen, and each change of the order.
+    case sortMenu
+    /// ``LoadedImage``: loads, failures, a retry, and the fallback without a loader.
+    case loadedImage
+    /// ``ActionBar``: its actions tapped, and its loading.
+    case actionBar
     /// ``InlineNotice``: a tap on its action.
     case inlineNotice
     /// ``TypingIndicator``: shown, announced and hidden.
@@ -90,6 +104,13 @@ enum LoggedComponent: String, CaseIterable {
         case .statusTimeline: StatusTimelineEvents.category
         case .sectionHeader: SectionHeaderEvents.category
         case .expandableText: ExpandableTextEvents.category
+        case .quantityStepper: QuantityStepperEvents.category
+        case .rangeSlider: RangeSliderEvents.category
+        case .chipGroup: ChipGroupEvents.category
+        case .filterToken: FilterTokenEvents.category
+        case .sortMenu: SortMenuEvents.category
+        case .loadedImage: LoadedImageEvents.category
+        case .actionBar: ActionBarEvents.category
         case .inlineNotice: InlineNoticeEvents.category
         case .typingIndicator: TypingIndicatorEvents.category
         case .reactionStrip: ReactionStripEvents.category

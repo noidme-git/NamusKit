@@ -61,4 +61,28 @@ struct CountdownTests {
         #expect(time?.englishValue == "2 hours, 14 minutes")
         #expect(applied.contains(Icon(systemImage: "timer").accessibility))
     }
+
+    /// Right to left rested on a check that the countdown drew; this one finds where its symbol goes.
+    @Test(
+        "The symbol leads the words: on the left, or the right right to left, in every theme",
+        arguments: Theme.Family.allCases
+    )
+    func symbolLeads(family: Theme.Family) throws {
+        // Ended, so the app's words, a probe, show after the symbol.
+        let line = CountdownLine(
+            now: Self.now,
+            end: Self.now.addingTimeInterval(-60),
+            warning: 3_600,
+            endedText: MoleculeDirection.probe(MoleculeDirection.red)
+        )
+        for direction in MoleculeDirection.directions {
+            try MoleculeDirection.expect(
+                MoleculeDirection.red,
+                isLeading: false,
+                in: line,
+                family: family,
+                direction: direction
+            )
+        }
+    }
 }

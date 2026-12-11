@@ -52,6 +52,7 @@ extension LogCoverageTests {
         case bubbleShape, deliveryMark, durationText, waveformBars, typingDots
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
         case tagList
+        case priceLabel, ratingIndicator
         case timestampLine, callHeader
 
         /// Why it writes nothing.
@@ -143,6 +144,10 @@ extension LogCoverageTests {
                 conversationReason
             case .tagList:
                 "TagList only draws the tags it's given; nothing in it can be tapped or changes by itself."
+            case .priceLabel:
+                "PriceLabel only shows the prices it's given; an amount is never logged, and the app writes the change."
+            case .ratingIndicator:
+                "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
             case .timestampLine:
                 "TimestampLine only draws a message's time, status and flags; the app writes the change that sets "
                     + "them, and a message's details are never logged."
@@ -165,6 +170,8 @@ extension LogCoverageTests {
         case .gesture(let sample): gestureDuty(of: sample)
         case .progress(let sample): progressDuty(of: sample)
         case .content(let sample): contentDuty(of: sample)
+        case .input(let sample): inputDuty(of: sample)
+        case .display(let sample): displayDuty(of: sample)
         case .chat(let sample): chatDuty(of: sample)
         case .call(let sample): callDuty(of: sample)
         }

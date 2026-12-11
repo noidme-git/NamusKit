@@ -53,14 +53,30 @@ struct RatingPickerTests {
     func rateLogs() {
         let sink = InMemoryLogSink()
         let events = RatingPickerEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
-        let rating = HeldValue(2)
-        RatingPicker.rate(rating.binding, to: 4, from: 2, source: .drag, events: events)
-        #expect(rating.value == 4)
-        RatingPicker.rate(rating.binding, to: 4, from: 4, source: .tap, events: events)
-        RatingPicker.rate(rating.binding, to: 0, from: 4, source: .keyboard, events: events)
-        #expect(rating.value == 0)
+        events.personRated(4, from: 2, source: .drag)
+        events.personRated(4, from: 4, source: .tap)
+        events.personRated(0, from: 4, source: .keyboard)
         #expect(sink.entries.map(\.message) == ["rated value=4 source=drag", "cleared source=keyboard"])
         #expect(sink.entries.allSatisfy { $0.level == .info && $0.category == "ui.rating-picker" })
+    }
+
+    /// The haptic played on every change of the bound rating, so a saved rating loading buzzed as if a person rated.
+    @Test("The haptic counts only the ratings a person moves to, never one the app sets or one already shown")
+    func hapticFollowsThePerson() {
+        let rating = HeldValue(0)
+        var moves = PositionMoves()
+        // The app loads a saved rating: the binding changes, and nothing a person did moves the haptic.
+        rating.value = 4
+        #expect(moves.count == 0)
+        // A person taps the second star: the rating moves, and the haptic with it.
+        moves.move(rating.binding, to: 2)
+        #expect(rating.value == 2)
+        #expect(moves.count == 1)
+        // A drag sets each star as it passes; as it ends on the star it shows, nothing more plays.
+        moves.move(rating.binding, to: 3)
+        moves.move(rating.binding, to: 3)
+        #expect(rating.value == 3)
+        #expect(moves.count == 2)
     }
 
     /// The old test compared the ring's shape with the one line that returns it, so nothing showed the ring drew.
