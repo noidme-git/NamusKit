@@ -177,8 +177,8 @@ enum SearchFieldLook {
         case none
     }
 
-    /// What sits at the trailing edge of a field holding `text`: the ring while the app searches, the clear button while
-    /// there are words, else nothing.
+    /// What sits at the trailing edge of a field holding `text`: the ring while the app searches, the clear button
+    /// while there are words, else nothing.
     static func trailing(text: String, isSubmitting: Bool) -> Trailing {
         if isSubmitting {
             .progress

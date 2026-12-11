@@ -3,8 +3,8 @@ import SwiftUI
 /// Values that change how code fields look: the space between their boxes. ``CodeField`` draws with them; each box is
 /// drawn as a field is, on the theme's ``SurfaceRole/field`` surface.
 ///
-/// Every value is optional: nil keeps the theme's own, worked out where the field is drawn. Lengths are in points at the
-/// regular density, before the theme's density scales them.
+/// Every value is optional: nil keeps the theme's own, worked out where the field is drawn. Lengths are in points at
+/// the regular density, before the theme's density scales them.
 ///
 /// ```swift
 /// VerifyScreen()
