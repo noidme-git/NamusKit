@@ -113,8 +113,12 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
         case unknownTab
         /// Two nodes in one screen have the same identifier.
         case duplicateNodeID
-        /// Two definitions or registrations have the same name, such as a screen and a native screen.
+        /// Two definitions or registrations have the same name, such as a screen and a native screen. A name the
+        /// language keeps for itself is ``reservedName``.
         case duplicateName
+        /// A registration takes a name the language keeps for itself: one of its own components, such as `ForEach`,
+        /// or a capability in the area of its own actions, such as `navigate.share`.
+        case reservedName
 
         // Types and properties (N04xx)
         /// A value's type isn't the type expected there.
@@ -227,7 +231,7 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
             .unknownBackend: 305, .unknownLink: 306, .unknownAlert: 307, .unknownActionList: 308, .unknownTheme: 309,
             .unknownStringKey: 310, .unknownComponent: 311, .unknownType: 312, .unknownState: 313,
             .unknownProvider: 314, .unknownSettings: 315, .unknownTab: 316, .duplicateNodeID: 317,
-            .duplicateName: 318, .typeMismatch: 401, .unknownProperty: 402, .missingProperty: 403,
+            .duplicateName: 318, .reservedName: 319, .typeMismatch: 401, .unknownProperty: 402, .missingProperty: 403,
             .textNeedsWords: 404, .bindingNotWritable: 405, .optionalNotProven: 406, .unknownName: 407,
             .unknownFunction: 408, .wrongArgumentCount: 409, .unknownSlot: 410, .unknownEvent: 411,
             .childrenNotAllowed: 412, .missingSlot: 413, .parameterMismatch: 414, .constantRequired: 415,

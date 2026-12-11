@@ -347,7 +347,7 @@ later, optional `then` (with `result`), `catch` (with `error.kind`) and `finally
 | any registered capability, by name | `with` | yes, `result` is its declared result |
 
 The areas of these actions, `state`, `navigate`, `alert`, `data`, `theme`, `api`, `link`, `share` and `permission`,
-belong to the language: a capability registered under one, such as `state.clear`, is refused as a `duplicateName`, so
+belong to the language: a capability registered under one, such as `state.clear`, is refused as a `reservedName`, so
 a misspelt action is reported as one, with the actions there are, and never runs a kit's capability instead.
 
 `api.send`, `link.open`, `share.show`, `permission.request` and every registered capability are **capabilities**:
@@ -518,7 +518,7 @@ screens/product.namus.json#/body/slots/loaded/children/0/props/title: error N040
 |---|---|
 | N01 reading | N0101 `invalidJSON`, N0102 `duplicateKey`, N0103 `tooDeep`, N0104 `fileTooLarge`, N0105 `forbiddenCharacter`, N0106 `unknownKey`, N0107 `missingKey`, N0108 `wrongKind`, N0109 `invalidFormat`, N0110 `outOfRange`, N0111 `notOneOf`, N0112 `unsupportedVersion`, N0113 `unknownVersion`, N0114 `kindMismatch`, N0115 `idMismatch`, N0116 `looksLikeSecret`, N0117 `invalidFormula`, N0118 `formulaTooComplex`, N0119 `invalidType` |
 | N02 the project | N0201 `missingManifest`, N0202 `unexpectedFile`, N0203 `projectTooLarge`, N0204 `unreadableFile`, N0205 `lockMissing`, N0206 `unlockedFile`, N0207 `hashMismatch`, N0208 `lockedFileMissing`, N0209 `rendererTooOld` |
-| N03 references | N0301 `unknownScreen`, N0302 `unknownFragment`, N0303 `unknownSource`, N0304 `unknownEndpoint`, N0305 `unknownBackend`, N0306 `unknownLink`, N0307 `unknownAlert`, N0308 `unknownActionList`, N0309 `unknownTheme`, N0310 `unknownStringKey`, N0311 `unknownComponent`, N0312 `unknownType`, N0313 `unknownState`, N0314 `unknownProvider`, N0315 `unknownSettings`, N0316 `unknownTab`, N0317 `duplicateNodeID`, N0318 `duplicateName` |
+| N03 references | N0301 `unknownScreen`, N0302 `unknownFragment`, N0303 `unknownSource`, N0304 `unknownEndpoint`, N0305 `unknownBackend`, N0306 `unknownLink`, N0307 `unknownAlert`, N0308 `unknownActionList`, N0309 `unknownTheme`, N0310 `unknownStringKey`, N0311 `unknownComponent`, N0312 `unknownType`, N0313 `unknownState`, N0314 `unknownProvider`, N0315 `unknownSettings`, N0316 `unknownTab`, N0317 `duplicateNodeID`, N0318 `duplicateName`, N0319 `reservedName` |
 | N04 types | N0401 `typeMismatch`, N0402 `unknownProperty`, N0403 `missingProperty`, N0404 `textNeedsWords`, N0405 `bindingNotWritable`, N0406 `optionalNotProven`, N0407 `unknownName`, N0408 `unknownFunction`, N0409 `wrongArgumentCount`, N0410 `unknownSlot`, N0411 `unknownEvent`, N0412 `childrenNotAllowed`, N0413 `missingSlot`, N0414 `parameterMismatch`, N0415 `constantRequired`, N0416 `bindingRequired`, N0417 `valueOutOfRange` |
 | N05 capabilities and privacy | N0501 `capabilityNotDeclared`, N0502 `capabilityNotRegistered`, N0503 `capabilityUnused`, N0504 `userActionRequired`, N0505 `sensitiveFlow`, N0506 `remoteSettingGatesFeature`, N0507 `sensitivePersisted`, N0508 `invalidSettingsEndpoint` |
 | N06 structure | N0601 `unreachableScreen`, N0602 `runCycle`, N0603 `fragmentCycle`, N0604 `fragmentTooDeep`, N0605 `tooManyNodes`, N0606 `actionsTooDeep`, N0607 `deepLinkParameters`, N0608 `missingAccessibleName`, N0609 `missingHeader` |

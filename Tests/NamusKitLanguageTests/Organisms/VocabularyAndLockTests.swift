@@ -36,7 +36,7 @@ import Testing
         )
         let expected: [Diagnostic.Code] = [
             .invalidFormat, .invalidFormat, .invalidFormat, .invalidType, .unknownType, .unknownType, .unknownProperty,
-            .duplicateName, .duplicateName
+            .reservedName, .reservedName
         ]
         let found: [String] = vocabulary.problems.map(\.code.number).sorted()
         #expect(found == expected.map(\.number).sorted())
@@ -56,7 +56,7 @@ import Testing
                 return registry
             }()
         )
-        #expect(vocabulary.problems.map(\.code) == Array(repeating: .duplicateName, count: names.count))
+        #expect(vocabulary.problems.map(\.code) == Array(repeating: .reservedName, count: names.count))
         #expect(Set(vocabulary.capabilities.keys) == ["navigation.share"])
     }
 
