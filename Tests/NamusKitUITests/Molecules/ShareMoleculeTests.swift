@@ -110,7 +110,7 @@ struct ShareMoleculeTests {
     func contactWords() {
         let group = SharedContactCardLook.accessibility(name: "Asha Rao")
         #expect(group.element == .container, "a Message among several contacts is heard in its contact's group")
-        #expect(AccessibilityWords(group).label == "Contact, \u{2068}Asha Rao\u{2069}")
+        #expect(AccessibilityWords(group).label == "Contact, Asha Rao")
         let card = SharedContactCardLook.openAccessibility(
             name: "Asha Rao",
             subtitle: Text(verbatim: "+91 98765 43210"),
@@ -118,7 +118,7 @@ struct ShareMoleculeTests {
         )
         let words = AccessibilityWords(card)
         #expect(card.element == .ignoringParts)
-        #expect(words.label == "\u{2068}Asha Rao\u{2069}")
+        #expect(words.label == "Asha Rao")
         #expect(words.value == "+91 98765 43210")
         #expect(words.inputLabels == ["Asha Rao"], "Voice Control matches the name as people say it")
         let mine = SharedContactCardLook.openAccessibility(name: "Ada", subtitle: nil, relation: .you)
@@ -127,16 +127,14 @@ struct ShareMoleculeTests {
         #expect(plain.value == nil)
     }
 
-    /// A name written right to left inside "Contact, %@" could reverse the line around it without the isolates.
-    @Test("A name in Hebrew or Arabic is set apart inside the kit's words, which keep their order", arguments: [
+    /// A name written right to left inside "Contact, %@" could reverse the line around it without the isolates, which
+    /// Foundation's localized formatting puts round an argument whose direction differs: once, so the kit adds none.
+    @Test("A name in Hebrew or Arabic is set apart inside the kit's words, once, so they keep their order", arguments: [
         "שרה כהן", "سارة"
     ])
     func contactNameIsolated(name: String) {
         let words = String(localized: SharedContactCardLook.contactWords(name))
-        #expect(words == "Contact, " + DirectionIsolation.isolating(name))
-        #expect(words.hasPrefix("Contact, \u{2068}"))
-        #expect(words.hasSuffix("\u{2069}"))
-        #expect(DirectionIsolation.isolating(name) == "\u{2068}" + name + "\u{2069}")
+        #expect(words == "Contact, \u{2068}" + name + "\u{2069}")
     }
 
     @Test("Drawn, the card is its named group; the card and each action take the focus ring; the own card has one")

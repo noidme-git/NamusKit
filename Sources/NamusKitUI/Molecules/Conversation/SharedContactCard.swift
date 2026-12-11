@@ -18,9 +18,9 @@ import SwiftUI
 /// What it offers is the app's to say, with `actions`; left out, it follows who the contact is to the person: someone
 /// in their contacts gets Message; someone who isn't gets Message and Add, to save them; and the person's own card
 /// gets no actions. The person's own card says "You" under the name. The buttons sit side by side under a separator,
-/// or one under the other at the accessibility text sizes, and the words wrap rather than being cut short. The name
-/// is set apart from the words around it (``DirectionIsolation``), so a name written right to left keeps the line in
-/// order.
+/// or one under the other at the accessibility text sizes, and the words wrap rather than being cut short. Inside the
+/// kit's words, "Contact, Asha", the name is set apart from them where its direction differs, as Foundation's
+/// localized formatting isolates an interpolated argument, so a name written right to left keeps the line in order.
 ///
 /// - States: ``Relation/known``, ``Relation/unknown`` and ``Relation/you``; with or without a line under the name; the
 ///   app's own actions, or none.
@@ -130,6 +130,8 @@ public struct SharedContactCard: View {
                         .buttonStyle(TextButtonStyle())
                     }
                 }
+                // Room for the marks Tamil and Telugu draw under the line, at the card's last edge.
+                .textMarkRoom(.vertical)
             }
         }
         .viewAccessibility(SharedContactCardLook.accessibility(name: name))
@@ -141,7 +143,7 @@ public struct SharedContactCard: View {
             Avatar(name, image: image, colorSeed: colorSeed, size: tokens.resolvedAvatarSize)
                 .environment(\.avatarsNamedAround, true)
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-                Text(verbatim: DirectionIsolation.isolating(name))
+                Text(verbatim: name)
                     .textRole(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
@@ -181,8 +183,8 @@ enum SharedContactCardLook {
         ViewAccessibility(element: .container, label: .words(.kit(contactWords(name))))
     }
 
-    /// What VoiceOver hears of the card's button: the name, set apart from the words around it, then the line under
-    /// it, or "You" on the person's own card; and the name as people say it for Voice Control.
+    /// What VoiceOver hears of the card's button: the name, then the line under it, or "You" on the person's own card;
+    /// and the name as people say it for Voice Control.
     static func openAccessibility(
         name: String,
         subtitle: Text?,
@@ -191,7 +193,7 @@ enum SharedContactCardLook {
         let you = relation == .you ? Text(Self.you) : nil
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.given(Text(verbatim: DirectionIsolation.isolating(name)))),
+            label: .words(.given(Text(verbatim: name))),
             value: SpokenList.joined([subtitle, you].compactMap(\.self)).map(ViewAccessibility.Words.given),
             inputLabels: [.given(Text(verbatim: name))]
         )
@@ -247,11 +249,11 @@ enum SharedContactCardLook {
         }
     }
 
-    /// "Contact, Asha": what VoiceOver calls a shared contact's card, with the contact's name set apart from the words
-    /// around it.
+    /// "Contact, Asha": what VoiceOver calls a shared contact's card. Foundation's localized formatting sets the name
+    /// apart from the words around it where its direction differs from theirs.
     static func contactWords(_ name: String) -> LocalizedStringResource {
         LocalizedStringResource(
-            "Contact, \(DirectionIsolation.isolating(name))",
+            "Contact, \(name)",
             bundle: #bundle,
             comment: """
                 What VoiceOver reads of a contact someone shared in a conversation: the word for a contact card, then \
