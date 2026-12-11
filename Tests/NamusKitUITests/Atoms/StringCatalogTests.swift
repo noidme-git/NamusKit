@@ -55,7 +55,7 @@ struct StringCatalogTests {
         // Molecules, batch P2b: measures, sharing, the shutter, the theme picker and allowances.
         "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
         "Recording video", "Video recording stopped", "Appearance", "%@: %@", "Units", "%lld rows", "Unlimited",
-        "Security code", "Scan code", "Mark as verified", "Marked as verified",
+        "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",
         "This code has changed since you verified it. Compare it again."
     ])
 

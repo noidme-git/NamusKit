@@ -51,7 +51,7 @@ extension AccessibilityCoverageTests {
         case .sharedContactCardYou:
             contact("Ada Lovelace", subtitle: nil, relation: .you)
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged:
-            // A group: the warning, the QR code by its name, the code's groups, the mark and each button.
+            // A group named Security code: the warning banner, the QR code, the code's groups, the mark, the buttons.
             .element(SecurityCodeCardLook.accessibility)
         }
     }

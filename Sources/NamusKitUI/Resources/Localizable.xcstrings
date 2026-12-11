@@ -4394,6 +4394,35 @@
         }
       }
     },
+    "QR code" : {
+      "comment" : "What VoiceOver calls the QR code on a security code two people compare in person, which the other person scans with their camera.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR code"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "क्यूआर कोड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "QR குறியீடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "QR కోడ్"
+          }
+        }
+      }
+    },
     "Quantity" : {
       "comment" : "VoiceOver's name for the number of items in a stepper with minus and plus buttons, as in a cart.",
       "localizations" : {
@@ -4946,7 +4975,7 @@
       }
     },
     "Security code" : {
-      "comment" : "What VoiceOver calls a QR code two people scan or compare in person, to check that their conversation is with each other and no one in between.",
+      "comment" : "What VoiceOver calls a card with a code two people scan or compare in person, to check that their conversation is with each other and no one in between.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
