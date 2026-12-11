@@ -83,7 +83,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.call-row` | ``CallRow`` | `tapped`, with the call's identifier redacted, and `infoTapped`; never the name, the date or the length |
 | `ui.phone-field` | ``PhoneField`` | `codeTapped` when a person taps the calling code; `focusChanged`, `invalid` and `valid` as a field's are; never the number or the code |
 | `ui.form-field` | ``FormField`` | `focusChanged` and `valid` at debug; `invalid` at warning, with its reason (`missing`, `format`, `tooShort`, `tooLong`, `mismatch`, `unavailable` or `other`); `overLimit` at warning and `withinLimit` at debug; `revealToggled` when a person shows or hides a secure field; never the label, what's typed, its length or the error's words |
-| `ui.cooldown-button` | ``CooldownButton`` | `phaseChanged` at debug, with `cooling`, `ready` or `working`; `tapped`; never its title or the time left |
+| `ui.cooldown-button` | ``CooldownButton`` | `phaseChanged` at debug, with `cooling`, `ready` or `working`; `tapped`; never its title or the time left. While it cools down, its ``CountdownText`` writes `appeared` under `ui.countdown` too, each time the button appears |
 | `ui.footnote` | ``Footnote`` | `learnMoreTapped`; `sheetShown` and `sheetDismissed` at notice |
 | `ui.gated-content` | ``GatedContent`` | `appeared`, `changed` and `disappeared` at notice, with its state and reason; `actionTapped`, with the reason; never the message or the content |
 | `ui.sponsored-mark` | ``SponsoredMark`` | `explainTapped` when a person taps its information button |

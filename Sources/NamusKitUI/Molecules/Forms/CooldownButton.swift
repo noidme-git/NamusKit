@@ -12,7 +12,8 @@ import SwiftUI
 /// ```
 ///
 /// While it cools down, the button takes no taps, and the time left counts down after its title in a
-/// ``CountdownText``, which the system counts without drawing the button again. At the date, it's ready; a tap runs
+/// ``CountdownText``, drawn in the button's tone. The button draws again each second while it cools down, so the time
+/// left VoiceOver reads keeps up with the time shown. At the date, it's ready; a tap runs
 /// the app's action and shows a spinner while the action works, taking no more taps until it's done. To start another
 /// cooldown, as after resending a code, give it the next date. The title is a ``TextButtonStyle`` button in the tone
 /// from the ``CooldownButtonTokens``, which takes taps over at least ``HitArea/minimumSize`` and shows the theme's
@@ -24,12 +25,14 @@ import SwiftUI
 /// read, or else "Available now". Voice Control answers to its title.
 ///
 /// It writes to the log under "ui.cooldown-button": at debug its phase as it appears and each change, `cooling`,
-/// `ready` or `working`; at info each tap. Never its title or the time left.
+/// `ready` or `working`; at info each tap. Never its title or the time left. While it cools down, its
+/// ``CountdownText`` writes under "ui.countdown" too, at debug, as it appears each time the button does.
 ///
 /// Don't use it to hurry anyone: it waits for the app's real date. Don't use it for a countdown that isn't a wait
 /// before an action: that's ``CountdownText``.
 ///
-/// - Made of: a button in ``TextButtonStyle`` with its title, a ``CountdownText`` and a `ProgressView`.
+/// - Made of: a button in ``TextButtonStyle`` with its title, a ``CountdownText`` in the button's tone, and a
+///   `ProgressView`.
 /// - Used by: an app's sign-in and verification screens ("Resend code"), and anything sent again only after a while.
 public struct CooldownButton: View {
     private let title: Text
@@ -92,7 +95,7 @@ public struct CooldownButton: View {
 
     /// The button, drawn again each second while it cools down, and at the moment it's ready.
     public var body: some View {
-        TimelineView(CooldownSchedule(end: availableAt)) { context in
+        TimelineView(CountdownSchedule(end: availableAt, step: .second)) { context in
             CooldownFace(
                 title: title,
                 spokenTitle: spokenTitle,
@@ -128,8 +131,13 @@ private struct CooldownFace: View {
             HStack(spacing: tokens.spacing(in: theme)) {
                 title
                 if phase == .cooling {
-                    CountdownText(until: availableAt, endedText: Text(verbatim: ""), warningBelow: .zero)
-                        .viewAccessibility(.hidden)
+                    CountdownText(
+                        until: availableAt,
+                        endedText: Text(verbatim: ""),
+                        warningBelow: .zero,
+                        inheritsColor: true
+                    )
+                    .viewAccessibility(.hidden)
                 }
                 if phase == .working {
                     ProgressView()
@@ -174,40 +182,6 @@ enum CooldownPhase: String, Sendable, Hashable, CaseIterable {
     /// available.
     static func secondsLeft(now: Date, availableAt: Date) -> Int {
         max(Int(availableAt.timeIntervalSince(now).rounded(.up)), 0)
-    }
-}
-
-/// When a cooldown button draws again: now, then each whole second before its date, counted back from the date so the
-/// seconds VoiceOver reads change as the shown time does, then the date itself.
-struct CooldownSchedule: TimelineSchedule {
-    /// When the button is available.
-    let end: Date
-
-    /// The dates from `startDate`.
-    func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
-        Entries(upcoming: startDate, end: end)
-    }
-
-    /// The update after `date`, or nil once the date has passed: the next whole second before the end, or the end.
-    static func update(after date: Date, end: Date) -> Date? {
-        let left = end.timeIntervalSince(date)
-        guard left > 0 else { return nil }
-        let secondsBeforeEnd = left.rounded(.up) - 1
-        return end.addingTimeInterval(-secondsBeforeEnd)
-    }
-
-    /// The dates a cooldown button draws at, from a start to its end.
-    struct Entries: Sequence, IteratorProtocol {
-        /// The date the next call returns.
-        var upcoming: Date?
-        /// When the button is available.
-        let end: Date
-
-        mutating func next() -> Date? {
-            guard let date = upcoming else { return nil }
-            upcoming = CooldownSchedule.update(after: date, end: end)
-            return date
-        }
     }
 }
 
