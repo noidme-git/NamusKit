@@ -61,23 +61,35 @@ private struct DroppedRowsReport: ViewModifier {
 
 /// Draws a `DataPhase`: the slot for its source's phase now.
 ///
-/// A phase whose slot the node leaves out falls back: `loading` to a progress view, `empty` to `loaded`, and
-/// `failed` to the renderer's own words with Try Again.
+/// A phase whose slot the node leaves out falls back (``slotNames(for:)``): `loading` to a progress view, `empty` to
+/// `loaded`, and `failed` to the renderer's own words with Try Again.
 struct DataPhaseView: View {
     let node: ResolvedNode
     let context: ScreenContext
 
+    /// The slots a phase draws, the first the node fills winning; when it fills none, `loading` draws a progress view,
+    /// `failed` the renderer's own words with Try Again, and the others nothing.
+    static func slotNames(for phase: DataSourceState.Phase) -> [Identifier] {
+        switch phase {
+        case .loading: ["loading"]
+        case .loaded: ["loaded"]
+        case .empty: ["empty", "loaded"]
+        case .failed: ["failed"]
+        }
+    }
+
     var body: some View {
         if let source = context.source(of: node.node), let session = context.session {
-            switch source.cell.state.phase {
-            case .loading:
-                slot("loading") ?? AnyView(ProgressView())
-            case .loaded:
-                slot("loaded")
-            case .empty:
-                slot("empty") ?? slot("loaded")
-            case .failed:
-                slot("failed") ?? AnyView(
+            let phase = source.cell.state.phase
+            if let filled = Self.slotNames(for: phase).lazy.compactMap({ slot($0) }).first {
+                filled
+            } else {
+                switch phase {
+                case .loading:
+                    ProgressView()
+                case .loaded, .empty:
+                    EmptyView()
+                case .failed:
                     EmptyState(
                         Text(RendererStrings.failed),
                         systemImage: "exclamationmark.triangle"
@@ -85,7 +97,7 @@ struct DataPhaseView: View {
                         Button(RendererStrings.tryAgain) { context.runtime.runner.retry(source.name, in: session) }
                             .buttonStyle(.secondary)
                     }
-                )
+                }
             }
         } else {
             FallbackView(

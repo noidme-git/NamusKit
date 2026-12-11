@@ -149,7 +149,7 @@ extension ActionRunner {
 
     /// The host the person is told a link opens, as ASCII: an internationalised name in its Punycode form, so a
     /// look-alike host can't read as a trusted one. Nil when the link has no host.
-    static func displayedHost(of url: URL) -> String? {
+    nonisolated static func displayedHost(of url: URL) -> String? {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let host = components.encodedHost, !host.isEmpty else { return nil }
         return host
