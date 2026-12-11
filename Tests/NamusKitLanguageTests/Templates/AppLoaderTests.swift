@@ -47,7 +47,10 @@ import Testing
     @Test(arguments: ["", "../Namus", "Namus/screens", ".hidden", "Missing"])
     func theFolderIsOnePlainNameInTheBundle(folder: String) async throws {
         try await TemporaryBundle.with(TestProject.minimal.lockedFiles) { bundle in
-            await #expect(throws: LanguageError.self) { try await loader.load(from: bundle, folder: folder) }
+            let error = await #expect(throws: LanguageError.self) {
+                try await loader.load(from: bundle, folder: folder)
+            }
+            #expect(error?.diagnostics.map(\.code) == [.missingManifest])
         }
     }
 
@@ -64,14 +67,29 @@ import Testing
         #expect(error?.diagnostics.map(\.code) == [.unreachableScreen])
     }
 
-    @Test func aLinkInTheProjectIsRefused() async throws {
+    @Test func aLinkInTheProjectIsRefusedNotFollowed() async throws {
         try await TemporaryBundle.with(TestProject.minimal.lockedFiles) { bundle in
             let folder = try #require(bundle.url(forResource: AppLoader.defaultFolder, withExtension: nil))
             try FileManager.default.createSymbolicLink(
                 at: folder.appending(path: "screens/linked.namus.json"),
                 withDestinationURL: folder.appending(path: "screens/home.namus.json")
             )
-            await #expect(throws: LanguageError.self) { try await loader.load(from: bundle) }
+            let error = await #expect(throws: LanguageError.self) { try await loader.load(from: bundle) }
+            #expect(error?.diagnostics.map(\.code) == [.unexpectedFile])
+        }
+    }
+
+    @Test func aLinkOutOfTheProjectIsRefusedNotFollowed() async throws {
+        try await TemporaryBundle.with(TestProject.minimal.lockedFiles) { bundle in
+            let folder = try #require(bundle.url(forResource: AppLoader.defaultFolder, withExtension: nil))
+            let outside = folder.deletingLastPathComponent().appending(path: "outside.namus.json")
+            try Data(TestProject.screen("outside", body: #"{ "type": "Spacer" }"#).utf8).write(to: outside)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appending(path: "screens/outside.namus.json"),
+                withDestinationURL: outside
+            )
+            let error = await #expect(throws: LanguageError.self) { try await loader.load(from: bundle) }
+            #expect(error?.diagnostics.map(\.code) == [.unexpectedFile])
         }
     }
 }
