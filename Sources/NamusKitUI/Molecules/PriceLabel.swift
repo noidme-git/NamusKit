@@ -36,7 +36,7 @@ import SwiftUI
 /// worked out. Strike only a price the product really sold at.
 ///
 /// - Made of: a ``PriceText``, an ``OriginalPriceText``, a discount ``Badge`` and a caption in its text role, on one
-///   line where they fit and wrapped as a ``FlowStack`` wraps where they don't.
+///   line where they fit and wrapped as a ``FlowStack`` wraps where they don't, inside a ``TextMarkRoom``.
 /// - Used by: an app's product cards, rows and pages, and the price in an action bar's summary.
 public struct PriceLabel: View {
     private let price: Price
@@ -114,7 +114,7 @@ public struct PriceLabel: View {
                     .viewAccessibility(.hidden)
             }
         }
-        .textInkRoom()
+        .textMarkRoom()
         .viewAccessibility(Self.accessibility(isAvailable: isAvailable))
     }
 

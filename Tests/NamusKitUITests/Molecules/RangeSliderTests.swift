@@ -33,7 +33,7 @@ struct RangeSliderTests {
     @Test("A range's thumbs never pass each other, and a single value moves on its own")
     func thumbsStayApart() {
         let scale = SliderScale(bounds: 0...10_000, step: 100)
-        let range = MoleculeValue(1_000.0...5_000.0)
+        let range = HeldValue(1_000.0...5_000.0)
         let selection = RangeSliderSelection.range(range.binding)
         selection.set(.lower, to: 7_000, in: scale)
         #expect(range.value == 5_000...5_000)
@@ -41,7 +41,7 @@ struct RangeSliderTests {
         #expect(range.value == 5_000...5_000)
         selection.set(.upper, to: 9_050, in: scale)
         #expect(range.value == 5_000...9_100)
-        let single = MoleculeValue(25.0)
+        let single = HeldValue(25.0)
         RangeSliderSelection.single(single.binding).set(.value, to: 140, in: SliderScale(bounds: 1...100, step: 1))
         #expect(single.value == 100)
         #expect(RangeSliderSelection.range(range.binding).thumbs == [.lower, .upper])
@@ -51,7 +51,7 @@ struct RangeSliderTests {
     @Test("Touching thumbs, even both at a bound, part the way a drag goes: towards the lower bound the lower thumb")
     func touchingThumbsPart() {
         let scale = SliderScale(bounds: 0...10_000, step: 100)
-        let range = MoleculeValue(10_000.0...10_000.0)
+        let range = HeldValue(10_000.0...10_000.0)
         let selection = RangeSliderSelection.range(range.binding)
         // Touching: the upper thumb, drawn over the lower, is the one grabbed.
         #expect(selection.thumb(forDragOf: .upper, movedBy: -0.1, in: scale) == .lower)
@@ -68,9 +68,9 @@ struct RangeSliderTests {
         #expect(selection.drag(drag, grabbed: .upper, movedBy: -0.3, in: scale) == drag)
         // Apart, or at the lower bound with a drag upwards, a drag moves the thumb it went down on.
         #expect(selection.thumb(forDragOf: .lower, movedBy: 0.1, in: scale) == .lower)
-        let atLowest = RangeSliderSelection.range(MoleculeValue(0.0...0.0).binding)
+        let atLowest = RangeSliderSelection.range(HeldValue(0.0...0.0).binding)
         #expect(atLowest.thumb(forDragOf: .upper, movedBy: 0.1, in: scale) == .upper)
-        let single = MoleculeValue(50.0)
+        let single = HeldValue(50.0)
         #expect(RangeSliderSelection.single(single.binding).thumb(forDragOf: .value, movedBy: 0, in: scale) == .value)
     }
 
@@ -119,7 +119,7 @@ struct RangeSliderTests {
     @Test("A swipe or an arrow key moves a thumb one step and writes what moved and where it settled")
     func stepping() {
         let log = MoleculeLog()
-        let range = MoleculeValue(1_000.0...5_000.0)
+        let range = HeldValue(1_000.0...5_000.0)
         let scale = SliderScale(bounds: 0...10_000, step: 100)
         let events = RangeSliderEvents(log: log.log)
         let selection = RangeSliderSelection.range(range.binding)

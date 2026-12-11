@@ -17,9 +17,12 @@ struct LogCoverageTests {
     /// words, Booleans, counts or redacted identifiers, and an `error` field holding an error's summary, its type and
     /// case. Free text, such as a title, doesn't fit.
     static func hasEntryShape(_ message: String) -> Bool {
-        message.wholeMatch(
-            of: #/[a-z][A-Za-z]*( ([a-z][A-Za-z]*=([a-z][A-Za-z]*|[0-9]+|<id:[0-9a-f]{6}>|<redacted>)|error=[A-Z][A-Za-z]*\.[a-z][A-Za-z]*))*/#
-        ) != nil
+        // Extended syntax: spaces are ignored, so `\x20` is the one space between fields.
+        message.wholeMatch(of: #/
+            [a-z][A-Za-z]*
+            ( \x20 ( [a-z][A-Za-z]*=( [a-z][A-Za-z]* | [0-9]+ | <id:[0-9a-f]{6}> | <redacted> )
+                  | error=[A-Z][A-Za-z]*\.[a-z][A-Za-z]* ) )*
+            /#) != nil
     }
 
     @Test(
@@ -35,6 +38,15 @@ struct LogCoverageTests {
             #expect(!entry.message.contains(Self.appText))
             #expect(Self.hasEntryShape(entry.message), "\(entry.message)")
         }
+    }
+
+    @Test("An entry's shape takes an event's name and the kit's own fields, never free text", arguments: [
+        ("cancelled thumb=upper", true), ("settled lowerBand=1 upperBand=3", true), ("shown id=<id:0a1b2c>", true),
+        ("failed error=LoaderError.timedOut", true), ("drag cancelled", false), ("chosen title=Kq3 Private", false),
+        ("Opened", false), ("settled band=", false)
+    ])
+    func entryShape(message: String, fits: Bool) {
+        #expect(Self.hasEntryShape(message) == fits)
     }
 
     @Test("Every sample in the gallery either writes through a covered component or is listed as silent, with a reason")
@@ -96,6 +108,12 @@ struct LogCoverageTests {
         case .symbolToggle: driveSymbolToggle(log)
         case .qrCode: driveQRCode(log)
         case .selectionMarkToggle: driveSelectionMarkToggle(log)
+        case .ratingPicker: driveRatingPicker(log)
+        case .pageIndicator: drivePageIndicator(log)
+        case .stepProgress: driveStepProgress(log)
+        case .statusTimeline: driveStatusTimeline(log)
+        case .sectionHeader: driveSectionHeader(log)
+        case .expandableText: driveExpandableText(log)
         case .quantityStepper: driveQuantityStepper(log)
         case .rangeSlider: driveRangeSlider(log)
         case .chipGroup: driveChipGroup(log)

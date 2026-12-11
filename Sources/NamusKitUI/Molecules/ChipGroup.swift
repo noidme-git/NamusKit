@@ -33,7 +33,7 @@ import SwiftUI
 /// search, such as countries: that's a list.
 ///
 /// - Made of: ``FilterFacet/Option``s as ``Chip``s drawn by ``ChipToggleStyle``, wrapped as a ``FlowStack`` wraps or in
-///   a sideways scroll, and the title and count in text roles.
+///   a sideways scroll, and the title and count in text roles, with a ``TextMarkRoom`` above and beside them.
 /// - Used by: an app's filters, preferences and pickers.
 public struct ChipGroup<Accessory: View>: View {
     /// How a chip group lays out its chips.
@@ -246,7 +246,7 @@ public struct ChipGroup<Accessory: View>: View {
                         .textRole(.secondary)
                 }
             }
-            .textInkRoom([.top, .horizontal])
+            .textMarkRoom([.top, .horizontal])
             switch layout {
             case .wrapping:
                 FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: metrics.lineSpacing) {

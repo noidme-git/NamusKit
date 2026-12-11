@@ -25,7 +25,7 @@ import SwiftUI
 /// Don't use it to ask for a rating: that's a control people rate with, which takes the taps and names each choice.
 /// Don't use it for a share or a score that isn't a rating, such as a profile's completeness: that's a gauge.
 ///
-/// - Made of: ``RatingSymbol``s, the average in a text role, and a ``CountText``.
+/// - Made of: ``RatingSymbol``s, the average in a text role, and a ``CountText``, inside a ``TextMarkRoom``.
 /// - Used by: an app's product cards and pages, seller and review summaries.
 public struct RatingIndicator: View {
     /// How much of a rating the indicator draws.
@@ -88,7 +88,7 @@ public struct RatingIndicator: View {
                 .lineLimit(theme.labelLineLimit)
             }
         }
-        .textInkRoom()
+        .textMarkRoom()
         .viewAccessibility(RatingIndicatorLook.accessibility(summary))
     }
 

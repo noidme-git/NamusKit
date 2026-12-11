@@ -23,7 +23,7 @@ enum LoggedComponent: String, CaseIterable {
     case emptyState
     /// The component gallery page: shown.
     case gallery
-    /// ``CountdownText``: its phase as it appears, and each change of phase.
+    /// ``CountdownText`` and ``Countdown``: its phase as it appears, each change of phase, and each announcement.
     case countdown
     /// ``VerificationBadge``: a tap to explain what was checked.
     case verificationBadge
@@ -35,6 +35,18 @@ enum LoggedComponent: String, CaseIterable {
     case qrCode
     /// ``SelectionMarkToggleStyle``: a checkbox turned on or off.
     case selectionMarkToggle
+    /// ``RatingPicker``: a rating changed, given or cleared.
+    case ratingPicker
+    /// ``PageIndicator``: a page changed, or gone to.
+    case pageIndicator
+    /// ``StepProgress``: the step a task is at, and a step gone back to.
+    case stepProgress
+    /// ``StatusTimeline``: the latest step, and details shown and hidden.
+    case statusTimeline
+    /// ``SectionHeader``: a tap on its action.
+    case sectionHeader
+    /// ``ExpandableText``: words shown whole and cut again.
+    case expandableText
     /// ``QuantityStepper``: steps, removes, a refused step, and each change of the quantity.
     case quantityStepper
     /// ``RangeSlider``: a thumb moved, and where its values settled.
@@ -66,6 +78,12 @@ enum LoggedComponent: String, CaseIterable {
         case .symbolToggle: SymbolToggle.category
         case .qrCode: QRCodeEvents.category
         case .selectionMarkToggle: SelectionMarkToggle.category
+        case .ratingPicker: RatingPickerEvents.category
+        case .pageIndicator: PageIndicatorEvents.category
+        case .stepProgress: StepProgressEvents.category
+        case .statusTimeline: StatusTimelineEvents.category
+        case .sectionHeader: SectionHeaderEvents.category
+        case .expandableText: ExpandableTextEvents.category
         case .quantityStepper: QuantityStepperEvents.category
         case .rangeSlider: RangeSliderEvents.category
         case .chipGroup: ChipGroupEvents.category
