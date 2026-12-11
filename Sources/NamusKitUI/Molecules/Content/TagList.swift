@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// Tags to read, such as a profile's interests or a product's features, wrapped onto as many lines as they need, with
-/// the ones the app highlights, such as interests two people share, drawn in a tone and marked with a symbol.
+/// the ones the person reading shares, such as interests two people have in common, drawn in a tone and marked with a
+/// symbol.
 ///
 /// ```swift
 /// TagList(profile.interests, highlighted: Set(profile.interests).intersection(mine))
 /// TagList(["Waterproof", "Vegan leather", "Machine washable"])
-/// TagList(product.features, highlighted: product.newFeatures) { Text($0.name) }
+/// TagList(product.features, highlighted: Set(product.features).intersection(compared.features)) { Text($0.name) }
 /// ```
 ///
 /// Each tag is a ``Chip``. A highlighted tag takes the tone and symbol its ``TagListTokens`` give (the accent, and
@@ -18,12 +19,13 @@ import SwiftUI
 /// "Tags, 2 in common"; then each tag as an element, a highlighted one with "In common" after it. The list only draws,
 /// and writes nothing to the log.
 ///
-/// Don't use it for choices people tap: a chip people turn on and off is a toggle in ``ChipToggleStyle``. Don't
-/// highlight a tag by tone alone with a symbol that says nothing: keep the symbol the tokens give, or one that means
-/// the same.
+/// A highlight always means "in common": VoiceOver reads it so. Don't use it for anything else, such as features that
+/// are new. Don't use it for choices people tap: a chip people turn on and off is a toggle in ``ChipToggleStyle``.
+/// Don't highlight a tag by tone alone with a symbol that says nothing: keep the symbol the tokens give, or one that
+/// means the same.
 ///
 /// - Made of: a ``Chip`` for each tag, in a ``FlowStack``.
-/// - Used by: an app's profiles, product details and search filters.
+/// - Used by: an app's profiles and product comparisons.
 public struct TagList<Tag: Hashable>: View {
     private let tags: [Tag]
     private let highlighted: Set<Tag>
@@ -33,7 +35,8 @@ public struct TagList<Tag: Hashable>: View {
     ///
     /// - Parameters:
     ///   - tags: The tags, in order.
-    ///   - highlighted: The tags to highlight, such as those two people share; none by default.
+    ///   - highlighted: The tags the person reading shares, such as interests two people have in common; none by
+    ///     default.
     ///   - title: The words a tag is drawn and read with.
     public init(_ tags: [Tag], highlighted: Set<Tag> = [], title: @escaping (Tag) -> Text) {
         self.tags = tags
@@ -70,7 +73,8 @@ extension TagList where Tag == String {
     ///
     /// - Parameters:
     ///   - tags: The tags, in order, shown as they are: the app localizes them first.
-    ///   - highlighted: The tags to highlight, such as those two people share; none by default.
+    ///   - highlighted: The tags the person reading shares, such as interests two people have in common; none by
+    ///     default.
     public init(_ tags: [String], highlighted: Set<String> = []) {
         self.init(tags, highlighted: highlighted) { Text($0) }
     }
@@ -134,6 +138,6 @@ enum TagListLook {
             .frame(width: 220)
         TagList(["Waterproof", "Vegan leather"])
         TagList(["Hiking", "Jazz"], highlighted: ["Hiking"])
-            .componentTokens(\.tagList, TagListTokens(highlightTone: .success, highlightSymbol: "star"))
+            .componentTokens(\.tagList, TagListTokens(highlightTone: .success, highlightSymbol: "person.2.fill"))
     }
 }
