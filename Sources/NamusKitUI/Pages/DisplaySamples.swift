@@ -14,6 +14,7 @@ enum DisplaySample: String, CaseIterable {
     case emptyStateFailure
     case actionBar
     case actionBarLoading
+    case actionBarPrimaryDisabled
 }
 
 /// One of the display molecules' samples, drawn with the theme above it.
@@ -72,6 +73,15 @@ struct DisplaySampleView: View {
         case .actionBarLoading:
             ActionBar(isLoading: true, primary: BarAction(Text(verbatim: "Send request")) {})
                 .frame(width: Self.barWidth)
+        case .actionBarPrimaryDisabled:
+            // The primary action waits, such as for an address, while the secondary stays live.
+            ActionBar(
+                primary: BarAction(Text(verbatim: "Place order"), isEnabled: false) {},
+                secondary: BarAction(Text(verbatim: "Save for later")) {}
+            ) {
+                PriceLabel(Self.price)
+            }
+            .frame(width: Self.barWidth)
         }
     }
 }

@@ -177,7 +177,7 @@ extension LogCoverageTests {
             .writes(.loadedImage)
         case .emptyStateFailure:
             .writes(.emptyState)
-        case .actionBar, .actionBarLoading:
+        case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled:
             .writes(.actionBar)
         }
     }
