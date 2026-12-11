@@ -81,7 +81,7 @@ struct AppHostModuleTests {
         #expect(nextRun.appState.value(of: "plan") == .string("free"))
         let infos = sink.entries.filter { $0.level == .info }.map { "\($0.category): \($0.message)" }
         #expect(infos.contains("renderer.state: Forgot the kept app state: 2 value(s) back to their initial ones"))
-        #expect(infos.contains("renderer.host: Erased the kept app state, and reset it in 1 running app(s)"))
+        #expect(infos.contains("renderer.host: Erased the kept app state, and started the app over in 1 host(s)"))
     }
 
     @Test func aWipeErasesTheKeptStateOnceLoaded() async throws {

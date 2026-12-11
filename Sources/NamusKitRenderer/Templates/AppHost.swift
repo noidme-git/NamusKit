@@ -76,6 +76,7 @@ private struct RuntimeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -104,6 +105,14 @@ private struct RuntimeView: View {
             runtime.start()
         }
         .onDisappear { runtime.stop() }
+        .onChange(of: scenePhase) { _, phase in
+            // The app pauses while its scene is in the background, as it does while it isn't shown.
+            switch phase {
+            case .background: runtime.stop()
+            case .active: runtime.start()
+            default: break
+            }
+        }
     }
 
     /// What formulas read of SwiftUI's environment.

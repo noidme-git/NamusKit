@@ -114,6 +114,31 @@ struct HostedAppTests {
         #expect(await attempts.count == 2)
     }
 
+    /// A wipe starts the app over: the run drawn ends, its screens stop, a list still running is cancelled before its
+    /// `then` can write, and the hosts get a fresh run.
+    @Test func aWipeEndsEveryRunAndStartsTheAppOver() async throws {
+        let run = try await TestRun.start(ActionTests.project, allowing: ActionTests.everything)
+        let session = try await run.top()
+        await run.recorder.hold("note.save")
+        let button = try #require(try run.resolve(["children", "1"], in: session)).0
+        let task = try #require(run.start("tap", on: button, in: session))
+        await run.recorder.waitUntilHeld(1)
+
+        run.hosted.eraseKeptState()
+        #expect(run.runtime.isEnded)
+        #expect(session.isStopped)
+        guard case .ready(_, let attempt) = run.hosted.phase else {
+            Issue.record("The app isn't ready after the wipe")
+            return
+        }
+        #expect(attempt == 2)
+        await task.value
+        await run.recorder.release()
+        #expect(session.store.value(of: "saved") == .integer(0))
+        run.runtime.start()
+        #expect(!run.runtime.isRunning)
+    }
+
     /// A double tap on Try Again: the first tap is loading before it returns, so the second starts nothing.
     @Test func aSecondTryWhileTheFirstLoadsStartsNothing() async throws {
         let hosted = HostedApp(

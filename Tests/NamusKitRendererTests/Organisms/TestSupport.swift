@@ -396,7 +396,7 @@ struct TestRun {
         )
     }
 
-    /// A run of `project`.
+    /// A run of `project`, with the configuration a test changes through `configure`.
     static func start(
         _ project: MiniProject,
         allowing allowed: Set<QualifiedName> = [],
@@ -404,6 +404,7 @@ struct TestRun {
         keptState: (any KeyValueStore)? = nil,
         keptStateKey: String? = nil,
         limits: RendererLimits = .standard,
+        configure: (inout RendererConfiguration) -> Void = { _ in },
         adding extra: @Sendable (inout Registry) -> Void = { _ in }
     ) async throws -> TestRun {
         try await start(
@@ -414,6 +415,7 @@ struct TestRun {
             keptState: keptState,
             keptStateKey: keptStateKey,
             limits: limits,
+            configure: configure,
             adding: extra
         )
     }
@@ -427,6 +429,7 @@ struct TestRun {
         keptState: (any KeyValueStore)? = nil,
         keptStateKey: String? = nil,
         limits: RendererLimits = .standard,
+        configure: (inout RendererConfiguration) -> Void = { _ in },
         adding extra: @Sendable (inout Registry) -> Void = { _ in }
     ) async throws -> TestRun {
         let recorder = CapabilityRecorder()
@@ -435,7 +438,7 @@ struct TestRun {
         let sink = InMemoryLogSink()
         let links = LinkRecorder()
         let clock = ManualClock(startDate: startDate)
-        let configuration = RendererConfiguration(
+        var configuration = RendererConfiguration(
             adapters: adapters,
             capabilities: CapabilityPolicy(allowing: allowed),
             strings: strings,
@@ -448,6 +451,7 @@ struct TestRun {
             startDate: startDate,
             log: log(sink)
         )
+        configure(&configuration)
         let hosted = HostedApp(app: app, configuration: configuration)
         let runtime = hosted.runtime(for: app)
         runtime.openOutside = { url in
