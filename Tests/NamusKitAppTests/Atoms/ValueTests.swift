@@ -10,7 +10,8 @@ struct ValueTests {
     func capabilities() {
         #expect(AnyCapability(Capability<Int>.number) == AnyCapability(Capability<Int>("number")))
         #expect(AnyCapability(Capability<Int>.number) != AnyCapability(Capability<String>.numberAsText))
-        #expect(AnyCapability(Capability<Int>("number")) != AnyCapability(Capability<Int>("number", allowsManyProviders: true)))
+        let many = Capability<Int>("number", allowsManyProviders: true)
+        #expect(AnyCapability(Capability<Int>("number")) != AnyCapability(many))
         #expect(AnyCapability(Capability<Int>.numbers).allowsManyProviders)
         #expect(AnyCapability(Capability<Int>.number).description == "number")
     }
@@ -22,7 +23,8 @@ struct ValueTests {
         #expect(module.isOptional == false)
         #expect(module.optional.isOptional)
         #expect(module.optional.target == module.target)
-        #expect(Dependency.capability(Capability<Int>.number).target == .capability(AnyCapability(Capability<Int>.number)))
+        let number = AnyCapability(Capability<Int>.number)
+        #expect(Dependency.capability(Capability<Int>.number).target == .capability(number))
     }
 
     @Test("Scene activity is ordered from background to active")
@@ -59,7 +61,7 @@ struct ValueTests {
     func routeAccessors() {
         let id = UUID()
         let route = Route(name: "order", parameters: [
-            "number": .integer(7), "note": .text("hi"), "id": .uuid(id), "gift": .boolean(true),
+            "number": .integer(7), "note": .text("hi"), "id": .uuid(id), "gift": .boolean(true)
         ])
         #expect(route.integer("number") == 7)
         #expect(route.text("note") == "hi")
@@ -90,7 +92,8 @@ struct ValueTests {
         #expect(cycle.logDescription == "AppError.dependencyCycle a→b→a")
         let missing = AppError.missingProvider(capability: "payments", requiredBy: "checkout")
         #expect(missing.description == "checkout depends on the capability payments, which no module provides.")
-        #expect(AppError.missingModule("x", requiredBy: nil).logDescription == "AppError.missingModule x requiredBy=app")
+        #expect(AppError.missingModule("x", requiredBy: nil).logDescription
+            == "AppError.missingModule x requiredBy=app")
         #expect(AppError.invalidParameter(route: "order", parameter: "number").logDescription
             == "AppError.invalidParameter order.number")
 

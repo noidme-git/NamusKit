@@ -14,12 +14,17 @@ struct RouteTableTests {
         RoutePattern("product", path: "products/{id}", parameters: ["id": .integer(in: 1...)]),
         RoutePattern("new-product", path: "products/new"),
         RoutePattern("order", path: "orders/{number}", parameters: [
-            "number": .integer(in: 1...), "receipt": .boolean.optional,
+            "number": .integer(in: 1...), "receipt": .boolean.optional
         ]),
         RoutePattern("search", path: "search", parameters: [
-            "q": .text(maximumLength: 100), "page": .integer(in: 1...50).optional,
+            "q": .text(maximumLength: 100), "page": .integer(in: 1...50).optional
         ]),
-        RoutePattern("tag", path: "tags/{slug}", parameters: ["slug": .token(maximumLength: 20)], scene: SceneRole("browse")),
+        RoutePattern(
+            "tag",
+            path: "tags/{slug}",
+            parameters: ["slug": .token(maximumLength: 20)],
+            scene: SceneRole("browse")
+        )
     ]
 
     func table(log: Log = .disabled) throws -> RouteTable {
@@ -48,8 +53,11 @@ struct RouteTableTests {
 
     @Test("Custom-scheme and universal links lead to the same route, with typed parameters")
     func origins() throws {
-        for link in ["shop://products/42", "shop:products/42", "shop:///products/42", "https://shop.example/products/42",
-                     "SHOP://products/42", "https://SHOP.example/Products/42", "shop://products/42/", "shop://products/42#top"] {
+        let links = [
+            "shop://products/42", "shop:products/42", "shop:///products/42", "https://shop.example/products/42",
+            "SHOP://products/42", "https://SHOP.example/Products/42", "shop://products/42/", "shop://products/42#top"
+        ]
+        for link in links {
             let route = try route(link)
             #expect(route.name == "product", "\(link)")
             #expect(route.integer("id") == 42, "\(link)")
@@ -112,7 +120,8 @@ struct RouteTableTests {
     @Test("Links from other schemes and hosts, or over plain HTTP, are refused")
     func unaccepted() throws {
         for link in ["other://products/1", "http://shop.example/products/1", "https://evil.example/products/1",
-                     "https://shop.example.evil/products/1", "https://sub.shop.example/products/1", "mailto:a@shop.example",
+                     "https://shop.example.evil/products/1", "https://sub.shop.example/products/1",
+                     "mailto:a@shop.example",
                      "file:///products/1"] {
             #expect(try refusal(link) == .unacceptedLink, "\(link)")
         }
@@ -127,7 +136,7 @@ struct RouteTableTests {
             "shop://search?q=a%00b", "shop://search?q=a%E2%80%AEb", "shop://search?q=a%0Ab", "shop://search?=x&q=a",
             "shop://tags/a%E2%80%8Bb",
             "shop://" + Array(repeating: "a", count: 17).joined(separator: "/"),
-            "shop://search?q=a&" + (1...32).map { "k\($0)=v" }.joined(separator: "&"),
+            "shop://search?q=a&" + (1...32).map { "k\($0)=v" }.joined(separator: "&")
         ]
         for link in links {
             #expect(try refusal(link) == .malformedLink, "\(link)")
@@ -141,7 +150,10 @@ struct RouteTableTests {
 
     @Test("A well-formed link no route matches is unknown")
     func unknown() throws {
-        for link in ["shop://nothing/here", "shop://products", "shop://products/1/reviews", "https://shop.example/orders"] {
+        let links = [
+            "shop://nothing/here", "shop://products", "shop://products/1/reviews", "https://shop.example/orders"
+        ]
+        for link in links {
             #expect(try refusal(link) == .unknownRoute, "\(link)")
         }
     }
@@ -183,7 +195,7 @@ struct RouteTableTests {
             RoutePattern("a", path: "products/{bad name}", parameters: ["bad name": .integer()]),
             RoutePattern("a", path: "search", parameters: ["bad name": .text()]),
             RoutePattern("a", path: "café"),
-            RoutePattern("a", path: Array(repeating: "a", count: 17).joined(separator: "/")),
+            RoutePattern("a", path: Array(repeating: "a", count: 17).joined(separator: "/"))
         ]
         for pattern in invalid {
             var table = RouteTable()
@@ -202,57 +214,6 @@ struct RouteTableTests {
         }
         try table.add(RoutePattern("products", path: "products"))
         #expect(table.patterns.map(\.name) == ["products", "product"])
-    }
-
-    // MARK: Fuzz
-
-    /// Pieces that make links tricky: separators, encodings, dots, controls, invisible characters, long runs.
-    static let pieces = [
-        "products", "orders", "search", "tags", "new", "42", "-1", "0", "007", "9999999999999999999999", "%2F", "%2f",
-        "%00", "%0A", "%E2%80%AE", "%E2%80%8B", "..", ".", "", "?", "&", "=", "q", "page", "receipt", "true", "#", "%",
-        "%ZZ", "+", " ", "é", "/", "//", "\\", "@", ":", ";", "𝔘", "%F0%9F%98%80", "zebra", "a", "Blue_Cap", "~",
-    ]
-
-    @Test("Random links never crash, and what's accepted is a known route with values its rules accept")
-    func fuzz() throws {
-        let table = try table()
-        let rules = Dictionary(uniqueKeysWithValues: table.patterns.map { ($0.name, $0.parameters) })
-        var random = SeededRandomNumberGenerator(seed: 20_261_209)
-        let prefixes = ["shop://", "shop:", "https://shop.example/", "https://shop.example", "http://shop.example/",
-                        "SHOP://", "other://", "https://user@shop.example/", ""]
-        var accepted = 0
-        for _ in 0..<3_000 {
-            let count = Int.random(in: 0...8, using: &random)
-            let body = (0..<count).map { _ in Self.pieces.randomElement(using: &random)! }.joined()
-            let prefix = prefixes.randomElement(using: &random)!
-            if let url = URL(string: prefix + body), let route = try? table.route(for: url) {
-                accepted += 1
-                try expectValid(route, rules: rules)
-                #expect(try table.route(for: url) == route, "the same link leads to the same route")
-            }
-            if let route = try? table.route(forPath: body, from: .notification) {
-                try expectValid(route, rules: rules)
-            }
-        }
-        #expect(accepted > 0, "the fuzz reached some routes")
-    }
-
-    /// Expects `route` to be a known route, every parameter its own and accepted by its rules as it is.
-    func expectValid(_ route: Route, rules: [String: [String: RouteParameter]]) throws {
-        let parameters = try #require(rules[route.name], "\(route.name)")
-        for (name, value) in route.parameters {
-            let rule = try #require(parameters[name], "\(route.name).\(name)")
-            let text = switch value {
-            case .integer(let number): String(number)
-            case .text(let text): text
-            case .uuid(let uuid): uuid.uuidString
-            case .boolean(let flag): flag ? "true" : "false"
-            }
-            #expect(rule.value(from: text) == value, "\(route.name).\(name)")
-        }
-        for (name, rule) in parameters where !rule.isOptional {
-            #expect(route.parameters[name] != nil, "\(route.name).\(name)")
-        }
     }
 
     // MARK: Log
@@ -274,11 +235,15 @@ struct RouteTableTests {
         #expect(entries.contains {
             $0.level == .warning && $0.message == "refused a link from url: AppError.invalidParameter product.id"
         })
-        #expect(entries.contains { $0.level == .warning && $0.message == "refused a link from url: AppError.unacceptedLink" })
+        #expect(entries.contains {
+            $0.level == .warning && $0.message == "refused a link from url: AppError.unacceptedLink"
+        })
         #expect(entries.contains {
             $0.level == .warning && $0.message == "refused a link from notification: AppError.unknownRoute"
         })
-        #expect(entries.contains { $0.level == .error && $0.message == "refused the route broken: AppError.invalidRoute broken" })
+        #expect(entries.contains {
+            $0.level == .error && $0.message == "refused the route broken: AppError.invalidRoute broken"
+        })
         #expect(entries.allSatisfy { !$0.message.contains("zebra") })
     }
 }

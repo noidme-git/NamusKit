@@ -31,13 +31,8 @@ public struct RouteTable: Sendable {
 
     /// A route's pattern, read into segments.
     private struct Entry: Sendable {
-        enum Segment: Sendable, Hashable {
-            case literal(String)
-            case parameter(String)
-        }
-
         let pattern: RoutePattern
-        let segments: [Segment]
+        let segments: [RouteSegment]
         /// The query parameters the route reads, by name, in a fixed order.
         let query: [(name: String, rule: RouteParameter)]
 
@@ -97,8 +92,8 @@ public struct RouteTable: Sendable {
             throw error
         }
         // After every route as specific or more, so routes equally specific keep the order they were added in.
-        let index = entries.firstIndex { entry.specificity.lexicographicallyPrecedes($0.specificity) } ?? entries.endIndex
-        entries.insert(entry, at: index)
+        let index = entries.firstIndex { entry.specificity.lexicographicallyPrecedes($0.specificity) }
+        entries.insert(entry, at: index ?? entries.endIndex)
         log.debug("added the route \(public: pattern.name)")
     }
 
@@ -156,9 +151,10 @@ public struct RouteTable: Sendable {
         do throws(AppError) {
             let length = query.reduce(path.utf8.count) { $0 + $1.key.utf8.count + $1.value.utf8.count + 2 }
             guard length <= Self.maximumLinkLength else { throw AppError.linkTooLong }
-            guard query.count <= Self.maximumQueryItems,
-                query.allSatisfy({ !$0.key.isEmpty && !Self.hasRefusedScalar($0.key) && !Self.hasRefusedScalar($0.value) })
-            else { throw AppError.malformedLink }
+            let isWellFormed = query.allSatisfy { name, value in
+                !name.isEmpty && !Self.hasRefusedScalar(name) && !Self.hasRefusedScalar(value)
+            }
+            guard query.count <= Self.maximumQueryItems, isWellFormed else { throw AppError.malformedLink }
             return try match(path: Self.decoded(Self.segments(of: path)), query: query, source: source)
         } catch {
             throw refused(error, from: source)
@@ -172,43 +168,56 @@ public struct RouteTable: Sendable {
     private func match(path: [String], query: [String: String], source: LinkSource) throws(AppError) -> Route {
         guard path.count <= Self.maximumSegments else { throw .malformedLink }
         var failure: AppError?
-        candidates: for entry in entries where entry.segments.count == path.count {
-            var values: [String: RouteValue] = [:]
-            var refusal: AppError?
-            for (segment, text) in zip(entry.segments, path) {
-                switch segment {
-                case .literal(let literal):
-                    guard text.lowercased() == literal else { continue candidates }
-                case .parameter(let name):
-                    if let value = entry.pattern.parameters[name]?.value(from: text) {
-                        values[name] = value
-                    } else if refusal == nil {
-                        refusal = .invalidParameter(route: entry.pattern.name, parameter: name)
-                    }
-                }
-            }
-            if refusal == nil {
-                for (name, rule) in entry.query {
-                    if let text = query[name] {
-                        guard let value = rule.value(from: text) else {
-                            refusal = .invalidParameter(route: entry.pattern.name, parameter: name)
-                            break
-                        }
-                        values[name] = value
-                    } else if !rule.isOptional {
-                        refusal = .missingParameter(route: entry.pattern.name, parameter: name)
-                        break
-                    }
-                }
-            }
-            if let refusal {
-                failure = failure ?? refusal
+        for entry in entries where entry.segments.count == path.count {
+            switch Self.values(of: entry, path: path, query: query) {
+            case nil:
                 continue
+            case .failure(let refusal)?:
+                failure = failure ?? refusal
+            case .success(let values)?:
+                log.debug("matched the route \(public: entry.pattern.name) from \(public: source)")
+                return Route(name: entry.pattern.name, parameters: values, scene: entry.pattern.scene, source: source)
             }
-            log.debug("matched the route \(public: entry.pattern.name) from \(public: source)")
-            return Route(name: entry.pattern.name, parameters: values, scene: entry.pattern.scene, source: source)
         }
         throw failure ?? .unknownRoute
+    }
+
+    /// The parameters `path` and `query` give `entry`; nil when the path's literals don't match it, and the reason
+    /// when a parameter's rules refuse its value or a required one is missing.
+    private static func values(
+        of entry: Entry,
+        path: [String],
+        query: [String: String]
+    ) -> Result<[String: RouteValue], AppError>? {
+        let name = entry.pattern.name
+        var values: [String: RouteValue] = [:]
+        var refusal: AppError?
+        for (segment, text) in zip(entry.segments, path) {
+            switch segment {
+            case .literal(let literal):
+                guard text.lowercased() == literal else { return nil }
+            case .parameter(let parameter):
+                if let value = entry.pattern.parameters[parameter]?.value(from: text) {
+                    values[parameter] = value
+                } else {
+                    refusal = refusal ?? .invalidParameter(route: name, parameter: parameter)
+                }
+            }
+        }
+        if let refusal {
+            return .failure(refusal)
+        }
+        for (parameter, rule) in entry.query {
+            guard let text = query[parameter] else {
+                if rule.isOptional { continue }
+                return .failure(.missingParameter(route: name, parameter: parameter))
+            }
+            guard let value = rule.value(from: text) else {
+                return .failure(.invalidParameter(route: name, parameter: parameter))
+            }
+            values[parameter] = value
+        }
+        return .success(values)
     }
 
     /// Logs a refused link and hands its error back.
@@ -267,14 +276,9 @@ public struct RouteTable: Sendable {
         return query
     }
 
-    /// Whether `text` holds a control character, an invisible formatting character or a line or paragraph separator.
+    /// Whether `text` holds a character no link may hold (see `RouteParameter.isRefused(_:)`).
     private static func hasRefusedScalar(_ text: String) -> Bool {
-        text.unicodeScalars.contains { scalar in
-            switch scalar.properties.generalCategory {
-            case .control, .format, .lineSeparator, .paragraphSeparator, .surrogate, .privateUse, .unassigned: true
-            default: false
-            }
-        }
+        text.unicodeScalars.contains(where: RouteParameter.isRefused)
     }
 
     // MARK: Reading patterns
@@ -291,7 +295,7 @@ public struct RouteTable: Sendable {
             parts.removeLast()
         }
         guard parts.count <= maximumSegments else { throw invalid }
-        var segments: [Entry.Segment] = []
+        var segments: [RouteSegment] = []
         var pathParameters = Set<String>()
         for part in parts {
             if part.hasPrefix("{"), part.hasSuffix("}"), part.count > 2 {
@@ -321,11 +325,17 @@ public struct RouteTable: Sendable {
 
     /// Letters, digits, `-` and `_`, in ASCII: a parameter's name.
     private static func isNameScalar(_ scalar: Unicode.Scalar) -> Bool {
-        scalar.isASCII && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) || scalar == "-" || scalar == "_")
+        RouteParameter.isTokenScalar(scalar)
     }
 
     /// A parameter name's characters, `.` and `~`: what a URL path's segment holds without percent-encoding.
     private static func isLiteralScalar(_ scalar: Unicode.Scalar) -> Bool {
         isNameScalar(scalar) || scalar == "." || scalar == "~"
     }
+}
+
+/// A segment of a route's path: a literal, in lower case, or a named parameter.
+private enum RouteSegment: Sendable, Hashable {
+    case literal(String)
+    case parameter(String)
 }

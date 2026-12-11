@@ -23,16 +23,19 @@ struct LogCoverageTests {
     }
 
     /// The categories the kit writes under; app.root is written by the template.
-    static let categories: Set = ["app.lifecycle", "app.graph", "app.capabilities", "app.routes", "app.scenes", "app.root"]
+    static let categories: Set = [
+        "app.lifecycle", "app.graph", "app.capabilities", "app.routes", "app.scenes", "app.root"
+    ]
 
     /// The kit's types that write nothing, and why.
     static let silent: [String: String] = [
         "ModuleID, SceneRole, SceneActivity, LinkSource, LinkOrigins": "values",
         "Capability, AnyCapability, Dependency": "values a module declares",
-        "ModuleStatus, ModuleFailure, LifecyclePhase, StartupProgress, ModuleTimeouts, LinkOutcome": "values the model reports",
+        "ModuleStatus, ModuleFailure, LifecyclePhase, StartupProgress, ModuleTimeouts, LinkOutcome":
+            "values the model reports",
         "Route, RouteValue, RoutePattern, RouteParameter, RouteHandler": "values; the table and the model log matches",
         "AppError": "an error; whoever throws or catches it logs it",
-        "TimeLimit": "a race; the model logs each outcome",
+        "TimeLimit": "a race; the model logs each outcome"
     ]
 
     func expectEntry(
@@ -41,7 +44,9 @@ struct LogCoverageTests {
         _ fragment: String,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        let found = sink.entries.contains { $0.level == level && $0.category == category && $0.message.contains(fragment) }
+        let found = sink.entries.contains { entry in
+            entry.level == level && entry.category == category && entry.message.contains(fragment)
+        }
         #expect(found, "No \(level) entry under \(category) says \"\(fragment)\"", sourceLocation: sourceLocation)
     }
 
@@ -81,7 +86,7 @@ struct LogCoverageTests {
                 module("broken") { _ in throw TestFailure.refused },
                 module("after", needs: [.module("broken")]),
                 module("lazy", provides: [AnyCapability(Capability<Int>.numbers)]),
-                module("slow", stopBody: { await Gate().waitIgnoringCancellation() }),
+                module("slow", stopBody: { await Gate().waitIgnoringCancellation() })
             ],
             requiredModules: ["broken"],
             timeouts: ModuleTimeouts(stop: .seconds(1)),
@@ -125,7 +130,7 @@ struct LogCoverageTests {
                 module("second") { _ in
                     began.open()
                     try await Gate().wait()
-                },
+                }
             ],
             timeouts: ModuleTimeouts(start: .seconds(5), startOverrides: ["second": .seconds(60)]),
             clock: clock,
@@ -148,7 +153,11 @@ struct LogCoverageTests {
         let model = AppModel(modules: [module("a", needs: [.module("ghost")])], clock: clock, log: log)
         await model.start()
         expectEntry(.error, "app.graph", "couldn't order 1 modules: AppError.missingModule ghost requiredBy=a")
-        expectEntry(.error, "app.lifecycle", "the app's modules don't fit together: AppError.missingModule ghost requiredBy=a")
+        expectEntry(
+            .error,
+            "app.lifecycle",
+            "the app's modules don't fit together: AppError.missingModule ghost requiredBy=a"
+        )
         expectEntry(.error, "app.lifecycle", "can't start: AppError.missingModule ghost requiredBy=a")
         expectNothingPersonal()
     }
@@ -181,7 +190,10 @@ struct LogCoverageTests {
         let search = RouteHandler("search", path: "search", parameters: ["q": .text()]) { _ in }
         let product = RouteHandler("product", path: "products/{id}", parameters: ["id": .token()]) { _ in }
         let model = AppModel(
-            modules: [module("catalog", routes: [product]), module("broken", routes: [search]) { _ in throw TestFailure.refused }],
+            modules: [
+                module("catalog", routes: [product]),
+                module("broken", routes: [search]) { _ in throw TestFailure.refused }
+            ],
             routes: [RouteHandler("home", path: "") { _ in }],
             linkOrigins: LinkOrigins(schemes: ["shop"]),
             clock: clock,

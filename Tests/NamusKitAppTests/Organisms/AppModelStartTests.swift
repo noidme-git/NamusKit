@@ -4,39 +4,13 @@ import NamusKitTesting
 import Testing
 @testable import NamusKitApp
 
-/// The app model starts modules in their order within their time limits, keeps the app running when one fails,
-/// retries, and stops what started in reverse.
+/// The app model starts modules in their order within their time limits, keeps the app running when one fails, and
+/// retries.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
-struct AppModelLifecycleTests {
+struct AppModelStartTests: ModuleTesting {
     let journal = Journal()
     let clock = ManualClock()
-
-    func module(
-        _ id: ModuleID,
-        needs dependencies: [Dependency] = [],
-        provides capabilities: [AnyCapability] = [],
-        body: @escaping @Sendable (any ModuleContext) async throws -> Void = { _ in },
-        stopBody: @escaping @Sendable () async -> Void = {}
-    ) -> TestModule {
-        TestModule(
-            id: id,
-            dependencies: dependencies,
-            capabilities: capabilities,
-            journal: journal,
-            body: body,
-            stopBody: stopBody
-        )
-    }
-
-    func model(
-        _ modules: [any Module],
-        requiredModules: Set<ModuleID> = [],
-        timeouts: ModuleTimeouts = ModuleTimeouts(),
-        log: Log = .disabled
-    ) -> AppModel {
-        AppModel(modules: modules, requiredModules: requiredModules, timeouts: timeouts, clock: clock, log: log)
-    }
 
     // MARK: Starting
 
@@ -49,7 +23,8 @@ struct AppModelLifecycleTests {
         await model.start()
         #expect(journal.entries(startingWith: "start") == ["start a", "start b", "start c"])
         #expect(model.phase == .running)
-        #expect(model.statuses == ["a": .started(duration: .zero), "b": .started(duration: .zero), "c": .started(duration: .zero)])
+        let started = ModuleStatus.started(duration: .zero)
+        #expect(model.statuses == ["a": started, "b": started, "c": started])
         #expect(model.failures.isEmpty)
         #expect(model.progress == StartupProgress(settledCount: 3, totalCount: 3))
     }
@@ -76,7 +51,7 @@ struct AppModelLifecycleTests {
             module("a") { _ in throw TestFailure.refused },
             module("b", needs: [.module("a")]),
             module("c", needs: [.module("b")]),
-            module("free"),
+            module("free")
         ])
         await model.start()
         #expect(model.phase == .running)
@@ -84,7 +59,7 @@ struct AppModelLifecycleTests {
         #expect(model.failures == [
             ModuleFailure(module: "a", reason: .threw),
             ModuleFailure(module: "b", reason: .dependencyUnavailable("a")),
-            ModuleFailure(module: "c", reason: .dependencyUnavailable("b")),
+            ModuleFailure(module: "c", reason: .dependencyUnavailable("b"))
         ])
         #expect(model.failures.first?.error is TestFailure)
         #expect(model.statuses["free"]?.isStarted == true)
@@ -104,12 +79,12 @@ struct AppModelLifecycleTests {
         let model = model([
             module("payments", provides: [AnyCapability(Capability<Int>.number)]) { _ in throw TestFailure.refused },
             module("checkout", needs: [.capability(Capability<Int>.number).optional]) { context in
-                do {
+                do throws(AppError) {
                     _ = try context.value(for: Capability<Int>.number)
                 } catch {
                     found.set(error)
                 }
-            },
+            }
         ])
         await model.start()
         #expect(model.statuses["checkout"]?.isStarted == true)
@@ -126,7 +101,7 @@ struct AppModelLifecycleTests {
             },
             module("one", provides: [numbers]) { context in try context.provide(1, for: .numbers) },
             module("two", provides: [numbers]) { _ in throw TestFailure.refused },
-            module("three", provides: [numbers]) { context in try context.provide(3, for: .numbers) },
+            module("three", provides: [numbers]) { context in try context.provide(3, for: .numbers) }
         ])
         await model.start()
         #expect(model.statuses["reader"]?.isStarted == true)
@@ -139,10 +114,11 @@ struct AppModelLifecycleTests {
         let model = model([
             module("reader", needs: [.capability(Capability<Int>.numbers)]),
             module("one", provides: [numbers]) { _ in throw TestFailure.refused },
-            module("two", provides: [numbers]) { _ in throw TestFailure.refused },
+            module("two", provides: [numbers]) { _ in throw TestFailure.refused }
         ])
         await model.start()
-        #expect(model.statuses["reader"] == .failed(ModuleFailure(module: "reader", reason: .dependencyUnavailable("one"))))
+        let failure = ModuleFailure(module: "reader", reason: .dependencyUnavailable("one"))
+        #expect(model.statuses["reader"] == .failed(failure))
     }
 
     @Test("A module that starts without providing what it declared fails, and is stopped")
@@ -170,7 +146,7 @@ struct AppModelLifecycleTests {
             },
             module("reader", needs: [.capability(Capability<Int>.numbers).optional]) { context in
                 read.set(try context.values(for: Capability<Int>.numbers))
-            },
+            }
         ])
         await model.start()
         #expect(read.current == [])
@@ -179,7 +155,11 @@ struct AppModelLifecycleTests {
     @Test("A module still starting at its limit is cancelled and failed, and the next one starts")
     func timeout() async {
         let model = model(
-            [module("slow") { _ in try await Gate().wait() }, module("after", needs: [.module("slow")]), module("next")],
+            [
+                module("slow") { _ in try await Gate().wait() },
+                module("after", needs: [.module("slow")]),
+                module("next")
+            ],
             timeouts: ModuleTimeouts(start: .seconds(5), startOverrides: ["next": .seconds(1)])
         )
         let startup = Task { await model.start() }
@@ -188,7 +168,7 @@ struct AppModelLifecycleTests {
         await startup.value
         #expect(model.failures == [
             ModuleFailure(module: "slow", reason: .timedOut(after: .seconds(5))),
-            ModuleFailure(module: "after", reason: .dependencyUnavailable("slow")),
+            ModuleFailure(module: "after", reason: .dependencyUnavailable("slow"))
         ])
         #expect(model.statuses["next"]?.isStarted == true)
         #expect(model.phase == .running)
@@ -202,7 +182,7 @@ struct AppModelLifecycleTests {
         let model = model(
             [module("stubborn", provides: [AnyCapability(Capability<Int>.number)]) { context in
                 await gate.waitIgnoringCancellation()
-                do {
+                do throws(AppError) {
                     try context.provide(1, for: .number)
                 } catch {
                     late.set(error)
@@ -231,7 +211,7 @@ struct AppModelLifecycleTests {
                 if attempt == 1 { throw TestFailure.refused }
             },
             module("after", needs: [.module("flaky")]),
-            module("steady"),
+            module("steady")
         ], requiredModules: ["flaky"])
         await model.start()
         #expect(model.blockingFailures.count == 1)
@@ -265,119 +245,12 @@ struct AppModelLifecycleTests {
                     let routes = context.registry.entries(of: RouteHandler.self).map(\.id)
                     seen.set("\(context.module) \(routes) \(context.sceneActivity) \(context.stopwatch.elapsed)")
                     context.log.info("hello")
-                },
+                }
             ],
             log: testLog(sink)
         )
         await model.start()
         #expect(seen.current == "reader [\"home\"] background 0.0 seconds")
         #expect(sink.entries.contains { $0.category == "test" && $0.message == "hello" })
-    }
-
-    // MARK: Misconfigured
-
-    @Test("Modules that don't fit together leave the model misconfigured, and nothing registers or starts")
-    func misconfigured() async {
-        let model = model([module("a", needs: [.module("b")]), module("b", needs: [.module("a")])])
-        #expect(model.phase == .misconfigured(.dependencyCycle(["a", "b", "a"])))
-        #expect(model.order == ["a", "b"])
-        await model.start()
-        await model.stop()
-        #expect(journal.entries.isEmpty)
-        #expect(model.phase == .misconfigured(.dependencyCycle(["a", "b", "a"])))
-    }
-
-    @Test("A required module the app doesn't have is a misconfiguration")
-    func unknownRequired() {
-        let model = model([module("a")], requiredModules: ["ghost"])
-        #expect(model.phase == .misconfigured(.missingModule("ghost", requiredBy: nil)))
-    }
-
-    @Test("Routes that clash, or can't be used, are a misconfiguration")
-    func badRoutes() {
-        let home = RouteHandler("home", path: "") { _ in }
-        let clash = AppModel(
-            modules: [TestModule(id: "a", routes: [home], journal: journal)],
-            routes: [RouteHandler("home", path: "other") { _ in }],
-            clock: clock
-        )
-        #expect(clash.phase == .misconfigured(.duplicateRoute("home")))
-        let broken = AppModel(modules: [], routes: [RouteHandler("broken", path: "a/{id}") { _ in }], clock: clock)
-        #expect(broken.phase == .misconfigured(.invalidRoute("broken")))
-    }
-
-    // MARK: Stopping
-
-    @Test("Stopping stops what started, in reverse, and leaves failures as they were")
-    func stops() async {
-        let model = model([
-            module("a"),
-            module("b", needs: [.module("a")]),
-            module("broken") { _ in throw TestFailure.refused },
-            module("c", needs: [.module("b")]),
-        ])
-        await model.start()
-        await model.stop()
-        #expect(journal.entries(startingWith: "stop") == ["stop c", "stop b", "stop a"])
-        #expect(model.phase == .stopped)
-        #expect(model.statuses["a"] == .stopped)
-        #expect(model.statuses["broken"] == .failed(ModuleFailure(module: "broken", reason: .threw)))
-        await model.stop()
-        #expect(journal.entries(startingWith: "stop").count == 3, "stopping again does nothing")
-    }
-
-    @Test("A module still stopping at its limit is left behind, and the others stop")
-    func stopTimeout() async {
-        let model = model(
-            [module("a"), module("stuck", stopBody: { await Gate().waitIgnoringCancellation() })],
-            timeouts: ModuleTimeouts(stop: .seconds(3))
-        )
-        await model.start()
-        let shutdown = Task { await model.stop() }
-        await clock.waitForSleepers(count: 1)
-        clock.advance(by: .seconds(3))
-        await shutdown.value
-        #expect(journal.entries(startingWith: "stop") == ["stop stuck", "stop a"])
-        #expect(model.statuses["stuck"] == .stopped)
-        #expect(model.phase == .stopped)
-    }
-
-    @Test("Stopping during start-up cancels the module starting, leaves the rest waiting, and stops what started")
-    func stopDuringStartup() async throws {
-        let began = Gate()
-        let model = model([
-            module("first"),
-            module("second") { _ in
-                began.open()
-                try await Gate().wait()
-            },
-            module("third"),
-        ])
-        let startup = Task { await model.start() }
-        try await began.wait()
-        await model.stop()
-        await startup.value
-        #expect(model.statuses["second"] == .failed(ModuleFailure(module: "second", reason: .cancelled)))
-        #expect(model.statuses["third"] == .waiting)
-        #expect(model.statuses["first"] == .stopped)
-        #expect(model.phase == .stopped)
-    }
-
-    @Test("Starting after a stop starts everything again")
-    func restart() async {
-        let model = model([module("a"), module("b")])
-        await model.start()
-        await model.stop()
-        await model.start()
-        #expect(model.phase == .running)
-        #expect(journal.entries(startingWith: "start") == ["start a", "start b", "start a", "start b"])
-    }
-
-    @Test("Stopping before starting does nothing")
-    func stopIdle() async {
-        let model = model([module("a")])
-        await model.stop()
-        #expect(model.phase == .idle)
-        #expect(journal.entries(startingWith: "stop").isEmpty)
     }
 }

@@ -77,7 +77,8 @@ struct AppModelLinkTests {
     func unavailable() async throws {
         let model = model(catalogFails: true, appRoutes: [handler("home", path: "")])
         await model.start()
-        #expect(await model.open(try #require(URL(string: "shop://products/1"))) == .rejected(.routeUnavailable("product")))
+        let product = try #require(URL(string: "shop://products/1"))
+        #expect(await model.open(product) == .rejected(.routeUnavailable("product")))
         #expect(await model.open(try #require(URL(string: "shop://orders/1"))) == .opened(
             Route(name: "order", parameters: ["number": .integer(1)], source: .url)
         ))
@@ -98,7 +99,8 @@ struct AppModelLinkTests {
         await model.start()
         #expect(await model.open(try #require(URL(string: "shop://products/0")))
             == .rejected(.invalidParameter(route: "product", parameter: "id")))
-        #expect(await model.open(try #require(URL(string: "https://shop.example/products/1"))) == .rejected(.unacceptedLink))
+        let web = try #require(URL(string: "https://shop.example/products/1"))
+        #expect(await model.open(web) == .rejected(.unacceptedLink))
         #expect(await model.open(path: "nowhere", from: .shortcut) == .rejected(.unknownRoute))
         #expect(await model.open(Route(name: "nowhere")) == .rejected(.unknownRoute))
         #expect(journal.entries(startingWith: "open").isEmpty)

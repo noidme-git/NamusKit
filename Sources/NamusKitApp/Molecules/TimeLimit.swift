@@ -55,8 +55,10 @@ struct TimeLimit: Sendable {
 /// The first of the work, the timer and the caller's cancellation to end: it resumes the caller once, and cancels the
 /// tasks still running.
 private final class Race: Sendable {
+    private typealias Waiter = CheckedContinuation<TimeLimit.Outcome, Never>
+
     private struct State {
-        var continuation: CheckedContinuation<TimeLimit.Outcome, Never>?
+        var continuation: Waiter?
         var outcome: TimeLimit.Outcome?
         var tasks: [Task<Void, Never>] = []
     }
@@ -94,7 +96,7 @@ private final class Race: Sendable {
 
     /// Ends the race with `outcome`, unless it has already ended.
     func finish(_ outcome: TimeLimit.Outcome) {
-        let (continuation, tasks) = state.withLock { state -> (CheckedContinuation<TimeLimit.Outcome, Never>?, [Task<Void, Never>]) in
+        let (continuation, tasks) = state.withLock { state -> (Waiter?, [Task<Void, Never>]) in
             guard state.outcome == nil else { return (nil, []) }
             state.outcome = outcome
             defer {
