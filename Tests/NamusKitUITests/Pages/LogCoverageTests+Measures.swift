@@ -20,7 +20,7 @@ extension LogCoverageTests {
     static func shareDuty(of sample: ShareSample) -> Duty {
         switch sample {
         case .placeRow, .placeRowCurrentLocation: .writes(.placeRow)
-        case .contactCard, .contactCardKnown, .contactCardYou: .writes(.contactCard)
+        case .sharedContactCard, .sharedContactCardKnown, .sharedContactCardYou: .writes(.sharedContactCard)
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
         }
     }
@@ -135,17 +135,17 @@ extension LogCoverageTests {
         return [Written(.info, "chosen index=2")]
     }
 
-    /// Draws a ``ContactCard``, which writes nothing, then opens it and taps each action through the seams its buttons
-    /// call, and returns what it writes.
-    static func driveContactCard(_ log: Log) -> [Written] {
+    /// Draws a ``SharedContactCard``, which writes nothing, then opens it and taps each action through the seams its
+    /// buttons call, and returns what it writes.
+    static func driveSharedContactCard(_ log: Log) -> [Written] {
         _ = Stage(
-            ContactCard(appText, subtitle: Text(verbatim: appText), relation: .unknown) {} onAction: { _ in }
+            SharedContactCard(appText, subtitle: Text(verbatim: appText), relation: .unknown) {} onAction: { _ in }
                 .log(log)
         )
-        let events = ContactCardEvents(log: log)
-        ContactCardLook.open(events: events) {}
-        ContactCardLook.tap(.message, events: events) { _ in }
-        ContactCardLook.tap(.add, events: events) { _ in }
+        let events = SharedContactCardEvents(log: log)
+        SharedContactCardLook.open(events: events) {}
+        SharedContactCardLook.tap(.message, events: events) { _ in }
+        SharedContactCardLook.tap(.add, events: events) { _ in }
         return [
             Written(.info, "opened"),
             Written(.info, "actionTapped kind=message"),

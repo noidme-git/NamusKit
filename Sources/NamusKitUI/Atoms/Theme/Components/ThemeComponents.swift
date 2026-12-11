@@ -143,8 +143,8 @@ extension Theme {
         public var completenessCard: CompletenessCardTokens
         /// How place rows look: ``PlaceRow``.
         public var placeRow: PlaceRowTokens
-        /// How contact cards look: ``ContactCard``.
-        public var contactCard: ContactCardTokens
+        /// How shared contacts' cards look: ``SharedContactCard``.
+        public var sharedContactCard: SharedContactCardTokens
         /// How shutter buttons look: ``ShutterButton``.
         public var shutterButton: ShutterButtonTokens
         /// How theme pickers look: ``ThemePicker``.
@@ -213,7 +213,7 @@ extension Theme {
         ///   - thresholdNote: How threshold notes look.
         ///   - completenessCard: How completeness cards look.
         ///   - placeRow: How place rows look.
-        ///   - contactCard: How contact cards look.
+        ///   - sharedContactCard: How shared contacts' cards look.
         ///   - shutterButton: How shutter buttons look.
         ///   - themePicker: How theme pickers look.
         ///   - dataTable: How data tables look.
@@ -275,7 +275,7 @@ extension Theme {
             thresholdNote: ThresholdNoteTokens = ThresholdNoteTokens(),
             completenessCard: CompletenessCardTokens = CompletenessCardTokens(),
             placeRow: PlaceRowTokens = PlaceRowTokens(),
-            contactCard: ContactCardTokens = ContactCardTokens(),
+            sharedContactCard: SharedContactCardTokens = SharedContactCardTokens(),
             shutterButton: ShutterButtonTokens = ShutterButtonTokens(),
             themePicker: ThemePickerTokens = ThemePickerTokens(),
             dataTable: DataTableTokens = DataTableTokens(),
@@ -337,7 +337,7 @@ extension Theme {
             self.thresholdNote = thresholdNote
             self.completenessCard = completenessCard
             self.placeRow = placeRow
-            self.contactCard = contactCard
+            self.sharedContactCard = sharedContactCard
             self.shutterButton = shutterButton
             self.themePicker = themePicker
             self.dataTable = dataTable
@@ -403,7 +403,7 @@ extension Theme {
                 thresholdNote: thresholdNote.overridden(by: overrides.thresholdNote),
                 completenessCard: completenessCard.overridden(by: overrides.completenessCard),
                 placeRow: placeRow.overridden(by: overrides.placeRow),
-                contactCard: contactCard.overridden(by: overrides.contactCard),
+                sharedContactCard: sharedContactCard.overridden(by: overrides.sharedContactCard),
                 shutterButton: shutterButton.overridden(by: overrides.shutterButton),
                 themePicker: themePicker.overridden(by: overrides.themePicker),
                 dataTable: dataTable.overridden(by: overrides.dataTable),
@@ -476,7 +476,7 @@ extension Theme {
                 ("thresholdNote", thresholdNote != other.thresholdNote),
                 ("completenessCard", completenessCard != other.completenessCard),
                 ("placeRow", placeRow != other.placeRow),
-                ("contactCard", contactCard != other.contactCard),
+                ("sharedContactCard", sharedContactCard != other.sharedContactCard),
                 ("shutterButton", shutterButton != other.shutterButton),
                 ("themePicker", themePicker != other.themePicker),
                 ("dataTable", dataTable != other.dataTable),

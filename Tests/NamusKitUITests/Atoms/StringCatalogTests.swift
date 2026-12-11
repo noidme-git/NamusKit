@@ -53,7 +53,7 @@ struct StringCatalogTests {
         "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
         "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
         // Molecules, batch P2b: measures, sharing, the shutter, the theme picker and allowances.
-        "Reached", "All done", "Contact, %@", "You", "Take photo", "Record video", "Stop recording",
+        "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
         "Recording video", "Video recording stopped", "Appearance", "%@: %@", "Units", "%lld rows", "Unlimited",
         "Security code", "Scan code", "Mark as verified", "Marked as verified",
         "This code has changed since you verified it. Compare it again."
@@ -77,9 +77,10 @@ struct StringCatalogTests {
         "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
         // A badge on a voice message still arriving: "Live" is also a verb.
         "voice-clip.live": "Live",
-        // A ring's "Complete", an adjective; a shared contact's verbs; and the names of looks and appearances, which
-        // are nouns here.
-        "completeness-card.complete": "Complete", "contact-card.message": "Message", "contact-card.add": "Add",
+        // A ring's "Complete", an adjective; a shared contact's verbs, and its "You", which another "You", such as a
+        // sender's, may translate otherwise; and the names of looks and appearances, which are nouns here.
+        "completeness-card.complete": "Complete", "shared-contact-card.message": "Message",
+        "shared-contact-card.add": "Add", "shared-contact-card.you": "You",
         "theme-picker.theme": "Theme", "appearance.system": "System", "appearance.light": "Light",
         "appearance.dark": "Dark", "theme-family.glass": "Glass", "theme-family.solid": "Solid",
         "theme-family.elevated": "Elevated", "theme-family.outlined": "Outlined",

@@ -238,7 +238,7 @@ ends with what it's made of and what uses it.
 - ``ThresholdNoteTokens``
 - ``CompletenessCardTokens``
 - ``PlaceRowTokens``
-- ``ContactCardTokens``
+- ``SharedContactCardTokens``
 - ``ShutterButtonTokens``
 - ``ThemePickerTokens``
 - ``DataTableTokens``
@@ -456,7 +456,7 @@ ends with what it's made of and what uses it.
 ### Molecules: places, contacts, the camera and settings
 
 - ``PlaceRow``
-- ``ContactCard``
+- ``SharedContactCard``
 - ``ShutterButton``
 - ``ThemePicker``
 

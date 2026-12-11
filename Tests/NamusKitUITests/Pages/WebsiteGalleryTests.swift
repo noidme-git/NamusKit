@@ -66,8 +66,8 @@ struct WebsiteGalleryTests {
             "measure.scaleIndicator", "measure.scaleIndicatorEnds", "measure.thresholdNote",
             "measure.thresholdNoteReached", "measure.completenessCard", "measure.completenessCardComplete",
             "measure.dataTable", "measure.dataTableUnits",
-            "share.placeRow", "share.placeRowCurrentLocation", "share.contactCard", "share.contactCardKnown",
-            "share.contactCardYou",
+            "share.placeRow", "share.placeRowCurrentLocation", "share.sharedContactCard",
+            "share.sharedContactCardKnown", "share.sharedContactCardYou",
             "media.shutterButton", "media.shutterButtonRecording", "media.shutterButtonDisabled",
             "setting.themePicker", "setting.themePickerDark"
         ])

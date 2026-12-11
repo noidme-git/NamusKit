@@ -119,8 +119,8 @@ enum LoggedComponent: String, CaseIterable {
     case dataTable
     /// ``PlaceRow``: a place chosen, by its index.
     case placeRow
-    /// ``ContactCard``: the contact opened, and each action.
-    case contactCard
+    /// ``SharedContactCard``: the contact opened, and each action.
+    case sharedContactCard
     /// ``SecurityCodeCard``: a changed code shown, a scan, a copy and the code marked verified.
     case securityCodeCard
     /// ``ShutterButton``: photos, and videos started and stopped.
@@ -186,7 +186,7 @@ enum LoggedComponent: String, CaseIterable {
         case .completenessCard: CompletenessCardEvents.category
         case .dataTable: DataTableEvents.category
         case .placeRow: PlaceRowEvents.category
-        case .contactCard: ContactCardEvents.category
+        case .sharedContactCard: SharedContactCardEvents.category
         case .securityCodeCard: SecurityCodeCardEvents.category
         case .shutterButton: ShutterButtonEvents.category
         case .themePicker: ThemePickerEvents.category

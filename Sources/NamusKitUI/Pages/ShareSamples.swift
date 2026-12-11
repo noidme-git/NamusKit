@@ -5,9 +5,9 @@ import SwiftUI
 enum ShareSample: String, CaseIterable {
     case placeRow
     case placeRowCurrentLocation
-    case contactCard
-    case contactCardKnown
-    case contactCardYou
+    case sharedContactCard
+    case sharedContactCardKnown
+    case sharedContactCardYou
     case securityCodeCard
     case securityCodeCardVerified
     case securityCodeCardChanged
@@ -38,16 +38,16 @@ struct ShareSampleView: View {
         case .placeRowCurrentLocation:
             PlaceRow(Self.here, index: 1, isCurrentLocation: true) {}
                 .frame(width: Self.width)
-        case .contactCard:
-            ContactCard("Asha Rao", subtitle: Text(verbatim: "+91 98765 43210"), relation: .unknown) {
+        case .sharedContactCard:
+            SharedContactCard("Asha Rao", subtitle: Text(verbatim: "+91 98765 43210"), relation: .unknown) {
             } onAction: { _ in
             }
             .frame(width: Self.width)
-        case .contactCardKnown:
-            ContactCard("Ravi Kumar", relation: .known) {} onAction: { _ in }
+        case .sharedContactCardKnown:
+            SharedContactCard("Ravi Kumar", relation: .known) {} onAction: { _ in }
                 .frame(width: Self.width)
-        case .contactCardYou:
-            ContactCard("Ada Lovelace", relation: .you) {} onAction: { _ in }
+        case .sharedContactCardYou:
+            SharedContactCard("Ada Lovelace", relation: .you) {} onAction: { _ in }
                 .frame(width: Self.width)
         case .securityCodeCard:
             SecurityCodeCard(code: Self.code, payload: Self.payload) {} onMarkVerified: {}

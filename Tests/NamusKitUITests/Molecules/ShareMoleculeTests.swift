@@ -77,43 +77,72 @@ struct ShareMoleculeTests {
         #expect(Theme.Components().names(differingFrom: Theme.Components(placeRow: custom)) == ["placeRow"])
     }
 
-    // MARK: - Contact card
+    // MARK: - Shared contact card
 
     @Test("A contact offers Message; someone else Message and Add; the person's own card nothing")
     func contactActions() {
-        #expect(ContactCardLook.actions(for: .known) == [.message])
-        #expect(ContactCardLook.actions(for: .unknown) == [.message, .add])
-        #expect(ContactCardLook.actions(for: .you).isEmpty)
-        #expect(String(localized: ContactCardLook.title(of: .message)) == "Message")
-        #expect(String(localized: ContactCardLook.title(of: .add)) == "Add")
+        #expect(SharedContactCardLook.actions(for: .known) == [.message])
+        #expect(SharedContactCardLook.actions(for: .unknown) == [.message, .add])
+        #expect(SharedContactCardLook.actions(for: .you).isEmpty)
+        #expect(String(localized: SharedContactCardLook.title(of: .message)) == "Message")
+        #expect(String(localized: SharedContactCardLook.title(of: .add)) == "Add")
+        #expect(String(localized: SharedContactCardLook.you) == "You")
     }
 
-    @Test("The card reads Contact, then the name, with its line or You; Voice Control answers to the name")
+    @Test("The app's own actions replace the relation's: Add alone, or none, even for someone who isn't a contact")
+    func contactAppActions() {
+        func buttons(_ card: SharedContactCard) -> Int {
+            AppliedAccessibilityReading.values(in: card.frame(width: 320))
+                .filter { $0 == ButtonChromeLook.labelAccessibility }
+                .count
+        }
+        #expect(buttons(SharedContactCard("Sara", relation: .unknown, actions: [.add]) {} onAction: { _ in }) == 2)
+        #expect(buttons(SharedContactCard("Sara", relation: .unknown, actions: []) {} onAction: { _ in }) == 1)
+        #expect(buttons(SharedContactCard("Ada", relation: .you, actions: [.message]) {} onAction: { _ in }) == 2)
+    }
+
+    @Test("The card is a group named Contact and the name; its button reads the name, with its line or You")
     func contactWords() {
-        let card = ContactCardLook.openAccessibility(
+        let group = SharedContactCardLook.accessibility(name: "Asha Rao")
+        #expect(group.element == .container, "a Message among several contacts is heard in its contact's group")
+        #expect(AccessibilityWords(group).label == "Contact, \u{2068}Asha Rao\u{2069}")
+        let card = SharedContactCardLook.openAccessibility(
             name: "Asha Rao",
             subtitle: Text(verbatim: "+91 98765 43210"),
             relation: .unknown
         )
         let words = AccessibilityWords(card)
         #expect(card.element == .ignoringParts)
-        #expect(words.label == "Contact, Asha Rao")
+        #expect(words.label == "\u{2068}Asha Rao\u{2069}")
         #expect(words.value == "+91 98765 43210")
-        #expect(words.inputLabels == ["Asha Rao"])
-        let mine = AccessibilityWords(ContactCardLook.openAccessibility(name: "Ada", subtitle: nil, relation: .you))
-        #expect(mine.value == "You")
-        let plain = ContactCardLook.openAccessibility(name: "Ravi", subtitle: nil, relation: .known)
+        #expect(words.inputLabels == ["Asha Rao"], "Voice Control matches the name as people say it")
+        let mine = SharedContactCardLook.openAccessibility(name: "Ada", subtitle: nil, relation: .you)
+        #expect(AccessibilityWords(mine).value == "You")
+        let plain = SharedContactCardLook.openAccessibility(name: "Ravi", subtitle: nil, relation: .known)
         #expect(plain.value == nil)
     }
 
-    @Test("Drawn, the card and each action take the focus ring; the person's own card has only the card's")
+    /// A name written right to left inside "Contact, %@" could reverse the line around it without the isolates.
+    @Test("A name in Hebrew or Arabic is set apart inside the kit's words, which keep their order", arguments: [
+        "שרה כהן", "سارة"
+    ])
+    func contactNameIsolated(name: String) {
+        let words = String(localized: SharedContactCardLook.contactWords(name))
+        #expect(words == "Contact, " + DirectionIsolation.isolating(name))
+        #expect(words.hasPrefix("Contact, \u{2068}"))
+        #expect(words.hasSuffix("\u{2069}"))
+        #expect(DirectionIsolation.isolating(name) == "\u{2068}" + name + "\u{2069}")
+    }
+
+    @Test("Drawn, the card is its named group; the card and each action take the focus ring; the own card has one")
     func contactControls() {
-        let unknown = ContactCard("Asha Rao", relation: .unknown) {} onAction: { _ in }
+        let unknown = SharedContactCard("Asha Rao", relation: .unknown) {} onAction: { _ in }
         let applied = AppliedAccessibilityReading.values(in: unknown.frame(width: 320))
-        let named = ContactCardLook.openAccessibility(name: "Asha Rao", subtitle: nil, relation: .unknown)
+        #expect(applied.contains(SharedContactCardLook.accessibility(name: "Asha Rao")))
+        let named = SharedContactCardLook.openAccessibility(name: "Asha Rao", subtitle: nil, relation: .unknown)
         #expect(applied.contains(named))
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count == 3, "the card, Message and Add")
-        let mine = ContactCard("Ada", relation: .you) {} onAction: { _ in }
+        let mine = SharedContactCard("Ada", relation: .you) {} onAction: { _ in }
         let own = AppliedAccessibilityReading.values(in: mine.frame(width: 320))
         #expect(own.filter { $0 == ButtonChromeLook.labelAccessibility }.count == 1)
     }
@@ -121,12 +150,12 @@ struct ShareMoleculeTests {
     @Test("Opening and each action are written at info, by kind, never the name or the line, then run the app's")
     func contactLogs() {
         let log = MoleculeLog()
-        let events = ContactCardEvents(log: log.log)
+        let events = SharedContactCardEvents(log: log.log)
         var opened = 0
-        var actions: [ContactCard.Action] = []
-        ContactCardLook.open(events: events) { opened += 1 }
-        ContactCardLook.tap(.add, events: events) { actions.append($0) }
-        ContactCardLook.tap(.message, events: events) { actions.append($0) }
+        var actions: [SharedContactCard.Action] = []
+        SharedContactCardLook.open(events: events) { opened += 1 }
+        SharedContactCardLook.tap(.add, events: events) { actions.append($0) }
+        SharedContactCardLook.tap(.message, events: events) { actions.append($0) }
         #expect(opened == 1)
         #expect(actions == [.add, .message])
         #expect(log.written == [
@@ -137,11 +166,25 @@ struct ShareMoleculeTests {
     }
 
     @Test(
+        "In Hindi, Tamil or Telugu the kit's Message, Add and You draw inside a narrow phone, at the largest size too",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func contactScripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let card = SharedContactCard(sample.name, relation: .you, actions: [.message, .add]) {} onAction: { _ in }
+        try MoleculeScripts.expectInside(
+            card,
+            textSize: textSize,
+            locale: Locale(identifier: sample.language),
+            width: MoleculeScripts.narrowWidth
+        )
+    }
+
+    @Test(
         "The picture leads the name and its line: mirrored right to left, in every theme",
         arguments: Theme.Family.allCases, MoleculeDirection.directions
     )
     func contactRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let card = ContactCard(
+        let card = SharedContactCard(
             "Asha Rao",
             subtitle: MoleculeDirection.probe(MoleculeDirection.red),
             relation: .unknown
@@ -159,11 +202,12 @@ struct ShareMoleculeTests {
     @Test("A contact card's tokens set its picture's size and its space, over the theme's")
     func contactTokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
-        let standard = ContactCardTokens()
+        let standard = SharedContactCardTokens()
         #expect(standard.resolvedAvatarSize == .medium)
         #expect(standard.spacing(in: theme) == theme.spacing.medium)
-        let custom = standard.overridden(by: ContactCardTokens(avatarSize: .large))
+        let custom = standard.overridden(by: SharedContactCardTokens(avatarSize: .large))
         #expect(custom.resolvedAvatarSize == .large)
-        #expect(Theme.Components().names(differingFrom: Theme.Components(contactCard: custom)) == ["contactCard"])
+        let components = Theme.Components(sharedContactCard: custom)
+        #expect(Theme.Components().names(differingFrom: components) == ["sharedContactCard"])
     }
 }

@@ -92,7 +92,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.completeness-card` | ``CompletenessCard`` | `shown`, `changed` and `disappeared` at debug, with the quarter it shows, 0 to 3, or 4 once complete; `nextStepTapped`; never the value or the next step's words |
 | `ui.data-table` | ``DataTable`` | `shown`, `changed` and `disappeared` at debug, with how many rows and columns; `rowTapped` and `unitChanged`, with the index; never a title or a cell |
 | `ui.place-row` | ``PlaceRow`` | `chosen`, with the row's index; never the name, the address, the distance or the identifier |
-| `ui.contact-card` | ``ContactCard`` | `opened`, and `actionTapped` with its kind (`message` or `add`); never the name or the line under it |
+| `ui.shared-contact-card` | ``SharedContactCard`` | `opened`, and `actionTapped` with its kind (`message` or `add`); never the name or the line under it |
 | `ui.shutter-button` | ``ShutterButton`` | `photoTapped`; `videoStarted`, with whether a hold (`gesture`) or the named action (`accessibilityAction`) started it; `videoStopped` |
 | `ui.theme-picker` | ``ThemePicker`` | `chosen`, with the family, and `appearanceChosen`, with the mode; the samples of each family write no theme change |
 | `ui.security-code-card` | ``SecurityCodeCard`` | `changedShown` at warning as a changed code shows; `scanTapped`, `copied` and `markedVerified`; never the code or what the QR code holds |

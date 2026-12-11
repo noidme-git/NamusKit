@@ -44,11 +44,11 @@ extension AccessibilityCoverageTests {
                 name: PlaceRowLook.accessibility(name: ShareSampleView.here.name, isChosen: false),
                 target: ButtonChromeLook.labelAccessibility
             )
-        case .contactCard:
+        case .sharedContactCard:
             contact("Asha Rao", subtitle: Text(verbatim: "+91 98765 43210"), relation: .unknown)
-        case .contactCardKnown:
+        case .sharedContactCardKnown:
             contact("Ravi Kumar", subtitle: nil, relation: .known)
-        case .contactCardYou:
+        case .sharedContactCardYou:
             contact("Ada Lovelace", subtitle: nil, relation: .you)
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged:
             // A group: the warning, the QR code by its name, the code's groups, the mark and each button.
@@ -88,10 +88,10 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// A shared contact's card button, named "Contact, …" with the line under the name, and its actions' buttons.
-    private static func contact(_ name: String, subtitle: Text?, relation: ContactCard.Relation) -> Reading {
+    /// A shared contact's card button, named by the name with the line under it, in its "Contact, …" group.
+    private static func contact(_ name: String, subtitle: Text?, relation: SharedContactCard.Relation) -> Reading {
         .control(
-            name: ContactCardLook.openAccessibility(name: name, subtitle: subtitle, relation: relation),
+            name: SharedContactCardLook.openAccessibility(name: name, subtitle: subtitle, relation: relation),
             target: ButtonChromeLook.labelAccessibility
         )
     }

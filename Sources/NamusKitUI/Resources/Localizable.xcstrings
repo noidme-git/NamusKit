@@ -6134,35 +6134,6 @@
         }
       }
     },
-    "You" : {
-      "comment" : "Under the name on a contact someone shared in a conversation, when that contact is the person reading it: it's their own contact card.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "आप"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "நீங்கள்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "మీరు"
-          }
-        }
-      }
-    },
     "You can choose up to %lld" : {
       "comment" : "Announced when someone tries to choose more options than a group of chips allows.",
       "localizations" : {
@@ -6352,64 +6323,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పూర్తి"
-          }
-        }
-      }
-    },
-    "contact-card.add" : {
-      "comment" : "A verb: the button under a contact someone shared in a conversation that saves that contact to the person's own contacts.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "जोड़ें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "சேர்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "జోడించండి"
-          }
-        }
-      }
-    },
-    "contact-card.message" : {
-      "comment" : "A verb: the button under a contact someone shared in a conversation that starts a conversation with that contact.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "मैसेज करें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "மெசேஜ் அனுப்பு"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "మెసేజ్ చేయండి"
           }
         }
       }
@@ -6932,6 +6845,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "తీసివేయి"
+          }
+        }
+      }
+    },
+    "shared-contact-card.add" : {
+      "comment" : "A verb: the button under a contact someone shared in a conversation that saves that contact to the person's own contacts.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జోడించండి"
+          }
+        }
+      }
+    },
+    "shared-contact-card.message" : {
+      "comment" : "A verb: the button under a contact someone shared in a conversation that starts a conversation with that contact.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मैसेज करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மெசேஜ் அனுப்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మెసేజ్ చేయండి"
+          }
+        }
+      }
+    },
+    "shared-contact-card.you" : {
+      "comment" : "Under the name on a contact someone shared in a conversation, when that contact is the person reading it: it's their own contact card.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आप"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நீங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీరు"
           }
         }
       }
