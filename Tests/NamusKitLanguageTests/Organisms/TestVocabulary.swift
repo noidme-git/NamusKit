@@ -136,7 +136,10 @@ enum TestVocabulary {
     static let capabilities: [Capability] = [
         Capability(
             "message.send",
-            parameters: [ParameterDeclaration("conversationID", .id), ParameterDeclaration("text", .string, isSensitive: true)],
+            parameters: [
+                ParameterDeclaration("conversationID", .id),
+                ParameterDeclaration("text", .string, isSensitive: true)
+            ],
             effects: [.communication]
         ) { _ in .null },
         Capability(

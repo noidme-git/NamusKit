@@ -228,8 +228,8 @@ extension FormulaTypeChecker {
                 }
                 throw mismatch(
                     """
-                    '\(operation.rawValue)' compares numbers, dates, durations or amounts of money of one type; these are \
-                    \(left.type) and \(right.type).
+                    '\(operation.rawValue)' compares numbers, dates, durations or amounts of money of one type; \
+                    these are \(left.type) and \(right.type).
                     """
                 )
             }

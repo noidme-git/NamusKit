@@ -241,7 +241,9 @@ extension Linker {
         guard let parameters = parameters(ofScreen: screen) else {
             return checkScreenExists(screen, file: scope.file, at: pointer.appending("screen"))
         }
-        let list = parameters.map { ParameterDeclaration($0.key, $0.value.type, isSensitive: $0.value.acceptsSensitive) }
+        let list = parameters.map {
+            ParameterDeclaration($0.key, $0.value.type, isSensitive: $0.value.acceptsSensitive)
+        }
         let isNative = project.screens[screen] == nil
         let sensitive = checkArguments(
             arguments, against: list, in: scope.formulas, file: scope.file, at: pointer.appending("with"),
@@ -299,7 +301,9 @@ extension Linker {
             return nil
         }
         let allowsSensitive = manifest.value.backends[endpoint.backend]?.allowsSensitive ?? false
-        let parameters = endpoint.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: allowsSensitive) }
+        let parameters = endpoint.parameters.map {
+            ParameterDeclaration($0.key, $0.value, isSensitive: allowsSensitive)
+        }
         checkArguments(
             arguments,
             against: parameters,

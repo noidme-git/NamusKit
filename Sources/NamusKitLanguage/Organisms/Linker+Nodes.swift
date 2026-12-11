@@ -146,7 +146,8 @@ extension Linker {
             checkProperty(value, property, isRequired: isRequired, in: scope, at: propertyPointer)
             // A component's own value, such as whether it's visible or which rows it lists, can decide whether a
             // person reaches what it holds; words only show.
-            if case .formula(let formula) = value, property.type.unwrapped != .text, scope.formulas.readsRemote(formula),
+            if case .formula(let formula) = value, property.type.unwrapped != .text,
+               scope.formulas.readsRemote(formula),
                containsFeature(node, lists: scope.screen?.actionLists ?? [:], seen: []) {
                 reportRemoteGate(file: file, at: propertyPointer)
             }

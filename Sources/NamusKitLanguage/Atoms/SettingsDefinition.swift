@@ -71,7 +71,6 @@ public struct SettingsDefinition: Hashable, Sendable {
     public let remote: Remote?
 }
 
-
 /// One file of a project, as read.
 public enum Definition: Hashable, Sendable {
     /// The app manifest.

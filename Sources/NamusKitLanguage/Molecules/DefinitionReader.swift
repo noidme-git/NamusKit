@@ -113,7 +113,10 @@ public struct DefinitionReader: Sendable {
         guard case .string(let versionText)? = members[FileFormat.versionKey] else {
             throw refuse(
                 .missingKey,
-                "Every file begins with \"\(FileFormat.versionKey)\": the format version, such as \"\(FormatVersion.current)\"."
+                """
+                Every file begins with "\(FileFormat.versionKey)": the format version, such as \
+                "\(FormatVersion.current)".
+                """
             )
         }
         guard let version = FormatVersion(versionText) else {

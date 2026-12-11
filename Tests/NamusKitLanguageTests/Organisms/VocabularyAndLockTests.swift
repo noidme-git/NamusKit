@@ -26,7 +26,9 @@ import Testing
                 registry.add(Capability("api.send", effects: [.network]) { _ in .null })
                 registry.add(Capability("send", effects: [.network]) { _ in .null })
                 registry.add(
-                    Capability("note.save", parameters: [ParameterDeclaration("body", .text)], effects: [.storage]) { _ in .null }
+                    Capability("note.save", parameters: [ParameterDeclaration("body", .text)], effects: [.storage]) { _ in
+                        .null
+                    }
                 )
                 registry.add(RecordType("bad name", fields: [RecordType.Field("id", .id)]))
                 registry.add(RecordType("Empty", fields: []))
@@ -93,7 +95,9 @@ import Testing
         #expect(capabilities["purchase.buy"]?.exclusivity == .exclusive)
         #expect(capabilities["message.send"]?.exclusivity == .exclusive)
         #expect(capabilities["conversation.markRead"]?.exclusivity == .concurrent)
-        let overlapping = Capability("message.react", effects: [.communication], exclusivity: .concurrent) { _ in .null }
+        let overlapping = Capability("message.react", effects: [.communication], exclusivity: .concurrent) { _ in
+            .null
+        }
         #expect(overlapping.exclusivity == .concurrent)
     }
 }

@@ -9,7 +9,10 @@
 ///
 /// ```swift
 /// registry.add(Capability("message.send",
-///     parameters: [ParameterDeclaration("conversationID", .id), ParameterDeclaration("text", .string, isSensitive: true)],
+///     parameters: [
+///         ParameterDeclaration("conversationID", .id),
+///         ParameterDeclaration("text", .string, isSensitive: true)
+///     ],
 ///     effects: [.communication]) { invocation in
 ///         try await messenger.send(invocation)
 ///         return .null

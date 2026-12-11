@@ -3,7 +3,11 @@ extension Grammar {
 
     /// The keys every file begins with.
     static func header(_ kind: String) -> [ObjectShape.Field] {
-        [.key(FileFormat.versionKey, .reference("version")), .key("kind", .constant(kind)), .key("id", .reference("identifier"))]
+        [
+            .key(FileFormat.versionKey, .reference("version")),
+            .key("kind", .constant(kind)),
+            .key("id", .reference("identifier"))
+        ]
     }
 
     /// The root shape of each file kind.
