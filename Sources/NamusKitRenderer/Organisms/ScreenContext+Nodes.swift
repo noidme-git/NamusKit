@@ -61,6 +61,33 @@ struct ForEachRow: Identifiable {
     let locals: LocalScope
 }
 
+/// What a `ForEach` draws: its rows, or its fallback when it had items and dropped every one, so the person sees that
+/// something is missing. Either way it counts the items it dropped, for the report.
+enum ForEachContent {
+    /// The rows to draw, and how many items were dropped.
+    case rows([ForEachRow], dropped: Int)
+    /// The node's fallback, because every one of its items, `dropped` of them, was dropped.
+    case fallback(dropped: Int)
+
+    /// What a list that kept `rows` and dropped `dropped` items draws: its fallback when it kept none and dropped
+    /// some; its rows, none for an empty list, otherwise.
+    init(keeping rows: [ForEachRow], dropping dropped: Int) {
+        self = rows.isEmpty && dropped > 0 ? .fallback(dropped: dropped) : .rows(rows, dropped: dropped)
+    }
+
+    /// The rows drawn; none when the fallback is.
+    var rows: [ForEachRow] {
+        if case .rows(let rows, _) = self { rows } else { [] }
+    }
+
+    /// How many items were dropped.
+    var dropped: Int {
+        switch self {
+        case .rows(_, let dropped), .fallback(let dropped): dropped
+        }
+    }
+}
+
 extension ScreenContext {
     /// The schema of `type`: a standard component's, an added adapter's, or the language's own nodes'; nil when
     /// nothing in this renderer draws it.
@@ -271,13 +298,16 @@ extension ScreenContext {
 
     // MARK: Built-in nodes
 
-    /// The rows a `ForEach` node draws, keyed by its `key` formula, and how many it dropped: rows whose key has no
-    /// value, repeats a key already drawn, or falls past the rows a list may draw.
-    func rows(of node: ResolvedNode) -> (rows: [ForEachRow], dropped: Int) {
-        guard let items = node.properties.list("items") else { return ([], 0) }
+    /// What a `ForEach` node draws: its rows, keyed by its `key` formula, and how many items it dropped (those whose
+    /// key has no value, repeats a key already drawn, or falls past the rows a list may draw), or its fallback when it
+    /// dropped every one.
+    func forEachContent(of node: ResolvedNode) -> ForEachContent {
+        guard let items = node.properties.list("items") else { return .rows([], dropped: 0) }
         let name = Self.elementName(of: node.node)
         let isSensitive = node.node.properties["items"].map { self.isSensitive($0, locals: node.locals) } ?? false
-        guard case .formula(let keyFormula)? = node.node.properties["key"] else { return ([], items.count) }
+        guard case .formula(let keyFormula)? = node.node.properties["key"] else {
+            return ForEachContent(keeping: [], dropping: items.count)
+        }
         var rows: [ForEachRow] = []
         var seen: Set<String> = []
         var dropped = 0
@@ -299,7 +329,7 @@ extension ScreenContext {
             locals.rowKeys.append(key)
             rows.append(ForEachRow(id: key, locals: locals))
         }
-        return (rows, dropped)
+        return ForEachContent(keeping: rows, dropping: dropped)
     }
 
     /// The name a `ForEach` binds each element to: its `as`, or `item`.

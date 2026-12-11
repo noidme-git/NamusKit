@@ -302,7 +302,7 @@ struct SensitiveArgumentTests {
         let inbox = try await run.top()
         let list = try #require(try run.resolve(["slots", "loaded", "children", "0"], in: inbox)).0
         let context = run.context(inbox)
-        let row = try #require(context.rows(of: list).rows.first)
+        let row = try #require(context.forEachContent(of: list).rows.first)
         #expect(row.locals.sensitiveNames.contains("item"))
         let content = try #require(list.node.slots["content"])
         guard case .component(let tapped, _) = context.resolve(content, at: list.path.appending("slots").appending("content"), locals: row.locals) else {
