@@ -27,7 +27,7 @@ public enum LanguageError: Error, Hashable, Sendable {
     }
 
     /// Why remote settings were refused as a whole, keeping every bundled default.
-    public enum SettingsRejection: String, Hashable, Sendable {
+    public enum SettingsRejection: String, Error, Hashable, Sendable {
         /// The app declares no remote settings, or none of its settings may be set remotely.
         case notDeclared
         /// The payload is larger than the limit.
