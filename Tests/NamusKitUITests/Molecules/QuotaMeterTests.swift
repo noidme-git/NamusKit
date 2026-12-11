@@ -123,11 +123,13 @@ struct QuotaMeterTests {
         try MoleculeScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { noun in
             QuotaMeter(.limited(remaining: 7, total: 10), noun: noun)
         }
-        try MoleculeScripts.expectNativeDigits(
-            QuotaMeter(.limited(remaining: 7), noun: Text(verbatim: sample.label)),
-            sample: sample,
-            textSize: .accessibility5,
-            width: MoleculeScripts.narrowWidth
-        )
+        for quota in [Quota.limited(remaining: 7), .limited(remaining: 7, total: 10)] {
+            try MoleculeScripts.expectNativeDigits(
+                QuotaMeter(quota, noun: Text(verbatim: sample.label)),
+                sample: sample,
+                textSize: .accessibility5,
+                width: MoleculeScripts.narrowWidth
+            )
+        }
     }
 }

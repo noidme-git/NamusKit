@@ -9,7 +9,9 @@ import SwiftUI
 /// left", so it shows by more than colour. Where the app gives a renewal date, a line under it counts down to it,
 /// "Renews in 3:59:12", as a ``CountdownText`` does. The kit shows only the app's own numbers: it never counts down an
 /// allowance by itself, never makes up a shortage, and shows a renewal only at the date the app gives. The bar's
-/// tones come from ``QuotaMeterTokens``.
+/// tones come from ``QuotaMeterTokens``. The noun starts, and the count ends, the theme's smallest spacing in from the
+/// meter's sides, grown with the text, as ``TextMarkRoom`` keeps: a Devanagari word's headline can reach past the
+/// start of its line.
 ///
 /// ```swift
 /// QuotaMeter(.limited(remaining: 3, total: 5, renewalDate: likes.renewal), noun: Text("Super Likes"))
@@ -102,7 +104,7 @@ public struct QuotaMeter: View {
                 QuotaMeterRenewal(date: renewal)
             }
         }
-        .textMarkRoom(.vertical)
+        .textMarkRoom()
         .logsShowing(band, as: QuotaMeterEvents.self)
     }
 }
