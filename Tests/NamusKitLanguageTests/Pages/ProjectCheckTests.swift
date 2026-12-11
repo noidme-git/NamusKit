@@ -34,13 +34,13 @@ import Testing
     @Test func theLockIsWrittenOnlyForAValidProjectAndThenPasses() throws {
         try TemporaryBundle.withFolder(TestProject.minimal.projectFiles) { folder in
             #expect(check.validate(projectAt: folder).errors.map(\.code) == [.lockMissing])
-            let lock = try check.lockFile(forProjectAt: folder, renderer: "0.1.0")
-            try lock.write(to: folder.appending(path: HashLock.fileName))
+            let lock = try check.lockfile(forProjectAt: folder)
+            try lock.write(to: folder.appending(path: Lockfile.fileName))
             #expect(check.validate(projectAt: folder).isValid)
         }
         let invalid = TestProject.minimal.home(body: #"{ "type": "Carousel" }"#).projectFiles
         try TemporaryBundle.withFolder(invalid) { folder in
-            #expect(throws: LanguageError.self) { try check.lockFile(forProjectAt: folder, renderer: "0.1.0") }
+            #expect(throws: LanguageError.self) { try check.lockfile(forProjectAt: folder) }
         }
     }
 

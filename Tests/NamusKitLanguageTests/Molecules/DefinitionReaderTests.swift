@@ -142,7 +142,7 @@ import Testing
     func anUnknownKeyInAnyObjectOfAnExampleIsRefusedThere(name: String) throws {
         let files = try ExampleProjects.files(name)
         var checked = 0
-        for path in files.paths where path.hasSuffix(".namus.json") || path == HashLock.fileName {
+        for path in files.paths where path.hasSuffix(".namus.json") || path == Lockfile.fileName {
             let document = try JSONValue(parsing: try #require(files.contents[path]))
             for (pointer, variant) in Self.variants(of: document, adding: "$zz") {
                 let data = try CanonicalJSONEncoder().encode(variant)

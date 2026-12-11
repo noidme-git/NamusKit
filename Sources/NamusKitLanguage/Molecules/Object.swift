@@ -39,7 +39,7 @@ struct Object {
         return 0
     }
 
-    var version: FormatVersion { FormatVersion(string("namus")) ?? .current }
+    var version: FormatVersion { FormatVersion(string(FileFormat.versionKey)) ?? .current }
 
     func member(_ name: String) -> Object { Object(members[name] ?? .null, at: pointer.appending(name)) }
     func optional(_ name: String) -> Object? { members[name].map { Object($0, at: pointer.appending(name)) } }

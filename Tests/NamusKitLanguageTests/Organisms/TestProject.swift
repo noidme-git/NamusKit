@@ -123,7 +123,7 @@ struct TestProject {
     /// The project's files with a lock that lists each.
     var lockedFiles: ProjectFiles {
         var files = projectFiles
-        files.contents[HashLock.fileName] = HashLock().lockFile(for: files.contents, renderer: "0.1.0")
+        files.contents[Lockfile.fileName] = Lockfile().contents(for: files.contents)
         return files
     }
 

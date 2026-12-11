@@ -66,10 +66,6 @@ enum Grammar {
         "a String Catalog table: upper camel case, such as Namus",
         "^[A-Z][A-Za-z0-9]{0,31}$"
     )
-    static let rendererVersion = StringRule.regex(
-        "a renderer version: major.minor.patch",
-        "^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$"
-    )
     static let hostPattern = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+"
     /// A path segment of unreserved characters that isn't only dots, so never `.` or `..`.
     static let segmentPattern = "\\.*[A-Za-z0-9_~-][A-Za-z0-9._~-]*"

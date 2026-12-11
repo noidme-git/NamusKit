@@ -27,7 +27,7 @@ public struct ValidationReport: Hashable, Sendable {
 /// let check = ProjectCheck(vocabulary: vocabulary, log: log)
 /// let report = check.validate(projectAt: folder)
 /// if report.isValid {
-///     let lock = try check.lockFile(forProjectAt: folder, renderer: "0.1.0")
+///     let lockfile = try check.lockfile(forProjectAt: folder)
 /// }
 /// ```
 public struct ProjectCheck: Sendable {
@@ -75,20 +75,19 @@ public struct ProjectCheck: Sendable {
         return report
     }
 
-    /// The lock for the project in `folder`, written only when the project is valid apart from its lock.
+    /// The lockfile for the project in `folder`, written only when the project is valid apart from its lockfile.
     ///
-    /// - Parameter renderer: The version of the renderer the project was checked for, `major.minor.patch`.
     /// - Throws: ``LanguageError/invalid(_:)`` with the errors, when there are any.
-    public func lockFile(forProjectAt folder: URL, renderer: String) throws(LanguageError) -> Data {
+    public func lockfile(forProjectAt folder: URL) throws(LanguageError) -> Data {
         let files = try ProjectFolder(url: folder, limits: limits, log: log).read()
         let report = check(files, checksLock: false)
         guard report.isValid else { throw .invalid(report.diagnostics) }
-        return HashLock(log: log).lockFile(for: files.contents, renderer: renderer)
+        return Lockfile(log: log).contents(for: files.contents)
     }
 
     private func check(_ files: ProjectFiles, checksLock: Bool) -> ValidationReport {
         let lockProblems =
-            checksLock ? HashLock(log: log).verify(files, reader: DefinitionReader(limits: limits, log: log)) : []
+            checksLock ? Lockfile(log: log).verify(files, reader: DefinitionReader(limits: limits, log: log)) : []
         let validator = Validator(vocabulary: vocabulary, limits: limits, configuration: configuration, log: log)
         do {
             let app = try validator.validate(files)

@@ -14,12 +14,12 @@ import NamusKitCore
 /// ```
 public struct AppLoader: Sendable {
     /// The folder in the bundle that holds the project, unless the app names another.
-    public static let defaultFolder = "Namus"
+    public static let defaultFolder = FileFormat.defaultFolder
 
     private let vocabulary: Vocabulary
     private let limits: Limits
     private let configuration: BuildConfiguration
-    private let makeStopwatch: @Sendable () -> Stopwatch
+    private let stopwatch: Stopwatch
     private let log: Log
 
     /// A loader checking projects against `vocabulary`.
@@ -42,7 +42,7 @@ public struct AppLoader: Sendable {
         self.vocabulary = vocabulary
         self.limits = limits
         self.configuration = configuration
-        makeStopwatch = { Stopwatch(clock) }
+        stopwatch = Stopwatch(clock)
         self.log = log
     }
 
@@ -59,10 +59,10 @@ public struct AppLoader: Sendable {
     public func load(from bundle: Bundle, folder: String = defaultFolder) async throws(LanguageError) -> ValidatedApp {
         var log = log
         log.category = "language.loader"
-        let stopwatch = makeStopwatch()
+        let start = stopwatch.elapsed
         do {
             let app = try loadProject(from: bundle, folder: folder)
-            let elapsed = stopwatch.elapsed
+            let elapsed = stopwatch.elapsed - start
             log.notice("Loaded an app of \(app.screens.count) screen(s) and \(app.nodeCount) node(s) in \(elapsed)")
             return app
         } catch {
@@ -84,7 +84,7 @@ public struct AppLoader: Sendable {
         }
         let files = try ProjectFolder(url: url, limits: limits, log: log).read()
         let reader = DefinitionReader(limits: limits, log: log)
-        let problems = HashLock(log: log).verify(files, reader: reader)
+        let problems = Lockfile(log: log).verify(files, reader: reader)
         guard problems.isEmpty else { throw .invalid(problems) }
         return try Validator(vocabulary: vocabulary, limits: limits, configuration: configuration, log: log).validate(
             files

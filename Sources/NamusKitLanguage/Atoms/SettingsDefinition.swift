@@ -71,17 +71,6 @@ public struct SettingsDefinition: Hashable, Sendable {
     public let remote: Remote?
 }
 
-/// The lock, `namus.lock.json`: the SHA-256 of every file the build checked, so an app runs exactly those files.
-///
-/// It holds no dates and no machine names, so two builds of the same files write the same bytes.
-public struct LockFile: Hashable, Sendable {
-    /// The format the lock is written in.
-    public let version: FormatVersion
-    /// The version of the renderer the files were checked for, `major.minor.patch`.
-    public let renderer: String
-    /// Each file's hash, `sha256-` and 43 characters of base64url, by its path in the project.
-    public let files: [String: String]
-}
 
 /// One file of a project, as read.
 public enum Definition: Hashable, Sendable {
@@ -97,8 +86,8 @@ public enum Definition: Hashable, Sendable {
     case data(DataDefinition)
     /// The settings.
     case settings(SettingsDefinition)
-    /// The lock.
-    case lock(LockFile)
+    /// The lockfile.
+    case lock(Lockfile.Contents)
 
     /// The `kind` the file is written with.
     public var kind: String {

@@ -4,16 +4,16 @@ import NamusKitWire
 ///
 /// A migration works on the parsed JSON, before the file's shape is checked, so it can rename and move keys freely.
 /// The ``Migrator`` writes the target version into the file after each step, so a step needn't.
-public struct Migration: Sendable {
+struct Migration: Sendable {
     /// The version the step reads.
-    public let source: FormatVersion
+    let source: FormatVersion
     /// The version the step writes; newer than ``source``.
-    public let target: FormatVersion
+    let target: FormatVersion
     /// The rewrite. Throwing refuses the file.
-    public let rewrite: @Sendable (JSONValue) throws -> JSONValue
+    let rewrite: @Sendable (JSONValue) throws -> JSONValue
 
     /// A step from `source` to `target`.
-    public init(
+    init(
         from source: FormatVersion,
         to target: FormatVersion,
         rewrite: @escaping @Sendable (JSONValue) throws -> JSONValue
@@ -30,15 +30,19 @@ public struct Migration: Sendable {
 /// either way. A file newer than ``current`` is refused by name; an older one with no chain of steps to ``current`` is
 /// refused too, never read under the newer meanings.
 ///
-/// Version 0.1 is the first format, so the standard migrator has no steps yet.
-public struct Migrator: Sendable {
+/// The format belongs to the kit, so its migrations do too: every reader uses ``standard``, and no app supplies its
+/// own. Version 0.1 is the first format, so ``standard`` has no steps yet.
+struct Migrator: Sendable {
+    /// The kit's migrations, which every reader applies.
+    static let standard = Migrator()
+
     /// The version files are brought to.
-    public let current: FormatVersion
+    let current: FormatVersion
     /// The steps, by the version each reads.
-    public let migrations: [Migration]
+    let migrations: [Migration]
 
     /// A migrator to `current` through `migrations`.
-    public init(current: FormatVersion = .current, migrations: [Migration] = []) {
+    init(current: FormatVersion = .current, migrations: [Migration] = []) {
         self.current = current
         self.migrations = migrations
     }
@@ -47,7 +51,7 @@ public struct Migrator: Sendable {
     ///
     /// - Throws: ``LanguageError/invalid(_:)`` with `unsupportedVersion` for a version newer than ``current``, or
     ///   `unknownVersion` when no chain of steps leads from `version` to ``current`` or a step throws.
-    public func migrate(_ document: JSONValue, from version: FormatVersion) throws(LanguageError) -> JSONValue {
+    func migrate(_ document: JSONValue, from version: FormatVersion) throws(LanguageError) -> JSONValue {
         guard version <= current else {
             throw Self.refusal(
                 .unsupportedVersion,
@@ -75,7 +79,7 @@ public struct Migrator: Sendable {
             }
             version = step.target
             if case .object(var members) = document {
-                members["namus"] = .string(version.description)
+                members[FileFormat.versionKey] = .string(version.description)
                 document = .object(members)
             }
         }
@@ -83,6 +87,6 @@ public struct Migrator: Sendable {
     }
 
     private static func refusal(_ code: Diagnostic.Code, _ message: String) -> LanguageError {
-        .invalid([Diagnostic(code, file: "", at: JSONPointer.root.appending("namus"), message)])
+        .invalid([Diagnostic(code, file: "", at: JSONPointer.root.appending(FileFormat.versionKey), message)])
     }
 }

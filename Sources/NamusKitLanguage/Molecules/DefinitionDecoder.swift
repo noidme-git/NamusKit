@@ -318,10 +318,9 @@ extension DefinitionDecoder {
         )
     }
 
-    mutating func lock(_ root: Object) -> LockFile? {
-        LockFile(
+    mutating func lock(_ root: Object) -> Lockfile.Contents? {
+        Lockfile.Contents(
             version: root.version,
-            renderer: root.string("renderer"),
             files: Dictionary(uniqueKeysWithValues: root.object("files").sortedMembers.map { ($0.0, $0.1.stringValue) })
         )
     }
