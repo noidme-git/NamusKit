@@ -444,6 +444,21 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     }
 }
 
+/// What a thumb draws: the slider thumb, with the theme's focus ring in its shape while it has the keyboard's focus.
+struct RangeSliderThumbFace: View {
+    /// Whether a person is dragging it.
+    let isDragging: Bool
+    /// Whether it has the keyboard's focus.
+    let isFocused: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        SliderThumb(isDragging: isDragging)
+            .focusRing(isFocused: isFocused, in: theme.corners.squareControl)
+    }
+}
+
 /// One thumb, as one adjustable element that takes the keyboard's focus and moves a step with the arrow keys.
 private struct RangeSliderThumbView: View {
     let thumb: RangeSliderThumb
@@ -451,15 +466,13 @@ private struct RangeSliderThumbView: View {
     let accessibility: ViewAccessibility
     let move: (Int, InputSource) -> Void
 
-    @Environment(\.resolvedTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        SliderThumb(isDragging: isDragging)
+        RangeSliderThumbFace(isDragging: isDragging, isFocused: isFocused)
             .focusable()
             .focused($isFocused)
-            .focusRing(isFocused: isFocused, in: theme.corners.squareControl)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
                 move(RangeSliderKeys.steps(for: press.key, layoutDirection: layoutDirection), .keyboard)
                 return .handled

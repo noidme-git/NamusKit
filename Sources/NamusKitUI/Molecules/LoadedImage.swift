@@ -25,10 +25,10 @@ import SwiftUI
 /// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Its clipping and
 /// the preview's blur come from ``LoadedImageTokens``.
 ///
-/// It writes to the log under "ui.loaded-image": at debug each load it starts and how long a load took, in
-/// milliseconds, and a preview that didn't load; at warning a load that failed, with the error's summary; at info a
-/// person asking to try again; and at notice where no loader was given, so it fell back to a placeholder. Never the
-/// reference, its label or its identifier, which can name a person.
+/// It writes to the log under "ui.loaded-image": at debug each load it starts, with the reference's identifier
+/// redacted, and how long a load took, in milliseconds, and a preview that didn't load; at warning a load that failed,
+/// with the error's summary; at info a person asking to try again; and at notice where no loader was given, so it fell
+/// back to a placeholder. Never the reference's label, nor its identifier in the clear, which can name a person.
 ///
 /// Don't load an image yourself and pass it in: give the reference and the loader, so every image loads, fails and
 /// stays private the same way.
@@ -226,7 +226,7 @@ enum LoadedImageLook {
         stopwatch: Stopwatch,
         events: LoadedImageEvents
     ) async -> LoadedImagePhase {
-        events.loading()
+        events.loading(reference)
         do {
             let image = try await loader.image(for: reference, pixelSize: pixelSize)
             events.loaded(after: stopwatch.elapsed)
@@ -290,9 +290,9 @@ struct LoadedImageEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A load started.
-    func loading() {
-        log.debug("loading")
+    /// A load of `reference` started: its identifier only, redacted.
+    func loading(_ reference: ImageReference) {
+        log.debug("loading ref=\(redacted: reference.id)")
     }
 
     /// A load finished after `elapsed`.

@@ -68,7 +68,6 @@ public struct SortMenu: View {
 
     /// The sort menu.
     public var body: some View {
-        let tokens = theme.components.sortMenu
         let chosen = options.first { $0.id == selection.wrappedValue }?.title
         Menu {
             Picker(selection: chosenBinding) {
@@ -83,13 +82,7 @@ public struct SortMenu: View {
                 SortMenuEvents(log: log).opened()
             }
         } label: {
-            HStack(spacing: theme.spacing.xSmall) {
-                Icon(systemImage: tokens.systemImage ?? SortMenuLook.symbol, coloring: .inherited)
-                (chosen ?? Text(SortMenuLook.sortWords))
-                    .lineLimit(theme.labelLineLimit)
-            }
-            .textRole(tokens.textRole ?? .label)
-            .foregroundStyle(theme.palette.accent.text)
+            SortMenuLabel(chosen: chosen)
         }
         .menuStyle(.button)
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.smallControl))
@@ -110,6 +103,26 @@ public struct SortMenu: View {
                 SortMenuLook.choose(id, in: options, selection: selection, events: SortMenuEvents(log: log))
             }
         )
+    }
+}
+
+/// What a sort menu shows before it opens: its symbol, then the order chosen, or "Sort" where none of its options is,
+/// in the accent's colour.
+struct SortMenuLabel: View {
+    /// The words of the order chosen; nil where none of the options is chosen.
+    let chosen: Text?
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let tokens = theme.components.sortMenu
+        HStack(spacing: theme.spacing.xSmall) {
+            Icon(systemImage: tokens.systemImage ?? SortMenuLook.symbol, coloring: .inherited)
+            (chosen ?? Text(SortMenuLook.sortWords))
+                .lineLimit(theme.labelLineLimit)
+        }
+        .textRole(tokens.textRole ?? .label)
+        .foregroundStyle(theme.palette.accent.text)
     }
 }
 
