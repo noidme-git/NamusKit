@@ -88,6 +88,35 @@
         }
       }
     },
+    "%@ left" : {
+      "comment" : "VoiceOver's value for a button under a card people swipe through, such as Boost, while what it started runs for a while: how much of that time is left, as a percentage, such as 40% left.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ बाकी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ மீதம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ మిగిలి ఉంది"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "comment" : "How many options are chosen of the most that may be, beside a group of chips: 3 of 5.",
       "localizations" : {
