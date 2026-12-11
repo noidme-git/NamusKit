@@ -67,9 +67,10 @@ import Testing
     ]
 
     /// The project: a backend that allows sensitive values and one that doesn't, a link, a native screen, notes
-    /// with a sensitive field, and the home screen's `body`, declaring the capabilities the suite uses.
-    static func project(body: String) -> TestProject {
+    /// with a sensitive field, and the home screen's `body`, declaring the capabilities the suite uses and `extra`.
+    static func project(body: String, declaring extra: String? = nil) -> TestProject {
         let declared = ["api.send", "link.open", "share.show", "note.find", "note.check", "note.tag", "contact.pick", "conversation.markRead"]
+            + (extra.map { [$0] } ?? [])
         return TestProject.minimal
             .manifest(
                 adding: #"""
@@ -219,6 +220,18 @@ import Testing
     }
 
     // MARK: Results
+
+    /// A capability that reads the location, with no argument to follow, gives a sensitive result unless its kit
+    /// vouches for it.
+    @Test(arguments: [(Capability.ResultSensitivity?.none, true), (.never, false)])
+    func theLocationIsSensitiveWithoutAnArgument(sensitivity: Capability.ResultSensitivity?, isRefused: Bool) {
+        let vocabulary = TestVocabulary.vocabulary { registry in
+            registry.add(Capability("place.current", result: .string, resultSensitivity: sensitivity, effects: [.location]) { _ in .string("") })
+        }
+        let send = #"{ "do": "place.current", "then": [ { "do": "api.send", "endpoint": "notes.save", "with": { "text": { "=": "result" } } } ] }"#
+        let project = Self.project(body: Self.button(send), declaring: "place.current")
+        #expect(project.errors(vocabulary: vocabulary) == (isRefused ? [.sensitiveFlow] : []))
+    }
 
     @Test func aResultTheKitVouchesForIsntSensitive() throws {
         let check = #"{ "do": "note.check", "with": { "text": { "=": "screen.draft" } }, "then": [ { "do": "state.set", "path": "screen.copy", "value": { "=": "result ? 'kept' : 'lost'" } } ] }"#

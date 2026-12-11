@@ -119,6 +119,40 @@ import Testing
         }
         #expect(overlapping.exclusivity == .concurrent)
     }
+
+    /// What a capability touches, and the sensitivity of its result by default.
+    struct Touches: Sendable, CustomTestStringConvertible {
+        let effects: Set<Capability.Effect>
+        let permission: SystemPermission?
+        let sensitivity: Capability.ResultSensitivity
+        var testDescription: String {
+            "\(effects.map(\.rawValue).sorted().joined(separator: ", ")); \(permission?.rawValue ?? "no permission")"
+        }
+    }
+
+    /// A capability that reads a person's own sources gives a result that holds personal data unless its kit vouches
+    /// otherwise; any other follows its arguments.
+    @Test(arguments: [
+        Touches(effects: [.location], permission: nil, sensitivity: .always),
+        Touches(effects: [.contacts], permission: nil, sensitivity: .always),
+        Touches(effects: [.camera, .storage], permission: nil, sensitivity: .always),
+        Touches(effects: [.microphone], permission: nil, sensitivity: .always),
+        Touches(effects: [.storage], permission: .location, sensitivity: .always),
+        Touches(effects: [.network], permission: .contacts, sensitivity: .always),
+        Touches(effects: [.storage], permission: nil, sensitivity: .followsArguments),
+        Touches(effects: [.network, .money], permission: .notifications, sensitivity: .followsArguments)
+    ])
+    func aPersonsOwnSourcesGiveASensitiveResultUnlessToldOtherwise(touches: Touches) {
+        let capability = Capability(
+            "place.read", result: .string, effects: touches.effects, permission: touches.permission
+        ) { _ in .null }
+        #expect(capability.resultSensitivity == touches.sensitivity)
+        let vouched = Capability(
+            "place.read", result: .string, resultSensitivity: .never, effects: touches.effects,
+            permission: touches.permission
+        ) { _ in .null }
+        #expect(vouched.resultSensitivity == .never)
+    }
 }
 
 @Suite struct LockfileTests {

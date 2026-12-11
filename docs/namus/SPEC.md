@@ -213,7 +213,8 @@ the node or an enclosing node that checks it, inside a `DataPhase`'s `loaded` or
 
 **Sensitivity is part of the type.** A value is sensitive when it comes from sensitive state, a sensitive source, a
 sensitive record field, a parameter that receives one, the response to a request that sent one, or a capability's
-result that its registration marks always sensitive or that follows its arguments (the default) when one of them was.
+result that its registration marks always sensitive (the default for one that reads the location, the contacts, the
+camera or the microphone) or that follows its arguments (the default otherwise) when one of them was.
 Every operator and function carries the flag, and a selection is as sensitive as what made it: `count`, `any`, `all`,
 `contains`, `sum`, `first` and `last` are sensitive when the list, the predicate, the term or the count is, and so is
 the list `filter` or `take` gives, since which elements it holds can tell what chose them.
@@ -494,7 +495,7 @@ A project can only use what the app's Swift registers, through a `Registry`, bef
 | Registration | What it adds |
 |---|---|
 | `ComponentSchema` | a component: its properties (each a value, a constant or a binding, with a type), slots, events (each a person's action or not), whether it takes children, and whether VoiceOver needs a name for it |
-| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`followsArguments` by default: sensitive when an argument was; `always`, for a result that reads private data; or `never`, for one the kit vouches for, such as a yes or no), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
+| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default when its effects or permission reach the location, the contacts, the camera or the microphone, and `followsArguments`, sensitive when an argument was, by default otherwise; `never` only when the kit says so, for a result it vouches for, such as a yes or no), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
 | `DataProvider` | a source of on-device records, live and paged or not, with typed parameters |
 | `NativeScreen` | a screen drawn in Swift that navigation may reach, with typed parameters |
 | `RecordType`, `EnumerationType` | types content and parameters may use |
