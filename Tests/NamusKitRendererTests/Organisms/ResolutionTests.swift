@@ -158,6 +158,14 @@ struct ResolutionTests {
         #expect(stepper.properties.integer("maximum") == 10)
         #expect(stepper.properties.binding("value") != nil)
     }
+
+    /// `DataPhaseView` is a view, so its slot choice is read on the main actor, as the suite runs.
+    @Test func aDataPhaseFallsBackFromSlotToSlot() {
+        #expect(DataPhaseView.slotNames(for: .loading) == ["loading"])
+        #expect(DataPhaseView.slotNames(for: .loaded) == ["loaded"])
+        #expect(DataPhaseView.slotNames(for: .empty) == ["empty", "loaded"])
+        #expect(DataPhaseView.slotNames(for: .failed) == ["failed"])
+    }
 }
 
 /// Whether an observed value changed.
