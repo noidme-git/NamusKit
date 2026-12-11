@@ -25,7 +25,7 @@ import SwiftUI
 /// - Directions: a download, the default, for what arrives, or an upload for what the person sends (``Direction``).
 ///
 /// VoiceOver reads it as one button: "Download, 2.4 MB", "Cancel download, 40 percent", "Cancel download, Waiting" or
-/// "Try again"; a double tap does what the button shows. Voice Control answers to the button's words. It announces
+/// "Try Again"; a double tap does what the button shows. Voice Control answers to the button's words. It announces
 /// when a transfer finishes or fails, as "Download complete" or "Download failed". It takes taps over at least
 /// ``HitArea/minimumSize``, and the button shows the theme's focus ring.
 ///

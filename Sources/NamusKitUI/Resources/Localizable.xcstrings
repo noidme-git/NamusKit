@@ -3285,7 +3285,7 @@
       }
     },
     "Send" : {
-      "comment" : "The name of the button that sends a message, a recording or a file.",
+      "comment" : "The name of a button or an action that sends a message, a recording or a file.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3778,7 +3778,7 @@
       }
     },
     "Try Again" : {
-      "comment" : "The button under a message that something failed to load, which loads it again.",
+      "comment" : "The name of a button that tries again something that failed: loading what a screen shows, playing a voice message, or sending or downloading a file.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3796,35 +3796,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "மீண்டும் முயலவும்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "మళ్లీ ప్రయత్నించండి"
-          }
-        }
-      }
-    },
-    "Try again" : {
-      "comment" : "The name of the button that tries again to play a voice message, or to send or download a file.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try again"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "फिर से कोशिश करें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "மீண்டும் முயல்"
           }
         },
         "te" : {

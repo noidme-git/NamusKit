@@ -36,7 +36,7 @@ struct TransferOverlayTests {
         #expect(read(.transferring(progress: 0.42), .upload).0 == "Cancel sending")
         let moving = TransferOverlayLook(state: .transferring(progress: 0.42), direction: .upload).accessibility
         #expect(moving.value == PercentReading.spokenValue(0.42))
-        #expect(read(.failed, .download).0 == "Try again")
+        #expect(read(.failed, .download).0 == "Try Again")
         #expect(read(.notStarted(byteCount: nil), .upload) == ("Send", nil))
         let sized = TransferOverlayLook(state: .notStarted(byteCount: 2_400_000), direction: .download)
         #expect(sized.accessibility.value?.string(in: english)?.contains("MB") == true)

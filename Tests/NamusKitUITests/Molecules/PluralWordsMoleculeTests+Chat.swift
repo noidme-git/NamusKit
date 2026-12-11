@@ -61,6 +61,6 @@ extension PluralWordsMoleculeTests {
         #expect(read(ReactionStripLook.includingYou) == counts.includingYou)
         #expect(read(ReactionStripLook.more) == counts.more)
         #expect(read(CallRowLook.times) == counts.times)
-        #expect(read(SegmentedRingLook.newWords) == counts.new)
+        #expect(read(KitWords.newCount) == counts.new)
     }
 }

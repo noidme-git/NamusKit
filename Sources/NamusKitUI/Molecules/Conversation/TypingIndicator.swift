@@ -28,7 +28,7 @@ import SwiftUI
 /// - Used by: an app's conversation timelines.
 public struct TypingIndicator: View {
     private let label: Text
-    private let spokenLabel: BannerSpokenTitle?
+    private let spokenLabel: SpokenWords?
     private let author: String?
     private let image: Image?
     private let colorSeed: String?
@@ -95,7 +95,7 @@ public struct TypingIndicator: View {
         self.init(label: label, spoken: nil, author: author, image: image, colorSeed: colorSeed)
     }
 
-    private init(label: Text, spoken: BannerSpokenTitle?, author: String?, image: Image?, colorSeed: String?) {
+    private init(label: Text, spoken: SpokenWords?, author: String?, image: Image?, colorSeed: String?) {
         self.label = label
         spokenLabel = spoken
         self.author = author
@@ -151,7 +151,7 @@ enum TypingIndicatorLook {
 
     /// The words to announce as it appears, in `locale`: the app's words where they were given as a string or a
     /// resource; nil where they were given as a key or a `Text`, which the kit can't read back.
-    static func announcement(_ spoken: BannerSpokenTitle?, in locale: Locale) -> String? {
+    static func announcement(_ spoken: SpokenWords?, in locale: Locale) -> String? {
         spoken.map { $0.resolved(in: locale) }
     }
 }

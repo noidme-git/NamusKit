@@ -80,7 +80,7 @@ struct EmptyStateFailureTests {
         #expect(AccessibilityWords(EmptyStateLook.retryAccessibility(isRetrying: true)).value == "In progress")
         #expect(EmptyStateLook.retryAccessibility(isRetrying: false).value == nil)
         #expect(EmptyStateLook.retryAccessibility(isRetrying: false).label == .own)
-        #expect(BuiltStrings.string(EmptyStateLook.tryAgainWords, in: Self.english) == "Try Again")
+        #expect(BuiltStrings.string(KitWords.tryAgain, in: Self.english) == "Try Again")
     }
 
     /// The button is the kit's primary button, whose chrome draws the theme's focus ring; Voice Control names it by

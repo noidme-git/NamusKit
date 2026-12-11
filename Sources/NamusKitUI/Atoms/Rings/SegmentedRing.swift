@@ -79,20 +79,7 @@ enum SegmentedRingLook {
     static func accessibility(seen: [Bool]) -> ViewAccessibility {
         guard !seen.isEmpty else { return .hidden }
         let new = seen.count(where: { !$0 })
-        return ViewAccessibility(element: .ignoringParts, value: .kit(new > 0 ? newWords(new) : allSeen))
-    }
-
-    /// "3 new": how many items the person hasn't seen, in the form the language gives that number.
-    static func newWords(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(count) new",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's value for a ring of a person's updates or stories, or for the button that scrolls a \
-                conversation back to its newest messages: how many of them are new, such as 3 new. The one form is \
-                for a single item.
-                """
-        )
+        return ViewAccessibility(element: .ignoringParts, value: .kit(new > 0 ? KitWords.newCount(new) : allSeen))
     }
 
     /// "All seen": a ring whose items the person has all seen.

@@ -1,28 +1,6 @@
 import NamusKitCore
 import SwiftUI
 
-/// A length of time as the log writes it: a band, never the exact length.
-enum DurationBand: String, CaseIterable {
-    /// Less than 10 seconds.
-    case underTenSeconds
-    /// From 10 seconds to less than a minute.
-    case underOneMinute
-    /// From a minute to less than 5 minutes.
-    case underFiveMinutes
-    /// 5 minutes or more.
-    case longer
-
-    /// The band `seconds` falls in.
-    init(seconds: Int) {
-        switch seconds {
-        case ..<10: self = .underTenSeconds
-        case ..<60: self = .underOneMinute
-        case ..<300: self = .underFiveMinutes
-        default: self = .longer
-        }
-    }
-}
-
 /// A voice clip player's rules and what VoiceOver hears of it: pure value code, which writes nothing to the log.
 enum VoiceClipPlayerLook {
     /// What an accessibility action asks of the player.
@@ -144,15 +122,6 @@ enum VoiceClipPlayerLook {
             "Pause",
             bundle: #bundle,
             comment: "The name of the button that pauses a voice message while it plays."
-        )
-    }
-
-    /// "Try again".
-    static var tryAgain: LocalizedStringResource {
-        LocalizedStringResource(
-            "Try again",
-            bundle: #bundle,
-            comment: "The name of the button that tries again to play a voice message, or to send or download a file."
         )
     }
 

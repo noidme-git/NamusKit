@@ -111,7 +111,7 @@ struct TransferOverlayLook: Equatable {
             ring = progress.map(Ring.filling) ?? .turning
             value = progress.map(PercentReading.spokenValue) ?? .kit(RingProgressLook.inProgress)
         case .failed:
-            button = Button(systemImage: "arrow.clockwise", name: VoiceClipPlayerLook.tryAgain, action: .retry)
+            button = Button(systemImage: "arrow.clockwise", name: KitWords.tryAgain, action: .retry)
             ring = .absent
             value = nil
         case .complete:
@@ -168,7 +168,7 @@ struct TransferOverlayLook: Equatable {
 
     /// "Send".
     static var send: LocalizedStringResource {
-        SendButtonLook.sendName
+        KitWords.send
     }
 
     /// "Cancel download".
