@@ -204,6 +204,13 @@ ends with what it's made of and what uses it.
 - ``LoadedImageTokens``
 - ``EmptyStateTokens``
 - ``ActionBarTokens``
+- ``PhoneFieldTokens``
+- ``FormFieldTokens``
+- ``CooldownButtonTokens``
+- ``FootnoteTokens``
+- ``FeatureRowTokens``
+- ``GatedContentTokens``
+- ``SponsoredMarkTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -324,6 +331,8 @@ ends with what it's made of and what uses it.
 - ``Banner``
 - ``BannerAnnouncement``
 - ``SwiftUI/View/bannerAnnounces(_:)``
+- ``BannerStyle``
+- ``SwiftUI/View/bannerStyle(_:)``
 - ``EmptyState``
 - ``QRCodeImage``
 - ``QRCodeCopy``
@@ -356,3 +365,18 @@ ends with what it's made of and what uses it.
 - ``LoadedImage``
 - ``ActionBar``
 - ``BarAction``
+
+### Molecules: forms
+
+- ``PhoneField``
+- ``FormField``
+- ``CooldownButton``
+
+### Molecules: notes, features and held-back content
+
+- ``Footnote``
+- ``FeatureRow``
+- ``GatedContent``
+- ``SponsoredMark``
+- ``LinkConfirmation``
+- ``SwiftUI/View/confirmsOpeningLinks(_:)``
