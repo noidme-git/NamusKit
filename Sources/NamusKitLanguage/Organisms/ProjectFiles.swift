@@ -68,7 +68,14 @@ struct ProjectFolder {
             let path = relativePath(of: file, in: root)
             let values = try? file.resourceValues(forKeys: Set(keys))
             if values?.isSymbolicLink == true {
-                problems.append(Diagnostic(.unexpectedFile, file: path, at: .root, "A project holds files, not links. Replace the link with the file."))
+                problems.append(
+                    Diagnostic(
+                        .unexpectedFile,
+                        file: path,
+                        at: .root,
+                        "A project holds files, not links. Replace the link with the file."
+                    )
+                )
                 continue
             }
             if values?.isDirectory == true {
@@ -78,7 +85,14 @@ struct ProjectFolder {
             guard values?.isRegularFile == true else { continue }
             let size = values?.fileSize ?? 0
             guard size <= max(limits.fileBytes, limits.stringCatalogBytes) else {
-                problems.append(Diagnostic(.fileTooLarge, file: path, at: .root, "The file has \(size) bytes, more than any project file may."))
+                problems.append(
+                    Diagnostic(
+                        .fileTooLarge,
+                        file: path,
+                        at: .root,
+                        "The file has \(size) bytes, more than any project file may."
+                    )
+                )
                 continue
             }
             totalBytes += size
@@ -87,7 +101,10 @@ struct ProjectFolder {
         guard found.count <= limits.files, totalBytes <= limits.projectBytes else {
             throw refusal(
                 .projectTooLarge, "",
-                "The project has \(found.count) files and \(totalBytes) bytes; it has at most \(limits.files) files and \(limits.projectBytes) bytes."
+                """
+                The project has \(found.count) files and \(totalBytes) bytes; it has at most \(limits.files) files \
+                and \(limits.projectBytes) bytes.
+                """
             )
         }
         guard problems.isEmpty else { throw .invalid(problems) }

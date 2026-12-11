@@ -74,8 +74,8 @@ indirect enum FormulaSyntax: Hashable, Sendable {
     /// An infix operator.
     enum BinaryOperator: String, Hashable, Sendable {
         case coalesce = "??"
-        case or = "||"
-        case and = "&&"
+        case logicalOr = "||"
+        case logicalAnd = "&&"
         case equal = "=="
         case notEqual = "!="
         case less = "<"

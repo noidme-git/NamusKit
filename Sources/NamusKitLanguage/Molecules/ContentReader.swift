@@ -23,7 +23,12 @@ struct ContentReader {
     /// How many fields no record declares were dropped.
     private(set) var droppedFields = 0
 
-    init(records: [String: RecordType], enumerations: [String: EnumerationType], imageHosts: Set<String>, limits: Limits) {
+    init(
+        records: [String: RecordType],
+        enumerations: [String: EnumerationType],
+        imageHosts: Set<String>,
+        limits: Limits
+    ) {
         self.records = records
         self.enumerations = enumerations
         self.imageHosts = imageHosts
@@ -216,7 +221,9 @@ struct ContentReader {
         case .string(let text) where ValueType.presences.contains(text):
             return .record(["status": .string(text), "isOnline": .bool(text == "online"), "lastSeen": .null])
         case .object(let members):
-            guard case .string(let text)? = members["lastSeen"], let date = DateText.date(from: text) else { return nil }
+            guard case .string(let text)? = members["lastSeen"], let date = DateText.date(from: text) else {
+                return nil
+            }
             return .record(["status": .string("lastSeen"), "isOnline": .bool(false), "lastSeen": .date(date)])
         default:
             return nil

@@ -44,7 +44,9 @@ import Testing
     }
 
     @Test func aFormulaListsThePathsItReads() throws {
-        let formula = try Formula(parsing: "data.product.value.price != null && count(params.items, it.isDone) > screen.minimum")
+        let formula = try Formula(
+            parsing: "data.product.value.price != null && count(params.items, it.isDone) > screen.minimum"
+        )
         #expect(Set(formula.paths) == ["data.product.value.price", "params.items", "screen.minimum"])
     }
 }

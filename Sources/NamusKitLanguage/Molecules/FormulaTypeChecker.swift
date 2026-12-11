@@ -116,7 +116,13 @@ struct TypeTable: Sendable {
         case .ratingSummary: .ratingSummary
         case .presence: .presence
         case .named(let name):
-            if records[name] != nil { .record(name) } else if enumerations[name] != nil { .enumeration(name) } else { .any }
+            if records[name] != nil {
+                .record(name)
+            } else if enumerations[name] != nil {
+                .enumeration(name)
+            } else {
+                .any
+            }
         case .list(let element): .list(checked(element))
         case .optional(let wrapped): .optional(checked(wrapped))
         }
@@ -126,7 +132,11 @@ struct TypeTable: Sendable {
     func fields(of type: CheckedType) -> [String: Field]? {
         switch type {
         case .record(let name): return records[name]
-        case .price: return ["amount": Field(type: .decimal, isSensitive: false), "currency": Field(type: .string, isSensitive: false)]
+        case .price:
+            return [
+                "amount": Field(type: .decimal, isSensitive: false),
+                "currency": Field(type: .string, isSensitive: false)
+            ]
         case .image: return ["label": Field(type: .optional(.string), isSensitive: false)]
         case .stockStatus:
             return [
@@ -135,9 +145,14 @@ struct TypeTable: Sendable {
                 "isAvailable": Field(type: .bool, isSensitive: false)
             ]
         case .ratingSummary:
-            return ["average": Field(type: .number, isSensitive: false), "count": Field(type: .integer, isSensitive: false)]
+            return [
+                "average": Field(type: .number, isSensitive: false), "count": Field(type: .integer, isSensitive: false)
+            ]
         case .presence:
-            return ["isOnline": Field(type: .bool, isSensitive: false), "lastSeen": Field(type: .optional(.date), isSensitive: false)]
+            return [
+                "isOnline": Field(type: .bool, isSensitive: false),
+                "lastSeen": Field(type: .optional(.date), isSensitive: false)
+            ]
         default: return nil
         }
     }
@@ -236,7 +251,7 @@ struct FormulaTypeChecker: Sendable {
     /// The paths a condition proves present when it's true.
     static func facts(of syntax: FormulaSyntax) -> Set<String> {
         switch syntax {
-        case .binary(.and, let lhs, let rhs):
+        case .binary(.logicalAnd, let lhs, let rhs):
             return facts(of: lhs).union(facts(of: rhs))
         case .binary(.notEqual, let lhs, .null):
             return lhs.path.map { [$0] } ?? []
@@ -266,13 +281,19 @@ struct FormulaTypeChecker: Sendable {
         case .name(let name):
             if name == "it" {
                 guard let element = elements.last else {
-                    throw FormulaTypeError(code: .unknownName, message: "'it' is the element inside a list function's predicate, and only there.")
+                    throw FormulaTypeError(
+                        code: .unknownName,
+                        message: "'it' is the element inside a list function's predicate, and only there."
+                    )
                 }
                 return element
             }
             guard let root = context.roots[name] else {
                 let names = context.roots.keys.sorted().joined(separator: ", ")
-                throw FormulaTypeError(code: .unknownName, message: "'\(name)' isn't a name here. A formula here starts with one of: \(names).")
+                throw FormulaTypeError(
+                    code: .unknownName,
+                    message: "'\(name)' isn't a name here. A formula here starts with one of: \(names)."
+                )
             }
             return narrowed(root, path: name, in: context)
         case .member(let base, let member):
@@ -282,15 +303,25 @@ struct FormulaTypeChecker: Sendable {
             if baseValue.type.isOptional {
                 throw FormulaTypeError(
                     code: .optionalNotProven,
-                    message: "'\(base.path ?? "the value")' may be missing. Check it with '!= null &&' first, or put the node inside an if that does."
+                    message:
+                        """
+                        '\(base.path ?? "the value")' may be missing. Check it with '!= null &&' first, or put the \
+                        node inside an if that does.
+                        """
                 )
             }
             guard let fields = table.fields(of: baseValue.type) else {
-                throw FormulaTypeError(code: .unknownName, message: "\(baseValue.type) has no members, so '.\(member)' can't be read.")
+                throw FormulaTypeError(
+                    code: .unknownName,
+                    message: "\(baseValue.type) has no members, so '.\(member)' can't be read."
+                )
             }
             guard let field = fields[member] else {
                 let known = fields.keys.sorted().joined(separator: ", ")
-                throw FormulaTypeError(code: .unknownName, message: "'\(member)' isn't a member of \(baseValue.type). Its members are: \(known).")
+                throw FormulaTypeError(
+                    code: .unknownName,
+                    message: "'\(member)' isn't a member of \(baseValue.type). Its members are: \(known)."
+                )
             }
             let value = TypedValue(field.type, isSensitive: baseValue.isSensitive || field.isSensitive)
             return path.map { narrowed(value, path: $0, in: context) } ?? value
@@ -298,7 +329,10 @@ struct FormulaTypeChecker: Sendable {
             let list = try type(of: base, in: context, elements: &elements)
             let position = try type(of: index, in: context, elements: &elements)
             guard table.isAssignable(position.type, to: .integer) else {
-                throw FormulaTypeError(code: .typeMismatch, message: "A list's index is an integer, not \(position.type).")
+                throw FormulaTypeError(
+                    code: .typeMismatch,
+                    message: "A list's index is an integer, not \(position.type)."
+                )
             }
             let element = try listElement(list, describing: base)
             return TypedValue(element.type, isSensitive: element.isSensitive || position.isSensitive)
@@ -309,20 +343,26 @@ struct FormulaTypeChecker: Sendable {
         case .unary(.negate, let operand):
             let value = try type(of: operand, in: context, elements: &elements)
             guard value.type.isNumeric || value.type == .duration || value.type == .any else {
-                throw FormulaTypeError(code: .typeMismatch, message: "'-' negates a number or a duration, not \(value.type).")
+                throw FormulaTypeError(
+                    code: .typeMismatch,
+                    message: "'-' negates a number or a duration, not \(value.type)."
+                )
             }
             return value
-        case .binary(let op, let lhs, let rhs):
-            return try binary(op, lhs, rhs, in: context, elements: &elements)
+        case .binary(let operation, let lhs, let rhs):
+            return try binary(operation, lhs, rhs, in: context, elements: &elements)
         case .conditional(let condition, let then, let otherwise):
             let test = try type(of: condition, in: context, elements: &elements)
             try expect(test, .bool, "A conditional's test")
-            let yes = try type(of: then, in: context.adding(Self.facts(of: condition)), elements: &elements)
-            let no = try type(of: otherwise, in: context, elements: &elements)
-            guard let shared = table.unify(yes.type, no.type) else {
-                throw FormulaTypeError(code: .typeMismatch, message: "A conditional's branches have one type; these are \(yes.type) and \(no.type).")
+            let whenTrue = try type(of: then, in: context.adding(Self.facts(of: condition)), elements: &elements)
+            let whenFalse = try type(of: otherwise, in: context, elements: &elements)
+            guard let shared = table.unify(whenTrue.type, whenFalse.type) else {
+                throw FormulaTypeError(
+                    code: .typeMismatch,
+                    message: "A conditional's branches have one type; these are \(whenTrue.type) and \(whenFalse.type)."
+                )
             }
-            return TypedValue(shared, isSensitive: test.isSensitive || yes.isSensitive || no.isSensitive)
+            return TypedValue(shared, isSensitive: test.isSensitive || whenTrue.isSensitive || whenFalse.isSensitive)
         case .call(let function, let arguments):
             return try call(function, arguments, in: context, elements: &elements)
         }
@@ -333,14 +373,21 @@ struct FormulaTypeChecker: Sendable {
         return TypedValue(wrapped, isSensitive: value.isSensitive)
     }
 
-    private func listElement(_ list: TypedValue, describing syntax: FormulaSyntax) throws(FormulaTypeError) -> TypedValue {
+    private func listElement(
+        _ list: TypedValue,
+        describing syntax: FormulaSyntax
+    ) throws(FormulaTypeError) -> TypedValue {
         switch list.type {
         case .list(let element): return TypedValue(element, isSensitive: list.isSensitive)
         case .any: return TypedValue(.any, isSensitive: list.isSensitive)
         case .optional(.list):
             throw FormulaTypeError(
                 code: .optionalNotProven,
-                message: "'\(syntax.path ?? "the list")' may be missing. Read it inside its data phase's loaded slot, or check it with '!= null &&'."
+                message:
+                    """
+                    '\(syntax.path ?? "the list")' may be missing. Read it inside its data phase's loaded slot, or \
+                    check it with '!= null &&'.
+                    """
             )
         default:
             throw FormulaTypeError(code: .typeMismatch, message: "Expected a list, found \(list.type).")
@@ -350,7 +397,10 @@ struct FormulaTypeChecker: Sendable {
     private func expect(_ value: TypedValue, _ type: CheckedType, _ what: String) throws(FormulaTypeError) {
         guard table.isAssignable(value.type, to: type) else {
             if value.type.isOptional && table.isAssignable(value.type.unwrapped, to: type) {
-                throw FormulaTypeError(code: .optionalNotProven, message: "\(what) takes \(type), and this may be missing. Check it with '!= null &&' first.")
+                throw FormulaTypeError(
+                    code: .optionalNotProven,
+                    message: "\(what) takes \(type), and this may be missing. Check it with '!= null &&' first."
+                )
             }
             throw FormulaTypeError(code: .typeMismatch, message: "\(what) takes \(type), not \(value.type).")
         }
@@ -359,21 +409,21 @@ struct FormulaTypeChecker: Sendable {
     // MARK: Operators
 
     private func binary(
-        _ op: FormulaSyntax.BinaryOperator,
+        _ operation: FormulaSyntax.BinaryOperator,
         _ lhs: FormulaSyntax,
         _ rhs: FormulaSyntax,
         in context: FormulaContext,
         elements: inout [TypedValue]
     ) throws(FormulaTypeError) -> TypedValue {
         let left = try type(of: lhs, in: context, elements: &elements)
-        let rightContext = op == .and ? context.adding(Self.facts(of: lhs)) : context
+        let rightContext = operation == .logicalAnd ? context.adding(Self.facts(of: lhs)) : context
         let right = try type(of: rhs, in: rightContext, elements: &elements)
         let isSensitive = left.isSensitive || right.isSensitive
         func mismatch(_ message: String) -> FormulaTypeError { FormulaTypeError(code: .typeMismatch, message: message) }
-        switch op {
-        case .and, .or:
-            try expect(left, .bool, "'\(op.rawValue)'")
-            try expect(right, .bool, "'\(op.rawValue)'")
+        switch operation {
+        case .logicalAnd, .logicalOr:
+            try expect(left, .bool, "'\(operation.rawValue)'")
+            try expect(right, .bool, "'\(operation.rawValue)'")
             return TypedValue(.bool, isSensitive: isSensitive)
         case .coalesce:
             guard left.type.isOptional || left.type == .any else {
@@ -386,22 +436,41 @@ struct FormulaTypeChecker: Sendable {
             return TypedValue(shared, isSensitive: isSensitive)
         case .equal, .notEqual:
             guard let shared = table.unify(left.type, right.type), isEquatable(shared) else {
-                throw mismatch("'\(op.rawValue)' compares two values of one type; these are \(left.type) and \(right.type).")
+                throw mismatch(
+                    "'\(operation.rawValue)' compares two values of one type; these are \(left.type) and \(right.type)."
+                )
             }
             return TypedValue(.bool, isSensitive: isSensitive)
         case .less, .lessOrEqual, .greater, .greaterOrEqual:
             guard let shared = table.unify(left.type, right.type), isOrdered(shared) else {
                 if left.type.isOptional || right.type.isOptional {
-                    throw FormulaTypeError(code: .optionalNotProven, message: "'\(op.rawValue)' compares values, and one may be missing. Check it with '!= null &&' first.")
+                    throw FormulaTypeError(
+                        code: .optionalNotProven,
+                        message:
+                            """
+                            '\(operation.rawValue)' compares values, and one may be missing. Check it with \
+                            '!= null &&' first.
+                            """
+                    )
                 }
-                throw mismatch("'\(op.rawValue)' compares numbers, dates, durations or prices of one type; these are \(left.type) and \(right.type).")
+                throw mismatch(
+                    """
+                    '\(operation.rawValue)' compares numbers, dates, durations or prices of one type; these are \
+                    \(left.type) and \(right.type).
+                    """
+                )
             }
             return TypedValue(.bool, isSensitive: isSensitive)
         case .add, .subtract, .multiply, .divide, .remainder:
             if left.type.isText || right.type.isText {
-                throw mismatch("Formulas don't build text. Put the values in words with arguments: {\"string\": \"key\", \"args\": [...]}.")
+                throw mismatch(
+                    """
+                    Formulas don't build text. Put the values in words with arguments: {\"string\": \"key\", \
+                    \"args\": [...]}.
+                    """
+                )
             }
-            switch (left.type, right.type, op) {
+            switch (left.type, right.type, operation) {
             case (.price, .price, .add), (.price, .price, .subtract):
                 return TypedValue(.price, isSensitive: isSensitive)
             case (.price, .integer, .multiply), (.price, .integerLiteral, .multiply), (.integer, .price, .multiply),
@@ -414,9 +483,21 @@ struct FormulaTypeChecker: Sendable {
             default:
                 guard let shared = table.unify(left.type, right.type), shared.isNumeric || shared == .any else {
                     if left.type.isOptional || right.type.isOptional {
-                        throw FormulaTypeError(code: .optionalNotProven, message: "'\(op.rawValue)' needs values, and one may be missing. Use '??' or check it with '!= null &&'.")
+                        throw FormulaTypeError(
+                            code: .optionalNotProven,
+                            message:
+                                """
+                                '\(operation.rawValue)' needs values, and one may be missing. Use '??' or check \
+                                it with '!= null &&'.
+                                """
+                        )
                     }
-                    throw mismatch("'\(op.rawValue)' works on numbers of one type; these are \(left.type) and \(right.type).")
+                    throw mismatch(
+                        """
+                        '\(operation.rawValue)' works on numbers of one type; these are \(left.type) and \
+                        \(right.type).
+                        """
+                    )
                 }
                 return TypedValue(shared, isSensitive: isSensitive)
             }
@@ -508,11 +589,15 @@ struct FormulaTypeChecker: Sendable {
             var shared = first.type
             for value in rest {
                 guard let next = table.unify(shared, value.type) else {
-                    throw mismatch("\(function.rawValue) compares values of one type; found \(shared) and \(value.type).")
+                    throw mismatch(
+                        "\(function.rawValue) compares values of one type; found \(shared) and \(value.type)."
+                    )
                 }
                 shared = next
             }
-            guard isOrdered(shared) else { throw mismatch("\(function.rawValue) compares numbers, dates, durations or prices.") }
+            guard isOrdered(shared) else {
+                throw mismatch("\(function.rawValue) compares numbers, dates, durations or prices.")
+            }
             return TypedValue(shared, isSensitive: isSensitive)
         case .abs, .round, .floor, .ceil:
             guard first.type.isNumeric || first.type == .any else {
@@ -528,7 +613,9 @@ struct FormulaTypeChecker: Sendable {
             return TypedValue(.bool, isSensitive: isSensitive)
         case .price:
             try expect(first, .decimal, "price's amount")
-            guard rest[0].type.isText || rest[0].type == .any else { throw mismatch("price's currency is text, such as 'INR'.") }
+            guard rest[0].type.isText || rest[0].type == .any else {
+                throw mismatch("price's currency is text, such as 'INR'.")
+            }
             return TypedValue(.price, isSensitive: isSensitive)
         case .discount:
             try expect(first, .price, "discount")
@@ -549,7 +636,11 @@ struct FormulaTypeChecker: Sendable {
     private func expectText(_ value: TypedValue, _ function: FormulaFunction) throws(FormulaTypeError) {
         guard value.type.isText || value.type == .any else {
             if value.type.isOptional && value.type.unwrapped.isText {
-                throw FormulaTypeError(code: .optionalNotProven, message: "\(function.rawValue) takes text, and this may be missing. Check it with '!= null &&' first.")
+                throw FormulaTypeError(
+                    code: .optionalNotProven,
+                    message:
+                        "\(function.rawValue) takes text, and this may be missing. Check it with '!= null &&' first."
+                )
             }
             throw FormulaTypeError(code: .typeMismatch, message: "\(function.rawValue) takes text, not \(value.type).")
         }

@@ -6,7 +6,8 @@ enum DurationText {
         let bytes = Array(text.utf8)
         guard bytes.count >= 3, bytes[0] == UInt8(ascii: "P") else { return nil }
         if bytes[1] != UInt8(ascii: "T") {
-            guard bytes.last == UInt8(ascii: "D"), let days = number(bytes[1..<(bytes.count - 1)], maximumDigits: 4) else {
+            guard bytes.last == UInt8(ascii: "D"), let days = number(bytes[1..<(bytes.count - 1)], maximumDigits: 4)
+            else {
                 return nil
             }
             return .seconds(days * 86_400)
@@ -14,8 +15,10 @@ enum DurationText {
         var index = 2
         var total = 0
         var lastUnit = 0
-        let units: [UInt8: (order: Int, seconds: Int, digits: Int)] = [
-            UInt8(ascii: "H"): (1, 3_600, 4), UInt8(ascii: "M"): (2, 60, 4), UInt8(ascii: "S"): (3, 1, 6)
+        let units: [UInt8: TimeUnit] = [
+            UInt8(ascii: "H"): TimeUnit(order: 1, seconds: 3_600, digits: 4),
+            UInt8(ascii: "M"): TimeUnit(order: 2, seconds: 60, digits: 4),
+            UInt8(ascii: "S"): TimeUnit(order: 3, seconds: 1, digits: 6)
         ]
         while index < bytes.count {
             var end = index
@@ -27,6 +30,13 @@ enum DurationText {
             index = end + 1
         }
         return lastUnit == 0 ? nil : .seconds(total)
+    }
+
+    /// A unit of a duration's time part: where it comes in the text, how long it is, and how many digits it takes.
+    private struct TimeUnit {
+        let order: Int
+        let seconds: Int
+        let digits: Int
     }
 
     private static func number(_ digits: ArraySlice<UInt8>, maximumDigits: Int) -> Int? {

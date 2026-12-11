@@ -93,7 +93,9 @@ private struct Collector {
         let registeredProviders = registry.entries(of: DataProvider.self)
         for provider in registeredProviders {
             let pointer = ["providers", provider.name.rawValue]
-            for enumeration in provider.enumerations { add(enumeration, at: pointer + ["enumerations", enumeration.name]) }
+            for enumeration in provider.enumerations {
+                add(enumeration, at: pointer + ["enumerations", enumeration.name])
+            }
             for record in [provider.item] + provider.records { add(record, at: pointer + ["records", record.name]) }
         }
         for (name, record) in records {
@@ -112,14 +114,22 @@ private struct Collector {
 
     mutating func add(_ record: RecordType, at pointer: [String]) {
         guard isTypeName(record.name) else {
-            return problem(.invalidFormat, pointer, "A record's name is upper camel case ASCII, 1 to 48 characters, such as Product.")
+            return problem(
+                .invalidFormat,
+                pointer,
+                "A record's name is upper camel case ASCII, 1 to 48 characters, such as Product."
+            )
         }
-        guard !record.fields.isEmpty else { return problem(.invalidFormat, pointer, "A record has at least one field.") }
+        guard !record.fields.isEmpty else {
+            return problem(.invalidFormat, pointer, "A record has at least one field.")
+        }
         guard Set(record.fields.map(\.name)).count == record.fields.count else {
             return problem(.duplicateName, pointer, "A record names each field once.")
         }
         if let existing = records[record.name] {
-            if existing != record { problem(.duplicateName, pointer, "Two registrations declare the record \(record.name) differently.") }
+            if existing != record {
+                problem(.duplicateName, pointer, "Two registrations declare the record \(record.name) differently.")
+            }
             return
         }
         guard enumerations[record.name] == nil else {
@@ -130,19 +140,31 @@ private struct Collector {
 
     mutating func add(_ enumeration: EnumerationType, at pointer: [String]) {
         guard isTypeName(enumeration.name) else {
-            return problem(.invalidFormat, pointer, "An enumeration's name is upper camel case ASCII, such as ButtonStyle.")
+            return problem(
+                .invalidFormat,
+                pointer,
+                "An enumeration's name is upper camel case ASCII, such as ButtonStyle."
+            )
         }
         guard !enumeration.cases.isEmpty, Set(enumeration.cases).count == enumeration.cases.count else {
             return problem(.invalidFormat, pointer, "An enumeration has at least one case, each named once.")
         }
         if let existing = enumerations[enumeration.name] {
             if existing != enumeration {
-                problem(.duplicateName, pointer, "Two registrations declare the enumeration \(enumeration.name) differently.")
+                problem(
+                    .duplicateName,
+                    pointer,
+                    "Two registrations declare the enumeration \(enumeration.name) differently."
+                )
             }
             return
         }
         guard records[enumeration.name] == nil else {
-            return problem(.duplicateName, pointer, "\(enumeration.name) is registered as a record and as an enumeration.")
+            return problem(
+                .duplicateName,
+                pointer,
+                "\(enumeration.name) is registered as a record and as an enumeration."
+            )
         }
         enumerations[enumeration.name] = enumeration
     }
@@ -152,19 +174,25 @@ private struct Collector {
     mutating func add(_ schema: ComponentSchema) {
         let pointer = ["components", schema.type.rawValue]
         guard !ComponentSchema.builtIn.contains(where: { $0.type == schema.type }) else {
-            return problem(.duplicateName, pointer, "\(schema.type) is the language's own component; register another name.")
+            return problem(
+                .duplicateName,
+                pointer,
+                "\(schema.type) is the language's own component; register another name."
+            )
         }
-        guard isUnique(schema.properties.map(\.name)), isUnique(schema.slots.map(\.name)), isUnique(schema.events.map(\.name)) else {
+        guard isUnique(schema.properties.map(\.name)), isUnique(schema.slots.map(\.name)),
+            isUnique(schema.events.map(\.name))
+        else {
             return problem(.duplicateName, pointer, "A component names each property, slot and event once.")
         }
         var isValid = true
         for (index, property) in schema.properties.enumerated() {
-            let at = pointer + ["properties", String(index)]
+            let place = pointer + ["properties", String(index)]
             if property.type.unwrapped == .text, property.input != .value {
-                problem(.invalidFormat, at, "A text property takes words or a formula, so its input is value.")
+                problem(.invalidFormat, place, "A text property takes words or a formula, so its input is value.")
                 isValid = false
             }
-            isValid = checkType(property.type, at: at, allowsText: true) && isValid
+            isValid = checkType(property.type, at: place, allowsText: true) && isValid
         }
         if case .required(let property?) = schema.accessibleName, schema.property(named: property) == nil {
             problem(.unknownProperty, pointer, "The accessible name comes from a property the component doesn't have.")
@@ -176,10 +204,18 @@ private struct Collector {
     mutating func add(_ capability: Capability) {
         let pointer = ["capabilities", capability.name.rawValue]
         guard !Capability.builtInNames.contains(capability.name) else {
-            return problem(.duplicateName, pointer, "\(capability.name) is provided by the renderer itself; register another name.")
+            return problem(
+                .duplicateName,
+                pointer,
+                "\(capability.name) is provided by the renderer itself; register another name."
+            )
         }
         guard capability.name.parts.count >= 2 else {
-            return problem(.invalidFormat, pointer, "A capability's name has an area and an action, such as message.send.")
+            return problem(
+                .invalidFormat,
+                pointer,
+                "A capability's name has an area and an action, such as message.send."
+            )
         }
         guard checkParameters(capability.parameters, at: pointer) else { return }
         if let result = capability.result, !checkType(result, at: pointer + ["result"], allowsText: false) { return }
@@ -189,9 +225,15 @@ private struct Collector {
     mutating func add(_ provider: DataProvider) {
         let pointer = ["providers", provider.name.rawValue]
         guard provider.name.parts.count >= 2 else {
-            return problem(.invalidFormat, pointer, "A provider's name has an area and a name, such as messages.timeline.")
+            return problem(
+                .invalidFormat,
+                pointer,
+                "A provider's name has an area and a name, such as messages.timeline."
+            )
         }
-        guard checkParameters(provider.parameters, at: pointer), records[provider.item.name] == provider.item else { return }
+        guard checkParameters(provider.parameters, at: pointer), records[provider.item.name] == provider.item else {
+            return
+        }
         providers[provider.name] = provider
     }
 
@@ -209,7 +251,8 @@ private struct Collector {
         }
         var isValid = true
         for (index, parameter) in parameters.enumerated() {
-            isValid = checkType(parameter.type, at: pointer + ["parameters", String(index)], allowsText: false) && isValid
+            isValid =
+                checkType(parameter.type, at: pointer + ["parameters", String(index)], allowsText: false) && isValid
         }
         return isValid
     }
@@ -224,7 +267,11 @@ private struct Collector {
             return checkType(element, at: pointer, allowsText: false)
         case .text:
             guard allowsText else {
-                problem(.invalidType, pointer, "Only a component's property is text; content, arguments and results never are.")
+                problem(
+                    .invalidType,
+                    pointer,
+                    "Only a component's property is text; content, arguments and results never are."
+                )
                 return false
             }
             return true

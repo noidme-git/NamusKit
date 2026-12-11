@@ -99,8 +99,8 @@ private struct Run {
             case .duration(let value): return .duration(.zero - value)
             default: throw .typeMismatch
             }
-        case .binary(let op, let lhs, let rhs):
-            return try binary(op, lhs, rhs)
+        case .binary(let operation, let lhs, let rhs):
+            return try binary(operation, lhs, rhs)
         case .conditional(let condition, let then, let otherwise):
             return try boolean(condition) ? try value(of: then) : try value(of: otherwise)
         case .call(let function, let arguments):
@@ -132,15 +132,15 @@ private struct Run {
     // MARK: Operators
 
     mutating func binary(
-        _ op: FormulaSyntax.BinaryOperator,
+        _ operation: FormulaSyntax.BinaryOperator,
         _ lhs: FormulaSyntax,
         _ rhs: FormulaSyntax
     ) throws(Failure) -> Value {
-        switch op {
-        case .and:
+        switch operation {
+        case .logicalAnd:
             guard try boolean(lhs) else { return .bool(false) }
             return .bool(try boolean(rhs))
-        case .or:
+        case .logicalOr:
             if try boolean(lhs) { return .bool(true) }
             return .bool(try boolean(rhs))
         case .coalesce:
@@ -150,19 +150,19 @@ private struct Run {
         }
         let left = try value(of: lhs)
         let right = try value(of: rhs)
-        switch op {
+        switch operation {
         case .equal: return .bool(try Self.isEqual(left, right))
         case .notEqual: return .bool(!(try Self.isEqual(left, right)))
         case .less, .lessOrEqual, .greater, .greaterOrEqual:
             let order = try Self.compare(left, right)
-            let holds = switch op {
+            let holds = switch operation {
             case .less: order == .orderedAscending
             case .lessOrEqual: order != .orderedDescending
             case .greater: order == .orderedDescending
             default: order != .orderedAscending
             }
             return .bool(holds)
-        default: return try Self.arithmetic(op, left, right)
+        default: return try Self.arithmetic(operation, left, right)
         }
     }
 
@@ -175,8 +175,10 @@ private struct Run {
     static func compare(_ lhs: Value, _ rhs: Value) throws(Failure) -> ComparisonResult {
         if let pair = Numbers(lhs, rhs) { return pair.compare() }
         switch (lhs, rhs) {
-        case (.date(let left), .date(let right)): return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
-        case (.duration(let left), .duration(let right)): return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
+        case (.date(let left), .date(let right)):
+            return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
+        case (.duration(let left), .duration(let right)):
+            return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
         case (.price(let left, let leftCurrency), .price(let right, let rightCurrency)):
             guard leftCurrency == rightCurrency else { throw .currencyMismatch }
             return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
@@ -184,33 +186,38 @@ private struct Run {
         }
     }
 
-    static func arithmetic(_ op: FormulaSyntax.BinaryOperator, _ lhs: Value, _ rhs: Value) throws(Failure) -> Value {
+    static func arithmetic(
+        _ operation: FormulaSyntax.BinaryOperator,
+        _ lhs: Value,
+        _ rhs: Value
+    ) throws(Failure) -> Value {
         switch (lhs, rhs) {
         case (.price(let left, let leftCurrency), .price(let right, let rightCurrency)):
             guard leftCurrency == rightCurrency else { throw .currencyMismatch }
-            switch op {
+            switch operation {
             case .add: return .price(amount: left + right, currencyCode: leftCurrency)
             case .subtract: return .price(amount: left - right, currencyCode: leftCurrency)
             default: throw .typeMismatch
             }
-        case (.price(let amount, let currency), .integer(let factor)), (.integer(let factor), .price(let amount, let currency)):
-            guard op == .multiply else { throw .typeMismatch }
+        case (.price(let amount, let currency), .integer(let factor)),
+            (.integer(let factor), .price(let amount, let currency)):
+            guard operation == .multiply else { throw .typeMismatch }
             return .price(amount: amount * Decimal(factor), currencyCode: currency)
         case (.date(let date), .duration(let duration)):
-            switch op {
+            switch operation {
             case .add: return .date(date.addingTimeInterval(duration.seconds))
             case .subtract: return .date(date.addingTimeInterval(-duration.seconds))
             default: throw .typeMismatch
             }
         case (.duration(let left), .duration(let right)):
-            switch op {
+            switch operation {
             case .add: return .duration(left + right)
             case .subtract: return .duration(left - right)
             default: throw .typeMismatch
             }
         default:
             guard let pair = Numbers(lhs, rhs) else { throw .typeMismatch }
-            return try pair.apply(op)
+            return try pair.apply(operation)
         }
     }
 
@@ -382,25 +389,30 @@ private enum Numbers {
         case (.number(let left), .number(let right)): self = .numbers(left, right)
         case (.integer(let left), .number(let right)): self = .numbers(Double(left), right)
         case (.number(let left), .integer(let right)): self = .numbers(left, Double(right))
-        case (.decimal(let left), .number(let right)): self = .numbers(NSDecimalNumber(decimal: left).doubleValue, right)
-        case (.number(let left), .decimal(let right)): self = .numbers(left, NSDecimalNumber(decimal: right).doubleValue)
+        case (.decimal(let left), .number(let right)):
+            self = .numbers(NSDecimalNumber(decimal: left).doubleValue, right)
+        case (.number(let left), .decimal(let right)):
+            self = .numbers(left, NSDecimalNumber(decimal: right).doubleValue)
         default: return nil
         }
     }
 
     func compare() -> ComparisonResult {
         switch self {
-        case .integers(let left, let right): left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
-        case .decimals(let left, let right): left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
-        case .numbers(let left, let right): left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
+        case .integers(let left, let right):
+            left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
+        case .decimals(let left, let right):
+            left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
+        case .numbers(let left, let right):
+            left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
         }
     }
 
-    func apply(_ op: FormulaSyntax.BinaryOperator) throws(LanguageError.FormulaFailure) -> Value {
+    func apply(_ operation: FormulaSyntax.BinaryOperator) throws(LanguageError.FormulaFailure) -> Value {
         switch self {
         case .integers(let left, let right):
             let (result, overflow): (Int, Bool)
-            switch op {
+            switch operation {
             case .add: (result, overflow) = left.addingReportingOverflow(right)
             case .subtract: (result, overflow) = left.subtractingReportingOverflow(right)
             case .multiply: (result, overflow) = left.multipliedReportingOverflow(by: right)
@@ -415,7 +427,7 @@ private enum Numbers {
             guard !overflow else { throw .overflow }
             return .integer(result)
         case .decimals(let left, let right):
-            switch op {
+            switch operation {
             case .add: return .decimal(left + right)
             case .subtract: return .decimal(left - right)
             case .multiply: return .decimal(left * right)
@@ -433,7 +445,7 @@ private enum Numbers {
             }
         case .numbers(let left, let right):
             let result: Double
-            switch op {
+            switch operation {
             case .add: result = left + right
             case .subtract: result = left - right
             case .multiply: result = left * right

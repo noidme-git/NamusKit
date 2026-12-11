@@ -48,11 +48,19 @@ public struct DefinitionReader: Sendable {
     }
 
     /// The definition in `data`, and the version it was written in before any migration, logging the outcome.
-    func readFile(_ data: Data, path: String) throws(LanguageError) -> (definition: Definition, writtenIn: FormatVersion) {
+    func readFile(
+        _ data: Data,
+        path: String
+    ) throws(LanguageError) -> (definition: Definition, writtenIn: FormatVersion) {
         do {
             let file = try parseFile(data, path: path)
             if file.writtenIn != migrator.current {
-                log.notice("Migrated a \(public: file.definition.kind) file from format \(public: file.writtenIn) to \(public: migrator.current)")
+                log.notice(
+                    """
+                    Migrated a \(public: file.definition.kind) file from format \(public: file.writtenIn) to \
+                    \(public: migrator.current)
+                    """
+                )
             }
             log.debug("Read a \(public: file.definition.kind) file of \(data.count) bytes")
             return file
@@ -63,12 +71,18 @@ public struct DefinitionReader: Sendable {
     }
 
     /// The definition in `data`, and the version it was written in before any migration.
-    private func parseFile(_ data: Data, path: String) throws(LanguageError) -> (definition: Definition, writtenIn: FormatVersion) {
+    private func parseFile(
+        _ data: Data,
+        path: String
+    ) throws(LanguageError) -> (definition: Definition, writtenIn: FormatVersion) {
         func refuse(_ code: Diagnostic.Code, at pointer: JSONPointer = .root, _ message: String) -> LanguageError {
             .invalid([Diagnostic(code, file: path, at: pointer, message)])
         }
         guard data.count <= limits.fileBytes else {
-            throw refuse(.fileTooLarge, "The file has \(data.count) bytes; a file has at most \(limits.fileBytes). Split it.")
+            throw refuse(
+                .fileTooLarge,
+                "The file has \(data.count) bytes; a file has at most \(limits.fileBytes). Split it."
+            )
         }
         let document: JSONValue
         do {
@@ -90,10 +104,17 @@ public struct DefinitionReader: Sendable {
             throw refuse(.wrongKind, "A file is a JSON object, beginning with \"namus\", \"kind\" and \"id\".")
         }
         guard case .string(let versionText)? = members["namus"] else {
-            throw refuse(.missingKey, "Every file begins with \"namus\": the format version, such as \"\(FormatVersion.current)\".")
+            throw refuse(
+                .missingKey,
+                "Every file begins with \"namus\": the format version, such as \"\(FormatVersion.current)\"."
+            )
         }
         guard let version = FormatVersion(versionText) else {
-            throw refuse(.invalidFormat, at: JSONPointer.root.appending("namus"), "Expected a version: major.minor, such as \(FormatVersion.current).")
+            throw refuse(
+                .invalidFormat,
+                at: JSONPointer.root.appending("namus"),
+                "Expected a version: major.minor, such as \(FormatVersion.current)."
+            )
         }
         let current: JSONValue
         do {
@@ -120,7 +141,12 @@ public struct DefinitionReader: Sendable {
     static func diagnostic(for error: WireError, file: String) -> Diagnostic {
         switch error {
         case .duplicateKey(let offset):
-            Diagnostic(.duplicateKey, file: file, at: .root, "An object repeats a key, or holds one key in two Unicode forms, at byte \(offset). Keep one.")
+            Diagnostic(
+                .duplicateKey,
+                file: file,
+                at: .root,
+                "An object repeats a key, or holds one key in two Unicode forms, at byte \(offset). Keep one."
+            )
         case .depthExceedsMaximum(let maximum):
             Diagnostic(.tooDeep, file: file, at: .root, "Arrays and objects nest more than \(maximum) deep.")
         case .invalidCharacter(let offset):
@@ -132,7 +158,12 @@ public struct DefinitionReader: Sendable {
         case .invalidUTF8:
             Diagnostic(.invalidJSON, file: file, at: .root, "The file isn't UTF-8.")
         case .unrepresentableNumber:
-            Diagnostic(.invalidJSON, file: file, at: .root, "A number can't be read exactly. Write large identifiers as strings.")
+            Diagnostic(
+                .invalidJSON,
+                file: file,
+                at: .root,
+                "A number can't be read exactly. Write large identifiers as strings."
+            )
         default:
             Diagnostic(.invalidJSON, file: file, at: .root, "The file isn't strict JSON.")
         }

@@ -146,14 +146,19 @@ enum Grammar {
             .reference("binding")
         ]),
         "with": .map(keys: identifier, values: .reference("argument"), minimum: 0, maximum: 16),
-        "stateDeclaration": .object(ObjectShape([
-            .key("type", .reference("type")),
-            .key("initial", .reference("literal")),
-            .optionalKey("range", .list(.number(minimum: nil, maximum: nil, exclusiveMinimum: false), minimum: 2, maximum: 2)),
-            .optionalKey("maxLength", .integer(minimum: 1, maximum: Limits.standard.declaredStringLength)),
-            .optionalKey("persist", .boolean),
-            .optionalKey("sensitive", .boolean)
-        ])),
+        "stateDeclaration": .object(
+            ObjectShape([
+                .key("type", .reference("type")),
+                .key("initial", .reference("literal")),
+                .optionalKey(
+                    "range",
+                    .list(.number(minimum: nil, maximum: nil, exclusiveMinimum: false), minimum: 2, maximum: 2)
+                ),
+                .optionalKey("maxLength", .integer(minimum: 1, maximum: Limits.standard.declaredStringLength)),
+                .optionalKey("persist", .boolean),
+                .optionalKey("sensitive", .boolean)
+            ])
+        ),
         "action": action,
         "actions": .list(.reference("action"), maximum: Limits.standard.actionsPerList),
         "a11y": .object(ObjectShape([
@@ -172,27 +177,47 @@ enum Grammar {
         "spacing": .choice(Node.Modifiers.Spacing.allCases.map(\.rawValue)),
         "surfaceRole": .choice(Node.Modifiers.surfaceRoles),
         "flag": .oneOf([.boolean, .reference("formula")]),
-        "modifiers": .object(ObjectShape([
-            .optionalKey("padding", .oneOf([
-                .reference("spacing"),
-                .object(ObjectShape([
-                    .key("edges", .list(.choice(Node.Modifiers.Edge.allCases.map(\.rawValue)), minimum: 1, maximum: 6, isUnique: true)),
-                    .key("amount", .reference("spacing"))
-                ]))
-            ])),
-            .optionalKey("surface", .oneOf([.reference("surfaceRole"), .reference("formula")])),
-            .optionalKey("frame", .object(ObjectShape([
-                .optionalKey("width", .choice(Node.Modifiers.Sizing.allCases.map(\.rawValue))),
-                .optionalKey("height", .choice(Node.Modifiers.Sizing.allCases.map(\.rawValue))),
-                .optionalKey("alignment", .choice(Node.Modifiers.Alignment.allCases.map(\.rawValue)))
-            ]))),
-            .optionalKey("disabled", .reference("flag")),
-            .optionalKey("concealed", .reference("flag")),
-            .optionalKey("skeleton", .reference("flag")),
-            .optionalKey("privacySensitive", .boolean),
-            .optionalKey("legibilityScrim", .choice(Node.Modifiers.ScrimEdge.allCases.map(\.rawValue))),
-            .optionalKey("componentTokens", .reference("componentTokens"))
-        ])),
+        "modifiers": .object(
+            ObjectShape([
+                .optionalKey(
+                    "padding",
+                    .oneOf([
+                        .reference("spacing"),
+                        .object(
+                            ObjectShape([
+                                .key(
+                                    "edges",
+                                    .list(
+                                        .choice(Node.Modifiers.Edge.allCases.map(\.rawValue)),
+                                        minimum: 1,
+                                        maximum: 6,
+                                        isUnique: true
+                                    )
+                                ),
+                                .key("amount", .reference("spacing"))
+                            ])
+                        )
+                    ])
+                ),
+                .optionalKey("surface", .oneOf([.reference("surfaceRole"), .reference("formula")])),
+                .optionalKey(
+                    "frame",
+                    .object(
+                        ObjectShape([
+                            .optionalKey("width", .choice(Node.Modifiers.Sizing.allCases.map(\.rawValue))),
+                            .optionalKey("height", .choice(Node.Modifiers.Sizing.allCases.map(\.rawValue))),
+                            .optionalKey("alignment", .choice(Node.Modifiers.Alignment.allCases.map(\.rawValue)))
+                        ])
+                    )
+                ),
+                .optionalKey("disabled", .reference("flag")),
+                .optionalKey("concealed", .reference("flag")),
+                .optionalKey("skeleton", .reference("flag")),
+                .optionalKey("privacySensitive", .boolean),
+                .optionalKey("legibilityScrim", .choice(Node.Modifiers.ScrimEdge.allCases.map(\.rawValue))),
+                .optionalKey("componentTokens", .reference("componentTokens"))
+            ])
+        ),
         "componentTokens": .map(
             keys: identifier,
             values: .map(keys: identifier, values: .reference("literal"), minimum: 0, maximum: 64),
@@ -212,7 +237,12 @@ enum Grammar {
             .optionalKey("fallback", .reference("node"))
         ])),
         "parameters": .map(keys: identifier, values: .reference("type"), minimum: 0, maximum: 16),
-        "state": .map(keys: identifier, values: .reference("stateDeclaration"), minimum: 0, maximum: Limits.standard.appState)
+        "state": .map(
+            keys: identifier,
+            values: .reference("stateDeclaration"),
+            minimum: 0,
+            maximum: Limits.standard.appState
+        )
     ]
 
     /// An action: its `do` chooses its keys. Every action may have `if`, `then`, `catch` and `finally`.
@@ -435,21 +465,47 @@ enum Grammar {
         ], exactlyOne: [["endpoint"], ["provider"], ["socket"], ["static", "staticType"]])), minimum: 0, maximum: 64))
     ]))
 
-    static let settings: Shape = .object(ObjectShape(header("settings") + [
-        .key("values", .map(keys: identifier, values: .object(ObjectShape([
-            .key("type", .choice(SettingsDefinition.Kind.allCases.map(\.rawValue))),
-            .key("default", .reference("literal")),
-            .optionalKey("range", .list(.number(minimum: nil, maximum: nil, exclusiveMinimum: false), minimum: 2, maximum: 2)),
-            .optionalKey("choices", .list(.reference("identifier"), maximum: 16, isUnique: true)),
-            .optionalKey("maxLength", .integer(minimum: 1, maximum: 1_024)),
-            .optionalKey("remote", .boolean)
-        ])), minimum: 0, maximum: 256)),
-        .optionalKey("remote", .object(ObjectShape([
-            .key("endpoint", .reference("qualifiedName")),
-            .key("signedBy", .string(publicKey)),
-            .key("refresh", .reference("duration"))
-        ])))
-    ]))
+    static let settings: Shape = .object(
+        ObjectShape(
+            header("settings") + [
+                .key(
+                    "values",
+                    .map(
+                        keys: identifier,
+                        values: .object(
+                            ObjectShape([
+                                .key("type", .choice(SettingsDefinition.Kind.allCases.map(\.rawValue))),
+                                .key("default", .reference("literal")),
+                                .optionalKey(
+                                    "range",
+                                    .list(
+                                        .number(minimum: nil, maximum: nil, exclusiveMinimum: false),
+                                        minimum: 2,
+                                        maximum: 2
+                                    )
+                                ),
+                                .optionalKey("choices", .list(.reference("identifier"), maximum: 16, isUnique: true)),
+                                .optionalKey("maxLength", .integer(minimum: 1, maximum: 1_024)),
+                                .optionalKey("remote", .boolean)
+                            ])
+                        ),
+                        minimum: 0,
+                        maximum: 256
+                    )
+                ),
+                .optionalKey(
+                    "remote",
+                    .object(
+                        ObjectShape([
+                            .key("endpoint", .reference("qualifiedName")),
+                            .key("signedBy", .string(publicKey)),
+                            .key("refresh", .reference("duration"))
+                        ])
+                    )
+                )
+            ]
+        )
+    )
 
     static let lock: Shape = .object(ObjectShape([
         .key("namus", .reference("version")),

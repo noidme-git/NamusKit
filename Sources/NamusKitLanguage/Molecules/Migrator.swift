@@ -13,7 +13,11 @@ public struct Migration: Sendable {
     public let rewrite: @Sendable (JSONValue) throws -> JSONValue
 
     /// A step from `source` to `target`.
-    public init(from source: FormatVersion, to target: FormatVersion, rewrite: @escaping @Sendable (JSONValue) throws -> JSONValue) {
+    public init(
+        from source: FormatVersion,
+        to target: FormatVersion,
+        rewrite: @escaping @Sendable (JSONValue) throws -> JSONValue
+    ) {
         self.source = source
         self.target = target
         self.rewrite = rewrite
@@ -45,13 +49,24 @@ public struct Migrator: Sendable {
     ///   `unknownVersion` when no chain of steps leads from `version` to ``current`` or a step throws.
     public func migrate(_ document: JSONValue, from version: FormatVersion) throws(LanguageError) -> JSONValue {
         guard version <= current else {
-            throw Self.refusal(.unsupportedVersion, "The file is written in format \(version), and this app reads up to \(current). Update the app, or write the file in \(current).")
+            throw Self.refusal(
+                .unsupportedVersion,
+                """
+                The file is written in format \(version), and this app reads up to \(current). Update the app, or \
+                write the file in \(current).
+                """
+            )
         }
         var document = document
         var version = version
         while version < current {
-            guard let step = migrations.first(where: { $0.source == version }), step.target > version, step.target <= current else {
-                throw Self.refusal(.unknownVersion, "No migration brings format \(version) up to \(current). Rewrite the file in \(current).")
+            guard let step = migrations.first(where: { $0.source == version }), step.target > version,
+                step.target <= current
+            else {
+                throw Self.refusal(
+                    .unknownVersion,
+                    "No migration brings format \(version) up to \(current). Rewrite the file in \(current)."
+                )
             }
             do {
                 document = try step.rewrite(document)

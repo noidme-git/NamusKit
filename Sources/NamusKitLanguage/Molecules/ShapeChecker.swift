@@ -31,11 +31,15 @@ struct ShapeChecker {
         }
         switch shape {
         case .reference(let name):
-            guard let resolved = Grammar.definitions[name] else { return problem(.wrongKind, "The grammar has no \(name).") }
+            guard let resolved = Grammar.definitions[name] else {
+                return problem(.wrongKind, "The grammar has no \(name).")
+            }
             return problems(value, resolved, pointer, file)
 
         case .boolean:
-            guard case .bool = value else { return problem(.wrongKind, "Expected true or false, found \(describe(value)).") }
+            guard case .bool = value else {
+                return problem(.wrongKind, "Expected true or false, found \(describe(value)).")
+            }
             return []
 
         case .null:
@@ -43,11 +47,17 @@ struct ShapeChecker {
             return []
 
         case .integer(let minimum, let maximum):
-            guard case .number(let number) = value, number.rounded() == number, Swift.abs(number) <= 9_007_199_254_740_992 else {
+            guard case .number(let number) = value, number.rounded() == number,
+                Swift.abs(number) <= 9_007_199_254_740_992
+            else {
                 return problem(.wrongKind, "Expected a whole number, found \(describe(value)).")
             }
-            if let minimum, number < Double(minimum) { return problem(.outOfRange, "The number is at least \(minimum).") }
-            if let maximum, number > Double(maximum) { return problem(.outOfRange, "The number is at most \(maximum).") }
+            if let minimum, number < Double(minimum) {
+                return problem(.outOfRange, "The number is at least \(minimum).")
+            }
+            if let maximum, number > Double(maximum) {
+                return problem(.outOfRange, "The number is at most \(maximum).")
+            }
             return []
 
         case .number(let minimum, let maximum, let exclusive):
@@ -132,7 +142,12 @@ struct ShapeChecker {
         }
     }
 
-    private static func check(_ text: String, _ rule: StringRule, _ pointer: JSONPointer, _ file: String) -> [Diagnostic] {
+    private static func check(
+        _ text: String,
+        _ rule: StringRule,
+        _ pointer: JSONPointer,
+        _ file: String
+    ) -> [Diagnostic] {
         let length = text.unicodeScalars.count
         if let minimum = rule.minimumLength, length < minimum {
             return [Diagnostic(.outOfRange, file: file, at: pointer, "The string has at least \(minimum) characters.")]
@@ -180,7 +195,9 @@ struct ShapeChecker {
             let complete = present.filter { group in group.allSatisfy { members[$0] != nil } }
             if present.count != 1 || complete.count != 1 {
                 let groups = object.exactlyOne.map { $0.joined(separator: " with ") }.joined(separator: ", or ")
-                found.append(Diagnostic(.notOneOf, file: file, at: pointer, "The object needs exactly one of: \(groups)."))
+                found.append(
+                    Diagnostic(.notOneOf, file: file, at: pointer, "The object needs exactly one of: \(groups).")
+                )
             }
         }
         return found
@@ -200,11 +217,14 @@ struct ShapeChecker {
         }
         // Report the alternative the value was most likely meant as: an object with the alternative's required keys,
         // or the alternative of the same JSON kind.
-        if case .object(let members) = value,
-           let meant = candidates.first(where: { requiredKeys(of: $0.shape).map { $0.allSatisfy { members[$0] != nil } && !$0.isEmpty } ?? false }) {
+        if case .object(let members) = value, let meant = candidates.first(where: {
+            requiredKeys(of: $0.shape).map { $0.allSatisfy { members[$0] != nil } && !$0.isEmpty } ?? false
+        }) {
             return meant.problems
         }
-        if let sameKind = candidates.first(where: { kind(of: $0.shape) == kind(of: value) && kind(of: value) != "object" }) {
+        if let sameKind = candidates.first(where: {
+            kind(of: $0.shape) == kind(of: value) && kind(of: value) != "object"
+        }) {
             return sameKind.problems
         }
         let forms = alternatives.map(describe).joined(separator: ", or ")

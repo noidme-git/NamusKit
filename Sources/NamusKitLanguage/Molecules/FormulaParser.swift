@@ -57,7 +57,10 @@ struct FormulaParser {
         depth = 0
         let syntax = try formula()
         guard position == tokens.count else {
-            throw FormulaSyntaxError(kind: .syntax, message: "Unexpected \(describe(tokens[position])) after the formula.")
+            throw FormulaSyntaxError(
+                kind: .syntax,
+                message: "Unexpected \(describe(tokens[position])) after the formula."
+            )
         }
         return syntax
     }
@@ -98,7 +101,9 @@ struct FormulaParser {
                         index += 1
                         break
                     }
-                    if next.value < 0x20 || next.value == 0x7F { throw fail("A string literal can't hold a control character.") }
+                    if next.value < 0x20 || next.value == 0x7F {
+                        throw fail("A string literal can't hold a control character.")
+                    }
                     if next == "\\" {
                         guard index + 1 < scalars.count, scalars[index + 1] == "'" || scalars[index + 1] == "\\" else {
                             throw fail("In a string literal, a backslash escapes only a quote or a backslash.")
@@ -120,7 +125,9 @@ struct FormulaParser {
                    ASCII.isDigit(UInt8(scalars[end + 1].value)) {
                     isInteger = false
                     end += 1
-                    while end < scalars.count, scalars[end].isASCII, ASCII.isDigit(UInt8(scalars[end].value)) { end += 1 }
+                    while end < scalars.count, scalars[end].isASCII, ASCII.isDigit(UInt8(scalars[end].value)) {
+                        end += 1
+                    }
                 }
                 let text = String(String.UnicodeScalarView(scalars[index..<end]))
                 guard text.count <= 18 else { throw fail("A number in a formula has at most 18 digits.") }
@@ -137,14 +144,18 @@ struct FormulaParser {
                     end += 1
                 }
                 let name = String(String.UnicodeScalarView(scalars[index..<end]))
-                guard name.utf8.count <= Identifier.maximumLength else { throw fail("A name has at most 48 characters.") }
+                guard name.utf8.count <= Identifier.maximumLength else {
+                    throw fail("A name has at most 48 characters.")
+                }
                 tokens.append(.name(name))
                 index = end
             } else {
                 let rest = String(String.UnicodeScalarView(scalars[index..<min(index + 2, scalars.count)]))
                 guard let symbol = symbols.first(where: { rest.hasPrefix($0) }) else {
                     if !scalar.isASCII { throw fail("Outside string literals, a formula is ASCII only.") }
-                    throw fail("A formula can't hold '\(scalar.isASCII && scalar.value >= 0x20 ? String(scalar) : "?")'.")
+                    throw fail(
+                        "A formula can't hold '\(scalar.isASCII && scalar.value >= 0x20 ? String(scalar) : "?")'."
+                    )
                 }
                 tokens.append(.symbol(symbol))
                 index += symbol.unicodeScalars.count

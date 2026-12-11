@@ -96,6 +96,11 @@ public struct ValidatedApp: Sendable {
 
     /// A reader of content held to this app's types and image hosts.
     func contentReader(limits: Limits) -> ContentReader {
-        ContentReader(records: records, enumerations: enumerations, imageHosts: Set(manifest.imageHosts), limits: limits)
+        ContentReader(
+            records: records,
+            enumerations: enumerations,
+            imageHosts: Set(manifest.imageHosts),
+            limits: limits
+        )
     }
 }

@@ -2,6 +2,9 @@ import Foundation
 import Testing
 @testable import NamusKitLanguage
 
+// Each JSON fixture stays on its line, so a case reads as the file a person would write.
+// swiftlint:disable line_length
+
 /// Nodes against their components' schemas, formulas against what they read, and bindings against state.
 @Suite struct ValidatorNodeTests {
     let project = TestProject.minimal
@@ -38,7 +41,8 @@ import Testing
     }
 
     @Test func aConstantPropertyTakesALiteral() {
-        let body = #"{ "type": "Text", "props": { "text": { "string": "home.title" }, "role": { "=": "params.role" } } }"#
+        let body =
+            #"{ "type": "Text", "props": { "text": { "string": "home.title" }, "role": { "=": "params.role" } } }"#
         #expect(project.home(extra: #""params": { "role": "string" },"#, body: body).errors() == [.constantRequired])
     }
 
@@ -91,7 +95,8 @@ import Testing
         let toggle = { (path: String) in
             #"{ "type": "Toggle", "props": { "title": { "string": "home.title" }, "isOn": { "bind": "\#(path)" } } }"#
         }
-        let state = #""state": { "count": { "type": "integer", "initial": 0 }, "isOn": { "type": "bool", "initial": false } },"#
+        let state =
+            #""state": { "count": { "type": "integer", "initial": 0 }, "isOn": { "type": "bool", "initial": false } },"#
         #expect(project.home(extra: state, body: toggle("screen.count")).errors() == [.typeMismatch])
         #expect(project.home(extra: state, body: toggle("screen.missing")).errors() == [.unknownState])
         #expect(project.home(extra: state, body: toggle("screen.isOn")).errors().isEmpty)
@@ -116,7 +121,8 @@ import Testing
     }
 
     @Test func aSlotIsOneTheComponentHas() {
-        let body = #"{ "type": "ListRow", "props": { "title": { "string": "home.title" } }, "slots": { "badge": { "type": "Spacer" } } }"#
+        let body =
+            #"{ "type": "ListRow", "props": { "title": { "string": "home.title" } }, "slots": { "badge": { "type": "Spacer" } } }"#
         #expect(project.home(body: body).errors() == [.unknownSlot])
     }
 
@@ -131,27 +137,36 @@ import Testing
     }
 
     @Test func nodeIDsAreUniqueInAFile() {
-        let body = #"{ "type": "VStack", "children": [ { "type": "Spacer", "id": "gap" }, { "type": "Spacer", "id": "gap" } ] }"#
+        let body =
+            #"{ "type": "VStack", "children": [ { "type": "Spacer", "id": "gap" }, { "type": "Spacer", "id": "gap" } ] }"#
         #expect(project.home(body: body).errors() == [.duplicateNodeID])
     }
 
     @Test func aControlHasANameForVoiceOver() {
-        #expect(project.home(body: #"{ "type": "Icon", "props": { "systemImage": "cart" } }"#).errors() == [.missingAccessibleName])
+        #expect(
+            project.home(body: #"{ "type": "Icon", "props": { "systemImage": "cart" } }"#).errors() == [
+                .missingAccessibleName
+            ]
+        )
         let hidden = #"{ "type": "Icon", "props": { "systemImage": "cart" }, "a11y": { "hidden": true } }"#
         #expect(project.home(body: hidden).errors().isEmpty)
-        let labelled = #"{ "type": "Icon", "props": { "systemImage": "cart" }, "a11y": { "label": { "string": "home.title" } } }"#
+        let labelled =
+            #"{ "type": "Icon", "props": { "systemImage": "cart" }, "a11y": { "label": { "string": "home.title" } } }"#
         #expect(project.home(body: labelled).errors().isEmpty)
     }
 
     @Test func aScreenWithNoHeaderIsAWarning() {
-        let screen = #"{ "namus": "0.1", "kind": "screen", "id": "home", "body": { "type": "Text", "props": { "text": { "string": "home.title" } } } }"#
+        let screen =
+            #"{ "namus": "0.1", "kind": "screen", "id": "home", "body": { "type": "Text", "props": { "text": { "string": "home.title" } } } }"#
         #expect(project.with("screens/home.namus.json", screen).warnings() == [.missingHeader])
     }
 
     @Test func aSurfaceFormulaGivesARole() throws {
-        let body = #"{ "type": "VStack", "modifiers": { "surface": { "=": "params.isMine ? 'outgoingBubble' : 'incomingBubble'" } } }"#
+        let body =
+            #"{ "type": "VStack", "modifiers": { "surface": { "=": "params.isMine ? 'outgoingBubble' : 'incomingBubble'" } } }"#
         try project.home(extra: #""params": { "isMine": "bool" },"#, body: body).validate()
-        let wrong = #"{ "type": "VStack", "modifiers": { "surface": { "=": "params.isMine ? 'outgoingBubble' : 'purple'" } } }"#
+        let wrong =
+            #"{ "type": "VStack", "modifiers": { "surface": { "=": "params.isMine ? 'outgoingBubble' : 'purple'" } } }"#
         #expect(project.home(extra: #""params": { "isMine": "bool" },"#, body: wrong).errors() == [.typeMismatch])
     }
 
@@ -184,14 +199,19 @@ import Testing
     @Test(arguments: ["app", "params", "index", "it", "null"])
     func forEachsElementNameIsntAFixedRoot(name: String) {
         let body = #"""
-        { "type": "ForEach", "props": { "items": { "=": "params.names" }, "key": { "=": "index" }, "as": "\#(name)" },
-          "slots": { "content": { "type": "Spacer" } } }
-        """#
-        #expect(project.home(extra: #""params": { "names": "list<string>" },"#, body: body).errors().contains(.invalidFormat))
+            { "type": "ForEach", "props": { "items": { "=": "params.names" }, "key": { "=": "index" }, "as": "\#(name)" },
+              "slots": { "content": { "type": "Spacer" } } }
+            """#
+        #expect(
+            project.home(extra: #""params": { "names": "list<string>" },"#, body: body).errors().contains(
+                .invalidFormat
+            )
+        )
     }
 
     @Test func dataPhaseNamesOneOfTheScreensSources() {
-        let body = #"{ "type": "DataPhase", "props": { "data": "products" }, "slots": { "loaded": { "type": "Spacer" } } }"#
+        let body =
+            #"{ "type": "DataPhase", "props": { "data": "products" }, "slots": { "loaded": { "type": "Spacer" } } }"#
         #expect(project.home(body: body).errors() == [.unknownSource])
     }
 
@@ -201,7 +221,9 @@ import Testing
           "body": { "type": "Text", "props": { "text": { "=": "params.name" } } } }
         """#
         let body = #"{ "type": "Fragment", "props": { "fragment": "nameLabel", "name": { "verbatim": "ACME" } } }"#
-        #expect(project.with("fragments/nameLabel.namus.json", fragment).home(body: body).errors().contains(.typeMismatch))
+        #expect(
+            project.with("fragments/nameLabel.namus.json", fragment).home(body: body).errors().contains(.typeMismatch)
+        )
     }
 
     @Test func aFragmentsParametersAreChecked() {
@@ -210,10 +232,25 @@ import Testing
           "body": { "type": "Text", "props": { "text": { "=": "params.name" } } } }
         """#
         let base = project.with("fragments/nameLabel.namus.json", fragment)
-        #expect(base.home(body: #"{ "type": "Fragment", "props": { "fragment": "nameLabel" } }"#).errors() == [.parameterMismatch])
-        #expect(base.home(body: #"{ "type": "Fragment", "props": { "fragment": "nameLabel", "name": 3 } }"#).errors() == [.typeMismatch])
-        #expect(base.home(body: #"{ "type": "Fragment", "props": { "fragment": "nameLabel", "name": "Asha" } }"#).errors().isEmpty)
-        #expect(base.home(body: #"{ "type": "Fragment", "props": { "fragment": "missing" } }"#).errors() == [.unknownFragment])
+        #expect(
+            base.home(body: #"{ "type": "Fragment", "props": { "fragment": "nameLabel" } }"#).errors() == [
+                .parameterMismatch
+            ]
+        )
+        #expect(
+            base.home(body: #"{ "type": "Fragment", "props": { "fragment": "nameLabel", "name": 3 } }"#).errors() == [
+                .typeMismatch
+            ]
+        )
+        #expect(
+            base.home(body: #"{ "type": "Fragment", "props": { "fragment": "nameLabel", "name": "Asha" } }"#).errors()
+                .isEmpty
+        )
+        #expect(
+            base.home(body: #"{ "type": "Fragment", "props": { "fragment": "missing" } }"#).errors() == [
+                .unknownFragment
+            ]
+        )
     }
 
     @Test func fragmentsDontInsertThemselves() {
@@ -236,9 +273,12 @@ import Testing
     }
 
     @Test func fragmentsCountOnceForEachTimeTheyreInserted() throws {
-        let fragment = #"{ "namus": "0.1", "kind": "fragment", "id": "pair", "body": { "type": "HStack", "children": [ { "type": "Spacer" }, { "type": "Spacer" } ] } }"#
-        let body = #"{ "type": "VStack", "children": [ { "type": "Fragment", "props": { "fragment": "pair" } }, { "type": "Fragment", "props": { "fragment": "pair" } } ] }"#
+        let fragment =
+            #"{ "namus": "0.1", "kind": "fragment", "id": "pair", "body": { "type": "HStack", "children": [ { "type": "Spacer" }, { "type": "Spacer" } ] } }"#
+        let body =
+            #"{ "type": "VStack", "children": [ { "type": "Fragment", "props": { "fragment": "pair" } }, { "type": "Fragment", "props": { "fragment": "pair" } } ] }"#
         let app = try project.with("fragments/pair.namus.json", fragment).home(body: body).validate()
         #expect(app.nodeCount == 9)
     }
 }
+// swiftlint:enable line_length

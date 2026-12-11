@@ -31,7 +31,9 @@ import Testing
 
     @Test func aChangedFileDoesntLoad() async throws {
         var files = TestProject.minimal.lockedFiles
-        files.contents["screens/home.namus.json"] = Data(TestProject.screen("home", body: #"{ "type": "Spacer" }"#).utf8)
+        files.contents["screens/home.namus.json"] = Data(
+            TestProject.screen("home", body: #"{ "type": "Spacer" }"#).utf8
+        )
         let error = await TemporaryBundle.refusal(files, loader: loader)
         #expect(error?.diagnostics.map(\.code) == [.hashMismatch])
     }
@@ -77,6 +79,7 @@ import Testing
 /// A bundle in a temporary folder, holding a project in its resource folder, removed when the test ends.
 enum TemporaryBundle {
     /// Runs `body` with a bundle whose `Namus` folder holds `files`.
+    @discardableResult
     static func with<Result>(_ files: ProjectFiles, _ body: (Bundle) async throws -> Result) async throws -> Result {
         let root = FileManager.default.temporaryDirectory.appending(path: "language-tests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -86,6 +89,7 @@ enum TemporaryBundle {
     }
 
     /// Runs `body` with a folder holding `files`.
+    @discardableResult
     static func withFolder<Result>(_ files: ProjectFiles, _ body: (URL) throws -> Result) throws -> Result {
         let root = FileManager.default.temporaryDirectory.appending(path: "language-tests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -120,7 +124,10 @@ enum TemporaryBundle {
     private static func write(_ files: ProjectFiles, to folder: URL) throws {
         for (path, data) in files.contents {
             let url = folder.appending(path: path)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try data.write(to: url)
         }
     }

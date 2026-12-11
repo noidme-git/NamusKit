@@ -42,7 +42,9 @@ import Testing
             }
             for (key, member) in members { collectOpenObjects(in: member, at: place + "/" + key, into: &open) }
         case .array(let elements):
-            for (index, element) in elements.enumerated() { collectOpenObjects(in: element, at: "\(place)/\(index)", into: &open) }
+            for (index, element) in elements.enumerated() {
+                collectOpenObjects(in: element, at: "\(place)/\(index)", into: &open)
+            }
         default:
             break
         }
@@ -58,7 +60,10 @@ import Testing
         }
         for (name, data) in files {
             let written = try? Data(contentsOf: Self.folder.appending(path: name))
-            #expect(written == data, "docs/namus/schema/\(name) is out of date: run the tests with NAMUSKIT_UPDATE_SCHEMAS=1")
+            #expect(
+                written == data,
+                "docs/namus/schema/\(name) is out of date: run the tests with NAMUSKIT_UPDATE_SCHEMAS=1"
+            )
         }
         let extra = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path(percentEncoded: false))
             .filter { !$0.hasPrefix(".") && files[$0] == nil }
@@ -70,9 +75,13 @@ import Testing
 @Suite struct ContentReaderTests {
     let reader = ContentReader(
         records: [
-            "Item": RecordType("Item", fields: [
-                RecordType.Field("id", .id), RecordType.Field("count", .integer), RecordType.Field("note", .optional(.string))
-            ])
+            "Item": RecordType(
+                "Item",
+                fields: [
+                    RecordType.Field("id", .id), RecordType.Field("count", .integer),
+                    RecordType.Field("note", .optional(.string))
+                ]
+            )
         ],
         enumerations: ["Size": EnumerationType("Size", cases: ["small", "large"])],
         imageHosts: ["img.example.com"],
@@ -88,12 +97,15 @@ import Testing
         (#""499.00""#, ValueType.decimal, true), ("499", .decimal, false), (#""4.123456789""#, .decimal, false),
         (#""1234567890123456789""#, .decimal, false), (#""-0.5""#, .decimal, true), (#""1e3""#, .decimal, false),
         ("3", .integer, true), ("3.5", .integer, false), (#""3""#, .integer, true),
-        (#""2026-12-11T09:30:00Z""#, .date, true), (#""2026-12-11T09:30:00""#, .date, false), (#""2026-12-11""#, .date, false),
+        (#""2026-12-11T09:30:00Z""#, .date, true), (#""2026-12-11T09:30:00""#, .date, false),
+        (#""2026-12-11""#, .date, false),
         (#""PT5M""#, .duration, true), (#""5 minutes""#, .duration, false),
         (#""small""#, .named("Size"), true), (#""medium""#, .named("Size"), false),
         (#""a1""#, .id, true), (#""has space""#, .id, false), ("\"\"", .id, false),
-        (#"{"amount":"10.00","currency":"INR"}"#, .price, true), (#"{"amount":"10.00","currency":"inr"}"#, .price, false),
-        (#"{"url":"https://img.example.com/a.jpg"}"#, .image, true), (#"{"url":"http://img.example.com/a.jpg"}"#, .image, false),
+        (#"{"amount":"10.00","currency":"INR"}"#, .price, true),
+        (#"{"amount":"10.00","currency":"inr"}"#, .price, false),
+        (#"{"url":"https://img.example.com/a.jpg"}"#, .image, true),
+        (#"{"url":"http://img.example.com/a.jpg"}"#, .image, false),
         (#"{"url":"https://evil.example.com/a.jpg"}"#, .image, false),
         (#"{"status":"limited","remaining":2}"#, .stockStatus, true), (#"{"status":"plenty"}"#, .stockStatus, false),
         (#""delivered""#, .deliveryStatus, true), (#""seen""#, .deliveryStatus, false),
@@ -137,7 +149,8 @@ import Testing
 /// Counting the arguments a String Catalog's formats place.
 @Suite struct StringCatalogTests {
     @Test(arguments: [
-        ("Hello", 0), ("%@", 1), ("%lld items", 1), ("%1$@ from %2$lld ratings", 2), ("%2$@ then %1$@", 2), ("100%%", 0),
+        ("Hello", 0), ("%@", 1), ("%lld items", 1), ("%1$@ from %2$lld ratings", 2), ("%2$@ then %1$@", 2),
+        ("100%%", 0),
         ("%.2f%%", 1), ("%#@items@", 1), ("%-5d|%05.1f", 2), ("%3$@", 3)
     ])
     func argumentsAreCountedAsFoundationReadsThem(format: String, count: Int) {
@@ -153,8 +166,13 @@ import Testing
     }
 
     @Test func aCatalogThatIsntOneIsRefused() {
-        for text in ["[]", #"{"strings":{}}"#, #"{"sourceLanguage":"en","strings":[]}"#, #"{"sourceLanguage":"en","strings":{"a":1}}"#] {
-            #expect(throws: LanguageError.self) { try StringCatalog.read(Data(text.utf8), file: "Namus.xcstrings", limits: .standard).get() }
+        for text in [
+            "[]", #"{"strings":{}}"#, #"{"sourceLanguage":"en","strings":[]}"#,
+            #"{"sourceLanguage":"en","strings":{"a":1}}"#
+        ] {
+            #expect(throws: LanguageError.self) {
+                try StringCatalog.read(Data(text.utf8), file: "Namus.xcstrings", limits: .standard).get()
+            }
         }
     }
 }

@@ -65,13 +65,27 @@ public struct HashLock: Sendable {
     func verify(_ files: ProjectFiles, reader: DefinitionReader) -> [Diagnostic] {
         guard let lockData = files.contents[Self.fileName] else {
             log.error("Refused a project with no lock")
-            return [Diagnostic(.lockMissing, file: Self.fileName, at: .root, "The project has no lock. Write it with the build tool after validating.")]
+            return [
+                Diagnostic(
+                    .lockMissing,
+                    file: Self.fileName,
+                    at: .root,
+                    "The project has no lock. Write it with the build tool after validating."
+                )
+            ]
         }
         let lock: LockFile
         do {
             guard case .lock(let read) = try reader.read(lockData, path: Self.fileName) else {
                 log.error("Refused a project whose lock isn't a lock")
-                return [Diagnostic(.kindMismatch, file: Self.fileName, at: JSONPointer.root.appending("kind"), "The lock's kind is lock.")]
+                return [
+                    Diagnostic(
+                        .kindMismatch,
+                        file: Self.fileName,
+                        at: JSONPointer.root.appending("kind"),
+                        "The lock's kind is lock."
+                    )
+                ]
             }
             lock = read
         } catch {
@@ -81,20 +95,38 @@ public struct HashLock: Sendable {
         var problems: [Diagnostic] = []
         for path in files.paths where Self.isLocked(path) {
             guard let expected = lock.files[path] else {
-                problems.append(Diagnostic(.unlockedFile, file: path, at: .root, "The lock doesn't list this file, so it's never read. Write the lock again after validating."))
+                problems.append(
+                    Diagnostic(
+                        .unlockedFile,
+                        file: path,
+                        at: .root,
+                        "The lock doesn't list this file, so it's never read. Write the lock again after validating."
+                    )
+                )
                 continue
             }
             if let data = files.contents[path], Self.digest(of: data) != expected {
-                problems.append(Diagnostic(.hashMismatch, file: path, at: .root, "The file isn't the one the lock lists. Validate and write the lock again."))
+                problems.append(
+                    Diagnostic(
+                        .hashMismatch,
+                        file: path,
+                        at: .root,
+                        "The file isn't the one the lock lists. Validate and write the lock again."
+                    )
+                )
             }
         }
         for path in lock.files.keys.sorted() where files.contents[path] == nil {
-            problems.append(Diagnostic(.lockedFileMissing, file: path, at: .root, "The lock lists this file, and it isn't there."))
+            problems.append(
+                Diagnostic(.lockedFileMissing, file: path, at: .root, "The lock lists this file, and it isn't there.")
+            )
         }
         if problems.isEmpty {
             log.info("Checked \(lock.files.count) file(s) against the lock")
         } else {
-            log.error("The lock refused the project: \(problems.count) problem(s), first \(public: problems[0].code.number)")
+            log.error(
+                "The lock refused the project: \(problems.count) problem(s), first \(public: problems[0].code.number)"
+            )
         }
         return problems
     }

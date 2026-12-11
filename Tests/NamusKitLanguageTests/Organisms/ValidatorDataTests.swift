@@ -2,6 +2,9 @@ import Foundation
 import Testing
 @testable import NamusKitLanguage
 
+// Each JSON fixture stays on its line, so a case reads as the file a person would write.
+// swiftlint:disable line_length
+
 /// Data files, settings, links and navigation.
 @Suite struct ValidatorDataTests {
     let backend = #""backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } }"#
@@ -13,24 +16,34 @@ import Testing
     // MARK: Data
 
     @Test func anEndpointsBackendIsDeclared() {
-        let file = data(#""endpoints": { "list": { "backend": "store", "method": "GET", "path": ["items"], "response": "string" } }"#)
+        let file = data(
+            #""endpoints": { "list": { "backend": "store", "method": "GET", "path": ["items"], "response": "string" } }"#
+        )
         #expect(TestProject.minimal.with("data/shop.namus.json", file).errors() == [.unknownBackend])
     }
 
     @Test func aPathParameterIsDeclaredAndAlwaysThere() {
-        let undeclared = data(#""endpoints": { "item": { "backend": "api", "method": "GET", "path": ["items", { "param": "id" }], "response": "string" } }"#)
-        let optional = data(#""endpoints": { "item": { "backend": "api", "method": "GET", "path": ["items", { "param": "id" }], "params": { "id": "id?" }, "response": "string" } }"#)
+        let undeclared = data(
+            #""endpoints": { "item": { "backend": "api", "method": "GET", "path": ["items", { "param": "id" }], "response": "string" } }"#
+        )
+        let optional = data(
+            #""endpoints": { "item": { "backend": "api", "method": "GET", "path": ["items", { "param": "id" }], "params": { "id": "id?" }, "response": "string" } }"#
+        )
         let project = TestProject.minimal.manifest(adding: backend)
         #expect(project.with("data/shop.namus.json", undeclared).errors() == [.parameterMismatch])
         #expect(project.with("data/shop.namus.json", optional).errors() == [.typeMismatch])
     }
 
     @Test func aSourceReadsWithGet() {
-        let file = data(#"""
-        "endpoints": { "add": { "backend": "api", "method": "POST", "path": ["items"], "response": "string" } },
-        "sources": { "items": { "endpoint": "add" } }
-        """#)
-        #expect(TestProject.minimal.manifest(adding: backend).with("data/shop.namus.json", file).errors() == [.notOneOf])
+        let file = data(
+            #"""
+            "endpoints": { "add": { "backend": "api", "method": "POST", "path": ["items"], "response": "string" } },
+            "sources": { "items": { "endpoint": "add" } }
+            """#
+        )
+        #expect(
+            TestProject.minimal.manifest(adding: backend).with("data/shop.namus.json", file).errors() == [.notOneOf]
+        )
     }
 
     @Test func aProviderIsRegistered() {
@@ -67,11 +80,16 @@ import Testing
     }
 
     @Test func bundledContentFitsItsType() throws {
-        let file = data(#""types": { "Line": { "name": "string", "number": "string" } }, "sources": { "lines": { "static": "lines.json", "staticType": "list<Line>" } }"#)
+        let file = data(
+            #""types": { "Line": { "name": "string", "number": "string" } }, "sources": { "lines": { "static": "lines.json", "staticType": "list<Line>" } }"#
+        )
         let project = TestProject.minimal.with("data/shop.namus.json", file)
         let good = #"[ { "name": "Help", "number": "1800" } ]"#
         let app = try project.with("data/lines.json", good).validate()
-        #expect(app.bundledContent(of: "shop.lines") == .list([.record(["name": .string("Help"), "number": .string("1800")])]))
+        #expect(
+            app.bundledContent(of: "shop.lines")
+                == .list([.record(["name": .string("Help"), "number": .string("1800")])])
+        )
         #expect(project.with("data/lines.json", #"[ { "name": "Help" } ]"#).errors() == [.contentMismatch])
         #expect(project.errors() == [.unknownSource])
     }
@@ -99,8 +117,14 @@ import Testing
     let key = "XGHOI0vRkvsO7pRCfAVIkPHCerTFY-i88iyrbYUa7I0"
 
     @Test func aSettingsDefaultIsInItsBounds() {
-        #expect(settings(#""limit": { "type": "integer", "default": 50, "range": [1, 20] }"#).errors() == [.valueOutOfRange])
-        #expect(settings(#""style": { "type": "string", "default": "loud", "choices": ["quiet", "plain"] }"#).errors() == [.valueOutOfRange])
+        #expect(
+            settings(#""limit": { "type": "integer", "default": 50, "range": [1, 20] }"#).errors() == [.valueOutOfRange]
+        )
+        #expect(
+            settings(#""style": { "type": "string", "default": "loud", "choices": ["quiet", "plain"] }"#).errors() == [
+                .valueOutOfRange
+            ]
+        )
         #expect(settings(#""flag": { "type": "bool", "default": 3 }"#).errors() == [.typeMismatch])
         #expect(settings(#""flag": { "type": "bool", "default": true, "range": [0, 1] }"#).errors() == [.invalidFormat])
     }
@@ -123,7 +147,9 @@ import Testing
     }
 
     @Test func validatedSettingsGiveTheirDefaults() throws {
-        let app = try settings(#""limit": { "type": "integer", "default": 5 }, "title": { "type": "string", "default": "Hi" }"#).validate()
+        let app = try settings(
+            #""limit": { "type": "integer", "default": 5 }, "title": { "type": "string", "default": "Hi" }"#
+        ).validate()
         #expect(app.settingsDefaults == ["limit": .integer(5), "title": .string("Hi")])
     }
 
@@ -139,7 +165,11 @@ import Testing
     }
 
     @Test func aDeepLinkCoversTheScreensRequiredParameters() {
-        let next = TestProject.screen("item", extra: #""params": { "itemID": "id", "note": "string?" },"#, body: #"{ "type": "Spacer" }"#)
+        let next = TestProject.screen(
+            "item",
+            extra: #""params": { "itemID": "id", "note": "string?" },"#,
+            body: #"{ "type": "Spacer" }"#
+        )
         let link = { (pattern: String) in #""deepLinks": [ { "pattern": "\#(pattern)", "screen": "item" } ]"# }
         let project = TestProject.minimal.with("screens/item.namus.json", next)
         #expect(project.manifest(adding: link("app://item/{itemID}")).errors().isEmpty)
@@ -150,7 +180,10 @@ import Testing
     // MARK: Navigation
 
     @Test func aScreenNothingReachesIsAnErrorInReleaseAndAWarningInDebug() throws {
-        let project = TestProject.minimal.with("screens/lost.namus.json", TestProject.screen("lost", body: #"{ "type": "Spacer" }"#))
+        let project = TestProject.minimal.with(
+            "screens/lost.namus.json",
+            TestProject.screen("lost", body: #"{ "type": "Spacer" }"#)
+        )
         #expect(project.errors(configuration: .release) == [.unreachableScreen])
         let app = try project.validate(configuration: .debug)
         #expect(app.warnings.map(\.code) == [.unreachableScreen])
@@ -158,9 +191,9 @@ import Testing
 
     @Test func aScreenReachedThroughAFragmentIsReachable() throws {
         let fragment = #"""
-        { "namus": "0.1", "kind": "fragment", "id": "more",
-          "body": { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "navigate.push", "screen": "lost" } ] } } }
-        """#
+            { "namus": "0.1", "kind": "fragment", "id": "more",
+              "body": { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "navigate.push", "screen": "lost" } ] } } }
+            """#
         let project = TestProject.minimal
             .with("screens/lost.namus.json", TestProject.screen("lost", body: #"{ "type": "Spacer" }"#))
             .with("fragments/more.namus.json", fragment)
@@ -197,3 +230,4 @@ import Testing
         #expect(app.initialValue(of: count) == .integer(2))
     }
 }
+// swiftlint:enable line_length

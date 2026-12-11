@@ -45,32 +45,6 @@ public struct ScreenDefinition: Hashable, Sendable {
 
     /// An alert or confirmation dialog the screen may show with `alert.show`.
     public struct Alert: Hashable, Sendable {
-        /// How it's shown.
-        public enum Style: String, Hashable, Sendable, CaseIterable {
-            /// An alert.
-            case alert
-            /// A confirmation dialog.
-            case confirmationDialog
-        }
-
-        /// The role a button has.
-        public enum Role: String, Hashable, Sendable, CaseIterable {
-            /// It cancels.
-            case cancel
-            /// It destroys something.
-            case destructive
-        }
-
-        /// One of an alert's buttons.
-        public struct Button: Hashable, Sendable {
-            /// The button's title.
-            public let title: LocalizedText
-            /// Its role; nil for none.
-            public let role: Role?
-            /// What it runs: a person's action.
-            public let actions: [Action]
-        }
-
         /// The title.
         public let title: PropertyValue
         /// The message; nil for none.
@@ -140,4 +114,32 @@ public struct FragmentDefinition: Hashable, Sendable {
     public let parameters: [Identifier: ValueType]
     /// The tree inserted.
     public let body: Node
+}
+
+extension ScreenDefinition.Alert {
+    /// How it's shown.
+    public enum Style: String, Hashable, Sendable, CaseIterable {
+        /// An alert.
+        case alert
+        /// A confirmation dialog.
+        case confirmationDialog
+    }
+
+    /// The role a button has.
+    public enum Role: String, Hashable, Sendable, CaseIterable {
+        /// It cancels.
+        case cancel
+        /// It destroys something.
+        case destructive
+    }
+
+    /// One of an alert's buttons.
+    public struct Button: Hashable, Sendable {
+        /// The button's title.
+        public let title: LocalizedText
+        /// Its role; nil for none.
+        public let role: Role?
+        /// What it runs: a person's action.
+        public let actions: [Action]
+    }
 }

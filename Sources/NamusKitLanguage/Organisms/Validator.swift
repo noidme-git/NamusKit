@@ -41,19 +41,35 @@ struct Validator {
         var (project, diagnostics) = read(files)
         diagnostics += vocabulary.problems
         if !diagnostics.contains(where: { $0.severity == .error }), let manifest = project.manifest {
-            var linker = Linker(project: project, manifest: manifest, vocabulary: vocabulary, limits: limits, configuration: configuration)
+            var linker = Linker(
+                project: project,
+                manifest: manifest,
+                vocabulary: vocabulary,
+                limits: limits,
+                configuration: configuration
+            )
             linker.link()
             diagnostics += linker.diagnostics
             if !diagnostics.contains(where: { $0.severity == .error }) {
                 let warnings = Self.sorted(diagnostics)
-                log.info("Validated an app of \(project.screens.count) screen(s) and \(linker.totalNodes) node(s), with \(warnings.count) warning(s)")
+                log.info(
+                    """
+                    Validated an app of \(project.screens.count) screen(s) and \(linker.totalNodes) node(s), with \
+                    \(warnings.count) warning(s)
+                    """
+                )
                 return linker.validatedApp(warnings: warnings)
             }
         }
         let sorted = Self.sorted(diagnostics)
         let errors = sorted.filter { $0.severity == .error }
         for error in errors.prefix(20) {
-            log.error("Invalid: \(public: error.code.number) \(public: error.code.rawValue) in \(public: Self.loggable(error.file)) at \(public: error.pointer.loggable)")
+            log.error(
+                """
+                Invalid: \(public: error.code.number) \(public: error.code.rawValue) in \
+                \(public: Self.loggable(error.file)) at \(public: error.pointer.loggable)
+                """
+            )
         }
         log.error("Refused an app with \(errors.count) error(s) and \(sorted.count - errors.count) warning(s)")
         throw .invalid(sorted)
@@ -66,8 +82,19 @@ struct Validator {
         var project = ReadProject()
         var diagnostics: [Diagnostic] = []
         guard files.contents.count <= limits.files,
-              files.contents.values.reduce(0, { $0 + $1.count }) <= limits.projectBytes else {
-            return (project, [Diagnostic(.projectTooLarge, file: "", at: .root, "The project has more than \(limits.files) files or \(limits.projectBytes) bytes.")])
+            files.contents.values.reduce(0, { $0 + $1.count }) <= limits.projectBytes
+        else {
+            return (
+                project,
+                [
+                    Diagnostic(
+                        .projectTooLarge,
+                        file: "",
+                        at: .root,
+                        "The project has more than \(limits.files) files or \(limits.projectBytes) bytes."
+                    )
+                ]
+            )
         }
         for path in files.paths {
             guard let data = files.contents[path] else { continue }
@@ -76,10 +103,17 @@ struct Validator {
             case .lock, .fixture:
                 continue
             case .unexpected:
-                diagnostics.append(Diagnostic(
-                    .unexpectedFile, file: path, at: .root,
-                    "No file of a project goes here. A project has app.namus.json, screens/, fragments/, themes/, data/, a settings file, a String Catalog and the lock."
-                ))
+                diagnostics.append(
+                    Diagnostic(
+                        .unexpectedFile,
+                        file: path,
+                        at: .root,
+                        """
+                        No file of a project goes here. A project has app.namus.json, screens/, fragments/, themes/, \
+                        data/, a settings file, a String Catalog and the lock.
+                        """
+                    )
+                )
             case .catalog:
                 switch StringCatalog.read(data, file: path, limits: limits) {
                 case .success(let catalog): project.catalogs[path] = catalog
@@ -97,15 +131,35 @@ struct Validator {
             }
         }
         if project.manifest == nil, !diagnostics.contains(where: { $0.code == .missingManifest }) {
-            diagnostics.append(Diagnostic(.missingManifest, file: FileRole.manifestPath, at: .root, "A project has one app manifest, app.namus.json, at the top of its folder."))
+            diagnostics.append(
+                Diagnostic(
+                    .missingManifest,
+                    file: FileRole.manifestPath,
+                    at: .root,
+                    "A project has one app manifest, app.namus.json, at the top of its folder."
+                )
+            )
         }
         return (project, diagnostics)
     }
 
     /// Puts a definition in its place, or says why it doesn't belong where it is.
-    private func place(_ definition: Definition, expectedKind: String, id: Identifier?, path: String, in project: inout ReadProject) -> [Diagnostic] {
+    private func place(
+        _ definition: Definition,
+        expectedKind: String,
+        id: Identifier?,
+        path: String,
+        in project: inout ReadProject
+    ) -> [Diagnostic] {
         guard definition.kind == expectedKind else {
-            return [Diagnostic(.kindMismatch, file: path, at: JSONPointer.root.appending("kind"), "A file here is of kind \(expectedKind), not \(definition.kind).")]
+            return [
+                Diagnostic(
+                    .kindMismatch,
+                    file: path,
+                    at: JSONPointer.root.appending("kind"),
+                    "A file here is of kind \(expectedKind), not \(definition.kind)."
+                )
+            ]
         }
         let idPointer = JSONPointer.root.appending("id")
         func mismatch(_ actual: Identifier) -> [Diagnostic] {
@@ -130,12 +184,26 @@ struct Validator {
             return mismatch(data.id)
         case .settings(let settings):
             if let existing = project.settings {
-                return [Diagnostic(.duplicateName, file: path, at: .root, "A project has one settings file; \(existing.path) is another.")]
+                return [
+                    Diagnostic(
+                        .duplicateName,
+                        file: path,
+                        at: .root,
+                        "A project has one settings file; \(existing.path) is another."
+                    )
+                ]
             }
             project.settings = Located(path: path, value: settings)
             return mismatch(settings.id)
         case .lock:
-            return [Diagnostic(.kindMismatch, file: path, at: JSONPointer.root.appending("kind"), "The lock is namus.lock.json, at the top of the project.")]
+            return [
+                Diagnostic(
+                    .kindMismatch,
+                    file: path,
+                    at: JSONPointer.root.appending("kind"),
+                    "The lock is namus.lock.json, at the top of the project."
+                )
+            ]
         }
     }
 
@@ -144,7 +212,9 @@ struct Validator {
     /// Diagnostics in a stable order: by file, then where in it, then code.
     static func sorted(_ diagnostics: [Diagnostic]) -> [Diagnostic] {
         diagnostics.sorted {
-            ($0.file, $0.pointer.description, $0.code.number, $0.message) < ($1.file, $1.pointer.description, $1.code.number, $1.message)
+            ($0.file, $0.pointer.description, $0.code.number, $0.message) < (
+                $1.file, $1.pointer.description, $1.code.number, $1.message
+            )
         }
     }
 
@@ -154,7 +224,9 @@ struct Validator {
         guard !path.isEmpty else { return "-" }
         let isPlain = path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { part in
             (1...64).contains(part.utf8.count)
-                && part.utf8.allSatisfy { ASCII.isLetterOrDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "-") }
+                && part.utf8.allSatisfy {
+                    ASCII.isLetterOrDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "-")
+                }
         }
         return isPlain ? path : "*"
     }
@@ -213,7 +285,8 @@ enum FileRole: Equatable {
                 self = .lock
             } else if name.hasSuffix(".xcstrings"), name.count > ".xcstrings".count {
                 self = .catalog
-            } else if name.hasSuffix(Self.suffix), let id = Identifier(rawValue: String(name.dropLast(Self.suffix.count))) {
+            } else if name.hasSuffix(Self.suffix),
+                      let id = Identifier(rawValue: String(name.dropLast(Self.suffix.count))) {
                 self = .definition(kind: "settings", id: id)
             } else {
                 self = .unexpected

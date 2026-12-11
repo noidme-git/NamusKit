@@ -57,10 +57,8 @@ public struct Node: Hashable, Sendable {
     }
 
     /// The nodes the node holds directly: its children, its slots (by label) and its fallback.
-    var containedNodes: [(key: String, index: Int?, node: Node)] {
-        children.enumerated().map { ("children", $0.offset, $0.element) }
-            + slots.sorted { $0.key < $1.key }.map { ("slots/" + $0.key.rawValue, nil, $0.value) }
-            + fallbackStorage.map { ("fallback", nil, $0) }
+    var containedNodes: [Node] {
+        children + slots.sorted { $0.key < $1.key }.map(\.value) + fallbackStorage
     }
 }
 
@@ -68,90 +66,6 @@ extension Node {
     /// How a node is placed and shown. Every value comes from the theme: spacing by name, surfaces by role, frames
     /// that fill or fit. There's no point size, colour, font or radius.
     public struct Modifiers: Hashable, Sendable {
-        /// The theme's spacing, by name.
-        public enum Spacing: String, Hashable, Sendable, CaseIterable {
-            /// The smallest spacing.
-            case xxSmall
-            /// Very small spacing.
-            case xSmall
-            /// Small spacing.
-            case small
-            /// The default spacing.
-            case medium
-            /// Large spacing.
-            case large
-            /// Very large spacing.
-            case xLarge
-            /// Larger spacing.
-            case xxLarge
-            /// The largest spacing.
-            case xxxLarge
-        }
-
-        /// An edge padding applies to. Leading and trailing follow the reading direction.
-        public enum Edge: String, Hashable, Sendable, CaseIterable {
-            /// The top edge.
-            case top
-            /// The bottom edge.
-            case bottom
-            /// The edge where reading starts.
-            case leading
-            /// The edge where reading ends.
-            case trailing
-            /// Leading and trailing.
-            case horizontal
-            /// Top and bottom.
-            case vertical
-        }
-
-        /// Padding on every edge, or on some.
-        public enum Padding: Hashable, Sendable {
-            /// The same spacing on every edge.
-            case all(Spacing)
-            /// Spacing on the given edges.
-            case edges(Set<Edge>, Spacing)
-        }
-
-        /// How a frame sizes along one axis.
-        public enum Sizing: String, Hashable, Sendable, CaseIterable {
-            /// As large as the space offered.
-            case fill
-            /// As large as the content.
-            case fit
-        }
-
-        /// Where content sits in a larger frame.
-        public enum Alignment: String, Hashable, Sendable, CaseIterable {
-            /// At the leading edge.
-            case leading
-            /// In the middle.
-            case center
-            /// At the trailing edge.
-            case trailing
-            /// At the top.
-            case top
-            /// At the bottom.
-            case bottom
-        }
-
-        /// How a node fills the space it's offered.
-        public struct Frame: Hashable, Sendable {
-            /// How the width sizes; nil to leave it to the component.
-            public let width: Sizing?
-            /// How the height sizes; nil to leave it to the component.
-            public let height: Sizing?
-            /// Where the content sits; nil for the centre.
-            public let alignment: Alignment?
-        }
-
-        /// The edge a legibility scrim darkens behind text over media.
-        public enum ScrimEdge: String, Hashable, Sendable, CaseIterable {
-            /// The top edge.
-            case top
-            /// The bottom edge.
-            case bottom
-        }
-
         /// The theme's surface roles a node may ask for.
         static let surfaceRoles = [
             "background", "card", "field", "chip", "bar", "floatingControl", "sheet", "menu", "overlayOnMedia",
@@ -185,14 +99,6 @@ extension Node {
 
     /// What VoiceOver reads for a node, beyond what its component gives.
     public struct Accessibility: Hashable, Sendable {
-        /// A named action VoiceOver offers, as a component's swipe or hold actions are offered.
-        public struct CustomAction: Hashable, Sendable {
-            /// The action's name: words, untranslated words, or a formula.
-            public let name: PropertyValue
-            /// The actions it runs.
-            public let actions: [Action]
-        }
-
         /// The label: words, untranslated words, or a formula.
         public var label: PropertyValue?
         /// The hint.
@@ -212,5 +118,101 @@ extension Node {
 
         /// Nothing beyond what the component gives.
         public init() {}
+    }
+}
+
+extension Node.Modifiers {
+    /// The theme's spacing, by name.
+    public enum Spacing: String, Hashable, Sendable, CaseIterable {
+        /// The smallest spacing.
+        case xxSmall
+        /// Very small spacing.
+        case xSmall
+        /// Small spacing.
+        case small
+        /// The default spacing.
+        case medium
+        /// Large spacing.
+        case large
+        /// Very large spacing.
+        case xLarge
+        /// Larger spacing.
+        case xxLarge
+        /// The largest spacing.
+        case xxxLarge
+    }
+
+    /// An edge padding applies to. Leading and trailing follow the reading direction.
+    public enum Edge: String, Hashable, Sendable, CaseIterable {
+        /// The top edge.
+        case top
+        /// The bottom edge.
+        case bottom
+        /// The edge where reading starts.
+        case leading
+        /// The edge where reading ends.
+        case trailing
+        /// Leading and trailing.
+        case horizontal
+        /// Top and bottom.
+        case vertical
+    }
+
+    /// Padding on every edge, or on some.
+    public enum Padding: Hashable, Sendable {
+        /// The same spacing on every edge.
+        case all(Spacing)
+        /// Spacing on the given edges.
+        case edges(Set<Edge>, Spacing)
+    }
+
+    /// How a frame sizes along one axis.
+    public enum Sizing: String, Hashable, Sendable, CaseIterable {
+        /// As large as the space offered.
+        case fill
+        /// As large as the content.
+        case fit
+    }
+
+    /// Where content sits in a larger frame.
+    public enum Alignment: String, Hashable, Sendable, CaseIterable {
+        /// At the leading edge.
+        case leading
+        /// In the middle.
+        case center
+        /// At the trailing edge.
+        case trailing
+        /// At the top.
+        case top
+        /// At the bottom.
+        case bottom
+    }
+
+    /// How a node fills the space it's offered.
+    public struct Frame: Hashable, Sendable {
+        /// How the width sizes; nil to leave it to the component.
+        public let width: Sizing?
+        /// How the height sizes; nil to leave it to the component.
+        public let height: Sizing?
+        /// Where the content sits; nil for the centre.
+        public let alignment: Alignment?
+    }
+
+    /// The edge a legibility scrim darkens behind text over media.
+    public enum ScrimEdge: String, Hashable, Sendable, CaseIterable {
+        /// The top edge.
+        case top
+        /// The bottom edge.
+        case bottom
+    }
+}
+
+extension Node.Accessibility {
+    /// A named action VoiceOver offers, as a component's swipe or hold actions are offered.
+    public struct CustomAction: Hashable, Sendable {
+        /// The action's name: words, untranslated words, or a formula.
+        public let name: PropertyValue
+        /// The actions it runs.
+        public let actions: [Action]
     }
 }
