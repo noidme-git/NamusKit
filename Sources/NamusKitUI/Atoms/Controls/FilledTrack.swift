@@ -16,6 +16,8 @@ import SwiftUI
 ///
 /// It's a part, kept inside the kit until an app needs to build its own slider or meter: the view around it is the
 /// element VoiceOver reads, so VoiceOver skips it, and it writes nothing to the log.
+///
+/// - Used by: ``CapacityGaugeStyle``, ``PageIndicator``'s segments, and the slider's samples.
 struct FilledTrack: View {
     private let filled: ClosedRange<Double>
     private let tone: Tone

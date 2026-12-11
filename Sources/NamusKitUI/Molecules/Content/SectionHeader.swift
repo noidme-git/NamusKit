@@ -1,0 +1,167 @@
+import NamusKitCore
+import SwiftUI
+
+/// The title of a section of a screen, with how many things it holds and an action for all of them, such as "Similar
+/// items 24 · See all".
+///
+/// ```swift
+/// SectionHeader("Similar items", count: similar.count, actionTitle: "See all") { showAll() }
+/// SectionHeader("Recent")
+/// ```
+///
+/// The title is in the headline role unless its ``SectionHeaderTokens`` say otherwise, the count after it in the
+/// secondary role, in the person's digits, and the action at the trailing edge, a ``TextButtonStyle`` button in the
+/// tokens' tone. At accessibility text sizes the action goes under the title, so neither is squeezed; the title wraps
+/// rather than being cut short. It keeps the theme's smallest spacing, grown with the text, around its edges, so the
+/// marks Devanagari, Tamil and Telugu draw above and below the line stay inside it. The title and the action's words
+/// are the same kind: both localized keys, both resources, both strings shown as they are, or both `Text`.
+///
+/// VoiceOver reads the title and count as one heading, "Similar items, 24", then the action as a button named by its
+/// words, which Voice Control answers to. Hardware keyboards and Full Keyboard Access reach the action, which shows the
+/// theme's focus ring and takes taps over at least ``HitArea/minimumSize``. Disabled, the action's words turn to the
+/// secondary text colour.
+///
+/// It writes to the log under "ui.section-header", at info, each tap on its action; never its title or the action's
+/// words.
+///
+/// Don't use it inside a `List` section: give the section a header there, which the system styles. Don't make the title
+/// a button: put what it opens in the action.
+///
+/// - Made of: the title in a text role, a ``CountText``, a button in ``TextButtonStyle``, and room for script marks.
+/// - Used by: an app's storefront rails, search results and profile sections.
+public struct SectionHeader: View {
+    private let title: Text
+    private let count: Int?
+    private let actionTitle: Text?
+    private let action: (() -> Void)?
+
+    /// Creates a section header titled by a localized string from the app's main bundle, its action named by another.
+    ///
+    /// - Parameters:
+    ///   - titleKey: The section's title.
+    ///   - count: How many things the section holds, shown after the title; none by default.
+    ///   - actionTitle: The words of the action, such as "See all"; with `action`, the header has a button.
+    ///   - action: What the button does.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        count: Int? = nil,
+        actionTitle: LocalizedStringKey? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(Text(titleKey), count: count, actionTitle: actionTitle.map { Text($0) }, action: action)
+    }
+
+    /// Creates a section header titled by a localized string resource, such as one from a package's own bundle, its
+    /// action named by another.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        count: Int? = nil,
+        actionTitle: LocalizedStringResource? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(Text(titleResource), count: count, actionTitle: actionTitle.map { Text($0) }, action: action)
+    }
+
+    /// Creates a section header titled by a string shown as it is, its action named by another.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        count: Int? = nil,
+        actionTitle: Title? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(Text(title), count: count, actionTitle: actionTitle.map { Text($0) }, action: action)
+    }
+
+    /// Creates a section header titled by a `Text` you have formatted, its action named by another.
+    ///
+    /// - Parameters:
+    ///   - title: The section's title.
+    ///   - count: How many things the section holds, shown after the title; none by default.
+    ///   - actionTitle: The words of the action, such as "See all"; with `action`, the header has a button.
+    ///   - action: What the button does.
+    public init(_ title: Text, count: Int? = nil, actionTitle: Text? = nil, action: (() -> Void)? = nil) {
+        self.title = title
+        self.count = count
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    /// The header.
+    public var body: some View {
+        let tokens = theme.components.sectionHeader
+        let layout = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: tokens.spacing(in: theme),
+            stackedSpacing: theme.spacing.xxSmall
+        )
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
+                title
+                    .textRole(tokens.resolvedTitleTextRole)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let count {
+                    CountText(count)
+                        .textRole(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .viewAccessibility(SectionHeaderLook.titleAccessibility)
+            if let actionTitle, let action {
+                Button {
+                    Self.perform(action, events: SectionHeaderEvents(log: log))
+                } label: {
+                    actionTitle
+                }
+                .buttonStyle(TextButtonStyle(tone: tokens.resolvedActionTone))
+            }
+        }
+        .textMarkRoom()
+    }
+
+    /// What a tap on the action does: writes it to `events`, then runs `action`.
+    static func perform(_ action: () -> Void, events: SectionHeaderEvents) {
+        events.actionTapped()
+        action()
+    }
+}
+
+/// What VoiceOver hears of a section header: pure value code, which writes nothing to the log.
+enum SectionHeaderLook {
+    /// The title and count: one element, read as a heading.
+    static let titleAccessibility = ViewAccessibility(element: .combined, traits: .isHeader)
+}
+
+/// What a section header writes to the log, under "ui.section-header": each tap on its action. Never its words.
+struct SectionHeaderEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.section-header"
+
+    /// Events written to `log`, under the section header's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// People tapped the header's action.
+    func actionTapped() {
+        log.info("actionTapped")
+    }
+}
+
+#Preview("Section header") {
+    ThemesPreview {
+        SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {}
+            .frame(width: 300)
+        SectionHeader(String("Recent"))
+            .frame(width: 300)
+        SectionHeader(String("Reviews"), actionTitle: String("Write one")) {}
+            .componentTokens(\.sectionHeader, SectionHeaderTokens(titleTextRole: .title, actionTone: .success))
+            .frame(width: 300)
+    }
+}

@@ -128,6 +128,19 @@ enum ConcealedLook {
         .reading(.given(label))
     }
 
+    /// "Hidden": what VoiceOver reads for anything hidden until the person may see it, after an image's label or as a
+    /// detail's value. The one place the word is declared, so it has one translator's comment.
+    static var hidden: LocalizedStringResource {
+        LocalizedStringResource(
+            "Hidden",
+            bundle: #bundle,
+            comment: """
+                What VoiceOver reads for anything hidden until the person may see it: after an image's label, or as \
+                the value of a detail such as a profile's income.
+                """
+        )
+    }
+
     /// The symbol for anything hidden until the person may see it: a lock. The one place it's decided; a hidden
     /// image's placeholder shows it too.
     static let symbol = "lock.fill"
