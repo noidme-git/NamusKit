@@ -27,6 +27,8 @@ public struct ValidatedApp: Sendable {
     public let records: [String: RecordType]
     /// The enumerations content may hold, by name.
     public let enumerations: [String: EnumerationType]
+    /// The limits the app was validated with, which its content, state and settings are read with too.
+    public let limits: Limits
     /// The bundled content of static sources, as read and checked, by its file name in `data/`.
     let bundledContent: [String: Value]
 
@@ -42,6 +44,7 @@ public struct ValidatedApp: Sendable {
         nodeCount: Int,
         records: [String: RecordType],
         enumerations: [String: EnumerationType],
+        limits: Limits,
         bundledContent: [String: Value]
     ) {
         self.manifest = manifest
@@ -55,6 +58,7 @@ public struct ValidatedApp: Sendable {
         self.nodeCount = nodeCount
         self.records = records
         self.enumerations = enumerations
+        self.limits = limits
         self.bundledContent = bundledContent
     }
 
@@ -80,13 +84,13 @@ public struct ValidatedApp: Sendable {
     /// The value state starts with, and goes back to when reset: its declaration's initial literal, as a value of its
     /// type.
     public func initialValue(of declaration: StateDeclaration) -> Value {
-        var reader = contentReader(limits: .standard)
+        var reader = contentReader
         return reader.read(declaration.initial, as: declaration.type) ?? .null
     }
 
     /// The bundled value of every setting, by key: what formulas read until verified remote values replace some.
     public var settingsDefaults: [Identifier: Value] {
-        var reader = contentReader(limits: .standard)
+        var reader = contentReader
         var values: [Identifier: Value] = [:]
         for (key, setting) in settings?.values ?? [:] {
             values[key] = reader.read(setting.defaultValue, as: setting.kind.valueType) ?? .null
@@ -94,8 +98,8 @@ public struct ValidatedApp: Sendable {
         return values
     }
 
-    /// A reader of content held to this app's types and image hosts.
-    func contentReader(limits: Limits) -> ContentReader {
+    /// A reader of content held to this app's types, image hosts and limits.
+    var contentReader: ContentReader {
         ContentReader(
             records: records,
             enumerations: enumerations,

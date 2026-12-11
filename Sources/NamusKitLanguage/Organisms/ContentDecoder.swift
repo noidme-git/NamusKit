@@ -22,13 +22,13 @@ public struct ContentDecoder: Sendable {
     private let limits: Limits
     private let log: Log
 
-    /// A decoder of content for `app`'s types and image hosts, noting what it refuses and drops under
-    /// "language.content": counts and type names, never a value.
-    public init(app: ValidatedApp, limits: Limits = .standard, log: Log = .disabled) {
+    /// A decoder of content for `app`'s types, image hosts and the limits it was validated with, noting what it
+    /// refuses and drops under "language.content": counts and type names, never a value.
+    public init(app: ValidatedApp, log: Log = .disabled) {
         records = app.records
         enumerations = app.enumerations
         imageHosts = Set(app.manifest.imageHosts)
-        self.limits = limits
+        limits = app.limits
         var log = log
         log.category = "language.content"
         self.log = log

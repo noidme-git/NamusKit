@@ -32,12 +32,19 @@ public enum LanguageError: Error, Hashable, Sendable {
         case notDeclared
         /// The payload is larger than the limit.
         case tooLarge
-        /// The payload isn't the signed envelope: strict JSON with exactly `values` and `signature`.
+        /// The payload isn't the signed envelope: strict JSON with exactly `payload` and `signature`, the payload an
+        /// object of exactly `app`, `expires`, `sequence` and `values`.
         case malformed
-        /// The values aren't canonical JSON, so the bytes signed could be read two ways.
+        /// The payload isn't canonical JSON, so the bytes signed could be read two ways.
         case notCanonical
-        /// The signature doesn't verify with the manifest's key.
+        /// The signature doesn't verify with the settings file's key.
         case signatureInvalid
+        /// The payload was signed for another app.
+        case wrongApp
+        /// The payload's expiry has passed.
+        case expired
+        /// The payload's sequence is lower than the last one accepted: an older payload, replayed.
+        case replayed
     }
 
     /// The project has errors: each diagnostic says what and where. Warnings come with them.
@@ -49,7 +56,7 @@ public enum LanguageError: Error, Hashable, Sendable {
     /// Content doesn't fit its declared type at the top, so there's no value to show.
     case contentMismatch
 
-    /// The errors among the diagnostics of ``invalid(_:)``; empty for the other cases.
+    /// Every diagnostic of ``invalid(_:)``, errors and the warnings that came with them; empty for the other cases.
     public var diagnostics: [Diagnostic] {
         if case .invalid(let diagnostics) = self { return diagnostics }
         return []
