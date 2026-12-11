@@ -14,7 +14,8 @@ struct SwipeActionQuotaBadge: View {
     }
 }
 
-/// What a swipe action bar shows of its buttons' allowances, and which changes of band it writes: pure value code, which writes only what its caller passes it.
+/// What a swipe action bar shows of its buttons' allowances, and which changes of band it writes: pure value code,
+/// which writes only what its caller passes it.
 extension SwipeActionBarLook {
     /// The symbol of an unlimited allowance.
     static let unlimitedSymbol = "infinity"
