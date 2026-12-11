@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the molecules that answer what people do or show how others answered: the toast, the swipe action
-/// bar under a card and the rows of a rating breakdown.
+/// bar under a card, with its allowances and a boost under way, and the rows of a rating breakdown.
 enum FeedbackSample: String, CaseIterable {
     case toast
     case toastWithAction
@@ -11,6 +11,7 @@ enum FeedbackSample: String, CaseIterable {
     case histogramRow
     case histogramRowSelected
     case histogramRowEmpty
+    case swipeActionBarBoosted
 }
 
 /// One of the feedback molecules' samples, drawn with the theme above it.
@@ -46,9 +47,9 @@ struct FeedbackSampleView: View {
             SwipeActionBar(
                 actions: [
                     SwipeActionBar.Action(.pass),
-                    SwipeActionBar.Action(.highlight, count: 3),
+                    SwipeActionBar.Action(.highlight, quota: .limited(remaining: 3)),
                     SwipeActionBar.Action(.like),
-                    SwipeActionBar.Action(.boost, count: 0, isEnabled: false)
+                    SwipeActionBar.Action(.boost, quota: .limited(remaining: 0), isEnabled: false)
                 ]
             ) { _ in }
         case .histogramRow:
@@ -60,6 +61,14 @@ struct FeedbackSampleView: View {
         case .histogramRowEmpty:
             HistogramRow(String("1 ★"), fraction: 0, count: 0, bucket: 1)
                 .frame(width: Self.width)
+        case .swipeActionBarBoosted:
+            SwipeActionBar(
+                actions: [
+                    SwipeActionBar.Action(.pass),
+                    SwipeActionBar.Action(.boost, quota: .unlimited, effectProgress: 0.4),
+                    SwipeActionBar.Action(.like)
+                ]
+            ) { _ in }
         }
     }
 }

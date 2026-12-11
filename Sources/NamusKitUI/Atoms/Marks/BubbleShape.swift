@@ -27,7 +27,8 @@ import SwiftUI
 /// only draws, and writes nothing to the log.
 ///
 /// - Made of: a path with the theme's medium and small corner radii, and a tail where bubbles have tails.
-/// - Used by: an app's message and typing bubbles, as the shape it gives `surface(_:in:)`.
+/// - Used by: ``ThemePicker``'s samples, and an app's message and typing bubbles, as the shape it gives
+///   `surface(_:in:)`.
 public struct BubbleShape: InsettableShape {
     /// The side the author's tail points at: trailing for the person using the app, leading for everyone else.
     public var side: HorizontalEdge

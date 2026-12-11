@@ -67,12 +67,14 @@ import Testing
     ]
 
     /// The project: a backend that allows sensitive values and one that doesn't, a link, a native screen, notes
-    /// with a sensitive field, and the home screen's `body`.
-    static func project(body: String) -> TestProject {
-        TestProject.minimal
+    /// with a sensitive field, and the home screen's `body`, declaring the capabilities the suite uses and `extra`.
+    static func project(body: String, declaring extra: String? = nil) -> TestProject {
+        let declared = ["api.send", "link.open", "share.show", "note.find", "note.check", "note.tag", "contact.pick", "conversation.markRead"]
+            + (extra.map { [$0] } ?? [])
+        return TestProject.minimal
             .manifest(
                 adding: #"""
-                    "capabilities": ["api.send", "link.open", "share.show", "note.find", "note.check", "note.tag", "contact.pick"],
+                    "capabilities": [\#(declared.map { "\"\($0)\"" }.joined(separator: ", "))],
                     "backends": {
                       "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" },
                       "vault": { "baseURL": "https://vault.example.com/v1/", "route": "direct", "allowsSensitive": true }
@@ -122,11 +124,28 @@ import Testing
 
     /// A list a sensitive value chose: the tags that match the draft.
     static func rows(_ content: String) -> String {
-        #"""
-        { "type": "VStack", "children": [ { "type": "ForEach", "props": { "items": { "=": "filter(screen.tags, it == screen.draft)" }, "key": { "=": "item" } },
-          "slots": { "content": \#(content) } } ] }
-        """#
+        #"{ "type": "VStack", "children": [ \#(forEach("filter(screen.tags, it == screen.draft)", content)) ] }"#
     }
+
+    /// A `ForEach` over `items` that binds each element as `name`, with `content` in each row.
+    static func forEach(_ items: String, as name: String = "item", _ content: String) -> String {
+        #"{ "type": "ForEach", "props": { "items": { "=": "\#(items)" }, "key": { "=": "\#(name)" }, "as": "\#(name)" }, "slots": { "content": \#(content) } }"#
+    }
+
+    /// A fragment whose button tags a note with the label it's given, which isn't a sensitive parameter.
+    static let labelFragment = #"""
+        { "namus": "0.1", "kind": "fragment", "id": "row", "params": { "label": "string" },
+          "body": { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "note.tag", "with": { "label": { "=": "params.label" } } } ] } } }
+        """#
+
+    /// A fragment that marks a conversation read each time it appears.
+    static let appearingFragment = #"""
+        { "namus": "0.1", "kind": "fragment", "id": "seen",
+          "body": { "type": "ProgressView", "on": { "appear": [ { "do": "conversation.markRead", "with": { "conversationID": "c1" } } ] } } }
+        """#
+
+    /// A row that writes a constant each time it appears.
+    static let appearingRow = #"{ "type": "ProgressView", "on": { "appear": [ { "do": "state.set", "path": "screen.copy", "value": "seen" } ] } }"#
 
     @Test func aPersonsTapOnARowSendsTheRowsOwnValues() throws {
         let tap = #"{ "do": "state.set", "path": "screen.copy", "value": { "=": "item" } }"#
@@ -156,6 +175,43 @@ import Testing
         try Self.project(body: Self.rows(insert("'home'"))).with("fragments/row.namus.json", fragment).validate()
     }
 
+    /// What an inner row binds is chosen when its list is computed from an element the sensitive value chose, so a
+    /// fragment's parameter gets it sensitive. The control's inner list doesn't read the chosen element.
+    @Test(arguments: ["tag", "index == 0 ? 'first' : 'later'"])
+    func aValueFromAnElementASensitiveValueChoseIsChosenToo(label: String) throws {
+        let insert = #"{ "type": "Fragment", "props": { "fragment": "row", "label": { "=": "\#(label)" } } }"#
+        let nested = { (inner: String) in Self.rows(Self.forEach(inner, as: "tag", insert)) }
+        let refused = Self.project(body: nested("filter(screen.tags, it == item)"))
+            .with("fragments/row.namus.json", Self.labelFragment)
+        #expect(refused.errors() == [.sensitiveFlow])
+        try Self.project(body: nested("screen.tags")).with("fragments/row.namus.json", Self.labelFragment).validate()
+    }
+
+    /// How often an `appear` runs tells how many rows a sensitive value chose, so in such a row, and in every row
+    /// inside one, only a person's own action runs actions.
+    @Test(arguments: [
+        rows(appearingRow),
+        rows(forEach("filter(screen.tags, it == item)", as: "tag", appearingRow)),
+        rows(forEach("screen.tags", as: "tag", appearingRow))
+    ])
+    func anEventAPersonDoesntTriggerRunsNothingInARowASensitiveValueDecides(body: String) throws {
+        #expect(Self.project(body: body).errors() == [.sensitiveFlow])
+    }
+
+    @Test func rowsNoSensitiveValueDecidesRunWhatTheyAppearWith() throws {
+        let body = #"{ "type": "VStack", "children": [ \#(Self.forEach("filter(screen.tags, it == 'home')", Self.appearingRow)) ] }"#
+        try Self.project(body: body).validate()
+        try Self.project(body: Self.rows(Self.button(#"{ "do": "state.set", "path": "screen.copy", "value": "seen" }"#))).validate()
+    }
+
+    @Test func aFragmentThatActsAsItAppearsIsntInsertedInARowASensitiveValueDecides() throws {
+        let insert = #"{ "type": "Fragment", "props": { "fragment": "seen" } }"#
+        let refused = Self.project(body: Self.rows(insert)).with("fragments/seen.namus.json", Self.appearingFragment)
+        #expect(refused.errors() == [.sensitiveFlow])
+        let shown = #"{ "type": "VStack", "children": [ \#(insert) ] }"#
+        try Self.project(body: shown).with("fragments/seen.namus.json", Self.appearingFragment).validate()
+    }
+
     // MARK: The share sheet
 
     @Test func theShareSheetTakesSensitiveTextAPersonChoosesToShare() throws {
@@ -164,6 +220,18 @@ import Testing
     }
 
     // MARK: Results
+
+    /// A capability that reads the location, with no argument to follow, gives a sensitive result unless its kit
+    /// vouches for it.
+    @Test(arguments: [(Capability.ResultSensitivity?.none, true), (.never, false)])
+    func theLocationIsSensitiveWithoutAnArgument(sensitivity: Capability.ResultSensitivity?, isRefused: Bool) {
+        let vocabulary = TestVocabulary.vocabulary { registry in
+            registry.add(Capability("place.current", result: .string, resultSensitivity: sensitivity, effects: [.location]) { _ in .string("") })
+        }
+        let send = #"{ "do": "place.current", "then": [ { "do": "api.send", "endpoint": "notes.save", "with": { "text": { "=": "result" } } } ] }"#
+        let project = Self.project(body: Self.button(send), declaring: "place.current")
+        #expect(project.errors(vocabulary: vocabulary) == (isRefused ? [.sensitiveFlow] : []))
+    }
 
     @Test func aResultTheKitVouchesForIsntSensitive() throws {
         let check = #"{ "do": "note.check", "with": { "text": { "=": "screen.draft" } }, "then": [ { "do": "state.set", "path": "screen.copy", "value": { "=": "result ? 'kept' : 'lost'" } } ] }"#

@@ -30,8 +30,8 @@ public struct AppLoader: Sendable {
     ///   - vocabulary: What kits and the app registered.
     ///   - limits: The bounds every file is held to.
     ///   - configuration: The build's configuration. A screen nothing reaches is an error in a release build and a
-    ///     warning in a debug one, so work in progress still runs. Only a debug build of the app may check as debug:
-    ///     a release build checks as release whatever's asked.
+    ///     warning in a debug one, so work in progress still runs. Only a debug build of this kit may check as debug:
+    ///     a release build of this kit checks as release whatever's asked.
     ///   - clock: The clock loading is timed on. Tests pass one they move by hand.
     ///   - log: Where loading is noted, under "language.loader" and its parts: counts, codes and the time taken, never
     ///     a file's content.
@@ -42,9 +42,24 @@ public struct AppLoader: Sendable {
         clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled
     ) {
+        self.init(
+            vocabulary: vocabulary, limits: limits, configuration: configuration, compiledAs: .compiled, clock: clock,
+            log: log
+        )
+    }
+
+    /// A loader as a build of this kit compiled as `built` makes it: the seam tests take to check a release build.
+    init(
+        vocabulary: Vocabulary,
+        limits: Limits = .standard,
+        configuration: BuildConfiguration,
+        compiledAs built: BuildConfiguration,
+        clock: some Clock<Duration>,
+        log: Log = .disabled
+    ) {
         self.vocabulary = vocabulary
         self.limits = limits
-        self.configuration = configuration.checked(in: .compiled)
+        self.configuration = configuration.checked(in: built)
         requestedConfiguration = configuration
         stopwatch = Stopwatch(clock)
         self.log = log

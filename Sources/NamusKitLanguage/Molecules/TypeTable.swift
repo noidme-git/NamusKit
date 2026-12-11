@@ -292,6 +292,12 @@ struct FormulaContext: Sendable {
         return context
     }
 
+    /// Whether `formula` reads an element a sensitive value chose, or a path under one, such as a nested `ForEach`'s
+    /// list of the chosen element's parts: what it computes is chosen too.
+    func readsChosenElement(_ formula: Formula) -> Bool {
+        formula.paths.contains { path in chosenElements.contains { Self.isPath(path, under: $0) } }
+    }
+
     /// The context where every element a sensitive value chose is sensitive: for what isn't a person's own choice
     /// among the elements shown, such as an action an `appear` runs or a fragment's parameter.
     func revealingChoices() -> FormulaContext {

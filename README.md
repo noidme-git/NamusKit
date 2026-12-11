@@ -51,6 +51,20 @@ Kits ready on `main`:
   each direction, and seal with ChaCha20-Poly1305. Public values have raw, base64url text and `Codable` forms, and an
   identity store keeps identities in a Core secret store, rotates them without losing the old keys and joins Core's
   data wipe.
+- **NamusKitLanguage** (Identity): a small, strict JSON format for an app's screens, with no SwiftUI of its own: an
+  app manifest, screens, fragments, themes, data, settings and words in a String Catalog, checked against the
+  vocabulary the kits and the app register (components, capabilities, data providers, native screens and types) and
+  loaded only from the app's own bundle under a lockfile of SHA-256 digests, so nothing from the network can add a
+  screen, a formula or an action; a release build checks as release whatever the app asks. Typed formulas that can't
+  loop, stay within a step budget and fail closed; content decoded as its declared type, its text keeping what writing
+  needs (tabs, line breaks, the joiners and direction marks of scripts and emoji) and nothing that hides or reorders
+  it; signed remote settings bound to one app, a sequence and an expiry at most thirty days ahead by default (verified
+  with the Identity kit's key); request and link URLs built from declared endpoints only; and sensitive values
+  followed wherever they go, with what they choose and what a capability reading the location, contacts, camera or
+  microphone returns sensitive too. Every problem has a permanent code, the declared names nearest a misspelt one and,
+  in a formula, the place it breaks; a project check for build tools writes the lock. The format's reference, examples
+  and JSON Schemas are in [docs/namus](docs/namus/SPEC.md). The log holds counts, codes, type names and durations,
+  never a value or an identifier.
 - **NamusKitAPI** (Network): an HTTP client built on `URLSession`: typed endpoints with safe request paths and
   JSON, form or custom bodies, middleware for authorization and request signing, retry policies with backoff,
   jitter and `Retry-After`, a per-client write budget (a token bucket with reserves by priority), network routes
@@ -238,16 +252,6 @@ Kits ready on `main`:
   refuses it with the reason, and hands it to the module that owns it; a root view installs NamusKitUI's theme and the
   log and shows start-up progress and failures. The log carries module and route names, durations and reasons, never
   a link's text or a parameter's value.
-- **NamusKitLanguage** (Identity): a small, strict JSON format for an app's screens, with no SwiftUI of its own: an
-  app manifest, screens, fragments, themes, data, settings and words in a String Catalog, checked against the
-  vocabulary the kits and the app register (components, capabilities, data providers, native screens and types) and
-  loaded only from the app's own bundle under a lockfile of SHA-256 digests, so nothing from the network can add a
-  screen, a formula or an action. Typed formulas that can't loop and fail closed, content decoded as its declared type,
-  signed remote settings bound to one app, an expiry and a sequence (verified with the Identity kit's key), request
-  and link URLs built from declared endpoints only, sensitive values followed wherever they go, and a project check
-  for build tools that writes the lock. The format's reference, examples and JSON Schemas are in
-  [docs/namus](docs/namus/SPEC.md). The log holds counts, codes, type names and durations, never a value or an
-  identifier.
 - **NamusKitRenderer** (Scaffold): runs an app the Language kit has validated, drawing every node with SwiftUI and
   NamusKitUI's components and themes, and never parsing or checking a definition again. It keeps the app's state
   (values the app declares kept go to a Core key-value store the app gives, and go with its data wipe), asks the

@@ -20,11 +20,17 @@ struct QuotaMeterTests {
         #expect(BuiltStrings.string(QuotaMeterLook.countWords(quota), in: Self.english) == words)
     }
 
+    @Test("\"Unlimited\" is the kit's one word, the same the swipe bar's buttons read, with one comment to translators")
+    func unlimitedIsTheKitsWord() {
+        #expect(QuotaMeterLook.countWords(.unlimited) == KitWords.unlimited)
+    }
+
     @Test("The band shows by more than colour: none left takes the warning's tone and words; else the accent")
     func bands() {
-        #expect(QuotaMeterBand(.limited(remaining: 3, total: 5)) == .some)
-        #expect(QuotaMeterBand(.limited(remaining: 0)) == .none)
-        #expect(QuotaMeterBand(.unlimited) == .unlimited)
+        // The band is the allowance's own, the one the swipe bar's buttons log too.
+        #expect(Quota.limited(remaining: 3, total: 5).band == .some)
+        #expect(Quota.limited(remaining: 0).band == .none)
+        #expect(Quota.unlimited.band == .unlimited)
         #expect(QuotaMeterLook.tone(.some, tokens: QuotaMeterTokens()) == .accent)
         #expect(QuotaMeterLook.tone(.none, tokens: QuotaMeterTokens()) == .warning)
         let tokens = QuotaMeterTokens(tone: .success, exhaustedTone: .danger)

@@ -8,6 +8,10 @@ struct StringRule: Sendable {
     let explanation: String
     /// The JSON Schema pattern; nil for any text.
     let pattern: String?
+    /// A JSON Schema pattern the text must not match, which the schema writes as `not`; nil for none. Patterns stay
+    /// within what every regular expression engine reads, with no lookaround, so the schema validates the same in
+    /// every language's tools.
+    let excludedPattern: String?
     /// The fewest characters, counted as Unicode scalars, as JSON Schema counts them.
     let minimumLength: Int?
     /// The most characters.
@@ -19,12 +23,14 @@ struct StringRule: Sendable {
     init(
         _ explanation: String,
         pattern: String?,
+        excludedPattern: String? = nil,
         minimumLength: Int? = nil,
         maximumLength: Int? = nil,
         matches: @escaping @Sendable (String) -> Bool
     ) {
         self.explanation = explanation
         self.pattern = pattern
+        self.excludedPattern = excludedPattern
         self.minimumLength = minimumLength
         self.maximumLength = maximumLength
         self.matches = matches

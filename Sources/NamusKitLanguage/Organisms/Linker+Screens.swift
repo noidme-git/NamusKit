@@ -13,6 +13,11 @@ struct NodeScope {
     /// value in the node's own component value, such as a limit, which bounds what its binding holds. The bound
     /// state is then followed as bounded by a remote value instead of refused.
     var bindsUnderRemoteLimit = false
+    /// Whether the scope is in a row of a `ForEach` whose rows a sensitive value decides: a list a sensitive value
+    /// chose or holds, or one computed from an element such a list gave, at any depth. How often an event a person
+    /// doesn't trigger runs there, such as `appear`, tells how many rows there are, so only a person's own action runs
+    /// actions there (see `Linker.checkForEach(_:in:at:)`).
+    var isInSensitiveRow = false
 }
 
 extension Linker {

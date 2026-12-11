@@ -27,46 +27,98 @@ public enum ContentRules {
     ///
     /// - The whitespace controls a person types or pastes stay: a tab, a line feed and a carriage return. Every other
     ///   C0 control, DEL and every C1 control is refused.
-    /// - No bidi embedding, override or isolate, so text can't reorder what's drawn beside it. The left-to-right and
-    ///   right-to-left marks stay: right-to-left text needs them.
-    /// - No invisible text: no interlinear annotation (U+FFF9 to U+FFFB), which hides a run of text, no deprecated
-    ///   format control (U+206A to U+206F), which changes how digits and joining are drawn, and no tag character
-    ///   (U+E0000 to U+E007F), which carries ASCII nothing draws, except in the one place it's drawn: an emoji tag
-    ///   sequence, a waving black flag followed by tags and a cancel tag, as in a subdivision's flag.
-    /// - The joiners writing needs stay: the zero-width joiner of emoji and the zero-width non-joiner of Indic and
-    ///   Persian scripts.
+    /// - No bidi embedding, override or isolate, so text can't reorder what's drawn beside it.
+    /// - No interlinear annotation (U+FFF9 to U+FFFB), which hides a run of text.
+    /// - No invisible character (Unicode's default-ignorable code points, such as the zero-width space, the word
+    ///   joiner, the byte order mark, the soft hyphen, the Hangul fillers and the tag characters), except the ones
+    ///   writing needs, each kept beside a character that's drawn so no run of them can spell a hidden message:
+    ///   - one variation selector right after a drawn character, as in an emoji's presentation or an ideograph's
+    ///     variant;
+    ///   - a zero-width joiner (emoji sequences), a zero-width non-joiner (Indic and Persian scripts), or a
+    ///     left-to-right, right-to-left or Arabic letter mark (right-to-left text), at the start, after a drawn
+    ///     character or after such a variation selector, never after another of them;
+    ///   - the tags of a subdivision's flag Unicode recommends for general use (England, Scotland and Wales): a waving
+    ///     black flag, the tags that name the subdivision, and a cancel tag. Any other run of tags draws as nothing.
     ///
     /// How long it may be is the caller's to hold: content to the limits' ``Limits/contentStringLength``, state to its
     /// declaration.
     public static func isValidString(_ text: String) -> Bool {
-        var isInFlagTags = false
-        var previous: Unicode.Scalar?
-        for scalar in text.unicodeScalars {
-            if isTag(scalar) {
-                // Tags follow the black flag, or another tag of its sequence, and the cancel tag ends the sequence.
-                guard isInFlagTags || previous == blackFlag, scalar.value != 0xE0000, scalar.value != 0xE0001 else {
-                    return false
-                }
-                isInFlagTags = scalar.value != cancelTag
-            } else {
-                if isInFlagTags { return false }
-                if isRefusedInString(scalar) { return false }
-            }
-            previous = scalar
+        var scalars = text.unicodeScalars.makeIterator()
+        var previous = Previous.start
+        while let scalar = scalars.next() {
+            guard let next = previous.after(scalar),
+                  scalar != blackFlag || takeSubdivisionTags(from: &scalars) else { return false }
+            previous = next
         }
-        return !isInFlagTags
+        return true
     }
 
-    /// Whether `scalar` is refused anywhere in a string: a control other than tab, line feed and carriage return, a
-    /// direction control, or a character that hides or restyles text.
+    /// What the last scalar of a string was, for the invisible characters that may follow only certain ones.
+    private enum Previous {
+        /// Nothing yet: the string starts here.
+        case start
+        /// A character that's drawn, or whitespace.
+        case drawn(isWhitespace: Bool)
+        /// A variation selector, right after a drawn character.
+        case variationSelector
+        /// A joiner or a direction mark.
+        case joinerOrMark
+
+        /// What the last scalar is once `scalar` follows, or nil when `scalar` is refused here.
+        func after(_ scalar: Unicode.Scalar) -> Previous? {
+            let properties = scalar.properties
+            if ContentRules.isRefusedInString(scalar) { return nil }
+            if properties.isVariationSelector {
+                guard case .drawn(isWhitespace: false) = self else { return nil }
+                return .variationSelector
+            }
+            if ContentRules.joinersAndMarks.contains(scalar.value) {
+                if case .joinerOrMark = self { return nil }
+                return .joinerOrMark
+            }
+            if properties.isDefaultIgnorableCodePoint { return nil }
+            return .drawn(isWhitespace: properties.isWhitespace)
+        }
+    }
+
+    /// Takes from `scalars` the tags that follow a waving black flag and the cancel tag that ends them, when they name
+    /// a subdivision whose flag Unicode recommends; false when they name anything else or don't end. A black flag
+    /// with no tag after it is a flag of its own, and takes nothing.
+    private static func takeSubdivisionTags(from scalars: inout String.UnicodeScalarView.Iterator) -> Bool {
+        var lookahead = scalars
+        guard var tag = lookahead.next(), isTag(tag) else { return true }
+        var name = String.UnicodeScalarView()
+        while tag.value != cancelTag {
+            guard name.count < longestSubdivisionName, let following = lookahead.next(), isTag(following) else {
+                return false
+            }
+            name.append(Unicode.Scalar(UInt8(tag.value - tagOffset)))
+            tag = following
+        }
+        guard recommendedSubdivisionFlags.contains(String(name)) else { return false }
+        scalars = lookahead
+        return true
+    }
+
+    /// Whether `scalar` is refused wherever it sits: a control other than tab, line feed and carriage return, an
+    /// interlinear annotation, or a direction control.
     private static func isRefusedInString(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x09, 0x0A, 0x0D: false
         case 0x00...0x1F, 0x7F...0x9F: true
-        case 0xFFF9...0xFFFB, 0x206A...0x206F: true
+        case 0xFFF9...0xFFFB: true
         default: isBidiControl(scalar)
         }
     }
+
+    /// The invisible characters writing needs between drawn ones: the zero-width non-joiner and joiner, the
+    /// left-to-right and right-to-left marks, and the Arabic letter mark.
+    private static let joinersAndMarks: Set<UInt32> = [0x200C, 0x200D, 0x200E, 0x200F, 0x061C]
+
+    /// The subdivisions whose flags Unicode recommends for general interchange: England, Scotland and Wales.
+    private static let recommendedSubdivisionFlags: Set<String> = ["gbeng", "gbsct", "gbwls"]
+    /// The most tags a subdivision's name takes: a region of up to three characters and a suffix of up to four.
+    private static let longestSubdivisionName = 7
 
     /// Whether `scalar` is a tag character, U+E0000 to U+E007F.
     private static func isTag(_ scalar: Unicode.Scalar) -> Bool { (0xE0000...0xE007F).contains(scalar.value) }
@@ -75,6 +127,8 @@ public enum ContentRules {
     private static let blackFlag: Unicode.Scalar = "\u{1F3F4}"
     /// The cancel tag, U+E007F, which ends an emoji tag sequence.
     private static let cancelTag: UInt32 = 0xE007F
+    /// How far a tag character sits above the ASCII character it names.
+    private static let tagOffset: UInt32 = 0xE0000
 
     /// Whether `text` may be a value of type `id`, such as a product's or a message's identifier: 1 to
     /// `maximumLength` Unicode scalars, with no control character, direction control or mark, and no whitespace.

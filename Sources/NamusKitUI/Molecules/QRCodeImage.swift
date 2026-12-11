@@ -36,7 +36,7 @@ import SwiftUI
 ///
 /// - Made of: a light tile of the code's modules, drawn from the string, in the theme's medium corners, and an
 ///   ``ImagePlaceholder`` for a string it can't draw.
-/// - Used by: an app's share and pairing screens.
+/// - Used by: ``SecurityCodeCard``, and an app's share and pairing screens.
 public struct QRCodeImage: View {
     private let payload: String
     private let label: Text
