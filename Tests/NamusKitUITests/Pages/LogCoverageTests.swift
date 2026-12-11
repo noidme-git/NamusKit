@@ -146,9 +146,21 @@ struct LogCoverageTests {
         case .jumpButton: driveJumpButton(log)
         case .actionTile: driveActionTile(log)
         case .callRow: driveCallRow(log)
+        case .thresholdNote: driveThresholdNote(log)
+        case .completenessCard: driveCompletenessCard(log)
+        case .dataTable: driveDataTable(log)
+        case .placeRow: drivePlaceRow(log)
+        case .contactCard: driveContactCard(log)
+        case .securityCodeCard: driveSecurityCodeCard(log)
+        case .shutterButton: driveShutterButton(log)
+        case .themePicker: driveThemePicker(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity
+}
+
+extension LogCoverageTests {
+    // MARK: - Driving the base components, as ``drive(_:into:)`` asks
 
     private static func driveTheme(_ log: Log) -> [Written] {
         func themed(_ theme: Theme) -> some View {

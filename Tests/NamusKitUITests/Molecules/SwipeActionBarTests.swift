@@ -49,20 +49,84 @@ struct SwipeActionBarTests {
         #expect(SwipeActionBarLook.changes(from: after, to: after).isEmpty)
     }
 
-    @Test("A button with a count is one element: its name, with how many are left as its value; none without a count")
-    func countIsTheValue() {
-        let counted = SwipeActionBarLook.buttonAccessibility(count: 3)
+    @Test("A button with an allowance is one element: its name, with how many are left as its value; none without")
+    func allowanceIsTheValue() {
+        let counted = SwipeActionBarLook.buttonAccessibility(quota: .limited(remaining: 3), effectProgress: nil)
         #expect(counted.element == .combined)
         #expect(counted.englishValue == "3 left")
-        #expect(SwipeActionBarLook.buttonAccessibility(count: -2).englishValue == "0 left")
-        let plain = SwipeActionBarLook.buttonAccessibility(count: nil)
+        let below = SwipeActionBarLook.buttonAccessibility(quota: .limited(remaining: -2), effectProgress: nil)
+        #expect(below.englishValue == "0 left")
+        let capped = SwipeActionBarLook.buttonAccessibility(
+            quota: .limited(remaining: 9, total: 5),
+            effectProgress: nil
+        )
+        #expect(capped.englishValue == "5 left", "never more left than the total")
+        let plain = SwipeActionBarLook.buttonAccessibility(quota: nil, effectProgress: nil)
         #expect(plain.value == nil && plain.element == .asDrawn)
     }
 
-    @Test("A long press shows each button large, counted or not, since the bar may stop it growing with the text")
+    @Test("An unlimited allowance reads as \"Unlimited\", never as a count")
+    func unlimitedReads() {
+        let unlimited = SwipeActionBarLook.buttonAccessibility(quota: .unlimited, effectProgress: nil)
+        #expect(unlimited.element == .combined)
+        #expect(unlimited.englishValue == "Unlimited")
+        #expect(SwipeActionBarLook.unlimitedSymbol == "infinity")
+    }
+
+    @Test("A timed effect reads as how much of it is left, rounded down, after the allowance where there's one")
+    func effectReads() {
+        let effect = SwipeActionBarLook.buttonAccessibility(quota: nil, effectProgress: 0.409)
+        #expect(effect.element == .combined)
+        #expect(effect.englishValue == "40%")
+        let both = SwipeActionBarLook.buttonAccessibility(quota: .unlimited, effectProgress: 0.4)
+        guard case .given(let words)? = both.value else {
+            Issue.record("the allowance and the effect read as one value")
+            return
+        }
+        #expect(words.spokenWords.hasPrefix("Unlimited"))
+        #expect(words.spokenWords.contains("40%"))
+    }
+
+    @Test("A long press shows each button large, with an allowance or an effect or neither")
     func largeContent() {
-        #expect(SwipeActionBarLook.buttonAccessibility(count: nil).showsLargeContentViewer)
-        #expect(SwipeActionBarLook.buttonAccessibility(count: 3).showsLargeContentViewer)
+        #expect(SwipeActionBarLook.buttonAccessibility(quota: nil, effectProgress: nil).showsLargeContentViewer)
+        let counted = SwipeActionBarLook.buttonAccessibility(quota: .limited(remaining: 3), effectProgress: 0.2)
+        #expect(counted.showsLargeContentViewer)
+    }
+
+    @Test("Only the counted buttons whose allowance moved to another band, and counted buttons added, are written")
+    func quotaChanges() {
+        let before = SwipeActionBarLook.quotaBands([
+            .init(.pass), .init(.highlight, quota: .limited(remaining: 3)), .init(.boost, quota: .limited(remaining: 1))
+        ])
+        let after = SwipeActionBarLook.quotaBands([
+            .init(.pass),
+            .init(.highlight, quota: .limited(remaining: 2)),
+            .init(.boost, quota: .limited(remaining: 0)),
+            .init(.like, quota: .unlimited)
+        ])
+        #expect(SwipeActionBarLook.changes(from: before, to: after) == [
+            SwipeActionBarLook.QuotaState(kind: .boost, band: .none),
+            SwipeActionBarLook.QuotaState(kind: .like, band: .unlimited)
+        ])
+        #expect(SwipeActionBarLook.changes(from: after, to: after).isEmpty)
+        #expect(before.map(\.kind) == [.highlight, .boost], "a button the app doesn't count has no band")
+    }
+
+    @Test("A change of allowance writes the band at debug, never the count, an app's own kind only redacted")
+    func quotaLogs() {
+        let log = MoleculeLog()
+        let events = SwipeActionBarEvents(log: log.log)
+        events.quotaChanged(.highlight, band: .none)
+        events.quotaChanged(.boost, band: .unlimited)
+        let mine = SwipeActionBar.Kind.custom(id: "account-42", systemImage: "star", title: Text(verbatim: "Star"))
+        events.quotaChanged(mine, band: .some)
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "quota kind=highlight band=none"),
+            LogCoverageTests.Written(.debug, "quota kind=boost band=unlimited"),
+            LogCoverageTests.Written(.debug, "quota kind=custom id=<redacted> band=some")
+        ])
+        #expect(log.sink.entries.allSatisfy { !$0.message.contains("account-42") })
     }
 
     @Test("A tap plays a selection for undo and the app's own, and an impact for what acts on the card")
@@ -77,12 +141,14 @@ struct SwipeActionBarTests {
 
     /// At the largest text size, four or five buttons growing as icon buttons do ran past a narrow phone's width.
     @Test(
-        "Four or five buttons, one counted, stay inside a narrow phone at every text size",
+        "Four or five buttons, counted, unlimited or boosted, stay inside a narrow phone at every text size",
         arguments: ScriptRenderingTests.textSizes
     )
     func fitsNarrowPhone(textSize: DynamicTypeSize) throws {
-        let four: [SwipeActionBar.Action] = [.init(.pass), .init(.undo), .init(.highlight, count: 3), .init(.like)]
-        let five = four + [.init(.boost, count: 1)]
+        let four: [SwipeActionBar.Action] = [
+            .init(.pass), .init(.undo), .init(.highlight, quota: .limited(remaining: 3)), .init(.like)
+        ]
+        let five = four + [.init(.boost, quota: .unlimited, effectProgress: 0.4)]
         for actions in [four, five] {
             try MoleculeScripts.expectInside(
                 SwipeActionBar(actions: actions) { _ in },
@@ -158,7 +224,10 @@ struct SwipeActionBarTests {
         arguments: Theme.Family.allCases, MoleculeDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        let actions: [SwipeActionBar.Action] = [.init(.undo), .init(.pass), .init(.highlight, count: 3), .init(.like)]
+        let actions: [SwipeActionBar.Action] = [
+            .init(.undo), .init(.pass), .init(.highlight, quota: .limited(remaining: 3)), .init(.like),
+            .init(.boost, quota: .unlimited, effectProgress: 0.4)
+        ]
         let bar = SwipeActionBar(actions: actions) { _ in }
         try MoleculeDirection.expectDraws(bar, width: 320, height: 96, family: family, direction: direction)
     }

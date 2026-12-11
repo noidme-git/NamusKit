@@ -51,7 +51,12 @@ struct StringCatalogTests {
         // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
         "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
         "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
-        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo"
+        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
+        // Molecules, batch P2b: measures, sharing, the shutter, the theme picker and allowances.
+        "Reached", "All done", "Contact, %@", "You", "Take photo", "Record video", "Stop recording",
+        "Recording video", "Video recording stopped", "Appearance", "%@: %@", "Units", "%lld rows", "Unlimited",
+        "Security code", "Scan code", "Mark as verified", "Marked as verified",
+        "This code has changed since you verified it. Compare it again."
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -71,7 +76,16 @@ struct StringCatalogTests {
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
         "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
         // A badge on a voice message still arriving: "Live" is also a verb.
-        "voice-clip.live": "Live"
+        "voice-clip.live": "Live",
+        // A ring's "Complete", an adjective; a shared contact's verbs; and the names of looks and appearances, which
+        // are nouns here.
+        "completeness-card.complete": "Complete", "contact-card.message": "Message", "contact-card.add": "Add",
+        "theme-picker.theme": "Theme", "appearance.system": "System", "appearance.light": "Light",
+        "appearance.dark": "Dark", "theme-family.glass": "Glass", "theme-family.solid": "Solid",
+        "theme-family.elevated": "Elevated", "theme-family.outlined": "Outlined",
+        "theme-family.immersive": "Immersive", "theme-family.high-contrast": "High contrast",
+        // A table's name, as VoiceOver reaches it: "Table" is also a verb.
+        "data-table.name": "Table"
     ]
 
     let catalog: StringCatalog

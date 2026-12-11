@@ -61,10 +61,26 @@ struct WebsiteGalleryTests {
             "call.actionTiles", "call.actionTilesToggled", "call.actionTileSquare", "call.actionTilePlain",
             "call.actionTileBadged", "call.actionTileProgress", "call.actionTileDisabled", "call.callHeaderRinging",
             "call.callHeaderConnected", "call.callHeaderEnded", "call.callRowMissed", "call.callRowOutgoing",
-            "call.callRowRepeated"
+            "call.callRowRepeated",
+            "feedback.swipeActionBarBoosted",
+            "measure.scaleIndicator", "measure.scaleIndicatorEnds", "measure.thresholdNote",
+            "measure.thresholdNoteReached", "measure.completenessCard", "measure.completenessCardComplete",
+            "measure.dataTable", "measure.dataTableUnits",
+            "share.placeRow", "share.placeRowCurrentLocation", "share.contactCard", "share.contactCardKnown",
+            "share.contactCardYou",
+            "media.shutterButton", "media.shutterButtonRecording", "media.shutterButtonDisabled",
+            "setting.themePicker", "setting.themePickerDark"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
+    }
+
+    @Test("A sample that shows an organism is listed at the organisms' level")
+    func organismSamplesListed() throws {
+        let organisms = Set(try WebsiteGallery.entries().filter { $0.level == .organisms }.map(\.id))
+        #expect(organisms == [
+            "share.securityCodeCard", "share.securityCodeCardVerified", "share.securityCodeCardChanged"
+        ])
     }
 
     @Test("A component's level is the folder it's declared in")
@@ -72,6 +88,7 @@ struct WebsiteGalleryTests {
         let levels = try WebsiteGallery.Levels.kit()
         #expect(levels.components["ListRow"] == .molecules)
         #expect(levels.components["QRCodeImage"] == .molecules)
+        #expect(levels.components["SecurityCodeCard"] == .organisms, "a card holding the QR code molecule")
         #expect(levels.components["Avatar"] == .atoms)
         #expect(levels.components["Avatar.presence"] == .molecules, "a molecule that adds to an atom")
         #expect(levels.components["Avatar.ring"] == .molecules)
