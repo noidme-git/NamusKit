@@ -251,6 +251,10 @@ struct NumberPadTests {
         #expect(BuiltStrings.string(NumberPadLook.enteredWords(2, of: 6), in: locale) == several)
     }
 
+}
+
+// How the pad is drawn: in every theme and both directions, on a narrow phone, and in each script's digits.
+extension NumberPadTests {
     @Test(
         "The keys lay out as a phone's keypad in every theme and both directions, inside the frame",
         arguments: Theme.Family.allCases, MoleculeDirection.directions
