@@ -15,13 +15,15 @@ extension Formula {
 }
 
 extension FormulaSyntaxError {
-    /// The diagnostic for this error, for the formula at `pointer` in `file`.
+    /// The diagnostic for this error, for the formula at `pointer` in `file`. Its message begins with the place in
+    /// the formula, counted in characters from 1, when the problem is at one.
     func diagnostic(file: String, at pointer: JSONPointer) -> Diagnostic {
         let code: Diagnostic.Code = switch kind {
         case .syntax: .invalidFormula
         case .tooComplex: .formulaTooComplex
         case .unknownFunction: .unknownFunction
         }
-        return Diagnostic(code, file: file, at: pointer, message)
+        let place = offset.map { "At character \($0 + 1) of the formula: " } ?? ""
+        return Diagnostic(code, file: file, at: pointer, place + message)
     }
 }

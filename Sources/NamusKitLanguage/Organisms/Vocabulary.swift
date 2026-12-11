@@ -237,11 +237,15 @@ private struct Collector {
 
     mutating func add(_ capability: Capability) {
         let pointer = ["capabilities", capability.name.rawValue]
-        guard !Capability.builtInNames.contains(capability.name) else {
+        guard Action.isCapabilityName(capability.name.rawValue) else {
+            let areas = Action.builtInAreas.sorted().joined(separator: ", ")
             return problem(
                 .duplicateName,
                 pointer,
-                "\(capability.name) is provided by the renderer itself; register another name."
+                """
+                \(capability.name) is in an area of the language's own actions (\(areas)), where a name always means \
+                the built-in action; register the capability under your kit's own area.
+                """
             )
         }
         guard capability.name.parts.count >= 2 else {

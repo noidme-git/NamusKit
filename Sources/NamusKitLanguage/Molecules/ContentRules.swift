@@ -21,17 +21,60 @@ public enum ContentRules {
 
     // MARK: Strings
 
-    /// Whether `text` may be a value of type `string`: no control character but a line feed, no DEL or C1 control,
-    /// and no bidi embedding, override or isolate, so text can't reorder what's drawn beside it. The left-to-right and
-    /// right-to-left marks stay: right-to-left text needs them.
+    /// Whether `text` may be a value of type `string`, such as a person's message or a name from a server.
+    ///
+    /// Text keeps what writing needs and nothing that hides or reorders it:
+    ///
+    /// - The whitespace controls a person types or pastes stay: a tab, a line feed and a carriage return. Every other
+    ///   C0 control, DEL and every C1 control is refused.
+    /// - No bidi embedding, override or isolate, so text can't reorder what's drawn beside it. The left-to-right and
+    ///   right-to-left marks stay: right-to-left text needs them.
+    /// - No invisible text: no interlinear annotation (U+FFF9 to U+FFFB), which hides a run of text, no deprecated
+    ///   format control (U+206A to U+206F), which changes how digits and joining are drawn, and no tag character
+    ///   (U+E0000 to U+E007F), which carries ASCII nothing draws, except in the one place it's drawn: an emoji tag
+    ///   sequence, a waving black flag followed by tags and a cancel tag, as in a subdivision's flag.
+    /// - The joiners writing needs stay: the zero-width joiner of emoji and the zero-width non-joiner of Indic and
+    ///   Persian scripts.
     ///
     /// How long it may be is the caller's to hold: content to the limits' ``Limits/contentStringLength``, state to its
     /// declaration.
     public static func isValidString(_ text: String) -> Bool {
-        !text.unicodeScalars.contains { scalar in
-            (scalar.value < 0x20 && scalar != "\n") || (0x7F...0x9F).contains(scalar.value) || isBidiControl(scalar)
+        var isInFlagTags = false
+        var previous: Unicode.Scalar?
+        for scalar in text.unicodeScalars {
+            if isTag(scalar) {
+                // Tags follow the black flag, or another tag of its sequence, and the cancel tag ends the sequence.
+                guard isInFlagTags || previous == blackFlag, scalar.value != 0xE0000, scalar.value != 0xE0001 else {
+                    return false
+                }
+                isInFlagTags = scalar.value != cancelTag
+            } else {
+                if isInFlagTags { return false }
+                if isRefusedInString(scalar) { return false }
+            }
+            previous = scalar
+        }
+        return !isInFlagTags
+    }
+
+    /// Whether `scalar` is refused anywhere in a string: a control other than tab, line feed and carriage return, a
+    /// direction control, or a character that hides or restyles text.
+    private static func isRefusedInString(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x09, 0x0A, 0x0D: false
+        case 0x00...0x1F, 0x7F...0x9F: true
+        case 0xFFF9...0xFFFB, 0x206A...0x206F: true
+        default: isBidiControl(scalar)
         }
     }
+
+    /// Whether `scalar` is a tag character, U+E0000 to U+E007F.
+    private static func isTag(_ scalar: Unicode.Scalar) -> Bool { (0xE0000...0xE007F).contains(scalar.value) }
+
+    /// The waving black flag, U+1F3F4, the one character tags may follow.
+    private static let blackFlag: Unicode.Scalar = "\u{1F3F4}"
+    /// The cancel tag, U+E007F, which ends an emoji tag sequence.
+    private static let cancelTag: UInt32 = 0xE007F
 
     /// Whether `text` may be a value of type `id`, such as a product's or a message's identifier: 1 to
     /// `maximumLength` Unicode scalars, with no control character, direction control or mark, and no whitespace.

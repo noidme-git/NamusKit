@@ -56,9 +56,38 @@ struct FormulaEvaluation {
     }
 
     mutating func step() throws(Failure) {
-        budget -= 1
-        guard budget >= 0 else { throw .budgetExhausted }
+        try charge(1)
     }
+
+    /// Takes `steps` from the budget, for work beyond one syntax node: an element a function visits or copies, or a
+    /// run of text it walks.
+    mutating func charge(_ steps: Int) throws(Failure) {
+        guard steps <= budget else {
+            budget = 0
+            throw .budgetExhausted
+        }
+        budget -= steps
+    }
+
+    /// Takes a step for every `textStep` Unicode scalars of `text` a function walks, at least one.
+    mutating func charge(walking text: String) throws(Failure) {
+        try charge(Self.steps(walking: text))
+    }
+
+    /// Takes the steps of walking `text` once for every run of `other` it's compared with: a search's cost, which
+    /// may compare the query at every place in the text.
+    mutating func charge(walking text: String, timesWalking other: String) throws(Failure) {
+        let (steps, overflow) = Self.steps(walking: text).multipliedReportingOverflow(by: Self.steps(walking: other))
+        try charge(overflow ? Int.max : steps)
+    }
+
+    /// The steps a walk of `text` costs: one for every `textStep` Unicode scalars, at least one.
+    static func steps(walking text: String) -> Int {
+        1 + text.unicodeScalars.count / textStep
+    }
+
+    /// The Unicode scalars of text a function walks for one step.
+    static let textStep = 64
 
     mutating func value(of syntax: FormulaSyntax) throws(Failure) -> Value {
         try step()
@@ -164,8 +193,8 @@ struct FormulaEvaluation {
         let left = try value(of: lhs)
         let right = try value(of: rhs)
         switch operation {
-        case .equal: return .bool(try Self.isEqual(left, right))
-        case .notEqual: return .bool(!(try Self.isEqual(left, right)))
+        case .equal: return .bool(try isEqual(left, right))
+        case .notEqual: return .bool(!(try isEqual(left, right)))
         case .less, .lessOrEqual, .greater, .greaterOrEqual:
             let order = try Self.compare(left, right)
             let holds = switch operation {
@@ -179,10 +208,34 @@ struct FormulaEvaluation {
         }
     }
 
-    static func isEqual(_ lhs: Value, _ rhs: Value) throws(Failure) -> Bool {
-        if case .money(_, let left) = lhs, case .money(_, let right) = rhs, left != right { return false }
-        if let pair = Numbers(lhs, rhs) { return pair.compare() == .orderedSame }
-        return lhs == rhs
+    /// Whether two values are equal: numbers by value whatever their kind, money in one currency, text by its
+    /// scalars, and lists and records element by element and field by field, each a step, so a deep comparison is
+    /// paid for as it goes.
+    mutating func isEqual(_ lhs: Value, _ rhs: Value) throws(Failure) -> Bool {
+        switch (lhs, rhs) {
+        case (.list(let left), .list(let right)):
+            guard left.count == right.count else { return false }
+            for (leftElement, rightElement) in zip(left, right) {
+                try step()
+                guard try isEqual(leftElement, rightElement) else { return false }
+            }
+            return true
+        case (.record(let left), .record(let right)):
+            guard left.count == right.count else { return false }
+            for (name, leftField) in left {
+                try step()
+                guard let rightField = right[name], try isEqual(leftField, rightField) else { return false }
+            }
+            return true
+        case (.string(let left), .string(let right)):
+            try charge(walking: left.utf8.count <= right.utf8.count ? left : right)
+            return left == right
+        case (.money(_, let left), .money(_, let right)) where left != right:
+            return false
+        default:
+            if let pair = Numbers(lhs, rhs) { return pair.compare() == .orderedSame }
+            return lhs == rhs
+        }
     }
 
     /// `part` as a fraction of `whole`, both numbers or both money in one currency; null when the whole is zero.

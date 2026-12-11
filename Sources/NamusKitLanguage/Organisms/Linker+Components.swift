@@ -14,28 +14,30 @@ extension Linker {
                !EvaluationScope.Root.reserved.contains(text) {
                 name = identifier
             } else {
+                let reserved = EvaluationScope.Root.reserved.sorted().joined(separator: ", ")
                 report(
                     .invalidFormat,
                     file: file,
                     at: props.appending("as"),
-                    """
-                    as is an identifier that isn't one of the fixed roots (app, screen, params, data, settings, env, \
-                    result, error, index, it).
-                    """
+                    "as is an identifier that isn't one of the names a formula reserves (\(reserved))."
                 )
             }
         }
 
         var element = TypedValue(.any)
+        var position = TypedValue(.integer)
         var reach = RemoteReach.none
         if case .formula(let items)? = node.properties["items"] {
             // Which rows a remote value chose is gated with the node (see `remoteGate(of:schema:in:)`); each row's
             // element is as remote as the list.
             reach = scope.formulas.remoteReach(of: items)
             if let list = check(items, in: scope.formulas, file: file, at: props.appending("items")) {
+                // A row's place tells which elements were chosen; its element keeps its own sensitivity only for a
+                // person's choice among the rows (see `FormulaContext.chosenElements`).
+                position = TypedValue(.integer, isSensitive: list.isSensitive)
                 switch list.type {
-                case .list(let type): element = TypedValue(type, isSensitive: list.isSensitive)
-                case .any: element = TypedValue(.any, isSensitive: list.isSensitive)
+                case .list(let type): element = TypedValue(type, isSensitive: list.elementsAreSensitive)
+                case .any: element = TypedValue(.any, isSensitive: list.elementsAreSensitive)
                 case .optional(.list):
                     report(
                         .optionalNotProven,
@@ -61,8 +63,8 @@ extension Linker {
             )
         }
         content.formulas = scope.formulas
-            .binding(name.rawValue, to: element, reach: reach)
-            .binding(EvaluationScope.Root.index.name, to: TypedValue(.integer), reach: reach)
+            .binding(name.rawValue, to: element, reach: reach, isChosen: position.isSensitive && !element.isSensitive)
+            .binding(EvaluationScope.Root.index.name, to: position, reach: reach)
 
         if case .formula(let key)? = node.properties["key"] {
             if let keyType = check(key, in: content.formulas, file: file, at: props.appending("key")) {
@@ -117,7 +119,9 @@ extension Linker {
                 at: props.appending("data"),
                 scope.screen == nil
                     ? "A fragment has no data of its own. Put the DataPhase in the screen, and pass the value in."
-                    : "The screen has no data named \(text)."
+                    : "The screen has no data named \(text).",
+                naming: text,
+                among: scope.screen?.data.keys.map(\.rawValue) ?? []
             )
             return [:]
         }
@@ -147,7 +151,9 @@ extension Linker {
                 .unknownFragment,
                 file: file,
                 at: props.appending("fragment"),
-                "No fragment in fragments/ is named \(text)."
+                "No fragment in fragments/ is named \(text).",
+                naming: text,
+                among: project.fragments.keys.map(\.rawValue)
             )
         }
         inserts[scope.owner, default: [:]][id, default: 0] += 1
@@ -157,8 +163,10 @@ extension Linker {
         }
         let arguments = fragmentArguments(of: node, file: file, at: props)
         let parameters = fragment.value.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: true) }
+        // A fragment's events aren't a person's choice among the rows that inserted it, so what a sensitive value
+        // chose arrives there sensitive.
         let sensitive = checkArguments(
-            arguments, against: parameters, in: scope.formulas, file: file, at: props, sink: nil
+            arguments, against: parameters, in: scope.formulas.revealingChoices(), file: file, at: props, sink: nil
         )
         for name in sensitive {
             discoveredSensitive.insert(ParameterKey(owner: .fragment(id), name: name))

@@ -205,35 +205,39 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
         /// Bundled content doesn't fit its declared type.
         case contentMismatch
 
-        /// The stable code, such as `N0106`: the group's two digits and the case's place in it.
+        /// The stable code, such as `N0106`: the group's two digits and the code's own two.
+        ///
+        /// Each code's number is written beside it in ``numbers`` and never changes: a new code takes the next free
+        /// number of its group, and a code that's retired keeps its number, unused, so a tool that stored `N0409`
+        /// always reads the same problem.
         public var number: String {
-            let groups: [[Code]] = [
-                [.invalidJSON, .duplicateKey, .tooDeep, .fileTooLarge, .forbiddenCharacter, .unknownKey, .missingKey,
-                 .wrongKind, .invalidFormat, .outOfRange, .notOneOf, .unsupportedVersion, .unknownVersion,
-                 .kindMismatch, .idMismatch, .looksLikeSecret, .invalidFormula, .formulaTooComplex, .invalidType],
-                [.missingManifest, .unexpectedFile, .projectTooLarge, .unreadableFile, .lockMissing, .unlockedFile,
-                 .hashMismatch, .lockedFileMissing, .rendererTooOld],
-                [.unknownScreen, .unknownFragment, .unknownSource, .unknownEndpoint, .unknownBackend, .unknownLink,
-                 .unknownAlert, .unknownActionList, .unknownTheme, .unknownStringKey, .unknownComponent, .unknownType,
-                 .unknownState, .unknownProvider, .unknownSettings, .unknownTab, .duplicateNodeID, .duplicateName],
-                [.typeMismatch, .unknownProperty, .missingProperty, .textNeedsWords, .bindingNotWritable,
-                 .optionalNotProven, .unknownName, .unknownFunction, .wrongArgumentCount, .unknownSlot, .unknownEvent,
-                 .childrenNotAllowed, .missingSlot, .parameterMismatch, .constantRequired, .bindingRequired,
-                 .valueOutOfRange],
-                [.capabilityNotDeclared, .capabilityNotRegistered, .capabilityUnused, .userActionRequired,
-                 .sensitiveFlow, .remoteSettingGatesFeature, .sensitivePersisted, .invalidSettingsEndpoint],
-                [.unreachableScreen, .runCycle, .fragmentCycle, .fragmentTooDeep, .tooManyNodes, .actionsTooDeep,
-                 .deepLinkParameters, .missingAccessibleName, .missingHeader],
-                [.missingStringCatalog, .missingLocalization, .argumentCountMismatch, .unusedString],
-                [.contentMismatch]
-            ]
-            for (group, codes) in groups.enumerated() {
-                if let index = codes.firstIndex(of: self) {
-                    return FileFormat.codePrefix + Self.twoDigits(group + 1) + Self.twoDigits(index + 1)
-                }
-            }
-            return FileFormat.codePrefix + "0000"
+            guard let value = Self.numbers[self] else { return FileFormat.codePrefix + "0000" }
+            return FileFormat.codePrefix + Self.twoDigits(value / 100) + Self.twoDigits(value % 100)
         }
+
+        /// Every code's number: its group times 100 and its place in the group. Append only.
+        static let numbers: [Code: Int] = [
+            .invalidJSON: 101, .duplicateKey: 102, .tooDeep: 103, .fileTooLarge: 104, .forbiddenCharacter: 105,
+            .unknownKey: 106, .missingKey: 107, .wrongKind: 108, .invalidFormat: 109, .outOfRange: 110,
+            .notOneOf: 111, .unsupportedVersion: 112, .unknownVersion: 113, .kindMismatch: 114, .idMismatch: 115,
+            .looksLikeSecret: 116, .invalidFormula: 117, .formulaTooComplex: 118, .invalidType: 119,
+            .missingManifest: 201, .unexpectedFile: 202, .projectTooLarge: 203, .unreadableFile: 204,
+            .lockMissing: 205, .unlockedFile: 206, .hashMismatch: 207, .lockedFileMissing: 208, .rendererTooOld: 209,
+            .unknownScreen: 301, .unknownFragment: 302, .unknownSource: 303, .unknownEndpoint: 304,
+            .unknownBackend: 305, .unknownLink: 306, .unknownAlert: 307, .unknownActionList: 308, .unknownTheme: 309,
+            .unknownStringKey: 310, .unknownComponent: 311, .unknownType: 312, .unknownState: 313,
+            .unknownProvider: 314, .unknownSettings: 315, .unknownTab: 316, .duplicateNodeID: 317,
+            .duplicateName: 318, .typeMismatch: 401, .unknownProperty: 402, .missingProperty: 403,
+            .textNeedsWords: 404, .bindingNotWritable: 405, .optionalNotProven: 406, .unknownName: 407,
+            .unknownFunction: 408, .wrongArgumentCount: 409, .unknownSlot: 410, .unknownEvent: 411,
+            .childrenNotAllowed: 412, .missingSlot: 413, .parameterMismatch: 414, .constantRequired: 415,
+            .bindingRequired: 416, .valueOutOfRange: 417, .capabilityNotDeclared: 501, .capabilityNotRegistered: 502,
+            .capabilityUnused: 503, .userActionRequired: 504, .sensitiveFlow: 505, .remoteSettingGatesFeature: 506,
+            .sensitivePersisted: 507, .invalidSettingsEndpoint: 508, .unreachableScreen: 601, .runCycle: 602,
+            .fragmentCycle: 603, .fragmentTooDeep: 604, .tooManyNodes: 605, .actionsTooDeep: 606,
+            .deepLinkParameters: 607, .missingAccessibleName: 608, .missingHeader: 609, .missingStringCatalog: 701,
+            .missingLocalization: 702, .argumentCountMismatch: 703, .unusedString: 704, .contentMismatch: 801
+        ]
 
         private static func twoDigits(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
     }
@@ -248,18 +252,93 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
     public let pointer: JSONPointer
     /// What's wrong and how to fix it, in plain words. May quote the document: never log it.
     public let message: String
+    /// For a name nothing declares, such as an unknown screen or component, the names that are declared there,
+    /// nearest to the one written first, at most ``candidateLimit``; empty for any other problem. A tool offers the
+    /// first as the fix, and a model reads the list instead of guessing.
+    public let candidates: [String]
+
+    /// The most names ``candidates`` holds.
+    public static let candidateLimit = 8
 
     /// A diagnostic.
-    public init(_ code: Code, _ severity: Severity = .error, file: String, at pointer: JSONPointer, _ message: String) {
+    ///
+    /// - Parameter candidates: For a name nothing declares, the names declared there, nearest first: see
+    ///   ``candidates(for:among:)``.
+    public init(
+        _ code: Code,
+        _ severity: Severity = .error,
+        file: String,
+        at pointer: JSONPointer,
+        _ message: String,
+        candidates: [String] = []
+    ) {
         self.code = code
         self.severity = severity
         self.file = file
         self.pointer = pointer
         self.message = message
+        self.candidates = candidates
+    }
+
+    /// The names among `names` someone who wrote `written` most likely meant, nearest first: by the fewest letters
+    /// to add, remove or change, ignoring case, then alphabetically; at most ``candidateLimit``.
+    public static func candidates(for written: String, among names: some Sequence<String>) -> [String] {
+        let target = Array(written.lowercased().unicodeScalars)
+        let ranked = Set(names).map { name in (name, editDistance(target, Array(name.lowercased().unicodeScalars))) }
+        return ranked.sorted { ($0.1, $0.0) < ($1.1, $1.0) }.prefix(candidateLimit).map(\.0)
+    }
+
+    /// Whether `candidate` is close enough to `written` to suggest as what was meant: at most a third of its letters
+    /// apart, and at least one letter allowed.
+    static func isNearMiss(_ candidate: String, of written: String) -> Bool {
+        let distance = editDistance(
+            Array(written.lowercased().unicodeScalars),
+            Array(candidate.lowercased().unicodeScalars)
+        )
+        return distance <= max(1, written.unicodeScalars.count / 3)
+    }
+
+    /// The fewest single-letter insertions, removals and changes that turn `lhs` into `rhs`.
+    private static func editDistance(_ lhs: [Unicode.Scalar], _ rhs: [Unicode.Scalar]) -> Int {
+        guard !lhs.isEmpty else { return rhs.count }
+        guard !rhs.isEmpty else { return lhs.count }
+        var previous = Array(0...rhs.count)
+        var current = Array(repeating: 0, count: rhs.count + 1)
+        for (row, left) in lhs.enumerated() {
+            current[0] = row + 1
+            for (column, right) in rhs.enumerated() {
+                let change = previous[column] + (left == right ? 0 : 1)
+                current[column + 1] = min(change, previous[column + 1] + 1, current[column] + 1)
+            }
+            swap(&previous, &current)
+        }
+        return previous[rhs.count]
     }
 
     /// The diagnostic as one line for a terminal: `file#/pointer: error N0106 unknownKey: message`.
     public var description: String {
         "\(file)#\(pointer): \(severity.rawValue) \(code.number) \(code.rawValue): \(message)"
+    }
+}
+
+extension Diagnostic: Encodable {
+    /// The keys a diagnostic is encoded under.
+    private enum CodingKeys: String, CodingKey {
+        case code, name, severity, file, pointer, message, candidates
+    }
+
+    /// Encodes the diagnostic for a tool or a model to read, as `{"code": "N0106", "name": "unknownKey", "severity":
+    /// "error", "file": "...", "pointer": "/body/props", "message": "...", "candidates": [...]}`, with `candidates`
+    /// only when there are some. The message may quote the document, so the encoding is for the author's tools and
+    /// never for a log.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(code.number, forKey: .code)
+        try container.encode(code.rawValue, forKey: .name)
+        try container.encode(severity.rawValue, forKey: .severity)
+        try container.encode(file, forKey: .file)
+        try container.encode(pointer.description, forKey: .pointer)
+        try container.encode(message, forKey: .message)
+        if !candidates.isEmpty { try container.encode(candidates, forKey: .candidates) }
     }
 }

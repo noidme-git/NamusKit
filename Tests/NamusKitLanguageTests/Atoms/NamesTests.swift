@@ -83,13 +83,73 @@ import Testing
 
 /// The diagnostics: stable codes, and one line each.
 @Suite struct DiagnosticTests {
-    @Test func everyCodeHasItsOwnStableNumber() {
+    /// Every code's number as published. Tools store these, so a number is never changed or reused: a new code is
+    /// added here with the next free number of its group.
+    static let published: [(Diagnostic.Code, String)] = [
+        (.invalidJSON, "N0101"), (.duplicateKey, "N0102"), (.tooDeep, "N0103"), (.fileTooLarge, "N0104"),
+        (.forbiddenCharacter, "N0105"), (.unknownKey, "N0106"), (.missingKey, "N0107"), (.wrongKind, "N0108"),
+        (.invalidFormat, "N0109"), (.outOfRange, "N0110"), (.notOneOf, "N0111"), (.unsupportedVersion, "N0112"),
+        (.unknownVersion, "N0113"), (.kindMismatch, "N0114"), (.idMismatch, "N0115"), (.looksLikeSecret, "N0116"),
+        (.invalidFormula, "N0117"), (.formulaTooComplex, "N0118"), (.invalidType, "N0119"), (.missingManifest, "N0201"),
+        (.unexpectedFile, "N0202"), (.projectTooLarge, "N0203"), (.unreadableFile, "N0204"), (.lockMissing, "N0205"),
+        (.unlockedFile, "N0206"), (.hashMismatch, "N0207"), (.lockedFileMissing, "N0208"), (.rendererTooOld, "N0209"),
+        (.unknownScreen, "N0301"), (.unknownFragment, "N0302"), (.unknownSource, "N0303"), (.unknownEndpoint, "N0304"),
+        (.unknownBackend, "N0305"), (.unknownLink, "N0306"), (.unknownAlert, "N0307"), (.unknownActionList, "N0308"),
+        (.unknownTheme, "N0309"), (.unknownStringKey, "N0310"), (.unknownComponent, "N0311"), (.unknownType, "N0312"),
+        (.unknownState, "N0313"), (.unknownProvider, "N0314"), (.unknownSettings, "N0315"), (.unknownTab, "N0316"),
+        (.duplicateNodeID, "N0317"), (.duplicateName, "N0318"), (.typeMismatch, "N0401"), (.unknownProperty, "N0402"),
+        (.missingProperty, "N0403"), (.textNeedsWords, "N0404"), (.bindingNotWritable, "N0405"),
+        (.optionalNotProven, "N0406"), (.unknownName, "N0407"), (.unknownFunction, "N0408"),
+        (.wrongArgumentCount, "N0409"), (.unknownSlot, "N0410"), (.unknownEvent, "N0411"),
+        (.childrenNotAllowed, "N0412"), (.missingSlot, "N0413"), (.parameterMismatch, "N0414"),
+        (.constantRequired, "N0415"), (.bindingRequired, "N0416"), (.valueOutOfRange, "N0417"),
+        (.capabilityNotDeclared, "N0501"), (.capabilityNotRegistered, "N0502"), (.capabilityUnused, "N0503"),
+        (.userActionRequired, "N0504"), (.sensitiveFlow, "N0505"), (.remoteSettingGatesFeature, "N0506"),
+        (.sensitivePersisted, "N0507"), (.invalidSettingsEndpoint, "N0508"), (.unreachableScreen, "N0601"),
+        (.runCycle, "N0602"), (.fragmentCycle, "N0603"), (.fragmentTooDeep, "N0604"), (.tooManyNodes, "N0605"),
+        (.actionsTooDeep, "N0606"), (.deepLinkParameters, "N0607"), (.missingAccessibleName, "N0608"),
+        (.missingHeader, "N0609"), (.missingStringCatalog, "N0701"), (.missingLocalization, "N0702"),
+        (.argumentCountMismatch, "N0703"), (.unusedString, "N0704"), (.contentMismatch, "N0801")
+    ]
+
+    @Test func everyCodeKeepsItsPublishedNumber() {
+        #expect(Set(Diagnostic.Code.allCases) == Set(Self.published.map(\.0)))
+        for (code, number) in Self.published {
+            #expect(code.number == number, "\(code)")
+        }
         let numbers = Diagnostic.Code.allCases.map(\.number)
         #expect(Set(numbers).count == numbers.count)
         #expect(!numbers.contains("N0000"))
-        #expect(Diagnostic.Code.unknownKey.number == "N0106")
-        #expect(Diagnostic.Code.textNeedsWords.number == "N0404")
-        #expect(Diagnostic.Code.contentMismatch.number == "N0801")
+    }
+
+    @Test func aDiagnosticEncodesForATool() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let named = Diagnostic(
+            .unknownScreen, file: "app.namus.json", at: JSONPointer.root.appending("navigation"),
+            "No screen is called hme. Did you mean home?", candidates: ["home"]
+        )
+        #expect(String(bytes: try encoder.encode(named), encoding: .utf8) == """
+            {"candidates":["home"],"code":"N0301","file":"app.namus.json","message":"No screen is called hme. \
+            Did you mean home?","name":"unknownScreen","pointer":"/navigation","severity":"error"}
+            """)
+        let plain = Diagnostic(
+            .unreachableScreen, .warning, file: "screens/draft.namus.json", at: .root, "Nothing opens it."
+        )
+        #expect(String(bytes: try encoder.encode(plain), encoding: .utf8) == """
+            {"code":"N0601","file":"screens/draft.namus.json","message":"Nothing opens it.","name":"unreachableScreen",\
+            "pointer":"","severity":"warning"}
+            """)
+    }
+
+    @Test func aFormulasDiagnosticSaysWhereInTheFormula() {
+        // A token out of place, an unknown function and a call with too many arguments are placed where they start;
+        // a formula that ends too soon, at its end.
+        for (source, place) in [("1 + )", 5), ("1 + frob(2)", 5), ("2 * length('a', 'b')", 5), ("1 +", 4)] {
+            let error = #expect(throws: LanguageError.self) { try Formula(parsing: source) }
+            let message = error?.diagnostics.first?.message ?? ""
+            #expect(message.hasPrefix("At character \(place) of the formula: "), "\(source): \(message)")
+        }
     }
 
     @Test func aDiagnosticReadsAsOneLine() {

@@ -30,8 +30,13 @@ public struct VerifiedSettings: Hashable, Sendable {
 /// one way to read what was signed.
 ///
 /// The payload as a whole is refused when it's too large, malformed, not canonical or badly signed; when it names
-/// another app; when it has expired; or when its sequence is lower than the last one accepted, so a stored or
-/// replayed older payload can't roll a setting back. Then every setting keeps its bundled default. Otherwise each
+/// another app; when it has expired, or expires further off than ``Limits/remoteSettingsLifetime``; or when its
+/// sequence is lower than the last one accepted, so a stored or replayed older payload can't roll a setting back.
+///
+/// Two things stay with the caller. `now` is the time expiry is checked against: pass the most trustworthy time the
+/// app has, since a clock set back revives a payload until the lifetime bound. And the sequence of the last payload
+/// accepted is the caller's to keep, where a wipe of the app's caches doesn't reach it: after a wipe, any payload
+/// still within its lifetime is accepted again. Then every setting keeps its bundled default. Otherwise each
 /// key is held alone: one that isn't declared, isn't marked `remote`, or whose value is outside its type, range,
 /// choices or length is dropped and counted, and the rest are accepted. A setting is a value, never behaviour; the
 /// validator has already made sure no remote value decides whether a person can reach a screen, a link or a
@@ -114,6 +119,7 @@ public struct SettingsVerifier: Sendable {
         }
         guard app == appID.rawValue else { throw .wrongApp }
         guard now < expiry else { throw .expired }
+        guard expiry.timeIntervalSince(now) <= limits.remoteSettingsLifetime.seconds else { throw .expiresTooLate }
         if let lastSequence, sequence < lastSequence { throw .replayed }
         guard object.count <= limits.remoteSettingsKeys else { throw .tooLarge }
 

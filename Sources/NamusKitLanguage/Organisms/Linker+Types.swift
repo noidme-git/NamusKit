@@ -206,7 +206,9 @@ extension Linker {
                     .unknownType,
                     file: file,
                     at: pointer,
-                    "No data file or registration declares a type named \(name)."
+                    "No data file or registration declares a type named \(name).",
+                    naming: name,
+                    among: Array(records.keys) + Array(enumerations.keys)
                 )
                 return false
             }

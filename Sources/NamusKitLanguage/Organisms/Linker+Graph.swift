@@ -150,51 +150,74 @@ extension Linker {
         return reached
     }
 
+    /// Reports the screens no one can reach. A screen only a deep link reaches is warned about in every build: a
+    /// person reaches it only with the link, App Review only when given one, and a renderer only when it routes
+    /// links, so the release gate counts what navigation reaches, never a deep link alone.
     mutating func checkReachability() {
-        var roots: [Identifier]
-        switch manifest.value.navigation {
-        case .stack(let root): roots = [root]
-        case .tabs(let tabs): roots = tabs.map(\.root)
+        let roots: [Identifier] = switch manifest.value.navigation {
+        case .stack(let root): [root]
+        case .tabs(let tabs): tabs.map(\.root)
         }
-        roots += manifest.value.deepLinks.map(\.screen)
+        let navigated = screensReached(from: roots)
+        let linked = screensReached(from: roots + manifest.value.deepLinks.map(\.screen))
+        let severity: Diagnostic.Severity = configuration == .release ? .error : .warning
+        for id in project.screens.keys.sorted() where !navigated.contains(id) {
+            let isLinked = linked.contains(id)
+            report(
+                .unreachableScreen,
+                isLinked ? .warning : severity,
+                file: project.screens[id]?.path ?? "",
+                at: .root,
+                isLinked
+                    ? """
+                    Only a deep link reaches this screen, so App Review sees it only when given the link. Navigate \
+                    to it from a screen that's reached, too.
+                    """
+                    : """
+                    No navigation, tab or deep link reaches this screen, so no one, App Review included, can see \
+                    it. Navigate to it, or remove it.
+                    """
+            )
+        }
+    }
+
+    /// Every screen reached from `roots`, through each screen's own navigation and the fragments it inserts.
+    private func screensReached(from roots: [Identifier]) -> Set<Identifier> {
         var reached: Set<Identifier> = []
         var frontier = roots
         while let screen = frontier.popLast() {
             guard reached.insert(screen).inserted else { continue }
             frontier += reachedScreens(from: .screen(screen))
         }
-        let severity: Diagnostic.Severity = configuration == .release ? .error : .warning
-        for id in project.screens.keys.sorted() where !reached.contains(id) {
-            report(
-                .unreachableScreen,
-                severity,
-                file: project.screens[id]?.path ?? "",
-                at: .root,
-                """
-                No navigation, tab or deep link reaches this screen, so no one, App Review included, can see it. \
-                Navigate to it, or remove it.
-                """
-            )
-        }
+        return reached
     }
 
+    /// Counts every screen's nodes with its fragments inserted, and the app's, reporting those past the limits.
+    ///
+    /// Insertions multiply down a fragment chain, so a few fragments that each insert the next many times describe
+    /// more nodes than an `Int` holds. Every count saturates at ``NodeCount/ceiling``, one past the larger limit:
+    /// a project can only ever be too large, never crash the count.
     mutating func countNodes() {
+        let largest = max(limits.nodesPerScreen, limits.nodesPerApp)
+        let counts = NodeCount(ceiling: largest == .max ? .max : largest + 1)
         var totals: [Identifier: Int] = [:]
         func total(ofFragment id: Identifier) -> Int {
             if let known = totals[id] { return known }
             guard !cyclicFragments.contains(id) else { return 0 }
             totals[id] = 0
-            let inserted = (inserts[.fragment(id)] ?? [:]).reduce(0) { $0 + $1.value * total(ofFragment: $1.key) }
-            let result = (ownNodes[.fragment(id)] ?? 0) + inserted
+            let result = counts.total(own: ownNodes[.fragment(id)] ?? 0, inserting: inserts[.fragment(id)] ?? [:]) {
+                total(ofFragment: $0)
+            }
             totals[id] = result
             return result
         }
         var appTotal = 0
         for id in project.screens.keys.sorted() {
             let owner = Owner.screen(id)
-            let inserted = (inserts[owner] ?? [:]).reduce(0) { $0 + $1.value * total(ofFragment: $1.key) }
-            let screenTotal = (ownNodes[owner] ?? 0) + inserted
-            appTotal += screenTotal
+            let screenTotal = counts.total(own: ownNodes[owner] ?? 0, inserting: inserts[owner] ?? [:]) {
+                total(ofFragment: $0)
+            }
+            appTotal = counts.sum(appTotal, screenTotal)
             if screenTotal > limits.nodesPerScreen {
                 report(
                     .tooManyNodes,
@@ -202,7 +225,7 @@ extension Linker {
                     at: .root,
                     """
                     A screen has at most \(limits.nodesPerScreen) nodes with its fragments inserted; this one has \
-                    \(screenTotal). Use ForEach for long lists.
+                    \(counts.describe(screenTotal)). Use ForEach for long lists.
                     """
                 )
             }
@@ -212,7 +235,7 @@ extension Linker {
                 .tooManyNodes,
                 file: manifest.path,
                 at: .root,
-                "The app has at most \(limits.nodesPerApp) nodes; it has \(appTotal)."
+                "The app has at most \(limits.nodesPerApp) nodes; it has \(counts.describe(appTotal))."
             )
         }
         if project.screens.count > limits.screens {
@@ -224,5 +247,38 @@ extension Linker {
             )
         }
         totalNodes = appTotal
+    }
+}
+
+/// Node counts that saturate at a ceiling instead of overflowing, for fragments inserted into fragments.
+struct NodeCount {
+    /// The count every total stops at: one past the larger node limit, so a saturated count is always too many.
+    let ceiling: Int
+
+    /// The nodes of an owner: its own, and each fragment it inserts times how often it inserts it.
+    func total(own: Int, inserting inserts: [Identifier: Int], fragmentTotal: (Identifier) -> Int) -> Int {
+        var result = min(own, ceiling)
+        for (fragment, times) in inserts.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+            guard result < ceiling else { break }
+            result = sum(result, product(times, fragmentTotal(fragment)))
+        }
+        return result
+    }
+
+    /// `lhs + rhs`, at most the ceiling.
+    func sum(_ lhs: Int, _ rhs: Int) -> Int {
+        let (result, overflow) = lhs.addingReportingOverflow(rhs)
+        return overflow ? ceiling : min(result, ceiling)
+    }
+
+    /// `lhs * rhs`, at most the ceiling.
+    func product(_ lhs: Int, _ rhs: Int) -> Int {
+        let (result, overflow) = lhs.multipliedReportingOverflow(by: rhs)
+        return overflow ? ceiling : min(result, ceiling)
+    }
+
+    /// A count for a message: the number, or "more than" the largest limit once it has saturated.
+    func describe(_ count: Int) -> String {
+        count >= ceiling ? "more than \(ceiling - 1)" : "\(count)"
     }
 }
