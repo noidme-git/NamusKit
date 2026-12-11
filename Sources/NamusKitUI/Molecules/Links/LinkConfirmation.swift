@@ -60,8 +60,8 @@ private struct LinkConfirmationModifier: ViewModifier {
         let asking = $asking
         content
             .environment(\.openURL, OpenURLAction { url in
-                LinkConfirmationLook.handle(url, confirmation: confirmation, events: events) { destination in
-                    asking.wrappedValue = destination
+                LinkConfirmationLook.handle(url, confirmation: confirmation, opening: openURL, events: events) {
+                    asking.wrappedValue = $0
                 }
             })
             .confirmationDialog(
@@ -118,11 +118,14 @@ enum LinkConfirmationLook {
         destination.hasPunycodeHost || destination.hasUserInfo
     }
 
-    /// What a tap on `url` does: refuses it, opens it through the system, or hands its destination to `ask`, writing
-    /// which to `events`.
+    /// What a tap on `url` does: refuses it, opens it through `openURL`, the action around the view, or hands its
+    /// destination to `ask`, writing which to `events`. A link opened at once and one opened after asking both go
+    /// through `openURL`, so an app's own handling of web links applies to both.
+    @MainActor
     static func handle(
         _ url: URL,
         confirmation: LinkConfirmation,
+        opening openURL: OpenURLAction,
         events: LinkConfirmationEvents,
         ask: (LinkDestination) -> Void
     ) -> OpenURLAction.Result {
@@ -132,7 +135,8 @@ enum LinkConfirmationLook {
             return .handled
         case .open(let destination):
             events.opened(asked: false)
-            return .systemAction(destination.url)
+            openURL(destination.url)
+            return .handled
         case .ask(let destination):
             events.asked(destination)
             ask(destination)

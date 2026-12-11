@@ -151,7 +151,12 @@ extension LogCoverageTests {
         var asked: [LinkDestination] = []
         func tap(_ address: String, _ confirmation: LinkConfirmation) {
             guard let url = URL(string: address) else { return }
-            _ = LinkConfirmationLook.handle(url, confirmation: confirmation, events: events) { asked.append($0) }
+            _ = LinkConfirmationLook.handle(
+                url,
+                confirmation: confirmation,
+                opening: OpenURLAction { _ in .handled },
+                events: events
+            ) { asked.append($0) }
         }
         tap("https://example.com/guide", .always)
         tap("https://xn--80ak6aa92e.com/", .whenUntrusted)

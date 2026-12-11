@@ -75,7 +75,12 @@ struct LinkConfirmationTests {
             ("https://example.com/guide", .whenUntrusted),
             ("javascript:alert(1)", .always)
         ] {
-            _ = LinkConfirmationLook.handle(try Self.url(address), confirmation: confirmation, events: events) {
+            _ = LinkConfirmationLook.handle(
+                try Self.url(address),
+                confirmation: confirmation,
+                opening: OpenURLAction { _ in .handled },
+                events: events
+            ) {
                 asked.append($0)
             }
         }
@@ -105,9 +110,38 @@ struct LinkConfirmationTests {
         #expect(log.written == [LogCoverageTests.Written(.info, "opened asked=true")])
     }
 
+    @Test(
+        "A link opened at once and one opened after asking both go through the openURL action around the view",
+        arguments: LinkConfirmation.allCases
+    )
+    func throughOuterAction(confirmation: LinkConfirmation) throws {
+        let opened = HeldValue<[URL]>([])
+        let outer = OpenURLAction { url in
+            opened.value.append(url)
+            return .handled
+        }
+        let events = LinkConfirmationEvents(log: MoleculeLog().log)
+        let destination = try Self.destination("https://example.com/guide")
+        var asked: LinkDestination?
+        _ = LinkConfirmationLook.handle(
+            destination.url,
+            confirmation: confirmation,
+            opening: outer,
+            events: events
+        ) { asked = $0 }
+        if let asked {
+            #expect(confirmation == .always)
+            LinkConfirmationLook.open(asked, with: outer, events: events)
+        } else {
+            #expect(confirmation == .whenUntrusted)
+        }
+        #expect(opened.value == [destination.url])
+    }
+
     @Test("Asking adds nothing VoiceOver reads: the words and their link read as the system reads them")
-    func addsNothing() {
-        let words = Text(CommonSampleView.linkedWords).confirmsOpeningLinks()
+    func addsNothing() throws {
+        let linked = try AttributedString(markdown: "Read [the guide](https://example.com/guide) first.")
+        let words = Text(linked).confirmsOpeningLinks()
         #expect(AppliedAccessibilityReading.values(in: words).isEmpty)
     }
 }
