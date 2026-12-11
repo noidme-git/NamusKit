@@ -19,24 +19,41 @@ extension FormulaParser {
     /// The tokens of a formula's source: spaces between them dropped, each string, number, name and symbol read
     /// whole.
     static func tokenize(_ source: String) throws(FormulaSyntaxError) -> [Token] {
+        try tokenizeWithStarts(source).tokens
+    }
+
+    /// The tokens of a formula's source, and where each starts, in Unicode scalars; an error names where the token
+    /// it couldn't read starts.
+    static func tokenizeWithStarts(_ source: String) throws(FormulaSyntaxError) -> (tokens: [Token], starts: [Int]) {
         let scalars = Array(source.unicodeScalars)
         var tokens: [Token] = []
+        var starts: [Int] = []
         var index = 0
         while index < scalars.count {
             let scalar = scalars[index]
             if scalar == " " {
                 index += 1
-            } else if scalar == "'" || scalar == "\"" {
-                tokens.append(try readString(scalars, at: &index))
-            } else if isDigit(scalar) {
-                tokens.append(try readNumber(scalars, at: &index))
-            } else if scalar.isASCII, ASCII.isLetter(UInt8(scalar.value)) {
-                tokens.append(try readName(scalars, at: &index))
-            } else {
-                tokens.append(try readSymbol(scalars, at: &index))
+                continue
             }
+            let start = index
+            do throws(FormulaSyntaxError) {
+                if scalar == "'" || scalar == "\"" {
+                    tokens.append(try readString(scalars, at: &index))
+                } else if isDigit(scalar) {
+                    tokens.append(try readNumber(scalars, at: &index))
+                } else if scalar.isASCII, ASCII.isLetter(UInt8(scalar.value)) {
+                    tokens.append(try readName(scalars, at: &index))
+                } else {
+                    tokens.append(try readSymbol(scalars, at: &index))
+                }
+            } catch {
+                var located = error
+                located.offset = start
+                throw located
+            }
+            starts.append(start)
         }
-        return tokens
+        return (tokens, starts)
     }
 
     private static func syntaxError(_ message: String) -> FormulaSyntaxError {

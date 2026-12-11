@@ -122,6 +122,20 @@ public struct Action: Hashable, Sendable {
         "navigate.tab", "alert.show", "data.reload", "data.loadMore", "theme.choose", "run", "api.send", "link.open",
         "share.show", "permission.request"
     ]
+
+    /// The areas the language's own effects are named in, such as `state` and `navigate`. No capability is
+    /// registered in one, so a `do` in one of them is always a built-in effect, and a misspelt one, such as
+    /// `state.sett`, is reported as one rather than as a capability nothing registers.
+    static let builtInAreas: Set<String> = Set(builtInNames.compactMap { name in
+        let parts = name.split(separator: ".")
+        return parts.count == 2 ? String(parts[0]) : nil
+    })
+
+    /// Whether a capability may be named `name`: not one of the language's own effects, nor in one of their areas.
+    static func isCapabilityName(_ name: String) -> Bool {
+        guard let area = name.split(separator: ".").first else { return false }
+        return !builtInAreas.contains(String(area)) && !builtInNames.contains(name)
+    }
 }
 
 /// A permission the system asks the person for, through the kit that owns it.
@@ -138,4 +152,7 @@ public enum SystemPermission: String, Hashable, Sendable, CaseIterable {
     case contacts
     /// Bluetooth.
     case bluetooth
+
+    /// The permissions to a person's own sources, whose readings hold personal data.
+    static let readsPersonalData: Set<SystemPermission> = [.location, .camera, .microphone, .contacts]
 }

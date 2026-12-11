@@ -244,9 +244,13 @@ extension DefinitionDecoder {
             if let cases = declaration.optional("enum") {
                 enumerations.append(EnumerationType(name, cases: cases.strings.compactMap(Identifier.init(rawValue:))))
             } else {
-                let fields = declaration.sortedMembers.compactMap { field, type -> RecordType.Field? in
+                // A field is its type, or an object with its type and whether it holds personal data.
+                let fields = declaration.sortedMembers.compactMap { field, member -> RecordType.Field? in
+                    let isDetailed = member.optional("type") != nil
+                    let type = isDetailed ? member.member("type") : member
                     guard let name = Identifier(rawValue: field), let valueType = valueType(type) else { return nil }
-                    return RecordType.Field(name, valueType)
+                    let isSensitive = isDetailed && member.bool("sensitive")
+                    return RecordType.Field(name, valueType, isSensitive: isSensitive)
                 }
                 records.append(RecordType(name, fields: fields))
             }

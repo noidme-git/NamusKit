@@ -40,6 +40,8 @@ public struct Capability: Sendable {
 
         /// The effects a person must start themselves, never an event such as a screen appearing.
         static let needsPersonsAction: Set<Effect> = [.money, .communication, .camera, .microphone, .location]
+        /// The effects that read a person's own sources, whose results hold personal data.
+        static let readsPersonalData: Set<Effect> = [.location, .contacts, .camera, .microphone]
     }
 
     /// Which events may run a capability.
@@ -60,6 +62,20 @@ public struct Capability: Sendable {
         case concurrent
     }
 
+    /// Whether a capability's result holds personal data, which decides where `then` may put it.
+    public enum ResultSensitivity: String, Hashable, Sendable {
+        /// The result is as sensitive as what the capability was given: sensitive when any argument is, since a
+        /// result computed from personal data, such as a search's matches, holds it. The default for a capability
+        /// that reads none of a person's own sources.
+        case followsArguments
+        /// The result always holds personal data, such as a contact a person picks. The default for a capability
+        /// that reads the location, the contacts, the camera or the microphone.
+        case always
+        /// The result never holds personal data, whatever the capability was given, such as whether a purchase went
+        /// through. The kit that registers the capability vouches for it.
+        case never
+    }
+
     /// One call: the arguments, typed and checked.
     public struct Invocation: Sendable {
         /// The arguments by parameter name. A parameter given no value is absent.
@@ -77,6 +93,9 @@ public struct Capability: Sendable {
     public let parameters: [ParameterDeclaration]
     /// The type of its result, which `then` reads as `result`; nil for none.
     public let result: ValueType?
+    /// Whether its result holds personal data. A record field the result's type marks sensitive is sensitive
+    /// whatever this says.
+    public let resultSensitivity: ResultSensitivity
     /// What it touches.
     public let effects: Set<Effect>
     /// Which events may run it.
@@ -90,12 +109,18 @@ public struct Capability: Sendable {
 
     /// A capability.
     ///
-    /// - Parameter exclusivity: Whether calls may overlap; nil for the default, ``Exclusivity-swift.enum/exclusive``
-    ///   when `effects` hold money or communication, and ``Exclusivity-swift.enum/concurrent`` otherwise.
+    /// - Parameters:
+    ///   - resultSensitivity: Whether the result holds personal data; nil for the default,
+    ///     ``ResultSensitivity-swift.enum/always`` when `effects` or `permission` reach the location, the contacts, the
+    ///     camera or the microphone, and ``ResultSensitivity-swift.enum/followsArguments`` otherwise. Only an
+    ///     explicit ``ResultSensitivity-swift.enum/never`` lets a result go where personal data may not.
+    ///   - exclusivity: Whether calls may overlap; nil for the default, ``Exclusivity-swift.enum/exclusive`` when
+    ///     `effects` hold money or communication, and ``Exclusivity-swift.enum/concurrent`` otherwise.
     public init(
         _ name: QualifiedName,
         parameters: [ParameterDeclaration] = [],
         result: ValueType? = nil,
+        resultSensitivity: ResultSensitivity? = nil,
         effects: Set<Effect>,
         trigger: Trigger = .userAction,
         permission: SystemPermission? = nil,
@@ -105,6 +130,9 @@ public struct Capability: Sendable {
         self.name = name
         self.parameters = parameters
         self.result = result
+        let readsPersonalData = !effects.isDisjoint(with: Effect.readsPersonalData)
+            || permission.map(SystemPermission.readsPersonalData.contains) == true
+        self.resultSensitivity = resultSensitivity ?? (readsPersonalData ? .always : .followsArguments)
         self.effects = effects
         self.trigger = trigger
         self.permission = permission

@@ -153,7 +153,35 @@ enum TestVocabulary {
             parameters: [ParameterDeclaration("productID", .id)],
             result: .bool,
             effects: [.money]
-        ) { _ in .bool(true) }
+        ) { _ in .bool(true) },
+        // A search over a person's notes: its matches are as sensitive as the query.
+        Capability(
+            "note.find",
+            parameters: [ParameterDeclaration("text", .string, isSensitive: true)],
+            result: .string,
+            effects: [.storage]
+        ) { _ in .string("") },
+        // Whether a note is kept: the kit vouches the answer holds nothing personal.
+        Capability(
+            "note.check",
+            parameters: [ParameterDeclaration("text", .string, isSensitive: true)],
+            result: .bool,
+            resultSensitivity: .never,
+            effects: [.storage]
+        ) { _ in .bool(true) },
+        // A label for a note, which takes nothing personal.
+        Capability(
+            "note.tag",
+            parameters: [ParameterDeclaration("label", .string)],
+            effects: [.storage]
+        ) { _ in .null },
+        // A contact a person picks, always personal.
+        Capability(
+            "contact.pick",
+            result: .string,
+            resultSensitivity: .always,
+            effects: [.contacts]
+        ) { _ in .string("") }
     ]
 
     // MARK: Types

@@ -52,7 +52,9 @@ extension Linker {
                 .unknownBackend,
                 file: file,
                 at: pointer.appending("backend"),
-                "The manifest has no backend named \(endpoint.backend)."
+                "The manifest has no backend named \(endpoint.backend).",
+                naming: endpoint.backend.rawValue,
+                among: manifest.value.backends.keys.map(\.rawValue)
             )
         }
         for name in endpoint.parameters.keys.sorted() {
@@ -131,7 +133,9 @@ extension Linker {
                     .unknownEndpoint,
                     file: file,
                     at: pointer.appending("endpoint"),
-                    "This data file has no endpoint named \(name)."
+                    "This data file has no endpoint named \(name).",
+                    naming: name.rawValue,
+                    among: data.endpoints.keys.map(\.rawValue)
                 )
             }
         case .provider(let name):
@@ -149,7 +153,9 @@ extension Linker {
                     .unknownProvider,
                     file: file,
                     at: pointer.appending("provider"),
-                    "No kit and nothing in the app's Swift registers a provider named \(name)."
+                    "No kit and nothing in the app's Swift registers a provider named \(name).",
+                    naming: name.rawValue,
+                    among: vocabulary.providers.keys.map(\.rawValue)
                 )
             }
         case .socket(let socket):
@@ -158,7 +164,9 @@ extension Linker {
                     .unknownBackend,
                     file: file,
                     at: pointer.appending("socket").appending("backend"),
-                    "The manifest has no backend named \(socket.backend)."
+                    "The manifest has no backend named \(socket.backend).",
+                    naming: socket.backend.rawValue,
+                    among: manifest.value.backends.keys.map(\.rawValue)
                 )
             }
             checkDeclaredType(socket.message, file: file, at: pointer.appending("socket").appending("message"))

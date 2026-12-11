@@ -36,7 +36,7 @@ import Testing
         )
         let expected: [Diagnostic.Code] = [
             .invalidFormat, .invalidFormat, .invalidFormat, .invalidType, .unknownType, .unknownType, .unknownProperty,
-            .duplicateName, .duplicateName
+            .reservedName, .reservedName
         ]
         let found: [String] = vocabulary.problems.map(\.code.number).sorted()
         #expect(found == expected.map(\.number).sorted())
@@ -44,6 +44,28 @@ import Testing
         #expect(vocabulary.nativeScreens.isEmpty)
         #expect(vocabulary.components["Card"] == nil)
         #expect(vocabulary.problems.allSatisfy { $0.file == Vocabulary.registryFile })
+    }
+
+    @Test func noCapabilityIsRegisteredInAnAreaOfTheLanguagesOwnActions() {
+        let names: [QualifiedName] = ["navigate.push", "state.sett", "navigate.forward", "data.export", "theme.pick"]
+        let vocabulary = Vocabulary(
+            registry: {
+                var registry = Registry()
+                for name in names { registry.add(Capability(name, effects: [.storage]) { _ in .null }) }
+                registry.add(Capability("navigation.share", effects: [.storage]) { _ in .null })
+                return registry
+            }()
+        )
+        #expect(vocabulary.problems.map(\.code) == Array(repeating: .reservedName, count: names.count))
+        #expect(Set(vocabulary.capabilities.keys) == ["navigation.share"])
+    }
+
+    @Test func theGrammarListsExactlyTheLanguagesOwnActions() {
+        guard case .tagged(let tagged) = Grammar.action else {
+            Issue.record("An action is a tagged shape")
+            return
+        }
+        #expect(Set(tagged.cases.map(\.value)) == Action.builtInNames)
     }
 
     @Test func aProviderWhoseItemTypeIsDeclaredTwiceDifferentlyIsKeptOut() {
@@ -96,6 +118,40 @@ import Testing
             .null
         }
         #expect(overlapping.exclusivity == .concurrent)
+    }
+
+    /// What a capability touches, and the sensitivity of its result by default.
+    struct Touches: Sendable, CustomTestStringConvertible {
+        let effects: Set<Capability.Effect>
+        let permission: SystemPermission?
+        let sensitivity: Capability.ResultSensitivity
+        var testDescription: String {
+            "\(effects.map(\.rawValue).sorted().joined(separator: ", ")); \(permission?.rawValue ?? "no permission")"
+        }
+    }
+
+    /// A capability that reads a person's own sources gives a result that holds personal data unless its kit vouches
+    /// otherwise; any other follows its arguments.
+    @Test(arguments: [
+        Touches(effects: [.location], permission: nil, sensitivity: .always),
+        Touches(effects: [.contacts], permission: nil, sensitivity: .always),
+        Touches(effects: [.camera, .storage], permission: nil, sensitivity: .always),
+        Touches(effects: [.microphone], permission: nil, sensitivity: .always),
+        Touches(effects: [.storage], permission: .location, sensitivity: .always),
+        Touches(effects: [.network], permission: .contacts, sensitivity: .always),
+        Touches(effects: [.storage], permission: nil, sensitivity: .followsArguments),
+        Touches(effects: [.network, .money], permission: .notifications, sensitivity: .followsArguments)
+    ])
+    func aPersonsOwnSourcesGiveASensitiveResultUnlessToldOtherwise(touches: Touches) {
+        let capability = Capability(
+            "place.read", result: .string, effects: touches.effects, permission: touches.permission
+        ) { _ in .null }
+        #expect(capability.resultSensitivity == touches.sensitivity)
+        let vouched = Capability(
+            "place.read", result: .string, resultSensitivity: .never, effects: touches.effects,
+            permission: touches.permission
+        ) { _ in .null }
+        #expect(vouched.resultSensitivity == .never)
     }
 }
 

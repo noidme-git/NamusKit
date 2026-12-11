@@ -141,9 +141,15 @@ extension Grammar {
         .object(ObjectShape([.key("param", .reference("identifier"))]))
     ])
 
+    /// A record's field: its type, or its type and whether it holds personal data.
+    static let recordField: Shape = .oneOf([
+        .reference("type"),
+        .object(ObjectShape([.key("type", .reference("type")), .optionalKey("sensitive", .boolean)]))
+    ])
+
     static let data: Shape = .object(ObjectShape(header("data") + [
         .optionalKey("types", .map(keys: typeName, values: .oneOf([
-            .map(keys: identifier, values: .reference("type"), minimum: 1, maximum: 64),
+            .map(keys: identifier, values: recordField, minimum: 1, maximum: 64),
             .object(ObjectShape([
                 .key("enum", .list(.reference("identifier"), minimum: 1, maximum: 64, isUnique: true))
             ]))
