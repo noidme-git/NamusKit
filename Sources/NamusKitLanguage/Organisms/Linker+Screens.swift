@@ -13,6 +13,11 @@ struct NodeScope {
     /// value in the node's own component value, such as a limit, which bounds what its binding holds. The bound
     /// state is then followed as bounded by a remote value instead of refused.
     var bindsUnderRemoteLimit = false
+    /// Whether the scope is in a row of a `ForEach` whose rows a sensitive value decides: a list a sensitive value
+    /// chose or holds, or one computed from an element such a list gave, at any depth. How often an event a person
+    /// doesn't trigger runs there, such as `appear`, tells how many rows there are, so only a person's own action runs
+    /// actions there (see `Linker.checkForEach(_:in:at:)`).
+    var isInSensitiveRow = false
 }
 
 extension Linker {
@@ -189,7 +194,9 @@ extension Linker {
                 .unknownSource,
                 file: file,
                 at: pointer.appending("source"),
-                "No data file has the source \(request.source), written as <data file>.<source>."
+                "No data file has the source \(request.source), written as <data file>.<source>.",
+                naming: request.source.rawValue,
+                among: sourceNames
             )
         }
         let parameters = parameters(of: source, in: dataFile.value)
@@ -286,7 +293,9 @@ extension Linker {
         let message = path.scope == .screen && scope.screen == nil
             ? "A fragment has no screen state. Pass the value in as a parameter, or use app state."
             : "No state is declared as \(path)."
-        report(.unknownState, file: scope.file, at: pointer, message)
+        let declared = manifest.value.state.keys.map { "app.\($0)" }
+            + (scope.screen?.state.keys.map { "screen.\($0)" } ?? [])
+        report(.unknownState, file: scope.file, at: pointer, message, naming: "\(path)", among: declared)
         return nil
     }
 

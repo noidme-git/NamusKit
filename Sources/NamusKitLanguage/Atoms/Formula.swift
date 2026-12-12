@@ -12,11 +12,18 @@ public struct Formula: Hashable, Sendable, CustomStringConvertible {
     public let source: String
     /// The parsed syntax.
     let syntax: FormulaSyntax
+    /// The paths the formula reads, such as `screen.quantity` or `data.product.value.money`, longest first; a renderer
+    /// redraws what shows the formula only when one of them changes. Paths read inside a list function's predicate
+    /// through `it` aren't listed: the list they come from is. Found once, when the formula is parsed.
+    public let paths: [String]
 
     /// A formula already parsed from `source`.
     init(source: String, syntax: FormulaSyntax) {
         self.source = source
         self.syntax = syntax
+        var found: Set<String> = []
+        syntax.collectPaths(into: &found)
+        self.paths = found.sorted { ($0.count, $0) > ($1.count, $1) }
     }
 
     /// The formula as written.
@@ -27,15 +34,6 @@ public struct Formula: Hashable, Sendable, CustomStringConvertible {
 
     /// Hashes the formula as written.
     public func hash(into hasher: inout Hasher) { hasher.combine(source) }
-
-    /// The paths the formula reads, such as `screen.quantity` or `data.product.value.money`, longest first; a renderer
-    /// redraws what shows the formula only when one of them changes. Paths read inside a list function's predicate
-    /// through `it` aren't listed: the list they come from is.
-    public var paths: [String] {
-        var found: Set<String> = []
-        syntax.collectPaths(into: &found)
-        return found.sorted { ($0.count, $0) > ($1.count, $1) }
-    }
 }
 
 /// The syntax tree of a formula.
@@ -191,6 +189,7 @@ enum FormulaFunction: Hashable, Sendable, CaseIterable {
     var arities: ClosedRange<Int> {
         switch self {
         case .list(.count): 1...2
+        case .list(.sum): 2...3
         case .list(.isEmpty), .list(.first), .list(.last), .text(.length), .text(.isBlank), .date(.date): 1...1
         case .number(.abs), .number(.round), .number(.floor), .number(.ceil): 1...1
         case .number(.clamp): 3...3

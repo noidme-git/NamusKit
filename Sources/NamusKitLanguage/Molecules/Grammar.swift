@@ -15,6 +15,14 @@ enum Grammar {
         pattern: QualifiedName.pattern,
         matches: { QualifiedName.isValid($0) }
     )
+    /// A capability's name: a qualified name of two to four parts, outside the areas of the language's own actions.
+    static let capabilityName = StringRule(
+        "a capability's qualified name, such as message.send, outside the language's own areas ("
+            + Action.builtInAreas.sorted().joined(separator: ", ") + ")",
+        pattern: "^[a-z][A-Za-z0-9]{0,47}(\\.[a-z][A-Za-z0-9]{0,47}){1,3}$",
+        excludedPattern: "^(" + Action.builtInAreas.sorted().joined(separator: "|") + ")\\.",
+        matches: { QualifiedName.isValid($0) && $0.contains(".") && Action.isCapabilityName($0) }
+    )
     static let componentType = StringRule(
         "a component type: an upper camel case Swift type name, optionally after app., such as ListRow",
         pattern: ComponentType.pattern,
@@ -280,6 +288,6 @@ extension Grammar {
             ]).fields, exactlyOne: [["text"], ["link"]])),
             ("permission.request", effect([.key("permission", .choice(SystemPermission.allCases.map(\.rawValue)))]))
         ]
-        return .tagged(TaggedShape(tag: "do", cases: cases, otherwise: (qualifiedName, effect([with]))))
+        return .tagged(TaggedShape(tag: "do", cases: cases, otherwise: (capabilityName, effect([with]))))
     }
 }

@@ -67,11 +67,27 @@ indirect enum CheckedType: Hashable, Sendable, CustomStringConvertible {
 /// function, so it never depends on what a value looks like.
 struct TypedValue: Hashable, Sendable {
     var type: CheckedType
+    /// Whether the value holds personal data or was computed from some. For a list, that includes which elements it
+    /// has: a list a sensitive value chose, by a filter's predicate or take's count, is sensitive as a whole, so its
+    /// count, its emptiness and its first element are too.
     var isSensitive: Bool
+    /// For a list, whether its elements' own values hold personal data, whatever chose them. It differs from
+    /// `isSensitive` only for a list a sensitive value chose, and only a person's own choice among the elements a
+    /// `ForEach` shows reads it (see `FormulaContext.chosenElements`).
+    var elementsAreSensitive: Bool
 
     init(_ type: CheckedType, isSensitive: Bool = false) {
         self.type = type
         self.isSensitive = isSensitive
+        self.elementsAreSensitive = isSensitive
+    }
+
+    /// A list a selection gives: sensitive as a whole when `isSensitive`, its elements only when
+    /// `elementsAreSensitive`.
+    init(_ type: CheckedType, isSensitive: Bool, elementsAreSensitive: Bool) {
+        self.type = type
+        self.isSensitive = isSensitive || elementsAreSensitive
+        self.elementsAreSensitive = elementsAreSensitive
     }
 }
 
@@ -209,6 +225,12 @@ struct FormulaContext: Sendable {
     /// The paths a remote payload reaches, and how far: each remote setting, as `settings.<key>`; each name bound to
     /// a value read from one, such as a `ForEach`'s element; and the state and parameters a remote value bounds.
     var remotePaths: [String: RemoteReach] = [:]
+    /// The names bound to an element of a list a sensitive value chose, such as a `ForEach`'s element over
+    /// `filter(items, search(it.title, screen.query))`, whose own values aren't sensitive. A person's own action on
+    /// the element, such as a tap on its row, is a choice among what the screen shows, so there the element is as
+    /// sensitive as its own values; anywhere else, an `appear` or a fragment's parameter, it tells what chose it, and
+    /// ``revealingChoices()`` makes it sensitive.
+    var chosenElements: Set<String> = []
 
     /// How far a remote payload reaches `formula`: the furthest reach of any path it reads, since a formula that
     /// reads a remote value is remote as a whole, whatever else it reads.
@@ -245,12 +267,51 @@ struct FormulaContext: Sendable {
         return context
     }
 
-    /// The context with `name` bound to `value`, which a remote payload reaches as far as `reach`; a binding hides
-    /// an outer one of its name.
-    func binding(_ name: String, to value: TypedValue, reach: RemoteReach = .none) -> FormulaContext {
-        var context = self
+    /// The context with `name` bound to `value`, which a remote payload reaches as far as `reach`, and which a
+    /// sensitive value chose when `isChosen`. A binding hides an outer one of its name, and the facts proven about
+    /// the outer one no longer hold.
+    func binding(
+        _ name: String,
+        to value: TypedValue,
+        reach: RemoteReach = .none,
+        isChosen: Bool = false
+    ) -> FormulaContext {
+        var context = self.forgetting(name)
         context.roots[name] = value
         context.remotePaths[name] = reach == .none ? nil : reach
+        if isChosen { context.chosenElements.insert(name) }
         return context
+    }
+
+    /// The context without the facts proven about `name` or any path under it, for a name bound again, such as a
+    /// nested `ForEach`'s `item` or a nested predicate's `it`.
+    func forgetting(_ name: String) -> FormulaContext {
+        var context = self
+        context.facts = facts.filter { !Self.isPath($0, under: name) }
+        context.chosenElements.remove(name)
+        return context
+    }
+
+    /// Whether `formula` reads an element a sensitive value chose, or a path under one, such as a nested `ForEach`'s
+    /// list of the chosen element's parts: what it computes is chosen too.
+    func readsChosenElement(_ formula: Formula) -> Bool {
+        formula.paths.contains { path in chosenElements.contains { Self.isPath(path, under: $0) } }
+    }
+
+    /// The context where every element a sensitive value chose is sensitive: for what isn't a person's own choice
+    /// among the elements shown, such as an action an `appear` runs or a fragment's parameter.
+    func revealingChoices() -> FormulaContext {
+        var context = self
+        for name in chosenElements {
+            context.roots[name]?.isSensitive = true
+            context.roots[name]?.elementsAreSensitive = true
+        }
+        context.chosenElements = []
+        return context
+    }
+
+    /// Whether `path` is `name` or a path under it.
+    static func isPath(_ path: String, under name: String) -> Bool {
+        path == name || path.hasPrefix(name + ".") || path.hasPrefix(name + "[")
     }
 }

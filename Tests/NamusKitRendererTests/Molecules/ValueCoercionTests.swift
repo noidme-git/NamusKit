@@ -32,7 +32,8 @@ struct ValueCoercionTests {
     @Test func textMustBeCleanAndIdentifiersPlain() {
         #expect(ValueCoercion.coerce(.string("Hello"), to: .string, in: types) == .string("Hello"))
         #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .string, in: types) == .string("One\nTwo"))
-        #expect(ValueCoercion.coerce(.string("One\tTwo"), to: .string, in: types) == nil)
+        #expect(ValueCoercion.coerce(.string("One\tTwo"), to: .string, in: types) == .string("One\tTwo"))
+        #expect(ValueCoercion.coerce(.string("One\u{7}Two"), to: .string, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .id, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("Hel\u{202E}lo"), to: .string, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("a b"), to: .id, in: types) == nil)

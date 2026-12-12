@@ -77,6 +77,24 @@ import Testing
         try project.home(extra: #""params": { "name": "string?" },"#, body: body).validate()
     }
 
+    @Test func aFactAboutAnElementDoesntHoldForTheOneANestedForEachNamesTheSame() throws {
+        let project = TestProject.minimal.with(
+            "data/rows.namus.json",
+            #"{ "namus": "0.1", "kind": "data", "id": "rows", "types": { "Row": { "id": "id", "note": "string?" } } }"#
+        )
+        let state = #""state": { "rows": { "type": "list<Row>", "initial": [] } },"#
+        let forEach = { (content: String) in
+            #"{ "type": "ForEach", "props": { "items": { "=": "screen.rows" }, "key": { "=": "item.id" } }, "slots": { "content": \#(content) } }"#
+        }
+        let note = #"{ "type": "Text", "props": { "text": { "=": "item.note" } } }"#
+        let proven = { (content: String) in
+            forEach(#"{ "type": "VStack", "if": { "=": "item.note != null" }, "children": [ \#(content) ] }"#)
+        }
+        try project.home(extra: state, body: proven(note)).validate()
+        // The inner item is another row, whose note nothing proved present.
+        #expect(project.home(extra: state, body: proven(forEach(note))).errors() == [.optionalNotProven])
+    }
+
     @Test func aFallbackLetsARequiredPropertyBeMissing() throws {
         let body = #"""
         { "type": "Text", "props": { "text": { "=": "params.name" } }, "fallback": { "type": "Spacer" } }

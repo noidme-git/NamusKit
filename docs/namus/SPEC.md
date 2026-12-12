@@ -96,10 +96,10 @@ Every definition file is a JSON object that starts with the same three keys:
 | Type | Holds | JSON form in content |
 |---|---|---|
 | `bool` | true or false | `true` |
-| `integer` | a whole number within ±2⁵³ | `3` |
+| `integer` | a 64-bit whole number | `3`; beyond ±2⁵³, a string of digits: `"9007199254740993"` |
 | `number` | a double | `4.5` |
 | `decimal` | an exact decimal, up to 18 digits and 8 places | `"499.00"` (a string) |
-| `string` | text | `"Blue mug"` |
+| `string` | text, held to the content string rule below | `"Blue mug"` |
 | `id` | an opaque identifier, 1–128 characters, no whitespace | `"p-1042"` |
 | `date` | a moment | `"2026-12-11T09:30:00Z"` (RFC 3339 with an offset) |
 | `duration` | a length of time | `"PT5M"` (ISO 8601) |
@@ -107,17 +107,39 @@ Every definition file is a JSON object that starts with the same three keys:
 | `image` | an `https` image on a declared host | `{"url": "https://img.example.com/a.jpg", "label": "…"}` |
 | `text` | words for a person to read: only a component property's type | |
 | `Name` | a record or enumeration a data file or a registration declares | |
+| `list<T>` | a list of `T` | |
+| `T?` | a `T`, or nothing | |
 
 The built-in types are general on purpose. An idea of one domain, such as a message's delivery status, a product's
 availability or a rating, is an enumeration or a record that the kit owning that domain registers, or that the app's
 data file declares, so the language itself holds no product's rules.
-| `list<T>` | a list of `T` | |
-| `T?` | a `T`, or nothing | |
 
 **Content is rebuilt, never passed along.** Content read from an endpoint, a socket, a provider or a bundled file is
-rebuilt field by field from its declared type. A record keeps only its declared fields; a list keeps the items that
-fit and counts the ones it drops; a string that holds a control character is refused. There's no type for a node, a
-formula, an action, a string key, a screen or a URL to open, so no content can become one.
+rebuilt field by field from its declared type. There's no type for a node, a formula, an action, a string key, a
+screen or a URL to open, so no content can become one.
+
+- **A record is all or nothing.** It keeps only its declared fields, counting the others as dropped. A required field
+  that's missing or doesn't fit, or an optional field that's present but doesn't fit, makes the whole record unfit;
+  an optional field that's missing or `null` is nothing.
+- **A list keeps the items that fit** and counts the ones it drops; a page holds at most 10,000 items.
+- **Money and images keep their own members** (`amount` and `currency`; `url` and `label`) and count any other as
+  dropped.
+- **An integer** is a JSON number within ±2⁵³, which every JSON reader carries exactly, or, for the rest of the
+  64-bit range, a string of digits with an optional `-` and no leading zero.
+- **A string** keeps what writing needs and nothing that hides or reorders it. It's refused when it holds a control
+  character other than tab, line feed and carriage return (C0, DEL or C1), a bidi embedding, override or isolate, an
+  interlinear annotation character (U+FFF9–U+FFFB), or a default-ignorable code point (Unicode's invisible
+  characters: the zero-width space, the word joiner, U+FEFF, the soft hyphen, the Hangul fillers, the tag characters
+  and the rest) other than these, which writing needs and each of which sits beside a character that's drawn:
+  - one variation selector, directly after a character that's drawn and isn't whitespace;
+  - a zero-width joiner or non-joiner, or a left-to-right, right-to-left or Arabic letter mark (U+200C, U+200D,
+    U+200E, U+200F, U+061C), at the start, after a character that's drawn or after such a variation selector, and
+    never directly after another of these five;
+  - the tags of one of the subdivision flags Unicode recommends for general interchange: U+1F3F4, then the tags of
+    `gbeng`, `gbsct` or `gbwls`, then U+E007F. Any other run of tags draws as nothing, so it's refused.
+
+  So invisible characters come at most two together, beside a drawn one, and no run of them can spell hidden text. A
+  string has at most 4,096 characters and an `id` at most 128.
 
 **Literals are held tighter than content.** In a definition, an integer is a JSON number, never a string of digits,
 and a decimal or a date is written in the string form above.
@@ -159,14 +181,30 @@ strings), paths (`a.b.c`, `list[0]`), `!` and unary `-`, and these binary operat
 
 | Area | Functions |
 |---|---|
-| Lists | `count(list)`, `count(list, predicate)`, `isEmpty(x)`, `contains(list, value)`, `first(list)`, `last(list)`, `take(list, n)`, `filter(list, predicate)`, `any(list, predicate)`, `all(list, predicate)`, `sum(list, term)` |
+| Lists | `count(list)`, `count(list, predicate)`, `isEmpty(x)`, `contains(list, value)`, `first(list)`, `last(list)`, `take(list, n)`, `filter(list, predicate)`, `any(list, predicate)`, `all(list, predicate)`, `sum(list, term)`, `sum(list, term, zero)` |
 | Numbers | `min`, `max`, `abs`, `round`, `floor`, `ceil`, `clamp(x, low, high)` |
 | Text (never for display) | `length`, `isBlank`, `search(text, query)`, `startsWith` |
 | Money and ratios | `money(amount, currency)`, `ratio(part, whole)` (two numbers, or money in one currency; null when the whole is zero) |
 | Dates | `date(text)`, `isBefore(a, b)` |
 
+`sum` of an empty list is its `zero`, read only then, or the integer 0 when there's none, which widens to a decimal or
+a number as arithmetic does. Money has no zero without a currency, so a sum of money needs one:
+`sum(cart.items, it.price, money(0.00, 'EUR'))`.
+
+**Integers** are 64-bit. An integer literal has at most 18 digits, and arithmetic past the 64-bit range fails with
+`overflow` rather than wrapping.
+
 There are no loops, no recursion, no user functions and nothing that reads the network, the disk, the clock or a
-random source; `env.now` is a value the renderer binds. Every formula ends, and a step budget bounds its cost.
+random source; `env.now` is a value the renderer binds. Every formula ends, and a **step budget** of 10,000 bounds its
+cost, native work included. A step is each syntax node evaluated, each time a predicate or term runs, each element
+`contains` visits or `take` copies, each list element or record field an equality compares, and each 64 Unicode
+scalars of text a text function walks (`search` pays for the text once for each scalar of the query). A formula that
+runs out is unavailable.
+
+**Names.** The roots above, `index`, `it`, `true`, `false` and `null` are reserved: a `ForEach`'s `as` can't take one.
+A name bound again hides the outer one: a `ForEach` inside another that names its element `item` too, or a predicate
+inside a predicate, reads only the inner element, and nothing proven about the outer one (a `!= null`, say) holds for
+the inner one. Name the inner element with `as` to read both.
 
 **Typing, with narrowing.** Every formula is type-checked when the project is validated. A value that may be missing
 (`T?`) is used as a `T` only where it's proven present: after `x != null &&` in the same formula, inside the `if` of
@@ -174,9 +212,24 @@ the node or an enclosing node that checks it, inside a `DataPhase`'s `loaded` or
 `value`, or after `data.x.phase == 'loaded'`. Elsewhere `??` gives a fallback.
 
 **Sensitivity is part of the type.** A value is sensitive when it comes from sensitive state, a sensitive source, a
-sensitive record field, or a parameter that receives one. Every operator and function carries the flag, except that
-`filter`, `take`, `first` and `last` give elements exactly as sensitive as the list they come from: sensitivity follows
-values, not the choices that pick them.
+sensitive record field, a parameter that receives one, the response to a request that sent one, or a capability's
+result that its registration marks always sensitive (the default for one that reads the location, the contacts, the
+camera or the microphone) or that follows its arguments (the default otherwise) when one of them was.
+Every operator and function carries the flag, and a selection is as sensitive as what made it: `count`, `any`, `all`,
+`contains`, `sum`, `first` and `last` are sensitive when the list, the predicate, the term or the count is, and so is
+the list `filter` or `take` gives, since which elements it holds can tell what chose them.
+
+The elements of a list a sensitive value chose are one case of their own, so a person can act on the row they
+picked. Inside a `ForEach` over such a list, each element keeps its own sensitivity in actions a person's own action
+runs, so a tap on a row of search results may open or send that row. Anywhere else the element is sensitive: in an
+action an event that isn't a person's runs, such as `appear`, and as a fragment's argument. `index` is as sensitive
+as the list. What a nested `ForEach` binds from a list computed from such an element, its element and its `index`, is
+chosen in the same way, at any depth.
+
+**Rows a sensitive value decides run only a person's actions.** In a row of a `ForEach` over a sensitive list, or one
+a sensitive value chose, and in every row nested inside one, how often an event that isn't a person's runs tells how
+many rows there are. So an action list there, under `appear`, `change` or any other event that isn't a person's, is
+refused, and so is a `Fragment` there whose body runs one. A person's own action, such as a tap, runs as usual.
 
 **At run time a formula fails closed.** Division by zero, an index out of range, two currencies in one sum, a value
 missing where one is needed or an exhausted budget makes the formula unavailable: an `if` counts as false, an optional
@@ -214,11 +267,17 @@ A **state declaration** has a `type`, an `initial` literal and optional bounds e
 "draft": { "type": "string", "initial": "", "maxLength": 4096, "sensitive": true }
 ```
 
-`range` applies to numbers and `maxLength` to text. Only app state may `persist` between runs, and sensitive state
-never does.
+`range` applies to numbers and `maxLength` to text; text without a `maxLength` holds at most 4,096 characters, and
+an `initial` value or a literal a `state.set` writes is checked against the bound. Only app state may `persist`
+between runs, and sensitive state never does.
 
 A **fragment** is a node tree with typed `params`, inserted with a `Fragment` node. It has no state, data, alerts,
 named lists or toolbar of its own: a screen passes what it needs as parameters.
+
+A fragment's parameters are values, and words aren't a value, so a fragment can't be given a label to show as words:
+a literal string passed in would reach the screen untranslated. A fragment that shows a label either writes its own
+words, chooses among them with an enumeration parameter (`{"if": …}` on each choice), or takes the value the label is
+built from, such as a name from content, and passes it to its own words as an argument.
 
 ## 7. Nodes
 
@@ -287,6 +346,10 @@ later, optional `then` (with `result`), `catch` (with `error.kind`) and `finally
 | `permission.request` | `permission` | yes, `result` is whether it was granted |
 | any registered capability, by name | `with` | yes, `result` is its declared result |
 
+The areas of these actions, `state`, `navigate`, `alert`, `data`, `theme`, `api`, `link`, `share` and `permission`,
+belong to the language: a capability registered under one, such as `state.clear`, is refused as a `reservedName`, so
+a misspelt action is reported as one, with the actions there are, and never runs a kit's capability instead.
+
 `api.send`, `link.open`, `share.show`, `permission.request` and every registered capability are **capabilities**:
 the manifest declares each one used, and each runs only from an event its trigger allows. The built-in four always
 need a person's own action: a `tap`, a `submit`, a pull to `refresh`, an alert's button or a VoiceOver action. A named
@@ -299,7 +362,8 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
 
 ```json
 "types": {
-  "Product": { "id": "id", "title": "string", "price": "price", "image": "image?" },
+  "Product": { "id": "id", "title": "string", "price": "money", "image": "image?" },
+  "Account": { "id": "id", "holder": { "type": "string", "sensitive": true } },
   "Size": { "enum": ["small", "medium", "large"] }
 },
 "endpoints": {
@@ -313,6 +377,8 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
 }
 ```
 
+- A record's **field** is a type, or `{"type": …, "sensitive": true}` for a field whose value is sensitive wherever
+  it's read (section 15).
 - An **endpoint** names a backend, a method, a path of fixed segments and whole `{"param": …}` segments, a fixed
   `query`, a `body` built from parameters, the `response` type and limits. There are no headers: credentials come
   from the app's Swift.
@@ -341,9 +407,16 @@ A value marked `remote` may be replaced by the declared `GET` endpoint's payload
    `{"app": "<manifest id>", "expires": "<RFC 3339>", "sequence": <n>, "values": {…}}`, so the signed bytes have one
    reading.
 4. `app` is the manifest's `id`, so a payload signed for one app can't be used by another that shares the key.
-5. `expires` is later than the time the app checks it at.
+5. `expires` is later than the time the app checks it at, and at most 30 days after it, so a payload signed to last
+   longer is refused and one that leaks is good for a bounded time by a true clock.
 6. `sequence`, a whole number from 0, is at least the sequence of the last payload the app accepted, which the app
    keeps; so an older payload, cached or replayed, can't roll a setting back.
+
+Two of these rest on the app. It passes the time to check against, and should pass the most trustworthy time it
+has: a clock set back makes an expired payload valid again for as long as the clock stays back, and the lifetime
+doesn't stop that. Only the sequence does, so the app keeps the sequence of the last payload accepted where clearing
+its caches doesn't reach, and passes it every time, none only before it has accepted any. After a wipe that loses it,
+any payload the clock calls unexpired is accepted again.
 
 Otherwise the whole payload is refused and every bundled default stays. Each key is then held alone: one that isn't
 declared, isn't `remote`, or is outside its type, `range`, `choices` or `maxLength` is dropped and counted, and the
@@ -424,12 +497,13 @@ A project can only use what the app's Swift registers, through a `Registry`, bef
 | Registration | What it adds |
 |---|---|
 | `ComponentSchema` | a component: its properties (each a value, a constant or a binding, with a type), slots, events (each a person's action or not), whether it takes children, and whether VoiceOver needs a name for it |
-| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type, effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
+| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default when its effects or permission reach the location, the contacts, the camera or the microphone, and `followsArguments`, sensitive when an argument was, by default otherwise; `never` only when the kit says so, for a result it vouches for, such as a yes or no), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
 | `DataProvider` | a source of on-device records, live and paged or not, with typed parameters |
 | `NativeScreen` | a screen drawn in Swift that navigation may reach, with typed parameters |
 | `RecordType`, `EnumerationType` | types content and parameters may use |
 
-Each name is registered once, and nothing a project holds can add to what's registered.
+Each name is registered once, no capability is registered in the areas of the language's own actions (section 8),
+and nothing a project holds can add to what's registered.
 
 ## 14. Validation
 
@@ -442,18 +516,36 @@ screens/product.namus.json#/body/slots/loaded/children/0/props/title: error N040
 
 | Group | Codes |
 |---|---|
-| N01 reading | `invalidJSON` `duplicateKey` `tooDeep` `fileTooLarge` `forbiddenCharacter` `unknownKey` `missingKey` `wrongKind` `invalidFormat` `outOfRange` `notOneOf` `unsupportedVersion` `unknownVersion` `kindMismatch` `idMismatch` `looksLikeSecret` `invalidFormula` `formulaTooComplex` `invalidType` |
-| N02 the project | `missingManifest` `unexpectedFile` `projectTooLarge` `unreadableFile` `lockMissing` `unlockedFile` `hashMismatch` `lockedFileMissing` `rendererTooOld` |
-| N03 references | `unknownScreen` `unknownFragment` `unknownSource` `unknownEndpoint` `unknownBackend` `unknownLink` `unknownAlert` `unknownActionList` `unknownTheme` `unknownStringKey` `unknownComponent` `unknownType` `unknownState` `unknownProvider` `unknownSettings` `unknownTab` `duplicateNodeID` `duplicateName` |
-| N04 types | `typeMismatch` `unknownProperty` `missingProperty` `textNeedsWords` `bindingNotWritable` `optionalNotProven` `unknownName` `unknownFunction` `wrongArgumentCount` `unknownSlot` `unknownEvent` `childrenNotAllowed` `missingSlot` `parameterMismatch` `constantRequired` `bindingRequired` `valueOutOfRange` |
-| N05 capabilities and privacy | `capabilityNotDeclared` `capabilityNotRegistered` `capabilityUnused` `userActionRequired` `sensitiveFlow` `remoteSettingGatesFeature` `sensitivePersisted` `invalidSettingsEndpoint` |
-| N06 structure | `unreachableScreen` `runCycle` `fragmentCycle` `fragmentTooDeep` `tooManyNodes` `actionsTooDeep` `deepLinkParameters` `missingAccessibleName` `missingHeader` |
-| N07 words | `missingStringCatalog` `missingLocalization` `argumentCountMismatch` `unusedString` |
-| N08 content | `contentMismatch` |
+| N01 reading | N0101 `invalidJSON`, N0102 `duplicateKey`, N0103 `tooDeep`, N0104 `fileTooLarge`, N0105 `forbiddenCharacter`, N0106 `unknownKey`, N0107 `missingKey`, N0108 `wrongKind`, N0109 `invalidFormat`, N0110 `outOfRange`, N0111 `notOneOf`, N0112 `unsupportedVersion`, N0113 `unknownVersion`, N0114 `kindMismatch`, N0115 `idMismatch`, N0116 `looksLikeSecret`, N0117 `invalidFormula`, N0118 `formulaTooComplex`, N0119 `invalidType` |
+| N02 the project | N0201 `missingManifest`, N0202 `unexpectedFile`, N0203 `projectTooLarge`, N0204 `unreadableFile`, N0205 `lockMissing`, N0206 `unlockedFile`, N0207 `hashMismatch`, N0208 `lockedFileMissing`, N0209 `rendererTooOld` |
+| N03 references | N0301 `unknownScreen`, N0302 `unknownFragment`, N0303 `unknownSource`, N0304 `unknownEndpoint`, N0305 `unknownBackend`, N0306 `unknownLink`, N0307 `unknownAlert`, N0308 `unknownActionList`, N0309 `unknownTheme`, N0310 `unknownStringKey`, N0311 `unknownComponent`, N0312 `unknownType`, N0313 `unknownState`, N0314 `unknownProvider`, N0315 `unknownSettings`, N0316 `unknownTab`, N0317 `duplicateNodeID`, N0318 `duplicateName`, N0319 `reservedName` |
+| N04 types | N0401 `typeMismatch`, N0402 `unknownProperty`, N0403 `missingProperty`, N0404 `textNeedsWords`, N0405 `bindingNotWritable`, N0406 `optionalNotProven`, N0407 `unknownName`, N0408 `unknownFunction`, N0409 `wrongArgumentCount`, N0410 `unknownSlot`, N0411 `unknownEvent`, N0412 `childrenNotAllowed`, N0413 `missingSlot`, N0414 `parameterMismatch`, N0415 `constantRequired`, N0416 `bindingRequired`, N0417 `valueOutOfRange` |
+| N05 capabilities and privacy | N0501 `capabilityNotDeclared`, N0502 `capabilityNotRegistered`, N0503 `capabilityUnused`, N0504 `userActionRequired`, N0505 `sensitiveFlow`, N0506 `remoteSettingGatesFeature`, N0507 `sensitivePersisted`, N0508 `invalidSettingsEndpoint` |
+| N06 structure | N0601 `unreachableScreen`, N0602 `runCycle`, N0603 `fragmentCycle`, N0604 `fragmentTooDeep`, N0605 `tooManyNodes`, N0606 `actionsTooDeep`, N0607 `deepLinkParameters`, N0608 `missingAccessibleName`, N0609 `missingHeader` |
+| N07 words | N0701 `missingStringCatalog`, N0702 `missingLocalization`, N0703 `argumentCountMismatch`, N0704 `unusedString` |
+| N08 content | N0801 `contentMismatch` |
 
-The number is the group and the code's place in it, so `textNeedsWords` is N0404. Warnings (a declared capability
-nothing uses, an unused string, a screen with no header, a stray catalog) don't stop an app; a screen nothing
-reaches is a warning in a debug build and an error in a release build.
+**Numbers are permanent.** Each code's number is fixed: a new code takes the next free number of its group, a
+code that's retired keeps its number unused, and no number is ever reused, so a tool that stored `N0409` always reads
+the same problem. The kit's tests pin every number above.
+
+**What a diagnostic says.** For a name nothing declares (a screen, a fragment, a source, an endpoint, a backend, a
+link, an alert, a named list, a theme, a tab, a type, state, a provider, a component, a capability, a string key or
+an action's `do`), the diagnostic carries `candidates`: the names declared there, nearest first by the fewest letters
+to add, remove or change, at most eight. The message ends with "Did you mean …?" when the nearest is a near miss, or
+names the nearest otherwise. A formula that breaks the grammar at one place carries `offset`, the place in Unicode
+scalars from 0, and its message begins with the same place for a person: "At character 12 of the formula: …",
+counted in user-perceived characters from 1, so an accent written as its own scalar counts once. A diagnostic encodes
+as JSON for tools and models, `{"code": "N0303", "name": "unknownSource", "severity": "error", "file": …, "pointer":
+…, "message": …, "candidates": [ … ], "offset": 4}`, with `candidates` only when there are some and `offset` only
+when there's one; its message may quote the document, so it's for the author's tools, never a log.
+
+**Errors and warnings.** Warnings (a declared capability nothing uses, an unused string, a screen with no header, a
+stray catalog, a screen only a deep link reaches) don't stop an app. A screen nothing reaches is a warning in a debug
+build and an error in a release build. A screen only a deep link reaches is a warning in every build: a deep link
+names it, but the renderer doesn't route links yet. `AppLoader` from a release build of the kit checks as release
+whatever configuration it's given, so a shipped app can't relax the check. The kit's own build decides, not the
+app's: a kit linked prebuilt for release checks as release in a debug app too.
 
 ## 15. Security model
 
@@ -469,12 +561,29 @@ Every input is untrusted: files, content, providers' values and remote payloads.
   `ValidatedApp.url(for:arguments:)` and `url(forLink:arguments:)` build every request and link URL: each value is
   one segment, percent-encoded down to RFC 3986's unreserved characters, never empty, `.` or `..`, and the URL must
   stay under its base. No path segment in a definition is only dots.
-- **Content strings** refuse control characters and bidi embeddings, overrides and isolates (the marks stay), so a
-  name from a server can't reorder what's drawn beside it.
-- **Sensitive values** may flow only into sensitive state, capability parameters marked sensitive, backends that
-  allow them, and the screen. A sensitive value sent to an endpoint of a backend without `allowsSensitive`, to a link,
-  to a capability parameter not marked sensitive or into non-sensitive state is an error, as is sensitive state that
-  persists or a sensitive source cached on disk.
+- **Content strings** keep what writing needs and refuse control characters, bidi embeddings, overrides and isolates
+  (the marks stay) and hidden text (section 3), so a name from a server can't reorder what's drawn beside it or carry
+  text nothing shows.
+- **Sensitive values** (section 4) may flow only where the table below allows. Anywhere else is a `sensitiveFlow`
+  error, as is sensitive state that persists or a sensitive source cached on disk.
+
+  | A sensitive value… | into | |
+  |---|---|---|
+  | from sensitive state, a sensitive source or record field, a parameter given one, a response to a request that sent one, a capability's sensitive result, or a selection one made | sensitive state | allowed |
+  | | a capability's or a native screen's parameter marked sensitive | allowed |
+  | | an endpoint on a backend with `allowsSensitive` | allowed |
+  | | the screen, in a component's properties | allowed |
+  | | the share sheet's `text` | allowed: the person sees it and chooses where it goes, and only from their own action |
+  | | state that isn't sensitive | refused |
+  | | a link | refused |
+  | | an endpoint on a backend without `allowsSensitive` | refused |
+  | | a capability's or a native screen's parameter not marked sensitive | refused |
+  | | a fragment's parameter | allowed, and sensitive inside the fragment |
+
+  An element of a list a sensitive value chose is the one exception, as section 4 says: in an action a person's own
+  action runs, it's as sensitive as it is on its own. In such a row only a person's own action runs actions, so how
+  often an `appear` runs can't tell how many rows a sensitive value chose. What a row draws is outside this check: an
+  image a row loads is fetched for each row shown.
 - **Capabilities** need a declaration, a registration and an allowed trigger. One that spends money, reaches other
   people, or uses the camera, the microphone or the location never runs on `anyEvent`, and a second registration of
   any capability, component, provider or native screen name is refused, so none can quietly replace another.
@@ -503,8 +612,12 @@ Every input is untrusted: files, content, providers' values and remote payloads.
 | Links, deep links | 64 each |
 | A response | 1 MB, or as declared up to 8 MB |
 | Items in a page | 10,000 |
-| Remote settings | 64 KB, 256 keys |
+| Remote settings | 64 KB, 256 keys, valid for at most 30 days |
 | A content string | 4,096 characters; a content `id`, 128 |
+
+Every bound above is a `Limits` value an app may tighten; the kit's tests hold each at its value and one past it. The
+grammar's own counts, such as the properties a node holds or the cases of an enumeration, are in the published JSON
+Schemas in `schema/`.
 
 ## 17. Versions and migrations
 
@@ -518,7 +631,7 @@ old for. 0.1 is the first version.
 | Type | Use |
 |---|---|
 | `Vocabulary(registry:log:)` | what kits and the app registered |
-| `AppLoader(vocabulary:limits:configuration:clock:log:)` | `load(from: Bundle)`: the only way to a `ValidatedApp` |
+| `AppLoader(vocabulary:limits:configuration:clock:log:)` | `load(from: Bundle)`: the only way to a `ValidatedApp`; checks as release in an app compiled for release |
 | `ValidatedApp` | a project that passed every check; no public initialiser |
 | `ContentDecoder(app:log:)` | `decode(_:as:maximumBytes:)` for endpoint and socket content |
 | `SettingsVerifier(app:log:)` | `verify(_:at:lastSequence:)` for a remote settings payload |
