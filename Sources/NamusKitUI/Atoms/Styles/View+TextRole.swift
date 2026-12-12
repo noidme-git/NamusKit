@@ -1,0 +1,31 @@
+import SwiftUI
+
+extension View {
+    /// Draws text in the font and colour the theme gives `role`, unless the text sets its own.
+    ///
+    /// The font and colour are given as the environment gives them, so a `Text` that already has a font or a colour
+    /// keeps it, and every `Text` below takes the role. The modifier only draws, and writes nothing to the log.
+    ///
+    /// ```swift
+    /// Text("Delivered by Friday").textRole(.secondary)
+    /// ```
+    ///
+    /// It changes nothing VoiceOver reads. Don't use it for words over a picture: lay them on `legibilityScrim(edge:)`
+    /// or a surface over media, which colour what's on them.
+    ///
+    /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
+    /// - Used by: the kit's text atoms, ``ListRow``, and an app's own text.
+    public func textRole(_ role: TextRole) -> some View {
+        textLook(role.look)
+    }
+}
+
+#Preview {
+    ThemesPreview {
+        VStack(alignment: .leading) {
+            ForEach(TextRole.allCases, id: \.self) { role in
+                Text(verbatim: "\(role)").textRole(role)
+            }
+        }
+    }
+}
