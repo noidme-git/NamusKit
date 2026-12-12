@@ -33,7 +33,7 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
-The full map of 33 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
+The full map of 35 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
 Kits ready on `main`:
 

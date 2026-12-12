@@ -58,23 +58,10 @@ extension ScreenContext {
         guard let request = session?.definition?.data[name], let source = runtime.app.source(named: request.source)
         else { return false }
         if source.isSensitive { return true }
-        guard let record = record(of: valueType(of: source, in: request.source.namespace)) else { return false }
+        let valueType = runtime.app.valueType(of: source, in: request.source.namespace)
+        guard let record = record(of: valueType) else { return false }
         if let field { return record.field(named: field)?.isSensitive ?? false }
         return record.fields.contains(where: \.isSensitive)
-    }
-
-    /// The type of the values a source gives.
-    private func valueType(of source: DataDefinition.Source, in file: Identifier) -> ValueType? {
-        switch source.origin {
-        case .endpoint(let endpoint):
-            return runtime.app.dataFiles[file]?.endpoints[endpoint]?.response
-        case .provider(let name):
-            return runtime.app.vocabulary.providers[name].map { .list(.named($0.item.name)) }
-        case .socket(let socket):
-            return socket.message
-        case .bundled(_, let type):
-            return type
-        }
     }
 
     /// The record a type holds, through lists and optionals.

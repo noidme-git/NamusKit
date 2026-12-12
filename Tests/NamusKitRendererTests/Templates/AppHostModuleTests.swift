@@ -59,13 +59,14 @@ struct AppHostModuleTests {
         let sink = InMemoryLogSink()
         let (module, key) = module(keeping: kept, log: TestRun.log(sink))
         let app = try await TestLoader.load(
-            HostedAppTests.keptProject.contents,
+            KeptStateFixture.project.contents,
             adapters: try TestRegistrations.adapters()
         )
         await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
         let runtime = module.app.runtime(for: app)
         runtime.appState.set(.integer(4), at: "count")
         runtime.appState.set(.string("pro"), at: "plan")
+        runtime.appState.saveKept()
         #expect(kept.load(key) != nil)
 
         module.app.eraseKeptState()
@@ -74,19 +75,21 @@ struct AppHostModuleTests {
         #expect(runtime.appState.value(of: "plan") == .string("free"))
 
         runtime.appState.set(.integer(2), at: "count")
+        runtime.appState.saveKept()
+        #expect(kept.load(key) == nil)
         let nextRun = module.app.runtime(for: app)
-        #expect(nextRun.appState.value(of: "count") == .integer(2))
+        #expect(nextRun.appState.value(of: "count") == .integer(1))
         #expect(nextRun.appState.value(of: "plan") == .string("free"))
         let infos = sink.entries.filter { $0.level == .info }.map { "\($0.category): \($0.message)" }
         #expect(infos.contains("renderer.state: Forgot the kept app state: 2 value(s) back to their initial ones"))
-        #expect(infos.contains("renderer.host: Erased the kept app state, and reset it in 1 running app(s)"))
+        #expect(infos.contains("renderer.host: Erased the kept app state, and started the app over in 1 host(s)"))
     }
 
     @Test func aWipeErasesTheKeptStateOnceLoaded() async throws {
         let kept = InMemoryKeyValueStore()
         let (module, key) = module(keeping: kept)
         let app = try await TestLoader.load(
-            StateStoreTests.project.contents,
+            StateFixture.project.contents,
             adapters: try TestRegistrations.adapters()
         )
         await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
@@ -116,8 +119,9 @@ struct AppHostModuleTests {
         let kept = InMemoryKeyValueStore()
         let (module, key) = module(keeping: kept)
         #expect(module.app.configuration.keptStateKey == key)
-        let run = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        let run = try await TestRun.start(StateFixture.project, keptState: kept, keptStateKey: key)
         run.runtime.appState.set(.integer(4), at: "count")
+        run.runtime.stop()
         #expect(kept.load(key) != nil)
     }
 }

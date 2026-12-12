@@ -6,17 +6,14 @@ import NamusKitUI
 extension ActionRunner {
     // MARK: Capabilities
 
-    /// Refuses the capability `name` for `refusal`, logging it.
-    func refuse(_ name: QualifiedName, _ refusal: Refusal) -> Outcome {
+    /// Refuses the capability `name` for `refusal`, logging it: `error.kind` reads `permissionDenied` when its
+    /// permission isn't granted, and `refused` for any other refusal.
+    ///
+    /// - Parameter isPersonsChoice: Whether the person chose the refusal during the action, by declining the
+    ///   permission prompt it showed, so the screen says nothing of it.
+    func refuse(_ name: QualifiedName, _ refusal: Refusal, isPersonsChoice: Bool = false) -> Outcome {
         log.warning("Refused \(public: name): \(public: refusal.rawValue)")
-        return .failed(.refused)
-    }
-
-    /// Refuses a capability the renderer doesn't run in this version, after the checks every capability takes, so an
-    /// undeclared or disallowed one is refused for that reason first.
-    func refuse(_ name: QualifiedName, _ refusal: Refusal, after origin: Origin) -> Outcome {
-        if let earlier = check(name, from: origin) { return refuse(name, earlier) }
-        return refuse(name, refusal)
+        return .failed(refusal == .permissionDenied ? .permissionDenied : .refused, isPersonsChoice: isPersonsChoice)
     }
 
     /// The first of the checks before arguments that refuses `name`; nil when it passes them.
@@ -46,13 +43,29 @@ extension ActionRunner {
         guard let values = checkedArguments(arguments, for: capability.parameters, from: origin) else {
             return refuse(name, .badArgument)
         }
+        if let permission = capability.permission, let ended = await ask(for: permission, by: name, from: origin) {
+            return ended
+        }
+        guard let limits = runtime?.configuration.limits, let stopwatch = runtime?.configuration.stopwatch else {
+            return .failed(.cancelled)
+        }
         let isExclusive = capability.exclusivity == .exclusive
         if isExclusive {
             guard runningExclusive.insert(name).inserted else { return refuse(name, .busy) }
         }
-        defer { if isExclusive { runningExclusive.remove(name) } }
+        let timeout = limits.timeout(for: name)
+        let invocation = NamusKitLanguage.Capability.Invocation(arguments: values)
         do {
-            let result = try await capability.perform(NamusKitLanguage.Capability.Invocation(arguments: values))
+            let result = try await Deadline.run(
+                within: timeout,
+                on: stopwatch,
+                onLateEnd: Self.noteLateEnd(of: name, in: log)
+            ) { @MainActor [weak self] in
+                // The slot is held until the call really ends, in time or not, so a call that outlives its timeout
+                // still keeps a second one from running beside it.
+                defer { if isExclusive { self?.runningExclusive.remove(name) } }
+                return try await capability.perform(invocation)
+            }
             let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: types) } ?? .null
             guard let fitted else {
                 log.error("\(public: name) failed: its result doesn't fit its declared type")
@@ -60,12 +73,34 @@ extension ActionRunner {
             }
             log.info("\(public: name) succeeded")
             return .succeeded(fitted)
+        } catch is Deadline.Passed {
+            log.error("\(public: name) failed: it didn't end within \(timeout)")
+            return .failed(failure())
         } catch is CancellationError {
             log.info("\(public: name) was cancelled")
             return .failed(.cancelled)
         } catch {
             log.error("\(public: name) failed: \(error)")
-            return .failed(.failed)
+            return .failed(failure())
+        }
+    }
+
+    /// Notes in `log` how the capability `name` ended after its caller stopped waiting; its result is dropped. At
+    /// warning when its timeout had passed, a problem the runner recovered from; at debug when its call was cancelled,
+    /// as when the person left the screen or a data wipe ended the run, as no time limit passed.
+    static func noteLateEnd(
+        of name: QualifiedName,
+        in log: Log
+    ) -> @Sendable (Result<Value, any Error>, Deadline.Ending) -> Void {
+        { late, ending in
+            switch (ending, late) {
+            case (.timedOut, .success):
+                log.warning("\(public: name) succeeded after its timeout: its result was dropped")
+            case (.timedOut, .failure(let error)):
+                log.warning("\(public: name) ended after its timeout: \(error)")
+            case (.cancelled, _):
+                log.debug("\(public: name) ended after its call was cancelled: its result was dropped")
+            }
         }
     }
 
@@ -108,12 +143,8 @@ extension ActionRunner {
         let capability: QualifiedName = "link.open"
         if let refusal = check(capability, from: origin) { return refuse(capability, refusal) }
         guard let app = runtime?.app else { return .failed(.cancelled) }
-        guard let link = app.manifest.links[name] else { return refuse(capability, .badArgument) }
-        let parameters = link.parameters.map { name, kind in
-            ParameterDeclaration(name, kind == .id ? .id : .string)
-        }
-        guard let values = checkedArguments(arguments, for: parameters, from: origin),
-              let url = try? app.url(forLink: name, arguments: values),
+        guard let link = app.manifest.links[name],
+              let url = url(ofLink: name, arguments: arguments, from: origin),
               let destination = LinkDestination(url: url) else {
             return refuse(capability, .badArgument)
         }
