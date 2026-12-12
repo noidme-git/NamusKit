@@ -3443,15 +3443,58 @@ Note: a key changes whenever its text does, a typo fix included. Each other loca
 of the new key before the project builds again (N0702). Two equal texts in one declaration share one key,
 and so one translation. A later revision may let a literal name its own key.
 
-#### 8.7.4 Rule: no credential in a literal
+#### 8.7.4 Rule: no credential in a string
 
-0.1 refuses a string of a definition file that looks like a credential (N0116, 0.1 §2), but it does not
-read the catalog, and it names the kinds of credential without a test. A literal in a text place lowers
-into the catalog (9.7), so the compiler applies the test below to the source, to every string literal, in a
-text place or not. It reads each **text run** of a literal: the text segments of its value (4.11.4) between
-two interpolations, or between an interpolation and an end of the value, joined in order. A literal with a
-text run for which LooksLikeCredential returns true is N0116, with the span of the literal, as an error of
-step 3 of 8.1. The IR applies the same test (11.10).
+0.1 refuses a string of a definition file that looks like a credential (N0116, 0.1 §2), but it names the
+kinds of credential without a test, and it does not read the catalog. This section gives the test and the
+two places it is applied: the source, at step 3 of 8.1, and the IR, at step 5 of 8.1 and at load (11.10).
+The test reads strings that hold text, and leaves names alone: a name, such as a long state name or a
+derived key (8.7.3), can look like a token. The source writes almost every name without quotes, so there
+the test reads nearly every string literal.
+
+**Pieces.** The test applies LooksLikeCredential to each **piece** of a string: each of its text runs, cut
+at each `/` in a URL place.
+
+- A **text run** of a string literal is the text between two neighbouring interpolations or ends of its
+  value (4.11.4): the text segments there, joined in order. A literal with no interpolation has one text
+  run, its whole value. An interpolation names a value, so it is never read. A string value of the IR has
+  one text run, its whole value, except in a link's `url` and a deep link's pattern, where each `{name}`
+  stands where the source had an interpolation.
+- A **URL place** is a backend's `baseURL`, a link's `url`, a deep link's pattern or an endpoint's `path`,
+  in the source and in the IR. The segments of a URL's path are names, so each is read on its own.
+  Anywhere else a `/` belongs to its run, as base64 writes it.
+
+**In the source.** Every string literal is read, in a text place or not. So is a literal in one of the few
+places that take a name as a string literal, such as a backend's `credential`, so that a secret pasted
+there is still found. The one exception is a key of a map literal: it lowers to the name of a member (9.5).
+A literal with a piece for which LooksLikeCredential returns true is N0116, with the span of the literal,
+as an error of step 3 of 8.1. A literal in a text place lowers into the catalog (9.7), which the IR test
+does not read, so this is the only test it gets.
+
+**In the IR.** A **definition file** is a file of the bundle that holds the keys `namus`, `kind` and `id`
+(0.1 §2): the manifest, a screen, a fragment, a data file, a theme or the settings file. The lock, the
+String Catalog and the content files `data/<name>.json` are not definition files, and are not read. In a
+definition file the test reads every string value except a name. A string value, or a part of one, is a
+**name** when it is:
+
+1. in a place where 0.1 takes a name of 0.1 §2 (an identifier, a qualified name, a component type, a type
+   name, a string key or a state path) or a type (0.1 §3), such as a file's `id`, a node's `type`, the
+   `string` of words, a `bind`, the `path` of `state.set`, a backend's `credential`, or a reference to a
+   screen, a source or an endpoint;
+2. a value of an enumeration, written as a literal or as a string literal in a formula: the case's name;
+3. the text of a formula outside its string literals. The value of a string literal in a formula is one
+   piece, unless 2 makes it a name;
+4. the settings file's `signedBy`, a public key.
+
+The keys of JSON objects are names too. A string value with a piece for which LooksLikeCredential returns
+true is N0116, with a pointer to the value. Telling a case's name from text needs the types, so a runtime
+makes this test with the checks of step 5 of 11.4.
+
+Note: the source test reads more than the IR test: a backend's `credential`, for one, is read only in the
+source. Each string value that lowering writes and that is not a name is made of pieces the source test
+read; or is a number, a duration or a date, which holds no small letter; or is a fixed word of 0.1, such
+as a `kind`. So for a project that passes step 3, step 5 finds N0116 only in a resource file, which the
+compiler copies as it is (9.1), and reports it there, with a pointer (8.12).
 
 ```
 LooksLikeCredential(s):
@@ -3476,8 +3519,14 @@ HighEntropy(r):
 ```
 
 - Characters are Unicode scalar values, and each count counts them.
-- The test refuses some ordinary text too, such as `the bearer of this card`, which step 1 reads as a
-  bearer token: such a text needs other words.
+- The test can refuse a string that holds no credential. Such a string needs other words, or a shorter
+  name:
+  - `the bearer of this card`, which step 1 reads as a bearer token;
+  - a run of 32 or more characters, with capital and small letters and digits, such as a long name written
+    in text, or a web address outside a URL place;
+  - a long name written as a string literal, such as a backend's `credential`.
+
+  A name that is not written as a string literal, such as a state's name, is never read.
 
 Counter-example:
 
@@ -4030,7 +4079,7 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 
 | Codes | Span |
 |---|---|
-| N0105, N0109, N0110, N0111, N0116 | the literal or expression that gave the value |
+| N0105, N0109, N0110, N0111 | the literal or expression that gave the value |
 | N0118 | the expression; for a condition that lowering built from enclosing `if` statements (9.6), the condition of the innermost one |
 | N0301 to N0316 | the name |
 | N0317 | the argument of the second `id` modifier |
@@ -4050,9 +4099,10 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | N0702, N0703 | the string literal |
 | any other code | the innermost source construct that gave the IR value at the rule's pointer |
 
-- An error in a resource file is reported in that file, with a pointer.
-- An N01 or N02 error in a file the compiler wrote, other than N0203 for a project over its size limits, is a
-  defect of the compiler, not of the project.
+- An error in a resource file is reported in that file, with a pointer. N0116 is found at this step only
+  there (8.7.4).
+- An N01 or N02 error in a file the compiler wrote is a defect of the compiler, not of the project, except
+  N0203 for a project over its size limits and the N01 codes of the table above.
 
 Counter-example: a sensitive value written to plain state.
 
@@ -4797,11 +4847,12 @@ for the bundle. A failure refuses the whole bundle: nothing of it is used.
    of a runtime takes bytes, a file path or a network address as a bundle.
 2. **The lock.** Every file is hashed and compared with the lock before any file is parsed (0.1 §12):
    N0205, N0206, N0207, N0208.
-3. **Reading.** Each file is read as strict JSON with closed shapes (0.1 §2): the N01 codes.
+3. **Reading.** Each file is read as strict JSON with closed shapes (0.1 §2): the N01 codes, but N0116.
 4. **Versions.** 11.2: N0112, N0113, N0209.
 5. **The project.** Every rule of 0.1 §3 to §16, with the vocabulary of the running binary and the limits of
    0.1 §16: references (N03), types and properties (N04), capabilities and privacy (N05), navigation and
-   structure (N06), and words (N07).
+   structure (N06), and words (N07). The credential test of 8.7.4 (N0116) is made here, because it needs
+   the types this step computes.
 
 Rules for these checks:
 
@@ -4902,7 +4953,7 @@ applies them at step 5 (8.12), and a runtime at load (11.4), as this table state
 
 | Rule | Code |
 |---|---|
-| A string of a definition file, other than the settings file's `signedBy`, for which LooksLikeCredential (8.7.4) returns true | N0116 |
+| A string value of a definition file that is not a name, with a piece for which LooksLikeCredential returns true, as 8.7.4 defines them | N0116 |
 | An `a11y.sortPriority` outside -100 to 100 | N0110 |
 | A `padding.edges` list with no element or more than 6 | N0110 |
 | A `padding.edges` list of 1 to 6 elements that holds an edge twice | N0109 |
@@ -4938,7 +4989,7 @@ A **vector** is an object:
 | `rule` | always | the section of this document, or `0.1 §n`, that the vector tests |
 | `input` | always | a path from the `vectors` folder: a source file, a project folder, or a bundle folder |
 | `corpus` | `lower` vectors, and `check` vectors of the class `compiler` | `true` when the corpus project (12.2) is added to the input; `false` when it is not |
-| `mutation` | runtime vectors | the change made to the bundle before it is loaded (12.1.5) |
+| `mutation` | runtime vectors that change the bundle | the change made to the bundle before it is loaded (12.1.5) |
 | `expect` | always | the outcome |
 | `others` | sometimes | more diagnostics of the same input, for a compiler that reports every error (2.3, item 3) |
 | `note` | sometimes | a sentence for people; it is not part of the outcome |
@@ -4946,15 +4997,17 @@ A **vector** is an object:
 The **outcome** `expect` is one of:
 
 - `{"outcome": "refused", "code", "file", "span", "candidates"}`: the first diagnostic (2.3, item 2). `file`
-  is the path in the project, as 7.1 writes it. `span` is a span of 7.2. A diagnostic about a whole file has
-  no span (7.1), and a runtime vector gives only `code`. `candidates` is there when the diagnostic has
-  candidates: the list of 7.5, in its order.
+  is the path in the project, as 7.1 writes it. `span` is a span of 7.2. A diagnostic in a JSON file gives
+  `pointer` (7.1) in place of `span`, a diagnostic about a whole file gives neither (7.1), and a runtime
+  vector gives only `code`. `candidates` is there when the diagnostic has candidates: the list of 7.5, in
+  its order.
 - `{"outcome": "accepted", …}` with one of `tokens`, `outline`, `formatted` or `files`, each the path of an
-  expected file, or for `files` a map from paths in the bundle to such paths.
+  expected file, or for `files` a map from paths in the bundle to such paths. A runtime vector's accepted
+  outcome is `{"outcome": "accepted"}` alone (12.1.5).
 
-A vector passes when the implementation gives exactly the outcome: the same code, file, span and candidates
-for a refused input, and the same bytes for each expected file. The diagnostics in `others` SHOULD also be
-reported; their order is not tested.
+A vector passes when the implementation gives exactly the outcome: the same code, file, span or pointer, and
+candidates for a refused input, and the same bytes for each expected file. The diagnostics in `others`
+SHOULD also be reported; their order is not tested.
 
 #### 12.1.1 Lexical and syntax vectors
 
@@ -5014,16 +5067,18 @@ not name is not compared by that vector.
 
 #### 12.1.5 Runtime vectors
 
-A `check` vector with the class `runtime` starts from the bundle in its `input` folder. `mutation` holds:
+A `check` vector with the class `runtime` starts from the bundle in its `input` folder, and loads it as it
+is when the vector has no `mutation`. A `mutation` holds:
 
-- `row`: the row of 11.9 it stands for;
+- `row`: the row of 11.9 the vector stands for, when it stands for one;
 - `patches`: a list of `{"file", "ops"}`, where `ops` is an RFC 6902 JSON Patch applied to that file read as
   JSON. An `add` at the path `""` to a file that does not exist creates it. Each changed file is written in
   the canonical form (11.3);
 - `relock`: `true` if the lock is then written again over the changed files (9.9), `false` if the old lock
   stays.
 
-A runtime MUST refuse the changed bundle at load with the code given (11.4). The pointer is not compared.
+A runtime MUST give the outcome at load (11.4): refuse the bundle with the code given, or, for an accepted
+outcome, load it with no error. The pointer is not compared.
 
 #### 12.1.6 What no vector can show
 
