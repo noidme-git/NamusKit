@@ -82,12 +82,21 @@ extension ActionRunner {
         }
     }
 
-    /// Notes, at warning in `log`, how the capability `name` ended after its timeout; its result is dropped.
-    static func noteLateEnd(of name: QualifiedName, in log: Log) -> @Sendable (Result<Value, any Error>) -> Void {
-        { late in
-            switch late {
-            case .success: log.warning("\(public: name) succeeded after its timeout: its result was dropped")
-            case .failure(let error): log.warning("\(public: name) ended after its timeout: \(error)")
+    /// Notes in `log` how the capability `name` ended after its caller stopped waiting; its result is dropped. At
+    /// warning when its timeout had passed, a problem the runner recovered from; at debug when its call was cancelled,
+    /// as when the person left the screen or a data wipe ended the run, as no time limit passed.
+    static func noteLateEnd(
+        of name: QualifiedName,
+        in log: Log
+    ) -> @Sendable (Result<Value, any Error>, Deadline.Ending) -> Void {
+        { late, ending in
+            switch (ending, late) {
+            case (.timedOut, .success):
+                log.warning("\(public: name) succeeded after its timeout: its result was dropped")
+            case (.timedOut, .failure(let error)):
+                log.warning("\(public: name) ended after its timeout: \(error)")
+            case (.cancelled, _):
+                log.debug("\(public: name) ended after its call was cancelled: its result was dropped")
             }
         }
     }

@@ -14,7 +14,7 @@ import Testing
 /// More types that don't log, and why:
 /// - `Deadline`, `ContentBounds`, `ValueJSON` and `BackendRequest`'s composition from an endpoint are pure: the
 ///   runner, the source listener and the remote settings that call them log what they decide, a capability that ends
-///   after its timeout included.
+///   after its timeout or after its call was cancelled included.
 /// - `ScreenSession` and `SourceCell` hold a screen's state and tasks; the runtime logs each session made, let go and
 ///   ended, and the runner each list it refuses to start.
 /// - `BackendRequest`, `ShareItem` and the seams (`BackendClient`, `PermissionRequester`, `SharePresenter`) are
@@ -59,6 +59,25 @@ extension LogCoverageTests {
         let noted = try await TestRun.start(Self.project, allowing: ["note.save"], limits: misspelt)
         expectEntry(noted, .warning, "renderer", "The limits give a timeout to note.sav, which the app doesn't declare")
         expectClean(noted)
+    }
+
+    /// A call that ends after its caller was cancelled, as when a data wipe ends the run while the call still waits,
+    /// is noted at debug: no time limit passed, so nothing is logged as a timeout.
+    @Test func workThatEndsAfterItsCallWasCancelledIsNotedAtDebug() async throws {
+        let run = try await TestRun.start(Self.project, allowing: ["note.save"])
+        let session = try await run.top()
+        await run.recorder.hold("note.save")
+        let save = try #require(try run.resolve(["children", "1"], in: session)).0
+        let task = try #require(run.start("tap", on: save, in: session))
+        await run.recorder.waitUntilHeld(1)
+        run.hosted.eraseKeptState()
+        await task.value
+        await run.recorder.release()
+        await run.until(logged: { $0.message.hasPrefix("note.save succeeded after") || $0.message.hasPrefix("note.save ended after") })
+        expectEntry(run, .info, "renderer.actions", "note.save was cancelled")
+        expectEntry(run, .debug, "renderer.actions", "note.save ended after its call was cancelled: its result was dropped")
+        #expect(!run.sink.entries.contains { $0.message.contains("after its timeout") })
+        expectClean(run)
     }
 
     @Test func theEndOfARunIsLogged() async throws {
