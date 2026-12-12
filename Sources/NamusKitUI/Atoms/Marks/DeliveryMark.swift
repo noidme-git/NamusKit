@@ -24,7 +24,7 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` of the status's symbol, single or doubled, in the palette's colour for marks, the
 ///   accent's once read, or danger's once sending failed.
-/// - Used by: ``ReceiptRow``, and an app's outgoing bubbles and media overlays, beside the time.
+/// - Used by: ``ReceiptRow``, ``TimestampLine``, and an app's outgoing bubbles and media overlays, beside the time.
 public struct DeliveryMark: View {
     private let status: DeliveryStatus
     private let isOnMedia: Bool

@@ -23,7 +23,7 @@ import SwiftUI
 /// Don't use it to show what the person typed: it marks the matches in what was found.
 ///
 /// - Made of: `Text` in the body text role, with the matches strongly emphasised; no other component.
-/// - Used by: search suggestions and results.
+/// - Used by: ``SearchSuggestionRow``, and an app's search suggestions and results.
 public struct MatchHighlightText: View {
     private let text: String
     private let segments: [MatchHighlight.Segment]

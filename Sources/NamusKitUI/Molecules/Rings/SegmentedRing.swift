@@ -29,7 +29,8 @@ import SwiftUI
 ///
 /// - Made of: the kit's ring renderer, as the ring gauge and the progress ring are, in the palette's accent and
 ///   secondary text colours, as thick as the theme's emphasized edge.
-/// - Used by: a person's picture with their updates around it, in an app's update lists and chat headers.
+/// - Used by: ``DecoratedAvatar``'s ring, round a person's picture with their updates around it, in an app's update
+///   lists and chat headers.
 public struct SegmentedRing: View {
     private let seen: [Bool]
 

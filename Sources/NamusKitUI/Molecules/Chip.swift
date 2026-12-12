@@ -39,7 +39,8 @@ import SwiftUI
 /// Don't make a chip a button by tapping it: use ``ChipToggleStyle`` for a choice, and a button for an action.
 ///
 /// - Made of: the theme's chip surface and an ``Icon`` before the title; the accessory is the caller's.
-/// - Used by: ``ChipToggleStyle``, ``TagList``, ``SuggestionChips``, and an app's tags, filters and reactions.
+/// - Used by: ``ChipToggleStyle``, ``FilterToken``, ``ReactionStrip``, ``SuggestionChips``, ``TagList``,
+///   ``VoiceClipPlayer``, and an app's tags, filters and reactions.
 public struct Chip<Accessory: View>: View {
     private let title: Text
     private let systemImage: String?
@@ -224,7 +225,7 @@ struct ChipButtonLabel: View {
 /// Don't use it for an action that isn't a choice, such as "Add": that's a button.
 ///
 /// - Made of: a ``Chip``'s chrome around the toggle's label.
-/// - Used by: an app's filters and choices.
+/// - Used by: ``ChipGroup``, and an app's filters and choices.
 public struct ChipToggleStyle: ToggleStyle {
     /// Creates the style.
     public init() {}

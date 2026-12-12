@@ -29,7 +29,7 @@ extension View {
     ///
     /// - Made of: the kit's field layout: padding, a row's height and the field surface, with its edge's motion; an
     ///   ``Icon`` after the input while it's invalid, with Differentiate Without Color.
-    /// - Used by: an app's text fields, secure fields and editors.
+    /// - Used by: ``CouponField``, ``PhoneField``, and an app's text fields, secure fields and editors.
     public func fieldSurface(isFocused: Bool = false, isInvalid: Bool = false) -> some View {
         fieldSurface(isFocused: isFocused, isInvalid: isInvalid, category: FieldEvents.category)
     }
