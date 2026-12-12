@@ -20,7 +20,101 @@ today is Namus 0.1, defined in [../SPEC.md](../SPEC.md). Version 1.0 keeps that 
 
 ## 1. Introduction and scope
 
-<!-- Part 1 writes this chapter. -->
+### 1.1 What Namus is
+
+Namus is a language for app screens. A Namus project says what each screen shows, the state it keeps, what
+happens when a person acts, the data it loads, and the prompts that draft or run parts of it. Source files
+have the extension `.nms`.
+
+A **compiler** checks a project and writes an **IR bundle**: the format of Namus 0.1, extended as chapter 11
+describes. A **runtime** on the device loads the bundle, verifies it again, and draws the screens with the
+host app's native components. A **formatter** prints every source file in one canonical layout.
+
+### 1.2 What this document is for
+
+This document defines the language precisely enough that a person who reads only this document can build a
+conforming compiler, formatter or runtime. Two conforming implementations agree on every input: they accept
+and refuse the same files, report the same first error at the same place, print the same canonical format
+and write the same IR.
+
+### 1.3 Scope
+
+This revision of the draft defines:
+
+- the lexical grammar (chapter 4) and the syntactic grammar (chapter 5) of all of version 1.0;
+- the canonical format (chapter 6);
+- the diagnostics (chapter 7);
+- the static semantics of the M1 subset (chapter 8) and its lowering to the IR (chapter 9);
+- the IR (chapter 11).
+
+The **M1 subset** is the set of constructs whose static semantics and lowering this revision defines. It is
+named after the first milestone of the reference implementation. Chapter 10 lists every other construct the
+grammar accepts, and says what a compiler of this revision does with it. Later revisions move constructs
+from chapter 10 into chapters 8 and 9.
+
+Run-time behaviour is the behaviour the 0.1 format defines, with the changes chapter 11 states.
+
+### 1.4 Design principles
+
+These principles decide every case this document does not foresee. Such a case is a defect in this
+document: report it, and until it is fixed, follow the principles.
+
+| # | Principle | What it settles |
+|---|---|---|
+| P1 | **One way per concern.** Where two spellings mean the same, the formatter prints one of them. Where two spellings could mean different things, the language accepts one and refuses the other. | Whether to allow a second form. |
+| P2 | **Unknown words are errors.** A word the compiler does not know is an error that names the nearest valid words. It is never ignored and never replaced by a default. | Typos that would do nothing. |
+| P3 | **Source declares; the host provides.** Components drawn by native code (atoms), capabilities and backends are registered by the host app in its native code. No construct in a source file creates one. | Whether a file can add a verb, an atom or a capability. |
+| P4 | **Pure code, named effects.** Expressions and functions have no effects. Effects are a closed list the host registers, and they occur only in actions. | Where an effect may be written. |
+| P5 | **Every bound is finite.** No limit is zero, infinite or "unlimited". Each is a positive integer with a ceiling set by the language version. | Settings that switch a limit off. |
+| P6 | **Safe to paste.** Braces close what they open. Indentation carries no meaning. No character in a source file is hidden or reorders the text around it. | Text that reads one way and parses another. |
+| P7 | **Familiar to read, simple to parse.** Views are calls with trailing blocks, and modifiers go on the lines below. The parser decides each construct from at most three tokens and never backtracks. | Syntax that needs backtracking. |
+| P8 | **The device verifies again.** The runtime checks every bundle before it uses it. It does not trust the compiler. | Compiler defects becoming device defects. |
+
+### 1.5 What the language does not do
+
+These are choices, not gaps.
+
+- No source construct defines an atom, a capability or a backend (P3). A file uses what the host registered.
+- No code arrives after the bundle is built. There is no way to evaluate text as code, and a runtime holds
+  no compiler.
+- Version 1.0 has no loop without a bound and no recursion. A `for` runs over a finite collection. The calls
+  between functions, and between components, form no cycle.
+- A screen sets no colours, fonts, sizes or radii. The theme owns them.
+- Keywords are English words. In version 1.0, diagnostics are written in English.
+- Names are ASCII. Text for people (string literals) and comments may use any script, Indic scripts
+  included (4.5).
+
+### 1.6 Terms
+
+| Term | Meaning |
+|---|---|
+| project | the files a compiler checks together: a manifest and the source files it covers |
+| app | a project whose manifest is `app.nms` |
+| package | a project whose manifest is `package.nms`, used by other projects |
+| source file | a file with the extension `.nms` |
+| declaration | a top-level construct of a source file: a screen, component, model, record type, enumeration, function, prompt, endpoint, manifest or test |
+| member | a construct directly inside a declaration's braces, such as a property, a state, an action or a clause |
+| statement | a construct inside a block of a view, an action, a function or a test |
+| expression | a pure computation of a value |
+| component | a declaration headed `molecule`, `organism` or `template`; the head word is its level |
+| atom | a component drawn by the host's native code and registered with the runtime |
+| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, events and modifiers, and capabilities |
+| action | a named block of statements that runs when something happens; the only place an effect occurs |
+| effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
+| mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
+| edition | the integer in a manifest that says which edition of the language its files are written in (2.5) |
+| IR bundle | the files a compiler writes and a runtime loads |
+| host | the app that embeds the runtime and registers atoms, capabilities and backends |
+
+### 1.7 How to read this document
+
+Chapters 2 to 11 are normative, except examples, counter-examples and notes. An **example** shows a valid
+input. A **counter-example** shows the smallest invalid input for a rule, with the diagnostic it must give;
+every counter-example is also a conformance vector (2.6). A **note** explains intent. Examples,
+counter-examples and notes are not normative.
+
+Source text in examples is in canonical format (chapter 6), unless it is a counter-example or the text says
+otherwise.
 
 ## 2. Conformance
 
