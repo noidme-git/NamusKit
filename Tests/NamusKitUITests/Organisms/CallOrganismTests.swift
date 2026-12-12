@@ -5,7 +5,7 @@ import Testing
 
 /// Action tiles, a call's header and a calls list's rows.
 @MainActor
-struct CallMoleculeTests {
+struct CallOrganismTests {
     static let moment = Date(timeIntervalSince1970: 1_796_000_000)
 
     @Test("A tile is a button, or a toggle selected while on, with its count or progress after its word")
