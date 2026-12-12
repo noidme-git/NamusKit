@@ -172,7 +172,7 @@ struct DataTableTests {
     func focusableColumns() {
         #expect(DataTableLook.isFocusable(column: 0), "the name, the row's one stop")
         for column in 1..<Self.columns.count {
-            #expect(!DataTableLook.isFocusable(column: column), "column \(column)")
+            #expect(DataTableLook.isFocusable(column: column) == false, "column \(column)")
         }
     }
 

@@ -29,7 +29,7 @@ struct ShareOrganismTests {
         #expect(chosen.label == .own)
         #expect(chosen.traits.contains(.isSelected))
         #expect(chosen.inputLabels.map(\.spokenEnglish) == ["Corner Café"])
-        #expect(!PlaceRowLook.accessibility(name: Self.cafe, isChosen: false).traits.contains(.isSelected))
+        #expect(PlaceRowLook.accessibility(name: Self.cafe, isChosen: false).traits.contains(.isSelected) == false)
         let applied = AppliedAccessibilityReading.values(in: Self.cafeRow(isChosen: true))
         #expect(applied.contains(chosen))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility), "the theme's focus ring, taps over the minimum")
