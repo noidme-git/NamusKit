@@ -61,8 +61,8 @@ extension DataTableTests {
         let palette = family.theme.palette(for: .light)
         let row = DataTable.Row(
             id: "probe",
-            header: MoleculeDirection.probe(MoleculeDirection.red),
-            cells: [MoleculeDirection.probe(MoleculeDirection.blue)]
+            header: ComponentDirection.probe(ComponentDirection.red),
+            cells: [ComponentDirection.probe(ComponentDirection.blue)]
         )
         func drawn(highlightedRow: Int?) throws -> Pixels {
             let table = DataTable(
@@ -71,7 +71,7 @@ extension DataTableTests {
                 highlightedRow: highlightedRow
             )
             .frame(width: 300)
-            return try MoleculeDirection.draw(table, in: family, direction: .leftToRight)
+            return try ComponentDirection.draw(table, in: family, direction: .leftToRight)
         }
         let highlighted = try drawn(highlightedRow: 0)
         let plain = try drawn(highlightedRow: nil)

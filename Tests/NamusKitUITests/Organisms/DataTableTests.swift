@@ -178,15 +178,15 @@ struct DataTableTests {
     func stacksAtAccessibilitySizes(textSize: DynamicTypeSize) throws {
         let row = DataTable.Row(
             id: "probe",
-            header: MoleculeDirection.probe(MoleculeDirection.red),
-            cells: [MoleculeDirection.probe(MoleculeDirection.blue)]
+            header: ComponentDirection.probe(ComponentDirection.red),
+            cells: [ComponentDirection.probe(ComponentDirection.blue)]
         )
         let table = DataTable(columns: [Text(verbatim: "A"), Text(verbatim: "B")], rows: [row])
             .frame(width: 320)
             .environment(\.dynamicTypeSize, textSize)
-        let pixels = try MoleculeDirection.draw(table, in: .solid, direction: .leftToRight)
-        let name = try Self.rows(of: MoleculeDirection.red, in: pixels)
-        let cell = try Self.rows(of: MoleculeDirection.blue, in: pixels)
+        let pixels = try ComponentDirection.draw(table, in: .solid, direction: .leftToRight)
+        let name = try Self.rows(of: ComponentDirection.red, in: pixels)
+        let cell = try Self.rows(of: ComponentDirection.blue, in: pixels)
         if textSize.isAccessibilitySize {
             #expect(cell.lowerBound > name.upperBound, "the cell's line is under the name's: \(name), \(cell)")
         } else {
@@ -196,7 +196,7 @@ struct DataTableTests {
 
     @Test("Its shape is written at debug as it shows and changes, a row tapped and a unit chosen at info, by index")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = DataTableEvents(log: log.log)
         events.appeared(DataTableLook.Shape(columns: 3, rows: 2))
         events.changed(DataTableLook.Shape(columns: 3, rows: 4))
@@ -219,18 +219,18 @@ struct DataTableTests {
 
     @Test(
         "The rows' names lead the cells: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let row = DataTable.Row(
             id: "probe",
-            header: MoleculeDirection.probe(MoleculeDirection.red),
-            cells: [MoleculeDirection.probe(MoleculeDirection.blue)]
+            header: ComponentDirection.probe(ComponentDirection.red),
+            cells: [ComponentDirection.probe(ComponentDirection.blue)]
         )
         let table = DataTable(columns: [Text(verbatim: "A"), Text(verbatim: "B")], rows: [row]).frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
-            before: MoleculeDirection.blue,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
+            before: ComponentDirection.blue,
             in: table,
             family: family,
             direction: direction

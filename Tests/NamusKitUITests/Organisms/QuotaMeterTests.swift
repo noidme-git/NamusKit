@@ -66,7 +66,7 @@ struct QuotaMeterTests {
 
     @Test("It writes the band it shows as it appears and changes, and warns at none left; never the noun or counts")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         func meter(_ quota: Quota) -> some View {
             QuotaMeter(quota, noun: Text(verbatim: "Super Likes")).log(log.log)
         }
@@ -117,10 +117,10 @@ struct QuotaMeterTests {
 
     @Test(
         "The noun, bar and count draw inside the frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             QuotaMeter(.limited(remaining: 3, total: 5), noun: Text(verbatim: "Super Likes")),
             width: 260,
             height: 60,
@@ -131,13 +131,13 @@ struct QuotaMeterTests {
 
     @Test(
         "The noun sits at the leading edge, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func leadingNoun(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
-            in: QuotaMeter(.limited(remaining: 12), noun: MoleculeDirection.probe(MoleculeDirection.red))
+            in: QuotaMeter(.limited(remaining: 12), noun: ComponentDirection.probe(ComponentDirection.red))
                 .frame(width: 260),
             family: family,
             direction: direction
@@ -147,15 +147,15 @@ struct QuotaMeterTests {
     @Test("A noun in each script, and its count in the script's digits, fit a narrow phone at the largest text size",
           arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { noun in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { noun in
             QuotaMeter(.limited(remaining: 7, total: 10), noun: noun)
         }
         for quota in [Quota.limited(remaining: 7), .limited(remaining: 7, total: 10)] {
-            try MoleculeScripts.expectNativeDigits(
+            try ComponentScripts.expectNativeDigits(
                 QuotaMeter(quota, noun: Text(verbatim: sample.label)),
                 sample: sample,
                 textSize: .accessibility5,
-                width: MoleculeScripts.narrowWidth
+                width: ComponentScripts.narrowWidth
             )
         }
     }

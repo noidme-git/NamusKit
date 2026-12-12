@@ -28,7 +28,7 @@ struct GatedContentTests {
 
     @Test("A tap on the way forward is written at info with the reason, never the message, then runs the action")
     func tap() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var tapped = 0
         GatedContentLook.tap({ tapped += 1 }, reason: .plan, events: GatedContentEvents(log: log.log))
         #expect(tapped == 1)
@@ -37,7 +37,7 @@ struct GatedContentTests {
 
     @Test("It's written at notice as it shows, as its state changes and as it goes, with its state and reason")
     func showing() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         func gated(_ state: GateState, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 GatedContent(state: state, reason: .request, message: Text(verbatim: "Photos show once she accepts")) {
@@ -90,11 +90,11 @@ struct GatedContentTests {
     @Test("Locked or asked for, a single line of content still shows the message and its lock under it")
     func messageDrawn() throws {
         func drawn(_ state: GateState) throws -> Pixels {
-            try MoleculeDirection.draw(
+            try ComponentDirection.draw(
                 GatedContent(
                     state: state,
                     reason: .acceptance,
-                    message: MoleculeDirection.probe(MoleculeDirection.red),
+                    message: ComponentDirection.probe(ComponentDirection.red),
                     content: { Text(verbatim: "+91 98765 43210") }
                 )
                 .frame(width: 300),
@@ -102,14 +102,14 @@ struct GatedContentTests {
                 direction: .leftToRight
             )
         }
-        #expect(try drawn(.locked).centreColumn(of: MoleculeDirection.red) != nil, "the message shows locked")
-        #expect(try drawn(.requested).centreColumn(of: MoleculeDirection.red) != nil, "and asked for")
-        #expect(try drawn(.unlocked).centreColumn(of: MoleculeDirection.red) == nil, "and goes once it's unlocked")
+        #expect(try drawn(.locked).centreColumn(of: ComponentDirection.red) != nil, "the message shows locked")
+        #expect(try drawn(.requested).centreColumn(of: ComponentDirection.red) != nil, "and asked for")
+        #expect(try drawn(.unlocked).centreColumn(of: ComponentDirection.red) == nil, "and goes once it's unlocked")
     }
 
     @Test(
         "Its content and button draw inside it in both directions, in every theme and state",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         for state in GateState.allCases {
@@ -119,9 +119,9 @@ struct GatedContentTests {
                 message: Text(verbatim: "Shown once she accepts"),
                 actionTitle: Text(verbatim: "Send request"),
                 action: {},
-                content: { MoleculeDirection.probe(MoleculeDirection.red) }
+                content: { ComponentDirection.probe(ComponentDirection.red) }
             )
-            try MoleculeDirection.expectDraws(gated, width: 300, height: 160, family: family, direction: direction)
+            try ComponentDirection.expectDraws(gated, width: 300, height: 160, family: family, direction: direction)
         }
     }
 

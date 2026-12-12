@@ -168,8 +168,8 @@ struct PageIndicatorTests {
         let indicator = PageIndicator(count: 4, selection: .constant(0), style: .segments(progress: 1))
             .frame(width: 160)
         let fill = family.theme.palette(for: .light).accent.text
-        for direction in MoleculeDirection.directions {
-            try MoleculeDirection.expect(fill, isLeading: true, in: indicator, family: family, direction: direction)
+        for direction in ComponentDirection.directions {
+            try ComponentDirection.expect(fill, isLeading: true, in: indicator, family: family, direction: direction)
         }
     }
 }

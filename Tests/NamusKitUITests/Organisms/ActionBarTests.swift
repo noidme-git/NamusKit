@@ -9,7 +9,7 @@ struct ActionBarTests {
 
     @Test("A tap writes which action at info, never its title, then runs it")
     func taps() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = ActionBarEvents(log: log.log)
         var bought = 0
         var added = 0
@@ -25,7 +25,7 @@ struct ActionBarTests {
 
     @Test("Loading starting is announced as In progress and written; loading ending is written, not announced")
     func loadingAnnounced() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         let events = ActionBarEvents(log: log.log)
         ActionBarLook.loadingChanged(
@@ -80,15 +80,15 @@ struct ActionBarTests {
 
     @Test(
         "The summary leads and the buttons trail: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let bar = ActionBar(primary: BarAction(String("Buy now")) {}) {
-            MoleculeDirection.probe(MoleculeDirection.red)
+            ComponentDirection.probe(ComponentDirection.red)
         }
         .frame(width: 360)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: bar,
             family: family,
@@ -101,13 +101,13 @@ struct ActionBarTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { summary in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { summary in
             ActionBar(primary: BarAction(String("Buy"), action: {})) { summary }
         }
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             ActionBar(primary: BarAction(String(sample.title)) {}, secondary: BarAction(String(sample.label)) {}),
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 

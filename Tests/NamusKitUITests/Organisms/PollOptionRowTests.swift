@@ -50,9 +50,9 @@ struct PollOptionRowTests {
     /// The rows of `family`'s drawing of a row whose words are a probe, top first, where the probe shows.
     static func titleRows(_ option: PollOption, total: Int, family: Theme.Family) throws -> ClosedRange<Int> {
         let row = PollOptionRow(option, total: total, index: 0) {}.frame(width: 240)
-        let pixels = try MoleculeDirection.draw(row, in: family, direction: .leftToRight)
+        let pixels = try ComponentDirection.draw(row, in: family, direction: .leftToRight)
         let rows = (0..<pixels.height).filter { line in
-            (0..<pixels.width).contains { pixels.shows(MoleculeDirection.red, column: $0, row: line) }
+            (0..<pixels.width).contains { pixels.shows(ComponentDirection.red, column: $0, row: line) }
         }
         let first = try #require(rows.first, "the words draw")
         let last = try #require(rows.last, "the words draw")
@@ -62,7 +62,7 @@ struct PollOptionRowTests {
     @Test("The words are drawn the same size with the results as without, in every theme",
           arguments: Theme.Family.allCases)
     func titleKeepsItsSize(family: Theme.Family) throws {
-        let title = MoleculeDirection.probe(MoleculeDirection.red)
+        let title = ComponentDirection.probe(ComponentDirection.red)
         let hidden = try Self.titleRows(PollOption(id: "tea", title: title), total: 0, family: family)
         let shown = try Self.titleRows(PollOption(id: "tea", title: title, voteCount: 4), total: 10, family: family)
         #expect(hidden.count == shown.count, "\(family): \(hidden) and \(shown)")
@@ -70,7 +70,7 @@ struct PollOptionRowTests {
 
     @Test("A tap writes the option's place, never its words or votes, then votes; a change of choice, at debug")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var votes = 0
         PollOptionRowLook.tap(index: 3, events: PollOptionRowEvents(log: log.log)) { votes += 1 }
         PollOptionRowEvents(log: log.log).chosen(false, index: 3)
@@ -99,12 +99,12 @@ struct PollOptionRowTests {
 
     @Test(
         "The mark leads and the words follow, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func leadingMark(family: Theme.Family, direction: LayoutDirection) throws {
-        let option = PollOption(id: "tea", title: MoleculeDirection.probe(MoleculeDirection.red))
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        let option = PollOption(id: "tea", title: ComponentDirection.probe(ComponentDirection.red))
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: false,
             in: PollOptionRow(option, total: 0, index: 0) {}.frame(width: 120),
             family: family,
@@ -115,7 +115,7 @@ struct PollOptionRowTests {
     @Test("An option's words in each script, with its result, show whole on a narrow phone at the largest text size",
           arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { title in
             PollOptionRow(PollOption(id: "a", title: title, voteCount: 7, isChosen: true), total: 10, index: 0) {}
         }
     }

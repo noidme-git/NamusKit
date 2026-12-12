@@ -61,7 +61,7 @@ struct ShareOrganismTests {
 
     @Test("A tap is written at info by the row's index, never the place, then chooses it")
     func placeChoose() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var chosen = 0
         PlaceRowLook.choose(index: 3, events: PlaceRowEvents(log: log.log)) { chosen += 1 }
         #expect(chosen == 1)
@@ -70,13 +70,13 @@ struct ShareOrganismTests {
 
     @Test(
         "The place's name follows its symbol and leads the row: mirrored right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func placeRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let row = PlaceRow(MoleculeDirection.probe(MoleculeDirection.red), index: 0, isChosen: true) {}
+        let row = PlaceRow(ComponentDirection.probe(ComponentDirection.red), index: 0, isChosen: true) {}
             .frame(width: 320)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: row,
             family: family,
@@ -167,7 +167,7 @@ struct ShareOrganismTests {
 
     @Test("Opening and each action are written at info, by kind, never the name or the line, then run the app's")
     func contactLogs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = SharedContactCardEvents(log: log.log)
         var opened = 0
         var actions: [SharedContactCard.Action] = []
@@ -189,27 +189,27 @@ struct ShareOrganismTests {
     )
     func contactScripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let card = SharedContactCard(sample.name, relation: .you, actions: [.message, .add]) {} onAction: { _ in }
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             card,
             textSize: textSize,
             locale: Locale(identifier: sample.language),
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
     @Test(
         "The picture leads the name and its line: mirrored right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func contactRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let card = SharedContactCard(
             "Asha Rao",
-            subtitle: MoleculeDirection.probe(MoleculeDirection.red),
+            subtitle: ComponentDirection.probe(ComponentDirection.red),
             relation: .unknown
         ) {} onAction: { _ in }
         .frame(width: 320)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: card,
             family: family,

@@ -10,7 +10,7 @@ struct CommonMoleculeTests {
 
     @Test("Learn more is written at info and shows the sheet; the sheet is written at notice as it shows and goes")
     func footnoteLearnMore() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let isShowingMore = HeldValue(false)
         FootnoteLook.learnMore(isShowingMore.binding, events: FootnoteEvents(log: log.log))
         #expect(isShowingMore.value)
@@ -41,13 +41,13 @@ struct CommonMoleculeTests {
 
     @Test(
         "A footnote's words lead: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func footnoteRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let footnote = Footnote(MoleculeDirection.probe(MoleculeDirection.red), learnMore: Text(verbatim: "More"))
+        let footnote = Footnote(ComponentDirection.probe(ComponentDirection.red), learnMore: Text(verbatim: "More"))
             .frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: footnote,
             family: family,
@@ -78,12 +78,12 @@ struct CommonMoleculeTests {
 
     @Test(
         "A feature row's icon leads its words: the words trail, on the right left to right, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func featureRowRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let row = FeatureRow(MoleculeDirection.probe(MoleculeDirection.red), systemImage: "lock.fill")
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        let row = FeatureRow(ComponentDirection.probe(ComponentDirection.red), systemImage: "lock.fill")
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: false,
             in: row,
             family: family,
@@ -130,7 +130,7 @@ struct CommonMoleculeTests {
 
     @Test("A tap on why is written at info, then runs the app's explanation")
     func sponsoredExplain() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var explained = 0
         SponsoredMarkLook.explain({ explained += 1 }, events: SponsoredMarkEvents(log: log.log))
         #expect(explained == 1)
@@ -139,10 +139,10 @@ struct CommonMoleculeTests {
 
     @Test(
         "The mark and its button draw inside it in both directions, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func sponsoredRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             SponsoredMark {},
             width: 280,
             height: 48,

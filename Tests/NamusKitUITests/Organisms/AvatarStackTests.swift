@@ -68,10 +68,10 @@ struct AvatarStackTests {
 
     @Test(
         "The faces and their count draw inside the frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             AvatarStack(Self.names.map { Avatar($0, size: .small) }, total: 120),
             width: 140,
             height: 44,
@@ -82,34 +82,34 @@ struct AvatarStackTests {
 
     @Test(
         "The first face sits at the leading edge, drawn over the next, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func firstFaceLeads(family: Theme.Family, direction: LayoutDirection) throws {
         let stack = AvatarStack([
-            Avatar("Ada Lovelace", image: try MoleculeDirection.probeImage(MoleculeDirection.red), size: .small),
-            Avatar("Grace Hopper", image: try MoleculeDirection.probeImage(MoleculeDirection.blue), size: .small)
+            Avatar("Ada Lovelace", image: try ComponentDirection.probeImage(ComponentDirection.red), size: .small),
+            Avatar("Grace Hopper", image: try ComponentDirection.probeImage(ComponentDirection.blue), size: .small)
         ])
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
-            before: MoleculeDirection.blue,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
+            before: ComponentDirection.blue,
             in: stack,
             family: family,
             direction: direction
         )
         // Two faces of one size: the one drawn over the other shows whole, and covers part of the other.
-        let pixels = try MoleculeDirection.draw(stack, in: family, direction: direction)
-        let first = pixels.count(of: MoleculeDirection.red, inColumns: 0..<pixels.width)
-        let second = pixels.count(of: MoleculeDirection.blue, inColumns: 0..<pixels.width)
+        let pixels = try ComponentDirection.draw(stack, in: family, direction: direction)
+        let first = pixels.count(of: ComponentDirection.red, inColumns: 0..<pixels.width)
+        let second = pixels.count(of: ComponentDirection.blue, inColumns: 0..<pixels.width)
         #expect(first > second, "\(family), \(direction): \(first) and \(second)")
     }
 
     @Test("Faces with initials in each script fit a narrow phone at the largest text size", arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             AvatarStack([Avatar(sample.name, size: .small), Avatar(sample.name)], total: 7),
             textSize: .accessibility5,
             locale: sample.nativeDigits,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

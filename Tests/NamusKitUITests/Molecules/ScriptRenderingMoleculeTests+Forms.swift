@@ -11,10 +11,10 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func formField(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
             FormField(label, text: .constant(""), help: Text(verbatim: sample.label), limit: 50, isRequired: true)
         }
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             FormField(
                 Text(verbatim: sample.label),
                 text: .constant(sample.name),
@@ -22,7 +22,7 @@ extension ScriptRenderingMoleculeTests {
                 limit: 50
             ),
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
@@ -31,11 +31,11 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func phoneField(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             PhoneField(code: PhoneFieldTests.india, number: .constant("")) {},
             sample: sample,
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
@@ -48,7 +48,7 @@ extension ScriptRenderingMoleculeTests {
         let drawn = try ScriptDrawing.draw(
             PhoneField(code: PhoneFieldTests.india, number: .constant("")) {},
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
         let codeRows = drawn.frame.rows.filter { row in
             drawn.frame.columns.contains { drawn.pixels.shows(accent, column: $0, row: row) }
@@ -67,13 +67,13 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func cooldownButton(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             CooldownButton(title, availableAt: .distantPast) {}
         }
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             CooldownButton(Text(verbatim: sample.title), availableAt: .distantFuture) {},
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
@@ -82,7 +82,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func footnote(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
             Footnote(words, learnMore: Text(verbatim: sample.label))
         }
     }
@@ -92,7 +92,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func featureRow(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             FeatureRow(title, detail: Text(verbatim: sample.label), systemImage: "lock.fill")
         }
     }
@@ -103,7 +103,7 @@ extension ScriptRenderingMoleculeTests {
     )
     func gatedContent(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         for state in GateState.allCases {
-            try MoleculeScripts.expectInside(
+            try ComponentScripts.expectInside(
                 GatedContent(
                     state: state,
                     reason: .request,
@@ -113,7 +113,7 @@ extension ScriptRenderingMoleculeTests {
                     content: { Text(verbatim: sample.name).textRole(.body) }
                 ),
                 textSize: textSize,
-                width: MoleculeScripts.narrowWidth
+                width: ComponentScripts.narrowWidth
             )
         }
     }
@@ -124,11 +124,11 @@ extension ScriptRenderingMoleculeTests {
     )
     func sponsoredMark(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let locale = try #require(BuiltStrings.languages[sample.language])
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             SponsoredMark {},
             textSize: textSize,
             locale: locale,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
@@ -137,7 +137,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func bannerBar(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             Banner(title, systemImage: "wifi.slash", tone: .warning).bannerStyle(.bar)
         }
     }

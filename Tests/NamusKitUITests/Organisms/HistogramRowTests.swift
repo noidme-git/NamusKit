@@ -46,7 +46,7 @@ struct HistogramRowTests {
 
     @Test("A tap writes the bucket at info, then runs the action; selecting it writes at debug; never its words")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var taps = 0
         HistogramRowLook.tap(bucket: 4, events: HistogramRowEvents(log: log.log)) { taps += 1 }
         HistogramRowEvents(log: log.log).selected(bucket: 4, isSelected: true)
@@ -60,13 +60,13 @@ struct HistogramRowTests {
 
     @Test(
         "The words sit at the leading edge, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func leadingWords(family: Theme.Family, direction: LayoutDirection) throws {
-        let row = HistogramRow(MoleculeDirection.probe(MoleculeDirection.red), fraction: 0.5, count: 12, bucket: 5) {}
+        let row = HistogramRow(ComponentDirection.probe(ComponentDirection.red), fraction: 0.5, count: 12, bucket: 5) {}
             .frame(width: 240)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: row,
             family: family,
@@ -79,18 +79,18 @@ struct HistogramRowTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             HistogramRow(title, fraction: 0.4, count: 1_204, bucket: 5) {}
         }
     }
 
     @Test("The count is drawn in the script's own digits and stays inside the row", arguments: ScriptSample.all)
     func nativeDigits(sample: ScriptSample) throws {
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             HistogramRow(Text(verbatim: sample.label), fraction: 0.4, count: 1_204, bucket: 5),
             sample: sample,
             textSize: .accessibility5,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

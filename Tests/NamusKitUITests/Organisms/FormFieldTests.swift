@@ -53,7 +53,7 @@ struct FormFieldTests {
 
     @Test("Over the limit is written as the field shows up over it or goes over, within it only after it was over")
     func limitWritten() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = FormFieldEvents(log: log.log)
         events.limitChanged(from: false, to: false)
         events.limitChanged(from: true, to: true)
@@ -107,7 +107,7 @@ struct FormFieldTests {
 
     @Test("An error's reason is written at warning, a field valid again at debug, never the error's words")
     func validation() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = FieldEvents(log: log.log, category: FormFieldEvents.category)
         events.validationChanged(from: nil, to: nil)
         events.validationChanged(from: nil, to: .tooShort)
@@ -124,7 +124,7 @@ struct FormFieldTests {
         #expect(String(localized: FormFieldLook.revealName(isRevealed: false)) == "Show password")
         #expect(String(localized: FormFieldLook.revealName(isRevealed: true)) == "Hide password")
         #expect(FormFieldLook.revealSymbol(isRevealed: false) == "eye")
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let isRevealed = HeldValue(false)
         FormFieldLook.toggleReveal(isRevealed.binding, events: FormFieldEvents(log: log.log))
         #expect(isRevealed.value)
@@ -174,13 +174,13 @@ struct FormFieldTests {
 
     @Test(
         "The label leads: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let field = FormField(MoleculeDirection.probe(MoleculeDirection.red), text: .constant(""), limit: 50)
+        let field = FormField(ComponentDirection.probe(ComponentDirection.red), text: .constant(""), limit: 50)
             .frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: field,
             family: family,

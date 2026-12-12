@@ -61,10 +61,10 @@ struct TagListTests {
     )
     func symbolLeads(family: Theme.Family) throws {
         // One highlighted tag, its words a probe: they fall after the chip's middle where the symbol leads them.
-        let list = TagList([1], highlighted: [1]) { _ in MoleculeDirection.probe(MoleculeDirection.red) }
-        for direction in MoleculeDirection.directions {
-            try MoleculeDirection.expect(
-                MoleculeDirection.red,
+        let list = TagList([1], highlighted: [1]) { _ in ComponentDirection.probe(ComponentDirection.red) }
+        for direction in ComponentDirection.directions {
+            try ComponentDirection.expect(
+                ComponentDirection.red,
                 isLeading: false,
                 in: list,
                 family: family,

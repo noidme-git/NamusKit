@@ -61,12 +61,12 @@ struct AvatarOrganismTests {
 
     @Test(
         "The dot sits at the trailing edge, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func dotTrails(family: Theme.Family, direction: LayoutDirection) throws {
         // A plain avatar and one with a dot differ only where the dot is drawn.
-        let plain = try MoleculeDirection.draw(Avatar("Ada Lovelace", size: .large), in: family, direction: direction)
-        let marked = try MoleculeDirection.draw(
+        let plain = try ComponentDirection.draw(Avatar("Ada Lovelace", size: .large), in: family, direction: direction)
+        let marked = try ComponentDirection.draw(
             Avatar("Ada Lovelace", size: .large).presence(.online),
             in: family,
             direction: direction
@@ -116,7 +116,7 @@ struct AvatarOrganismTests {
 
     @Test(
         "An avatar with its dot, button or ring draws inside its frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         let avatars = HStack {
@@ -125,7 +125,7 @@ struct AvatarOrganismTests {
             Avatar("Ada Lovelace").ring(.progress(0.4, tone: .warning))
             Avatar("Ada Lovelace").ring(.segments(seen: [true])).presence(.online)
         }
-        try MoleculeDirection.expectDraws(avatars, width: 300, height: 80, family: family, direction: direction)
+        try ComponentDirection.expectDraws(avatars, width: 300, height: 80, family: family, direction: direction)
     }
 
     @Test(
@@ -212,7 +212,7 @@ struct AvatarOrganismTests {
             Avatar("Ada Lovelace", size: .extraLarge).ring(ring),
             Avatar("Ada Lovelace", size: .extraLarge).ring(ring).presence(.online).editable {}
         ] {
-            try MoleculeScripts.expectInside(avatar, textSize: textSize, width: MoleculeScripts.narrowWidth)
+            try ComponentScripts.expectInside(avatar, textSize: textSize, width: ComponentScripts.narrowWidth)
         }
     }
 }

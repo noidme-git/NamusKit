@@ -146,7 +146,7 @@ struct AddressCardTests {
 
     @Test("Choosing writes the identifier only redacted; edit and delete write that they were asked; never the address")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = AddressCardEvents(log: log.log)
         var ran: [String] = []
         AddressCardLook.run(.select, id: Self.home.id, events: events) { ran.append("select") }
@@ -164,18 +164,18 @@ struct AddressCardTests {
 
     @Test(
         "The note sits at the leading edge, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func leadingNote(family: Theme.Family, direction: LayoutDirection) throws {
         let card = AddressCard(
             PostalAddress(id: "w", city: "Kolkata"),
-            note: MoleculeDirection.probe(MoleculeDirection.red),
+            note: ComponentDirection.probe(ComponentDirection.red),
             onSelect: {},
             onEdit: {}
         )
         .frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: card,
             family: family,
@@ -197,10 +197,10 @@ struct AddressCardTests {
             countryCode: "IN",
             isDefault: true
         )
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             AddressCard(address, onSelect: {}, onEdit: {}, onDelete: {}),
             textSize: .accessibility5,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

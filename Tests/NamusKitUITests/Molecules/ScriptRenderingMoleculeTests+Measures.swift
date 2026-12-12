@@ -10,7 +10,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scaleIndicator(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
             ScaleIndicator(
                 value: 0.6,
                 leading: words,
@@ -26,7 +26,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func thresholdNote(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { sentence in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { sentence in
             ThresholdNote(sentence, progress: 1)
         }
     }
@@ -36,21 +36,21 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func completenessCard(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { step in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { step in
             CompletenessCard(value: 0.6, nextStep: step) {}
         }
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             CompletenessCard(value: 0.7, nextStep: Text(verbatim: sample.label)) {},
             sample: sample,
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
         // Complete, the kit's "All done" and its checkmark, one part, beside the ring or under it.
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             CompletenessCard(value: 1, nextStep: Text(verbatim: sample.label)) {},
             textSize: textSize,
             locale: Locale(identifier: sample.language),
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
@@ -67,13 +67,13 @@ extension ScriptRenderingMoleculeTests {
                 ]
             )
         }
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             table(Text(verbatim: sample.title)),
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
         guard textSize.isAccessibilitySize else { return }
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize, make: table)
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize, make: table)
     }
 
     @Test(
@@ -81,7 +81,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func placeRow(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { name in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { name in
             PlaceRow(name, address: Text(verbatim: sample.label), index: 0) {}
         }
         let place = PlaceRow(
@@ -90,11 +90,11 @@ extension ScriptRenderingMoleculeTests {
             index: 0,
             isChosen: true
         ) {}
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             place,
             sample: sample,
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
@@ -103,7 +103,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func sharedContactCard(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { line in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { line in
             SharedContactCard(sample.name, subtitle: line, relation: .unknown) {} onAction: { _ in }
         }
     }

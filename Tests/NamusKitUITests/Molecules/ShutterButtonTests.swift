@@ -58,7 +58,7 @@ struct ShutterButtonTests {
 
     @Test("VoiceOver's Record video starts a video: the app's closure, the recording set, written as from the action")
     func namedActionRecords() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let isRecording = HeldValue(false)
         var started = 0
         let drawn = DrawnAccessibility(
@@ -88,7 +88,7 @@ struct ShutterButtonTests {
 
     @Test("A video the app stops, by setting isRecording to false, is written once, as stopped by the app")
     func appStops() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         func button(isRecording: Bool) -> some View {
             ShutterButton(isRecording: .constant(isRecording)) {} onVideoStart: {} onVideoStop: {}
                 .environment(\.announcer, Announcer { _ in })
@@ -101,7 +101,7 @@ struct ShutterButtonTests {
 
     @Test("A change to isRecording the button made itself was written as it made it, so it isn't written again")
     func recordingChanged() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = ShutterButtonEvents(log: log.log)
         ShutterButtonLook.recordingChanged(to: false, setByButton: false, events: events)
         ShutterButtonLook.recordingChanged(to: true, setByButton: true, events: events)
@@ -117,7 +117,7 @@ struct ShutterButtonTests {
 
     @Test("Each output is written at info, a video started with how, then sets the recording and runs the app's")
     func performs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let isRecording = HeldValue(false)
         let events = ShutterButtonEvents(log: log.log)
         var ran: [ShutterButtonGesture.Output] = []
@@ -191,7 +191,7 @@ struct ShutterButtonTests {
     /// raises to its third level, so its shadow reaches further than a 120-point frame round an 80-point button.
     @Test(
         "It draws inside its frame, idle and recording, in both directions, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         for isRecording in [false, true] {
@@ -199,13 +199,13 @@ struct ShutterButtonTests {
             } onVideoStart: {
             } onVideoStop: {
             }
-            try MoleculeDirection.expectDraws(button, width: 160, height: 160, family: family, direction: direction)
+            try ComponentDirection.expectDraws(button, width: 160, height: 160, family: family, direction: direction)
         }
     }
 
     @Test("It keeps its size, inside its frame, at the largest text size", arguments: ScriptRenderingTests.textSizes)
     func largestText(textSize: DynamicTypeSize) throws {
         let button = ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}
-        try MoleculeScripts.expectInside(button, textSize: textSize)
+        try ComponentScripts.expectInside(button, textSize: textSize)
     }
 }

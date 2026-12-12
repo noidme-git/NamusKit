@@ -147,7 +147,7 @@ struct SwipeActionBarTests {
 
     @Test("A change of allowance writes the band at debug, never the count, an app's own kind only redacted")
     func quotaLogs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = SwipeActionBarEvents(log: log.log)
         events.quotaChanged(.highlight, band: .none)
         events.quotaChanged(.boost, band: .unlimited)
@@ -182,10 +182,10 @@ struct SwipeActionBarTests {
         ]
         let five = four + [.init(.boost, quota: .unlimited, effectProgress: 0.4)]
         for actions in [four, five] {
-            try MoleculeScripts.expectInside(
+            try ComponentScripts.expectInside(
                 SwipeActionBar(actions: actions) { _ in },
                 textSize: textSize,
-                width: MoleculeScripts.narrowWidth
+                width: ComponentScripts.narrowWidth
             )
         }
     }
@@ -217,7 +217,7 @@ struct SwipeActionBarTests {
 
     @Test("A tap writes its kind at info, an app's own kind only by its redacted identifier, then runs the action")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var tapped: [SwipeActionBar.Kind] = []
         let events = SwipeActionBarEvents(log: log.log)
         SwipeActionBarLook.tap(.highlight, events: events) { tapped.append($0) }
@@ -253,7 +253,7 @@ struct SwipeActionBarTests {
 
     @Test(
         "The bar draws inside its frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         let actions: [SwipeActionBar.Action] = [
@@ -261,6 +261,6 @@ struct SwipeActionBarTests {
             .init(.boost, quota: .unlimited, effectProgress: 0.4)
         ]
         let bar = SwipeActionBar(actions: actions) { _ in }
-        try MoleculeDirection.expectDraws(bar, width: 320, height: 96, family: family, direction: direction)
+        try ComponentDirection.expectDraws(bar, width: 320, height: 96, family: family, direction: direction)
     }
 }
