@@ -86,7 +86,7 @@ struct PositionInputTests {
     func touchSpaceIsTheScreens(direction: LayoutDirection) throws {
         let side: CGFloat = 20
         let inset: CGFloat = 12
-        let landed = MoleculeDirection.red
+        let landed = ComponentDirection.red
         // Five positions inset in the area that takes taps, as a rating's stars sit in theirs. The leading one is
         // drawn in the probe colour where a touch at its middle lands on position 1, and blue where it doesn't.
         let row = HStack(spacing: 0) {
@@ -101,7 +101,7 @@ struct PositionInputTests {
                             layoutDirection: direction,
                             left: inset
                         )
-                        Color(drawn.position(atX: touch) == 1 ? landed : MoleculeDirection.blue)
+                        Color(drawn.position(atX: touch) == 1 ? landed : ComponentDirection.blue)
                     }
                 }
             ForEach(0..<4, id: \.self) { _ in
@@ -113,7 +113,7 @@ struct PositionInputTests {
         .environment(\.layoutDirection, direction)
         let pixels = try #require(OffscreenDrawing.image(of: row, scale: 2).flatMap(Pixels.init))
         #expect(pixels.count(of: landed, inColumns: 0..<pixels.width) > 0, "\(direction)")
-        #expect(pixels.count(of: MoleculeDirection.blue, inColumns: 0..<pixels.width) == 0, "\(direction)")
+        #expect(pixels.count(of: ComponentDirection.blue, inColumns: 0..<pixels.width) == 0, "\(direction)")
     }
 
     @Test("A drag is undecided until it moves a quarter of a tap area, then scrubs or is ignored for good")

@@ -68,7 +68,7 @@ struct ToastTests {
 
     @Test("The action writes at info, takes the toast away for its action, then runs")
     func action() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let reasons = DismissalReasons()
         ToastLook.act(events: ToastEvents(log: log.log), dismissal: ToastDismissal { reasons.all.append($0) }) {
             reasons.ranAction.append(reasons.all.count)
@@ -80,7 +80,7 @@ struct ToastTests {
 
     @Test("An action that shows another toast, as Undo shows Restored, keeps it: one goes for its action, one shows")
     func actionShowsAnother() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let presentation = ToastShown()
         let caught = DismissalCatch()
         func screen() -> some View {
@@ -111,7 +111,7 @@ struct ToastTests {
 
     @Test("Shown, a toast stays its time on the view's clock, twice as long with VoiceOver, then goes for timing out")
     func timesOut() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let presentation = ToastShown()
         let caught = DismissalCatch()
         func screen() -> some View {
@@ -166,7 +166,7 @@ struct ToastTests {
 
     @Test("Shown, a toast announces its title and writes how; replaced and taken away, it writes why it went")
     func announcesAndLogs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         let presentation = ToastShown()
         func screen() -> some View {
@@ -192,16 +192,16 @@ struct ToastTests {
 
     @Test(
         "The leading view comes before the words, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func leadingView(family: Theme.Family, direction: LayoutDirection) throws {
-        let toast = Toast(MoleculeDirection.probe(MoleculeDirection.red), action: {}, leading: {
-            MoleculeDirection.probe(MoleculeDirection.blue)
+        let toast = Toast(ComponentDirection.probe(ComponentDirection.red), action: {}, leading: {
+            ComponentDirection.probe(ComponentDirection.blue)
         })
         .frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.blue,
-            before: MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.blue,
+            before: ComponentDirection.red,
             in: toast,
             family: family,
             direction: direction
@@ -213,7 +213,7 @@ struct ToastTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             Toast(title, actionTitle: Text(verbatim: "Undo")) {}
         }
     }

@@ -16,7 +16,7 @@ import SwiftUI
 /// values, the row takes taps over at least ``HitArea/minimumSize``.
 public struct PlaceRowTokens: Sendable, Hashable {
     /// The shape the icon is filled in. Nil: a circle.
-    public var iconShape: Icon.FillShape?
+    public var iconShape: IconTile.FillShape?
     /// The tone the icon is filled in. Nil: the accent.
     public var iconTone: Tone?
     /// The space between the icon, the words and the checkmark. Nil: the theme's medium space.
@@ -28,7 +28,7 @@ public struct PlaceRowTokens: Sendable, Hashable {
     ///   - iconShape: The shape the icon is filled in.
     ///   - iconTone: The tone the icon is filled in.
     ///   - spacing: The space between the icon, the words and the checkmark.
-    public init(iconShape: Icon.FillShape? = nil, iconTone: Tone? = nil, spacing: CGFloat? = nil) {
+    public init(iconShape: IconTile.FillShape? = nil, iconTone: Tone? = nil, spacing: CGFloat? = nil) {
         self.iconShape = iconShape
         self.iconTone = iconTone
         self.spacing = spacing
@@ -44,7 +44,7 @@ public struct PlaceRowTokens: Sendable, Hashable {
     }
 
     /// The shape the icon is filled in.
-    var resolvedIconShape: Icon.FillShape {
+    var resolvedIconShape: IconTile.FillShape {
         iconShape ?? .circle
     }
 

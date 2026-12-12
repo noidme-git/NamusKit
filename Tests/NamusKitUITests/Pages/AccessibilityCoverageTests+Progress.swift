@@ -1,0 +1,193 @@
+import SwiftUI
+@testable import NamusKitUI
+
+extension AccessibilityCoverageTests {
+    /// What VoiceOver gets from one of the progress samples.
+    static func progressReading(of sample: ProgressSample) -> Reading {
+        switch sample {
+        case .pageIndicator:
+            .control(name: PageIndicatorLook.accessibility(page: 1, count: 5), target: PositionInputLook.target)
+        case .pageIndicatorWindowed:
+            .control(name: PageIndicatorLook.accessibility(page: 6, count: 12), target: PositionInputLook.target)
+        case .pageIndicatorSegments:
+            .control(name: PageIndicatorLook.accessibility(page: 1, count: 4), target: PositionInputLook.target)
+        case .countdown:
+            countdown(secondsLeft: 3 * 60 * 60)
+        case .countdownEndingSoon:
+            countdown(secondsLeft: 30 * 60)
+        case .countdownEnded:
+            countdown(secondsLeft: -60)
+        case .stepProgress:
+            .element(StepProgressLook.accessibility(
+                of: ProgressSampleView.checkout(failing: false)[1],
+                at: 1,
+                count: 4,
+                isButton: false
+            ))
+        case .stepProgressFailed:
+            .element(StepProgressLook.accessibility(
+                of: ProgressSampleView.checkout(failing: true)[2],
+                at: 2,
+                count: 4,
+                isButton: false
+            ))
+        case .statusTimeline:
+            .element(StatusTimelineLook.accessibility(
+                of: ProgressSampleView.order[1],
+                isExpandable: false,
+                isExpanded: true
+            ))
+        case .statusTimelineExpandable:
+            .element(StatusTimelineLook.accessibility(
+                of: ProgressSampleView.order[1],
+                isExpandable: true,
+                isExpanded: false
+            ))
+        }
+    }
+
+    /// What VoiceOver gets from one of the content samples.
+    static func contentReading(of sample: ContentSample) -> Reading {
+        switch sample {
+        case .ratingPicker:
+            ratingPicker(title: RatingPickerLook.defaultTitle, rating: 3)
+        case .ratingPickerUnset:
+            ratingPicker(title: .given(Text("Delivery")), rating: 0)
+        case .ratingPickerDisabled:
+            ratingPicker(title: RatingPickerLook.defaultTitle, rating: 4)
+        case .tagList:
+            .element(TagListLook.accessibility(highlightedCount: 2))
+        case .tagListPlain:
+            .element(TagListLook.accessibility(highlightedCount: 0))
+        case .sectionHeader, .sectionHeaderPlain:
+            .element(SectionHeaderLook.titleAccessibility)
+        case .expandableText:
+            .system("The words read themselves, whole, and the button that shows them is a button named by its words")
+        case .expandableTextExpanded:
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
+        case .factRow, .factRowEmphasized:
+            .element(FactRowLook.accessibility)
+        case .factRowConcealed:
+            .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
+        }
+    }
+
+    /// A rating picker of five stars named `title` at `rating`: the adjustable element, and the row inside it that
+    /// takes the taps.
+    static func ratingPicker(title: ViewAccessibility.Words, rating: Int) -> Reading {
+        .control(
+            name: RatingPickerLook.accessibility(title: title, rating: rating, maximum: 5),
+            target: PositionInputLook.target
+        )
+    }
+
+    /// What VoiceOver gets from one of the input samples.
+    static func inputReading(of sample: InputSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+        switch sample {
+        case .quantityStepper:
+            .element(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true))
+        case .quantityStepperAtMinimum:
+            .element(QuantityStepperLook.valueAccessibility(value: 1, canRemove: true))
+        case .quantityStepperUpdating:
+            .element(QuantityStepperLook.valueAccessibility(value: 3, canRemove: false, isUpdating: true))
+        case .rangeSlider:
+            .element(RangeSliderLook.thumbAccessibility(
+                .lower,
+                title: Text(verbatim: "Price"),
+                value: 1_000,
+                format: FloatingPointFormatStyle<Double>.Currency(code: "INR")
+            ))
+        case .rangeSliderSingle:
+            .element(RangeSliderLook.thumbAccessibility(
+                .value,
+                title: Text(verbatim: "Distance"),
+                value: 25,
+                format: FloatingPointFormatStyle<Double>.number
+            ))
+        case .chipGroup:
+            .element(ChipGroupLook.accessibility(title: Text(verbatim: "Interests")))
+        case .chipGroupScrolling:
+            .element(ChipGroupLook.accessibility(title: Text(verbatim: "Size")))
+        case .filterToken:
+            .control(
+                name: IconButton(
+                    title: FilterTokenLook.removeName(Text(verbatim: "Red")),
+                    otherNames: [FilterTokenLook.otherRemoveName(Text(verbatim: "Red"))],
+                    systemImage: FilterTokenLook.removeSymbol,
+                    style: .borderless,
+                    role: nil
+                ) {}.accessibility,
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .sortMenu:
+            .element(SortMenuLook.accessibility(chosen: Text(verbatim: "Relevance")))
+        case .pollOptionRow:
+            poll(PollOption(id: "tea", title: Text(verbatim: "Tea")), share: nil)
+        case .pollOptionRowResults:
+            poll(PollOption(id: "tea", title: Text(verbatim: "Tea"), voteCount: 4, isChosen: true), share: 0.4)
+        case .suggestionChips:
+            .control(
+                name: SuggestionChipsLook.chipAccessibility(Text(verbatim: InputSampleView.replies[0])),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .holdToConfirmButton:
+            .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
+        }
+    }
+
+    /// What VoiceOver gets from one of the display samples.
+    static func displayReading(of sample: DisplaySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+        switch sample {
+        case .priceLabel, .priceLabelDiscounted:
+            .element(PriceLabel.accessibility(isAvailable: true))
+        case .priceLabelUnavailable:
+            .element(PriceLabel.accessibility(isAvailable: false))
+        case .ratingIndicator, .ratingIndicatorCompact:
+            .element(RatingIndicatorLook.accessibility(DisplaySampleView.rating))
+        case .ratingIndicatorEmpty:
+            .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
+        case .loadedImage:
+            .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .loadedImageConcealed:
+            .element(ImagePlaceholder.Reason.concealed.accessibility(label: nil))
+        case .emptyStateFailure:
+            .system("ContentUnavailableView reads the title, description and the Try Again button, by its title")
+        case .actionBar, .actionBarPrimaryDisabled:
+            .element(ActionBarLook.summaryAccessibility)
+        case .actionBarLoading:
+            .control(
+                name: ActionBarLook.buttonAccessibility(isLoading: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .quotaMeter:
+            .element(QuotaMeterLook.accessibility(
+                .limited(remaining: 3, total: 5),
+                noun: Text(verbatim: "Super Likes")
+            ))
+        case .quotaMeterExhausted:
+            .element(QuotaMeterLook.accessibility(
+                .limited(remaining: 0, total: 30),
+                noun: Text(verbatim: "Contacts you can view")
+            ))
+        case .quotaMeterUnlimited:
+            .element(QuotaMeterLook.accessibility(.unlimited, noun: Text(verbatim: "Likes")))
+        case .receiptRow:
+            receipt(.status(.read))
+        case .receiptRowMember:
+            receipt(.member(name: "Ada Lovelace", image: nil, colorSeed: nil))
+        }
+    }
+
+    /// A poll option's row for `option`, with `share` of the votes once the results show: one button.
+    private static func poll(_ option: PollOption, share: Double?) -> Reading {
+        .control(
+            name: PollOptionRowLook.accessibility(option: option, share: share),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
+
+    /// A receipt row for `subject` at the gallery's moment, read in UTC.
+    private static func receipt(_ subject: ReceiptRow.Subject) -> Reading {
+        .element(ReceiptRowLook.accessibility(subject: subject, date: moment, calendar: calendar, timeZone: utc))
+    }
+}

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules a conversation is made of: a message's time and status, the notices between messages,
+/// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button and the way back to the
 /// newest message.
 enum ChatSample: String, CaseIterable {
@@ -38,7 +38,7 @@ enum ChatSample: String, CaseIterable {
     case jumpButtonCount
 }
 
-/// One of the conversation molecules' samples, drawn with the theme above it.
+/// One of the conversation samples, drawn with the theme above it.
 struct ChatSampleView: View {
     let sample: ChatSample
 
@@ -196,7 +196,7 @@ struct VoiceClipSample: Equatable {
 }
 
 extension ChatSample {
-    /// The voice message this sample shows; nil for the samples of other molecules.
+    /// The voice message this sample shows; nil for the samples of other components.
     var voiceClip: VoiceClipSample? {
         switch self {
         case .voiceClipPlayer: VoiceClipSample(state: .idle, isPlayed: false, hasSpeaker: true)

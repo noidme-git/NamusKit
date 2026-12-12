@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules that measure or set out values: the scale indicator, the threshold note, the
+/// The samples of the components that measure or set out values: the scale indicator, the threshold note, the
 /// completeness card and the data table.
 enum MeasureSample: String, CaseIterable {
     case scaleIndicator
@@ -13,19 +13,19 @@ enum MeasureSample: String, CaseIterable {
     case dataTableUnits
 }
 
-/// One of the measuring molecules' samples, drawn with the theme above it.
+/// One of the measuring samples, drawn with the theme above it.
 struct MeasureSampleView: View {
     let sample: MeasureSample
 
     private static let width: CGFloat = 340
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    static let columns = ["Size", "Chest", "Waist"].map { Text(verbatim: $0) }
+    static let columns = ["Size", "Chest", "Waist"].map { DataTable.Column(id: $0, title: Text(verbatim: $0)) }
     static let rows = [
         DataTable.Row(id: "s", header: Text(verbatim: "S"), cells: [Text(verbatim: "91 cm"), Text(verbatim: "76 cm")]),
         DataTable.Row(id: "m", header: Text(verbatim: "M"), cells: [Text(verbatim: "96 cm"), Text(verbatim: "81 cm")]),
         DataTable.Row(id: "l", header: Text(verbatim: "L"), cells: [Text(verbatim: "101 cm"), nil])
     ]
-    static let units = [Text(verbatim: "cm"), Text(verbatim: "in")]
+    static let units = ["cm", "in"].map { DataTable.UnitOption(id: $0, title: Text(verbatim: $0)) }
 
     var body: some View {
         switch sample {
@@ -67,7 +67,7 @@ struct MeasureSampleView: View {
                 rows: Self.rows,
                 highlightedColumn: 1,
                 units: Self.units,
-                unit: .constant(0)
+                unit: .constant("cm")
             ) { _ in }
             .frame(width: Self.width)
         }

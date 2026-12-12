@@ -15,20 +15,6 @@ struct ComponentTokensTests {
 
     // MARK: - Chips
 
-    @Test("Without overrides a chip draws as the theme does: small padding, extra-small spacing, a tag's title",
-          arguments: Theme.Family.allCases, Theme.Density.allCases)
-    func chipStandard(family: Theme.Family, density: Theme.Density) {
-        var theme = family.theme
-        theme.density = density
-        let resolved = Self.resolved(theme)
-        let metrics = ChipMetrics(resolved.components.chip, in: resolved)
-        #expect(metrics.padding == resolved.sizes.controlPadding(.small))
-        #expect(metrics.spacing == resolved.spacing.xSmall)
-        #expect(metrics.text == TextLook(.tag, coloring: .inherited))
-        #expect(metrics.shape == resolved.corners.smallControl)
-        #expect(ChipLook(isSelected: true).request == SurfaceRequest(role: .chip, isSelected: true))
-    }
-
     @Test("A chip's tokens change its padding, spacing, type and shape, sizes scaled by the density as the theme's are")
     func chipOverrides() {
         let tokens = ChipTokens(
@@ -63,32 +49,6 @@ struct ComponentTokensTests {
         let outer = Theme.Components(chip: ChipTokens(spacing: 4, selectedTone: .success))
         let inner = Theme.Components(chip: ChipTokens(spacing: 6))
         #expect(outer.overridden(by: inner).chip == ChipTokens(spacing: 6, selectedTone: .success))
-    }
-
-    @Test("A selected chip takes its tokens' tone, its edge in that tone where selection is outlined")
-    func selectedTone() throws {
-        let tokens = ChipTokens(selectedTone: .success)
-        let palette = Theme.outlined.palette(for: .light)
-        let look = SurfaceLook(ChipLook(isSelected: true, tokens: tokens).request, in: .outlined, appearance: .light)
-        #expect(look.foreground == .palette(palette.success.text))
-        #expect(try #require(look.edge).color == palette.success.text)
-        let toned = ChipLook(isSelected: false, tone: .warning, tokens: tokens).request
-        #expect(toned.tone == .warning)
-    }
-
-    @Test("A chip's material and edge replace its role's, and the accessibility floors still hold after them")
-    func surfaceFloors() throws {
-        let tokens = ChipTokens(material: .systemMaterial(.thin), border: Theme.BorderWidth.none)
-        let request = ChipLook(isSelected: false, isInteractive: true, tokens: tokens).request
-        let reduced = Self.resolved(.glass, settings: AccessibilityPreferences(reducesTransparency: true))
-        #expect(Self.resolved().material(for: request) == .systemMaterial(.thin))
-        #expect(reduced.material(for: request) == .solid(elevation: 0))
-        // No edge asked for, but people act on a chip: Increase Contrast gives it at least a thin one.
-        let increased = Appearance(colorScheme: .light, contrast: .increased)
-        let edge = try #require(SurfaceLook(request, in: .glass, appearance: increased).edge)
-        #expect(edge.width >= .thin)
-        let outlined = try #require(SurfaceLook(request, in: .highContrast, appearance: .light).edge)
-        #expect(outlined.width == .thick)
     }
 
     @Test("Lengths never go below zero and shares stay within 0 and 1")

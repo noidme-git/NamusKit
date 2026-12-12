@@ -2,8 +2,7 @@ import NamusKitLanguage
 import NamusKitUI
 import SwiftUI
 
-/// NamusKitUI's atoms and molecules the language names, each given the node's properties as its initialiser's
-/// arguments.
+/// NamusKitUI's components the language names, each given the node's properties as its initialiser's arguments.
 ///
 /// A component with a `tap` event is drawn inside a button only when the node holds a list for it, so a chip or a row
 /// that does nothing isn't announced as a button.
@@ -20,7 +19,7 @@ struct MarkComponentView: View {
         case .priceText, .originalPriceText, .stockStatusText, .timestampText, .durationText, .countText:
             values
         case .qrCodeImage, .listRow, .banner, .emptyState:
-            molecules
+            blocks
         default:
             EmptyView()
         }
@@ -153,9 +152,9 @@ struct MarkComponentView: View {
         }
     }
 
-    // MARK: Molecules
+    // MARK: Blocks
 
-    @ViewBuilder private var molecules: some View {
+    @ViewBuilder private var blocks: some View {
         let properties = node.properties
         switch component {
         case .qrCodeImage:

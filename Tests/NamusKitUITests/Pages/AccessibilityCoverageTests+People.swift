@@ -2,7 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    /// What VoiceOver gets from one of the people molecules' samples.
+    /// What VoiceOver gets from one of the people samples.
     static func peopleReading(of sample: PeopleSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .avatarPresence:

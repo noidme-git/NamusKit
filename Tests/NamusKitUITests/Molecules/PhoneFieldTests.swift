@@ -65,7 +65,7 @@ struct PhoneFieldTests {
 
     @Test("A tap on the code is written at info, never the code or the number, and asks the screen for the list")
     func codeTapped() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var asked = 0
         PhoneFieldLook.chooseCode({ asked += 1 }, events: PhoneFieldEvents(log: log.log))
         #expect(asked == 1)
@@ -74,7 +74,7 @@ struct PhoneFieldTests {
 
     @Test("Its focus and validity are written under its own category, through the fields' events")
     func fieldEvents() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = FieldEvents(log: log.log, category: PhoneFieldEvents.category)
         events.focusChanged(isFocused: true)
         events.validityChanged(from: false, to: true)
@@ -89,12 +89,12 @@ struct PhoneFieldTests {
 
     @Test(
         "The code leads the number: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let field = PhoneField(code: Self.india, number: .constant("")) {}.frame(width: 300)
         let accent = family.theme.palette(for: .light)[.accent].text
-        try MoleculeDirection.expect(accent, isLeading: true, in: field, family: family, direction: direction)
+        try ComponentDirection.expect(accent, isLeading: true, in: field, family: family, direction: direction)
     }
 
     @Test("Its tokens set the code's tone and the space after it, over the theme's")
