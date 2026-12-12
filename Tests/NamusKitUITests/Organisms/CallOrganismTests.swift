@@ -53,6 +53,42 @@ struct CallOrganismTests {
         #expect(ActionTileLook.shape(.plain, in: theme) == .circle)
     }
 
+    @Test(
+        "A tile that's on fills its shape in its tone, the symbol in the tone's content colour; off, it isn't filled",
+        arguments: Theme.Family.allCases
+    )
+    func tileOnDrawn(family: Theme.Family) throws {
+        let palette = family.theme.palette(for: .light)
+        let theme = ResolvedTheme(theme: family.theme, settings: .standard)
+        let side = Int(ActionTileTokens().diameter(in: theme)) * 2
+        func drawn(isOn: Bool, style: ActionTile.Style = .circle, tone: Tone? = nil) throws -> Pixels {
+            let word = Text(verbatim: "Mute")
+            let tile = ActionTile(word, systemImage: "mic.slash.fill", isOn: .constant(isOn), style: style)
+                .componentTokens(\.actionTile, ActionTileTokens(onTone: tone))
+            return try ComponentDirection.draw(tile, in: family, direction: .leftToRight)
+        }
+        // The symbol's shape sits over the word, centred, inside the drawing's 8 points of padding, at 2 pixels a
+        // point: a point just inside its leading edge, and one inside a square's corner but outside a circle.
+        let filled = try drawn(isOn: true)
+        let symbol = PixelFrame(left: (filled.width - side) / 2, top: 16, width: side, height: side)
+        let edge = (column: symbol.left + 4, row: symbol.centre.row)
+        let corner = (column: symbol.left + side / 8, row: symbol.top + side / 8)
+        let accent = palette[.accent]
+        #expect(filled.shows(accent.fill, column: edge.column, row: edge.row), "\(family): filled in the accent")
+        #expect(filled.shows(accent.fill, column: corner.column, row: corner.row) == false, "\(family): a circle")
+        let glyph = symbol.rows.contains { row in
+            symbol.columns.contains { column in filled.shows(accent.onFill, column: column, row: row) }
+        }
+        #expect(glyph, "\(family): the symbol in the accent's content colour")
+        let square = try drawn(isOn: true, style: .square)
+        #expect(square.shows(accent.fill, column: corner.column, row: corner.row), "\(family): a square fills it")
+        let success = try drawn(isOn: true, tone: .success)
+        let tone = palette[.success].fill
+        #expect(success.shows(tone, column: edge.column, row: edge.row), "\(family): in the tokens' tone")
+        let off = try drawn(isOn: false)
+        #expect(off.shows(accent.fill, column: edge.column, row: edge.row) == false, "\(family): off, on the surface")
+    }
+
     @Test("Each form takes its word as a key, a resource, a string or a Text")
     func titleForms() {
         let resource = LocalizedStringResource("Mute", bundle: #bundle)

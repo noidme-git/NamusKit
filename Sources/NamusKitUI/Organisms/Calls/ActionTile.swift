@@ -27,8 +27,9 @@ import SwiftUI
 ///
 /// Don't use it for a list's actions, which are rows, or for a symbol without a word: that's an ``IconButton``.
 ///
-/// - Made of: an ``Icon`` on the theme's floating control surface or a tone's fill, a word in the caption text role, a
-///   ``Badge``, a progress view in ``RingProgressViewStyle``, and ``TextMarkRoom`` around the word.
+/// - Made of: an ``Icon`` on the theme's floating control surface, or an ``IconTile`` in the tokens' tone, a word in
+///   the caption text role, a ``Badge``, a progress view in ``RingProgressViewStyle``, and ``TextMarkRoom`` around the
+///   word.
 /// - Used by: an app's contact pages, attach sheets, call controls and product pages.
 public struct ActionTile: View {
     /// What the symbol sits on.
@@ -291,7 +292,8 @@ private struct ActionTileFace: View {
     }
 }
 
-/// The symbol on its shape: the floating control surface while off, the tone's fill while on, or the symbol alone.
+/// The symbol on its shape: the floating control surface while off, an icon tile in the tone while on, or the symbol
+/// alone.
 private struct ActionTileGlyph: View {
     let systemImage: String
     let style: ActionTile.Style
@@ -313,10 +315,7 @@ private struct ActionTileGlyph: View {
                 .frame(width: side, height: side)
                 .surface(.floatingControl, in: shape, isInteractive: true)
         case (_, true):
-            Icon(systemImage: systemImage, coloring: .inherited, textStyle: .title3)
-                .frame(width: side, height: side)
-                .foregroundStyle(theme.palette[onTone].onFill)
-                .background(theme.palette[onTone].fill, in: shape)
+            IconTile(Icon(systemImage: systemImage, textStyle: .title3), fill: onTone, side: side, shape: shape)
         }
     }
 }
