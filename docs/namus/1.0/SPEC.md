@@ -1745,6 +1745,10 @@ applied by the compiler after parsing; the formatter does not apply them.
   applies only when no other row does.
 - After a complete member, statement, field, case, arm or declaration, a token on the same line other than
   the closing bracket is N1036 if it can start another item of the same list, and N1030 if it cannot.
+- The detection point (4.6) of each syntax code is the start of its span, except for the rules this chapter
+  states in words: N1037 is detected at the `=>`; N1039 at the token after the effect call, or at a `try` or
+  `await` inside an expression; N1042 at the `=`; N1043 at the token after the component's name; N1044 at
+  the token that ends the statement.
 
 | Code | Name | Kind | Span | What is wrong, and the fix |
 |---|---|---|---|---|
