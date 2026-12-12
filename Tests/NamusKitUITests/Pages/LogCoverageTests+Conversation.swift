@@ -32,8 +32,8 @@ extension LogCoverageTests {
             .silent(.personColor)
         case .timestampCompact, .timestampDay, .timestampLastSeen:
             .silent(.timestampText)
-        case .iconFilled:
-            .silent(.icon)
+        case .iconTile:
+            .silent(.iconTile)
         case .badgeSymbol:
             .silent(.badge)
         }

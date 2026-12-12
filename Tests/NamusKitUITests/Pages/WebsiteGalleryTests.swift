@@ -42,7 +42,7 @@ struct WebsiteGalleryTests {
             "control.ringProgressIndeterminate", "control.scoreGauge", "control.segmentedRing",
             "control.segmentedRingDifferentiated", "control.selectionMarkToggle", "control.selectionMarkToggleDisabled",
             "control.swatch", "control.swatchDisabled", "control.swatchPattern",
-            "conversation.badgeSymbol", "conversation.codeGroups", "conversation.iconFilled", "conversation.typingDots",
+            "conversation.badgeSymbol", "conversation.codeGroups", "conversation.iconTile", "conversation.typingDots",
             "conversation.watermark", "conversation.waveformBars", "conversation.waveformBarsLive",
             "gesture.holdAction", "gesture.selectableRow", "gesture.selectableRowSelecting",
             "gesture.selectableRowTicked",
