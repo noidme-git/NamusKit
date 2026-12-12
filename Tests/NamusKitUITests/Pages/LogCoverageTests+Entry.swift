@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the entry molecules' samples writes, as ``duty(of:)`` asks.
+    /// What one of the entry samples writes, as ``duty(of:)`` asks.
     static func entryDuty(of sample: EntrySample) -> Duty {
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:

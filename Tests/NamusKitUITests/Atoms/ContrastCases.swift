@@ -1,7 +1,7 @@
 @testable import NamusKitUI
 
-/// The palettes and surfaces the atoms' tests check their colours on, text and marks alike: palettes made from accents
-/// that are hard to read on (the system blue, a pale yellow, a lime, white and black), in every appearance.
+/// The palettes and surfaces the components' tests check their colours on, text and marks alike: palettes made from
+/// accents that are hard to read on (the system blue, a pale yellow, a lime, white and black), in every appearance.
 enum ContrastCases {
     /// One palette in one appearance, and what to call it in a failure.
     struct Case {

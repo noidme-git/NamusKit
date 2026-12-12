@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the feedback molecules' samples writes, as ``duty(of:)`` asks.
+    /// What one of the feedback samples writes, as ``duty(of:)`` asks.
     static func feedbackDuty(of sample: FeedbackSample) -> Duty {
         switch sample {
         case .toast, .toastWithAction, .toastWithLeading:
