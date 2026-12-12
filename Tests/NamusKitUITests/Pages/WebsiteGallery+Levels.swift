@@ -12,12 +12,14 @@ extension WebsiteGallery {
     }
 
     /// The level each sample sits at, read from the kit's sources, where a component's folder decides its level: a
-    /// sample sits at the highest level among the kit's public types its case of the samples' view names, directly or
-    /// through the helpers in the same file it calls, and at ``Level/atoms`` where it names none (a modifier or a
-    /// style alone). A public method a folder adds to another type, such as `presence(_:)` on ``Avatar`` among the
-    /// molecules, counts as "Avatar.presence" at that folder's level, named where a case names both the type and the
-    /// method. So a component that moves folder, or a new sample that shows an organism, is placed right with nothing
-    /// to list by hand.
+    /// sample sits at the highest level among the kit's components its case of the samples' view names, directly or
+    /// through the helpers in the same file it calls, and at ``Level/atoms`` where it names none. A component is named
+    /// by the words a case writes to show it: a public type by its name; a public method a folder adds to another
+    /// type, such as `presence(_:)` on ``Avatar`` among the organisms, as "Avatar.presence", by both words; a modifier
+    /// a folder adds to every view, such as `concealed(_:label:)`, by its name; and a style's shorthand, such as
+    /// `.buttonStyle(.primary)` for ``PrimaryButtonStyle`` among the molecules, as "buttonStyle.primary", by the
+    /// modifier and the shorthand. Each counts at the level of the folder that declares it. So a component that moves
+    /// folder, or a new sample that shows an organism, is placed right with nothing to list by hand.
     struct Levels {
         /// The kit's levels a component's folder can be, lowest first: pages hold the samples themselves.
         static let componentLevels: [Level] = [.atoms, .molecules, .organisms, .templates]
@@ -45,7 +47,8 @@ extension WebsiteGallery {
             for level in Self.componentLevels {
                 let folder = sources.appending(path: level.rawValue.capitalized, directoryHint: .isDirectory)
                 for text in try Self.swiftFiles(in: folder) {
-                    for name in Self.publicTypes(in: text) + Self.extensionMethods(in: text) {
+                    for name in Self.publicTypes(in: text) + Self.extensionMethods(in: text)
+                        + Self.styleShorthands(in: text) {
                         components[name] = level
                     }
                 }
@@ -82,7 +85,9 @@ extension WebsiteGallery {
         }
 
         /// The public methods `text` adds to other types in its top-level extensions, as "Type.method", such as
-        /// "Avatar.presence" from `extension Avatar { public func presence(…) }`.
+        /// "Avatar.presence" from `extension Avatar { public func presence(…) }`, and the modifiers it adds to every
+        /// view by their name alone, such as "toast" from `extension View { public func toast(…) }`: a case writes
+        /// `.toast(…)` on whatever view it draws.
         static func extensionMethods(in text: String) -> [String] {
             var methods: [String] = []
             var extended: String?
@@ -92,14 +97,33 @@ extension WebsiteGallery {
                 } else if line.hasPrefix("}") {
                     extended = nil
                 } else if let type = extended, let match = line.firstMatch(of: /^    public func (\w+)/) {
-                    methods.append("\(type).\(match.output.1)")
+                    methods.append(type == "View" ? String(match.output.1) : "\(type).\(match.output.1)")
                 }
             }
             return methods
         }
 
-        /// The components among `components` that a case naming `words` shows: the types it names, and the methods
-        /// added to another type whose type and method it names both.
+        /// The shorthands `text` declares for styles in its top-level extensions, as "modifier.shorthand", such as
+        /// "buttonStyle.primary" from `extension ButtonStyle where Self == PrimaryButtonStyle { public static var
+        /// primary … }`: a case writes `.buttonStyle(.primary)` to show the style.
+        static func styleShorthands(in text: String) -> [String] {
+            var shorthands: [String] = []
+            var modifier: String?
+            for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                if let match = line.firstMatch(of: /^extension (\w+) where Self == \w+ \{/) {
+                    let style = match.output.1
+                    modifier = "\(style.prefix(1).lowercased())\(style.dropFirst())"
+                } else if line.hasPrefix("}") {
+                    modifier = nil
+                } else if let modifier, let match = line.firstMatch(of: /^    public static (?:var|func) (\w+)/) {
+                    shorthands.append("\(modifier).\(match.output.1)")
+                }
+            }
+            return shorthands
+        }
+
+        /// The components among `components` that a case naming `words` shows: those whose every word, between the
+        /// dots of "Avatar.presence" or "buttonStyle.primary", it names.
         static func named(by words: Set<String>, among components: some Collection<String>) -> Set<String> {
             Set(components.filter { component in
                 let parts = component.split(separator: ".").map(String.init)
