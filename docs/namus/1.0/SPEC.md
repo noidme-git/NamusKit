@@ -212,7 +212,111 @@ language version they implement.
 
 ## 3. Notation
 
-<!-- Part 1 writes this chapter. -->
+### 3.1 Two grammars
+
+The lexical grammar (chapter 4) turns characters into tokens. The syntactic grammar (chapter 5) turns tokens
+into a syntax tree. They use different symbols, so a reader always knows which one a production belongs to.
+
+| | Lexical grammar | Syntactic grammar |
+|---|---|---|
+| Defines | the shape of one token, character by character | the structure of a file, token by token |
+| Production symbol | `::` | `:` |
+| Between the parts of a production | nothing: no white space, no comment | any white space and comments (4.6); a `NEWLINE` token only where the production names one |
+| Terminals | characters | tokens |
+
+### 3.2 Productions
+
+A production names a non-terminal and defines it. A non-terminal with one definition is written on one line:
+
+```
+Sign :: `+`
+```
+
+A non-terminal with several definitions lists them, one per line, each after `-`:
+
+```
+Digit ::
+  - `0`
+  - NonZeroDigit
+```
+
+- Terminal characters and words are written in backticks: `` `{` ``, `` `screen` ``.
+- A character with no visible form is written as its code point, `U+` followed by four to six hexadecimal
+  digits, and its Unicode name: U+000A (LINE FEED).
+- In the syntactic grammar, a word in backticks is a Name token with that spelling (4.9), and a symbol in
+  backticks is a Punctuator token (4.12).
+- `NEWLINE` is the token the newline rule produces (4.7).
+- A token class from chapter 4 is written by its name: `Identifier`, `TypeName`, `IntegerLiteral`,
+  `StringLiteral`, and so on.
+
+### 3.3 Shorthands
+
+| Form | Meaning |
+|---|---|
+| `X?` | `X`, or nothing |
+| `X*` | zero or more `X` |
+| `X+` | one or more `X` |
+| `X{n}` | exactly n of `X`; `X{m,n}` is from m to n of `X` |
+| `( X Y )` | a group |
+| `one of a b c` | any one of the listed terminals |
+| `a`..`z` inside `one of` | every character from the first to the last, by code point |
+| `X but not Y` | any sequence that matches `X` and does not match `Y` |
+| `[lookahead = T]`, `[lookahead != T]`, `[lookahead ∉ {T, U}]` | a condition on the next character (lexical grammar) or the next token (syntactic grammar); it is not consumed |
+| `X[C]` | a production with a context. `Statement[View]`, `Statement[Action]`, `Statement[Func]` and `Statement[Test]` are four productions that differ where the grammar says |
+| `LinesOf(X)` | `X ( NEWLINE X )* NEWLINE?`: one or more `X`, each on its own line |
+| `CommaList(X)` | `X ( `,` X )* `,`?`: one or more `X` separated by commas, with an optional comma at the end; used inside brackets |
+| `CommaChain(X)` | `X ( `,` X )*`: one or more `X` separated by commas, with no comma at the end; used where no bracket closes the list |
+
+Each shorthand expands to plain context-free productions, except lookahead, which only removes choices.
+
+Where characters can form tokens more than one way, the lexical grammar takes the longest token (4.6). The
+syntactic grammar never matches one input two ways; 5.11 lists every place that looks ambiguous and says how
+the grammar settles it.
+
+### 3.4 Algorithms
+
+Rules that a grammar cannot state are written as named algorithms with numbered steps.
+
+```
+Larger(a, b):
+  1. If a > b, return a.
+  2. Otherwise, return b.
+```
+
+- Steps run in order. "Let" names a value. "If" and "Otherwise" branch. "For each" visits a list in order.
+- "Return" ends the algorithm with a value. "Raise" ends it with the diagnostic it names. Nothing runs after
+  a raise.
+- Every path through an algorithm ends in Return or Raise.
+- An algorithm that calls another names it; every algorithm called is defined in this document.
+
+### 3.5 Collections
+
+Algorithms use these abstract collections. Order matters only where a collection is called ordered.
+
+| Collection | Order | Duplicates |
+|---|---|---|
+| list | ordered; a new value goes at the end | allowed |
+| set | none | none |
+| ordered set | the order values were added in | none |
+| map | none; each key appears once | not applicable |
+| ordered map | the order keys were added in | not applicable |
+
+### 3.6 Positions
+
+| Measure | What it counts | First value |
+|---|---|---|
+| byte offset | bytes of the file, as UTF-8 | 0 |
+| line | line terminators (4.1) before the position, plus one | 1 |
+| column | Unicode scalar values between the start of the line and the position, plus one | 1 |
+
+A **span** is a start byte offset and an end byte offset (the end not included), with the line and column of
+the start. A tab counts as one column. A tool that needs other units, such as UTF-16 code units, converts at
+its own edge.
+
+### 3.7 Examples and counter-examples
+
+Examples and counter-examples are fenced code blocks. Each counter-example names the diagnostic code it must
+give, and the line and column where that diagnostic's span starts.
 
 ## 4. Lexical grammar
 
