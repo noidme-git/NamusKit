@@ -7,35 +7,25 @@ extension Linker {
         let props = pointer.appending("props")
         var content = scope
         checkUnknownProperties(node, allowed: ["items", "key", "as"], at: props, file: file)
-
-        var name: Identifier = "item"
-        if let value = node.properties["as"] {
-            if case .literal(.string(let text)) = value, let identifier = Identifier(rawValue: text),
-               !EvaluationScope.Root.reserved.contains(text) {
-                name = identifier
-            } else {
-                report(
-                    .invalidFormat,
-                    file: file,
-                    at: props.appending("as"),
-                    """
-                    as is an identifier that isn't one of the fixed roots (app, screen, params, data, settings, env, \
-                    result, error, index, it).
-                    """
-                )
-            }
-        }
+        let name = elementName(of: node, file: file, at: props)
 
         var element = TypedValue(.any)
+        var position = TypedValue(.integer)
         var reach = RemoteReach.none
+        var readsChosenElement = false
         if case .formula(let items)? = node.properties["items"] {
             // Which rows a remote value chose is gated with the node (see `remoteGate(of:schema:in:)`); each row's
             // element is as remote as the list.
             reach = scope.formulas.remoteReach(of: items)
+            // A list computed from an element a sensitive value chose is chosen with it, and so is all it binds.
+            readsChosenElement = scope.formulas.readsChosenElement(items)
             if let list = check(items, in: scope.formulas, file: file, at: props.appending("items")) {
+                // A row's place tells which elements were chosen; its element keeps its own sensitivity only for a
+                // person's choice among the rows (see `FormulaContext.chosenElements`).
+                position = TypedValue(.integer, isSensitive: list.isSensitive)
                 switch list.type {
-                case .list(let type): element = TypedValue(type, isSensitive: list.isSensitive)
-                case .any: element = TypedValue(.any, isSensitive: list.isSensitive)
+                case .list(let type): element = TypedValue(type, isSensitive: list.elementsAreSensitive)
+                case .any: element = TypedValue(.any, isSensitive: list.elementsAreSensitive)
                 case .optional(.list):
                     report(
                         .optionalNotProven,
@@ -60,9 +50,11 @@ extension Linker {
                 "ForEach's items is a formula giving a list."
             )
         }
+        let isChosen = readsChosenElement || (position.isSensitive && !element.isSensitive)
         content.formulas = scope.formulas
-            .binding(name.rawValue, to: element, reach: reach)
-            .binding(EvaluationScope.Root.index.name, to: TypedValue(.integer), reach: reach)
+            .binding(name.rawValue, to: element, reach: reach, isChosen: isChosen)
+            .binding(EvaluationScope.Root.index.name, to: position, reach: reach, isChosen: readsChosenElement)
+        if position.isSensitive || readsChosenElement { content.isInSensitiveRow = true }
 
         if case .formula(let key)? = node.properties["key"] {
             if let keyType = check(key, in: content.formulas, file: file, at: props.appending("key")) {
@@ -91,6 +83,24 @@ extension Linker {
         return content
     }
 
+    /// The name a `ForEach` binds each element to: its `as`, or `item`. Reports an `as` that isn't an identifier, or
+    /// is one of the names a formula reserves, and gives `item` in its place.
+    private mutating func elementName(of node: Node, file: String, at props: JSONPointer) -> Identifier {
+        guard let value = node.properties["as"] else { return "item" }
+        if case .literal(.string(let text)) = value, let identifier = Identifier(rawValue: text),
+           !EvaluationScope.Root.reserved.contains(text) {
+            return identifier
+        }
+        let reserved = EvaluationScope.Root.reserved.sorted().joined(separator: ", ")
+        report(
+            .invalidFormat,
+            file: file,
+            at: props.appending("as"),
+            "as is an identifier that isn't one of the names a formula reserves (\(reserved))."
+        )
+        return "item"
+    }
+
     /// Checks a `DataPhase` and returns the scopes of its slots: `loaded` and `empty` know the value is there, and
     /// `failed` knows the error is.
     mutating func checkDataPhase(
@@ -117,7 +127,9 @@ extension Linker {
                 at: props.appending("data"),
                 scope.screen == nil
                     ? "A fragment has no data of its own. Put the DataPhase in the screen, and pass the value in."
-                    : "The screen has no data named \(text)."
+                    : "The screen has no data named \(text).",
+                naming: text,
+                among: scope.screen?.data.keys.map(\.rawValue) ?? []
             )
             return [:]
         }
@@ -147,18 +159,26 @@ extension Linker {
                 .unknownFragment,
                 file: file,
                 at: props.appending("fragment"),
-                "No fragment in fragments/ is named \(text)."
+                "No fragment in fragments/ is named \(text).",
+                naming: text,
+                among: project.fragments.keys.map(\.rawValue)
             )
         }
         inserts[scope.owner, default: [:]][id, default: 0] += 1
+        if scope.isInSensitiveRow, !cyclicFragments.contains(id),
+           runsActionsUnprompted(fragment.value.body, visited: [id]) {
+            reportUnpromptedActions(file: file, at: pointer)
+        }
         if scope.isGated, !cyclicFragments.contains(id),
            containsGuardedEffect(fragment.value.body, in: nil, visited: [.fragment(id)]) {
             reportRemoteGate(file: file, at: pointer.appending("if"))
         }
         let arguments = fragmentArguments(of: node, file: file, at: props)
         let parameters = fragment.value.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: true) }
+        // A fragment's events aren't a person's choice among the rows that inserted it, so what a sensitive value
+        // chose arrives there sensitive.
         let sensitive = checkArguments(
-            arguments, against: parameters, in: scope.formulas, file: file, at: props, sink: nil
+            arguments, against: parameters, in: scope.formulas.revealingChoices(), file: file, at: props, sink: nil
         )
         for name in sensitive {
             discoveredSensitive.insert(ParameterKey(owner: .fragment(id), name: name))
@@ -166,6 +186,38 @@ extension Linker {
         for name in scope.formulas.boundedArguments(arguments) {
             discoveredBoundedParameters.insert(ParameterKey(owner: .fragment(id), name: name))
         }
+    }
+
+    /// Whether a node, what it holds, or a fragment it inserts runs actions on an event a person doesn't trigger,
+    /// such as `appear`.
+    ///
+    /// - Parameter visited: The fragments already entered.
+    func runsActionsUnprompted(_ node: Node, visited: Set<Identifier>) -> Bool {
+        let schema = vocabulary.components[node.type]
+        let runsUnprompted = node.events.contains { event, actions in
+            !actions.isEmpty && !(schema?.events.first { $0.name == event }?.isUserAction ?? false)
+        }
+        if runsUnprompted { return true }
+        if node.type == .fragment, case .literal(.string(let name))? = node.properties["fragment"],
+           let id = Identifier(rawValue: name), !visited.contains(id), let fragment = project.fragments[id],
+           runsActionsUnprompted(fragment.value.body, visited: visited.union([id])) {
+            return true
+        }
+        return node.containedNodes.contains { runsActionsUnprompted($0, visited: visited) }
+    }
+
+    /// Reports actions an event a person doesn't trigger runs in a row a sensitive value decides (see
+    /// `NodeScope.isInSensitiveRow`).
+    mutating func reportUnpromptedActions(file: String, at pointer: JSONPointer) {
+        report(
+            .sensitiveFlow,
+            file: file,
+            at: pointer,
+            """
+            A sensitive value decides which rows this list shows, so how often an event a person doesn't trigger \
+            runs here tells how many there are. Run the actions from a person's own action, or outside the ForEach.
+            """
+        )
     }
 
     /// A `Fragment` node's properties other than `fragment`, as the arguments to its parameters; reports any that

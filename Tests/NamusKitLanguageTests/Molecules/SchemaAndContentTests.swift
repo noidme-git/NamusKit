@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitTesting
 import NamusKitWire
 import Testing
 @testable import NamusKitLanguage
@@ -69,6 +70,60 @@ import Testing
             .filter { !$0.hasPrefix(".") && files[$0] == nil }
         #expect(extra.isEmpty, "\(extra)")
     }
+
+    /// Every pattern is one every regular expression engine reads: no lookaround and no inline group, which RE2 and
+    /// Rust's regex crate refuse.
+    @Test func everyPatternIsPortable() throws {
+        for (name, data) in SchemaWriter().files() {
+            var patterns: [String] = []
+            Self.collectPatterns(in: try JSONValue(parsing: data), into: &patterns)
+            for pattern in patterns {
+                #expect(!pattern.contains("(?"), "\(name): \(pattern)")
+            }
+        }
+    }
+
+    /// A capability's areas are refused in the schema too, where an action's `do` also refuses the built-in names.
+    @Test func theSchemaRefusesTheLanguagesOwnAreasForACapability() throws {
+        let common = try #require(SchemaWriter().files()[SchemaWriter.commonFile])
+        var patterns: [String] = []
+        Self.collectPatterns(in: try JSONValue(parsing: common), into: &patterns)
+        #expect(patterns.contains(try #require(Grammar.capabilityName.excludedPattern)))
+    }
+
+    /// Adds every `pattern` in `value`.
+    static func collectPatterns(in value: JSONValue, into patterns: inout [String]) {
+        switch value {
+        case .object(let members):
+            if case .string(let pattern)? = members["pattern"] { patterns.append(pattern) }
+            for member in members.values { collectPatterns(in: member, into: &patterns) }
+        case .array(let elements):
+            for element in elements { collectPatterns(in: element, into: &patterns) }
+        default:
+            break
+        }
+    }
+
+    /// A capability's name as the reader checks it agrees with the schema's two patterns, the name and the areas it
+    /// may not be in, over names generated from the language's own areas, near misses and broken parts.
+    @Test(arguments: [UInt64(1), 2, 3, 4])
+    func aCapabilityNameMatchesItsSchema(seed: UInt64) throws {
+        let rule = Grammar.capabilityName
+        let pattern = try Regex(try #require(rule.pattern)).matchingSemantics(.unicodeScalar)
+        let excluded = try Regex(try #require(rule.excludedPattern)).matchingSemantics(.unicodeScalar)
+        var random = SeededRandomNumberGenerator(seed: seed)
+        let parts = Array(Action.builtInAreas) + [
+            "message", "send", "apis", "dataSet", "x", "a1", "Message", "9lives", "", "note_tag", "\u{E9}t\u{E9}",
+            String(repeating: "a", count: 48), String(repeating: "b", count: 49)
+        ]
+        for _ in 0..<300 {
+            let count = Int.random(in: 1...5, using: &random)
+            let name = (0..<count).map { _ in parts.randomElement(using: &random) ?? "" }.joined(separator: ".")
+            let isNamed = (try? pattern.firstMatch(in: name)) != nil
+            let schemaAccepts = isNamed && (try? excluded.firstMatch(in: name)) == nil
+            #expect(rule.matches(name) == schemaAccepts, "\(name)")
+        }
+    }
 }
 
 /// Content rebuilt from declared types: the one set of rules for responses, bundled content and literals.
@@ -122,6 +177,29 @@ import Testing
         let value = json.flatMap { reader.read($0, as: .named("Item")) }
         #expect(value == .record(["id": .string("a1"), "count": .integer(2), "note": .null]))
         #expect(reader.droppedFields == 1)
+    }
+
+    @Test func moneyAndAnImageKeepOnlyTheirMembersAndCountTheRest() {
+        var reader = reader
+        let money = try? JSONValue(parsing: Data(#"{"amount":"10.00","currency":"EUR","tax":"1.00"}"#.utf8))
+        #expect(money.flatMap { reader.read($0, as: .money) } == .money(amount: 10, currencyCode: "EUR"))
+        let image = try? JSONValue(parsing: Data(#"{"url":"https://img.example.com/a.jpg","width":640,"x":1}"#.utf8))
+        #expect(image.flatMap { reader.read($0, as: .image) } != nil)
+        #expect(reader.droppedFields == 3)
+    }
+
+    @Test func aRecordIsAllOrNothing() {
+        var reader = reader
+        // A field present but unfit, even one that may be missing, makes the record unfit, never null.
+        let json = try? JSONValue(parsing: Data(#"{"id":"a1","count":2,"note":7}"#.utf8))
+        #expect(json.flatMap { reader.read($0, as: .named("Item")) } == nil)
+    }
+
+    @Test func anIntegerBeyondTwoToTheFiftyThirdTravelsAsText() {
+        #expect(read(#""9223372036854775807""#, as: .integer) == .integer(.max))
+        #expect(read("9007199254740992", as: .integer) == .integer(9_007_199_254_740_992))
+        #expect(read("9007199254740994", as: .integer) == nil)
+        #expect(read(#""9223372036854775808""#, as: .integer) == nil)
     }
 
     @Test func aListKeepsTheItemsThatFitAndCountsTheRest() {

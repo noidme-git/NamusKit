@@ -122,7 +122,7 @@ public struct SchemaWriter: Sendable {
         if let otherwise = tagged.otherwise {
             var tagSchema = string(otherwise.rule)
             if case .object(var members) = tagSchema {
-                members["not"] = ["enum": .array(tagged.cases.map { .string($0.value) })]
+                Self.refuse(["enum": .array(tagged.cases.map { .string($0.value) })], in: &members)
                 tagSchema = .object(members)
             }
             alternatives.append(object(otherwise.shape, references: prefix, tag: (tagged.tag, tagSchema)))
@@ -160,9 +160,19 @@ public struct SchemaWriter: Sendable {
     private func string(_ rule: StringRule) -> JSONValue {
         var members: [String: JSONValue] = ["type": "string"]
         if let pattern = rule.pattern { members["pattern"] = .string(pattern) }
+        if let excluded = rule.excludedPattern { Self.refuse(["pattern": .string(excluded)], in: &members) }
         if let minimum = rule.minimumLength { members["minLength"] = .number(Double(minimum)) }
         if let maximum = rule.maximumLength { members["maxLength"] = .number(Double(maximum)) }
         members["description"] = .string(rule.explanation)
         return .object(members)
+    }
+
+    /// Adds `excluded` to what the schema `members` refuse through `not`, beside anything it already refuses.
+    private static func refuse(_ excluded: JSONValue, in members: inout [String: JSONValue]) {
+        if let existing = members["not"] {
+            members["not"] = ["anyOf": [existing, excluded]]
+        } else {
+            members["not"] = excluded
+        }
     }
 }

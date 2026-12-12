@@ -25,33 +25,46 @@ extension FormulaEvaluation {
             case .string(let text): return .bool(text.isEmpty)
             default: throw .typeMismatch
             }
+        // An array's first and last are read in place; nothing is walked or copied.
         case .first: return try list(arguments[0]).first ?? .null
         case .last: return try list(arguments[0]).last ?? .null
         case .take:
             let elements = try list(arguments[0])
             guard case .integer(let count) = try value(of: arguments[1]) else { throw .typeMismatch }
-            return .list(Array(elements.prefix(max(0, count))))
+            let taken = elements.prefix(max(0, count))
+            try charge(taken.count)
+            return .list(Array(taken))
         case .contains:
             let elements = try list(arguments[0])
             let needle = try value(of: arguments[1])
-            for element in elements where try Self.isEqual(element, needle) { return .bool(true) }
+            for element in elements {
+                try step()
+                if try isEqual(element, needle) { return .bool(true) }
+            }
             return .bool(false)
         case .count, .filter, .any, .all:
             return try select(function, arguments)
         case .sum:
-            var total: Value?
-            for element in try list(arguments[0]) {
-                elements.append(element)
-                defer { elements.removeLast() }
-                let term = try value(of: arguments[1])
-                if let sum = total {
-                    total = try Self.arithmetic(.add, sum, term)
-                } else {
-                    total = term
-                }
-            }
-            return total ?? .integer(0)
+            return try sum(arguments)
         }
+    }
+
+    /// The sum of a term over a list's elements; for an empty list, the zero the formula gives, or the integer 0,
+    /// which widens to a decimal or a number as arithmetic does.
+    mutating func sum(_ arguments: [FormulaSyntax]) throws(Failure) -> Value {
+        var total: Value?
+        for element in try list(arguments[0]) {
+            elements.append(element)
+            defer { elements.removeLast() }
+            let term = try value(of: arguments[1])
+            if let sum = total {
+                total = try Self.arithmetic(.add, sum, term)
+            } else {
+                total = term
+            }
+        }
+        if let total { return total }
+        return arguments.count == 3 ? try value(of: arguments[2]) : .integer(0)
     }
 
     /// The functions that test each element of a list with a predicate.
@@ -139,17 +152,26 @@ extension FormulaEvaluation {
     ) throws(Failure) -> Value {
         switch function {
         case .length:
-            return .integer(try text(arguments[0]).count)
+            let walked = try text(arguments[0])
+            try charge(walking: walked)
+            return .integer(walked.count)
         case .isBlank:
-            return .bool(try text(arguments[0]).allSatisfy(\.isWhitespace))
+            let walked = try text(arguments[0])
+            try charge(walking: walked)
+            return .bool(walked.allSatisfy(\.isWhitespace))
         case .search:
             let haystack = try text(arguments[0])
             let query = try text(arguments[1])
+            // A search may compare the query at every place in the text, so it costs the walk of each times the other.
+            try charge(walking: haystack, timesWalking: query)
             guard !query.isEmpty else { return .bool(true) }
             let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
             return .bool(haystack.range(of: query, options: options) != nil)
         case .startsWith:
-            return .bool(try text(arguments[0]).hasPrefix(try text(arguments[1])))
+            let whole = try text(arguments[0])
+            let prefix = try text(arguments[1])
+            try charge(walking: prefix)
+            return .bool(whole.hasPrefix(prefix))
         }
     }
 
@@ -178,8 +200,9 @@ extension FormulaEvaluation {
     ) throws(Failure) -> Value {
         switch function {
         case .date:
-            let text = try text(arguments[0])
-            guard let date = DateText.date(from: text) else { throw .invalidArgument }
+            let written = try text(arguments[0])
+            try charge(walking: written)
+            guard let date = DateText.date(from: written) else { throw .invalidArgument }
             return .date(date)
         case .isBefore:
             guard case .date(let first) = try value(of: arguments[0]),

@@ -9,6 +9,9 @@ struct FormulaSyntaxError: Error, Hashable, Sendable {
 
     let kind: Kind
     let message: String
+    /// Where in the formula the problem is, in Unicode scalars from its start: the token the parser stopped at, or
+    /// the formula's length when it ended too soon; nil when the whole formula is the problem, as when it's too long.
+    var offset: Int?
 }
 
 /// Reads a formula's text into its syntax tree, by the grammar:
@@ -34,6 +37,10 @@ struct FormulaSyntaxError: Error, Hashable, Sendable {
 struct FormulaParser {
     private let limits: Limits
     private var tokens: [Token] = []
+    /// Where each token starts, in Unicode scalars from the formula's start.
+    private var starts: [Int] = []
+    /// The formula's length, in Unicode scalars.
+    private var length = 0
     private var position = 0
     private var nodeCount = 0
     private var depth = 0
@@ -51,18 +58,25 @@ struct FormulaParser {
                 message: "A formula has at most \(limits.formulaLength) characters; move logic into state or split it."
             )
         }
-        tokens = try Self.tokenize(source)
+        (tokens, starts) = try Self.tokenizeWithStarts(source)
+        length = source.unicodeScalars.count
         position = 0
         nodeCount = 0
         depth = 0
-        let syntax = try formula()
-        guard position == tokens.count else {
-            throw FormulaSyntaxError(
-                kind: .syntax,
-                message: "Unexpected \(describe(tokens[position])) after the formula."
-            )
+        do throws(FormulaSyntaxError) {
+            let syntax = try formula()
+            guard position == tokens.count else {
+                throw FormulaSyntaxError(
+                    kind: .syntax,
+                    message: "Unexpected \(describe(tokens[position])) after the formula."
+                )
+            }
+            return syntax
+        } catch {
+            var located = error
+            located.offset = located.offset ?? (position < starts.count ? starts[position] : length)
+            throw located
         }
-        return syntax
     }
 
     // MARK: Grammar
@@ -133,6 +147,8 @@ struct FormulaParser {
 
     private mutating func primary() throws(FormulaSyntaxError) -> FormulaSyntax {
         guard let token = peek else { throw expected("a value") }
+        // A problem with the token itself, such as a function's name, is placed at its start.
+        let start = starts[position]
         position += 1
         switch token {
         case .integer(let value): return try node(.integer(value))
@@ -147,7 +163,8 @@ struct FormulaParser {
                 throw FormulaSyntaxError(
                     kind: .unknownFunction,
                     message: "'\(name)' isn't a function. The functions are: "
-                        + FormulaFunction.allCases.map(\.name).joined(separator: ", ") + "."
+                        + FormulaFunction.allCases.map(\.name).joined(separator: ", ") + ".",
+                    offset: start
                 )
             }
             var arguments: [FormulaSyntax] = []
@@ -158,7 +175,8 @@ struct FormulaParser {
             guard function.arities.contains(arguments.count) else {
                 throw FormulaSyntaxError(
                     kind: .syntax,
-                    message: "\(name) takes \(Self.describe(function.arities)) arguments, not \(arguments.count)."
+                    message: "\(name) takes \(Self.describe(function.arities)) arguments, not \(arguments.count).",
+                    offset: start
                 )
             }
             return try node(.call(function, arguments))
@@ -167,7 +185,7 @@ struct FormulaParser {
             guard take(")") else { throw expected("')'") }
             return inner
         case .symbol(let symbol):
-            throw FormulaSyntaxError(kind: .syntax, message: "Unexpected '\(symbol)'.")
+            throw FormulaSyntaxError(kind: .syntax, message: "Unexpected '\(symbol)'.", offset: start)
         }
     }
 

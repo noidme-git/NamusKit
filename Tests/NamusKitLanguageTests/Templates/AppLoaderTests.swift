@@ -67,6 +67,34 @@ import Testing
         #expect(error?.diagnostics.map(\.code) == [.unreachableScreen])
     }
 
+    /// A debug build checks as it's asked; a release build checks as release whatever it's asked.
+    @Test(arguments: zip(
+        [
+            (BuildConfiguration.debug, BuildConfiguration.debug), (.release, .debug), (.debug, .release),
+            (.release, .release)
+        ],
+        [BuildConfiguration.debug, .release, .release, .release]
+    ))
+    func onlyADebugBuildChecksAsDebug(
+        askedAndBuilt: (BuildConfiguration, BuildConfiguration),
+        expected: BuildConfiguration
+    ) {
+        let (asked, built) = askedAndBuilt
+        #expect(asked.checked(in: built) == expected)
+    }
+
+    @Test func aReleaseBuildOfTheKitRefusesAScreenNothingReachesWhateverItsAsked() async throws {
+        let files = TestProject.minimal
+            .with("screens/draft.namus.json", TestProject.screen("draft", body: #"{ "type": "Spacer" }"#))
+            .lockedFiles
+        let release = AppLoader(
+            vocabulary: TestVocabulary.standard, configuration: .debug, compiledAs: .release, clock: ManualClock()
+        )
+        let error = await TemporaryBundle.refusal(files, loader: release)
+        #expect(error?.diagnostics.map(\.code) == [.unreachableScreen])
+        #expect(error?.diagnostics.first?.severity == .error)
+    }
+
     @Test func aLinkInTheProjectIsRefusedNotFollowed() async throws {
         try await TemporaryBundle.with(TestProject.minimal.lockedFiles) { bundle in
             let folder = try #require(bundle.url(forResource: AppLoader.defaultFolder, withExtension: nil))
