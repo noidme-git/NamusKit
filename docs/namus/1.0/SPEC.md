@@ -4033,8 +4033,142 @@ N1201 at line 1, column 1.
 
 ## 11. The IR
 
-<!-- A later part writes this chapter: the 0.1 format as the IR of 1.0, what 1.0 adds and changes, the IR
-version, and the launch verifier. -->
+### 11.1 The 0.1 format is the IR
+
+- The IR of this revision is the Namus format 0.1, defined in [../SPEC.md](../SPEC.md), sections 1 to 17.
+  This chapter does not repeat it. A rule this chapter adds binds a conforming runtime, and the bundles a
+  conforming compiler writes.
+- A compiler of this revision writes IR version `0.1`, so a runtime that implements 0.1 loads its bundles.
+- The JSON Schemas published with the 0.1 format are informative. Where a schema and a document differ, the
+  document wins.
+- The constructs of chapter 10 need IR version 1.0, which a later revision defines. It is not a superset of
+  0.1: some 0.1 forms, such as the `DataPhase` node, have no source of their own in 1.0. A bundle of 0.1 is
+  brought to 1.0 by a migration (11.2).
+
+### 11.2 Versions
+
+```
+IRVersion :: Number `.` Number
+Number ::
+  - `0`
+  - NonZeroDigit Digit{0,2}
+```
+
+- Versions are ordered by the first number, then the second, as numbers.
+- While the first number is 0, a new version MAY remove or change a form. A migration brings a file of an
+  older version up to date, one version at a time, before its shape is checked (0.1 §17).
+- From 1.0, a new version of the same first number only adds. A runtime of version 1.y reads a file of
+  version 1.x, for every x up to y, with the meaning it had.
+- Every IR file states its version in `namus`. A runtime MUST refuse a file of a version newer than the newest
+  it implements (N0112), and a file of an older version that no chain of migrations brings up to date
+  (N0113).
+- `minimumRenderer` in the manifest is the oldest IR version the bundle needs. A compiler of this revision
+  writes `"0.1"`. A runtime older than it refuses the bundle (N0209).
+- The IR version, the edition and the language version are independent (2.5). In this revision edition 1
+  lowers to IR 0.1. A later revision MAY lower edition 1 to a later IR version; that never changes what a
+  source file means.
+
+### 11.3 Canonical JSON
+
+- Every JSON file a conforming compiler writes is in the canonical form of RFC 8785, the JSON Canonicalization
+  Scheme: UTF-8 with no byte order mark, members sorted by the UTF-16 code units of their names, no white
+  space outside strings, each number in the shortest form that reads back as the same double, and strings
+  with only the escapes RFC 8785 requires.
+- The IR writes a JSON number only for a value a double carries exactly: an integer within ±2^53, or a
+  `number` (9.4). A `decimal` is a string. So the canonical form changes no value.
+- A runtime reads any strict JSON (0.1 §2). It does not require the canonical form: the lock (11.5) makes sure
+  it reads the bytes the compiler wrote.
+
+### 11.4 What a runtime checks before anything draws
+
+A runtime MUST make these checks, in this order, before it draws a screen, runs an action or reads content
+for the bundle. A failure refuses the whole bundle: nothing of it is used.
+
+1. **Where it comes from.** A bundle is read only from the app's own signed bundle (0.1 §15). No interface
+   of a runtime takes bytes, a file path or a network address as a bundle.
+2. **The lock.** Every file is hashed and compared with the lock before any file is parsed (0.1 §12):
+   N0205, N0206, N0207, N0208.
+3. **Reading.** Each file is read as strict JSON with closed shapes (0.1 §2): the N01 codes.
+4. **Versions.** 11.2: N0112, N0113, N0209.
+5. **The project.** Every rule of 0.1 §3 to §16, with the vocabulary of the running binary and the limits of
+   0.1 §16: references (N03), types and properties (N04), capabilities and privacy (N05), navigation and
+   structure (N06), and words (N07).
+
+Rules for these checks:
+
+- **Release.** A runtime checks as a release build, whatever build it runs in (0.1 §14, 7.3).
+- **Nothing trusted.** The runtime recomputes everything it uses. IR 0.1 has no field that records a result of
+  the compiler's checks, such as a type, a sensitivity or a cost. A later IR version that records one MUST
+  also be checked by recomputing it; a runtime MUST refuse a bundle whose recorded value differs from the one
+  it computes, and MUST NOT use a recorded value in place of its own.
+- **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
+  screen the binary did not register is refused (N0311, N0502, N0314, N0301).
+- **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).
+
+### 11.5 The lock and hashes
+
+- The lock is as 0.1 §12 defines it: for every file of the bundle but the lock, by its path, `sha256-` and 43
+  characters of unpadded base64url of the SHA-256 of its bytes. A path is relative, `/`-separated, with no
+  empty, `.` or `..` segment.
+- A compiler writes the lock last (9.9), in the canonical form (11.3). A runtime reads it as strict JSON and
+  does not compare its own bytes.
+- The derived keys of the catalog (8.7.3) use SHA-256 to name text, not to protect it. A GenHash (4.11.9)
+  is chapter 10's.
+
+### 11.6 Run-time rules the lowering relies on
+
+Chapter 9 depends on these rules. A conforming runtime MUST follow them.
+
+1. **A list runs in order.** The actions of a list run one at a time, in order. The next action starts only
+   after the previous one has finished, with its `then`, `catch` and `finally`.
+2. **A skipped action does not stop its list.** An action whose `if` is false or unavailable is skipped, and
+   the list goes on with the next action.
+3. **A view fails closed.** A node whose `if` is false or unavailable is not drawn (0.1 §4).
+4. **Operators are lazy.** `&&`, `||`, `??` and `? :` evaluate only the operands 8.5.5 names.
+
+### 11.7 Text the IR can carry
+
+- The clean-text rule of 0.1 §2 refuses, in every string of a definition file, every C0 control character,
+  U+0009, U+000A and U+000D included, as well as DEL, the C1 controls and the bidi controls. So IR 0.1 has no
+  way to carry those characters.
+- In this revision a string literal whose value holds U+0009, U+000A or U+000D is chapter 10's (D40), in
+  every place, text included. IR 1.0 will carry them.
+- Any other character the clean-text rule refuses, such as a bidi control written as an escape (4.11.4),
+  reaches the IR and is refused there: N0105, with the span of the literal (8.12).
+
+### 11.8 Source positions
+
+- The IR holds no source position. A position would change the bundle when a file is only reformatted
+  (9.10), and the closed shapes of 0.1 have no key for one.
+- A compiler keeps a map from IR values to source spans, for its own diagnostics (8.12). Its form is not
+  specified, and it is never written into the bundle.
+- A runtime reports with pointers (7.1). A tool may use a compiler's map to show a source span instead.
+
+### 11.9 Mutation vectors
+
+Each vector starts from the bundle of the corpus's golden app (chapter 12), changes it as its row says,
+and, unless the row says otherwise, recomputes the lock, so that only the checks of 11.4 can stop the
+change. A conforming runtime MUST refuse every one at load, with the code given. Vectors compare the code;
+the pointer is informative.
+
+| # | Mutation | It stands for | Code |
+|---|---|---|---|
+| V1 | Add `{"do": "link.open", "link": …}` for a declared link to a screen's `on.appear`, with `link.open` in `capabilities` | an effect added after the check | N0504 |
+| V2 | As V1, without `link.open` in `capabilities` | an undeclared effect | N0501 |
+| V3 | Remove `"sensitive": true` from a state that an action fills from a sensitive source | a dropped label | N0505 |
+| V4 | Raise an endpoint's `maxResponseBytes` above the ceiling of 0.1 §16 | a raised bound | N0110 |
+| V5 | Change the value of a `state.set` to `{"=": "settings.x"}`, for a setting `x` marked `remote` | a forged origin | N0506 |
+| V6 | Make two named lists run each other, with no person's action between | added recursion | N0602 |
+| V7 | Make a fragment insert itself | added recursion | N0603 |
+| V8 | Point an `api.send` that sends a sensitive value at an endpoint on a backend without `allowsSensitive` | a swapped sink | N0505 |
+| V9 | Change one byte of a screen file, keeping the old lock | a changed file | N0207 |
+| V10 | Add a screen file the lock does not list, keeping the old lock | an added file | N0206 |
+| V11 | Set the `namus` of one file to a version newer than the runtime implements | a newer IR | N0112 |
+| V12 | Add a node whose `type` is an atom the binary did not register | a different vocabulary | N0311 |
+
+So the golden app MUST hold at least: a declared link; a sensitive source whose value an action writes into
+sensitive state; a remote setting; a named list; a fragment; and an `api.send` that sends a sensitive value
+to a backend with `allowsSensitive`.
 
 ## 12. Appendices
 
