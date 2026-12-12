@@ -15,7 +15,9 @@ import NamusKitUI
 /// change. A loader reads content from the network with NamusKitLanguage's `ContentDecoder`, as the request's
 /// ``DataSourceRequest/valueType`` declares it, and the renderer checks every value it's handed again at its door:
 /// rebuilt from the declared type, so it never carries a field nothing declared, with its text held to the content
-/// rules and its strings and lists to the app's limits. A value that doesn't fit fails the source.
+/// rules and its strings and lists to the app's limits. An item of a list that doesn't fit is dropped and the rest
+/// show, so one bad item, such as a message holding a hidden control, can't empty a timeline; a value that doesn't
+/// fit as a whole, or a list longer than it may be, fails the source, which keeps what it showed.
 ///
 /// A live source reports as often as its data changes, and the renderer only ever needs the newest state: make its
 /// stream with `bufferingPolicy: .bufferingNewest(1)`, so a burst never queues up behind a busy screen. When the
