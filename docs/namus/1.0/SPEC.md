@@ -2985,7 +2985,7 @@ N1104. A `state` holds app state; `persist state` keeps it between runs (0.1 §6
 |---|---|---|
 | `tab` | an Identifier, the tab's id | `title` (text, required), `systemImage` (string literal, required), `root` (as the manifest's `root`, required), `badge` (an `integer?` expression, no), `role` (`TabRole`, no) |
 | `backend` | an Identifier | `baseURL` (string literal, required), `route` (`Route`, required), `credential` (string literal: a name the host supplies, no), `writeBudget` (`WriteBudget(…)` of constants, no), `allowsSensitive` (bool literal, no; `false` when left out) |
-| `link` | an Identifier | `url` (string literal whose interpolations name its parameters, required), `params` (a map literal from string literals to `LinkParameter` cases, required when `url` has an interpolation), `destination` (an implicit member naming a 0.1 link destination, required) |
+| `link` | an Identifier | `url` (string literal whose interpolations name its parameters, required), `params` (a map literal from string literals to `LinkParameter` cases, required when `url` has an interpolation), `opens` (an implicit member naming one of the destinations 0.1 allows for a link's `opens`, no; 0.1's default when left out) |
 | `deepLink` | a string literal: the URL pattern, whose interpolations name the screen's parameters | `screen` (a screen's name, written without arguments, required), `confirm` (text, no) |
 
 Two entries of one word with the same name are N0318. A map literal is allowed only where a table gives a
@@ -2998,6 +2998,7 @@ map, as `params` does.
 | `title` | text | no |
 | `titleDisplay` | `TitleDisplay` | no |
 | `search` | `Search(text: $s, prompt: …)`, with `s` a `string` state of the screen | no |
+| `componentTokens` | the value 0.1 gives the screen's `componentTokens` | no |
 
 - Parameters are value parameters with a mark (8.6). A screen's parameter has no default in M1.
 - `on` handlers take the screen's events: `appear`, `disappear` and `refresh` (N0411 for another, N1104 for a
@@ -3050,6 +3051,7 @@ An endpoint says where data comes from. Its parameters and its result type have 
 | `pageSize` | constant `integer` | no |
 | `maxResponseBytes` | constant `integer` | no |
 | `isIdempotent` | `bool` literal | no |
+| `timeout` | constant `duration` | no |
 
 - Two of `backend`, `provider`, `socket` and `static` are N1117 at the second. A property not allowed with
   the one given is N1117 too.
@@ -3057,7 +3059,8 @@ An endpoint says where data comes from. Its parameters and its result type have 
   read it. An endpoint with `backend` and any method is called from an action (8.11.2); a provider, socket
   or static endpoint is not.
 - In `path`, `query` and `body`, a name that is not a parameter is N0407, with the parameters as candidates.
-  A path segment that is empty, `.` or `..`, or that mixes an interpolation with other text, is N0109.
+  A path segment that is empty, `.` or `..`, or that mixes an interpolation with other text, is N0109. A
+  socket's `path` has no interpolation (N0109).
 
 #### 8.8.6 Sources
 
@@ -3358,10 +3361,10 @@ N1116 at line 4, column 26.
 | `do { … } catch e { … } finally { … }` | the shapes below; `finally` is optional |
 | `else` after an `if`; `for`, `match`, `return`, and `let` of an expression | chapter 10's |
 
-**Rule: a condition does not change under its block.** In M1 the IR has no block `if` in an action: it
-repeats the condition on each action of the block (9.8). So no statement in the block of an `if`, and no
-action that one of them runs, directly or through others, may write a state that the condition reads. Such a
-write is chapter 10's.
+**Rule: a condition does not change under its block.** In M1 the IR has no block `if` in an action:
+lowering repeats the condition on each action the block lowers to (9.8), and each copy is read just before
+its action runs. So no action of the block but the last may write a state that the condition reads, directly
+or through the actions it runs, its `then`, `catch` and `finally` included. Such a write is chapter 10's.
 
 **Rule: the shapes of an effect that finishes later.** An effect that finishes later is written in one of two
 shapes. Any other place is chapter 10's.
@@ -3493,7 +3496,389 @@ Every code in this table is an error.
 
 ## 9. Lowering to the IR
 
-<!-- A later part writes this chapter: for each M1 construct, the IR it produces, written as algorithms. -->
+Lowering turns a project that passed steps 1 to 3 of 8.1 into an IR bundle: the files of the 0.1 format.
+This chapter defines every byte of it, so two conforming compilers write the same bundle for the same
+project and vocabulary (2.3).
+
+### 9.1 The bundle
+
+| File | Written from |
+|---|---|
+| `app.namus.json` | the manifest (9.5.1) |
+| `screens/<id>.namus.json` | each screen (9.5.2) |
+| `fragments/<id>.namus.json` | each component (9.5.3) |
+| `data/<id>.namus.json` | each library file that declares something (9.5.4) |
+| `themes/<id>.namus.json`, the settings file, `data/<name>.json` | the resource files, copied byte for byte |
+| `<stringTable>.xcstrings` | the project's catalog, with the derived keys (9.7) |
+| `namus.lock.json` | the lock (9.9) |
+
+- **Ids.** The id of a declaration named by a TypeName is that name with its first letter made lower case:
+  `screen Product` is `screens/product.namus.json`, with the id `product`. The id of a library file is its
+  base name.
+- **Bytes.** Every JSON file the compiler writes is canonical JSON (11.3).
+- **Shapes.** Every definition file starts with the keys `namus` (`"0.1"`), `kind` and `id` (0.1 §2). A key
+  whose value this chapter says is left out is not written at all. The compiler writes no `$comment`.
+- Source files and `fixtures/` are not written into the bundle.
+
+### 9.2 Names
+
+A name in an expression lowers to a path of the 0.1 formula language (0.1 §4):
+
+| The source name is | The formula path |
+|---|---|
+| a parameter `p` of a screen or a component | `params.p` |
+| a `state` `s` of a screen | `screen.s` |
+| a `state` `s` of the manifest: `app.s`, or `s` inside `app.nms` | `app.s` |
+| `x.isRefreshing`, `x.hasMore`, for a source `x` | `data.x.isRefreshing`, `data.x.hasMore` |
+| the payload name of `.loaded` in a `match` over the source `x` | `data.x.value` |
+| the payload name of `.failed` in a `match` over the source `x` | `data.x.error.kind` |
+| `settings.k`, `env.k` | `settings.k`, `env.k` |
+| the element name `e` of a `for` | `e` |
+| the position name of a `for` | `index` |
+| a lambda's parameter | `it` |
+| the result name of `let n = try await …` | `result` |
+| the name of `catch` | `error` |
+
+A field access `.f` and an index `[i]` that follow a name are written after its path.
+
+### 9.3 Formulas
+
+```
+Formula(e):
+  1. If e is a name, a field access or an index, return its path (9.2), each index written "[",
+     Formula(i), "]".
+  2. If e is a literal or an implicit member, return FormulaLiteral(e).
+  3. If e is a parenthesised expression (x), return Formula(x).
+  4. If e is a call of a built-in function, return its name, "(", the arguments joined by ", ", and ")".
+     An argument that is a lambda is written as Formula of its body. Every other argument is written as
+     Formula of it.
+  5. If e is a prefix operation, return the operator, then Operand(x, 9, right) for its operand x.
+  6. If e is a binary operation l op r of level p (5.9), return Operand(l, p, left), " ", op, " ",
+     Operand(r, p, right).
+  7. Otherwise e is c ? a : b. Return Operand(c, 1, left), " ? ", Operand(a, 1, left), " : ",
+     Operand(b, 1, left).
+
+Operand(x, p, side):
+  1. Let q be the level of x: 1 for a conditional; the operator's level (5.9) for a binary operation; 9
+     for a prefix operation; 10 for anything else.
+  2. If q < p, or q = p and side is right, or q = p and p is 1, 5 or 6, return "(", Formula(x), ")".
+  3. Return Formula(x).
+
+FormulaLiteral(e):
+  1. If e is an integer or decimal literal, return its digits, with its point, as written.
+  2. If e is a string literal, return "'", its value with each "\" written "\\" and each "'" written
+     "\'", and "'".
+  3. If e is an implicit member .c, return FormulaLiteral of the string literal "c".
+  4. Otherwise e is true, false or null. Return it.
+```
+
+- The text has one space on each side of a binary operator and around `?` and `:`, a comma and one space
+  between arguments, and no other space.
+- Parentheses in the source are not kept. Operand adds them where the levels need them, so a formula never
+  depends on how the 0.1 parser groups operators of one level.
+- A string literal in a formula has no interpolation (8.7.2). A duration literal never reaches a formula: a
+  formula has no duration literal, so an expression with one that is not a constant is chapter 10's.
+- The limits of a formula (0.1 §16) apply to the text this algorithm writes (N0118).
+
+### 9.4 Values
+
+A value in a property, an argument, a state's initial value or an action's key lowers by its expected type:
+
+```
+Value(e, T):
+  1. If T is text, return Text(e) (9.7).
+  2. If e is a binding reference, return {"bind": the path of its state (9.2)}.
+  3. If e is a constant (8.5.7), return Literal(e, T).
+  4. Return {"=": Formula(e)}.
+
+Literal(e, T):
+  1. If e is null, true or false, return it.
+  2. If e is an integer literal, with or without "-": if T is decimal, return a JSON string of its
+     digits, with its "-"; otherwise return the JSON number of its value.
+  3. If e is a decimal literal, with or without "-": if T is number, return the JSON number of its value;
+     otherwise return a JSON string of the literal as written.
+  4. If e is a string literal, return a JSON string of its value.
+  5. If e is an implicit member .c, return the JSON string "c".
+  6. If e is a duration literal, return the JSON string "PT", its value in whole seconds, and "S".
+  7. If e is money(a, c), return {"amount": Literal(a, decimal), "currency": the value of c}.
+  8. If e is date(s), return the JSON string of the value of s.
+  9. Otherwise e is a list literal. Return a JSON array of Literal(x, U) for each element x, where U is the
+     element type of T.
+```
+
+So `money(499.00, "INR")` lowers to `{"amount": "499.00", "currency": "INR"}`, as 0.1 §3 writes money, and
+`5m` to `"PT300S"`.
+
+### 9.5 Declarations
+
+#### 9.5.1 The manifest
+
+`app.namus.json` has the kind `app` and the id of the app's name.
+
+| 0.1 key | Value |
+|---|---|
+| `minimumRenderer` | `"0.1"` |
+| `strings` | `{"table": stringTable, "locales": locales}` |
+| `theme` | `{"default": theme, "choices": themeChoices}`; `choices` left out when `themeChoices` is |
+| `navigation` | `{"stack": {"root": the id of root's screen}}`, or `{"tabs": [...]}` with one object per `tab` entry, in source order |
+| `state` | one key per `state`, by name: State(s) below |
+| `capabilities` | the names of every `needs`, in source order; left out when there are none |
+| `backends` | one key per `backend` entry, by name |
+| `images` | `{"hosts": imageHosts}`; left out when `imageHosts` is |
+| `links` | one key per `link` entry, by name |
+| `deepLinks` | one object per `deepLink` entry, in source order |
+| `settings` | `settings`; left out when it is |
+
+An empty map or list is left out. The objects of the entries:
+
+| Entry | Object |
+|---|---|
+| `tab` | `id`: its name; `title`: Text(title); `systemImage`; `root`: the id of the screen; `badge`: `{"=": Formula(badge)}`, if given; `role`: `"search"`, if given |
+| `backend` | `baseURL`; `route`: the case's name; `credential`, if given; `writeBudget`: `{"burst": …, "refillPerSecond": …}`, if given; `allowsSensitive`: `true`, only when it is true |
+| `link` | `url`: the url's text, each interpolation written `{name}`; `params`: one key per parameter, with `"id"` or `"string"`; `opens`: the case's name |
+| `deepLink` | `pattern`: the pattern's text, each interpolation written `{name}`; `screen`: the id of the screen; `confirm`: Text(confirm), if given |
+
+```
+State(s):
+  1. Let o be {"type": TypeText(s's type), "initial": Literal(s's initial value, s's type)}.
+  2. If s has `in a...b`, set o.range to [Literal(a), Literal(b)].
+  3. If s has `max n`, set o.maxLength to n.
+  4. If s's mark is sensitive, set o.sensitive to true.
+  5. If s is a persist state, set o.persist to true.
+  6. Return o.
+```
+
+`TypeText(T)` is the 0.1 text of a type: a built-in type by its name, a record or enumeration by its name,
+`list<U>` as `list<` TypeText(U) `>`, and `U?` as TypeText(U) followed by `?`. A mark is never part of it.
+
+#### 9.5.2 Screens
+
+`screens/<id>.namus.json` has the kind `screen`.
+
+| 0.1 key | Value |
+|---|---|
+| `title` | Text(title), if given |
+| `titleDisplay` | the case's name, if given |
+| `componentTokens` | as given |
+| `params` | one key per parameter: TypeText of its type |
+| `state` | one key per `state`: State(s) |
+| `data` | one key per `source x`: `{"source": "<library id>.<endpoint>", "with": {label: Value(argument)}}`; `with` left out when the call has no arguments |
+| `on` | one key per `on` handler: Actions(its block, none) (9.8) |
+| `actions` | one key per `action`: Actions(its block, none) |
+| `alerts` | one key per `alert`: `title`, `message` and `style` as given (Text for the first two), and `buttons`: one object per button, in order, with `title`: Text(its title), `role` if given, and `do`: Actions(its block, none) if it has one |
+| `toolbar` | one object per `ToolbarItem`, in order: `{"placement": …, "item": the node of its block}` |
+| `search` | `{"text": the bind of its `text`, "prompt": Text(prompt)}` |
+| `body` | the node of `body` (9.6) |
+| `bottomBar` | the node of `bottom`, if given |
+
+#### 9.5.3 Components
+
+`fragments/<id>.namus.json` has the kind `fragment`, `params` as a screen's, and `body`: the node of the
+component's root view.
+
+#### 9.5.4 Library files
+
+`data/<id>.namus.json` has the kind `data`.
+
+| 0.1 key | Value |
+|---|---|
+| `types` | one key per `type`: one key per field, TypeText of its type, or `{"type": TypeText, "sensitive": true}` for a sensitive field; and one key per `enum`: `{"enum": [its cases, in order]}` |
+| `endpoints` | one key per endpoint with a `backend`: the object below |
+| `sources` | one key per source endpoint (8.8.5), with the endpoint's name: the object below |
+
+An endpoint with a `backend` lowers to: `backend`: the entry's name; `method`: the case's name in capitals
+(`"GET"`); `path`: a list with one item per segment, a string for a fixed segment and `{"param": p}` for an
+interpolation; `params`: one key per parameter, TypeText of its type; `query` and `body` as given, each
+interpolation or parameter name written `{"param": p}`; `response`: TypeText of the result type; and
+`maxResponseBytes`, `isIdempotent` and `timeout` (as Literal gives a duration) as given.
+
+A source endpoint's source holds one of these, then `cache`, `pageSize` and `sensitive`:
+
+| The endpoint has | The source holds |
+|---|---|
+| `backend` with `.get` | `endpoint`: the endpoint's name |
+| `provider` | `provider`: the provider's name |
+| `socket` | `socket`: `{"backend": …, "path": the path as a list of strings, "message": TypeText of the result type}` |
+| `static` | `static`: the file name, and `staticType`: TypeText of the result type |
+
+`cache` is `{"maxAge": …, "storage": …}` when the endpoint has one. `sensitive` is `true` when the result is
+marked `sensitive`, and left out otherwise.
+
+### 9.6 Views
+
+A view statement lowers to a list of nodes. `cond` is the condition the enclosing `if` statements and
+`match` arms set, or none.
+
+```
+Nodes(s, cond):
+  1. If s is a call of an atom or of a component, return a list of one node, Node(s, cond).
+  2. If s is `if c { A } else { B }`, return the Nodes of each statement of A with And(cond, c), then
+     the Nodes of each statement of B with And(cond, Not(c)), joined in order. An `else if` is an `if`
+     inside the else block; an `if` with no `else` has an empty B.
+  3. If s is `for e, i in xs key k { V }`, return a list of one node: "type" "ForEach"; "if" as Node
+     step 1 sets it; "props" {"items": {"=": Formula(xs)}, "key": {"=": Formula(k)}, "as": "e"}; and
+     "slots" {"content": One(V)}.
+  4. If s is a `match` over the source x, return a list of one node: "type" "DataPhase"; "if" as Node
+     step 1 sets it; "props" {"data": "x"}; and "slots" with the keys "loading", "loaded", "empty" and
+     "failed", each One of the statements of the arm that matches that case.
+  5. Otherwise s is a `match` over a value v of an enumeration. Let out be an empty list. For each arm, in
+     order, let m be `v == .c` for an arm of one case `.c`, the `||` of these for an arm of several
+     cases, and Not(the `||` of every case the arms above name) for `case _`; append the Nodes of each
+     statement of the arm with And(cond, m). Return out.
+
+One(V):
+  1. Let ns be the Nodes of each statement of V with no condition, joined in order.
+  2. Return the one node of ns. (8.10.2 makes sure there is exactly one.)
+
+Node(s, cond):
+  1. Let n be an empty object. If cond is not none, set n.if to {"=": Formula(cond)}.
+  2. If s calls an atom A: set n.type to A's name, with its qualifier if it has one, as in
+     `app.VideoView`; and for each argument, set n.props[the property's name] to Value(the argument, the
+     property's type).
+  3. If s calls a component C: set n.type to "Fragment", n.props.fragment to the id of C, and, for each
+     argument, n.props[its label] to Value(the argument, the parameter's type).
+  4. If the call's block has view statements: if the atom takes children, set n.children to the Nodes of
+     each with no condition, joined in order; otherwise set n.slots.content to One(them).
+  5. For each slot fill `slot name { V }`, set n.slots[name] to One(V).
+  6. For each handler `on event { B }`, set n.on[event] to Actions(B, none) (9.8).
+  7. For each modifier, set the key 8.9.3 gives it: n.a11y to an object of its labelled arguments, each
+     lowered by Value; n.fallback to Node(its view call, none); n.id to its argument's value; or
+     n.modifiers[its name] to Value of its one argument, or to an object of its labelled arguments.
+  8. Return n.
+```
+
+- `And(a, b)` is `b` when `a` is none, `a` when `b` is none, and the expression `a && b` otherwise.
+  `Not(c)` is the expression `!c`. Both build expression trees, so Formula adds the parentheses they need:
+  `a && !(b || c)`.
+- A key with an empty map or list is left out.
+
+### 9.7 Text and the catalog
+
+```
+Text(e):
+  1. If e is a string literal: let args be the Formula of each interpolation's path, in order.
+     Return {"string": Key(e), "args": [{"=": arg} for each arg]}, with "args" left out when there
+     are none (8.7.3).
+  2. If e is verbatim(s): if s is a string literal, return {"verbatim": its value}; otherwise return
+     {"verbatim": {"=": Formula(s)}}.
+  3. Return {"=": Formula(e)}.
+```
+
+The catalog `<stringTable>.xcstrings` the compiler writes is the project's catalog, changed in two ways:
+
+1. its source language is `sourceLocale`;
+2. for each derived key, the text of the source locale is the key's format string, marked translated.
+
+Every other key and translation is kept as it is. The file is written as canonical JSON (11.3).
+
+### 9.8 Actions
+
+A block of action statements lowers to a list of 0.1 actions (0.1 §8).
+
+```
+Actions(B, cond):
+  1. Let out be an empty list.
+  2. For each statement s of B, in order:
+     a. If s is `x = e`, append Act({"do": "state.set", "path": the path of x, "value": Value(e, the
+        state's type)}, cond).
+     b. If s is `if c { C }`, append the actions of Actions(C, And(cond, c)).
+     c. If s is a call of an effect that finishes at once, append Act(Effect(s), cond).
+     d. If s is `try await E` or `let n = try await E`: let a be Act(Effect(E), cond). If statements
+        follow s in B, set a.then to Actions(those statements, none). Append a, and return out.
+     e. Otherwise s is `do { D } catch e { C } finally { F }`. Let D1 be the statements of D before its
+        effect call E, and D2 those after it. Append the actions of Actions(D1, cond). Let a be
+        Act(Effect(E), cond). Set a.then to Actions(D2, none), a.catch to Actions(C, none) and a.finally
+        to Actions(F, none), leaving out each that is empty. Append a.
+  3. Return out.
+
+Act(a, cond):
+  1. If cond is not none, set a.if to {"=": Formula(cond)}.
+  2. Return a.
+```
+
+An action in `then`, `catch` or `finally` carries no condition of the `if` around its effect: it runs only
+after that effect ran. In `then`, the result's name reads as `result` (9.2); in `catch`, the error's name
+reads as `error`.
+
+`Effect(s)` gives the 0.1 action of an effect call:
+
+| Call | 0.1 action |
+|---|---|
+| `state.reset(x)` | `{"do": "state.reset", "path": the path of x}` |
+| `navigate.push(S(args))` | `{"do": "navigate.push", "screen": the id of S, "with": {label: Value(arg)}}` |
+| `navigate.present(S(args), style: st)` | as `navigate.push`, with `"do": "navigate.present"` and `"style"` |
+| `navigate.back()`, `navigate.dismiss()` | `{"do": "navigate.back"}`, `{"do": "navigate.dismiss"}` |
+| `navigate.tab(.t)` | `{"do": "navigate.tab", "tab": "t"}` |
+| `alert.show(a)` | `{"do": "alert.show", "alert": "a"}` |
+| `theme.choose("t")` | `{"do": "theme.choose", "theme": "t"}` |
+| `a()`, an action | `{"do": "run", "actions": "a"}` |
+| `data.reload(x)`, `data.loadMore(x)` | `{"do": "data.reload", "source": "x"}`, and the same for `data.loadMore` |
+| `lib.e(args)` | `{"do": "api.send", "endpoint": "<library id>.e", "with": {label: Value(arg)}}` |
+| `link.open(.l, args)` | `{"do": "link.open", "link": "l", "with": {label: Value(arg)}}` |
+| `share.show(text: t)` | `{"do": "share.show", "text": Value(t)}` |
+| `share.show(link: .l, args)` | `{"do": "share.show", "link": "l", "with": {label: Value(arg)}}` |
+| `permission.request("p")` | `{"do": "permission.request", "permission": "p"}` |
+| `c.name(args)`, a capability | `{"do": "c.name", "with": {label: Value(arg)}}` |
+
+`with` is left out when there are no arguments.
+
+### 9.9 The lock
+
+After writing every other file, the compiler writes `namus.lock.json` as 0.1 §12 defines: the kind `lock`,
+and `files`, the digest of every file of the bundle but the lock, by its path. The file is canonical JSON
+(11.3).
+
+### 9.10 What the bundle depends on
+
+The bundle is a function of the tokens of the source files, without comments and line breaks, of the bytes of
+the resource files, and of the vocabulary. Nothing else changes it: not the time, not the machine, not the
+order in which files are read, and not the layout of a source file. So formatting a project never changes
+its bundle, and a conformance vector can compare the bundle byte for byte.
+
+### 9.11 Example
+
+The screen `Counter.nms`:
+
+```
+screen Counter() {
+  state count: integer in 0...9 plain = 0
+
+  action add() {
+    if count < 9 {
+      count = count + 1
+    }
+  }
+
+  body {
+    Button("Added {count}") {
+      on tap { add() }
+    }
+  }
+}
+```
+
+lowers to `screens/counter.namus.json`, shown here with line breaks added:
+
+```json
+{
+  "actions": {
+    "add": [ { "do": "state.set", "if": { "=": "screen.count < 9" }, "path": "screen.count", "value": { "=": "screen.count + 1" } } ]
+  },
+  "body": {
+    "on": { "tap": [ { "actions": "add", "do": "run" } ] },
+    "props": { "title": { "args": [ { "=": "screen.count" } ], "string": "counter.te954440d7502" } },
+    "type": "Button"
+  },
+  "id": "counter",
+  "kind": "screen",
+  "namus": "0.1",
+  "state": { "count": { "initial": 0, "range": [0, 9], "type": "integer" } }
+}
+```
+
+The format string of the button's title is `Added %1$lld`, and its key is `counter.te954440d7502`. The
+action keeps the condition `count < 9` in its `if`. The block of that `if` writes `count`, which the
+condition reads; 8.11.3 allows it, because the write is the block's last action.
 
 ## 10. Constructs whose meaning comes later
 
