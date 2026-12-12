@@ -66,9 +66,9 @@ document: report it, and until it is fixed, follow the principles.
 | P3 | **Source declares; the host provides.** Components drawn by native code (atoms), capabilities and backends are registered by the host app in its native code. No construct in a source file creates one. | Whether a file can add a verb, an atom or a capability. |
 | P4 | **Pure code, named effects.** Expressions and functions have no effects. Effects are a closed list the host registers, and they occur only in actions. | Where an effect may be written. |
 | P5 | **Every bound is finite.** No limit is zero, infinite or "unlimited". Each is a positive integer with a ceiling set by the language version. | Settings that switch a limit off. |
-| P6 | **Safe to paste.** Braces close what they open. Indentation carries no meaning. No character in a source file is hidden or reorders the text around it. | Text that reads one way and parses another. |
+| P6 | **Safe to paste.** Braces close what they open. Indentation carries no meaning. No character in a source file reorders the text around it. No character is hidden, except the joiners, variation selectors and tag characters that writing needs inside a string literal, each beside a drawn character (4.3, 4.11.6). | Text that reads one way and parses another. |
 | P7 | **Familiar to read, simple to parse.** Views are calls with trailing blocks, and modifiers go on the lines below. The parser decides each construct from at most three tokens and never backtracks. | Syntax that needs backtracking. |
-| P8 | **The device verifies again.** The runtime checks every bundle before it uses it. It does not trust the compiler. | Compiler defects becoming device defects. |
+| P8 | **The device verifies again.** The runtime checks every bundle before it uses it. It recomputes every fact the compiler derived, and takes only the author's declarations as given (11.4). | Compiler defects becoming device defects. |
 
 ### 1.5 What the language does not do
 
@@ -108,10 +108,9 @@ These are choices, not gaps.
 
 ### 1.7 How to read this document
 
-Chapters 2 to 11 are normative, except examples, counter-examples and notes. An **example** shows a valid
-input. A **counter-example** shows the smallest invalid input for a rule, with the diagnostic it must give;
-every counter-example is also a conformance vector (2.6). A **note** explains intent. Examples,
-counter-examples and notes are not normative.
+2.2 says which text is normative. An **example** shows a valid input. A **counter-example** shows the
+smallest invalid input for a rule, with the diagnostic it must give; every counter-example is also a
+conformance vector (2.6). A **note** explains intent.
 
 Source text in examples is in canonical format (chapter 6), unless it is a counter-example or the text says
 otherwise.
@@ -342,8 +341,14 @@ LineTerminator ::
   the span is the first byte of the first ill-formed sequence. A byte order mark is refused (4.2).
 - **Line terminators.** A line ends with LF, or with CR followed by LF. A CR not followed by LF is N1003. A
   file may use both forms; the formatter writes LF.
-- **Unicode version.** The character properties this chapter uses, Default_Ignorable_Code_Point and
-  Normalization Form C, are those of the Unicode Standard, version 16.0.0.
+- **Unicode version.** This chapter uses the data of the Unicode Standard, version 16.0.0, and of no other
+  version. The default-ignorable code points are the list in 4.3. Normalization Form C (4.4) uses the
+  16.0.0 decompositions, canonical combining classes and composition exclusions. A code point that 16.0.0
+  leaves unassigned has canonical combining class 0 and no decomposition, so NFC leaves it as it is. For
+  example, the value U+0061 U+1ADD U+0301 is in NFC here; Unicode 17.0.0 gives U+1ADD the combining class
+  220 and would compose U+0061 with U+0301. The Unicode version belongs to the edition: every language
+  version of edition 1 uses 16.0.0, so a file never changes from valid to invalid because a host's Unicode
+  data is newer.
 - **Lexical errors and value checks.** Every error of this chapter is a lexical error, and a lexical error
   is a syntax error in the sense of 2.3: the formatter refuses the file. The four exceptions are value
   checks: N1004, N1006, N1008 and N1021. A compiler applies a value check to a token after reading it, and
@@ -374,24 +379,43 @@ make one line display as two.
 
 ### 4.3 Invisible characters
 
-A default-ignorable code point is one with the Default_Ignorable_Code_Point property. It draws nothing. Each
-is allowed raw only where text needs it:
+A **default-ignorable code point** draws nothing. The default-ignorable code points are exactly these, the
+code points that have the Default_Ignorable_Code_Point property in Unicode 16.0.0:
+
+```
+U+00AD  U+034F  U+061C  U+115F..U+1160  U+17B4..U+17B5  U+180B..U+180F  U+200B..U+200F
+U+202A..U+202E  U+2060..U+206F  U+3164  U+FE00..U+FE0F  U+FEFF  U+FFA0  U+FFF0..U+FFF8
+U+1BCA0..U+1BCA3  U+1D173..U+1D17A  U+E0000..U+E0FFF
+```
+
+This list is normative; an implementation does not need the Unicode data files for it. Some of these code
+points are also forbidden by 4.2. Each of the others is allowed raw only where text needs it:
 
 | Where | Allowed raw | Any other default-ignorable code point |
 |---|---|---|
 | string literal | U+200C (ZERO WIDTH NON-JOINER) and U+200D (ZERO WIDTH JOINER); the variation selectors U+FE00..U+FE0F and U+E0100..U+E01EF; the tag characters U+E0020..U+E007F | N1003 |
-| comment | the variation selectors U+FE00..U+FE0F and U+E0100..U+E01EF | N1003 |
+| comment | none | N1003 |
 | anywhere else | none | N1003 |
 
 - A string value that needs another one, such as U+00AD (SOFT HYPHEN), writes it as an escape, `\u{ad}`, so
   it can be seen in the source. The value is held to the text rule (4.11.6).
 - The characters allowed raw are still held to the text rule: for example, a joiner stands beside a drawn
-  character.
+  character, and a variation selector follows one directly.
+- A comment holds no default-ignorable code point, so it can carry no invisible text. An emoji in a comment
+  is written without its variation selector or joiner.
 
-Note: in Unicode 16.0.0 the default-ignorable code points are U+00AD, U+034F, U+061C, U+115F..U+1160,
-U+17B4..U+17B5, U+180B..U+180F, U+200B..U+200F, U+202A..U+202E, U+2060..U+206F, U+3164, U+FE00..U+FE0F,
-U+FEFF, U+FFA0, U+FFF0..U+FFF8, U+1BCA0..U+1BCA3, U+1D173..U+1D17A and U+E0000..U+E0FFF. Some of them are
-also forbidden by 4.2. The property in the Unicode data files is normative; this list is not.
+Counter-example: variation selectors in a comment.
+
+```
+screen Note() {
+  // Draft︀︁︂
+  body {
+    Text("Note")
+  }
+}
+```
+
+N1003 at line 2, column 11.
 
 ### 4.4 Normalization
 
@@ -453,18 +477,36 @@ Ignored ::
 WhiteSpace :: one of U+0020 (SPACE) U+0009 (CHARACTER TABULATION)
 ```
 
-- The lexer reads from the start of the file. At each point it skips Ignored text, then reads the longest
-  Token that starts there. If no token starts there, the error is the one this chapter names for that
-  character or sequence; if it names none, N1007.
+- The lexer reads from the start of the file. At each point it skips Ignored text. If a sequence that 4.12
+  refuses starts there, that is a lexical error. Otherwise the lexer reads the longest Token that starts
+  there. If no token starts there, that is a lexical error too: the one this chapter names for the text
+  there (4.9 for names and `_`, 4.11 for literals), or N1007 if it names none.
 - A line terminator is Ignored, but it may also produce a NEWLINE token (4.7).
 - Two tokens need white space between them only where the longest match would join them: `a+b` is three
   tokens, `ab` is one.
 - **Detection point.** Every lexical and syntax error has a detection point: the byte offset where reading
-  finds it. For a lexical error it is the character or sequence this chapter names, except that N1011 is
-  detected at the line end or file end the string reaches, N1014 at the line it names, and N1022 at the end
-  of the file. For a syntax error (chapter 5) it is the start of the first token the parser cannot accept,
-  or the end of the file. When a lexical error and a syntax error have the same detection point, the
-  lexical error comes first. So the first error of a file does not depend on how far ahead a parser looks.
+  finds it. For a lexical error it is the start of its span, except that N1011 is detected at the line end
+  or file end the string reaches, and N1022 at the end of the file. For a syntax error (chapter 5) it is the
+  start of the first token the parser cannot accept, or the end of the file.
+- **Which error comes first.** The lexer stops at the first point where it finds a lexical error: a refused
+  sequence, a place where no token starts, or a bracket that 4.7 refuses. The parser reads only the tokens
+  before that point, and reaching their end is not a syntax error. If the text at that point holds more
+  than one error, such as a string with a bad escape that never closes, the first is the one with the
+  earliest detection point, and of two at the same point, the one with the lower code. So the first error
+  of a file is the first syntax error in the tokens before the point where the lexer stopped, and
+  otherwise that lexical error. N1022, which the lexer finds at the end of the file, comes before a syntax
+  error found there. The first error of a file does not depend on how far ahead a parser looks.
+
+Counter-example: the second string never closes. The parser never sees it, so the error is not that a
+string cannot follow the first one.
+
+```
+screen Title() {
+  title: "Shop" "Home
+}
+```
+
+N1011 at line 2, column 17.
 
 ### 4.7 Line ends, brackets and the NEWLINE token
 
@@ -559,9 +601,9 @@ Digit :: one of `0`..`9`
   names (4.10.2).
 - Case is significant: `price` and `Price` are different names.
 - A name has 1 to 48 characters. A longer name is N1008, a value check.
-- A `_` directly before, inside or after a name, as in `unit_price`, `_price` or `price_`, is N1019 at the
-  `_`: names are written in camel case, `unitPrice`. A `_` that touches no letter, digit or `_` is the
-  wildcard punctuator (4.12).
+- A `_` that touches a letter, a digit or another `_`, outside a number run (4.11.10), is N1019, with the
+  span of the first such `_`. So `unit_price`, `_price`, `price_` and `_1` are N1019: names are written in
+  camel case, `unitPrice`. A `_` that touches no letter, digit or `_` is the wildcard punctuator (4.12).
 - A character that is not ASCII, outside a string literal and a comment, is N1005, unless 4.2 or 4.3 already
   refuses it. Names use the letters `a`..`z` and `A`..`Z` and the digits `0`..`9`. Text in another script goes
   in a string literal.
@@ -610,7 +652,7 @@ Identifier, so a field may be named `state` and a parameter `key`.
 | start of a declaration | `app` `endpoint` `enum` `func` `import` `model` `molecule` `organism` `prompt` `public` `screen` `template` `test` `type` |
 | start of a member | `action` `alert` `asks` `body` `bottom` `derived` `event` `example` `gen` `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses` |
 | in a parameter list | `slot` |
-| in a component call's block | `on` `slot` |
+| in the block of a view call (an atom or a component) | `on` `slot` |
 | in an alert | `button` `role` |
 | in an example or a test | `expect` `given` |
 | in a `for` head | `key` |
@@ -670,7 +712,7 @@ NonZeroDigit :: one of `1`..`9`
 
 - No leading zeros: a `0` followed by a digit, as in `007`, is N1009.
 - Digits followed directly by a letter form a DurationLiteral (4.11.3) or are N1010. Digits followed
-  directly by `_` are N1009.
+  directly by `_` are N1009. 4.11.10 gives the span of each.
 - The value is the decimal integer. A value above 9,007,199,254,740,992 (2^53) is N1021, a value check.
 - A literal has no sign. `-5` is the prefix `-` applied to `5` (5.9).
 
@@ -682,9 +724,10 @@ Note: the IR writes integer literals as JSON numbers, which carry integers exact
 DecimalLiteral :: IntegerPart `.` Digit+ [lookahead ∉ {Letter, Digit, `_`}]
 ```
 
-- A decimal point has digits on both sides. A `.` token directly after digits and followed by neither a
-  digit nor `.` is N1009 (write `1.0`). A `.` token directly followed by a digit is N1009 (write `0.5`).
-- There is no exponent and no `_`: in `1e5` the `e` is N1010, and `1_000` is N1009.
+- A decimal point has digits on both sides. A `.` directly after digits and followed by neither a digit
+  nor `.` is N1009 (write `1.0`). A `.` directly followed by a digit, with no digit before it, is N1009
+  (write `0.5`).
+- There is no exponent and no `_`: in `1e5` the `e5` is N1010, and `1_000` is N1009.
 - At most 18 digits in all, and at most 8 after the point; more is N1021. These are the bounds of the IR's
   `decimal`.
 - The digits are kept as written. `499.00` has two digits after the point, and the formatter never changes
@@ -700,9 +743,10 @@ DurationUnit :: one of `s` `m` `h`
 ```
 
 - `s` is seconds, `m` minutes, `h` hours. The value is a whole number of seconds: `2m` is 120.
-- Any other letters directly after digits, as in `5d`, `500ms`, `2min` or `1e5`, are N1010, with the span of
-  the letters. These spellings stay free for later units (G1).
-- A value above 9,007,199,254,740,992 seconds is N1021.
+- Any other letters directly after digits, as in `5d`, `500ms`, `2min` or `1e5`, are N1010 (4.11.10). These
+  spellings stay free for later units (G1).
+- A value above 35,999,999 seconds (9,999 hours, 59 minutes and 59 seconds) is N1021. This is the longest
+  duration the IR can write (9.4).
 - `0s` is a valid literal. Where a duration must be positive, chapter 8 refuses it.
 
 #### 4.11.4 String literals
@@ -731,9 +775,10 @@ InterpolationStep ::
 
 - Three `"` in a row always open a block string literal (4.11.5).
 - A line terminator or the end of the file before the closing `"` is N1011, with the span of the opening `"`.
-- A raw tab is N1012: write `\t`.
+- A raw tab is N1012, with the span of the tab: write `\t`.
 - A `\` followed by anything other than the escapes listed is N1012. The value of `\u{…}` MUST be a Unicode
-  scalar value: U+D800..U+DFFF and values above U+10FFFF are N1012.
+  scalar value: U+D800..U+DFFF and values above U+10FFFF are N1012. The span of a bad escape is the `\` and
+  the character after it, or the `\` alone when a line terminator or the end of the file follows it.
 - `{` always starts an interpolation. Its path is one or more lower names joined by `.`, with list positions
   in brackets and no white space: `{count}`, `{product.title}`, `{lines[0].title}`. A `{` that does not
   start such a path followed by `}` is N1013, with the span of the `{`; a literal brace is written `\{`. A
@@ -768,8 +813,8 @@ value:
 
 ```
 BlockStringRead(opening):
-  1. After the opening `"""`, skip WhiteSpace. If the next character is not a LineTerminator, raise N1014:
-     an opening `"""` ends its line.
+  1. After the opening `"""`, skip WhiteSpace. If the next character is not a LineTerminator, raise N1014
+     with the span of the opening `"""`: an opening `"""` ends its line.
   2. Let lines be an empty list.
   3. Repeat:
      a. If the file ends, raise N1011 with the span of the opening `"""`.
@@ -778,9 +823,11 @@ BlockStringRead(opening):
         i.   Let indent be the leading U+0020 characters of raw.
         ii.  The literal ends after this `"""`. The rest of the line is read as tokens.
         iii. Return BlockStringValue(lines, indent).
-     d. If raw contains `"""`, raise N1014: write one of the three quotes as `\"`.
-     e. If raw contains U+0009, raise N1012: write `\t`.
-     f. If raw ends with U+0020, raise N1014: a line in a block string does not end with a space.
+     d. If raw contains `"""`, raise N1014 with the span of the first `"""` in raw: write one of the three
+        quotes as `\"`.
+     e. If raw contains U+0009, raise N1012 with the span of the first tab: write `\t`.
+     f. If raw ends with U+0020, raise N1014 with the span of the spaces at the end of raw: a line in a
+        block string does not end with a space.
      g. Append raw to lines, and go on after the LineTerminator.
 
 BlockStringValue(lines, indent):
@@ -788,8 +835,8 @@ BlockStringValue(lines, indent):
   2. For each line in lines:
      a. If line is empty, append the empty text to texts.
      b. Otherwise, if line starts with indent, append line without indent to texts.
-     c. Otherwise, raise N1014 at that line: every line of a block string is indented at least as far as
-        its closing `"""`.
+     c. Otherwise, raise N1014 with the span of the line, from its first character to its last: every
+        line of a block string is indented at least as far as its closing `"""`.
   3. Read each text in texts as a sequence of StringParts (4.11.4), where `"` is a StringCharacter.
   4. Return the parts of all the texts in order, with a text segment holding U+000A (LINE FEED) between
      each two texts.
@@ -801,6 +848,9 @@ BlockStringValue(lines, indent):
   string without changing its value (6.9).
 - Line ends inside the value are always U+000A, whatever the file uses.
 - Escapes and interpolations work as in 4.11.4, inside one line. Neither spans a line end.
+- BlockStringRead says what each error is and where its span lies. When a block string holds more than one,
+  the first is the one with the earliest detection point (4.6), not the one the algorithm raises first:
+  an indentation error on one line comes before a tab on a later line.
 
 Example:
 
@@ -819,9 +869,25 @@ struck through.`, joined by one U+000A.
 - The value of every string literal and block string literal MUST meet the content string rule of the 0.1
   format ([../SPEC.md](../SPEC.md), section 3, "A string"): no control character other than tab, line feed
   and carriage return; no bidi embedding, override or isolate; no invisible character outside the positions
-  that rule allows; and at most 4,096 characters, counted as that rule counts them. Interpolations are left
-  out of this check; their values are checked when they are used.
+  that rule allows; and at most 4,096 characters, counted as that rule counts them.
+- With interpolations, the rule applies to each text segment on its own, as if the segment were a whole
+  string: the first character of a segment is at its start, even after an interpolation. So a variation
+  selector directly after an interpolation is refused, because no drawn character comes before it in the
+  segment. The length is counted over the whole value, each interpolation counting as one character. The
+  values of interpolations are checked when they are used.
 - A literal that breaks the rule is N1006, a value check, with the span of the literal.
+
+Counter-example: a variation selector directly after an interpolation.
+
+```
+screen Flag(country: string plain) {
+  body {
+    Text("{country}\u{fe0f}")
+  }
+}
+```
+
+N1006 at line 3, column 10.
 
 Note: the 0.1 format's clean-text rule (section 2) refuses control characters, line feed included, in the
 strings of a definition file. Chapter 11 says how version 1.0 carries a literal whose value holds one.
@@ -855,7 +921,25 @@ LowerHexDigit :: one of `0`..`9` `a`..`f`
 - A GenHash names the content of a generated region (5.10). The drafting tool writes it; chapter 10 gives
   its meaning.
 - An `@` that does not start a GenHash is N1020: another algorithm name, capital hexadecimal digits, or a
-  number of digits other than 64.
+  number of digits other than 64. The span is the `@` and the run of letters, digits, `_` and `:` after it.
+
+#### 4.11.10 Malformed numbers
+
+A digit, or a `.` directly followed by a digit, starts a **number run**: the longest sequence of letters,
+digits, `_` and `.` from there, except that the run ends before a `.` that is followed by another `.`. So
+`1...20` is three tokens. A number run that is an IntegerLiteral, a DecimalLiteral or a DurationLiteral is
+that token. Otherwise the first row that matches gives the error and its span:
+
+| The run | Example | Error | Span |
+|---|---|---|---|
+| starts with `.` | `.5` | N1009 | the run |
+| starts with `0` followed by a digit | `007` | N1009 | the run |
+| holds `_` | `1_000` | N1009 | the run |
+| holds a `.` that no digit follows, or two `.` | `1.`, `1.5.2`, `5.x` | N1009 | the run |
+| any other run: digits, perhaps a point and digits, then a letter | `5d`, `1e5`, `500ms`, `1.5s` | N1010 | from the first letter to the end of the run |
+
+So `1e5` gives N1010 at `e5`, and `0x1F` gives N1010 at `x1F`: there are no exponents and no hexadecimal
+literals.
 
 ### 4.12 Punctuators
 
@@ -893,7 +977,7 @@ The lexer refuses these characters and sequences, each with a fix:
 | brackets open at once | 64 | N1018 |
 | value of an integer literal | 9,007,199,254,740,992 | N1021 |
 | digits in a decimal literal | 18, at most 8 of them after the point | N1021 |
-| seconds in a duration literal | 9,007,199,254,740,992 | N1021 |
+| seconds in a duration literal | 35,999,999 | N1021 |
 | hexadecimal digits in `\u{…}` | 6 | N1012 |
 | characters in a string literal's value | 4,096, as the text rule counts | N1006 |
 
@@ -904,26 +988,26 @@ one (G5).
 
 | Code | Name | Kind | Span | What is wrong, and the fix |
 |---|---|---|---|---|
-| N1001 | invalidEncoding | lexical | first byte of the first ill-formed sequence | The file is not UTF-8. Save it as UTF-8. |
-| N1002 | fileTooLarge | lexical | the byte at offset 65,536 | The file is over 65,536 bytes. Split it. |
-| N1003 | forbiddenCharacter | lexical | the character | A control, bidi, separator or invisible character (4.2, 4.3), or a CR without LF. Remove it, or write it as an escape in a string. |
-| N1004 | notNormalized | value check | the literal or comment | Not in NFC (4.4). Run `namus fmt`. |
+| N1001 | invalidEncoding | lexical | one byte: the first byte of the first ill-formed sequence | The file is not UTF-8. Save it as UTF-8. |
+| N1002 | fileTooLarge | lexical | one byte: the byte at offset 65,536 | The file is over 65,536 bytes. Split it. |
+| N1003 | forbiddenCharacter | lexical | the character; for a CR without LF, the CR | A control, bidi, separator or invisible character (4.2, 4.3), or a CR without LF. Remove it, or write it as an escape in a string. |
+| N1004 | notNormalized | value check | the whole literal, quotes included; for a comment, from `//` to the end of its line, without the line terminator | Not in NFC (4.4). Run `namus fmt`. |
 | N1005 | nonASCII | lexical | the character | A character outside ASCII, outside a string and a comment. Rename with `a`..`z`, `A`..`Z`, `0`..`9`; put text in a string. |
-| N1006 | textRule | value check | the literal | The value breaks the text rule (4.11.6). |
+| N1006 | textRule | value check | the whole literal, quotes included | The value breaks the text rule (4.11.6). |
 | N1007 | unknownCharacter | lexical | the character | No token starts with it (table in 4.12). |
 | N1008 | nameTooLong | value check | the name | Over 48 characters. Shorten it. |
-| N1009 | badNumber | lexical | the number | A leading zero, a point without digits on both sides, or `_` in a number. |
-| N1010 | unknownUnit | lexical | the letters after the digits | Not `s`, `m` or `h`. There are no exponents. |
-| N1011 | unterminatedString | lexical | the opening quote or quotes | The string does not close before its line, or the file, ends. |
-| N1012 | badEscape | lexical | the escape, or the tab | An unknown escape, a bad `\u{…}`, or a raw tab (write `\t`). |
+| N1009 | badNumber | lexical | the number run (4.11.10) | A leading zero, a point without digits on both sides, or `_` in a number. |
+| N1010 | unknownUnit | lexical | from the first letter to the end of the number run (4.11.10) | Not `s`, `m` or `h` after a whole number. There are no exponents. |
+| N1011 | unterminatedString | lexical | the opening `"` or `"""` | The string does not close before its line, or the file, ends. |
+| N1012 | badEscape | lexical | the `\` and the character after it (4.11.4); the tab | An unknown escape, a bad `\u{…}`, or a raw tab (write `\t`). |
 | N1013 | badInterpolation | lexical | the `{` | `{` does not start a path. Write `\{` for a brace. |
-| N1014 | badBlockString | lexical | the line or the delimiter | The layout of a block string (4.11.5). |
+| N1014 | badBlockString | lexical | as BlockStringRead gives it (4.11.5) | The layout of a block string (4.11.5). |
 | N1015 | reservedWord | syntax | the word | A reserved word where a name is expected. Choose another name. |
 | N1016 | keywordAsName | syntax | the word | A hard keyword where a name is expected. Choose another name. |
-| N1017 | unsupportedOperator | lexical | the sequence | See the table in 4.12. |
-| N1018 | nestingTooDeep | lexical | the bracket | More than 64 brackets open at once. |
-| N1019 | underscoreInName | lexical | the `_` | Names are camel case: `unitPrice`. |
-| N1020 | badHash | lexical | from the `@` to the end of the word | Not `@sha256:` and 64 lowercase hexadecimal digits. |
+| N1017 | unsupportedOperator | lexical | the sequence, as the table in 4.12 writes it | See the table in 4.12. |
+| N1018 | nestingTooDeep | lexical | the 65th open bracket | More than 64 brackets open at once. |
+| N1019 | underscoreInName | lexical | the first `_` that touches a letter, digit or `_` | Names are camel case: `unitPrice`. |
+| N1020 | badHash | lexical | the `@` and the run of letters, digits, `_` and `:` after it | Not `@sha256:` and 64 lowercase hexadecimal digits. |
 | N1021 | numberOutOfRange | value check | the literal | Beyond a ceiling of 4.13. |
 | N1022 | unclosedBracket | lexical | the opening bracket | The bracket is still open at the end of the file. Close it. |
 | N1023 | unmatchedBracket | lexical | the closing bracket | Nothing open matches it. Remove it, or open its block. |
