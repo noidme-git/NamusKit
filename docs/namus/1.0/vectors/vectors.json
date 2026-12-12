@@ -2208,6 +2208,7 @@
    ],
    "rule": "9",
    "input": "golden",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {
@@ -2231,6 +2232,7 @@
    ],
    "rule": "9.5.1",
    "input": "../examples/shop",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {
@@ -2246,6 +2248,7 @@
    ],
    "rule": "9.5.4",
    "input": "../examples/shop",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {
@@ -2261,6 +2264,7 @@
    ],
    "rule": "9.6",
    "input": "../examples/shop",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {
@@ -2276,6 +2280,7 @@
    ],
    "rule": "9.8",
    "input": "../examples/shop",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {
@@ -2291,6 +2296,7 @@
    ],
    "rule": "9.7",
    "input": "../examples/shop",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {
@@ -2306,6 +2312,7 @@
    ],
    "rule": "9.1",
    "input": "../examples/shop",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {
@@ -2322,6 +2329,7 @@
    ],
    "rule": "9.9",
    "input": "../examples/shop",
+   "corpus": false,
    "expect": {
     "outcome": "accepted",
     "files": {

@@ -126,8 +126,9 @@ and only when, they appear in all capitals, as shown here.
 
 ### 2.2 Normative text
 
-Everything in chapters 2 to 11 is normative except examples, counter-examples and notes (1.7). A rule given
-as a grammar production, an algorithm or a table binds as much as a sentence with MUST.
+Everything in chapters 2 to 12 is normative except examples, counter-examples, notes (1.7) and the
+sections marked informative. A rule given as a grammar production, an algorithm or a table binds as much
+as a sentence with MUST.
 
 ### 2.3 Conformance classes
 
@@ -2185,7 +2186,8 @@ defined where 7.8 says.
 | `message` | string | always | what is wrong and how to fix it, in plain English |
 
 - A diagnostic has exactly one of `span` and `pointer`. A source file (`.nms`) uses spans. A JSON file, such
-  as an IR file, a theme, the settings file or the String Catalog, uses pointers.
+  as an IR file, a theme, the settings file or the String Catalog, uses pointers. A diagnostic about a
+  whole file that is missing or is never read, such as N0201 and N0202, has neither.
 - A **Related** is an object with `file`, exactly one of `span` and `pointer`, and `note`: a short English
   phrase, such as `first declared here`.
 - The fields `code`, `name`, `severity`, `file`, `pointer`, `message`, `candidates` and `offset` have the
@@ -4191,4 +4193,208 @@ to a backend with `allowsSensitive`.
 
 ## 12. Appendices
 
-<!-- Later parts add the appendices here, among them the format of the conformance vectors (2.6). -->
+This chapter is normative, except 12.6, which is informative. It gives the layout of the conformance corpus
+that 2.6 promises, the files a counter-example is checked with (8.1), the vocabulary every vector is
+built against, the golden app of 11.9, and how the shop example relates to the 0.1 example.
+
+### 12.1 The corpus
+
+The corpus is the folder [vectors](vectors). Its manifest is `vectors/vectors.json`, a JSON object:
+
+| Field | Value |
+|---|---|
+| `corpus` | the corpus's title |
+| `languageVersion` | the language version the vectors test: `1.0` |
+| `untestable` | the codes no vector can show, each with `code`, `rule` and `why` |
+| `vectors` | a list of vectors, in no particular order |
+
+A **vector** is an object:
+
+| Field | Present | Value |
+|---|---|---|
+| `id` | always | a name unique in the corpus: the kind, then the code it shows or a few words |
+| `kind` | always | `lex`, `parse`, `format`, `lower` or `check` |
+| `classes` | always | the conformance classes (2.3) that MUST give the outcome: `compiler`, `formatter`, `runtime` |
+| `rule` | always | the section of this document, or `0.1 §n`, that the vector tests |
+| `input` | always | a path from the `vectors` folder: a source file, a project folder, or a bundle folder |
+| `corpus` | `lower` vectors, and `check` vectors of the class `compiler` | `true` when the corpus project (12.2) is added to the input; `false` when it is not |
+| `mutation` | runtime vectors | the change made to the bundle before it is loaded (12.1.5) |
+| `expect` | always | the outcome |
+| `others` | sometimes | more diagnostics of the same input, for a compiler that reports every error (2.3, item 3) |
+| `note` | sometimes | a sentence for people; it is not part of the outcome |
+
+The **outcome** `expect` is one of:
+
+- `{"outcome": "refused", "code", "file", "span"}`: the first diagnostic (2.3, item 2). `file` is the path
+  in the project, as 7.1 writes it. `span` is a span of 7.2. A diagnostic about a whole file has no span
+  (7.1), and a runtime vector gives only `code`.
+- `{"outcome": "accepted", …}` with one of `tokens`, `outline`, `formatted` or `files`, each the path of an
+  expected file, or for `files` a map from paths in the bundle to such paths.
+
+A vector passes when the implementation gives exactly the outcome: the same code, file and span for a
+refused input, and the same bytes for each expected file. The diagnostics in `others` SHOULD also be
+reported; their order is not tested.
+
+#### 12.1.1 Lexical and syntax vectors
+
+A `lex` or `parse` vector is one source file. Its input is read alone, with no project around it. A
+compiler and a formatter MUST give the same outcome for it.
+
+- A refused vector gives the first lexical or syntax error, by detection point (4.6).
+- An accepted `lex` vector gives `tokens`: a text file with one line per token, in order, NEWLINE tokens
+  included. A line is the token's line and column (3.6) joined by `:`, a space, its kind, a space, and its
+  text as written in the source, as a JSON string. The kinds are `Name`, `IntegerLiteral`,
+  `DecimalLiteral`, `DurationLiteral`, `StringLiteral`, `BlockStringLiteral`, `GenHash`, `Punctuator` and
+  `NEWLINE`. Ignored text (4.6) has no line.
+- An accepted `parse` vector gives `outline`: one line for each `return` statement of the file, in order,
+  holding its expression in prefix form. A name or literal is written as in the source. An operation is
+  `(op a b)`, a prefix operation `(op a)`, a conditional `(?: c a b)`, a field access `(. e name)`, an
+  index `([] e i)`, a call `(call f a …)`, a labelled argument `(: label value)` and a lambda
+  `(=> x body)`. Items are separated by one space.
+
+#### 12.1.2 Format vectors
+
+A `format` vector's input is one source file and `formatted` is its canonical form (chapter 6). A
+formatter MUST print the input as exactly those bytes, and MUST print the expected file unchanged (FP1). A
+refused `format` vector is run as `namus fmt --check`.
+
+#### 12.1.3 Check vectors
+
+A `check` vector with the class `compiler` is a project. Its files are the files under `input`, and, when
+`corpus` is `true`, every file of the corpus project (12.2) that the input does not replace with a file of
+the same path. The project is checked as a debug build, with the vocabulary of 12.3, and the first
+diagnostic is compared (2.3, 8.1).
+
+#### 12.1.4 Lowering vectors
+
+A `lower` vector is a project, put together as 12.1.3 says. A compiler MUST accept it and MUST write each
+file that `files` names with exactly the bytes of the expected file. A file of the bundle that `files` does
+not name is not compared by that vector.
+
+#### 12.1.5 Runtime vectors
+
+A `check` vector with the class `runtime` starts from the bundle in its `input` folder. `mutation` holds:
+
+- `row`: the row of 11.9 it stands for;
+- `patches`: a list of `{"file", "ops"}`, where `ops` is an RFC 6902 JSON Patch applied to that file read as
+  JSON. An `add` at the path `""` to a file that does not exist creates it. Each changed file is written in
+  the canonical form (11.3);
+- `relock`: `true` if the lock is then written again over the changed files (9.9), `false` if the old lock
+  stays.
+
+A runtime MUST refuse the changed bundle at load with the code given (11.4). The pointer is not compared.
+
+#### 12.1.6 What no vector can show
+
+N1109 needs two texts whose SHA-256 values share their first 48 bits. No such pair is known, so
+`untestable` lists it. N1047 can only follow N1201 in this revision, because every import is D1 (10.2); its
+vector shows it in `others`.
+
+### 12.2 The corpus project
+
+The corpus project is in `vectors/corpus`. A counter-example of chapter 8 that shows one file is checked
+with these files (8.1).
+
+`app.nms` is the manifest of 8.1. `Home.nms`:
+
+```
+screen Home() {
+  body {
+    Text(verbatim("Home"))
+  }
+}
+```
+
+`themes/plain.namus.json`:
+
+```json
+{
+  "brand": { "accent": "#1F5FBF" },
+  "family": "solid",
+  "id": "plain",
+  "kind": "theme",
+  "namus": "0.1"
+}
+```
+
+`Corpus.xcstrings` holds no strings: `{"sourceLanguage": "en", "strings": {}, "version": "1.0"}`. The
+corpus has one locale, so the compiler writes every text the source gives, and no translation is needed.
+
+### 12.3 The vocabulary of the vectors
+
+Every vector, the shop example included, is built against this vocabulary. It registers no capability, no
+data provider, no native screen and no record type. Each property is optional unless marked required.
+"Constant" is as 8.5.7 says.
+
+| Atom | Written without a label | Other properties | Slots, children and events |
+|---|---|---|---|
+| `AvailabilityText` | `status: Availability`, required | | |
+| `Badge` | | `count: integer`, `fraction: number` | |
+| `Banner` | `title: text`, required | `message: text`, `systemImage: string` (constant), `tone: Tone`, `isPresented: binding bool` | |
+| `Button` | `title: text`, required | `style: ButtonStyle` | event `tap`, a person's action |
+| `EmptyState` | `title: text`, required | `systemImage: string` (constant), `description: text` | slot `actions` |
+| `HStack` | | `alignment: VerticalAlignment`, `spacing: Spacing` | takes children |
+| `Icon` | | `systemImage: string` (constant, required), `name: text` (required) | |
+| `List` | | | takes children |
+| `ListRow` | `title: text`, required | | slot `trailing`; event `tap`, a person's action |
+| `OriginalPriceText` | `price: money`, required | `caption: text` | |
+| `PriceText` | `price: money`, required | `emphasis: Emphasis` | |
+| `ProductImage` | `image: image`, required | | |
+| `ProgressView` | | | |
+| `RatingSymbol` | | `fill: number`, required | |
+| `ScrollView` | | | takes children |
+| `Stepper` | `label: text`, required | `value: binding integer` (required), `minimum: integer`, `maximum: integer` | |
+| `Text` | `text: text`, required | `role: TextRole` | |
+| `VStack` | | `alignment: HorizontalAlignment`, `spacing: Spacing` | takes children |
+
+The properties of each atom are in the order the table lists them, which is the order of labelled
+arguments (8.9.2).
+
+| Enumeration | Cases |
+|---|---|
+| `Availability` | `inStock`, `lowStock`, `outOfStock` |
+| `ButtonStyle` | `primary`, `secondary` |
+| `Emphasis` | `regular`, `prominent` |
+| `HorizontalAlignment` | `leading`, `center`, `trailing` |
+| `Spacing` | `xxSmall`, `xSmall`, `small`, `medium`, `large`, `xLarge`, `xxLarge`, `xxxLarge`: the theme spacings of 0.1, which `padding` also takes |
+| `TextRole` | `title`, `headline`, `body`, `secondary`, `caption` |
+| `Tone` | `info`, `success`, `warning`, `danger` |
+| `VerticalAlignment` | `top`, `center`, `bottom`, `firstTextBaseline` |
+
+### 12.4 The golden app
+
+The golden app is the project in `vectors/golden`, and its bundle, which a compiler MUST write byte for
+byte, is in `vectors/lower/golden`. The runtime vectors of 11.9 start from that bundle. It holds what
+11.9 asks for:
+
+| 11.9 asks for | The golden app has |
+|---|---|
+| a declared link | the link `help`, opened from a tap |
+| a sensitive source whose value an action writes into sensitive state | the source `profile`, whose result is `sensitive`, and a tap that writes `p.name` into `state draft: string sensitive` |
+| a remote setting | `greeting` in its settings file, signed by the `settings` endpoint |
+| a named list | the actions `keep` and `clear` |
+| a fragment | the component `Card` |
+| an `api.send` of a sensitive value to a backend with `allowsSensitive` | `keep` sends `draft` to `account.save` on the backend `vault`; the backend `api`, without `allowsSensitive`, has the endpoint `ping` that V8 points it at |
+
+### 12.5 The shop example
+
+The folder [examples/shop](examples/shop) is the 0.1 shop example written as a 1.0 project: the manifest
+`app.nms`, the library file `shop.nms`, the screens in `screens/`, and the resource files, which stay in the
+0.1 format (8.3). Its bundle is in `vectors/lower/shop`, and the `lower-shop-*` vectors compare it file by
+file. Building it is the exit test of the M1 subset.
+
+### 12.6 How the shop bundle differs from the 0.1 example
+
+This section is informative. The bundle draws the same screens, runs the same actions and reads the same
+content as [../examples/shop](../examples/shop), with these differences in the JSON:
+
+1. **Keys.** Each text has a derived key, such as `product.te5b5382e500d`, in place of a chosen one, such
+   as `product.quantity` (8.7.3). The catalog holds the same Hindi words under the new keys, with numbered
+   placeholders, and the English plural forms as variations (8.7.3, plural forms).
+2. **The record `Product` is `ProductDetail`.** Screens and records share one set of TypeNames, and the
+   screen is `Product` (8.3).
+3. **Durations** are written in seconds: `PT300S` for the 0.1 example's `PT5M` (9.4).
+4. **`ForEach`** writes its element's name, `"as": "item"`, which 0.1 takes as the default (9.6).
+5. **An empty product.** The product screen's `match` has an arm for every phase, so its `DataPhase` has an
+   `empty` slot, which shows the same view as `failed`. The 0.1 example has no `empty` slot, so a runtime
+   draws its `loaded` slot with no value there.
