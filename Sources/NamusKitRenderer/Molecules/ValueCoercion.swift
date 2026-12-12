@@ -31,7 +31,9 @@ struct TypeCatalog: Sendable {
 ///
 /// It fails closed: a value that doesn't fit gives nil, never a guess. Numbers widen as formulas widen them (a whole
 /// number fits a number or a decimal, a decimal fits a number), and a whole value in a number or a decimal fits an
-/// integer; nothing else converts. A record keeps only its declared fields.
+/// integer; nothing else converts. An integer is a whole number within ±2⁵³, as the language defines it, so it stays
+/// exact as a number too: formulas compute in 64 bits, and a result past that range fits no integer. A record keeps
+/// only its declared fields.
 ///
 /// What text may hold, and how decimals, moments and lengths of time are written, it takes from NamusKitLanguage's
 /// `ContentRules`, the rules content is held to, so a value fits here exactly when it would as content.
@@ -44,7 +46,7 @@ enum ValueCoercion {
         case .bool, .date, .duration, .string, .id, .money:
             scalar(value, as: type, in: types)
         case .integer:
-            integer(of: value).map(Value.integer)
+            integer(of: value).flatMap { $0.magnitude <= exactWholeNumbers ? .integer($0) : nil }
         case .number:
             double(of: value).map(Value.number)
         case .decimal:
@@ -101,7 +103,7 @@ enum ValueCoercion {
         case (.bool(let flag), _): .bool(flag)
         case (.number(let number), .integer):
             number.magnitude <= 0x1p53 ? Int(exactly: number).map(Value.integer) : nil
-        case (.number(let number), .decimal): Decimal(string: String(number)).map(Value.decimal)
+        case (.number(let number), .decimal): decimal(writtenAs: String(number)).map(Value.decimal)
         case (.number(let number), _): .number(number)
         case (.string(let text), .decimal): ContentRules.decimal(from: text).map(Value.decimal)
         case (.string(let text), .date): ContentRules.date(from: text).map(Value.date)
@@ -114,6 +116,41 @@ enum ValueCoercion {
     }
 
     // MARK: Numbers
+
+    /// The largest magnitude an integer may have: 2⁵³, the largest whole number a double, and so a JSON number, carries
+    /// exactly.
+    static let exactWholeNumbers = 9_007_199_254_740_992
+
+    /// The decimal `text` writes as Swift writes a number: an optional minus, digits, a point and digits, and an
+    /// exponent, the last two optional, such as `12`, `-0.5` or `1e-05`; nil for any other text, a prefix of a number
+    /// included (`12abc`, `1,5`, ` 7`). Read the same in every locale: the point is always `.`.
+    static func decimal(writtenAs text: String) -> Decimal? {
+        guard isNumberText(text) else { return nil }
+        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// Whether the whole of `text` is `-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?`.
+    private static func isNumberText(_ text: String) -> Bool {
+        var rest = text.utf8[...]
+        func skip(_ byte: Character) -> Bool {
+            guard let first = rest.first, first == byte.asciiValue else { return false }
+            rest = rest.dropFirst()
+            return true
+        }
+        func digits() -> Bool {
+            let count = rest.prefix { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }.count
+            rest = rest.dropFirst(count)
+            return count > 0
+        }
+        _ = skip("-")
+        guard digits() else { return false }
+        if skip("."), !digits() { return false }
+        if skip("e") || skip("E") {
+            if !skip("+") { _ = skip("-") }
+            guard digits() else { return false }
+        }
+        return rest.isEmpty
+    }
 
     /// A whole number from a whole number, or from a number or a decimal that holds one.
     static func integer(of value: Value) -> Int? {

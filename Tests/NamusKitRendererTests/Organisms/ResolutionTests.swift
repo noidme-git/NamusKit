@@ -113,8 +113,15 @@ struct ResolutionTests {
         ["slots", "loaded", "children", "0", "children", String(index)]
     }
 
+    /// The product as the screen holds it, past the door a loader's values pass, so a value missing a member reaches
+    /// the formulas that read it.
+    func hold(_ product: Value, in session: ScreenSession) {
+        session.sources["product"]?.report(.loaded(product))
+    }
+
     @Test func aRequiredPropertyWithoutAValueShowsTheFallbackNotAnEmptyNode() async throws {
-        let (run, session) = try await productScreen(ShopContent.product(title: .null))
+        let (run, session) = try await productScreen()
+        hold(ShopContent.product(title: .null), in: session)
         guard case .fallback(.propertyUnavailable("text"), nil) = try run.resolution(Self.content(2), in: session) else {
             Issue.record("A title without a value didn't fall back")
             return
@@ -127,7 +134,8 @@ struct ResolutionTests {
             fields["stock"] = .record(["status": .string("inStock"), "remaining": .null])
             product = .record(fields)
         }
-        let (run, session) = try await productScreen(product)
+        let (run, session) = try await productScreen()
+        hold(product, in: session)
         let bar = try #require(session.definition?.bottomBar)
         guard case .component(_, let modifiers) = run.context(session).resolve(
             bar,
@@ -157,6 +165,14 @@ struct ResolutionTests {
         let stepper = try #require(try run.resolve(Self.content(7), in: session)).0
         #expect(stepper.properties.integer("maximum") == 10)
         #expect(stepper.properties.binding("value") != nil)
+    }
+
+    /// `DataPhaseView` is a view, so its slot choice is read on the main actor, as the suite runs.
+    @Test func aDataPhaseFallsBackFromSlotToSlot() {
+        #expect(DataPhaseView.slotNames(for: .loading) == ["loading"])
+        #expect(DataPhaseView.slotNames(for: .loaded) == ["loaded"])
+        #expect(DataPhaseView.slotNames(for: .empty) == ["empty", "loaded"])
+        #expect(DataPhaseView.slotNames(for: .failed) == ["failed"])
     }
 }
 

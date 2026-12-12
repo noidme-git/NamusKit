@@ -26,8 +26,19 @@ enum StateRejection: String, Error, Hashable, Sendable {
     case type
     /// The number is outside the declared range.
     case range
-    /// The text is longer than the declared length.
+    /// The text holds more Unicode scalars than the declared length.
     case length
+}
+
+/// Where and when a store keeps the app state declared `persist`: the kept values, and how long a write waits on the
+/// app's clock before it's saved, so a run of writes is saved once.
+struct KeptStateSaving: Sendable {
+    /// Where the values are kept.
+    let state: PersistedState
+    /// How long a write waits before it's saved.
+    let delay: Duration
+    /// The app's clock, which the wait runs on.
+    let stopwatch: Stopwatch
 }
 
 /// The state of one scope, `app` or `screen`: one observed cell per declared key, typed and bounded by its
@@ -36,15 +47,21 @@ enum StateRejection: String, Error, Hashable, Sendable {
 /// It fails closed. A key nothing declared reads as no value and can't be written. Every write, from an action or a
 /// binding, is held to its declaration: a value of another type, a number out of its range or text past its length is
 /// refused and logged at warning, and the state keeps what it held. Each key is its own observed cell, so a keystroke
-/// in a field draws again only the views that read that field's state, never the whole screen.
+/// in a field draws again only the views that read that field's state, never the whole screen. Text is measured in
+/// Unicode scalars, as content and settings are, so a string of combining marks can't pass as one character.
 ///
 /// App state declared `persist`, and not sensitive, is kept between runs in the app's `KeyValueStore`, all of it under
 /// one key, and read back through the same checks as any write: a kept value that no longer fits its declaration is
-/// dropped for the initial one.
+/// dropped for the initial one. Saving is throttled, at most once per the saving's delay on the app's clock: the first
+/// write starts the wait, and every write within it is saved with it when it ends, so typing into a kept field saves
+/// now and then, never once a keystroke, and a write is never more than the delay from being kept. ``saveKept()``
+/// saves what's waiting at once, as the runtime does when the app stops showing; ``close()`` ends saving for good, as
+/// the run ends, so nothing written after can be kept.
 ///
-/// It writes under "renderer.state": at debug each write and reset, by path; at info the kept values a data wipe put
-/// back, by count; at warning each refusal, with the path and the reason, kept values that no longer fit or can't be
-/// read, and, once per key, a value with no stored form; at error a save that failed. Never a value.
+/// It writes under "renderer.state": at debug each write and reset, by path, and each save, by count and size; at
+/// info the kept values a data wipe put back, by count; at warning each refusal, with the path and the reason, kept
+/// values that no longer fit or can't be read, and, once per key, a value with no stored form; at error a save that
+/// failed or was too large. Never a value.
 @MainActor
 final class StateStore {
     /// The scope the store holds.
@@ -56,10 +73,14 @@ final class StateStore {
     private let initialValues: [Identifier: Value]
     private let types: TypeCatalog
     private let stringLength: Int
-    private let persistence: PersistedState?
+    private let saving: KeptStateSaving?
     private let log: Log
     /// The kept keys already noted as having no stored form, so each is noted once.
     private var unkeptKeys: Set<String> = []
+    /// The save waiting out the delay; nil when no write is waiting to be saved.
+    private(set) var pendingSave: Task<Void, Never>?
+    /// Whether saving ended for good, as the run did.
+    private(set) var isClosed = false
 
     /// A store of `declarations`, each starting at its value in `initialValues`.
     ///
@@ -68,8 +89,8 @@ final class StateStore {
     ///   - declarations: What each key holds.
     ///   - initialValues: The value each key starts at and goes back to.
     ///   - types: The records and enumerations values are checked against.
-    ///   - stringLength: The most characters text holds when its declaration names no length.
-    ///   - persistence: Where app state declared `persist` is kept; nil to keep nothing.
+    ///   - stringLength: The most Unicode scalars text holds when its declaration names no length.
+    ///   - saving: Where and when app state declared `persist` is kept; nil to keep nothing.
     ///   - log: Where writes and refusals are noted.
     init(
         scope: StatePath.Scope,
@@ -77,7 +98,7 @@ final class StateStore {
         initialValues: [Identifier: Value],
         types: TypeCatalog,
         stringLength: Int,
-        persistence: PersistedState? = nil,
+        saving: KeptStateSaving? = nil,
         log: Log = .disabled
     ) {
         var log = log
@@ -88,9 +109,9 @@ final class StateStore {
         self.types = types
         self.stringLength = stringLength
         self.log = log
-        let keeps = scope == .app ? persistence : nil
-        self.persistence = keeps
-        let loaded = keeps?.load()
+        let keeps = scope == .app ? saving : nil
+        self.saving = keeps
+        let loaded = keeps?.state.load()
         if keeps != nil, loaded == nil {
             log.warning("Couldn't read the kept app state; starting from the initial values")
         }
@@ -178,11 +199,13 @@ final class StateStore {
         if let declaration = declarations[key], declaration.isPersisted, !declaration.isSensitive { keep() }
     }
 
-    /// Puts every kept key back to its initial value without saving, for a data wipe erasing what was kept: the next
-    /// write then saves only values written after the wipe, never the ones it erased. A store that keeps nothing
-    /// changes nothing.
+    /// Puts every kept key back to its initial value without saving, for a data wipe erasing what was kept, and drops
+    /// a save still waiting: the next write then saves only values written after the wipe, never the ones it erased. A
+    /// store that keeps nothing changes nothing.
     func forgetKept() {
-        guard persistence != nil else { return }
+        guard saving != nil else { return }
+        pendingSave?.cancel()
+        pendingSave = nil
         var forgotten = 0
         for (key, declaration) in declarations where declaration.isPersisted && !declaration.isSensitive {
             let initial = initialValues[key] ?? .null
@@ -209,28 +232,61 @@ final class StateStore {
         if let range = declaration.range, let number = ValueCoercion.double(of: fitted), !range.contains(number) {
             return .failure(.range)
         }
-        if case .string(let text) = fitted, text.count > (declaration.maximumLength ?? stringLength) {
+        if case .string(let text) = fitted, text.unicodeScalars.count > (declaration.maximumLength ?? stringLength) {
             return .failure(.length)
         }
         return .success(fitted)
     }
 
-    /// Saves every kept value under the store's one key. A value with no stored form is left out, noted once per key,
-    /// and the rest are kept.
+    /// Saves the kept values once the saving's delay has passed since this write, unless a save is already waiting:
+    /// every write before it ends is saved with it. Nothing once the store is closed.
     private func keep() {
-        guard let persistence else { return }
+        guard let saving, !isClosed, pendingSave == nil else { return }
+        let deadline = saving.stopwatch.elapsed + saving.delay
+        pendingSave = Task { [weak self] in
+            do {
+                try await saving.stopwatch.sleep(until: deadline)
+            } catch {
+                return
+            }
+            self?.saveKept()
+        }
+    }
+
+    /// Saves the kept values now if a write is waiting to be saved: as the app stops showing, and as its run is let
+    /// go, so a write in the delay isn't lost.
+    func saveKept() {
+        guard let saving, !isClosed, let pending = pendingSave else { return }
+        pending.cancel()
+        pendingSave = nil
         var values: [String: Value] = [:]
         for (key, declaration) in declarations where declaration.isPersisted && !declaration.isSensitive {
             values[key.rawValue] = cells[key]?.value
         }
-        let result = persistence.save(values)
+        let result = saving.state.save(values)
         for key in result.skippedKeys where unkeptKeys.insert(key).inserted {
             guard let identifier = Identifier(rawValue: key) else { continue }
             log.warning("Didn't keep \(public: StatePath(scope: scope, key: identifier)): its value has no stored form")
         }
-        if !result.isSaved {
+        let kept = values.count - result.skippedKeys.count
+        let limit = saving.state.maximumBytes
+        if result.isSaved {
+            log.debug("Kept \(kept) value(s) of app state: \(result.byteCount) bytes")
+        } else if result.byteCount > limit {
+            log.error("Couldn't keep app state: \(result.byteCount) bytes, past the limit of \(limit)")
+        } else {
             log.error("Couldn't keep app state: its values didn't encode")
         }
+    }
+
+    /// Ends saving for good, as the run that holds the store ends: drops a save still waiting, and no later write or
+    /// ``saveKept()`` is saved, so a list still running as its screen is torn down can't keep anything again. Save what
+    /// should be kept first. The values stay readable and writable in memory.
+    func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        pendingSave?.cancel()
+        pendingSave = nil
     }
 }
 

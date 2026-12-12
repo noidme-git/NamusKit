@@ -11,7 +11,13 @@ struct StringTableTests {
 
     func words(_ key: StringKey, _ arguments: [Value]) -> String? {
         guard let format = table.format(for: key, inTable: "Words", locale: english) else { return nil }
-        return WordsFormatter.format(format, arguments: arguments, locale: english, maximumLength: 200)
+        return WordsFormatter.format(
+            format,
+            arguments: arguments,
+            locale: english,
+            maximumLength: 200,
+            maximumWidth: 64
+        )
     }
 
     @Test func aPluralChoosesItsFormByTheWholeNumberPlaced() {

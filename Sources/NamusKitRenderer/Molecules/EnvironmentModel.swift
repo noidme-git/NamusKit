@@ -24,13 +24,14 @@ final class EnvironmentModel {
     var reduceMotion: Bool
     /// `compact` or `regular`.
     var horizontalSizeClass: String
-    /// Whether the device is online.
+    /// Whether the device is online. NamusKitLanguage types `env.isOnline` as a `bool` that always has a value, so
+    /// until a network monitor reports otherwise, and with none at all, the device is assumed online.
     var isOnline: Bool
     /// The time, moved on each tick of the app's clock.
     var now: Date
 
     /// The context before the host has read SwiftUI's environment: English, left to right, light, the default text
-    /// size, online, at `now`.
+    /// size, assumed online, at `now`.
     init(now: Date) {
         locale = "en"
         layoutDirection = "leftToRight"
