@@ -7,26 +7,6 @@ import Testing
 /// view.
 extension ScriptRenderingMoleculeTests {
     @Test(
-        "A form field's label, above its input with help and a counter, shows whole and draws over neither",
-        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
-    )
-    func formField(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
-            FormField(label, text: .constant(""), help: Text(verbatim: sample.label), limit: 50, isRequired: true)
-        }
-        try ComponentScripts.expectInside(
-            FormField(
-                Text(verbatim: sample.label),
-                text: .constant(sample.name),
-                error: ValidationMessage(sample.title, reason: .format),
-                limit: 50
-            ),
-            textSize: textSize,
-            width: ComponentScripts.narrowWidth
-        )
-    }
-
-    @Test(
         "A phone field draws its code in the script's own digits, inside its frame",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
@@ -84,37 +64,6 @@ extension ScriptRenderingMoleculeTests {
     func footnote(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
             Footnote(words, learnMore: Text(verbatim: sample.label))
-        }
-    }
-
-    @Test(
-        "A feature row's title, beside its icon or under it at large sizes, shows whole and draws over neither",
-        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
-    )
-    func featureRow(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
-            FeatureRow(title, detail: Text(verbatim: sample.label), systemImage: "lock.fill")
-        }
-    }
-
-    @Test(
-        "Gated content's message and way forward draw inside it, in every state",
-        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
-    )
-    func gatedContent(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        for state in GateState.allCases {
-            try ComponentScripts.expectInside(
-                GatedContent(
-                    state: state,
-                    reason: .request,
-                    message: Text(verbatim: sample.title),
-                    actionTitle: Text(verbatim: sample.label),
-                    action: {},
-                    content: { Text(verbatim: sample.name).textRole(.body) }
-                ),
-                textSize: textSize,
-                width: ComponentScripts.narrowWidth
-            )
         }
     }
 

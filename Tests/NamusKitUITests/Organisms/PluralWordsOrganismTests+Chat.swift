@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import NamusKitUI
 
-/// The conversation and call molecules' words that hold a count, resolved from the compiled catalog in each language
+/// The conversation and call organisms' words that hold a count, resolved from the compiled catalog in each language
 /// it ships: each takes the language's form for one and for several.
-extension PluralWordsMoleculeTests {
+extension PluralWordsOrganismTests {
     /// A count's words for one and for five, in one language.
     struct Counts: CustomTestStringConvertible, Sendable {
         let language: String

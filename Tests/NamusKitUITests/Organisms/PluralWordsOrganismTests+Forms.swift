@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NamusKitUI
 
-extension PluralWordsMoleculeTests {
+extension PluralWordsOrganismTests {
     /// A form field's counter, as each language reads it.
     struct Counter: CustomTestStringConvertible, Sendable {
         let language: String
