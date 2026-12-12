@@ -206,6 +206,8 @@ The renderer writes through the `Log` in its configuration, under "renderer" and
   that fails, a timeout passed among them, at error;
 - "renderer.settings": each fetch, and a kept payload that expired, at debug; the settings applied and their expiry,
   at notice; each payload refused and each fetch that failed, with when it's tried again, at warning;
+- "renderer.backends": each request ``APIBackendClient`` sends, by endpoint and backend, at debug; a request to a
+  backend it has no client for, at error;
 - "renderer": the run starting, stopping and ending for good, at debug; the device going online or offline, at
   notice; a timeout the limits give to a capability the app doesn't declare, at warning;
 - "renderer.host": loading the app.

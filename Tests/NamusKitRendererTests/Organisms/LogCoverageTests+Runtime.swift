@@ -1,15 +1,18 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
 import NamusKitLanguage
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 @testable import NamusKitRenderer
 
 // Expectations stay on one line each, so a case reads as the entry it expects.
 // swiftlint:disable line_length
 
-/// The run-time bounds and the seams: a run its budget ends, work past its deadline, kept state saved or too large,
-/// sources asked again or refused at the door, remote settings, the network, permissions, sharing and endpoints.
+/// The run-time bounds and the seams: a run its budget ends, work past its deadline or its cancelled call, kept state
+/// saved or too large, sources asked again or refused at the door, remote settings, the network, permissions, sharing,
+/// endpoints and the requests `APIBackendClient` sends.
 ///
 /// More types that don't log, and why:
 /// - `Deadline`, `ContentBounds`, `ValueJSON` and `BackendRequest`'s composition from an endpoint are pure: the
@@ -202,5 +205,23 @@ extension LogCoverageTests {
         await shop.run("tap", on: add, in: shopSession)
         expectEntry(shop, .info, "renderer.actions", "api.send succeeded: shop.addToCart")
         expectRendererClean(shop)
+    }
+
+    /// `APIBackendClient` notes each request at debug, by endpoint and backend, and a request to a backend it has no
+    /// client for at error; never an argument or the body.
+    @Test func backendRequestsAreLogged() async throws {
+        let sink = InMemoryLogSink()
+        let log = TestRun.log(sink)
+        let app = try await TestLoader.load(try ExampleProjects.contents("shop"), adapters: try TestRegistrations.adapters())
+        let add = try #require(BackendRequest(endpoint: "shop.addToCart", arguments: ["productID": .string("p-1"), "quantity": .integer(1)], in: app))
+        let server = StubServer(responses: [try .json(["lineCount": 1])])
+        let shop = APIClient(baseURL: server.baseURL, route: server.makeRoute(), timeout: nil, clock: ImmediateClock(), log: log)
+        _ = try await APIBackendClient(clients: ["shop": shop], log: log).send(add)
+        await #expect(throws: RendererError.noBackendClient("shop")) { try await APIBackendClient(clients: [:], log: log).send(add) }
+        let entries = sink.entries.filter { $0.category == "renderer.backends" }.map { "\($0.level) \($0.message)" }
+        #expect(entries == ["debug Sending shop.addToCart to shop", "error Couldn't send shop.addToCart: no client sends to shop"])
+        for entry in sink.entries {
+            for text in personal { #expect(!entry.message.contains(text), "\(entry.message)") }
+        }
     }
 }
