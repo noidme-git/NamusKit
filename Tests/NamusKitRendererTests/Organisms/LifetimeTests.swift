@@ -154,8 +154,9 @@ struct LifetimeTests {
         session.stop()
         #expect(staying.isCancelled)
         #expect(!leaving.isCancelled)
-        session.stop(includingLeavingLists: true)
+        session.end()
         #expect(leaving.isCancelled)
+        #expect(session.run(RunningList(isLeaving: true)) {} == nil)
         leavingEnd.finish()
         stayingEnd.finish()
         await leaving.value

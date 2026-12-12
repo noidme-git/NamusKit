@@ -26,8 +26,9 @@ import Testing
 ///   `onChange` call the context's and runtime's reports, covered here.
 /// - `RendererLimits`, `CapabilityPolicy` and `RendererConfiguration` are settings; what they decide is logged by the
 ///   runner, the store and the navigation that apply them.
-/// - `ForEachContent` is a value and `RunningList` a flag: the view reports the rows dropped, and the runner each list
-///   that turns leaving and each thing a leaving list may not do.
+/// - `ForEachContent` is a value and `RunningList` a flag and a count: the view reports the rows dropped, and the
+///   runner each list that turns leaving, each thing a leaving list may not do, and each run its budget ends.
+/// - The bounds and seams added for run time are listed in `LogCoverageTests+Runtime.swift`.
 /// - `RouteLinkOpener` hands links to NamusKitApp's `AppModel`, which writes each one it opens or refuses under
 ///   "app.routes"; the runner writes each in-app link that didn't open.
 @MainActor
@@ -192,7 +193,7 @@ struct LogCoverageTests {
     }
 
     @Test func linkAndCapabilityRefusalsAreLoggedByReason() async throws {
-        let run = try await TestRun.start(ActionTests.project, allowing: ActionTests.everything)
+        let run = try await TestRun.start(ActionsFixture.project, allowing: ActionsFixture.everything)
         let session = try await run.top()
         let buttons = try (0..<6).map { try #require(try run.resolve(["children", String($0)], in: session)).0 }
         await run.run("tap", on: buttons[2], in: session, isUserAction: false)
@@ -230,10 +231,10 @@ struct LogCoverageTests {
         let kept = InMemoryKeyValueStore()
         let key = "renderer.state.test"
         kept.save(Data(#"{"count":99}"#.utf8), to: key)
-        let dropped = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        let dropped = try await TestRun.start(StateFixture.project, keptState: kept, keptStateKey: key)
         expectEntry(dropped, .warning, "renderer.state", "Dropped 1 kept value(s)")
         kept.save(Data("{ broken".utf8), to: key)
-        let unreadable = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        let unreadable = try await TestRun.start(StateFixture.project, keptState: kept, keptStateKey: key)
         expectEntry(unreadable, .warning, "renderer.state", "Couldn't read the kept app state")
         expectClean(dropped)
         expectClean(unreadable)
@@ -279,16 +280,16 @@ struct LogCoverageTests {
         let sink = InMemoryLogSink()
         let kept = InMemoryKeyValueStore()
         let module = AppHostModule(configuration: RendererConfiguration(keptState: kept, clock: ManualClock(), log: TestRun.log(sink)))
-        let app = try await TestLoader.load(StateStoreTests.project.contents, adapters: try TestRegistrations.adapters())
+        let app = try await TestLoader.load(StateFixture.project.contents, adapters: try TestRegistrations.adapters())
         await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
         let runtime = module.app.runtime(for: app)
         runtime.appState.set(.integer(4), at: "count")
         module.app.eraseKeptState()
         let nothing = HostedApp(app: app, configuration: RendererConfiguration(clock: ManualClock(), log: TestRun.log(sink)))
         nothing.eraseKeptState()
-        #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.host" && $0.message == "Erased the kept app state, and reset it in 1 running app(s)" })
+        #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.host" && $0.message == "Erased the kept app state, and started the app over in 1 host(s)" })
         #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.state" && $0.message == "Forgot the kept app state: 1 value(s) back to their initial ones" })
-        #expect(sink.entries.contains { $0.level == .debug && $0.category == "renderer.host" && $0.message == "Nothing to erase: no app state is kept" })
+        #expect(sink.entries.contains { $0.level == .debug && $0.category == "renderer.host" && $0.message.hasPrefix("Nothing to erase: no app state is kept") })
     }
 
     @Test func refusedAdaptersAreLogged() throws {

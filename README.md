@@ -33,7 +33,7 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
-The full map of 33 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
+The full map of 35 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
 Kits ready on `main`:
 
@@ -253,16 +253,23 @@ Kits ready on `main`:
   log and shows start-up progress and failures. The log carries module and route names, durations and reasons, never
   a link's text or a parameter's value.
 - **NamusKitRenderer** (Scaffold): runs an app the Language kit has validated, drawing every node with SwiftUI and
-  NamusKitUI's components and themes, and never parsing or checking a definition again. It keeps the app's state
-  (values the app declares kept go to a Core key-value store the app gives, and go with its data wipe), asks the
-  app's data loader for each screen's sources and draws the slot for each phase, shows screens on stacks, tabs and
-  sheets, and runs action lists that belong to the screen that started them. Everything fails closed: a formula
-  without a value hides what it guards, a node it can't draw shows its fallback or a placeholder VoiceOver
-  announces, and a capability runs only when the manifest declares it, a kit registered it, the app's policy allows
-  it and, unless its kit says otherwise, the person started it. Links open in the app through NamusKitApp's routes,
-  or outside it once the person confirms the host they really reach. An app host view runs it, or a NamusKitApp
-  module loads it as the app starts. The log carries identifiers, counts, kinds and node paths, never a value, a
-  word or an argument.
+  NamusKitUI's components and themes, and never parsing or checking a definition again. It keeps the app's state,
+  holding every write to its declaration (values the app declares kept are saved together at most once per delay and
+  within a size limit, to a Core key-value store the app gives, and a data wipe starts the app over); asks the app's
+  data loader for each screen's sources, draws the slot for each phase, checks every value the loader reports at the
+  door, and asks again once a source's arguments settle; shows screens on stacks, tabs and sheets; and runs action
+  lists that belong to the screen that started them, each run within a budget of actions and each call outside the app
+  within a timeout on the app's clock. Everything fails closed: a formula without a value hides what it guards, a node
+  it can't draw shows its fallback or a placeholder VoiceOver announces, and a capability runs only when the manifest
+  declares it, a kit registered it, the app's policy allows it and, unless its kit says otherwise, the person started
+  it; a system permission it needs is asked for only from the person's own action. Through seams the app fills, it
+  sends an endpoint's requests through a backend client (one over NamusKitAPI's client is included), refusing a
+  response past its size limit, offers words or links to share, follows the device's network through a NamusKitRealtime
+  network monitor, and applies signed remote settings, fetched again after a failure with a growing wait and kept for
+  the next run. Links open in the app through NamusKitApp's routes, or outside it once the person confirms the host
+  they really reach. An app host view runs it and pauses it while the scene is in the background, or a NamusKitApp
+  module loads it as the app starts. The log carries identifiers, counts, kinds and node paths, never a value, a word
+  or an argument.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

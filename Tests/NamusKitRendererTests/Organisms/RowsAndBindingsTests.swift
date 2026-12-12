@@ -72,6 +72,18 @@ struct RowsAndBindingsTests {
         #expect(result.dropped == 2)
     }
 
+    /// A list far past the limit stops at it: the rows it may draw, and every item after them counted as dropped, with
+    /// no key computed for them.
+    @Test func aListFarPastTheLimitStopsAtIt() async throws {
+        var limits = RendererLimits.standard
+        limits.rowsPerList = 10
+        let (run, session) = try await start(limits: limits)
+        session.store.set(.list((0..<100_000).map { .string("t\($0)") }), at: "tags")
+        let result = run.context(session).forEachContent(of: try node(0, run, session))
+        #expect(result.rows.map(\.id) == (0..<10).map { "s:t\($0)" })
+        #expect(result.dropped == 99_990)
+    }
+
     @Test func aRowOfSensitiveItemsHoldsASensitiveElement() async throws {
         let (run, session) = try await start()
         let plain = run.context(session).forEachContent(of: try node(0, run, session))
@@ -178,6 +190,45 @@ struct RowsAndBindingsTests {
         }
         session.store.set(.string("Grace"), at: "name")
         #expect(redrawn.hasFired)
+    }
+
+    /// Typing into one field draws again only what reads that field's state: every other node of the screen, a list
+    /// of rows among them, read nothing the keystroke changed, so their views' bodies don't run again. A view's body
+    /// resolves its node, so what resolving reads is what its body depends on.
+    @Test func aKeystrokeInvalidatesOnlyTheNodesThatReadItsState() async throws {
+        let (run, session) = try await start()
+        let context = run.context(session)
+        let body = try #require(session.definition).body
+        var signals: [Signal] = []
+        for (index, child) in body.children.enumerated() {
+            let signal = Signal()
+            signals.append(signal)
+            withObservationTracking {
+                _ = context.resolve(child, at: JSONPointer(tokens: ["body", "children", String(index)]), locals: LocalScope())
+                if child.type == .forEach, case .component(let node, _) = context.resolve(child, at: JSONPointer(tokens: ["body", "children", String(index)]), locals: LocalScope()) {
+                    _ = context.forEachContent(of: node)
+                }
+            } onChange: {
+                signal.fire()
+            }
+        }
+        let field = try node(2, run, session)
+        let binding = try #require(field.properties.binding("text", as: String.self))
+        binding.wrappedValue = "Al"
+        #expect(signals.map(\.hasFired) == body.children.indices.map { $0 == 2 })
+    }
+
+    /// Text a formula computes for a text property holds to the content rules, as every string value does.
+    @Test func textFromAFormulaThatBreaksTheContentRulesHasNoValue() async throws {
+        let (run, session) = try await start()
+        let row = try #require(try run.node(["children", "5"], in: session).slots["content"])
+        let text = try #require(row.properties["text"])
+        var locals = LocalScope()
+        locals.elements["item"] = .string("A\u{202E}B")
+        #expect(run.context(session).entry(text, as: .text, locals: locals) == nil)
+        #expect(run.context(session).text(text, locals: locals) == nil)
+        locals.elements["item"] = .string("AB")
+        #expect(run.context(session).text(text, locals: locals) == "AB")
     }
 
     @Test func aMultilineFieldKeepsItsLineFeeds() async throws {

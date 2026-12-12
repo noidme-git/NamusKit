@@ -20,7 +20,7 @@ struct PersistedStateTests {
     }
 
     @Test(arguments: [
-        (Value.integer(9_007_199_254_740_993), ValueType.integer),
+        (Value.integer(9_007_199_254_740_992), ValueType.integer),
         (.integer(-4), .integer),
         (.decimal(Decimal(string: "12.50") ?? 0), .decimal),
         (.duration(.seconds(90)), .duration),
@@ -32,6 +32,23 @@ struct PersistedStateTests {
     func everyKindOfValueRoundTrips(_ value: Value, _ type: ValueType) throws {
         let stored = try #require(PersistedState.json(of: value))
         #expect(PersistedState.value(from: stored, as: type, in: types) == value)
+    }
+
+    /// State never holds a whole number past ±2⁵³, so there's no stored form for one.
+    @Test func aWholeNumberPastTwoToThe53HasNoStoredForm() {
+        #expect(PersistedState.json(of: .integer(9_007_199_254_740_993)) == nil)
+        #expect(PersistedState.value(from: .string("9007199254740993"), as: .integer, in: types) == nil)
+    }
+
+    /// Saved values past the byte limit aren't written, and what was kept before stays.
+    @Test func aSavePastTheByteLimitKeepsWhatWasKept() throws {
+        let store = InMemoryKeyValueStore()
+        let kept = PersistedState(key: "state", store: store, maximumBytes: 16)
+        #expect(kept.save(["n": .integer(1)]).isSaved)
+        let result = kept.save(["note": .string(String(repeating: "a", count: 32))])
+        #expect(!result.isSaved)
+        #expect(result.byteCount > 16)
+        #expect(try #require(kept.load()) == ["n": .number(1)])
     }
 
     @Test func aValueWithNoStoredFormIsSkippedAndTheRestAreKept() throws {
