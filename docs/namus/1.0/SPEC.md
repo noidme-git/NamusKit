@@ -499,12 +499,12 @@ WhiteSpace :: one of U+0020 (SPACE) U+0009 (CHARACTER TABULATION)
   error; for N1019, the first character of the run of letters, digits and `_` that holds the `_`; the
   refused character or sequence itself, a character N1005 refuses included; the bracket that 4.7 refuses;
   and for N1022, the end of the file. The parser reads only the tokens before the stop point, and reaching
-  their end is not a syntax error. If the text at the stop
-  point holds more than one error, such as a string with a bad escape that never closes, the first is the
-  one with the earliest detection point, and of two at the same point, the one with the lower code. So the
-  first error of a file is the first syntax error in the tokens before the stop point, and otherwise that
-  lexical error. N1022, which the lexer finds at the end of the file, comes before a syntax error found
-  there. The first error of a file does not depend on how far ahead a parser looks.
+  their end is not a syntax error. If the text at the stop point holds more than one error, such as a
+  string with a bad escape that never closes, the first is the one with the earliest detection point, and
+  of two at the same point, the one with the lower code. So the first error of a file is the first syntax
+  error in the tokens before the stop point, and otherwise that lexical error. N1022, which the lexer finds
+  at the end of the file, comes before a syntax error found there. The first error of a file does not
+  depend on how far ahead a parser looks.
 
 Counter-example: the second string never closes. The parser never sees it, so the error is not that a
 string cannot follow the first one.
@@ -1868,8 +1868,8 @@ When the parser cannot accept a token t, the code and its place are found in thi
 1. If t is a NEWLINE and a token u follows it, look at u. If u is `{`, `else`, `catch` or `finally`, it is
    N1032 at u. If u is `.`, it is N1038 at u in a `[View]` block or a member block, and N1031 at u
    elsewhere. If u is a binary operator, `?` or `:`, it is N1031 at u. Otherwise go on with t. If no token
-   follows t, because the lexer stopped there (4.6), go on with t too: an error found at t comes before
-   the lexical error.
+   follows t, because the file ends or the lexer stopped there (4.6), go on with t too: an error found at t
+   comes before a lexical error after it.
 2. If a row of the start tables of 5.11, a rule of chapters 4 and 5, or a row of the table below other than
    N1030 and N1036 describes the situation, that code.
 3. If t is on the same line as a complete member, statement, field, case, arm or declaration that ends just
@@ -3221,8 +3221,9 @@ decides sensitive.
   - in an action `if`, each statement of its block, at any depth: an `if`, a `do` or a `let` there is
     decided through the statements and the effect it holds, and is not itself a row of the table below;
   - in a view, each handler and each binding of each node drawn in its block or arm, at any depth;
-  - through a call of a component drawn there, each handler and each binding that the component's root view
-    draws, at any depth, and through the components it draws in turn;
+  - in a view, through each call of a component drawn in its block or arm, at any depth: each handler and
+    each binding that the component's root view draws, at any depth, and those of the components it draws
+    in turn;
   - through a call of an action, each statement of that action;
   - through `alert.show`, each statement of the alert's buttons.
 
@@ -3755,7 +3756,7 @@ N1105 at line 3, column 24.
 #### 8.9.3 Modifiers
 
 A modifier names one key of the node its call lowers to. The modifiers of M1 are the node keys of 0.1 §7,
-other than `concealed` (10.3). Each row gives the arguments, which of them take a constant (8.5.7), and the
+other than `concealed` (10.3) and `componentTokens` (D44). Each row gives the arguments, which of them take a constant (8.5.7), and the
 key and value it lowers to (9.6):
 
 | Modifier | Arguments | Constant | Lowers to |
