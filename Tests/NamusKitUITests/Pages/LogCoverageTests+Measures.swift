@@ -6,7 +6,7 @@ import SwiftUI
 extension LogCoverageTests {
     // MARK: - What batch P2b's samples write, as ``duty(of:)`` asks
 
-    /// What one of the measuring molecules' samples writes.
+    /// What one of the measuring samples writes.
     static func measureDuty(of sample: MeasureSample) -> Duty {
         switch sample {
         case .scaleIndicator, .scaleIndicatorEnds: .silent(.scaleIndicator)
@@ -25,21 +25,21 @@ extension LogCoverageTests {
         }
     }
 
-    /// What one of the media molecules' samples writes.
+    /// What one of the media samples writes.
     static func mediaDuty(of sample: MediaSample) -> Duty {
         switch sample {
         case .shutterButton, .shutterButtonRecording, .shutterButtonDisabled: .writes(.shutterButton)
         }
     }
 
-    /// What one of the settings molecules' samples writes.
+    /// What one of the settings samples writes.
     static func settingDuty(of sample: SettingSample) -> Duty {
         switch sample {
         case .themePicker, .themePickerDark: .writes(.themePicker)
         }
     }
 
-    // MARK: - Driving batch P2b's molecules, as ``drive(_:into:)`` asks
+    // MARK: - Driving batch P2b's components, as ``drive(_:into:)`` asks
 
     /// A no-op announcer, so the drives below announce nothing on the machine that runs them.
     private static let quiet = Announcer { _ in }

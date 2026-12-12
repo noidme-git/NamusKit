@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the progress molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// What one of the progress samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `ProgressSampleView`.
     static func progressDuty(of sample: ProgressSample) -> Duty {
         switch sample {
@@ -18,7 +18,7 @@ extension LogCoverageTests {
         }
     }
 
-    /// What one of the content molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// What one of the content samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `ContentSampleView`.
     static func contentDuty(of sample: ContentSample) -> Duty {
         switch sample {
@@ -149,7 +149,7 @@ extension LogCoverageTests {
         ]
     }
 
-    /// What one of the input molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// What one of the input samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `InputSampleView`.
     static func inputDuty(of sample: InputSample) -> Duty {
         switch sample {
@@ -172,7 +172,7 @@ extension LogCoverageTests {
         }
     }
 
-    /// What one of the display molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// What one of the display samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `DisplaySampleView`.
     static func displayDuty(of sample: DisplaySample) -> Duty {
         switch sample {
@@ -212,7 +212,7 @@ final class HeldValue<Value> {
 }
 
 extension LogCoverageTests {
-    // MARK: - Driving the molecules, as ``drive(_:into:)`` asks
+    // MARK: - Driving the components, as ``drive(_:into:)`` asks
 
     static func driveQuantityStepper(_ log: Log) -> [Written] {
         func stepper(_ value: Int, isUpdating: Bool = false) -> some View {

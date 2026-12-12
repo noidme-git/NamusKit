@@ -2,7 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    /// What VoiceOver gets from one of the progress molecules' samples.
+    /// What VoiceOver gets from one of the progress samples.
     static func progressReading(of sample: ProgressSample) -> Reading {
         switch sample {
         case .pageIndicator:
@@ -46,7 +46,7 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// What VoiceOver gets from one of the content molecules' samples.
+    /// What VoiceOver gets from one of the content samples.
     static func contentReading(of sample: ContentSample) -> Reading {
         switch sample {
         case .ratingPicker:
@@ -81,7 +81,7 @@ extension AccessibilityCoverageTests {
         )
     }
 
-    /// What VoiceOver gets from one of the input molecules' samples.
+    /// What VoiceOver gets from one of the input samples.
     static func inputReading(of sample: InputSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .quantityStepper:
@@ -135,7 +135,7 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// What VoiceOver gets from one of the display molecules' samples.
+    /// What VoiceOver gets from one of the display samples.
     static func displayReading(of sample: DisplaySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .priceLabel, .priceLabelDiscounted:

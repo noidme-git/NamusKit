@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     // swiftlint:disable cyclomatic_complexity
-    /// What VoiceOver gets from one of the conversation molecules' samples.
+    /// What VoiceOver gets from one of the conversation samples.
     static func chatReading(of sample: ChatSample) -> Reading {
         switch sample {
         case .timestampLine, .timestampLineFlagged, .timestampLineOnMedia, .timestampLineRightToLeft:
@@ -55,7 +55,7 @@ extension AccessibilityCoverageTests {
     }
     // swiftlint:enable cyclomatic_complexity
 
-    /// What VoiceOver gets from one of the call molecules' samples.
+    /// What VoiceOver gets from one of the call samples.
     static func callReading(of sample: CallSample) -> Reading {
         switch sample {
         case .actionTiles, .actionTileSquare, .actionTilePlain:
