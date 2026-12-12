@@ -118,7 +118,97 @@ otherwise.
 
 ## 2. Conformance
 
-<!-- Part 1 writes this chapter. -->
+### 2.1 Requirement words
+
+The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, NOT RECOMMENDED,
+MAY and OPTIONAL in this document are to be interpreted as described in BCP 14 (RFC 2119 and RFC 8174) when,
+and only when, they appear in all capitals, as shown here.
+
+### 2.2 Normative text
+
+Everything in chapters 2 to 11 is normative except examples, counter-examples and notes (1.7). A rule given
+as a grammar production, an algorithm or a table binds as much as a sentence with MUST.
+
+### 2.3 Conformance classes
+
+This document defines three classes of implementation. One program may belong to more than one.
+
+**A conforming compiler:**
+
+1. MUST accept every project this document accepts, and refuse every project it refuses.
+2. For a refused file, MUST report as the file's first diagnostic the one this document defines for the
+   first error that a reading of the file, from its first byte to its last, detects: the same code and the
+   same span. An error is detected where the reading can no longer go on. Its span may point earlier: an
+   unclosed bracket is detected at the end of the file and points at the bracket (4.7).
+3. After a syntax error in a file, MAY stop reporting for that file; which further diagnostics it reports
+   is not specified. For a file that parses, it SHOULD report every static error in one pass.
+4. MUST lower every accepted project to the IR this document defines, and MUST write byte-identical output
+   for byte-identical input.
+5. MUST NOT run code from a source file, read the network, or call a language model while it checks or
+   builds a project. Drafting a body from a prompt is the work of a separate tool; what that tool writes
+   is source, which the compiler checks like any other.
+6. MUST enforce every limit this document states, and MUST NOT offer a way to raise one.
+7. MUST refuse a project with no edition, and a project whose edition it does not implement.
+8. MUST NOT accept a construct this document does not define, not even as an extension (P2).
+
+**A conforming formatter:**
+
+1. MUST print every file the lexical and syntactic grammars accept in the canonical format of chapter 6,
+   and MUST have the four format properties (6.1).
+2. MUST refuse a file the lexical or syntactic grammar refuses, with the diagnostic chapter 4 or 5
+   defines, and MUST leave that file unchanged.
+3. MUST NOT read the vocabulary, any other file or any setting. It has no options.
+4. MUST NOT refuse a file because of a static error (chapter 8). Formatting needs only the grammar.
+
+**A conforming runtime:**
+
+1. MUST verify every IR bundle with the rules of chapter 11 before it uses any part of it, and MUST refuse
+   a bundle that fails (P8).
+2. MUST refuse an IR version it does not implement.
+3. MUST NOT accept source text, compile, or evaluate text as code.
+4. MUST enforce every run-time limit, and MUST NOT offer a way to raise one.
+
+### 2.4 Observable equivalence
+
+An implementation MAY use any method, provided what it produces matches this document: the inputs it accepts,
+the codes and spans of the diagnostics it must report, the bytes the formatter writes, the bytes of the IR,
+and the behaviour at run time. The algorithms in this document define results, not how to compute them.
+
+### 2.5 Versions
+
+Three versions exist. They are independent of each other.
+
+| Version | Where it is written | Form | Who checks it |
+|---|---|---|---|
+| language version | the title of this document | `major.minor`; this document is 1.0 | people and tools |
+| edition | the manifest of each app or package: `edition: 1` | a positive integer | the compiler |
+| IR version | every IR file the compiler writes | given in chapter 11 | the runtime |
+
+- **Source files carry no version.** Every file of a project is read under the edition its manifest
+  declares. A manifest with no edition is an error: there is no default (P2).
+- **Language version 1.0 defines edition 1.** Every language version 1.x implements edition 1.
+- **Inside an edition, nothing breaks.** A later language version of the same edition MUST accept every file
+  an earlier one accepted, and MUST give it the same meaning. It MAY add constructs, only in the ways 4.10.4
+  allows. It MAY raise a limit. It MUST NOT lower one.
+- **The document wins.** If a compiler accepts a file this document refuses, that is a defect in the
+  compiler. Fixing the defect may make the compiler refuse the file.
+- **A new edition MAY remove or change a construct.** A compiler that implements edition N MUST also
+  implement every earlier edition. Projects of different editions MAY be built together; each file keeps
+  the edition of its own project.
+- **The canonical format belongs to the language version, not to the edition.** A later language version
+  MAY change a layout rule of chapter 6. A layout change never changes meaning (FP2 in 6.1).
+- **Diagnostic codes are stable.** A code always names the same rule. When a rule is withdrawn, its code is
+  retired and never given to another rule.
+
+### 2.6 Conformance vectors
+
+The conformance corpus is a set of vectors. A vector is one source file, or a small project, with its
+expected outcome. The outcome is either "accepted", with the canonical format of each file and, for the M1
+subset, the IR; or "refused", with the code and span of the first diagnostic. Every counter-example in this
+document is a vector. An appendix gives the file layout of the corpus.
+
+A conforming compiler and a conforming formatter MUST give the expected outcome for every vector of the
+language version they implement.
 
 ## 3. Notation
 
