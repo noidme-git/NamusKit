@@ -268,10 +268,12 @@ final class StateStore {
             guard let identifier = Identifier(rawValue: key) else { continue }
             log.warning("Didn't keep \(public: StatePath(scope: scope, key: identifier)): its value has no stored form")
         }
+        let kept = values.count - result.skippedKeys.count
+        let limit = saving.state.maximumBytes
         if result.isSaved {
-            log.debug("Kept \(values.count - result.skippedKeys.count) value(s) of app state: \(result.byteCount) bytes")
-        } else if result.byteCount > saving.state.maximumBytes {
-            log.error("Couldn't keep app state: \(result.byteCount) bytes, past the limit of \(saving.state.maximumBytes)")
+            log.debug("Kept \(kept) value(s) of app state: \(result.byteCount) bytes")
+        } else if result.byteCount > limit {
+            log.error("Couldn't keep app state: \(result.byteCount) bytes, past the limit of \(limit)")
         } else {
             log.error("Couldn't keep app state: its values didn't encode")
         }
