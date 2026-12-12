@@ -40,7 +40,8 @@ extension BackendRequest {
             maximumResponseBytes: min(
                 endpoint.maximumResponseBytes ?? limits.responseBytes,
                 limits.declaredResponseBytes
-            )
+            ),
+            timeout: endpoint.timeout
         )
     }
 
