@@ -4,27 +4,28 @@ import SwiftUI
 /// What a data table shows of its cells, what VoiceOver hears of its rows, and what its taps and units do: pure value
 /// code, which writes only what its caller passes it.
 enum DataTableLook {
-    /// Where a cell sits: its row, by the row's identity, or nil for the titles' row, and its column, from the first.
-    /// By identity, so a row that moves keeps the heights its cells were measured at.
+    /// Where a cell sits: its row, by the row's identity, or nil for the titles' row, and its column, by the column's
+    /// identity, or nil for the first column of a table with no titles. By identity, so a row or a column that moves
+    /// keeps the heights its cells were measured at, and one inserted before it takes none of them.
     struct Cell: Hashable {
         /// The row's identity, or nil for the titles' row.
         let row: String?
-        /// The column's index, from the first.
-        let column: Int
+        /// The column's identity, or nil for the first column of a table with no titles.
+        let column: String?
     }
 
-    /// Which rows and columns a table draws: its rows' identities, in order, and how many columns it has.
+    /// Which rows and columns a table draws: their identities, in order.
     struct Layout: Equatable {
         /// The rows' identities, in order.
         let rowIDs: [String]
-        /// The number of columns, the first included.
-        let columns: Int
+        /// The columns' identities, in order, the first included.
+        let columnIDs: [String]
     }
 
     /// The heights a table's cells were measured at, by row, then column, so each row is drawn as tall as its
     /// tallest cell on either side and the first column lines up with the others.
     struct CellHeights: Equatable {
-        private var rows: [String?: [Int: CGFloat]] = [:]
+        private var rows: [String?: [String?: CGFloat]] = [:]
 
         /// The height `cell` was measured at; nil before it is.
         subscript(cell: Cell) -> CGFloat? {
@@ -43,13 +44,15 @@ enum DataTableLook {
         }
 
         /// These heights, kept only for the cells `layout` still draws: its rows and the titles' row, in the columns
-        /// it still has. A row or a column gone takes its cells' heights with it, so no row stays taller than its
-        /// cells; a cell still drawn keeps its height, which it measures again only when that changes.
+        /// it still has, by their identities. A row or a column gone takes its cells' heights with it, so no row stays
+        /// taller than its cells; a cell still drawn keeps its height, which it measures again only when that changes,
+        /// wherever its column now sits.
         func kept(in layout: Layout) -> CellHeights {
             let rowIDs = Set(layout.rowIDs)
+            let columnIDs = Set(layout.columnIDs)
             var kept = CellHeights()
             for (row, columns) in rows where row.map(rowIDs.contains) ?? true {
-                let inLayout = columns.filter { $0.key < layout.columns }
+                let inLayout = columns.filter { column, _ in column.map(columnIDs.contains) ?? columnIDs.isEmpty }
                 if !inLayout.isEmpty {
                     kept.rows[row] = inLayout
                 }
@@ -120,7 +123,7 @@ enum DataTableLook {
     /// Voice Control.
     static func rowAccessibility(
         _ row: DataTable.Row,
-        columns: [Text],
+        columns: [DataTable.Column],
         highlightedColumn: Int?,
         isHighlighted: Bool,
         isTappable: Bool
@@ -129,7 +132,7 @@ enum DataTableLook {
             column == highlightedColumn ? highlighted(words) : words
         }
         let cells = columns.indices.dropFirst().compactMap { column in
-            cell(of: row, column: column).map { marked(headed($0, under: columns[column]), column: column) }
+            cell(of: row, column: column).map { marked(headed($0, under: columns[column].title), column: column) }
         }
         return ViewAccessibility(
             element: .ignoringParts,
@@ -142,8 +145,8 @@ enum DataTableLook {
 
     /// A row's name under the first column's title, as VoiceOver reads it and a stacked row shows it: "Size: M"; the
     /// name alone in a table with no titles.
-    static func name(of row: DataTable.Row, columns: [Text]) -> Text {
-        columns.first.map { headed(row.header, under: $0) } ?? row.header
+    static func name(of row: DataTable.Row, columns: [DataTable.Column]) -> Text {
+        columns.first.map { headed(row.header, under: $0.title) } ?? row.header
     }
 
     /// A cell's words under its column's title, as VoiceOver reads them and a stacked row shows them: "Chest: 96 cm".
@@ -178,14 +181,20 @@ enum DataTableLook {
         onRowTap(index)
     }
 
-    /// The units picker's binding: a unit the person picks is written, by its index, then set on `unit`; what the app
-    /// sets is read as it is.
-    static func unitBinding(_ unit: Binding<Int>, events: DataTableEvents) -> Binding<Int> {
+    /// The units picker's binding: a unit the person picks among `units` is written, by its index, never its
+    /// identity, then set on `unit`; what the app sets is read as it is.
+    static func unitBinding(
+        _ unit: Binding<String>,
+        units: [DataTable.UnitOption],
+        events: DataTableEvents
+    ) -> Binding<String> {
         Binding {
             unit.wrappedValue
-        } set: { index in
-            events.unitChanged(index: index)
-            unit.wrappedValue = index
+        } set: { id in
+            if let index = units.firstIndex(where: { $0.id == id }) {
+                events.unitChanged(index: index)
+            }
+            unit.wrappedValue = id
         }
     }
 

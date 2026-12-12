@@ -5,15 +5,22 @@ import SwiftUI
 /// specifications. Its first column stays put while the rest scroll sideways, so each row keeps its name in view.
 ///
 /// ```swift
-/// @State private var unit = 0
+/// @State private var unit = "cm"
 ///
 /// DataTable(
-///     columns: [Text("Size"), Text("Chest"), Text("Waist")],
-///     rows: chart.rows(in: unit == 0 ? .centimeters : .inches).map { row in
+///     columns: [
+///         DataTable.Column(id: "size", title: Text("Size")),
+///         DataTable.Column(id: "chest", title: Text("Chest")),
+///         DataTable.Column(id: "waist", title: Text("Waist"))
+///     ],
+///     rows: chart.rows(in: unit == "cm" ? .centimeters : .inches).map { row in
 ///         DataTable.Row(id: row.size, header: Text(row.size), cells: row.values.map { Text($0) })
 ///     },
 ///     highlightedRow: chart.index(of: recommendedSize),
-///     units: [Text("cm"), Text("in")],
+///     units: [
+///         DataTable.UnitOption(id: "cm", title: Text("cm")),
+///         DataTable.UnitOption(id: "in", title: Text("in"))
+///     ],
 ///     unit: $unit
 /// )
 /// ```
@@ -27,7 +34,9 @@ import SwiftUI
 /// surface in the tokens' tone, its quiet colour, edged in the tone where the theme outlines selection, with heavier
 /// words; VoiceOver says a highlighted row is selected and a highlighted column's cells highlighted, so neither shows
 /// by colour alone. A cell the app leaves empty shows a dash. With more than one unit, a segmented picker over the
-/// table switches them; the app gives the rows in the chosen unit, since the kit never converts a value. The table
+/// table switches them; the app gives the rows in the chosen unit, since the kit never converts a value. Columns, rows
+/// and units each keep their identity, so a column the app inserts, such as "Hip" before "Waist", comes in as a new
+/// column, and the columns after it keep their own cells and heights. The table
 /// doesn't scroll up and down itself: the screen around it does, so in a long table the column titles scroll away with
 /// the rows.
 ///
@@ -52,6 +61,42 @@ import SwiftUI
 ///   selected surface, and a segmented `Picker` for the units, from ``DataTableTokens``.
 /// - Used by: an app's size guides, comparisons, plan details and specifications.
 public struct DataTable: View {
+    /// One column of a table: its identity and its title.
+    public struct Column: Sendable, Identifiable {
+        /// The column's identity among the table's columns, such as "chest". The log never writes it.
+        public var id: String
+        /// The column's title, such as "Chest".
+        public var title: Text
+
+        /// Creates a column.
+        ///
+        /// - Parameters:
+        ///   - id: The column's identity among the table's columns.
+        ///   - title: The column's title.
+        public init(id: String, title: Text) {
+            self.id = id
+            self.title = title
+        }
+    }
+
+    /// One unit the app can show a table's rows in, as the units picker offers it.
+    public struct UnitOption: Sendable, Identifiable {
+        /// What identifies the unit in the selection, such as "cm". The log never writes it.
+        public var id: String
+        /// The unit's name in the picker, such as "cm", in the app's words.
+        public var title: Text
+
+        /// Creates a unit.
+        ///
+        /// - Parameters:
+        ///   - id: What identifies the unit in the selection.
+        ///   - title: The unit's name in the picker, in the app's words.
+        public init(id: String, title: Text) {
+            self.id = id
+            self.title = title
+        }
+    }
+
     /// One row of a table: its name, in the first column, and its cells, one for each of the other columns.
     public struct Row: Sendable, Identifiable {
         /// The row's identity among the table's rows.
@@ -75,32 +120,33 @@ public struct DataTable: View {
         }
     }
 
-    private let columns: [Text]
+    private let columns: [Column]
     private let rows: [Row]
     private let highlightedRow: Int?
     private let highlightedColumn: Int?
-    private let units: [Text]
-    private let unit: Binding<Int>
+    private let units: [UnitOption]
+    private let unit: Binding<String>
     private let onRowTap: ((Int) -> Void)?
 
     /// Creates a table.
     ///
     /// - Parameters:
-    ///   - columns: The columns' titles, the first column's first, such as "Size", "Chest" and "Waist".
+    ///   - columns: The columns, the first column's first, such as "Size", "Chest" and "Waist", each with an identity
+    ///     of its own.
     ///   - rows: The rows, in order.
     ///   - highlightedRow: The index of a row to highlight, such as the person's size; none by default.
     ///   - highlightedColumn: The index of a column to highlight, counted from the first; none by default.
-    ///   - units: The names of the units the app can show the rows in, such as "cm" and "in"; with fewer than two,
-    ///     the default, no picker shows.
-    ///   - unit: The index of the unit the rows are in; the first by default.
+    ///   - units: The units the app can show the rows in, such as "cm" and "in"; with fewer than two, the default, no
+    ///     picker shows.
+    ///   - unit: The identity of the unit the rows are in; none by default, for a table without units.
     ///   - onRowTap: What a tap on a row does, given its index; nil, the default, for rows people only read.
     public init(
-        columns: [Text],
+        columns: [Column],
         rows: [Row],
         highlightedRow: Int? = nil,
         highlightedColumn: Int? = nil,
-        units: [Text] = [],
-        unit: Binding<Int> = .constant(0),
+        units: [UnitOption] = [],
+        unit: Binding<String> = .constant(""),
         onRowTap: ((Int) -> Void)? = nil
     ) {
         self.columns = columns
@@ -120,13 +166,13 @@ public struct DataTable: View {
     /// The units' picker over the table.
     public var body: some View {
         let shape = DataTableLook.Shape(columns: columns.count, rows: rows.count)
-        let layout = DataTableLook.Layout(rowIDs: rows.map(\.id), columns: columns.count)
+        let layout = DataTableLook.Layout(rowIDs: rows.map(\.id), columnIDs: columns.map(\.id))
         let events = DataTableEvents(log: log)
         VStack(alignment: .leading, spacing: theme.spacing.small) {
             if units.count > 1 {
-                Picker(selection: DataTableLook.unitBinding(unit, events: events)) {
-                    ForEach(units.indices, id: \.self) { index in
-                        units[index].tag(index)
+                Picker(selection: DataTableLook.unitBinding(unit, units: units, events: events)) {
+                    ForEach(units) { option in
+                        option.title.tag(option.id)
                     }
                 } label: {
                     Text(DataTableLook.unitsName)
@@ -161,10 +207,10 @@ public struct DataTable: View {
     private func firstColumn(tallest: [String?: CGFloat], events: DataTableEvents) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
-                cell(columns.first, row: nil, column: 0, tallest: tallest)
+                cell(columns.first?.title, row: nil, column: 0, tallest: tallest)
                     .viewAccessibility(.hidden)
             }
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            ForEach(rows.enumerated(), id: \.element.id) { index, row in
                 GridRow {
                     readable(
                         cell(row.header, row: index, column: 0, tallest: tallest),
@@ -182,7 +228,7 @@ public struct DataTable: View {
     /// the last with its column's title, so nothing scrolls sideways and every word wraps.
     private func stackedRows(events: DataTableEvents) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            ForEach(rows.enumerated(), id: \.element.id) { index, row in
                 readable(stackedRow(row, at: index), row: row, at: index, events: events)
             }
         }
@@ -199,12 +245,12 @@ public struct DataTable: View {
                 .textRole(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .textMarkRoom(.vertical)
-            ForEach(Array(columns.indices.dropFirst()), id: \.self) { column in
-                let words = DataTableLook.cell(of: row, column: column) ?? Text(verbatim: DataTableLook.emptyCell)
-                DataTableLook.headed(words, under: columns[column])
+            ForEach(columns.enumerated().dropFirst(), id: \.element.id) { position, column in
+                let words = DataTableLook.cell(of: row, column: position) ?? Text(verbatim: DataTableLook.emptyCell)
+                DataTableLook.headed(words, under: column.title)
                     .textRole(DataTableLook.textRole(
                         isHeader: false,
-                        isHighlighted: isHighlighted || column == highlightedColumn,
+                        isHighlighted: isHighlighted || position == highlightedColumn,
                         tokens: tokens
                     ))
                     .fixedSize(horizontal: false, vertical: true)
@@ -261,18 +307,18 @@ public struct DataTable: View {
     private func otherColumns(tallest: [String?: CGFloat], events: DataTableEvents) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
-                ForEach(Array(columns.dropFirst().enumerated()), id: \.offset) { offset, title in
-                    cell(title, row: nil, column: offset + 1, tallest: tallest)
+                ForEach(columns.enumerated().dropFirst(), id: \.element.id) { position, column in
+                    cell(column.title, row: nil, column: position, tallest: tallest)
                 }
             }
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            ForEach(rows.enumerated(), id: \.element.id) { index, row in
                 GridRow {
-                    ForEach(1..<max(columns.count, 1), id: \.self) { column in
-                        let words = DataTableLook.cell(of: row, column: column)
+                    ForEach(columns.enumerated().dropFirst(), id: \.element.id) { position, _ in
+                        let words = DataTableLook.cell(of: row, column: position)
                         pressable(
-                            cell(words, row: index, column: column, tallest: tallest),
+                            cell(words, row: index, column: position, tallest: tallest),
                             row: index,
-                            column: column,
+                            column: position,
                             events: events
                         )
                     }
@@ -282,12 +328,16 @@ public struct DataTable: View {
         .fixedSize()
     }
 
-    /// One cell, in the row at `index`, or the titles' row where it's nil, and in `column`: its words, or a dash
-    /// where it's empty, padded, as tall as its row's `tallest` cell on either side, on the highlight where its row or
-    /// column has one, over the separator under its row. A title or a row's name is a header.
+    /// One cell, in the row at `index`, or the titles' row where it's nil, and in the column at `column`: its words, or
+    /// a dash where it's empty, padded, as tall as its row's `tallest` cell on either side, on the highlight where its
+    /// row or column has one, over the separator under its row. A title or a row's name is a header. Its height is
+    /// kept by its row's and its column's identities.
     private func cell(_ words: Text?, row index: Int?, column: Int, tallest: [String?: CGFloat]) -> some View {
         let tokens = theme.components.dataTable
-        let position = DataTableLook.Cell(row: index.map { rows[$0].id }, column: column)
+        let position = DataTableLook.Cell(
+            row: index.map { rows[$0].id },
+            column: columns.indices.contains(column) ? columns[column].id : nil
+        )
         let isHeader = index == nil || column == 0
         let isHighlighted = index.map { $0 == highlightedRow } == true || column == highlightedColumn
         let role = DataTableLook.textRole(isHeader: isHeader, isHighlighted: isHighlighted, tokens: tokens)
@@ -362,10 +412,15 @@ private struct DataTableRowButtonChrome: View {
 }
 
 #Preview("Data table") {
-    @Previewable @State var unit = 0
+    @Previewable @State var unit = "cm"
     ThemesPreview {
         DataTable(
-            columns: [Text(verbatim: "Size"), Text(verbatim: "Chest"), Text(verbatim: "Waist"), Text(verbatim: "Hip")],
+            columns: [
+                DataTable.Column(id: "size", title: Text(verbatim: "Size")),
+                DataTable.Column(id: "chest", title: Text(verbatim: "Chest")),
+                DataTable.Column(id: "waist", title: Text(verbatim: "Waist")),
+                DataTable.Column(id: "hip", title: Text(verbatim: "Hip"))
+            ],
             rows: [
                 DataTable.Row(id: "s", header: Text(verbatim: "S"), cells: [
                     Text(verbatim: "91 cm"), Text(verbatim: "76 cm"), Text(verbatim: "96 cm")
@@ -376,7 +431,10 @@ private struct DataTableRowButtonChrome: View {
             ],
             highlightedRow: 1,
             highlightedColumn: 2,
-            units: [Text(verbatim: "cm"), Text(verbatim: "in")],
+            units: [
+                DataTable.UnitOption(id: "cm", title: Text(verbatim: "cm")),
+                DataTable.UnitOption(id: "in", title: Text(verbatim: "in"))
+            ],
             unit: $unit
         ) { _ in }
         .frame(width: 300)
