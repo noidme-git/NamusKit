@@ -42,8 +42,8 @@ struct ValueCoercionTests {
         #expect(ValueCoercion.coerce(.list([.integer(1), .integer(bound + 1)]), to: .list(.integer), in: types) == nil)
     }
 
-    /// A decimal is read with a point, whatever the locale: the one helper every decimal read goes through. Read as a
-    /// German locale reads it, `12.50` would be twelve and `1,5` one and a half; here the point is the separator.
+    /// A decimal is read with a point as its separator, as kept state and Swift's number text write it: the one helper
+    /// every decimal read goes through names its own locale, never the device's.
     @Test(arguments: [
         ("12.50", Decimal(1_250) / 100),
         ("1e-7", Decimal(1) / 10_000_000),
@@ -51,8 +51,17 @@ struct ValueCoercionTests {
         ("1E+3", Decimal(1_000)),
         ("7", Decimal(7))
     ])
-    func aDecimalIsReadTheSameInEveryLocale(_ text: String, _ expected: Decimal) {
+    func aDecimalIsReadWithAPointAsItsSeparator(_ text: String, _ expected: Decimal) {
         #expect(ValueCoercion.decimal(writtenAs: text) == expected)
+    }
+
+    /// Text a locale formats for people isn't a decimal as kept state writes it: refused, never read as its prefix
+    /// (German `1.234,5` as 1.234, French `1 234,5` as 1). Foundation's own formatter writes each case, so it's the text
+    /// a device in that locale really shows.
+    @Test(arguments: ["de_DE", "fr_FR", "hi_IN", "ar_EG"])
+    func textALocaleFormatsForPeopleIsRefused(_ locale: String) {
+        let shown = (Decimal(12_345) / 10).formatted(.number.locale(Locale(identifier: locale)))
+        #expect(ValueCoercion.decimal(writtenAs: shown) == nil, "\(locale) shows \(shown)")
     }
 
     /// Only the whole text is a decimal: Foundation's parser reads a prefix (`12abc` as 12, `1,5` as 1), which kept
