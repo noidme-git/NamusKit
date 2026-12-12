@@ -1,0 +1,66 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+@MainActor
+struct FilterTokenTests {
+    @Test("Its X is read as Remove filter, then the filter's words, and Voice Control answers to that and to Remove")
+    func words() {
+        let applied = AppliedAccessibilityReading.values(in: FilterToken(String("Red")) {})
+        let words = applied.map(AccessibilityWords.init)
+        let remove = words.first { $0.label == "Remove filter Red" }
+        #expect(remove?.inputLabels == ["Remove filter Red", "Remove Red"])
+        #expect(remove?.value == nil)
+    }
+
+    /// The X is the kit's icon button, whose chrome draws the theme's focus ring and takes taps over the minimum area.
+    @Test("Its X is a control with the icon button's chrome, which draws the keyboard's focus ring")
+    func focusRing() {
+        let applied = AppliedAccessibilityReading.values(in: FilterToken(String("Red")) {})
+        #expect(applied.contains(ButtonChromeLook.labelAccessibility))
+        #expect(FilterTokenLook.removeSymbol == "xmark")
+    }
+
+    @Test("Removing writes the facet's identifier redacted, never in the clear, then runs the app's remove")
+    func remove() throws {
+        let log = ComponentLog()
+        var removed = 0
+        FilterTokenLook.remove(id: "colour-red", events: FilterTokenEvents(log: log.log)) { removed += 1 }
+        FilterTokenLook.remove(id: nil, events: FilterTokenEvents(log: log.log)) { removed += 1 }
+        #expect(removed == 2)
+        let entries = log.sink.entries
+        #expect(entries.map(\.category) == ["ui.filter-token", "ui.filter-token"])
+        let first = try #require(entries.first)
+        #expect(first.level == .info)
+        #expect(first.message.hasPrefix("removed facet="))
+        #expect(!first.message.contains("colour-red"))
+        #expect(entries.last?.message == "removed")
+    }
+
+    @Test(
+        "Its words lead and its X trails, mirrored right to left, in every theme",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        try ComponentDirection.expect(
+            ComponentDirection.red,
+            isLeading: true,
+            in: FilterToken(ComponentDirection.probe(ComponentDirection.red)) {},
+            family: family,
+            direction: direction
+        )
+    }
+
+    @Test(
+        "Its words in each script show whole beside the X, wrapping at the largest sizes",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let width = textSize.isAccessibilitySize ? ScriptRenderingTests.labelWidth : nil
+        let title = textSize.isAccessibilitySize ? sample.title : sample.label
+        try ScriptRenderingTests.checkTitle(title, textSize: textSize, width: width) { title in
+            FilterToken(title) {}
+        }
+    }
+}

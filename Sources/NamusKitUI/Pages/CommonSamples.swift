@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules every kind of app shows: the footnote, the feature row, gated content, the sponsored
+/// The samples of the components every kind of app shows: the footnote, the feature row, gated content, the sponsored
 /// mark, the banner's bar style and links that ask before they open.
 enum CommonSample: String, CaseIterable {
     case footnote
@@ -16,7 +16,7 @@ enum CommonSample: String, CaseIterable {
     case linkConfirmation
 }
 
-/// One of the common molecules' samples, drawn with the theme above it.
+/// One of the common samples, drawn with the theme above it.
 struct CommonSampleView: View {
     let sample: CommonSample
 

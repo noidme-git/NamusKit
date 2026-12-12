@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules and organisms for what people share or check with each other: a place, a contact
+/// The samples of the components for what people share or check with each other: a place, a contact
 /// someone shared and a security code two people compare.
 enum ShareSample: String, CaseIterable {
     case placeRow

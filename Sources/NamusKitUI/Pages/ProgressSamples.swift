@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules that show where something is: pages, deadlines, steps and histories.
+/// The samples of the components that show where something is: pages, deadlines, steps and histories.
 enum ProgressSample: String, CaseIterable {
     case pageIndicator
     case pageIndicatorWindowed
@@ -14,7 +14,7 @@ enum ProgressSample: String, CaseIterable {
     case statusTimelineExpandable
 }
 
-/// One of the progress molecules' samples, drawn with the theme above it.
+/// One of the progress samples, drawn with the theme above it.
 struct ProgressSampleView: View {
     let sample: ProgressSample
 

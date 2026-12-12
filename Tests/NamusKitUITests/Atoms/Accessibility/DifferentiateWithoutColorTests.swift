@@ -31,38 +31,15 @@ struct DifferentiateWithoutColorTests {
         }
     }
 
-    @Test("Each step's status shows by its mark or its fill, not its colour alone")
-    func stepMarker() {
-        let palette = Theme.glass.palette(for: .light)
-        let shapes = [ProgressStep.Status.upcoming, .current, .complete, .failed].map { status in
-            let look = StepMarkerLook(status: status, number: 2, in: palette)
-            return "\(look.fill == nil ? "ring" : "filled") \(look.mark)"
-        }
-        #expect(Set(shapes).count == shapes.count)
-    }
-
     @Test("A selection mark's states are different symbols", arguments: SelectionMark.Style.allCases)
     func selectionMark(style: SelectionMark.Style) {
         #expect(SelectionMarkLook.symbol(style, isSelected: true) != SelectionMarkLook.symbol(style, isSelected: false))
     }
 
-    @Test("A selected chip leads with a checkmark, and a symbol toggle is filled while it's on")
+    @Test("A symbol toggle is filled while it's on")
     func selection() {
-        #expect(ChipLook(isSelected: true).symbol(nil) == ChipLook.selectionSymbol)
         #expect(SymbolToggleLook.variant(isOn: true) == .fill)
         #expect(SymbolToggleLook.variant(isOn: false) == SymbolVariants.none)
-    }
-
-    /// The last hour of a countdown was only the warning's colour.
-    @Test("With the setting on, a countdown ending soon leads with an hourglass; otherwise no phase shows a symbol")
-    func countdown() {
-        #expect(CountdownPhase.endingSoon.symbol(differentiatesWithoutColor: true) != nil)
-        for phase in CountdownPhase.allCases {
-            #expect(phase.symbol(differentiatesWithoutColor: false) == nil)
-            if phase != .endingSoon {
-                #expect(phase.symbol(differentiatesWithoutColor: true) == nil, "\(phase)")
-            }
-        }
     }
 
     /// A focused field's edge and an invalid one's are the same width, so they differed only in colour.

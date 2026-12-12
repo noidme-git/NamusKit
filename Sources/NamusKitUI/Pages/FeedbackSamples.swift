@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules that answer what people do or show how others answered: the toast, the swipe action
+/// The samples of the components that answer what people do or show how others answered: the toast, the swipe action
 /// bar under a card, with its allowances and a boost under way, and the rows of a rating breakdown.
 enum FeedbackSample: String, CaseIterable {
     case toast
@@ -14,7 +14,7 @@ enum FeedbackSample: String, CaseIterable {
     case swipeActionBarBoosted
 }
 
-/// One of the feedback molecules' samples, drawn with the theme above it.
+/// One of the feedback samples, drawn with the theme above it.
 struct FeedbackSampleView: View {
     let sample: FeedbackSample
 

@@ -1,7 +1,7 @@
 import NamusKitLanguage
 
 /// The components the renderer draws itself: SwiftUI's layout and standard controls, styled by NamusKitUI, the
-/// NamusKitUI atoms and molecules the language names, and the renderer's own layout nodes.
+/// NamusKitUI components the language names, and the renderer's own layout nodes.
 ///
 /// Each case's raw value is the component type a definition writes, and ``schema`` is what the validator checks a node
 /// of it against. A node's properties are its Swift initialiser's labels, its first unlabelled argument named for its
@@ -30,7 +30,7 @@ enum StandardComponent: String, CaseIterable, Sendable {
     case picker = "Picker"
     case progressView = "ProgressView"
     case gauge = "Gauge"
-    // NamusKitUI atoms
+    // NamusKitUI marks and values
     case avatar = "Avatar"
     case badge = "Badge"
     case chip = "Chip"
@@ -47,7 +47,7 @@ enum StandardComponent: String, CaseIterable, Sendable {
     case indicatorDot = "IndicatorDot"
     case verificationBadge = "VerificationBadge"
     case imagePlaceholder = "ImagePlaceholder"
-    // NamusKitUI molecules
+    // NamusKitUI blocks: a code, a row, a banner, an empty state
     case qrCodeImage = "QRCodeImage"
     case listRow = "ListRow"
     case banner = "Banner"

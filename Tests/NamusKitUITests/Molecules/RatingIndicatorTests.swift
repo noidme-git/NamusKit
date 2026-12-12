@@ -58,11 +58,11 @@ struct RatingIndicatorTests {
 
     @Test(
         "The stars lead: on the left left to right and on the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let star = family.theme.palette(for: .light).warning.text
-        try MoleculeDirection.expect(
+        try ComponentDirection.expect(
             star,
             isLeading: true,
             in: RatingIndicator(Self.rated),
@@ -78,17 +78,17 @@ struct RatingIndicatorTests {
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         // On a narrow phone, so a rating that kept its parts side by side at the accessibility sizes overflows.
         for style in RatingIndicator.Style.allCases {
-            try MoleculeScripts.expectNativeDigits(
+            try ComponentScripts.expectNativeDigits(
                 RatingIndicator(Self.rated, style: style),
                 sample: sample,
                 textSize: textSize,
-                width: MoleculeScripts.narrowWidth
+                width: ComponentScripts.narrowWidth
             )
         }
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             RatingIndicator(RatingSummary(average: 0, count: 0)),
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 

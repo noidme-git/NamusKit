@@ -20,40 +20,40 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case conversation(ConversationSample)
     /// A sample of a gesture modifier: a swipe, a selectable row, a view that snaps to corners, a hold.
     case gesture(GestureSample)
-    /// A sample of a molecule that shows where something is: pages, a deadline, steps, a history.
+    /// A sample of a component that shows where something is: pages, a deadline, steps, a history.
     case progress(ProgressSample)
-    /// A sample of a molecule that shows or takes content: a rating, tags, a section header, long words, a fact.
+    /// A sample of a component that shows or takes content: a rating, tags, a section header, long words, a fact.
     case content(ContentSample)
-    /// A sample of a molecule people choose or adjust with: a quantity stepper, a range slider, a chip group, a filter
+    /// A sample of a component people choose or adjust with: a quantity stepper, a range slider, a chip group, a filter
     /// token, a sort menu.
     case input(InputSample)
-    /// A sample of a molecule that shows something: a price label, a rating, a loaded image, a failed empty state, an
+    /// A sample of a component that shows something: a price label, a rating, a loaded image, a failed empty state, an
     /// action bar.
     case display(DisplaySample)
-    /// A sample of a molecule people fill in forms with: a phone number field, a form field, a cooldown button.
+    /// A sample of a component people fill in forms with: a phone number field, a form field, a cooldown button.
     case form(FormSample)
-    /// A sample of a molecule every kind of app shows: a footnote, a feature row, gated content, a sponsored mark, a
+    /// A sample of a component every kind of app shows: a footnote, a feature row, gated content, a sponsored mark, a
     /// banner's bar, links that ask before they open.
     case common(CommonSample)
-    /// A sample of a molecule people type or copy into: a search field, a suggestion row, a code field, copyable text.
+    /// A sample of a component people type or copy into: a search field, a suggestion row, a code field, copyable text.
     case entry(EntrySample)
-    /// A sample of a molecule that answers what people do: a toast, a swipe action bar, a histogram row.
+    /// A sample of a component that answers what people do: a toast, a swipe action bar, a histogram row.
     case feedback(FeedbackSample)
-    /// A sample of a molecule about a person: an avatar's presence dot, edit button and ring, an address card.
+    /// A sample of a component about a person: an avatar's presence dot, edit button and ring, an address card.
     case people(PeopleSample)
-    /// A sample of a molecule a conversation is made of: a time line, a notice, typing, reactions, a voice message, a
+    /// A sample of a component a conversation is made of: a time line, a notice, typing, reactions, a voice message, a
     /// transfer, the send button, the jump button.
     case chat(ChatSample)
-    /// A sample of a molecule a call or a contact's page is made of: an action tile, a call's header, a call row.
+    /// A sample of a component a call or a contact's page is made of: an action tile, a call's header, a call row.
     case call(CallSample)
-    /// A sample of a molecule that measures or sets out values: a scale, a threshold, how complete something is, a
+    /// A sample of a component that measures or sets out values: a scale, a threshold, how complete something is, a
     /// table.
     case measure(MeasureSample)
     /// A sample of what people share or check with each other: a place, a shared contact, a security code.
     case share(ShareSample)
-    /// A sample of a molecule a camera screen is made of: the shutter.
+    /// A sample of a component a camera screen is made of: the shutter.
     case media(MediaSample)
-    /// A sample of a molecule an app's settings are made of: the theme picker.
+    /// A sample of a component an app's settings are made of: the theme picker.
     case setting(SettingSample)
 
     static var allCases: [ComponentSample] {
@@ -135,26 +135,6 @@ struct ComponentSampleView: View {
         case .media(let sample): MediaSampleView(sample: sample)
         case .setting(let sample): SettingSampleView(sample: sample)
         }
-    }
-}
-
-/// A stand-in for a photo behind controls over media: a gradient of the palette's fills.
-struct MediaBackdrop<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        content
-            .padding(theme.spacing.large)
-            .background(
-                LinearGradient(
-                    colors: [theme.palette.accent.fill, theme.palette.success.fill, theme.palette.warning.fill],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: SurfaceShape.roundedRectangle(radius: theme.corners.large)
-            )
     }
 }
 

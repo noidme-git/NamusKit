@@ -24,6 +24,7 @@ extension LogCoverageTests {
         case haptic
         case textRole
         case icon
+        case iconTile
         case separator
         case priceText
         case originalPriceText
@@ -87,6 +88,8 @@ extension LogCoverageTests {
                 "textRole(_:) only sets a font and a colour from the theme."
             case .icon:
                 "Icon only draws the symbol it's given; nothing in it can be tapped or changes by itself."
+            case .iconTile:
+                "IconTile only draws the icon it's given on its fill; nothing in it can be tapped or changes by itself."
             case .separator:
                 "Separator only draws a line."
             case .priceText:

@@ -2,7 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    /// What VoiceOver gets from one of the feedback molecules' samples.
+    /// What VoiceOver gets from one of the feedback samples.
     static func feedbackReading(of sample: FeedbackSample) -> Reading {
         switch sample {
         case .toast:

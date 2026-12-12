@@ -2,7 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    /// What VoiceOver gets from one of the form molecules' samples.
+    /// What VoiceOver gets from one of the form samples.
     static func formReading(of sample: FormSample) -> Reading {
         switch sample {
         case .phoneField, .phoneFieldInvalid:
@@ -51,7 +51,7 @@ extension AccessibilityCoverageTests {
         .element(FormFieldLook.inputAccessibility(label: Text(verbatim: label), isRequired: isRequired, error: error))
     }
 
-    /// What VoiceOver gets from one of the common molecules' samples.
+    /// What VoiceOver gets from one of the common samples.
     static func commonReading(of sample: CommonSample) -> Reading {
         switch sample {
         case .footnote:
@@ -88,7 +88,7 @@ extension AccessibilityCoverageTests {
 }
 
 extension LogCoverageTests {
-    /// What one of the form molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// What one of the form samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `FormSampleView`.
     static func formDuty(of sample: FormSample) -> Duty {
         switch sample {
@@ -101,7 +101,7 @@ extension LogCoverageTests {
         }
     }
 
-    /// What one of the common molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// What one of the common samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `CommonSampleView`.
     static func commonDuty(of sample: CommonSample) -> Duty {
         switch sample {

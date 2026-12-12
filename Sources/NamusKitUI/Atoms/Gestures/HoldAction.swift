@@ -380,17 +380,18 @@ enum HoldLook {
     }
 }
 
-/// A button to hold, with a ring that fills as it's held, in a preview.
+/// A symbol to hold, with a ring that fills as it's held, in a preview: the kit's ring drawn on its own, as the
+/// atoms' previews show only atoms.
 private struct HoldActionPreview: View {
     @State private var held = 0.0
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
+        let arc = TrackLook.fill(tone: .danger, isEnabled: true, in: theme.palette)
         Icon(systemImage: "sos", coloring: .danger, textStyle: .title2)
             .padding(theme.spacing.large)
             .overlay {
-                ProgressView(value: held)
-                    .progressViewStyle(.ring(tone: .danger))
+                RingRenderer(track: theme.palette.fill, arcs: [RingRenderer.Arc(start: 0, end: held, color: arc)])
             }
             .holdAction(duration: .seconds(2), progress: $held, label: "Send alert") { _ in }
     }

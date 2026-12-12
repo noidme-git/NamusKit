@@ -76,7 +76,7 @@ struct RangeSliderTests {
 
     @Test("A drag the system cancelled ends: it writes where the thumb settled, and the next drag starts from there")
     func cancelledDrag() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let range = HeldValue(2_000.0...8_000.0)
         let scale = SliderScale(bounds: 0...10_000, step: 100)
         let selection = RangeSliderSelection.range(range.binding)
@@ -98,7 +98,7 @@ struct RangeSliderTests {
 
     @Test("A drag let go of writes where the thumb settled, without a cancellation")
     func releasedDrag() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let single = HeldValue(40.0)
         let scale = SliderScale(bounds: 0...100, step: 1)
         let selection = RangeSliderSelection.single(single.binding)
@@ -113,7 +113,7 @@ struct RangeSliderTests {
 
     @Test(
         "A drag moves a thumb by the share of the track it covers, towards the upper bound along the reading direction",
-        arguments: MoleculeDirection.directions
+        arguments: ComponentDirection.directions
     )
     func dragShare(direction: LayoutDirection) {
         let towardsUpper: CGFloat = direction == .rightToLeft ? -50 : 50
@@ -155,7 +155,7 @@ struct RangeSliderTests {
 
     @Test("A swipe or an arrow key moves a thumb one step and writes what moved and where it settled")
     func stepping() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let range = HeldValue(1_000.0...5_000.0)
         let scale = SliderScale(bounds: 0...10_000, step: 100)
         let events = RangeSliderEvents(log: log.log)
@@ -197,7 +197,7 @@ struct RangeSliderTests {
         let palette = family.theme.palette(for: .light)
         let ring = FocusRingLook.color(in: palette, borders: family.theme.borders)
         func pixels(isFocused: Bool) throws -> Pixels {
-            try MoleculeDirection.draw(
+            try ComponentDirection.draw(
                 RangeSliderThumbFace(isDragging: false, isFocused: isFocused),
                 in: family,
                 direction: .leftToRight
@@ -211,7 +211,7 @@ struct RangeSliderTests {
 
     @Test(
         "The filled track starts at the leading end: the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let fill = TrackLook.fill(tone: .accent, isEnabled: true, in: family.theme.palette(for: .light))
@@ -225,7 +225,7 @@ struct RangeSliderTests {
             format: .number
         )
             .frame(width: 240)
-        try MoleculeDirection.expect(fill, isLeading: true, in: slider, family: family, direction: direction)
+        try ComponentDirection.expect(fill, isLeading: true, in: slider, family: family, direction: direction)
     }
 
     @Test(
@@ -233,12 +233,12 @@ struct RangeSliderTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             RangeSlider(title, value: .constant(1_000...5_000), in: 0...10_000, step: 100, format: .number)
         }
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             RangeSlider(String(sample.label), value: .constant(17...77), in: 0...100, format: .number)
-                .frame(width: MoleculeScripts.narrowWidth),
+                .frame(width: ComponentScripts.narrowWidth),
             sample: sample,
             textSize: textSize
         )
@@ -262,7 +262,7 @@ extension RangeSliderTests {
     /// With a minimum distance of zero, a plain tap on a thumb ended as a drag, and wrote an adjustment at info.
     @Test("A tap on a thumb, or a drag back to where it began, writes no adjustment; a cancelled one only its cancel")
     func tapWritesNothing() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let scale = SliderScale(bounds: 0...100, step: 1)
         let selection = RangeSliderSelection.single(HeldValue(40.0).binding)
         let tap = try #require(selection.drag(nil, grabbed: .value, movedBy: 0, in: scale))
@@ -274,7 +274,7 @@ extension RangeSliderTests {
 
     @Test("A step at a bound, or against the other thumb, moves nothing and is written as refused at warning")
     func stepRefusedAtBound() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = RangeSliderEvents(log: log.log)
         let scale = SliderScale(bounds: 0...10_000, step: 100)
         let range = HeldValue(0.0...5_000.0)

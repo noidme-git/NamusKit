@@ -22,22 +22,22 @@ struct StringCatalogTests {
         // Rings and gestures.
         "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right",
         "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss",
-        // Molecules: ratings, pages, tags, countdowns, steps, timelines and long words.
+        // Ratings, pages, tags, countdowns, steps, timelines and long words.
         "Rating", "No rating", "%lld of %lld", "In common", "%lld in common", "Ending soon",
         "Step %lld of %lld, not started", "Step %lld of %lld, current", "Step %lld of %lld, done",
         "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read more",
         "Read less",
-        // Molecules: prices, ratings, choosing and adjusting, images, failures.
+        // Prices, ratings, choosing and adjusting, images, failures.
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
         "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
         "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
-        // Molecules: forms and common, batch C2.
+        // Forms and common, batch C2.
         "Country code", "Phone number", "%@, required", "%lld/%lld", "%lld characters left",
         "%lld characters over the limit", "Show password", "Hide password", "Available in %@", "%@ is available",
         "Available now", "Learn more", "Sponsored", "Why am I seeing this ad?", "Why this ad", "Open this link?",
         "It goes to %@.", "This address is written in another alphabet, so it can look like a site you know.",
         "This address has a name before an @, which can hide the site it really goes to.",
-        // Molecules: a conversation's flags, reactions, voice messages, transfers, composer and calls.
+        // A conversation's flags, reactions, voice messages, transfers, composer and calls.
         "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
         "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
         "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
@@ -48,18 +48,18 @@ struct StringCatalogTests {
         "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
         "Info",
-        // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
+        // Spoken lists, swipe actions, search, codes, copying, addresses and avatars.
         "%@, %@", "%lld left", "%@ left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear",
         "Recent search", "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@",
         "Code not accepted", "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
-        // Molecules: stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
+        // Stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
         "%lld more people", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
         "Suggestions", "Asks you to confirm", "Coupon code", "Apply", "Applied", "Code applied",
         "Couldn't apply the code", "This code isn't valid", "This code has expired",
         "This code doesn't apply to this order", "This code has already been used", "Passcode",
         "%lld of %lld digits entered", "Delete digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
         "Passcode not accepted", "Too many attempts", "Try again in", "Try again now",
-        // Molecules, batch P2b: measures, sharing, the shutter, the theme picker and allowances.
+        // Batch P2b: measures, sharing, the shutter, the theme picker and allowances.
         "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
         "Recording video", "Video recording stopped", "Appearance", "Units", "%lld rows", "%@, highlighted",
         "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",

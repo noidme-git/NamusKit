@@ -22,7 +22,7 @@ import SwiftUI
 /// Don't use it for a long list: it lays out every view at once, so a long one belongs in a `List` or a lazy grid.
 ///
 /// - Made of: a SwiftUI `Layout`, spaced by the theme's spacing; the views are the caller's.
-/// - Used by: ``TagList``, and an app's chips, tags, swatches and filters.
+/// - Used by: ``AddressCard``, ``TagList``, and an app's chips, tags, swatches and filters.
 public struct FlowStack<Content: View>: View {
     private let alignment: HorizontalAlignment
     private let spacing: KeyPath<Spacing, CGFloat>
@@ -172,7 +172,7 @@ struct FlowArrangement: Equatable {
     ThemesPreview {
         FlowStack {
             ForEach(["Hiking", "Jazz", "Cooking", "Travel", "Photography", "Chess", "Yoga"], id: \.self) { interest in
-                Chip(interest)
+                Text(verbatim: interest)
             }
         }
         .frame(width: 240)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules a call and a contact's page are made of: action tiles, a call's header and a calls
+/// The samples of the components a call and a contact's page are made of: action tiles, a call's header and a calls
 /// list's rows.
 enum CallSample: String, CaseIterable {
     case actionTiles
@@ -18,7 +18,7 @@ enum CallSample: String, CaseIterable {
     case callRowRepeated
 }
 
-/// One of the call molecules' samples, drawn with the theme above it.
+/// One of the call samples, drawn with the theme above it.
 struct CallSampleView: View {
     let sample: CallSample
 

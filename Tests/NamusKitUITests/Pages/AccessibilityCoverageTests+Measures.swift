@@ -2,7 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    /// What VoiceOver gets from one of the measuring molecules' samples.
+    /// What VoiceOver gets from one of the measuring samples.
     static func measureReading(of sample: MeasureSample) -> Reading {
         switch sample {
         case .scaleIndicator:
@@ -57,7 +57,7 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// What VoiceOver gets from one of the media molecules' samples.
+    /// What VoiceOver gets from one of the media samples.
     static func mediaReading(of sample: MediaSample) -> Reading {
         switch sample {
         case .shutterButton:
@@ -79,7 +79,7 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// What VoiceOver gets from one of the settings molecules' samples.
+    /// What VoiceOver gets from one of the settings samples.
     static func settingReading(of sample: SettingSample) -> Reading {
         switch sample {
         case .themePicker:

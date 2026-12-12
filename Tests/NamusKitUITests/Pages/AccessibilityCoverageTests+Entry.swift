@@ -2,7 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    /// What VoiceOver gets from one of the entry molecules' samples.
+    /// What VoiceOver gets from one of the entry samples.
     static func entryReading(of sample: EntrySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:

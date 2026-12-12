@@ -3,10 +3,12 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The atoms that hold words or numbers, drawn in Hindi, Tamil and Telugu, and with the digits those languages write
-/// in, at the default text size and the largest: what they draw stays inside their frame, numbers are drawn in the
-/// script's own digits, and words and numbers aren't cut short or drawn over the view's other parts. Before, no test
-/// drew a word of these scripts, and the largest text size was only checked to draw something.
+/// The checks the script tests share, and the text sizes and widths they draw at. Those tests draw the views that hold
+/// words or numbers in Hindi, Tamil and Telugu, and with the digits those languages write in, at the default text size
+/// and the largest: what they draw stays inside their frame, numbers are drawn in the script's own digits, and words
+/// and numbers aren't cut short or drawn over the view's other parts. Before, no test drew a word of these scripts, and
+/// the largest text size was only checked to draw something. Each view's script tests sit at its level, beside its
+/// other tests or in ``ScriptRenderingMoleculeTests`` and ``ScriptRenderingOrganismTests``.
 ///
 /// A view that cuts text short ends it in an ellipsis where it runs out of room, so it draws the text, and the same
 /// text with more after it, alike: that's how these tests find text cut short inside a fixed frame. Where a view grows
@@ -22,8 +24,8 @@ struct ScriptRenderingTests {
     nonisolated static let latinDigits = Locale(identifier: "en_IN")
     /// A narrow space for a chip's or a badge's words, in points: less than a several-word title needs on one line.
     static let labelWidth: CGFloat = 160
-    /// A narrow phone's width less its margins, in points: where the atoms' and molecules' script tests draw a view
-    /// that holds a title.
+    /// A narrow phone's width less its margins, in points: where the components' script tests draw a view that holds a
+    /// title.
     static let narrowWidth: CGFloat = 288
 
     @Test("The cut-short check finds text that ends in an ellipsis, and passes text drawn whole")
@@ -65,108 +67,6 @@ struct ScriptRenderingTests {
             title.font(.caption)
                 .background(alignment: .leading) { Rectangle().fill(Color.blue).frame(width: 20) }
         } > ScriptDrawing.noticeableDifference)
-    }
-
-    @Test("An avatar's initials stay inside its circle, whole", arguments: ScriptSample.all, textSizes)
-    func avatarInitials(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let initials = AvatarLook.initials(from: sample.name)
-        #expect(!initials.isEmpty, "the name has initials to draw")
-        let textScale: CGFloat = textSize.isAccessibilitySize ? 2 : 1
-        for size in [Avatar.Size.small, .medium, .extraLarge] {
-            let drawn = try ScriptDrawing.draw(Avatar(sample.name, size: size), textSize: textSize)
-            #expect(drawn.pixels.isVisible(inside: drawn.frame))
-            #expect(!drawn.overflows, "\(size)")
-            let diameter = size.diameter(density: .regular, textScale: textScale)
-            func mark(_ text: String) throws -> ScriptDrawing.Drawn {
-                let mark = AvatarMark(initials: text, systemImage: nil, diameter: diameter)
-                return try ScriptDrawing.draw(mark.frame(width: diameter, height: diameter), textSize: textSize)
-            }
-            #expect(ScriptDrawing.differ(try mark(initials), try mark(initials + "W")), "cut short in \(size)")
-        }
-    }
-
-    @Test(
-        "A step marker's number is drawn in the script's own digits, whole and inside the marker",
-        arguments: ScriptSample.all, textSizes
-    )
-    func stepMarkerNumbers(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        #expect(7.formatted(.number.locale(sample.nativeDigits)) == sample.seven, "the locale writes its own digits")
-        func drawn(_ number: Int, locale: Locale) throws -> ScriptDrawing.Drawn {
-            try ScriptDrawing.draw(StepMarker(status: .current, number: number), textSize: textSize, locale: locale)
-        }
-        for number in [7, 12, 99] {
-            let native = try drawn(number, locale: sample.nativeDigits)
-            #expect(!native.overflows, "\(number)")
-            // One digit more after the number: alike only if the number already ended in an ellipsis.
-            let longer = try drawn(number * 10 + 1, locale: sample.nativeDigits)
-            #expect(ScriptDrawing.differ(native, longer), "\(number) is cut short")
-            let latin = try drawn(number, locale: Self.latinDigits)
-            #expect(ScriptDrawing.differ(native, latin), "\(number) is drawn in the script's digits")
-        }
-    }
-
-    @Test(
-        "A badge's count is drawn in the script's own digits, and it and its words stay inside it",
-        arguments: ScriptSample.all, textSizes
-    )
-    func badges(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let badges: [(String, Badge)] = [
-            ("count", Badge(count: 7)),
-            ("overflow", Badge(count: 1_000)),
-            ("label", Badge(Text(verbatim: sample.label)))
-        ]
-        for (name, badge) in badges {
-            let drawn = try ScriptDrawing.draw(badge, textSize: textSize, locale: sample.nativeDigits)
-            #expect(drawn.pixels.isVisible(inside: drawn.frame), "\(name)")
-            #expect(!drawn.overflows, "\(name)")
-        }
-        for (name, badge) in badges.prefix(2) {
-            let native = try ScriptDrawing.draw(badge, textSize: textSize, locale: sample.nativeDigits)
-            let latin = try ScriptDrawing.draw(badge, textSize: textSize, locale: Self.latinDigits)
-            #expect(ScriptDrawing.differ(native, latin), "\(name) is drawn in the script's digits")
-        }
-    }
-
-    /// A badge's words take one line at the default sizes, so labels line up; at accessibility sizes they take as
-    /// many lines as they need.
-    @Test(
-        "A badge's words show whole at its own width, and at accessibility sizes wrap in a narrow space, over its fill",
-        arguments: ScriptSample.all, textSizes
-    )
-    func badgeTitle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try Self.checkTitle(sample.label, textSize: textSize) { Badge($0) }
-        if textSize.isAccessibilitySize {
-            try Self.checkTitle(sample.title, textSize: textSize, width: Self.labelWidth) { Badge($0) }
-        }
-    }
-
-    /// A chip's title takes one line at the default sizes, so chips line up; at accessibility sizes it takes as many
-    /// lines as it needs.
-    @Test(
-        "A chip's title shows whole at its own width, and at accessibility sizes wraps in a narrow space, on the chip",
-        arguments: ScriptSample.all, textSizes
-    )
-    func chipTitle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let width = textSize.isAccessibilitySize ? Self.labelWidth : nil
-        let title = textSize.isAccessibilitySize ? sample.title : sample.label
-        try Self.checkTitle(title, textSize: textSize, width: width) { Chip($0, systemImage: "bell") }
-        try Self.checkTitle(title, textSize: textSize, width: width) { Chip($0, isSelected: true) }
-    }
-
-    @Test(
-        "A code's box is as wide as the script's widest digit, which stays inside it",
-        arguments: ScriptSample.all, textSizes
-    )
-    func codeBoxes(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let digits = (0...9).map { $0.formatted(.number.locale(sample.nativeDigits)) }
-        let latin = try ScriptDrawing.draw(CodeCharacterBox(character: "0", alphabet: .digits), textSize: textSize)
-        for digit in digits {
-            let character = try #require(digit.first)
-            let box = CodeCharacterBox(character: character, alphabet: .digits)
-            let drawn = try ScriptDrawing.draw(box, textSize: textSize)
-            #expect(!drawn.overflows, "\(digit)")
-            #expect(drawn.pixels.width == latin.pixels.width, "every box of a code is one width: \(digit)")
-        }
     }
 
     /// Draws the view `make` builds around `title` at its ideal width and checks nothing is drawn outside the view and

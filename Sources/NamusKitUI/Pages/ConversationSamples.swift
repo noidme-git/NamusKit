@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the shapes, marks and text a conversation shows, and of the extensions that came with them: filled
-/// icons, symbol badges, a person's colour and timestamps that name days.
+/// The samples of the shapes, marks and text a conversation shows, and of the extensions that came with them: icon
+/// tiles, symbol badges, a person's colour and timestamps that name days.
 enum ConversationSample: String, CaseIterable {
     case bubbleOutgoingRun
     case bubbleIncoming
@@ -22,7 +22,7 @@ enum ConversationSample: String, CaseIterable {
     case timestampCompact
     case timestampDay
     case timestampLastSeen
-    case iconFilled
+    case iconTile
     case badgeSymbol
 }
 
@@ -115,10 +115,10 @@ struct ConversationSampleView: View {
             TimestampText(Self.moment, style: .day)
         case .timestampLastSeen:
             TimestampText(Self.moment, style: .lastSeen)
-        case .iconFilled:
+        case .iconTile:
             HStack(spacing: theme.spacing.small) {
-                Icon(systemImage: "wifi").filled(fill: .accent)
-                Icon(systemImage: "bell.badge.fill").filled(in: .circle, fill: .danger)
+                IconTile(Icon(systemImage: "wifi"), fill: .accent)
+                IconTile(Icon(systemImage: "bell.badge.fill"), fill: .danger, in: .circle)
             }
         case .badgeSymbol:
             HStack(spacing: theme.spacing.small) {

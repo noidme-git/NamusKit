@@ -12,12 +12,14 @@ extension WebsiteGallery {
     }
 
     /// The level each sample sits at, read from the kit's sources, where a component's folder decides its level: a
-    /// sample sits at the highest level among the kit's public types its case of the samples' view names, directly or
-    /// through the helpers in the same file it calls, and at ``Level/atoms`` where it names none (a modifier or a
-    /// style alone). A public method a folder adds to another type, such as `presence(_:)` on ``Avatar`` among the
-    /// molecules, counts as "Avatar.presence" at that folder's level, named where a case names both the type and the
-    /// method. So a component that moves folder, or a new sample that shows an organism, is placed right with nothing
-    /// to list by hand.
+    /// sample sits at the highest level among the kit's components its case of the samples' view names, directly or
+    /// through the helpers in the same file it calls, and at ``Level/atoms`` where it names none. A component is named
+    /// by the words a case writes to show it: a public type by its name; a public method a folder adds to another
+    /// type, such as `presence(_:)` on ``Avatar`` among the organisms, as "Avatar.presence", by both words; a modifier
+    /// a folder adds to every view, such as `concealed(_:label:)`, by its name; and a style's shorthand, such as
+    /// `.buttonStyle(.primary)` for ``PrimaryButtonStyle`` among the molecules, as "buttonStyle.primary", by the
+    /// modifier and the shorthand. Each counts at the level of the folder that declares it. So a component that moves
+    /// folder, or a new sample that shows an organism, is placed right with nothing to list by hand.
     struct Levels {
         /// The kit's levels a component's folder can be, lowest first: pages hold the samples themselves.
         static let componentLevels: [Level] = [.atoms, .molecules, .organisms, .templates]
@@ -27,15 +29,9 @@ extension WebsiteGallery {
         /// The kit's public types each sample names, by its ``WebsiteGallery/id(of:)``.
         let names: [String: Set<String>]
 
-        /// The kit's own levels, read from its sources: `Sources/NamusKitUI`, four folders up from this file.
+        /// The kit's own levels, read from its sources.
         static func kit() throws -> Levels {
-            let sources = URL(filePath: #filePath)
-                .deletingLastPathComponent() // Pages
-                .deletingLastPathComponent() // NamusKitUITests
-                .deletingLastPathComponent() // Tests
-                .deletingLastPathComponent()
-                .appending(path: "Sources/NamusKitUI")
-            return try Levels(sources: sources)
+            try Levels(sources: KitSources.root)
         }
 
         /// The levels read from a kit's sources at `sources`, with a folder for each level and the samples' views
@@ -44,8 +40,10 @@ extension WebsiteGallery {
             var components: [String: Level] = [:]
             for level in Self.componentLevels {
                 let folder = sources.appending(path: level.rawValue.capitalized, directoryHint: .isDirectory)
-                for text in try Self.swiftFiles(in: folder) {
-                    for name in Self.publicTypes(in: text) + Self.extensionMethods(in: text) {
+                for file in try KitSources.files(withExtension: "swift", in: folder) {
+                    let text = file.text
+                    for name in KitSources.publicTypes(in: text) + Self.extensionMethods(in: text)
+                        + Self.styleShorthands(in: text) {
                         components[name] = level
                     }
                 }
@@ -75,14 +73,10 @@ extension WebsiteGallery {
             return Self.componentLevels.last { levels.contains($0) } ?? .atoms
         }
 
-        /// The names of the public types declared at the top level of `text`.
-        static func publicTypes(in text: String) -> [String] {
-            let declaration = /^public (?:final )?(?:struct|enum|class|actor|protocol) (\w+)/.anchorsMatchLineEndings()
-            return text.matches(of: declaration).map { String($0.output.1) }
-        }
-
         /// The public methods `text` adds to other types in its top-level extensions, as "Type.method", such as
-        /// "Avatar.presence" from `extension Avatar { public func presence(…) }`.
+        /// "Avatar.presence" from `extension Avatar { public func presence(…) }`, and the modifiers it adds to every
+        /// view by their name alone, such as "toast" from `extension View { public func toast(…) }`: a case writes
+        /// `.toast(…)` on whatever view it draws.
         static func extensionMethods(in text: String) -> [String] {
             var methods: [String] = []
             var extended: String?
@@ -92,14 +86,21 @@ extension WebsiteGallery {
                 } else if line.hasPrefix("}") {
                     extended = nil
                 } else if let type = extended, let match = line.firstMatch(of: /^    public func (\w+)/) {
-                    methods.append("\(type).\(match.output.1)")
+                    methods.append(type == "View" ? String(match.output.1) : "\(type).\(match.output.1)")
                 }
             }
             return methods
         }
 
-        /// The components among `components` that a case naming `words` shows: the types it names, and the methods
-        /// added to another type whose type and method it names both.
+        /// The shorthands `text` declares for styles in its top-level extensions, as "modifier.shorthand", such as
+        /// "buttonStyle.primary" from `extension ButtonStyle where Self == PrimaryButtonStyle { public static var
+        /// primary … }`: a case writes `.buttonStyle(.primary)` to show the style.
+        static func styleShorthands(in text: String) -> [String] {
+            KitSources.styleShorthands(in: text).map { "\($0.modifier).\($0.shorthand)" }
+        }
+
+        /// The components among `components` that a case naming `words` shows: those whose every word, between the
+        /// dots of "Avatar.presence" or "buttonStyle.primary", it names.
         static func named(by words: Set<String>, among components: some Collection<String>) -> Set<String> {
             Set(components.filter { component in
                 let parts = component.split(separator: ".").map(String.init)
@@ -110,7 +111,8 @@ extension WebsiteGallery {
         /// The words each case of the first `switch sample` in `text` names, by the case's name, with the words of
         /// the helpers in the same file it calls, and theirs in turn; string literals and comments left out.
         static func caseNames(in text: String) -> [String: Set<String>] {
-            let lines = code(of: text).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            let code = KitSources.code(of: text)
+            let lines = code.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
             let helpers = helperWords(in: lines)
             guard let start = lines.firstIndex(where: { $0.contains("switch sample {") }) else { return [:] }
             var blocks: [(cases: [String], words: Set<String>)] = []
@@ -120,9 +122,9 @@ extension WebsiteGallery {
                     let cases = match.output.1.split(separator: ",").map {
                         String($0.trimmingCharacters(in: .whitespaces).dropFirst())
                     }
-                    blocks.append((cases, words(in: String(match.output.2))))
+                    blocks.append((cases, KitSources.words(in: String(match.output.2))))
                 } else if depth >= 1, !blocks.isEmpty {
-                    blocks[blocks.count - 1].words.formUnion(words(in: line))
+                    blocks[blocks.count - 1].words.formUnion(KitSources.words(in: line))
                 }
                 depth += line.count { $0 == "{" } - line.count { $0 == "}" }
                 if depth <= 0, index > start {
@@ -162,7 +164,7 @@ extension WebsiteGallery {
                 var depth = 0
                 var words = Set<String>()
                 for inner in lines[index...] {
-                    words.formUnion(Self.words(in: inner))
+                    words.formUnion(KitSources.words(in: inner))
                     depth += inner.count { $0 == "{" } - inner.count { $0 == "}" }
                     if depth <= 0 {
                         break
@@ -172,28 +174,6 @@ extension WebsiteGallery {
                 helpers[String(match.output.1), default: []].formUnion(words)
             }
             return helpers
-        }
-
-        /// `text` with its string literals emptied and its comments left out, so a word shown or said is never
-        /// taken for a type named.
-        static func code(of text: String) -> String {
-            text.replacing(/"(?:[^"\\\n]|\\.)*"/, with: "\"\"").replacing(/\/\/[^\n]*/, with: "")
-        }
-
-        /// The identifiers in `line`.
-        private static func words(in line: String) -> Set<String> {
-            Set(line.matches(of: /[A-Za-z_]\w*/).map { String($0.output) })
-        }
-
-        /// The text of every Swift file under `folder`, none when it has none.
-        private static func swiftFiles(in folder: URL) throws -> [String] {
-            let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
-            var texts: [String] = []
-            while let file = files?.nextObject() as? URL {
-                guard file.pathExtension == "swift" else { continue }
-                texts.append(try String(contentsOf: file, encoding: .utf8))
-            }
-            return texts
         }
     }
 }
