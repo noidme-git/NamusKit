@@ -10,7 +10,7 @@ screen Home() {
     match products {
       case .loading => ProgressView()
       case .empty => EmptyState("Nothing here yet", systemImage: "bag")
-      case .failed(kind) =>
+      case .failed =>
         EmptyState(
           "Couldn't load",
           systemImage: "wifi.exclamationmark",

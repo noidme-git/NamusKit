@@ -1399,7 +1399,7 @@ Example: a `match` in a view.
 match product {
   case .loading => ProgressView()
   case .empty => EmptyState(title: "Nothing here")
-  case .failed(kind) => EmptyState(title: "Couldn't load")
+  case .failed => EmptyState(title: "Couldn't load")
   case .loaded(p) =>
     ScrollView {
       Text(p.title, role: .title)
@@ -3280,9 +3280,10 @@ The value matched is a source, or a value of an enumeration type (N0401 for anot
   `match`, and the message lists the cases left. A case already matched by an arm above, an arm after
   `case _`, and `case _` when every case is already matched, are N1113 at the pattern.
 - For a source of type `loadable<T>`: `.loaded(v)` names its value, a `T`; `.failed(k)` names its error
-  kind, an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern, the name of
-  `.loaded` or `.failed` may be left out when the arm does not read it. An arm with several patterns names
-  nothing. Any other number of names is N0409.
+  kind, an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern, `.loaded` and
+  `.failed` take one name when the arm reads the payload, and none when it does not, so each arm has one
+  spelling. An arm with several patterns names nothing. Any other number of names is N0409, with the
+  span of the pattern.
 - An enumeration case of M1 has no payload, so its pattern takes no name (N0409).
 
 Counter-example: two files. `sizes.nms`:

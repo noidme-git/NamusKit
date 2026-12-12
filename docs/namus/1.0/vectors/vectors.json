@@ -2082,6 +2082,27 @@
    }
   },
   {
+   "id": "check-N0409-unread-payload-name",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.10.5",
+   "input": "check/N0409-unread-payload-name",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0409",
+    "file": "Items.nms",
+    "span": {
+     "start": 183,
+     "end": 196,
+     "line": 8,
+     "column": 12
+    }
+   }
+  },
+  {
    "id": "format-N1050-not-formatted",
    "kind": "format",
    "classes": [
