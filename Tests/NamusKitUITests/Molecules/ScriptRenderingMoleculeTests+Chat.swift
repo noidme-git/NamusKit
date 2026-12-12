@@ -53,7 +53,7 @@ extension ScriptRenderingMoleculeTests {
             direction: .incoming,
             outcome: .missed,
             callCount: 3,
-            date: CallMoleculeTests.moment
+            date: CallOrganismTests.moment
         )
         for view in [
             AnyView(CallRow(call, onCall: {}, onInfo: {})),
@@ -87,7 +87,7 @@ extension ScriptRenderingMoleculeTests {
     func timestampLine(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let locale = try #require(BuiltStrings.languages[sample.language])
         let line = TimestampLine(
-            CallMoleculeTests.moment,
+            CallOrganismTests.moment,
             status: .read,
             flags: [.edited, .starred, .pinned, .disappearing, .protected]
         )

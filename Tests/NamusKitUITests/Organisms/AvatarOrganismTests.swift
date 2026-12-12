@@ -4,7 +4,7 @@ import Testing
 @testable import NamusKitUI
 
 @MainActor
-struct AvatarMoleculeTests {
+struct AvatarOrganismTests {
     @Test("The presence dot shows, and VoiceOver hears \"Online\", only while the person is online or composing")
     func presence() {
         for presence in [Presence.online, .composing(.text), .composing(.audio)] {

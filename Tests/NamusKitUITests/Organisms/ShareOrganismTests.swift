@@ -5,7 +5,7 @@ import Testing
 
 /// The place row and the shared contact's card.
 @MainActor
-struct ShareMoleculeTests {
+struct ShareOrganismTests {
     static let cafe = Text(verbatim: "Corner Café")
 
     /// The café's row, with its address, distance and symbol.
