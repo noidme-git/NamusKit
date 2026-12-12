@@ -157,6 +157,18 @@ struct CountdownTextTests {
         let style = CountdownSpeech.style.locale(Locale(identifier: "en_US"))
         #expect(Duration.seconds(seconds).formatted(style) == words)
     }
+
+    /// The last hour of a countdown was only the warning's colour.
+    @Test("With the setting on, a countdown ending soon leads with an hourglass; otherwise no phase shows a symbol")
+    func countdown() {
+        #expect(CountdownPhase.endingSoon.symbol(differentiatesWithoutColor: true) != nil)
+        for phase in CountdownPhase.allCases {
+            #expect(phase.symbol(differentiatesWithoutColor: false) == nil)
+            if phase != .endingSoon {
+                #expect(phase.symbol(differentiatesWithoutColor: true) == nil, "\(phase)")
+            }
+        }
+    }
 }
 
 @MainActor

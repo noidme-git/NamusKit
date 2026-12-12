@@ -67,6 +67,16 @@ struct StepMarkerTests {
             }
         }
     }
+
+    @Test("Each step's status shows by its mark or its fill, not its colour alone")
+    func stepMarker() {
+        let palette = Theme.glass.palette(for: .light)
+        let shapes = [ProgressStep.Status.upcoming, .current, .complete, .failed].map { status in
+            let look = StepMarkerLook(status: status, number: 2, in: palette)
+            return "\(look.fill == nil ? "ring" : "filled") \(look.mark)"
+        }
+        #expect(Set(shapes).count == shapes.count)
+    }
 }
 
 struct StepMarkerMetricsTests {
@@ -76,6 +86,11 @@ struct StepMarkerMetricsTests {
     ] as [(CGFloat, CGFloat)])
     func growth(textScale: CGFloat, diameter: CGFloat) {
         #expect(StepMarkerMetrics.diameter(textScale: textScale) == diameter)
+    }
+
+    @Test("A step marker grows by the kit's rule for it: up to twice its size")
+    func growthRule() {
+        #expect(StepMarkerMetrics.growth == .twice)
     }
 }
 
