@@ -13,6 +13,9 @@ import NamusKitLanguage
 /// policy, and an endpoint's own `timeout` replaces the client's for each attempt. A request to a backend with no
 /// client fails with ``RendererError/noBackendClient(_:)``.
 ///
+/// `APIClient` reads a whole body before it returns, so a body longer than the request's `maximumResponseBytes` is
+/// read in full and then refused by the renderer, not cut short as it arrives.
+///
 /// ```swift
 /// let shop = APIClient(
 ///     baseURL: URL(string: "https://api.shop.example/v1/")!,
@@ -42,7 +45,7 @@ public struct APIBackendClient: BackendClient {
         self.log = log
     }
 
-    /// Sends `request` through its backend's client, and returns the response's body as it came.
+    /// Sends `request` through its backend's client, and returns the response's body as it came, whatever its length.
     ///
     /// - Throws: ``RendererError/noBackendClient(_:)`` when no client sends to the request's backend, and otherwise
     ///   the client's `APIError`.
