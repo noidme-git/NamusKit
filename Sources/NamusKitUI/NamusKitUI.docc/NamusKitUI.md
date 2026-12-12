@@ -369,6 +369,7 @@ ends with what it's made of and what uses it.
 
 ### Molecules
 
+- ``IconTile``
 - ``ListRow``
 - ``Banner``
 - ``BannerAnnouncement``

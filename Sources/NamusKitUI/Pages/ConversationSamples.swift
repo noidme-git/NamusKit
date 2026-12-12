@@ -117,8 +117,8 @@ struct ConversationSampleView: View {
             TimestampText(Self.moment, style: .lastSeen)
         case .iconFilled:
             HStack(spacing: theme.spacing.small) {
-                Icon(systemImage: "wifi").filled(fill: .accent)
-                Icon(systemImage: "bell.badge.fill").filled(in: .circle, fill: .danger)
+                IconTile(Icon(systemImage: "wifi"), fill: .accent)
+                IconTile(Icon(systemImage: "bell.badge.fill"), fill: .danger, in: .circle)
             }
         case .badgeSymbol:
             HStack(spacing: theme.spacing.small) {

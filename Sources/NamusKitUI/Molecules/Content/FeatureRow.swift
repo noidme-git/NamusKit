@@ -25,7 +25,7 @@ import SwiftUI
 /// Don't make it a button: a row people act on is a ``ListRow``. Don't use it for a plan's price or terms: Apple's
 /// StoreKit views show those, with this row beside them for what the plan includes.
 ///
-/// - Made of: an ``Icon`` filled in the tone, the title and detail in text roles, in the theme's side-by-side layout
+/// - Made of: an ``IconTile`` in the tone, the title and detail in text roles, in the theme's side-by-side layout
 ///   inside room for script marks.
 /// - Used by: an app's onboarding, "What's new", permission and plan screens.
 public struct FeatureRow: View {
@@ -82,9 +82,12 @@ public struct FeatureRow: View {
             stackedSpacing: theme.spacing.small
         )
         layout {
-            Icon(systemImage: systemImage, textStyle: tokens.resolvedIconTextStyle)
-                .filled(in: tokens.resolvedIconShape, fill: tone)
-                .viewAccessibility(.hidden)
+            IconTile(
+                Icon(systemImage: systemImage, textStyle: tokens.resolvedIconTextStyle),
+                fill: tone,
+                in: tokens.resolvedIconShape
+            )
+            .viewAccessibility(.hidden)
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 title
                     .textRole(roles.title)

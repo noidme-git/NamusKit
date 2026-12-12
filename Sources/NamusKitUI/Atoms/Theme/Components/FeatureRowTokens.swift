@@ -12,7 +12,7 @@ import SwiftUI
 /// ```
 public struct FeatureRowTokens: Sendable, Hashable {
     /// The shape the icon is filled in. Nil: a rounded square.
-    public var iconShape: Icon.FillShape?
+    public var iconShape: IconTile.FillShape?
     /// The text style the icon is sized by, so it grows with the text. Nil: the title 2 style.
     public var iconTextStyle: Font.TextStyle?
     /// The role the title is drawn in. Nil: ``TextRole/headline``.
@@ -31,7 +31,7 @@ public struct FeatureRowTokens: Sendable, Hashable {
     ///   - detailTextRole: The role the detail is drawn in.
     ///   - spacing: The space between the icon and the words.
     public init(
-        iconShape: Icon.FillShape? = nil,
+        iconShape: IconTile.FillShape? = nil,
         iconTextStyle: Font.TextStyle? = nil,
         titleTextRole: TextRole? = nil,
         detailTextRole: TextRole? = nil,
@@ -56,7 +56,7 @@ public struct FeatureRowTokens: Sendable, Hashable {
     }
 
     /// The shape the icon is filled in.
-    var resolvedIconShape: Icon.FillShape {
+    var resolvedIconShape: IconTile.FillShape {
         iconShape ?? .roundedSquare
     }
 
