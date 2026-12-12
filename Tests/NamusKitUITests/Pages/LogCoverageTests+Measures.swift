@@ -90,17 +90,23 @@ extension LogCoverageTests {
     /// Draws a ``DataTable`` whose rows the app adds to, then takes it away, then taps a row and changes the unit
     /// through the seams its views call, and returns what it writes.
     static func driveDataTable(_ log: Log) -> [Written] {
+        // The units' identities are the app's words too: the log writes a unit by its index.
+        let units = (0..<2).map { index in
+            DataTable.UnitOption(id: "\(appText)\(index)", title: Text(verbatim: appText))
+        }
         func table(rows: Int, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 DataTable(
-                    columns: [Text(verbatim: appText), Text(verbatim: appText), Text(verbatim: appText)],
+                    columns: (0..<3).map { index in
+                        DataTable.Column(id: "\(appText)\(index)", title: Text(verbatim: appText))
+                    },
                     rows: (0..<rows).map { index in
                         DataTable.Row(id: "\(appText)\(index)", header: Text(verbatim: appText), cells: [
                             Text(verbatim: appText), nil
                         ])
                     },
-                    units: [Text(verbatim: appText), Text(verbatim: appText)],
-                    unit: .constant(0)
+                    units: units,
+                    unit: .constant(units[0].id)
                 ) { _ in }
             }
             .log(log)
@@ -110,8 +116,8 @@ extension LogCoverageTests {
         stage.show(table(rows: 3, isShown: false))
         let events = DataTableEvents(log: log)
         DataTableLook.tapRow(1, events: events) { _ in }
-        let unit = HeldValue(0)
-        DataTableLook.unitBinding(unit.binding, events: events).wrappedValue = 1
+        let unit = HeldValue(units[0].id)
+        DataTableLook.unitBinding(unit.binding, units: units, events: events).wrappedValue = units[1].id
         return [
             Written(.debug, "shown rows=2 columns=3"),
             Written(.debug, "changed rows=3 columns=3"),

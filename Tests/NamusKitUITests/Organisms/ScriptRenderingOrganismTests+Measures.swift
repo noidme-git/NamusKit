@@ -46,7 +46,10 @@ extension ScriptRenderingOrganismTests {
     func dataTable(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         func table(_ title: Text) -> DataTable {
             DataTable(
-                columns: [Text(verbatim: sample.label), title],
+                columns: [
+                    DataTable.Column(id: "label", title: Text(verbatim: sample.label)),
+                    DataTable.Column(id: "title", title: title)
+                ],
                 rows: [
                     DataTable.Row(id: "one", header: Text(verbatim: sample.label), cells: [Text(verbatim: sample.name)])
                 ]

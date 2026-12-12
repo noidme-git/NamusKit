@@ -66,7 +66,7 @@ extension DataTableTests {
         )
         func drawn(highlightedRow: Int?) throws -> Pixels {
             let table = DataTable(
-                columns: [Text(verbatim: "A"), Text(verbatim: "B")],
+                columns: Self.probeColumns,
                 rows: [row],
                 highlightedRow: highlightedRow
             )

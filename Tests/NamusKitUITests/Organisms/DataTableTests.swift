@@ -6,7 +6,9 @@ import Testing
 /// The data table: its rows' words, its two layouts, its log and its tokens.
 @MainActor
 struct DataTableTests {
-    static let columns = ["Size", "Chest", "Waist"].map { Text(verbatim: $0) }
+    static let columns = ["Size", "Chest", "Waist"].map { DataTable.Column(id: $0, title: Text(verbatim: $0)) }
+    /// Two columns, "A" and "B", for a table of one probe row.
+    static let probeColumns = ["A", "B"].map { DataTable.Column(id: $0, title: Text(verbatim: $0)) }
     static let rows = [
         DataTable.Row(id: "s", header: Text(verbatim: "S"), cells: [Text(verbatim: "91 cm"), Text(verbatim: "76 cm")]),
         DataTable.Row(id: "m", header: Text(verbatim: "M"), cells: [Text(verbatim: "96 cm"), nil])
@@ -45,13 +47,13 @@ struct DataTableTests {
         #expect(second.element == .ignoringParts, "the cells as drawn aren't read twice")
     }
 
-    /// Heights measured for the size chart's rows "s" and "m" and its titles, in three columns.
+    /// Heights measured for the size chart's rows "s" and "m" and its titles, in its three columns.
     static var measured: DataTableLook.CellHeights {
         var heights = DataTableLook.CellHeights()
-        heights.measured(20, at: DataTableLook.Cell(row: "s", column: 0))
-        heights.measured(34, at: DataTableLook.Cell(row: "s", column: 2))
-        heights.measured(22, at: DataTableLook.Cell(row: "m", column: 1))
-        heights.measured(40, at: DataTableLook.Cell(row: nil, column: 1))
+        heights.measured(20, at: DataTableLook.Cell(row: "s", column: "Size"))
+        heights.measured(34, at: DataTableLook.Cell(row: "s", column: "Waist"))
+        heights.measured(22, at: DataTableLook.Cell(row: "m", column: "Chest"))
+        heights.measured(40, at: DataTableLook.Cell(row: nil, column: "Chest"))
         return heights
     }
 
@@ -66,24 +68,45 @@ struct DataTableTests {
         #expect(tallest[String?.none] == 40)
         #expect(tallest["l"] == nil, "a row not yet measured")
         var remeasured = Self.measured
-        remeasured.measured(18, at: DataTableLook.Cell(row: "s", column: 2))
+        remeasured.measured(18, at: DataTableLook.Cell(row: "s", column: "Waist"))
         #expect(remeasured.tallest["s"] == 20, "a cell measured again replaces its height")
     }
 
     @Test("A column or a row gone takes its cells' heights with it; the cells still drawn keep theirs")
     func heightsFollowTheLayout() {
-        let sameLayout = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["s", "m"], columns: 3))
+        let all = ["Size", "Chest", "Waist"]
+        let sameLayout = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["s", "m"], columnIDs: all))
         #expect(sameLayout == Self.measured)
         // The tall cell was in the third column: without it, row "s" is as tall as its name.
-        let columnGone = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["s", "m"], columns: 2)).tallest
+        let columnGone = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["s", "m"], columnIDs: ["Size", "Chest"]))
+            .tallest
         #expect(columnGone["s"] == 20)
         #expect(columnGone["m"] == 22)
         #expect(columnGone[String?.none] == 40, "the titles' row stays")
-        let rowGone = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["m"], columns: 3)).tallest
+        let rowGone = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["m"], columnIDs: all)).tallest
         #expect(rowGone["s"] == nil)
         #expect(rowGone["m"] == 22)
-        let moved = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["m", "s"], columns: 3))
+        let moved = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["m", "s"], columnIDs: all))
         #expect(moved == Self.measured, "a row that moves keeps its heights, by its identity")
+    }
+
+    @Test("A column inserted before another takes none of its cells' heights; the columns after it keep theirs")
+    func insertedColumnTakesNoHeights() {
+        // The app inserts "Hip" before "Waist": the third column is now Hip, but Waist's tall cell is still Waist's.
+        let layout = DataTableLook.Layout(rowIDs: ["s", "m"], columnIDs: ["Size", "Chest", "Hip", "Waist"])
+        let inserted = Self.measured.kept(in: layout)
+        #expect(inserted[DataTableLook.Cell(row: "s", column: "Hip")] == nil, "the new column is measured afresh")
+        #expect(inserted[DataTableLook.Cell(row: "s", column: "Waist")] == 34, "Waist keeps its own cell's height")
+        #expect(inserted == Self.measured, "every cell still drawn keeps its height, wherever its column sits")
+    }
+
+    @Test("A table with no titles keeps its rows' names' heights until it gains titles")
+    func untitledFirstColumn() {
+        var heights = DataTableLook.CellHeights()
+        heights.measured(20, at: DataTableLook.Cell(row: "s", column: nil))
+        #expect(heights.kept(in: DataTableLook.Layout(rowIDs: ["s"], columnIDs: [])) == heights)
+        let titled = heights.kept(in: DataTableLook.Layout(rowIDs: ["s"], columnIDs: ["Size"]))
+        #expect(titled[DataTableLook.Cell(row: "s", column: nil)] == nil, "the first column has an identity now")
     }
 
     @Test("Titles are headlines; a highlighted cell is emphasized; the rest in the tokens' role")
@@ -181,7 +204,7 @@ struct DataTableTests {
             header: ComponentDirection.probe(ComponentDirection.red),
             cells: [ComponentDirection.probe(ComponentDirection.blue)]
         )
-        let table = DataTable(columns: [Text(verbatim: "A"), Text(verbatim: "B")], rows: [row])
+        let table = DataTable(columns: Self.probeColumns, rows: [row])
             .frame(width: 320)
             .environment(\.dynamicTypeSize, textSize)
         let pixels = try ComponentDirection.draw(table, in: .solid, direction: .leftToRight)
@@ -202,11 +225,12 @@ struct DataTableTests {
         events.changed(DataTableLook.Shape(columns: 3, rows: 4))
         var tapped: [Int] = []
         DataTableLook.tapRow(1, events: events) { tapped.append($0) }
-        let unit = HeldValue(0)
-        DataTableLook.unitBinding(unit.binding, events: events).wrappedValue = 1
+        let units = ["cm", "in"].map { DataTable.UnitOption(id: $0, title: Text(verbatim: $0)) }
+        let unit = HeldValue("cm")
+        DataTableLook.unitBinding(unit.binding, units: units, events: events).wrappedValue = "in"
         events.disappeared()
         #expect(tapped == [1])
-        #expect(unit.value == 1)
+        #expect(unit.value == "in")
         #expect(log.written == [
             LogCoverageTests.Written(.debug, "shown rows=2 columns=3"),
             LogCoverageTests.Written(.debug, "changed rows=4 columns=3"),
@@ -227,7 +251,7 @@ struct DataTableTests {
             header: ComponentDirection.probe(ComponentDirection.red),
             cells: [ComponentDirection.probe(ComponentDirection.blue)]
         )
-        let table = DataTable(columns: [Text(verbatim: "A"), Text(verbatim: "B")], rows: [row]).frame(width: 300)
+        let table = DataTable(columns: Self.probeColumns, rows: [row]).frame(width: 300)
         try ComponentDirection.expect(
             ComponentDirection.red,
             before: ComponentDirection.blue,
