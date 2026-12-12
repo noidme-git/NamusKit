@@ -3989,12 +3989,15 @@ project and vocabulary (2.3).
 - **Ids.** The id of a declaration named by a TypeName is that name with its first letter made lower case:
   `screen Product` is `screens/product.namus.json`, with the id `product`, and `app Shop` has the id
   `shop`. The id of a library file is its base name. The folder a source file is in plays no part (8.3).
-- **Bytes.** Every JSON file the compiler writes is canonical JSON (11.3).
-- **Shapes.** Every definition file starts with the keys `namus` (`"0.1"`), `kind` and `id` (0.1 §2). A key
-  whose value this chapter says is left out is not written at all. The compiler writes no `$comment`.
+- **Bytes.** Every JSON file the compiler writes is canonical JSON (11.3), except the resource files: those
+  it copies byte for byte, as the author wrote them.
+- **Shapes.** Every definition file holds the keys `namus` (`"0.1"`), `kind` and `id` (0.1 §2); the canonical
+  form sorts them among the other keys. A key whose value this chapter says is left out is not written at
+  all. The compiler writes no `$comment`.
 - **Empty collections.** A key that a table of this chapter fills with one item for each declaration,
   member, entry, argument, statement or case is left out when there are none. A value written by Literal
-  (9.4), such as the initial value `[]` of a list state, is always written.
+  (9.4), such as the initial value `[]` of a list state, is always written, and so is the `cache` of a
+  source (9.5.4), `{}` included.
 - Source files and `fixtures/` are not written into the bundle.
 
 ### 9.2 Names
@@ -4036,10 +4039,11 @@ Formula(e):
      Operand(b, 1, left).
 
 Operand(x, p, side):
-  1. Let q be the level of x: 1 for a conditional; the operator's level (5.9) for a binary operation; 9
+  1. If x is a parenthesised expression (y), return Operand(y, p, side).
+  2. Let q be the level of x: 1 for a conditional; the operator's level (5.9) for a binary operation; 9
      for a prefix operation; 10 for anything else.
-  2. If q < p, or q = p and side is right, or q = p and p is 1, 5 or 6, return "(", Formula(x), ")".
-  3. Return Formula(x).
+  3. If q < p, or q = p and side is right, or q = p and p is 1, 5 or 6, return "(", Formula(x), ")".
+  4. Return Formula(x).
 
 FormulaLiteral(e):
   1. If e is an integer or decimal literal, return its digits, with its point, as written.
@@ -4051,8 +4055,10 @@ FormulaLiteral(e):
 
 - The text has one space on each side of a binary operator and around `?` and `:`, a comma and one space
   between arguments, and no other space.
-- Parentheses in the source are not kept. Operand adds them where the levels need them, so a formula never
-  depends on how the 0.1 parser groups operators of one level.
+- Parentheses in the source group what they hold, and are not copied: Operand reads through them and
+  writes the parentheses the levels need. So `a && (b || c)` keeps its parentheses, `!(a || b)` keeps
+  them, and `(a && b) || c` is written `a && b || c`, which 0.1 reads the same way. A formula never depends
+  on how the 0.1 parser groups operators of one level.
 - A string literal in a formula has no interpolation (8.7.2). A duration literal never reaches a formula: a
   formula has no duration literal, so an expression with one that is not a constant is chapter 10's.
 - The limits of a formula (0.1 §16) apply to the text this algorithm writes (N0118).
@@ -4069,22 +4075,26 @@ Value(e, T):
   4. Return {"=": Formula(e)}.
 
 Literal(e, T):
-  1. If e is null, true or false, return it.
+  1. If e is null, true or false, return it. If T is an optional type U?, let T be U.
   2. If e is an integer literal, with or without "-": if T is decimal, return a JSON string of its
      digits, with its "-"; otherwise return the JSON number of its value.
   3. If e is a decimal literal, with or without "-": if T is number, return the JSON number of its value;
      otherwise return a JSON string of the literal as written.
   4. If e is a string literal, return a JSON string of its value.
   5. If e is an implicit member .c, return the JSON string "c".
-  6. If e is a duration literal, return the JSON string "PT", its value in whole seconds, and "S".
+  6. If e is a duration literal, let s be its value in whole seconds. If s is 0, return the JSON string
+     "PT0S". Otherwise return the JSON string "PT", then ⌊s / 3600⌋ and "H" unless it is 0, then
+     ⌊s / 60⌋ mod 60 and "M" unless it is 0, then s mod 60 and "S" unless it is 0, each number in decimal
+     without leading zeros.
   7. If e is money(a, c), return {"amount": Literal(a, decimal), "currency": the value of c}.
   8. If e is date(s), return the JSON string of the value of s.
   9. Otherwise e is a list literal. Return a JSON array of Literal(x, U) for each element x, where U is the
      element type of T.
 ```
 
-So `money(499.00, "INR")` lowers to `{"amount": "499.00", "currency": "INR"}`, as 0.1 §3 writes money, and
-`5m` to `"PT300S"`.
+So `money(499.00, "INR")` lowers to `{"amount": "499.00", "currency": "INR"}`, as 0.1 §3 writes money; `5m`
+to `"PT5M"`; and `90s` to `"PT1M30S"`. The longest duration literal, 35,999,999 seconds (4.11.3), lowers to
+`"PT9999H59M59S"`, which 0.1 reads.
 
 ### 9.5 Declarations
 
@@ -4112,13 +4122,14 @@ An empty map or list is left out (9.1). The objects of the entries:
 |---|---|
 | `tab` | `id`: its name; `title`: Text(title); `systemImage`; `root`: the id of the screen; `badge`: `{"=": Formula(badge)}`, if given; `role`: `"search"`, if given |
 | `backend` | `baseURL`; `route`: the case's name; `credential`, if given; `writeBudget`: `{"burst": …, "refillPerSecond": …}`, if given; `allowsSensitive`: `true`, only when it is true |
-| `link` | `url`: the url's text, each interpolation written `{name}`; `params`: one key per parameter, with `"id"` or `"string"`; `opens`: the case's name |
+| `link` | `url`: the url's text, each interpolation written `{name}`; `params`: one key per parameter, with `"id"` or `"string"`; `opens`: the case's name, if given |
 | `deepLink` | `pattern`: the pattern's text, each interpolation written `{name}`; `screen`: the id of the screen; `confirm`: Text(confirm), if given |
 
 ```
 State(s):
   1. Let o be {"type": TypeText(s's type), "initial": Literal(s's initial value, s's type)}.
-  2. If s has `in a...b`, set o.range to [Literal(a), Literal(b)].
+  2. If s has `in a...b`, set o.range to [Literal(a, number), Literal(b, number)]: 0.1 §6 writes a range
+     as two JSON numbers, for a `decimal` state too.
   3. If s has `max n`, set o.maxLength to n.
   4. If s's mark is sensitive, set o.sensitive to true.
   5. If s is a persist state, set o.persist to true.
@@ -4178,8 +4189,9 @@ A source endpoint's source holds one of these, then `cache`, `pageSize` and `sen
 | `socket` | `socket`: `{"backend": …, "path": the path as a list of strings, "message": TypeText of the result type}` |
 | `static` | `static`: the file name, and `staticType`: TypeText of the result type |
 
-`cache` is `{"maxAge": …, "storage": …}` when the endpoint has one. `sensitive` is `true` when the result is
-marked `sensitive`, and left out otherwise.
+`cache` is written when the endpoint has one: an object with one key per argument of `Cache(…)`, `maxAge` as
+Literal gives a duration and `storage` the case's name, so `Cache()` gives `{}`. `sensitive` is `true` when
+the result is marked `sensitive`, and left out otherwise.
 
 ### 9.6 Views
 
@@ -4203,7 +4215,9 @@ Nodes(s, cond):
         the expression `P == "c"`, where P is the formula path `data.x.phase`, a path that only lowering
         writes. So `case .loaded(p) => V` gives the nodes of V with the condition
         `data.x.phase == 'loaded'`, under which 0.1 §4 proves `data.x.value` present, and an arm `{}`
-        gives no node.
+        gives no node. For an arm `.failed(k)` that names its payload, the test is
+        `P == "failed" && E != null`, where E is the formula path `data.x.error`, so that 0.1 §4 proves
+        `data.x.error` present where the arm reads `data.x.error.kind`.
   5. Otherwise s is a `match` over a value v of an enumeration. Let out be an empty list. For each arm, in
      order, let m be `v == .c` for an arm of one case `.c`, the `||` of these for an arm of several
      cases, and Not(the `||` of every case the arms above name) for `case _`; append the Nodes of each
@@ -4224,9 +4238,7 @@ Node(s, cond):
      each with no condition, joined in order; otherwise set n.slots.content to One(them).
   5. For each slot fill `slot name { V }`, set n.slots[name] to One(V).
   6. For each handler `on event { B }`, set n.on[event] to Actions(B, none) (9.8).
-  7. For each modifier, set the key 8.9.3 gives it: n.a11y to an object of its labelled arguments, each
-     lowered by Value; n.fallback to Node(its view call, none); n.id to its argument's value; or
-     n.modifiers[its name] to Value of its one argument, or to an object of its labelled arguments.
+  7. For each modifier, set the key and the value that its row of 8.9.3 gives.
   8. Return n.
 ```
 
@@ -4246,13 +4258,23 @@ Text(e):
   3. Return {"=": Formula(e)}.
 ```
 
-The catalog `<stringTable>.xcstrings` the compiler writes is the project's catalog, changed in two ways:
+The catalog `<stringTable>.xcstrings` the compiler writes is Catalog(c), where c is the project's catalog
+read as JSON:
 
-1. its source language is `sourceLocale`;
-2. for each derived key, the text of the source locale is the key's format string, marked translated,
-   unless the project's catalog gives the key plural variations in the source locale; those are kept.
+```
+Catalog(c):
+  1. Set c.sourceLanguage to sourceLocale.
+  2. For each derived key k, with its format string f (8.7.3), let u be
+     {"stringUnit": {"state": "translated", "value": f}}:
+     a. If c.strings has no member k, set c.strings[k] to {"localizations": {sourceLocale: u}}.
+     b. Otherwise let e be c.strings[k]. If e.localizations[sourceLocale] has a member "variations" that
+        holds "plural", leave it as it is. Otherwise set e.localizations[sourceLocale] to u, adding
+        "localizations" to e if e has none.
+  3. Return c.
+```
 
-Every other key and translation is kept as it is. The file is written as canonical JSON (11.3).
+Catalog changes nothing else: every other member of an entry, every other locale, and every key that is not
+derived are kept as they are. The file is written as canonical JSON (11.3).
 
 ### 9.8 Actions
 
@@ -4266,12 +4288,14 @@ Actions(B, cond):
         state's type)}, cond).
      b. If s is `if c { C }`, append the actions of Actions(C, And(cond, c)).
      c. If s is a call of an effect that finishes at once, append Act(Effect(s), cond).
-     d. If s is `try await E` or `let n = try await E`: let a be Act(Effect(E), cond). If statements
-        follow s in B, set a.then to Actions(those statements, none). Append a, and return out.
-     e. Otherwise s is `do { D } catch e { C } finally { F }`. Let D1 be the statements of D before its
-        effect call E, and D2 those after it. Append the actions of Actions(D1, cond). Let a be
-        Act(Effect(E), cond). Set a.then to Actions(D2, none), a.catch to Actions(C, none) and a.finally
-        to Actions(F, none), leaving out each that is empty. Append a.
+     d. If s is `try await E` or `let n = try await E`: let a be Effect(E). (Such a statement is at the top
+        level of its block (8.11.3), so cond is none.) If statements follow s in B, set a.then to
+        Actions(those statements, none). Append a, and return out.
+     e. Otherwise s is `do { D } catch n { C } finally { F }`, with or without the name n and the finally
+        block. Let D1 be the statements of D before its effect call E, and D2 those after it. Append the
+        actions of Actions(D1, cond). Let a be Act(Effect(E), cond). Set a.catch to Actions(C, none),
+        which is never empty (D42); set a.then to Actions(D2, none) and a.finally to Actions(F, none),
+        leaving out each that is empty. Append a.
   3. Return out.
 
 Act(a, cond):
@@ -4313,10 +4337,11 @@ and `files`, the digest of every file of the bundle but the lock, by its path. T
 
 ### 9.10 What the bundle depends on
 
-The bundle is a function of the tokens of the source files, without comments and line breaks, of the bytes of
-the resource files, and of the vocabulary. Nothing else changes it: not the time, not the machine, not the
-order in which files are read, and not the layout of a source file. So formatting a project never changes
-its bundle, and a conformance vector can compare the bundle byte for byte.
+The bundle is a function of the syntax trees of the source files, after the changes of 6.2; of the base names
+of the source files; of the bytes of the resource files; and of the vocabulary. Nothing else changes it: not
+the time, not the machine, not the order in which files are read, and not the layout of a source file. So
+formatting a project never changes its bundle, and a conformance vector can compare the bundle byte for
+byte.
 
 ### 9.11 Example
 
@@ -4372,14 +4397,14 @@ The grammar of chapter 5 covers all of version 1.0. This revision defines the me
 
 | Code | Name | Kind | Span | What is wrong, and the fix |
 |---|---|---|---|---|
-| N1201 | notYetSupported | static | the construct's first token, unless 10.2 says otherwise | A later revision of this document defines this construct. The message names the construct and its milestone. Write it with the constructs of chapter 8 meanwhile. |
+| N1901 | notYetSupported | static | the construct's first token, unless 10.2 says otherwise | A later revision of this document defines this construct. The message names the construct and its milestone. Write it with the constructs of chapter 8 meanwhile. |
 
-- A compiler of this revision MUST report N1201 for each construct of 10.2, and MUST NOT give such a
+- A compiler of this revision MUST report N1901 for each construct of 10.2, and MUST NOT give such a
   construct a meaning of its own (2.3).
-- A name that resolves to a declaration of 10.2 is N1201 at the name.
+- A name that resolves to a declaration of 10.2 is N1901 at the name.
 - No other static rule is applied inside such a construct. Lexical and syntax errors inside it are still
   reported, since the file must parse.
-- N1201 counts as an error of step 3 of 8.1.
+- N1901 counts as an error of step 3 of 8.1.
 - The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
   row into chapters 8 and 9.
 
@@ -4424,13 +4449,15 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try`, or the `do` |
 | D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M3 | the `if` |
 | D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M3 | the left side |
-| D35 | reading the result name of an enclosing `do` inside a nested one | 5.7 | M3 | the name |
+| D35 | reading a result name, or the name of a `catch`, after a later effect that finishes later in the same block, or inside a `do` nested in its scope (8.11.3) | 5.7 | M3 | the name |
 | D36 | a lambda with two parameters, and a lambda that reads the parameter of an enclosing lambda | 5.9 | M2 | the lambda, or the name read |
 | D37 | building a record of the project in an expression, and `.with(…)` | 5.9 | M2 | the TypeName, or the `with` |
 | D38 | a map literal outside a property whose table gives a map, and a list literal that is not a constant | 5.9 | M2 | the `[` |
 | D39 | a duration literal in an expression that is not a constant | 5.9 | M2 | the literal |
 | D40 | a string literal whose value holds U+0009, U+000A or U+000D (11.7) | 4.11 | M3 | the literal |
 | D41 | named accessibility actions: the label `actions` in `.a11y(…)` | 8.9.3 | M2 | the label |
+| D42 | an empty `catch` block: handle the error in it, or leave out the `do` so that the runtime shows its own words (8.11.3) | 5.7 | M3 | the `catch` |
+| D43 | in the block of an action `if`, a statement after a `do` or after a call of an action that waits (8.11.3) | 5.7 | M3 | the statement's first token |
 
 ### 10.3 What the later revisions define
 
@@ -4446,13 +4473,13 @@ These topics belong to this chapter until a revision defines them. Each is refus
   as `render`, `tap` and `advance`.
 - **Functions and generic code** (D5, D8, D18 to D24, D36 to D38, M2): functions, type parameters and their
   constraint words, lambdas, building records, and maps.
-- **State and actions that last** (D6, D10, D12, D13, D17, D28 to D35, M3): models, `derived`, state per
-  component, actions with parameters and block statements, deadlines, cancellation, and IR 1.0.
+- **State and actions that last** (D6, D10, D12, D13, D17, D28 to D35, D42, D43, M3): models, `derived`,
+  state per component, actions with parameters and block statements, deadlines, cancellation, and IR 1.0.
 - **Prompts and generated code** (D7, D16, M4): run-time prompts with their `instructions`, `asks` and
   `limits`; `says`; and `gen` regions: what a GenHash covers, how the drafting tool writes it, and the
   record that holds it.
 
-Two 0.1 forms have no 1.0 source and are not coming back: the `concealed` modifier is N1111 (write `if`),
+Two 0.1 forms have no 1.0 source and are not coming back: the `concealed` modifier is N1108 (write `if`),
 and `count` with a predicate is N0409 (write `count(filter(xs, x => p))`).
 
 ### 10.4 Counter-examples
@@ -4477,7 +4504,7 @@ screen Light() {
 }
 ```
 
-N1201 at line 7, column 7.
+N1901 at line 7, column 7.
 
 A refinement on a parameter:
 
@@ -4489,7 +4516,7 @@ screen Page(number: integer in 1...99 plain) {
 }
 ```
 
-N1201 at line 1, column 29.
+N1901 at line 1, column 29.
 
 Two views where one goes:
 
@@ -4502,7 +4529,7 @@ screen Two() {
 }
 ```
 
-N1201 at line 4, column 5.
+N1901 at line 4, column 5.
 
 A function, in `math.nms`:
 
@@ -4512,7 +4539,49 @@ func double(x: integer) -> integer {
 }
 ```
 
-N1201 at line 1, column 1.
+N1901 at line 1, column 1.
+
+A result read after a later effect. `app.nms` is the corpus manifest with `needs api.send` added, and
+`receipts.nms` is:
+
+```
+type Receipt {
+  count: integer plain
+}
+
+endpoint first() -> Receipt plain {
+  backend: .api
+  method: .post
+  path: "first"
+}
+
+endpoint second() -> Receipt plain {
+  backend: .api
+  method: .post
+  path: "second"
+}
+```
+
+`Notes.nms`:
+
+```
+screen Notes() {
+  state total: integer plain = 0
+
+  action send() {
+    let a = try await receipts.first()
+    try await receipts.second()
+    total = a.count
+  }
+
+  body {
+    Text("{total}")
+  }
+}
+```
+
+N1901 in `Notes.nms` at line 7, column 13. After `receipts.second()` the IR's `result` is the second
+receipt, so `a` can no longer be lowered (D35).
 
 ## 11. The IR
 
@@ -4557,8 +4626,9 @@ Number ::
   Scheme: UTF-8 with no byte order mark, members sorted by the UTF-16 code units of their names, no white
   space outside strings, each number in the shortest form that reads back as the same double, and strings
   with only the escapes RFC 8785 requires.
-- The IR writes a JSON number only for a value a double carries exactly: an integer within ±2^53, or a
-  `number` (9.4). A `decimal` is a string. So the canonical form changes no value.
+- The IR writes a JSON number for an integer, always within ±2^53, which a double carries exactly, and for
+  a `number` (9.4), which RFC 8785 writes as the nearest double: the literal `0.1` is written `0.1`, and
+  reads back as the same double. A `decimal` is a string, so its digits are kept exactly.
 - A runtime reads any strict JSON (0.1 §2). It does not require the canonical form: the lock (11.5) makes sure
   it reads the bytes the compiler wrote.
 
@@ -4580,10 +4650,17 @@ for the bundle. A failure refuses the whole bundle: nothing of it is used.
 Rules for these checks:
 
 - **Release.** A runtime checks as a release build, whatever build it runs in (0.1 §14, 7.3).
-- **Nothing trusted.** The runtime recomputes everything it uses. IR 0.1 has no field that records a result of
-  the compiler's checks, such as a type, a sensitivity or a cost. A later IR version that records one MUST
-  also be checked by recomputing it; a runtime MUST refuse a bundle whose recorded value differs from the one
-  it computes, and MUST NOT use a recorded value in place of its own.
+- **What a runtime takes as given.** The declarations of the IR are the author's: `sensitive` on a state, a
+  field or a source, a backend's `allowsSensitive`, `capabilities`, `route`, and every other choice a
+  definition writes down. A runtime takes them as given; the app's signature and the lock (11.5) keep them
+  as the compiler wrote them. Every fact the compiler derived from them, such as a type, a sensitivity or a
+  cost, the runtime computes again. IR 0.1 records no such fact. A later IR version that records one MUST
+  also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value differs from the
+  one it computes, and MUST NOT use a recorded value in place of its own.
+- **What only the compiler checks.** A rule that reads what the IR does not carry, such as the marks on
+  parameters and the rule for decisions (8.6), binds the compiler alone. A bundle whose declarations were
+  changed consistently, such as `sensitive` removed from both a source and the state it fills, passes these
+  checks; only the signature and the lock stop it.
 - **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
   screen the binary did not register is refused (N0311, N0502, N0314, N0301).
 - **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).
@@ -4608,6 +4685,10 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
    the list goes on with the next action.
 3. **A view fails closed.** A node whose `if` is false or unavailable is not drawn (0.1 §4).
 4. **Operators are lazy.** `&&`, `||`, `??` and `? :` evaluate only the operands 8.5.5 names.
+5. **Values hold while a list does not wait.** From the start of an action to the start of the next action
+   of its list, when the first does not wait (8.11.3), no state, source, setting or `env` value changes,
+   except by the writes of those actions. A runtime that reads a clock or the network for `env` reads them
+   between such runs, not inside one. Lowering relies on this for each block it splits into actions (9.8).
 
 ### 11.7 Text the IR can carry
 
@@ -4631,15 +4712,16 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
 
 Each vector starts from the bundle of the corpus's golden app (chapter 12), changes it as its row says,
 and, unless the row says otherwise, recomputes the lock, so that only the checks of 11.4 can stop the
-change. A conforming runtime MUST refuse every one at load, with the code given. Vectors compare the code;
-the pointer is informative.
+change. A conforming runtime MUST refuse every one at load, with the code given. Each mutation breaks
+exactly one rule, so the code does not depend on the order of 7.4. Vectors compare the code; the pointer
+is informative.
 
 | # | Mutation | It stands for | Code |
 |---|---|---|---|
 | V1 | Add `{"do": "link.open", "link": …}` for a declared link to a screen's `on.appear`, with `link.open` in `capabilities` | an effect added after the check | N0504 |
-| V2 | As V1, without `link.open` in `capabilities` | an undeclared effect | N0501 |
-| V3 | Remove `"sensitive": true` from a state that an action fills from a sensitive source | a dropped label | N0505 |
-| V4 | Raise an endpoint's `maxResponseBytes` above the ceiling of 0.1 §16 | a raised bound | N0110 |
+| V2 | Remove `link.open` from `capabilities`, so that the tap that opens a declared link uses an undeclared capability | an undeclared effect | N0501 |
+| V3 | Remove `"sensitive": true` from a state that an action fills from a sensitive source | a label dropped on one side | N0505 |
+| V4 | Raise an endpoint's `maxResponseBytes` above 8,388,608, the ceiling of 0.1 §16 | a raised bound | N0110 |
 | V5 | Change the value of a `state.set` to `{"=": "settings.x"}`, for a setting `x` marked `remote` | a forged origin | N0506 |
 | V6 | Make two named lists run each other, with no person's action between | added recursion | N0602 |
 | V7 | Make a fragment insert itself | added recursion | N0603 |
@@ -4667,6 +4749,7 @@ The corpus is the folder [vectors](vectors). Its manifest is `vectors/vectors.js
 |---|---|
 | `corpus` | the corpus's title |
 | `languageVersion` | the language version the vectors test: `1.0` |
+| `notes` | a sentence for people; it is not part of any outcome |
 | `untestable` | the codes no vector can show, each with `code`, `rule` and `why` |
 | `vectors` | a list of vectors, in no particular order |
 
@@ -4687,14 +4770,15 @@ A **vector** is an object:
 
 The **outcome** `expect` is one of:
 
-- `{"outcome": "refused", "code", "file", "span"}`: the first diagnostic (2.3, item 2). `file` is the path
-  in the project, as 7.1 writes it. `span` is a span of 7.2. A diagnostic about a whole file has no span
-  (7.1), and a runtime vector gives only `code`.
+- `{"outcome": "refused", "code", "file", "span", "candidates"}`: the first diagnostic (2.3, item 2). `file`
+  is the path in the project, as 7.1 writes it. `span` is a span of 7.2. A diagnostic about a whole file has
+  no span (7.1), and a runtime vector gives only `code`. `candidates` is there when the diagnostic has
+  candidates: the list of 7.5, in its order.
 - `{"outcome": "accepted", …}` with one of `tokens`, `outline`, `formatted` or `files`, each the path of an
   expected file, or for `files` a map from paths in the bundle to such paths.
 
-A vector passes when the implementation gives exactly the outcome: the same code, file and span for a
-refused input, and the same bytes for each expected file. The diagnostics in `others` SHOULD also be
+A vector passes when the implementation gives exactly the outcome: the same code, file, span and candidates
+for a refused input, and the same bytes for each expected file. The diagnostics in `others` SHOULD also be
 reported; their order is not tested.
 
 #### 12.1.1 Lexical and syntax vectors
@@ -4705,14 +4789,31 @@ compiler and a formatter MUST give the same outcome for it.
 - A refused vector gives the first lexical or syntax error, by detection point (4.6).
 - An accepted `lex` vector gives `tokens`: a text file with one line per token, in order, NEWLINE tokens
   included. A line is the token's line and column (3.6) joined by `:`, a space, its kind, a space, and its
-  text as written in the source, as a JSON string. The kinds are `Name`, `IntegerLiteral`,
+  text as written in the source, as RFC 8785 writes a string (11.3). The kinds are `Name`, `IntegerLiteral`,
   `DecimalLiteral`, `DurationLiteral`, `StringLiteral`, `BlockStringLiteral`, `GenHash`, `Punctuator` and
   `NEWLINE`. Ignored text (4.6) has no line.
 - An accepted `parse` vector gives `outline`: one line for each `return` statement of the file, in order,
-  holding its expression in prefix form. A name or literal is written as in the source. An operation is
-  `(op a b)`, a prefix operation `(op a)`, a conditional `(?: c a b)`, a field access `(. e name)`, an
-  index `([] e i)`, a call `(call f a …)`, a labelled argument `(: label value)` and a lambda
-  `(=> x body)`. Items are separated by one space.
+  holding its expression in prefix form. Items are separated by one space. Each Expression production is
+  written so:
+
+  | Expression | Outline |
+  |---|---|
+  | a name, a literal | as in the source |
+  | `(e)` | the outline of `e`: parentheses are not written |
+  | a binary operation | `(op a b)` |
+  | a prefix operation | `(op a)` |
+  | `c ? a : b` | `(?: c a b)` |
+  | `e.name` | `(. e name)` |
+  | `e[i]` | `([] e i)` |
+  | a call `f(a, …)` | `(call f a …)`, with each labelled argument `(: label value)` |
+  | an implicit member `.c` | `.c`; with arguments, `(call .c a …)` |
+  | a lambda `x => body` | `(=> x body)` |
+  | a lambda `(x, y) => body` | `(=> (x y) body)` |
+  | a list literal `[a, …]` | `(list a …)`; the empty list is `(list)` |
+  | a map literal `[k: v, …]` | `(map (entry k v) …)`; the empty map is `(map)` |
+  | a binding reference `$a.b` | as in the source: `$a.b` |
+  | `e.with(l: v, …)` | `(with e (: l v) …)` |
+  | `try e`, `await e` | `(try e)`, `(await e)` |
 
 #### 12.1.2 Format vectors
 
@@ -4748,9 +4849,9 @@ A runtime MUST refuse the changed bundle at load with the code given (11.4). The
 
 #### 12.1.6 What no vector can show
 
-N1109 needs two texts whose SHA-256 values share their first 48 bits. No such pair is known, so
-`untestable` lists it. N1047 can only follow N1201 in this revision, because every import is D1 (10.2); its
-vector shows it in `others`.
+N1106 needs two texts whose SHA-256 values share their first 48 bits. No such pair is known, so
+`untestable` lists it. Each other code this document defines has at least one vector. N1047 can only follow
+N1901 in this revision, because every import is D1 (10.2); its vector shows it in `others`.
 
 ### 12.2 The corpus project
 
@@ -4788,29 +4889,32 @@ Every vector, the shop example included, is built against this vocabulary. It re
 data provider, no native screen and no record type. Each property is optional unless marked required.
 "Constant" is as 8.5.7 says.
 
-| Atom | Written without a label | Other properties | Slots, children and events |
-|---|---|---|---|
-| `AvailabilityText` | `status: Availability`, required | | |
-| `Badge` | | `count: integer`, `fraction: number` | |
-| `Banner` | `title: text`, required | `message: text`, `systemImage: string` (constant), `tone: Tone`, `isPresented: binding bool` | |
-| `Button` | `title: text`, required | `style: ButtonStyle` | event `tap`, a person's action |
-| `EmptyState` | `title: text`, required | `systemImage: string` (constant), `description: text` | slot `actions` |
-| `HStack` | | `alignment: VerticalAlignment`, `spacing: Spacing` | takes children |
-| `Icon` | | `systemImage: string` (constant, required), `name: text` (required) | |
-| `List` | | | takes children |
-| `ListRow` | `title: text`, required | | slot `trailing`; event `tap`, a person's action |
-| `OriginalPriceText` | `price: money`, required | `caption: text` | |
-| `PriceText` | `price: money`, required | `emphasis: Emphasis` | |
-| `ProductImage` | `image: image`, required | | |
-| `ProgressView` | | | |
-| `RatingSymbol` | | `fill: number`, required | |
-| `ScrollView` | | | takes children |
-| `Stepper` | `label: text`, required | `value: binding integer` (required), `minimum: integer`, `maximum: integer` | |
-| `Text` | `text: text`, required | `role: TextRole` | |
-| `VStack` | | `alignment: HorizontalAlignment`, `spacing: Spacing` | takes children |
+| Atom | Written without a label | Other properties | Slots, children and events | Needs a name for VoiceOver |
+|---|---|---|---|---|
+| `AvailabilityText` | `status: Availability`, required | | | no |
+| `Badge` | | `count: integer`, `fraction: number` | | no |
+| `Banner` | `title: text`, required | `message: text`, `systemImage: string` (constant), `tone: Tone`, `isPresented: binding bool` | | no |
+| `Button` | `title: text`, required | `style: ButtonStyle` | event `tap`, a person's action | no |
+| `EmptyState` | `title: text`, required | `systemImage: string` (constant), `description: text` | slot `actions` | no |
+| `HStack` | | `alignment: VerticalAlignment`, `spacing: Spacing` | takes children | no |
+| `Icon` | | `systemImage: string` (constant, required), `name: text` (required) | | yes, from `name` |
+| `List` | | | takes children | no |
+| `ListRow` | `title: text`, required | | slot `trailing`; event `tap`, a person's action | no |
+| `OriginalPriceText` | `price: money`, required | `caption: text` | | no |
+| `PriceText` | `price: money`, required | `emphasis: Emphasis` | | no |
+| `ProductImage` | `image: image`, required | | | no |
+| `ProgressView` | | | | no |
+| `RatingSymbol` | | `fill: number`, required | | yes, from `a11y` only |
+| `ScrollView` | | | takes children | no |
+| `Stepper` | `label: text`, required | `value: binding integer` (required), `minimum: integer`, `maximum: integer` | | no |
+| `Text` | `text: text`, required | `role: TextRole` | | no |
+| `VStack` | | `alignment: HorizontalAlignment`, `spacing: Spacing` | takes children | no |
 
 The properties of each atom are in the order the table lists them, which is the order of labelled
-arguments (8.9.2).
+arguments (8.9.2). An atom that needs a name for VoiceOver gets it from the property the last column names,
+from the `label` of its `a11y` modifier, or is marked `hidden` by that modifier (0.1 §7). A call of one
+that gets no name in any of these ways is N0608, with the span of its callee (8.12). `Spacing` is the
+built-in enumeration of 8.5.1.
 
 | Enumeration | Cases |
 |---|---|
@@ -4818,7 +4922,6 @@ arguments (8.9.2).
 | `ButtonStyle` | `primary`, `secondary` |
 | `Emphasis` | `regular`, `prominent` |
 | `HorizontalAlignment` | `leading`, `center`, `trailing` |
-| `Spacing` | `xxSmall`, `xSmall`, `small`, `medium`, `large`, `xLarge`, `xxLarge`, `xxxLarge`: the theme spacings of 0.1, which `padding` also takes |
 | `TextRole` | `title`, `headline`, `body`, `secondary`, `caption` |
 | `Tone` | `info`, `success`, `warning`, `danger` |
 | `VerticalAlignment` | `top`, `center`, `bottom`, `firstTextBaseline` |
@@ -4847,16 +4950,16 @@ file. Building it is the exit test of the M1 subset.
 
 ### 12.6 How the shop bundle differs from the 0.1 example
 
-This section is informative. The bundle draws the same screens, runs the same actions and reads the same
-content as [../examples/shop](../examples/shop), with these differences in the JSON:
+This section is informative. The bundle runs the same actions and reads the same content as
+[../examples/shop](../examples/shop). It draws the same screens, except for an empty product (item 4). The
+differences in the JSON:
 
 1. **Keys.** Each text has a derived key, such as `product.te5b5382e500d`, in place of a chosen one, such
    as `product.quantity` (8.7.3). The catalog holds the same Hindi words under the new keys, with numbered
    placeholders, and the English plural forms as variations (8.7.3, plural forms).
 2. **The record `Product` is `ProductDetail`.** Screens and records share one set of TypeNames, and the
    screen is `Product` (8.3).
-3. **Durations** are written in seconds: `PT300S` for the 0.1 example's `PT5M` (9.4).
-4. **`ForEach`** writes its element's name, `"as": "item"`, which 0.1 takes as the default (9.6).
-5. **An empty product.** The product screen's `match` has an arm for every phase, so its `DataPhase` has an
+3. **`ForEach`** writes its element's name, `"as": "item"`, which 0.1 takes as the default (9.6).
+4. **An empty product.** The product screen's `match` has an arm for every phase, so its `DataPhase` has an
    `empty` slot, which shows the same view as `failed`. The 0.1 example has no `empty` slot, so a runtime
    draws its `loaded` slot with no value there.
