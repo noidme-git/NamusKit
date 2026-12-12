@@ -170,9 +170,14 @@ struct WordsFormatterTests {
         #expect(price?.contains("$") == true)
     }
 
-    @Test(arguments: ["%n", "%s", "%*d", "%.*f", "%3$@", "%@ %lld", "%c", "%lc"])
-    func unsafeOrMismatchedFormatsAreRefused(format text: String) {
-        #expect(format(text, [.string("a")]) == nil)
+    /// A format is refused whatever it's given when a specifier reads memory (`%n`, `%s`), takes its width from an
+    /// argument, names a position past the arguments, places any character (`%c`), or has a length modifier String
+    /// Catalogs don't write: `h` and `hh` print a number in 16 or 8 bits, 70,000 as 4,464, and `L` reads a long double.
+    @Test(arguments: [
+        "%n", "%s", "%*d", "%.*f", "%3$@", "%@ %lld", "%c", "%lc", "%hd", "%hhd", "%hu", "%Lf", "%lhd", "%llld", "%l@"
+    ], [Value.string("a"), .integer(1)])
+    func unsafeOrMismatchedFormatsAreRefused(format text: String, argument: Value) {
+        #expect(format(text, [argument]) == nil)
     }
 
     @Test func aPluralVariableTakesOnlyAWholeNumber() {
@@ -213,16 +218,44 @@ struct WordsFormatterTests {
         #expect(format("%1$65@", [.string("a")]) == nil)
     }
 
-    /// `%d` reads 32 bits, so a count past them is refused rather than printed wrongly; `%lld` reads it whole. Each
-    /// is grouped for the locale.
-    @Test func aWholeNumberIsReadAtTheWidthItsModifierNames() {
-        let past32Bits = Value.integer(3_000_000_000)
-        #expect(format("%d", [.integer(2_147_483_647)]) == "2,147,483,647")
-        #expect(format("%d", [past32Bits]) == nil)
-        #expect(format("%hd", [past32Bits]) == nil)
-        #expect(format("%lld", [past32Bits]) == "3,000,000,000")
-        #expect(format("%ld", [past32Bits]) == "3,000,000,000")
+    /// The whole numbers each specifier takes, from C's types: `%d` an `int`'s, `%lld` and the other 64-bit ones a
+    /// `long long`'s. An unsigned one takes only the numbers from 0 its signed twin holds: Foundation prints a negative
+    /// number, and with a locale a `%u` past `Int32.max`, as a wrong large one (`%u` of 3,000,000,000 as
+    /// 18,446,744,072,414,584,320).
+    static let wholeNumberRanges: [String: ClosedRange<Int>] = [
+        "%d": Int(Int32.min)...Int(Int32.max),
+        "%i": Int(Int32.min)...Int(Int32.max),
+        "%u": 0...Int(Int32.max),
+        "%ld": Int.min...Int.max,
+        "%lld": Int.min...Int.max,
+        "%qd": Int.min...Int.max,
+        "%jd": Int.min...Int.max,
+        "%zd": Int.min...Int.max,
+        "%td": Int.min...Int.max,
+        "%lu": 0...Int.max,
+        "%llu": 0...Int.max
+    ]
+
+    /// Numbers at the edges of 8, 16, 32 and 64 bits, signed and not.
+    static let edgeNumbers = [
+        Int.min, Int(Int32.min) - 1, Int(Int32.min), -70_000, -300, -1, 0, 1, 255, 300, 70_000,
+        Int(Int32.max), Int(Int32.max) + 1, Int(UInt32.max), Int(UInt32.max) + 1, Int.max
+    ]
+
+    /// A whole number is printed as the number it is, grouped for the locale, or refused: never cut to fewer bits,
+    /// and never a negative number read as a large unsigned one.
+    @Test(arguments: wholeNumberRanges.keys.sorted(), edgeNumbers)
+    func aWholeNumberIsPrintedAsItIsOrRefused(specifier: String, number: Int) throws {
+        let range = try #require(Self.wholeNumberRanges[specifier])
+        let expected = range.contains(number) ? number.formatted(.number.locale(english)) : nil
+        #expect(format(specifier, [.integer(number)]) == expected)
+    }
+
+    /// One argument read by two specifiers is refused unless both read it as the same kind.
+    @Test func oneArgumentReadAsTwoKindsIsRefused() {
         #expect(format("%1$d %1$lld", [.integer(1)]) == nil)
+        #expect(format("%1$d %1$u", [.integer(1)]) == nil)
+        #expect(format("%1$d %1$i", [.integer(1)]) == "1 1")
     }
 
     /// Text placed by `%@` holds to the content rules: a bidi override can't reorder the words around it.
