@@ -277,7 +277,7 @@ struct CountdownFace: View {
 
 extension CountdownFace {
     /// The countdown's type: the emphasis role, in the colour of what it sits on where it `inheritsColor`.
-    static func look(inheritsColor: Bool) -> TextLook {
+    nonisolated static func look(inheritsColor: Bool) -> TextLook {
         TextLook(.emphasis, coloring: inheritsColor ? .inherited : nil)
     }
 }
