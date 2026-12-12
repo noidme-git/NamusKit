@@ -37,20 +37,21 @@ extension DataTableTests {
         #expect(applied.contains(reading), "the drawn row reads its highlighted cell so")
     }
 
-    @Test("Its highlight is the theme's selected surface: its tone's quiet colour, edged where selection is outlined")
-    func highlightRequest() {
+    @Test(
+        "Its highlight is the theme's selected surface: its tone's quiet colour, edged where selection is outlined",
+        arguments: Theme.Family.allCases
+    )
+    func highlightRequest(family: Theme.Family) {
         let request = DataTableLook.highlight(tone: .success)
         #expect(request.isSelected)
         #expect(request.tone == .success)
-        for family in Theme.Family.allCases {
-            let theme = family.theme
-            let palette = theme.palette(for: .light)
-            let look = SurfaceLook(request, in: theme, appearance: .light)
-            #expect(look.fill == .color(palette[.success].surface), "\(family)")
-            #expect(look.elevation == 0, "\(family): no shadow over the next cell")
-            let edge = look.edge.map(\.color)
-            #expect(edge == (theme.borders.outlinesSelection ? palette[.success].text : nil), "\(family)")
-        }
+        let theme = family.theme
+        let palette = theme.palette(for: .light)
+        let look = SurfaceLook(request, in: theme, appearance: .light)
+        #expect(look.fill == .color(palette[.success].surface))
+        #expect(look.elevation == 0, "no shadow over the next cell")
+        let edge = look.edge.map(\.color)
+        #expect(edge == (theme.borders.outlinesSelection ? palette[.success].text : nil))
     }
 
     @Test(

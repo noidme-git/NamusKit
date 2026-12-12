@@ -173,34 +173,34 @@ struct ShutterButtonTests {
 
     /// The disc grew with the body's text scale and the ring with the caption's, so at xxxLarge the ring was about 8
     /// points smaller than the disc, and at the mini size 32 points inside a 44-point button.
-    @Test("Its recording ring is exactly as wide as the button, at every text size and control size")
-    func ringFitsButton() {
+    @Test(
+        "Its recording ring is exactly as wide as the button, at every text size and control size",
+        arguments: [ControlSize.mini, .small, .regular, .large, .extraLarge], [1, 1.25, 1.35, 1.5, 2] as [CGFloat]
+    )
+    func ringFitsButton(size: ControlSize, textScale: CGFloat) {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
-        for size in [ControlSize.mini, .small, .regular, .large, .extraLarge] {
-            let tokens = ShutterButtonTokens(controlSize: size)
-            for textScale in [1, 1.25, 1.35, 1.5, 2] as [CGFloat] {
-                let diameter = tokens.diameter(in: theme, textScale: textScale)
-                let style = ShutterButtonLook.ringStyle(tone: .danger, diameter: diameter)
-                let side = RingProgressLook.side(style.side, controlSize: size, sizes: theme.sizes, textScale: 1)
-                #expect(side == diameter, "\(size) at \(textScale)")
-            }
-        }
+        let diameter = ShutterButtonTokens(controlSize: size).diameter(in: theme, textScale: textScale)
+        let style = ShutterButtonLook.ringStyle(tone: .danger, diameter: diameter)
+        let side = RingProgressLook.side(style.side, controlSize: size, sizes: theme.sizes, textScale: 1)
+        #expect(side == diameter)
     }
 
     /// The frame leaves room round the button for the shadow of its surface over media, which the elevated family
     /// raises to its third level, so its shadow reaches further than a 120-point frame round an 80-point button.
+    /// Idle and recording, each in both directions.
+    nonisolated static let statesAndDirections: [(isRecording: Bool, direction: LayoutDirection)] = [false, true]
+        .flatMap { isRecording in ComponentDirection.directions.map { (isRecording, $0) } }
+
     @Test(
         "It draws inside its frame, idle and recording, in both directions, in every theme",
-        arguments: Theme.Family.allCases, ComponentDirection.directions
+        arguments: Theme.Family.allCases, statesAndDirections
     )
-    func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        for isRecording in [false, true] {
-            let button = ShutterButton(isRecording: .constant(isRecording), recordingProgress: 0.3) {
-            } onVideoStart: {
-            } onVideoStop: {
-            }
-            try ComponentDirection.expectDraws(button, width: 160, height: 160, family: family, direction: direction)
+    func draws(family: Theme.Family, state: (isRecording: Bool, direction: LayoutDirection)) throws {
+        let button = ShutterButton(isRecording: .constant(state.isRecording), recordingProgress: 0.3) {
+        } onVideoStart: {
+        } onVideoStop: {
         }
+        try ComponentDirection.expectDraws(button, width: 160, height: 160, family: family, direction: state.direction)
     }
 
     @Test("It keeps its size, inside its frame, at the largest text size", arguments: ScriptRenderingTests.textSizes)
