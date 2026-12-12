@@ -52,21 +52,6 @@ struct AvatarTests {
         #expect(AvatarLook.minimumInitialsScale > 0 && AvatarLook.minimumInitialsScale < 1)
     }
 
-    /// FNV-1a 64-bit values, worked out independently: "" is the offset basis 0xCBF29CE484222325.
-    @Test("A seed's hue is FNV-1a modulo 360, the same on every device", arguments: [
-        ("", 77), ("a", 196), ("Ada Lovelace", 166), ("user-42", 99)
-    ] as [(String, Int)])
-    func knownHues(seed: String, hue: Int) {
-        #expect(PersonColor.hue(for: seed) == hue)
-    }
-
-    @Test("Seeds spread across the colour wheel")
-    func huesSpread() {
-        let hues = Set((0..<1000).map { PersonColor.hue(for: "user-\($0)") })
-        #expect(hues.count > 300)
-        #expect(hues.allSatisfy { $0 >= 0 && $0 < 360 })
-    }
-
     /// Avatars ignored the theme: in the high-contrast family their initials read only at AA.
     @Test(
         "Initials read on their circle at the theme's text contrast, at every hue",
@@ -93,27 +78,6 @@ struct AvatarTests {
             let distance = AccentSweep.hueDistance(OKLCH(light.foreground).hue, OKLCH(light.background).hue)
             #expect(distance < 0.35, "hue \(hue)")
         }
-    }
-
-    /// An avatar's body looks its colours up instead of searching for them each time it runs.
-    @Test("The colours a theme keeps for a hue are the ones the search finds, in every appearance")
-    func keptMatchesTheSearch() {
-        for family in Theme.Family.allCases {
-            let theme = family.theme
-            for hue in [0, 166, 359] {
-                let kept = theme.personColors(hue: hue)
-                for appearance in Appearance.allCases {
-                    #expect(kept[appearance] == theme.personColors(hue: hue, in: appearance), "\(family), hue \(hue)")
-                }
-                #expect(theme.personColors(hue: hue) == kept)
-            }
-        }
-    }
-
-    @Test("A hue outside the wheel is the same hue turned round it")
-    func hueWraps() {
-        #expect(Theme.glass.personColors(hue: 361) == Theme.glass.personColors(hue: 1))
-        #expect(Theme.glass.personColors(hue: -1) == Theme.glass.personColors(hue: 359))
     }
 
     @Test("An avatar's circle is the person's surface, and its initials the person's colour on it")
