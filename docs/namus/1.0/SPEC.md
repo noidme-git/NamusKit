@@ -3301,7 +3301,7 @@ N1112 in `Shirt.nms` at line 3, column 5. The message names `.large`.
 
 Action statements are the blocks of `action` members, of `on` handlers (of a screen or of an atom call) and
 of alert buttons. In M1 an `action` has no parameters (chapter 10). An action runs another one by calling it
-by name, `addToCart()`, with no arguments (N0409).
+by name, `addToCart()`, with no arguments (chapter 10).
 
 #### 8.11.2 Effects
 
@@ -3354,7 +3354,7 @@ N1116 at line 4, column 26.
 
 | Statement | In M1 |
 |---|---|
-| `x = e` | `x` is a state of the screen, or `app.x` a state of the manifest (N1114 for anything else). `e` is accepted as the state's type (N0401). |
+| `x = e` | `x` is a state of the screen, or `app.x` a state of the manifest. A field of a state is chapter 10's; anything else is N1114. `e` is accepted as the state's type (N0401). |
 | a call | an effect of 8.11.2 or an action call |
 | `if c { … }` | `c` is a `bool` (N0401). See the rule below. |
 | `try await E`, `let n = try await E` | the shapes below |
@@ -3882,8 +3882,154 @@ condition reads; 8.11.3 allows it, because the write is the block's last action.
 
 ## 10. Constructs whose meaning comes later
 
-<!-- A later part writes this chapter: each construct the grammar of chapter 5 accepts whose static or
-dynamic meaning this revision does not define yet, and what a compiler of this revision does with it. -->
+The grammar of chapter 5 covers all of version 1.0. This revision defines the meaning of the M1 subset only
+(8.2). This chapter lists every other construct, and says what a compiler of this revision does with it.
+
+### 10.1 The diagnostic
+
+| Code | Name | Kind | Span | What is wrong, and the fix |
+|---|---|---|---|---|
+| N1201 | notYetSupported | static | the construct's first token, unless 10.2 says otherwise | A later revision of this document defines this construct. The message names the construct and its milestone. Write it with the constructs of chapter 8 meanwhile. |
+
+- A compiler of this revision MUST report N1201 for each construct of 10.2, and MUST NOT give such a
+  construct a meaning of its own (2.3).
+- A name that resolves to a declaration of 10.2 is N1201 at the name.
+- No other static rule is applied inside such a construct. Lexical and syntax errors inside it are still
+  reported, since the file must parse.
+- N1201 counts as an error of step 3 of 8.1.
+- The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
+  row into chapters 8 and 9.
+
+Note: this document is a draft. Until version 1.0 is final, a later revision may refuse a project that this
+revision accepts. From 1.0 on, 2.5 applies.
+
+### 10.2 The constructs
+
+| # | Construct | Grammar | Milestone | Span, if not the first token |
+|---|---|---|---|---|
+| D1 | `import` | 5.2 | M4 | |
+| D2 | `package.nms` and the `package` declaration | 5.3 | M4 | |
+| D3 | `public` | 5.3 | M4 | |
+| D4 | test files and `test` declarations | 5.3, 5.10 | M2 | |
+| D5 | `func` declarations | 5.3, 5.8 | M2 | |
+| D6 | `model` declarations | 5.3 | M3 | |
+| D7 | `prompt` declarations, with `instructions`, `asks` and `limits` | 5.3, 5.10 | M4 | |
+| D8 | type parameters of a record, an enumeration, a component or a function | 5.3, 5.5 | M2 | the `<` |
+| D9 | an enumeration case with a payload | 5.3 | M2 | the case's `(` |
+| D10 | `derived` | 5.4 | M3 | |
+| D11 | `event` | 5.4 | M2 | |
+| D12 | in a component: `state`, `source`, `action`, `on` and `alert` | 5.4 | M3 | |
+| D13 | `preview` | 5.4 | M3 | |
+| D14 | the clauses `uses`, `may`, `must` and `never` | 5.10 | M2 | |
+| D15 | `example` | 5.10 | M2 | |
+| D16 | `says`, and `gen` regions with their GenHash | 5.10 | M4 | |
+| D17 | an `on` handler with payload names | 5.4 | M3 | the `(` |
+| D18 | a parameter with a default value | 5.5 | M2 | the `=` |
+| D19 | `slot` parameters, and slot placements | 5.5, 5.6 | M2 | |
+| D20 | `binding` in a declared parameter's type | 5.5 | M2 | |
+| D21 | a function type | 5.5 | M2 | |
+| D22 | the types `map` and `result`, a qualified type name, and type arguments on a declared type | 4.10.5, 5.5 | M2 | the type's first token |
+| D23 | a refinement anywhere but on a `state` (8.5.3), and `max` on a `list` | 5.5 | M2 | `in` or `max` |
+| D24 | a component parameter of type `text` | 5.5 | M2 | the type |
+| D25 | more than one view where one goes (8.10.2) | 5.6 | M2 | the first token of the statement that gives the second node |
+| D26 | a slot fill with payload names | 5.6 | M2 | the `(` |
+| D27 | a block, a slot fill or a handler on a call of a component | 5.6 | M2 | the `{` |
+| D28 | a `for` element named `data`, `error`, `index`, `it`, `params`, `result` or `screen`, and a nested `for` that reads the position name of an enclosing one | 5.8 | M3 | the name |
+| D29 | an `action` with parameters, and an action call with arguments | 5.4 | M2 | the first parameter or argument |
+| D30 | `else` in an action | 5.7 | M3 | the `else` |
+| D31 | `for`, `match`, `return`, and a `let` of an expression, in an action | 5.7, 5.8 | M3 | |
+| D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try`, or the `do` |
+| D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M3 | the `if` |
+| D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M3 | the left side |
+| D35 | reading the result name of an enclosing `do` inside a nested one | 5.7 | M3 | the name |
+| D36 | a lambda with two parameters, and a lambda that reads the parameter of an enclosing lambda | 5.9 | M2 | the lambda, or the name read |
+| D37 | building a record of the project in an expression, and `.with(…)` | 5.9 | M2 | the TypeName, or the `with` |
+| D38 | a map literal outside a property whose table gives a map, and a list literal that is not a constant | 5.9 | M2 | the `[` |
+| D39 | a duration literal in an expression that is not a constant | 5.9 | M2 | the literal |
+| D40 | a string literal whose value holds U+0009, U+000A or U+000D (11.7) | 4.11 | M3 | the literal |
+| D41 | named accessibility actions: the label `actions` in `.a11y(…)` | 8.9.3 | M2 | the label |
+
+### 10.3 What the later revisions define
+
+These topics belong to this chapter until a revision defines them. Each is refused by the rows named.
+
+- **Modules and packages** (D1 to D3, M4): what the string of an `import` names, visibility, the package
+  manifest and its `needs`, and what a package may declare.
+- **Component levels** (M2): which of `molecule`, `organism` and `template` may use which. This revision
+  applies no level rule (8.8.3).
+- **Contracts** (D14, M2): what `uses`, `may`, `must` and `never` allow, the check words of a phrase and the
+  operands each takes.
+- **Examples and tests** (D4, D15, M2): how an example runs on the drawn screen, and the steps of a test, such
+  as `render`, `tap` and `advance`.
+- **Functions and generic code** (D5, D8, D18 to D24, D36 to D38, M2): functions, type parameters and their
+  constraint words, lambdas, building records, and maps.
+- **State and actions that last** (D6, D10, D12, D13, D17, D28 to D35, M3): models, `derived`, state per
+  component, actions with parameters and block statements, deadlines, cancellation, and IR 1.0.
+- **Prompts and generated code** (D7, D16, M4): run-time prompts with their `instructions`, `asks` and
+  `limits`; `says`; and `gen` regions: what a GenHash covers, how the drafting tool writes it, and the
+  record that holds it.
+
+Two 0.1 forms have no 1.0 source and are not coming back: the `concealed` modifier is N1111 (write `if`),
+and `count` with a predicate is N0409 (write `count(filter(xs, x => p))`).
+
+### 10.4 Counter-examples
+
+`else` in an action:
+
+```
+screen Light() {
+  state isOn: bool plain = false
+
+  action flip() {
+    if isOn {
+      isOn = false
+    } else {
+      isOn = true
+    }
+  }
+
+  body {
+    Text("Light")
+  }
+}
+```
+
+N1201 at line 7, column 7.
+
+A refinement on a parameter:
+
+```
+screen Page(number: integer in 1...99 plain) {
+  body {
+    Text("{number}")
+  }
+}
+```
+
+N1201 at line 1, column 29.
+
+Two views where one goes:
+
+```
+screen Two() {
+  body {
+    Text("One")
+    Text("Two")
+  }
+}
+```
+
+N1201 at line 4, column 5.
+
+A function, in `math.nms`:
+
+```
+func double(x: integer) -> integer {
+  return x * 2
+}
+```
+
+N1201 at line 1, column 1.
 
 ## 11. The IR
 
