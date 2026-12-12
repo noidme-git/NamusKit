@@ -193,6 +193,8 @@ Three versions exist. They are independent of each other.
 - **Inside an edition, nothing breaks.** A later language version of the same edition MUST accept every file
   an earlier one accepted, and MUST give it the same meaning. It MAY add constructs, only in the ways 4.10.4
   allows. It MAY raise a limit. It MUST NOT lower one.
+- **A vocabulary is not a version.** The host's vocabulary grows by its own rule, G9 in 4.10.4, which names
+  the one way a new vocabulary can refuse a project that built before it.
 - **The document wins.** If a compiler accepts a file this document refuses, that is a defect in the
   compiler. Fixing the defect may make the compiler refuse the file.
 - **A new edition MAY remove or change a construct.** A compiler that implements edition N MUST also
@@ -487,7 +489,8 @@ WhiteSpace :: one of U+0020 (SPACE) U+0009 (CHARACTER TABULATION)
 - **Detection point.** Every lexical and syntax error has a detection point: the byte offset where reading
   finds it. For a lexical error it is the start of its span, except that N1011 is detected at the line end
   or file end the string reaches, and N1022 at the end of the file. For a syntax error (chapter 5) it is the
-  start of the first token the parser cannot accept, or the end of the file.
+  start of the first token the parser cannot accept, or the end of the file; 5.12 names the codes whose
+  span starts elsewhere.
 - **Which error comes first.** The lexer stops at the first point where it finds a lexical error: a refused
   sequence, a place where no token starts, or a bracket that 4.7 refuses. The parser reads only the tokens
   before that point, and reaching their end is not a syntax error. If the text at that point holds more
@@ -516,7 +519,8 @@ A line end ends a statement, a member or a declaration. So the lexer turns some 
 A **statement end** is a token after which a statement can be complete:
 
 - a Name, except the hard keywords `await`, `case`, `catch`, `do`, `else`, `finally`, `for`, `if`, `in`,
-  `let`, `match` and `try`;
+  `let`, `match` and `try` when the token before them is not `.`. After `.` every Name is a case name or a
+  member (5.9), so a line that ends with `.in` ends a statement;
 - an IntegerLiteral, DecimalLiteral, DurationLiteral, StringLiteral, BlockStringLiteral or GenHash;
 - one of the punctuators `)` `]` `}` `?` `>` `_`.
 
@@ -639,8 +643,8 @@ N1019 at line 2, column 13.
 await  case  catch  do  else  false  finally  for  if  in  let  match  null  return  true  try
 ```
 
-A hard keyword is never a name. A hard keyword where the syntactic grammar expects a name is N1016, which the
-parser raises.
+A hard keyword is never a name. Where the parser could accept an Identifier, a hard keyword is N1016, unless
+an earlier step of 5.12 finds another code: `state for: …` and `x = for` are N1016.
 
 #### 4.10.2 Contextual keywords
 
@@ -670,8 +674,9 @@ impl  internal  loop  macro  module  new  package  private  protocol  self  stat
 super  switch  this  throw  trait  unsafe  var  where  while  with  yield
 ```
 
-- A reserved word is never a name. A reserved word where the syntactic grammar expects a name is N1015, which
-  the parser raises; the message says the word is kept for a later version.
+- A reserved word is never a name. Wherever the parser cannot accept a reserved word, it is N1015, unless an
+  earlier step of 5.12 finds another code: `state class: …` and `class Foo {}` are N1015. The message says
+  the word is kept for a later version.
 - The grammar uses two reserved words, each in one named position: `package` at the start of a package
   manifest (5.3), and `with` after `.` in a record update (5.9). Because they are reserved, nothing a person
   declares can take either name, so `p.with(...)` can never mean a field called `with`.
@@ -2907,6 +2912,7 @@ written.
 | `ButtonRole` | `cancel`, `destructive` | an alert button's `role` |
 | `CacheStorage` | `memory`, `disk` | `Cache` |
 | `FrameAlignment` | `leading`, `center`, `trailing`, `top`, `bottom` | the `alignment` of the `frame` modifier |
+| `LinkDestination` | `inApp`, `browser` | a link's `opens` |
 | `LinkParameter` | `id`, `string` | a link's `params` |
 | `Method` | `get`, `post`, `put`, `patch`, `delete` | an endpoint's `method` |
 | `PaddingEdge` | `top`, `bottom`, `leading`, `trailing`, `horizontal`, `vertical` | the `edges` of the `padding` modifier |
@@ -3419,7 +3425,7 @@ N1104. A `state` holds app state; `persist state` keeps it between runs (0.1 §6
 |---|---|---|
 | `tab` | an Identifier, the tab's id | `title` (text, required), `systemImage` (string literal, required), `root` (as the manifest's `root`, required), `badge` (an `integer?` expression, no), `role` (`TabRole`, no) |
 | `backend` | an Identifier | `baseURL` (string literal, required), `route` (`Route`, required), `credential` (string literal: a name the host supplies, no), `writeBudget` (`WriteBudget(…)` of constants, no), `allowsSensitive` (bool literal, no; `false` when left out) |
-| `link` | an Identifier | `url` (string literal whose interpolations name its parameters, required), `params` (a map literal from string literals to `LinkParameter` cases, required when `url` has an interpolation), `opens` (an implicit member naming one of the destinations 0.1 allows for a link's `opens`, no; 0.1's default when left out) |
+| `link` | an Identifier | `url` (string literal whose interpolations name its parameters, required), `params` (a map literal from string literals to `LinkParameter` cases, required when `url` has an interpolation), `opens` (`LinkDestination`, no; 0.1's default when left out) |
 | `deepLink` | a string literal: the URL pattern, whose interpolations name the screen's parameters | `screen` (a screen's name, written without arguments, required), `confirm` (text, no) |
 
 Two entries of one word with the same name are N0318. A map literal is allowed only where a table gives a
@@ -3637,7 +3643,7 @@ key and value it lowers to (9.6):
 | Modifier | Arguments | Constant | Lowers to |
 |---|---|---|---|
 | `a11y` | labelled, each optional, at least one: `label`, `hint` and `value` (text); `hidden`, `isHeader` and `combine` (`bool`); `sortPriority` (`integer`, from -100 to 100) | `hidden`, `isHeader`, `combine`, `sortPriority` | `a11y`: an object with one key per argument, each Value(argument) |
-| `componentTokens` | one map literal: each key a string literal that names a component, each value a map literal from string literals to literals; every key an identifier (0.1 §2); at most 32 components and 64 tokens each | yes | `modifiers.componentTokens`: the map as a JSON object |
+| `componentTokens` | one map literal: each key a string literal that names a component, each value a map literal from string literals to literals; every key an identifier (0.1 §2); at most 32 components and 64 tokens each | yes | `modifiers.componentTokens`: the map as a JSON object, each token's value as Literal(v, `number`) writes it (9.4) |
 | `disabled` | one `bool` | no | `modifiers.disabled`: Value(argument, `bool`) |
 | `fallback` | one view call (8.9.1) | | `fallback`: Node(the call, none) |
 | `frame` | labelled, each optional, at least one: `width` and `height` (`Sizing`), then `alignment` (`FrameAlignment`) | yes | `modifiers.frame`: an object with one key per argument, each the case's name |
@@ -4147,7 +4153,7 @@ State(s):
 |---|---|
 | `title` | Text(title), if given |
 | `titleDisplay` | the case's name, if given |
-| `componentTokens` | as given |
+| `componentTokens` | the map, as the `componentTokens` modifier lowers it (8.9.3) |
 | `params` | one key per parameter: TypeText of its type |
 | `state` | one key per `state`: State(s) |
 | `data` | one key per `source x`: `{"source": "<library id>.<endpoint>", "with": {label: Value(argument)}}`; `with` left out when the call has no arguments |
@@ -4263,7 +4269,7 @@ read as JSON:
 
 ```
 Catalog(c):
-  1. Set c.sourceLanguage to sourceLocale.
+  1. Set c.sourceLanguage to sourceLocale. If c has no member "strings", set c.strings to {}.
   2. For each derived key k, with its format string f (8.7.3), let u be
      {"stringUnit": {"state": "translated", "value": f}}:
      a. If c.strings has no member k, set c.strings[k] to {"localizations": {sourceLocale: u}}.
@@ -4798,7 +4804,9 @@ compiler and a formatter MUST give the same outcome for it.
 
   | Expression | Outline |
   |---|---|
-  | a name, a literal | as in the source |
+  | a name; an integer, decimal or duration literal; `true`, `false`, `null` | as in the source |
+  | a string literal | as in the source, with its quotes and escapes |
+  | a block string literal | the string literal of the same value, written as 6.9 writes a string, so each line feed of the value is `\n` |
   | `(e)` | the outline of `e`: parentheses are not written |
   | a binary operation | `(op a b)` |
   | a prefix operation | `(op a)` |
@@ -4813,7 +4821,8 @@ compiler and a formatter MUST give the same outcome for it.
   | a map literal `[k: v, …]` | `(map (entry k v) …)`; the empty map is `(map)` |
   | a binding reference `$a.b` | as in the source: `$a.b` |
   | `e.with(l: v, …)` | `(with e (: l v) …)` |
-  | `try e`, `await e` | `(try e)`, `(await e)` |
+
+  An effect call is a statement, not an expression (5.7), so no outline holds `try` or `await`.
 
 #### 12.1.2 Format vectors
 
