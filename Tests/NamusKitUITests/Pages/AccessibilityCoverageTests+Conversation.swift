@@ -41,7 +41,7 @@ extension AccessibilityCoverageTests {
         case .timestampLastSeen:
             timestamp(.lastSeen)
         case .iconFilled:
-            .hidden(Icon(systemImage: "wifi").filled(fill: .accent).accessibility)
+            .hidden(IconTile(Icon(systemImage: "wifi"), fill: .accent).accessibility)
         case .badgeSymbol:
             .element(Badge(Text(verbatim: "Mentioned"), systemImage: "at").accessibility)
         }

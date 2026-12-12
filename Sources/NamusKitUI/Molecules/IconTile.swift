@@ -1,0 +1,155 @@
+import SwiftUI
+
+/// An icon's glyph on a filled circle or rounded square, as settings rows, action circles and permission screens show
+/// symbols: in a tone's fill with the tone's content colour, which reads on it, so the glyph shows in every theme and
+/// appearance.
+///
+/// ```swift
+/// IconTile(Icon(systemImage: "wifi"), fill: .accent)                          // a glyph on a filled square
+/// IconTile(Icon(systemImage: "bell.badge.fill"), fill: .danger, in: .circle)  // on a filled circle
+/// ```
+///
+/// A tile is sized to its icon's text style, body when it has none, glyph and shape alike; it grows with the text up to
+/// about twice its size, and its square takes the theme's small corners. The glyph takes the colour that reads on the
+/// fill, whatever colouring the icon was given.
+///
+/// VoiceOver reads a tile as its icon: by the icon's name, as an image, or not at all for an icon without one, which is
+/// decoration. It only draws, and writes nothing to the log.
+///
+/// - Made of: an ``Icon``'s glyph on a filled shape: a circle, or a square with the theme's small corners.
+/// - Used by: ``FeatureRow``'s and ``PlaceRow``'s symbols, and an app's settings rows and permission screens.
+public struct IconTile: View {
+    /// What a tile's shape is filled with, and so the colour of the glyph on it.
+    enum Fill: Hashable {
+        /// A tone's fill, with the tone's content colour for the glyph, which reads on it.
+        case tone(Tone)
+        /// A colour the app chose, with a glyph in white or the palette's dark text, whichever reads on it.
+        case color(Color)
+    }
+
+    private let glyph: Icon.Glyph
+    private let fill: Fill
+    private let shape: FillShape
+
+    /// The text style the glyph and the shape are sized to: the icon's, or body when it has none.
+    let textStyle: Font.TextStyle
+
+    /// What VoiceOver hears of the tile: its icon's name, as an image, or nothing for an icon without one, which is
+    /// decoration.
+    let accessibility: ViewAccessibility
+
+    /// Creates a tile of `icon`'s glyph on `shape`, in a tone's fill with the tone's content colour, which reads on it.
+    ///
+    /// ```swift
+    /// IconTile(Icon(systemImage: "bell.badge.fill"), fill: .danger)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - icon: The icon whose glyph, text style and name the tile takes.
+    ///   - fill: The tone the shape is filled with.
+    ///   - shape: A circle or a rounded square; a rounded square by default.
+    public init(_ icon: Icon, fill: Tone, in shape: FillShape = .roundedSquare) {
+        self.init(icon, fill: .tone(fill), shape: shape)
+    }
+
+    /// Creates a tile of `icon`'s glyph on `shape` filled with a colour the app chose, such as one colour for each kind
+    /// of setting.
+    ///
+    /// The glyph is white where white reads on the colour as a mark, at 3:1, as on most strong colours, and the
+    /// palette's dark text where it doesn't, as on yellow, so it shows on whatever colour the app picks. A tone's fill,
+    /// which the theme checks in every appearance, is the safer choice where one fits.
+    ///
+    /// - Parameters:
+    ///   - icon: The icon whose glyph, text style and name the tile takes.
+    ///   - fill: The colour the shape is filled with.
+    ///   - shape: A circle or a rounded square; a rounded square by default.
+    public init(_ icon: Icon, fill: Color, in shape: FillShape = .roundedSquare) {
+        self.init(icon, fill: .color(fill), shape: shape)
+    }
+
+    private init(_ icon: Icon, fill: Fill, shape: FillShape) {
+        glyph = icon.glyph
+        textStyle = icon.sizingTextStyle ?? IconTileMetrics.textStyle
+        accessibility = icon.accessibility
+        self.fill = fill
+        self.shape = shape
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+
+    /// The tile.
+    public var body: some View {
+        IconTileFace(
+            glyph: glyph,
+            colors: IconTileColors(fill, in: theme),
+            textStyle: textStyle,
+            shape: IconTileMetrics.shape(shape, corners: theme.corners)
+        )
+        .font(theme.typography.font(textStyle))
+        .dynamicTypeSize(IconTileMetrics.textSizes)
+        .viewAccessibility(accessibility)
+    }
+}
+
+/// A tile's sizes and shapes.
+enum IconTileMetrics {
+    /// A tile's side, as a multiple of its text style's size: the glyph with a margin around it.
+    static let sideToTextSize: CGFloat = 1.7
+    /// How far a tile grows with the text: up to twice its size, as icon buttons do; its glyph stops with it at
+    /// ``textSizes``.
+    static let growth = DynamicTypeGrowth.twice
+    /// The text style a tile whose icon has none is sized to, glyph and shape alike.
+    static let textStyle = Font.TextStyle.body
+    /// The text sizes a tile follows: up to the second accessibility size, about twice its default size, so a row of
+    /// them stays beside its text.
+    static let textSizes: ClosedRange<DynamicTypeSize> = .xSmall ... .accessibility2
+
+    /// The side of a tile sized to `textStyle` while text is drawn at `textScale` times its default size, in whole
+    /// points: grown with larger text, up to twice, and kept for smaller text.
+    static func side(textStyle: Font.TextStyle, textScale: CGFloat) -> CGFloat {
+        growth.scaled(Typography.pointSize(of: textStyle) * sideToTextSize, textScale: textScale)
+    }
+
+    /// The shape a tile's glyph sits on: a circle, or a square with the theme's small corners.
+    static func shape(_ shape: IconTile.FillShape, corners: Theme.Corners) -> SurfaceShape {
+        switch shape {
+        case .circle: .circle
+        case .roundedSquare: .roundedRectangle(radius: corners.small)
+        }
+    }
+}
+
+/// A tile's glyph on its filled shape, the side read at the text size the tile is drawn at, so the glyph and the shape
+/// grow together and stop together.
+private struct IconTileFace: View {
+    let glyph: Icon.Glyph
+    let colors: IconTileColors<Color>
+    let shape: SurfaceShape
+
+    @TextScale private var textScale: CGFloat
+    private let textStyle: Font.TextStyle
+
+    init(glyph: Icon.Glyph, colors: IconTileColors<Color>, textStyle: Font.TextStyle, shape: SurfaceShape) {
+        self.glyph = glyph
+        self.colors = colors
+        self.shape = shape
+        self.textStyle = textStyle
+        _textScale = TextScale(relativeTo: textStyle)
+    }
+
+    var body: some View {
+        let side = IconTileMetrics.side(textStyle: textStyle, textScale: textScale)
+        IconFace(glyph: glyph, color: colors.glyph, fitsFrame: false)
+            .frame(width: side, height: side)
+            .background {
+                shape.fill(colors.fill)
+            }
+    }
+}
+
+#Preview("Icon tile") {
+    ThemesPreview {
+        IconTile(Icon(systemImage: "wifi"), fill: .accent)
+        IconTile(Icon(systemImage: "bell.badge.fill"), fill: .danger, in: .circle)
+    }
+}

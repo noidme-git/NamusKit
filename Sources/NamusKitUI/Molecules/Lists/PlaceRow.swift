@@ -42,7 +42,7 @@ import SwiftUI
 /// Don't use it to show where something is on a map: that's the app's map, which the kit doesn't draw. Don't pass an
 /// exact distance the app may not show: the row rounds it down, which hides the figure, not the fact.
 ///
-/// - Made of: an ``Icon`` filled in the tokens' tone, the name and a line of a ``DistanceText`` and the address in
+/// - Made of: an ``IconTile`` in the tokens' tone, the name and a line of a ``DistanceText`` and the address in
 ///   text roles, and an ``Icon`` checkmark once chosen, inside a ``TextMarkRoom``, from ``PlaceRowTokens``.
 /// - Used by: an app's place and pickup-point pickers, and its search results.
 public struct PlaceRow: View {
@@ -189,11 +189,14 @@ private struct PlaceRowContent: View {
         let layout = theme.sideBySideLayout(spacing: spacing, stackedSpacing: theme.spacing.xSmall)
         HStack(spacing: spacing) {
             layout {
-                Icon(
-                    systemImage: PlaceRowLook.symbol(place.systemImage, isCurrentLocation: isCurrentLocation),
-                    textStyle: .body
+                IconTile(
+                    Icon(
+                        systemImage: PlaceRowLook.symbol(place.systemImage, isCurrentLocation: isCurrentLocation),
+                        textStyle: .body
+                    ),
+                    fill: tokens.resolvedIconTone,
+                    in: tokens.resolvedIconShape
                 )
-                .filled(in: tokens.resolvedIconShape, fill: tokens.resolvedIconTone)
                 .viewAccessibility(.hidden)
                 VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                     place.name

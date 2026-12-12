@@ -69,47 +69,13 @@ struct IconTests {
         #expect(named.accessibility == .reading(.given(Text(verbatim: "Verified")), traits: .isImage))
         #expect(named.accessibility.element == .ignoringParts)
         #expect(Icon(systemImage: "chevron.right").accessibility == .hidden)
-        #expect(Icon(systemImage: "wifi").filled(fill: .accent).accessibility == .hidden)
     }
 
-    @Test(
-        "A filled icon's glyph reads on its tone's fill, in every theme and appearance",
-        arguments: Theme.Family.allCases, Appearance.allCases
-    )
-    func filledContrast(family: Theme.Family, appearance: Appearance) throws {
-        let palette = family.theme(brand: Brand(accent: 0xFFD60A, tintsSurfaces: true)).palette(for: appearance)
-        let increased = appearance.isIncreasedContrast || family == .highContrast
-        let needed: ContrastRequirement = increased ? .enhancedLargeText : .nonText
-        for tone in Tone.allCases {
-            let style = IconStyle(coloring: .neutral, tone: tone, in: palette)
-            let glyph = try #require(style.glyph)
-            let fill = try #require(style.fill)
-            #expect(glyph == palette[tone].onFill && fill == palette[tone].fill)
-            #expect(needed.isMet(by: glyph.contrastRatio(with: fill)), "\(family), \(tone), \(appearance)")
-        }
-        let plain = IconStyle(coloring: .accent, tone: nil, in: palette)
-        #expect(plain.glyph == palette.accent.text && plain.fill == nil)
-    }
-
-    @Test("A filled icon is its text's size with a margin, and grows with the text only up to about twice that")
-    func filledSize() {
-        let side = IconMetrics.filledSide(textStyle: .body, textScale: 1)
-        #expect(side == (Typography.pointSize(of: .body) * 1.7).rounded())
-        #expect(IconMetrics.filledSide(textStyle: .body, textScale: 2) > side)
-        #expect(IconMetrics.filledSide(textStyle: .body, textScale: 0.8) == side)
-        #expect(IconMetrics.filledGrowth == .twice)
-        #expect(IconMetrics.filledTextSizes.upperBound == .accessibility2)
+    @Test("An icon grows with its text at every text size")
+    func textSizes() {
         #expect(IconMetrics.anyTextSize.upperBound == .accessibility5)
         #expect(IconMetrics.anyTextSize.lowerBound == DynamicTypeSize.allCases.first)
         #expect(IconMetrics.anyTextSize.upperBound == DynamicTypeSize.allCases.last)
-    }
-
-    @Test("A filled icon sits on a circle, or on a square with the theme's small corners")
-    func filledShape() {
-        for corners in [Theme.Corners.sharp, .rounded, .round] {
-            #expect(IconMetrics.shape(.circle, corners: corners) == .circle)
-            #expect(IconMetrics.shape(.roundedSquare, corners: corners) == .roundedRectangle(radius: corners.small))
-        }
     }
 
     /// The test only checked the enumeration, never that the doubled glyph draws a second copy.
@@ -152,24 +118,9 @@ struct IconTests {
         #expect(try rows(doubled.font(.caption)) == bare)
     }
 
-    @Test("A filled icon without a text style sizes its glyph and its shape to body; one with a style, to it")
-    func filledSizing() {
-        #expect(Icon(systemImage: "wifi").filled(fill: .accent).sizingTextStyle == .body)
-        #expect(Icon(systemImage: "wifi", textStyle: .title).filled(fill: .accent).sizingTextStyle == .title)
+    @Test("An icon is sized to its own text style, or to the font around it without one")
+    func sizing() {
+        #expect(Icon(systemImage: "wifi", textStyle: .title).sizingTextStyle == .title)
         #expect(Icon(systemImage: "wifi").sizingTextStyle == nil)
-    }
-
-    /// A light colour the app chose, such as yellow, took a white glyph nobody could read.
-    @Test("On a colour the app chose the glyph is white where white reads, and the palette's dark text where not")
-    func glyphOnAppColor() {
-        let dark = Theme.solid.palette(for: .light).primaryText
-        #expect(GlyphOnAppColor.glyph(on: 0x1E3A8A, darkText: dark) == .white)
-        #expect(GlyphOnAppColor.glyph(on: 0xFFD60A, darkText: dark) == dark)
-        for fill: SRGBColor in [0x1E3A8A, 0xFFD60A, 0xFF3B30, 0x34C759, 0xFF9500, 0xFFFFFF, 0x000000, 0x6B4FD8] {
-            let glyph = GlyphOnAppColor.glyph(on: fill, darkText: dark)
-            #expect(ContrastRequirement.nonText.isMet(by: glyph.contrastRatio(with: fill)), "\(glyph) on \(fill)")
-        }
-        let yellow = GlyphOnAppColor(fill: Color(SRGBColor(hex: 0xFFD60A)), darkText: dark)
-        #expect(SRGBColor(yellow.resolve(in: EnvironmentValues())) == dark)
     }
 }
