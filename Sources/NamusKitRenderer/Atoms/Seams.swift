@@ -110,6 +110,10 @@ public struct BackendRequest: Hashable, Sendable {
     public let isIdempotent: Bool
     /// The most bytes the response's body may hold.
     public let maximumResponseBytes: Int
+    /// How long one attempt may take, as the endpoint declares it; nil when it declares none, which leaves it to the
+    /// client. The renderer stops waiting for the whole request at the same time, or at its own timeout when there's
+    /// none.
+    public let timeout: Duration?
 
     /// A request.
     public init(
@@ -121,7 +125,8 @@ public struct BackendRequest: Hashable, Sendable {
         body: Data?,
         isWrite: Bool,
         isIdempotent: Bool,
-        maximumResponseBytes: Int
+        maximumResponseBytes: Int,
+        timeout: Duration? = nil
     ) {
         self.endpoint = endpoint
         self.backend = backend
@@ -132,6 +137,7 @@ public struct BackendRequest: Hashable, Sendable {
         self.isWrite = isWrite
         self.isIdempotent = isIdempotent
         self.maximumResponseBytes = maximumResponseBytes
+        self.timeout = timeout
     }
 }
 

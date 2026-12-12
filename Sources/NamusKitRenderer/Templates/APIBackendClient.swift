@@ -9,8 +9,9 @@ import NamusKitLanguage
 /// Set each client up as the manifest's entry for its backend says: its base URL, the credential it names attached by
 /// middleware such as an `AuthorizationMiddleware`, its network route, and a `WriteBudget` when the backend paces
 /// writes. A request's path and query go under the client's base URL as they are, its body as JSON; a request that
-/// writes takes from the client's write budget, and only one that's safe to send twice is retried by the client's
-/// retry policy. A request to a backend with no client fails with ``RendererError/noBackendClient(_:)``.
+/// writes takes from the client's write budget, only one that's safe to send twice is retried by the client's retry
+/// policy, and an endpoint's own `timeout` replaces the client's for each attempt. A request to a backend with no
+/// client fails with ``RendererError/noBackendClient(_:)``.
 ///
 /// ```swift
 /// let shop = APIClient(
@@ -58,6 +59,7 @@ public struct APIBackendClient: BackendClient {
         )
         endpoint.isWrite = request.isWrite
         endpoint.isIdempotent = request.isIdempotent
+        endpoint.timeout = request.timeout
         log.debug("Sending \(public: request.endpoint) to \(public: request.backend)")
         return try await client.send(endpoint)
     }

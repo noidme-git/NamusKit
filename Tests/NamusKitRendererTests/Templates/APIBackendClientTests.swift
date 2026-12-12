@@ -50,6 +50,30 @@ struct APIBackendClientTests {
         #expect(server.requests.count == 3)
     }
 
+    /// A project whose one endpoint declares a timeout of its own, 90 seconds.
+    static let slowProject = MiniProject.home(
+        manifest: #""backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } }"#,
+        body: #"{ "type": "Spacer" }"#
+    )
+    .with("data/items.namus.json", #"{ "namus": "0.1", "kind": "data", "id": "items", "endpoints": { "list": { "backend": "api", "method": "GET", "path": ["items"], "response": "string", "timeout": "PT90S" } } }"#)
+
+    /// An endpoint's own `timeout` replaces the client's for each attempt: a server that never answers is given up on
+    /// once that time has passed, not the client's own hour.
+    @Test func anEndpointsOwnTimeoutReplacesTheClients() async throws {
+        let app = try await TestLoader.load(Self.slowProject.contents, adapters: try TestRegistrations.adapters())
+        let request = try #require(BackendRequest(endpoint: "items.list", arguments: [:], in: app))
+        #expect(request.timeout == .seconds(90))
+        let clock = ManualClock()
+        let server = StubServer(responses: [.noAnswer], clock: clock)
+        let client = APIClient(baseURL: server.baseURL, route: server.makeRoute(), retryPolicy: .never, timeout: .seconds(3_600), clock: clock)
+        let sending = Task { try await APIBackendClient(clients: ["api": client]).send(request) }
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(90))
+        let error = await #expect(throws: APIError.self) { try await sending.value }
+        let timedOut = if case .timedOut? = error { true } else { false }
+        #expect(timedOut, "The client failed with \(String(describing: error)), not its timeout")
+    }
+
     @Test func aBackendWithNoClientFails() async throws {
         let sink = InMemoryLogSink()
         let request = try #require(BackendRequest(endpoint: "shop.products", arguments: [:], in: try await shop()))
