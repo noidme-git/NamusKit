@@ -4,7 +4,7 @@ screen Reset() {
   action reset() {
     do {
       count = 0
-    } catch error {
+    } catch {
       count = 1
     }
   }

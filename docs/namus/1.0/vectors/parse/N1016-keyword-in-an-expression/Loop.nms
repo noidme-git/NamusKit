@@ -1,0 +1,7 @@
+screen Loop() {
+  state count: integer plain = 0
+
+  action set() {
+    count = for
+  }
+}

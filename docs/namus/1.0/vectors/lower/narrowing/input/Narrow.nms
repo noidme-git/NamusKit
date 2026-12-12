@@ -1,0 +1,17 @@
+screen Narrow(name: string? plain, total: integer? plain) {
+  state count: integer plain = 0
+  state label: string plain = ""
+
+  action keep() {
+    count = total != null ? total : 0
+    if name != null {
+      label = name
+    }
+  }
+
+  body {
+    Button("Keep") {
+      on tap { keep() }
+    }
+  }
+}

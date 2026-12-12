@@ -4,12 +4,33 @@
  "notes": "The layout and every field are defined in SPEC.md, chapter 12.",
  "untestable": [
   {
-   "code": "N1109",
+   "code": "N1106",
    "rule": "8.7.3",
    "why": "Two texts must share the first 48 bits of their SHA-256; no such pair is known."
   }
  ],
  "vectors": [
+  {
+   "id": "lex-N1003-spec-4-3",
+   "kind": "lex",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "4.3",
+   "input": "lex/N1003-spec-4-3",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1003",
+    "file": "Note.nms",
+    "span": {
+     "start": 26,
+     "end": 29,
+     "line": 2,
+     "column": 11
+    }
+   }
+  },
   {
    "id": "check-N1004-spec-4-4",
    "kind": "check",
@@ -28,6 +49,27 @@
      "end": 47,
      "line": 3,
      "column": 10
+    }
+   }
+  },
+  {
+   "id": "lex-N1011-spec-4-6",
+   "kind": "lex",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "4.6",
+   "input": "lex/N1011-spec-4-6",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1011",
+    "file": "Title.nms",
+    "span": {
+     "start": 33,
+     "end": 34,
+     "line": 2,
+     "column": 17
     }
    }
   },
@@ -91,6 +133,27 @@
      "end": 40,
      "line": 3,
      "column": 15
+    }
+   }
+  },
+  {
+   "id": "check-N1006-spec-4-11-6",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "4.11.6",
+   "input": "check/N1006-spec-4-11-6",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1006",
+    "file": "Flag.nms",
+    "span": {
+     "start": 55,
+     "end": 74,
+     "line": 3,
+     "column": 10
     }
    }
   },
@@ -263,6 +326,48 @@
    }
   },
   {
+   "id": "parse-N1032-spec-5-12",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1032-spec-5-12",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1032",
+    "file": "Brace.nms",
+    "span": {
+     "start": 15,
+     "end": 16,
+     "line": 2,
+     "column": 1
+    }
+   }
+  },
+  {
+   "id": "parse-N1049-spec-5-12",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1049-spec-5-12",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1049",
+    "file": "Status.nms",
+    "span": {
+     "start": 81,
+     "end": 82,
+     "line": 3,
+     "column": 19
+    }
+   }
+  },
+  {
    "id": "parse-N1035-spec-6-8",
    "kind": "parse",
    "classes": [
@@ -305,6 +410,27 @@
    }
   },
   {
+   "id": "check-N0318-spec-8-3-2",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.3",
+   "input": "check/N0318-spec-8-3-2",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0318",
+    "file": "more/ABc.nms",
+    "span": {
+     "start": 7,
+     "end": 10,
+     "line": 1,
+     "column": 8
+    }
+   }
+  },
+  {
    "id": "check-N0319-spec-8-3",
    "kind": "check",
    "classes": [
@@ -343,7 +469,13 @@
      "end": 87,
      "line": 5,
      "column": 13
-    }
+    },
+    "candidates": [
+     "count",
+     "env",
+     "app",
+     "settings"
+    ]
    }
   },
   {
@@ -368,6 +500,28 @@
    }
   },
   {
+   "id": "check-N1110-spec-8-4-5",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.5",
+   "input": "check/N1110-spec-8-4-5",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1110",
+    "file": "Camera.nms",
+    "span": {
+     "start": 180,
+     "end": 185,
+     "line": 8,
+     "column": 13
+    }
+   },
+   "note": "The corpus manifest does not list permission.request in needs. That is an error of step 5 of 8.1, which does not count while a step 3 error exists."
+  },
+  {
    "id": "check-N0312-spec-8-5-2",
    "kind": "check",
    "classes": [
@@ -385,7 +539,17 @@
      "end": 36,
      "line": 2,
      "column": 15
-    }
+    },
+    "candidates": [
+     "Tone",
+     "date",
+     "id",
+     "list",
+     "money",
+     "bool",
+     "image",
+     "number"
+    ]
    }
   },
   {
@@ -452,23 +616,65 @@
    }
   },
   {
-   "id": "check-N1106-spec-8-6",
+   "id": "check-N0901-spec-8-6",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.6",
-   "input": "check/N1106-spec-8-6",
+   "input": "check/N0901-spec-8-6",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1106",
+    "code": "N0901",
     "file": "people.nms",
     "span": {
      "start": 23,
      "end": 29,
      "line": 2,
      "column": 9
+    }
+   }
+  },
+  {
+   "id": "check-N0505-spec-8-6",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-spec-8-6",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Health.nms",
+    "span": {
+     "start": 136,
+     "end": 143,
+     "line": 7,
+     "column": 7
+    }
+   }
+  },
+  {
+   "id": "check-N0505-spec-8-6-2",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-spec-8-6-2",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Clinic.nms",
+    "span": {
+     "start": 151,
+     "end": 157,
+     "line": 7,
+     "column": 18
     }
    }
   },
@@ -494,23 +700,44 @@
    }
   },
   {
-   "id": "check-N1108-spec-8-7-2",
+   "id": "check-N1201-spec-8-7-2",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.7.2",
-   "input": "check/N1108-spec-8-7-2",
+   "input": "check/N1201-spec-8-7-2",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1108",
+    "code": "N1201",
     "file": "Greeting.nms",
     "span": {
      "start": 81,
      "end": 82,
      "line": 5,
      "column": 20
+    }
+   }
+  },
+  {
+   "id": "check-N0116-spec-8-7-4",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-spec-8-7-4",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Token.nms",
+    "span": {
+     "start": 35,
+     "end": 60,
+     "line": 3,
+     "column": 10
     }
    }
   },
@@ -557,17 +784,17 @@
    }
   },
   {
-   "id": "check-N1110-spec-8-8-6",
+   "id": "check-N1107-spec-8-8-6",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.8.6",
-   "input": "check/N1110-spec-8-8-6",
+   "input": "check/N1107-spec-8-8-6",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1110",
+    "code": "N1107",
     "file": "Feed.nms",
     "span": {
      "start": 52,
@@ -578,17 +805,17 @@
    }
   },
   {
-   "id": "check-N1110-spec-8-9-1",
+   "id": "check-N1107-spec-8-9-1",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.9.1",
-   "input": "check/N1110-spec-8-9-1",
+   "input": "check/N1107-spec-8-9-1",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1110",
+    "code": "N1107",
     "file": "Loop.nms",
     "span": {
      "start": 29,
@@ -641,17 +868,17 @@
    }
   },
   {
-   "id": "check-N1112-spec-8-10-5",
+   "id": "check-N1202-spec-8-10-5",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.10.5",
-   "input": "check/N1112-spec-8-10-5",
+   "input": "check/N1202-spec-8-10-5",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1112",
+    "code": "N1202",
     "file": "Shirt.nms",
     "span": {
      "start": 46,
@@ -662,17 +889,17 @@
    }
   },
   {
-   "id": "check-N1116-spec-8-11-2",
+   "id": "check-N1206-spec-8-11-2",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.11.2",
-   "input": "check/N1116-spec-8-11-2",
+   "input": "check/N1206-spec-8-11-2",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1116",
+    "code": "N1206",
     "file": "Back.nms",
     "span": {
      "start": 71,
@@ -683,17 +910,17 @@
    }
   },
   {
-   "id": "check-N1114-spec-8-11-3",
+   "id": "check-N1204-spec-8-11-3",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.11.3",
-   "input": "check/N1114-spec-8-11-3",
+   "input": "check/N1204-spec-8-11-3",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1114",
+    "code": "N1204",
     "file": "Counter.nms",
     "span": {
      "start": 62,
@@ -767,17 +994,17 @@
    }
   },
   {
-   "id": "check-N1201-spec-10-4",
+   "id": "check-N1901-spec-10-4",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "10.4",
-   "input": "check/N1201-spec-10-4",
+   "input": "check/N1901-spec-10-4",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1201",
+    "code": "N1901",
     "file": "Light.nms",
     "span": {
      "start": 108,
@@ -788,17 +1015,17 @@
    }
   },
   {
-   "id": "check-N1201-spec-10-4-2",
+   "id": "check-N1901-spec-10-4-2",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "10.4",
-   "input": "check/N1201-spec-10-4-2",
+   "input": "check/N1901-spec-10-4-2",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1201",
+    "code": "N1901",
     "file": "Page.nms",
     "span": {
      "start": 28,
@@ -809,17 +1036,17 @@
    }
   },
   {
-   "id": "check-N1201-spec-10-4-3",
+   "id": "check-N1901-spec-10-4-3",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "10.4",
-   "input": "check/N1201-spec-10-4-3",
+   "input": "check/N1901-spec-10-4-3",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1201",
+    "code": "N1901",
     "file": "Two.nms",
     "span": {
      "start": 44,
@@ -830,23 +1057,44 @@
    }
   },
   {
-   "id": "check-N1201-spec-10-4-4",
+   "id": "check-N1901-spec-10-4-4",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "10.4",
-   "input": "check/N1201-spec-10-4-4",
+   "input": "check/N1901-spec-10-4-4",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1201",
+    "code": "N1901",
     "file": "math.nms",
     "span": {
      "start": 0,
      "end": 4,
      "line": 1,
      "column": 1
+    }
+   }
+  },
+  {
+   "id": "check-N1901-spec-10-4-5",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "10.4",
+   "input": "check/N1901-spec-10-4-5",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Notes.nms",
+    "span": {
+     "start": 152,
+     "end": 153,
+     "line": 7,
+     "column": 13
     }
    }
   },
@@ -941,7 +1189,7 @@
     "compiler",
     "formatter"
    ],
-   "rule": "4.11.1",
+   "rule": "4.11.10",
    "input": "lex/N1009-leading-zero",
    "expect": {
     "outcome": "refused",
@@ -962,7 +1210,7 @@
     "compiler",
     "formatter"
    ],
-   "rule": "4.11.3",
+   "rule": "4.11.10",
    "input": "lex/N1010-unknown-unit",
    "expect": {
     "outcome": "refused",
@@ -1074,10 +1322,10 @@
     "code": "N1018",
     "file": "Deep.nms",
     "span": {
-     "start": 105,
-     "end": 106,
+     "start": 106,
+     "end": 107,
      "line": 2,
-     "column": 90
+     "column": 91
     }
    }
   },
@@ -1145,6 +1393,27 @@
    }
   },
   {
+   "id": "parse-N1015-reserved-word-starts-a-declaration",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1015-reserved-word-starts-a-declaration",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1015",
+    "file": "Foo.nms",
+    "span": {
+     "start": 0,
+     "end": 5,
+     "line": 1,
+     "column": 1
+    }
+   }
+  },
+  {
    "id": "parse-N1016-keyword-as-name",
    "kind": "parse",
    "classes": [
@@ -1162,6 +1431,27 @@
      "end": 30,
      "line": 2,
      "column": 9
+    }
+   }
+  },
+  {
+   "id": "parse-N1016-keyword-in-an-expression",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1016-keyword-in-an-expression",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1016",
+    "file": "Loop.nms",
+    "span": {
+     "start": 79,
+     "end": 82,
+     "line": 5,
+     "column": 13
     }
    }
   },
@@ -1185,6 +1475,28 @@
      "column": 15
     }
    }
+  },
+  {
+   "id": "parse-N1030-second-token",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1030-second-token",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "Five.nms",
+    "span": {
+     "start": 24,
+     "end": 25,
+     "line": 2,
+     "column": 9
+    }
+   },
+   "note": "The member-start row of `state` needs a name next, so the first token that no row accepts is `5`."
   },
   {
    "id": "parse-N1031-operator-starts-line",
@@ -1407,7 +1719,7 @@
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1201",
+    "code": "N1901",
     "file": "Imports.nms",
     "span": {
      "start": 0,
@@ -1428,7 +1740,7 @@
      }
     },
     {
-     "code": "N1201",
+     "code": "N1901",
      "file": "Imports.nms",
      "span": {
       "start": 20,
@@ -1438,7 +1750,7 @@
      }
     }
    ],
-   "note": "An import is D1 (10.2), so N1201 at the first import comes first; a compiler that reports every error also reports N1047 (2.3, item 3)."
+   "note": "An import is D1 (10.2), so N1901 at the first import comes first; a compiler that reports every error also reports N1047 (2.3, item 3)."
   },
   {
    "id": "check-N1048-persist-in-a-screen",
@@ -1483,17 +1795,17 @@
    }
   },
   {
-   "id": "check-N1107-mark-on-a-source",
+   "id": "check-N0902-mark-on-a-source",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.6",
-   "input": "check/N1107-mark-on-a-source",
+   "input": "check/N0902-mark-on-a-source",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1107",
+    "code": "N0902",
     "file": "Feed.nms",
     "span": {
      "start": 55,
@@ -1504,59 +1816,92 @@
    }
   },
   {
-   "id": "check-N1111-concealed",
+   "id": "check-N1108-concealed",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.9.3",
-   "input": "check/N1111-concealed",
+   "input": "check/N1108-concealed",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1111",
+    "code": "N1108",
     "file": "Hide.nms",
     "span": {
      "start": 89,
      "end": 98,
      "line": 6,
      "column": 8
-    }
+    },
+    "candidates": [
+     "disabled",
+     "frame",
+     "surface",
+     "a11y",
+     "fallback",
+     "id",
+     "skeleton",
+     "padding"
+    ]
    }
   },
   {
-   "id": "check-N1113-wildcard-after-every-case",
+   "id": "check-N1203-wildcard-after-every-case",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.10.5",
-   "input": "check/N1113-wildcard-after-every-case",
+   "input": "check/N1203-wildcard-after-every-case",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1113",
+    "code": "N1203",
     "file": "Shirt.nms",
     "span": {
-     "start": 140,
-     "end": 141,
-     "line": 6,
-     "column": 12
+     "start": 161,
+     "end": 162,
+     "line": 7,
+     "column": 14
     }
-   }
+   },
+   "note": "The match is inside a VStack, which takes children, so its arms give that VStack's nodes (8.10.2)."
   },
   {
-   "id": "check-N1115-effect-in-a-condition",
+   "id": "check-N1202-open-enumeration-without-wildcard",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.10.5",
+   "input": "check/N1202-open-enumeration-without-wildcard",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1202",
+    "file": "Roles.nms",
+    "span": {
+     "start": 65,
+     "end": 70,
+     "line": 4,
+     "column": 7
+    }
+   },
+   "note": "TextRole is an enumeration of the vocabulary, so it is open (G8): the match ends with `case _` even when every case has an arm."
+  },
+  {
+   "id": "check-N1205-effect-in-a-condition",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.11.2",
-   "input": "check/N1115-effect-in-a-condition",
+   "input": "check/N1205-effect-in-a-condition",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1115",
+    "code": "N1205",
     "file": "Camera.nms",
     "span": {
      "start": 34,
@@ -1567,42 +1912,55 @@
    }
   },
   {
-   "id": "check-N1117-backend-and-provider",
+   "id": "check-N1109-backend-and-provider",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.8.5",
-   "input": "check/N1117-backend-and-provider",
+   "input": "check/N1109-backend-and-provider",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1117",
+    "code": "N1109",
     "file": "feeds.nms",
     "span": {
      "start": 90,
-     "end": 107,
+     "end": 98,
      "line": 5,
      "column": 3
     }
-   }
+   },
+   "others": [
+    {
+     "code": "N0314",
+     "file": "feeds.nms",
+     "span": {
+      "start": 100,
+      "end": 107,
+      "line": 5,
+      "column": 13
+     }
+    }
+   ],
+   "note": "The vocabulary of 12.3 registers no data provider, so the provider's name is N0314 too (8.4.3)."
   },
   {
-   "id": "check-N1117-root-and-tabs",
+   "id": "check-N1109-root-and-tabs",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.8.1",
-   "input": "check/N1117-root-and-tabs",
+   "input": "check/N1109-root-and-tabs",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1117",
+    "code": "N1109",
     "file": "app.nms",
     "span": {
      "start": 207,
-     "end": 281,
+     "end": 210,
      "line": 14,
      "column": 3
     }
@@ -1641,6 +1999,22 @@
    "note": "A diagnostic about a file that is not read has no span (7.1)."
   },
   {
+   "id": "check-N0202-source-file-in-themes",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.3",
+   "input": "check/N0202-source-file-in-themes",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0202",
+    "file": "themes/Extra.nms"
+   },
+   "note": "A .nms file in themes, data or fixtures is never read, so the diagnostic has no span (7.1)."
+  },
+  {
    "id": "check-N0402-unknown-label-on-an-atom",
    "kind": "check",
    "classes": [
@@ -1658,7 +2032,37 @@
      "end": 45,
      "line": 3,
      "column": 16
-    }
+    },
+    "candidates": [
+     "role"
+    ]
+   }
+  },
+  {
+   "id": "check-N0402-unknown-property",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8",
+   "input": "check/N0402-unknown-property",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0402",
+    "file": "Heading.nms",
+    "span": {
+     "start": 21,
+     "end": 28,
+     "line": 2,
+     "column": 3
+    },
+    "candidates": [
+     "search",
+     "title",
+     "titleDisplay",
+     "componentTokens"
+    ]
    }
   },
   {
@@ -1679,7 +2083,17 @@
      "end": 72,
      "line": 5,
      "column": 8
-    }
+    },
+    "candidates": [
+     "isBlank",
+     "abs",
+     "all",
+     "any",
+     "ceil",
+     "count",
+     "isBefore",
+     "isEmpty"
+    ]
    }
   },
   {
@@ -1721,7 +2135,11 @@
      "end": 244,
      "line": 12,
      "column": 41
-    }
+    },
+    "candidates": [
+     "burst",
+     "refillPerSecond"
+    ]
    }
   },
   {
@@ -1826,7 +2244,11 @@
      "end": 78,
      "line": 4,
      "column": 30
-    }
+    },
+    "candidates": [
+     "Go",
+     "Home"
+    ]
    }
   },
   {
@@ -1847,7 +2269,48 @@
      "end": 38,
      "line": 3,
      "column": 5
-    }
+    },
+    "candidates": [
+     "Badge",
+     "Banner",
+     "List",
+     "Text",
+     "Button",
+     "HStack",
+     "Icon",
+     "Stepper"
+    ]
+   }
+  },
+  {
+   "id": "check-N0407-unknown-surface-role",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.3",
+   "input": "check/N0407-unknown-surface-role",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Glass.nms",
+    "span": {
+     "start": 60,
+     "end": 65,
+     "line": 4,
+     "column": 17
+    },
+    "candidates": [
+     "bar",
+     "card",
+     "chip",
+     "field",
+     "menu",
+     "sheet",
+     "background",
+     "overlayOnMedia"
+    ]
    }
   },
   {
@@ -1870,6 +2333,28 @@
      "column": 26
     }
    }
+  },
+  {
+   "id": "check-N0608-missing-accessible-name",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "12.3",
+   "input": "check/N0608-missing-accessible-name",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0608",
+    "file": "Stars.nms",
+    "span": {
+     "start": 30,
+     "end": 42,
+     "line": 3,
+     "column": 5
+    }
+   },
+   "note": "RatingSymbol needs a name for VoiceOver from its a11y modifier only (12.3), and this call has none."
   },
   {
    "id": "check-N0702-missing-translation",
@@ -1912,6 +2397,28 @@
      "column": 10
     }
    }
+  },
+  {
+   "id": "check-N1207-placeholder-kind",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.3",
+   "input": "check/N1207-placeholder-kind",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1207",
+    "file": "Left.nms",
+    "span": {
+     "start": 68,
+     "end": 82,
+     "line": 5,
+     "column": 10
+    }
+   },
+   "note": "The format string is `%1$lld left`; the Hindi text has a placeholder at position 1 of the kind `@`."
   },
   {
    "id": "check-N0403-no-navigation",
@@ -1977,6 +2484,27 @@
    }
   },
   {
+   "id": "check-N0403-frame-without-arguments",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.3",
+   "input": "check/N0403-frame-without-arguments",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0403",
+    "file": "Wide.nms",
+    "span": {
+     "start": 55,
+     "end": 56,
+     "line": 4,
+     "column": 14
+    }
+   }
+  },
+  {
    "id": "check-N1104-label-given-twice",
    "kind": "check",
    "classes": [
@@ -1998,17 +2526,38 @@
    }
   },
   {
-   "id": "check-N1110-function-as-statement",
+   "id": "check-N1104-property-given-twice",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8",
+   "input": "check/N1104-property-given-twice",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1104",
+    "file": "Titles.nms",
+    "span": {
+     "start": 35,
+     "end": 40,
+     "line": 3,
+     "column": 3
+    }
+   }
+  },
+  {
+   "id": "check-N1107-function-as-statement",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.11.2",
-   "input": "check/N1110-function-as-statement",
+   "input": "check/N1107-function-as-statement",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1110",
+    "code": "N1107",
     "file": "Noop.nms",
     "span": {
      "start": 71,
@@ -2019,17 +2568,17 @@
    }
   },
   {
-   "id": "check-N1116-missing-try-await",
+   "id": "check-N1206-missing-try-await",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.11.2",
-   "input": "check/N1116-missing-try-await",
+   "input": "check/N1206-missing-try-await",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1116",
+    "code": "N1206",
     "file": "Send.nms",
     "span": {
      "start": 62,
@@ -2040,17 +2589,17 @@
    }
   },
   {
-   "id": "check-N1201-condition-written-under-its-block",
+   "id": "check-N1901-condition-written-under-its-block",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.11.3",
-   "input": "check/N1201-condition-written-under-its-block",
+   "input": "check/N1901-condition-written-under-its-block",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1201",
+    "code": "N1901",
     "file": "Flag.nms",
     "span": {
      "start": 107,
@@ -2058,20 +2607,21 @@
      "line": 6,
      "column": 5
     }
-   }
+   },
+   "note": "D33: the block writes isOn, which its condition reads, before its last action."
   },
   {
-   "id": "check-N1201-do-without-an-effect",
+   "id": "check-N1901-do-without-an-effect",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.11.3",
-   "input": "check/N1201-do-without-an-effect",
+   "input": "check/N1901-do-without-an-effect",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N1201",
+    "code": "N1901",
     "file": "Reset.nms",
     "span": {
      "start": 74,
@@ -2079,26 +2629,113 @@
      "line": 5,
      "column": 5
     }
-   }
+   },
+   "note": "D32: a do block with no effect that finishes later."
   },
   {
-   "id": "check-N0409-unread-payload-name",
+   "id": "check-N1901-empty-catch",
    "kind": "check",
    "classes": [
     "compiler"
    ],
-   "rule": "8.10.5",
-   "input": "check/N0409-unread-payload-name",
+   "rule": "8.11.3",
+   "input": "check/N1901-empty-catch",
    "corpus": true,
    "expect": {
     "outcome": "refused",
-    "code": "N0409",
+    "code": "N1901",
+    "file": "Reload.nms",
+    "span": {
+     "start": 144,
+     "end": 149,
+     "line": 7,
+     "column": 7
+    }
+   },
+   "note": "D42: an empty catch block would let the runtime show its own words."
+  },
+  {
+   "id": "check-N1901-statement-after-a-wait",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N1901-statement-after-a-wait",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Ping.nms",
+    "span": {
+     "start": 303,
+     "end": 307,
+     "line": 14,
+     "column": 7
+    }
+   },
+   "note": "D43: isOn could change while the do waits, so the block would run in part."
+  },
+  {
+   "id": "check-N1110-unread-payload-name",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.5",
+   "input": "check/N1110-unread-payload-name",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1110",
     "file": "Items.nms",
     "span": {
-     "start": 183,
-     "end": 196,
+     "start": 191,
+     "end": 195,
      "line": 8,
-     "column": 12
+     "column": 20
+    }
+   }
+  },
+  {
+   "id": "check-N1110-unread-position",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.5",
+   "input": "check/N1110-unread-position",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1110",
+    "file": "Tags.nms",
+    "span": {
+     "start": 75,
+     "end": 76,
+     "line": 4,
+     "column": 16
+    }
+   }
+  },
+  {
+   "id": "check-N1110-unread-result",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.5",
+   "input": "check/N1110-unread-result",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1110",
+    "file": "Ask.nms",
+    "span": {
+     "start": 40,
+     "end": 47,
+     "line": 3,
+     "column": 9
     }
    }
   },
@@ -2306,6 +2943,136 @@
    }
   },
   {
+   "id": "format-comment-header",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-header/input/Home.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-header/expected/Home.nms"
+   }
+  },
+  {
+   "id": "format-comment-no-header",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-no-header/input/Home.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-no-header/expected/Home.nms"
+   }
+  },
+  {
+   "id": "format-comment-modifiers",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-modifiers/input/Note.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-modifiers/expected/Note.nms"
+   }
+  },
+  {
+   "id": "format-comment-dangling",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-dangling/input/Cart.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-dangling/expected/Cart.nms"
+   }
+  },
+  {
+   "id": "format-comment-after-bracket",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-after-bracket/input/Tags.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-after-bracket/expected/Tags.nms"
+   }
+  },
+  {
+   "id": "format-comment-in-arguments",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-in-arguments/input/Sale.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-in-arguments/expected/Sale.nms"
+   }
+  },
+  {
+   "id": "format-comment-after-arm",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-after-arm/input/Shirt.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-after-arm/expected/Shirt.nms"
+   }
+  },
+  {
+   "id": "format-empty-blocks",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.6",
+   "input": "format/empty-blocks/input/Flags.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/empty-blocks/expected/Flags.nms"
+   }
+  },
+  {
+   "id": "format-same",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.1",
+   "input": "format/same/input/Same.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/same/expected/Same.nms"
+   }
+  },
+  {
+   "id": "format-unicode-16",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "4.1",
+   "input": "format/unicode-16/input/Accent.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/unicode-16/expected/Accent.nms"
+   }
+  },
+  {
    "id": "lex-newline-rules",
    "kind": "lex",
    "classes": [
@@ -2331,6 +3098,20 @@
    "expect": {
     "outcome": "accepted",
     "tokens": "lex/indic-string-and-range/tokens.txt"
+   }
+  },
+  {
+   "id": "lex-case-name-ends-a-line",
+   "kind": "lex",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "4.7",
+   "input": "lex/case-name-ends-a-line/Fit.nms",
+   "expect": {
+    "outcome": "accepted",
+    "tokens": "lex/case-name-ends-a-line/tokens.txt"
    }
   },
   {
@@ -2390,6 +3171,20 @@
    }
   },
   {
+   "id": "parse-outline-forms",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "12.1.1",
+   "input": "parse/outline-forms/forms.nms",
+   "expect": {
+    "outcome": "accepted",
+    "outline": "parse/outline-forms/outline.txt"
+   }
+  },
+  {
    "id": "lower-golden",
    "kind": "lower",
    "classes": [
@@ -2411,7 +3206,7 @@
      "themes/plain.namus.json": "lower/golden/themes/plain.namus.json"
     }
    },
-   "note": "The whole bundle of the golden app (12.5), byte for byte."
+   "note": "The whole bundle of the golden app (12.4), byte for byte."
   },
   {
    "id": "lower-shop-app",
@@ -2544,6 +3339,158 @@
    "note": "The example of 9.11, built with the corpus files."
   },
   {
+   "id": "lower-parentheses",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.3",
+   "input": "lower/parentheses/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/groups.namus.json": "lower/parentheses/screens/groups.namus.json"
+    }
+   },
+   "note": "Operand writes the parentheses the levels need, whatever the source wrote."
+  },
+  {
+   "id": "lower-modifiers",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.3",
+   "input": "lower/modifiers/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/mods.namus.json": "lower/modifiers/screens/mods.namus.json"
+    }
+   }
+  },
+  {
+   "id": "lower-narrowing",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.8",
+   "input": "lower/narrowing/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/narrow.namus.json": "lower/narrowing/screens/narrow.namus.json"
+    }
+   },
+   "note": "The two places 2 and 4 of 8.5.8: each lowered action keeps the test that proves its value present."
+  },
+  {
+   "id": "lower-failed-payload",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.6",
+   "input": "lower/failed-payload/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/posts.namus.json": "lower/failed-payload/screens/posts.namus.json"
+    }
+   },
+   "note": "A match with a {} arm lowers by step 4b of 9.6; the failed arm's test proves data.posts.error present."
+  },
+  {
+   "id": "lower-route-private",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.5.1",
+   "input": "lower/route-private/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "app.namus.json": "lower/route-private/app.namus.json"
+    }
+   },
+   "note": "`private` is a reserved word, and a case name after `.` (5.9)."
+  },
+  {
+   "id": "lower-match-enumeration",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.6",
+   "input": "lower/match-enumeration/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/roles.namus.json": "lower/match-enumeration/screens/roles.namus.json"
+    }
+   },
+   "note": "TextRole is open (G8), so the match ends with `case _` although its arms name only three cases."
+  },
+  {
+   "id": "lower-same-input",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.10",
+   "input": "format/same/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/same.namus.json": "lower/same/screens/same.namus.json"
+    }
+   },
+   "note": "The input of format-same. Formatting never changes the bundle (FP2)."
+  },
+  {
+   "id": "lower-same-formatted",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.10",
+   "input": "format/same/expected",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/same.namus.json": "lower/same/screens/same.namus.json"
+    }
+   },
+   "note": "The expected file of format-same lowers to the same bytes as its input."
+  },
+  {
+   "id": "lower-unicode-16",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "4.1",
+   "input": "format/unicode-16/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/accent.namus.json": "lower/unicode-16/screens/accent.namus.json"
+    }
+   },
+   "note": "U+1ADD is unassigned in Unicode 16.0.0, so the value is in NFC and is written as it is."
+  },
+  {
    "id": "check-N0504-mutation-v1",
    "kind": "check",
    "classes": [
@@ -2593,26 +3540,6 @@
    "mutation": {
     "row": "V2",
     "patches": [
-     {
-      "file": "screens/home.namus.json",
-      "ops": [
-       {
-        "op": "add",
-        "path": "/on",
-        "value": {
-         "appear": [
-          {
-           "do": "link.open",
-           "link": "help",
-           "with": {
-            "topic": "notes"
-           }
-          }
-         ]
-        }
-       }
-      ]
-     },
      {
       "file": "app.namus.json",
       "ops": [

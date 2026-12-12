@@ -1,0 +1,6 @@
+screen Wide() {
+  body {
+    Text("Wide")
+      .frame()
+  }
+}

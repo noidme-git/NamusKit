@@ -1,0 +1,8 @@
+screen Sale() {
+  body {
+    Banner("Sale", // the banner
+
+      // Shown under the title.
+      message: "Today only")
+  }
+}

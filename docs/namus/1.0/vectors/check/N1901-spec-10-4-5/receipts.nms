@@ -1,0 +1,15 @@
+type Receipt {
+  count: integer plain
+}
+
+endpoint first() -> Receipt plain {
+  backend: .api
+  method: .post
+  path: "first"
+}
+
+endpoint second() -> Receipt plain {
+  backend: .api
+  method: .post
+  path: "second"
+}

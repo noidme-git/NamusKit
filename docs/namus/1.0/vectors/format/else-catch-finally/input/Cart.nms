@@ -5,6 +5,6 @@ screen Cart() {
     isAdding = true
     do {
       try await shop.add()
-    } catch error { alert.show(failed) } finally { isAdding = false }
+    } catch { alert.show(failed) } finally { isAdding = false }
   }
 }

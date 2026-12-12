@@ -1,0 +1,10 @@
+screen Fit(lines: list<string> plain) {
+  state mode: Mode plain = .in
+
+  body {
+    for line in
+      lines key line {
+      Text(line)
+    }
+  }
+}
