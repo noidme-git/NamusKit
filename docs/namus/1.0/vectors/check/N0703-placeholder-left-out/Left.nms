@@ -1,0 +1,8 @@
+screen Left() {
+  state done: integer plain = 1
+  state total: integer plain = 3
+
+  body {
+    Text("{done} of {total} left")
+  }
+}

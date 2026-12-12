@@ -1,0 +1,3 @@
+screen Half() {
+  state ratio: number plain = .5
+}

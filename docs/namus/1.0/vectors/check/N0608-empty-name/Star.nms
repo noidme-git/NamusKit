@@ -1,0 +1,5 @@
+screen Star() {
+  body {
+    Icon(systemImage: "star", name: "")
+  }
+}

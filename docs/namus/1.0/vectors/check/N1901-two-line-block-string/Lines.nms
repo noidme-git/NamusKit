@@ -1,0 +1,8 @@
+screen Lines() {
+  body {
+    Text("""
+      First line
+      Second line
+      """)
+  }
+}

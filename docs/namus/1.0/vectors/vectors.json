@@ -518,8 +518,7 @@
      "line": 8,
      "column": 13
     }
-   },
-   "note": "The corpus manifest does not list permission.request in needs. That is an error of step 5 of 8.1, which does not count while a step 3 error exists."
+   }
   },
   {
    "id": "check-N0312-spec-8-5-2",
@@ -675,6 +674,27 @@
      "end": 157,
      "line": 7,
      "column": 18
+    }
+   }
+  },
+  {
+   "id": "check-N0505-spec-8-6-3",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-spec-8-6-3",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Intake.nms",
+    "span": {
+     "start": 77,
+     "end": 81,
+     "line": 4,
+     "column": 7
     }
    }
   },
@@ -864,6 +884,27 @@
      "end": 79,
      "line": 5,
      "column": 8
+    }
+   }
+  },
+  {
+   "id": "check-N0110-spec-8-9-3",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.3",
+   "input": "check/N0110-spec-8-9-3",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Heading.nms",
+    "span": {
+     "start": 87,
+     "end": 90,
+     "line": 4,
+     "column": 43
     }
    }
   },
@@ -2340,7 +2381,7 @@
    "classes": [
     "compiler"
    ],
-   "rule": "12.3",
+   "rule": "8.10.1",
    "input": "check/N0608-missing-accessible-name",
    "corpus": true,
    "expect": {
@@ -2354,7 +2395,7 @@
      "column": 5
     }
    },
-   "note": "RatingSymbol needs a name for VoiceOver from its a11y modifier only (12.3), and this call has none."
+   "note": "RatingSymbol takes its name for VoiceOver from its a11y modifier only (12.3), and this call has none."
   },
   {
    "id": "check-N0702-missing-translation",
@@ -2740,6 +2781,646 @@
    }
   },
   {
+   "id": "lex-N1009-point-first",
+   "kind": "lex",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "4.6",
+   "input": "lex/N1009-point-first",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1009",
+    "file": "Half.nms",
+    "span": {
+     "start": 46,
+     "end": 48,
+     "line": 2,
+     "column": 31
+    }
+   },
+   "note": "A number run starts at the `.`, so the lexer reads `.5` whole, never `.` and then `5` (4.6, 4.11.10)."
+  },
+  {
+   "id": "lex-N1019-stop-point",
+   "kind": "lex",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "4.6",
+   "input": "lex/N1019-stop-point",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1019",
+    "file": "Price.nms",
+    "span": {
+     "start": 54,
+     "end": 55,
+     "line": 2,
+     "column": 38
+    }
+   },
+   "note": "The lexer stops at the start of `unit_price`, so the parser never reads `unit` as a second member on the line (4.6)."
+  },
+  {
+   "id": "parse-N1030-newline-before-a-lexical-error",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1030-newline-before-a-lexical-error",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "Gate.nms",
+    "span": {
+     "start": 70,
+     "end": 71,
+     "line": 5,
+     "column": 12
+    }
+   },
+   "others": [
+    {
+     "code": "N1007",
+     "file": "Gate.nms",
+     "span": {
+      "start": 75,
+      "end": 76,
+      "line": 6,
+      "column": 5
+     }
+    }
+   ],
+   "note": "No token follows the NEWLINE, because the lexer stops at `#`. Step 1 goes on with the NEWLINE, which comes before the lexical error."
+  },
+  {
+   "id": "parse-N1030-keyword-starts-a-declaration",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1030-keyword-starts-a-declaration",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "Foo.nms",
+    "span": {
+     "start": 0,
+     "end": 3,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "The start of a declaration takes only certain contextual keywords, not an Identifier, so step 4 gives no N1016."
+  },
+  {
+   "id": "parse-N1016-keyword-as-a-phrase-operand",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1016-keyword-as-a-phrase-operand",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1016",
+    "file": "Cart.test.nms",
+    "span": {
+     "start": 31,
+     "end": 34,
+     "line": 2,
+     "column": 7
+    }
+   },
+   "note": "The phrase `tap` is complete, and `for` cannot start another step (step 3). An operand could be a name, so step 4 gives N1016."
+  },
+  {
+   "id": "parse-N1043-qualified-callee",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1043-qualified-callee",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1043",
+    "file": "Loading.nms",
+    "span": {
+     "start": 47,
+     "end": 55,
+     "line": 4,
+     "column": 7
+    }
+   }
+  },
+  {
+   "id": "parse-N1038-lowercase-name-without-arguments",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1038-lowercase-name-without-arguments",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1038",
+    "file": "Card.nms",
+    "span": {
+     "start": 40,
+     "end": 41,
+     "line": 3,
+     "column": 12
+    }
+   },
+   "note": "A17: a lowercase name after a `.` in a view, followed by a token other than `.`, is a modifier after a slot, detected at the NEWLINE after `padding`."
+  },
+  {
+   "id": "parse-N1044-record-update-statement",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.7",
+   "input": "parse/N1044-record-update-statement",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1044",
+    "file": "Lines.nms",
+    "span": {
+     "start": 59,
+     "end": 81,
+     "line": 3,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "parse-N1031-dot-line-in-a-property-block",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.6",
+   "input": "parse/N1031-dot-line-in-a-property-block",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1031",
+    "file": "feeds.nms",
+    "span": {
+     "start": 74,
+     "end": 75,
+     "line": 4,
+     "column": 3
+    }
+   },
+   "note": "A property block is neither a [View] block nor a member block."
+  },
+  {
+   "id": "parse-N1030-on-outside-a-call-block",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1030-on-outside-a-call-block",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "Tap.nms",
+    "span": {
+     "start": 28,
+     "end": 30,
+     "line": 3,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "parse-N1030-binding-without-a-type",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.5",
+   "input": "parse/N1030-binding-without-a-type",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "Toggle.nms",
+    "span": {
+     "start": 30,
+     "end": 35,
+     "line": 1,
+     "column": 31
+    }
+   },
+   "note": "`plain` never names a type (5.5), so after `binding` it is the first token the parser cannot accept."
+  },
+  {
+   "id": "check-N0308-unknown-call-statement",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.3",
+   "input": "check/N0308-unknown-call-statement",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0308",
+    "file": "Counter.nms",
+    "span": {
+     "start": 141,
+     "end": 143,
+     "line": 10,
+     "column": 16
+    },
+    "candidates": [
+     "add"
+    ]
+   }
+  },
+  {
+   "id": "check-N0304-unknown-library-file",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.3",
+   "input": "check/N0304-unknown-library-file",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0304",
+    "file": "Feed.nms",
+    "span": {
+     "start": 57,
+     "end": 61,
+     "line": 2,
+     "column": 42
+    },
+    "candidates": [
+     "feeds"
+    ]
+   }
+  },
+  {
+   "id": "check-N0407-unknown-effect-area",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.3",
+   "input": "check/N0407-unknown-effect-area",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Back.nms",
+    "span": {
+     "start": 61,
+     "end": 68,
+     "line": 4,
+     "column": 16
+    },
+    "candidates": [
+     "navigate",
+     "alert",
+     "data",
+     "link",
+     "state",
+     "share",
+     "theme",
+     "permission"
+    ]
+   },
+   "note": "The vocabulary of 12.3 registers no capability, and the project has no library file."
+  },
+  {
+   "id": "check-N0303-unknown-source",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.3",
+   "input": "check/N0303-unknown-source",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0303",
+    "file": "Reload.nms",
+    "span": {
+     "start": 120,
+     "end": 124,
+     "line": 5,
+     "column": 27
+    },
+    "candidates": [
+     "posts"
+    ]
+   }
+  },
+  {
+   "id": "check-N0116-bearer-in-words",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-bearer-in-words",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Token.nms",
+    "span": {
+     "start": 35,
+     "end": 64,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "The bearer step of LooksLikeCredential returns true."
+  },
+  {
+   "id": "check-N0116-pem-block",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-pem-block",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Token.nms",
+    "span": {
+     "start": 35,
+     "end": 63,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "The PEM step of LooksLikeCredential returns true."
+  },
+  {
+   "id": "check-N0116-json-web-token",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-json-web-token",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Token.nms",
+    "span": {
+     "start": 35,
+     "end": 68,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "The JSON Web Token step of LooksLikeCredential returns true."
+  },
+  {
+   "id": "check-N0116-high-entropy-run",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-high-entropy-run",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Token.nms",
+    "span": {
+     "start": 35,
+     "end": 74,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "The high-entropy step of LooksLikeCredential returns true."
+  },
+  {
+   "id": "check-N0116-key-prefix-outside-text",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-key-prefix-outside-text",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Keys.nms",
+    "span": {
+     "start": 44,
+     "end": 66,
+     "line": 2,
+     "column": 29
+    }
+   },
+   "note": "The test reads every string literal, in a text place or not."
+  },
+  {
+   "id": "check-N0109-padding-edge-twice",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.3",
+   "input": "check/N0109-padding-edge-twice",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "Edges.nms",
+    "span": {
+     "start": 74,
+     "end": 86,
+     "line": 4,
+     "column": 31
+    }
+   },
+   "note": "A rule of the IR (11.10), so step 5 finds it."
+  },
+  {
+   "id": "check-N0608-empty-name",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.10.1",
+   "input": "check/N0608-empty-name",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0608",
+    "file": "Star.nms",
+    "span": {
+     "start": 29,
+     "end": 33,
+     "line": 3,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "check-N0703-placeholder-left-out",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.3",
+   "input": "check/N0703-placeholder-left-out",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0703",
+    "file": "Left.nms",
+    "span": {
+     "start": 100,
+     "end": 124,
+     "line": 6,
+     "column": 10
+    }
+   },
+   "note": "The format string is `%1$lld of %2$lld left`; the Hindi text repeats position 1 and leaves out 2."
+  },
+  {
+   "id": "check-N1207-unknown-placeholder-spelling",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.3",
+   "input": "check/N1207-unknown-placeholder-spelling",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1207",
+    "file": "Left.nms",
+    "span": {
+     "start": 68,
+     "end": 82,
+     "line": 5,
+     "column": 10
+    }
+   },
+   "note": "The `%` before the space starts no placeholder (8.7.3); a percent sign is written `%%`."
+  },
+  {
+   "id": "check-N1901-statement-after-a-nested-wait",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N1901-statement-after-a-nested-wait",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Ping.nms",
+    "span": {
+     "start": 373,
+     "end": 377,
+     "line": 17,
+     "column": 7
+    }
+   },
+   "note": "D43: the inner if holds a do, so it waits, and isOn could change before `sent` is written."
+  },
+  {
+   "id": "check-N1901-result-read-in-a-nested-do",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N1901-result-read-in-a-nested-do",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Notes.nms",
+    "span": {
+     "start": 228,
+     "end": 229,
+     "line": 10,
+     "column": 15
+    }
+   },
+   "note": "D35: inside the nested do, `result` is the second receipt, not `a`."
+  },
+  {
+   "id": "check-N1901-component-tokens",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.3",
+   "input": "check/N1901-component-tokens",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Tokens.nms",
+    "span": {
+     "start": 53,
+     "end": 68,
+     "line": 4,
+     "column": 8
+    }
+   },
+   "note": "D44. No other rule applies inside the construct (10.1)."
+  },
+  {
+   "id": "check-N1901-two-line-block-string",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8",
+   "input": "check/N1901-two-line-block-string",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Lines.nms",
+    "span": {
+     "start": 35,
+     "end": 83,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "A block string literal is a string literal in chapters 8 to 10, and this one holds U+000A (D40)."
+  },
+  {
    "id": "format-N1050-not-formatted",
    "kind": "format",
    "classes": [
@@ -2979,6 +3660,19 @@
    "expect": {
     "outcome": "accepted",
     "formatted": "format/comment-modifiers/expected/Note.nms"
+   }
+  },
+  {
+   "id": "format-comment-after-a-call",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.8",
+   "input": "format/comment-after-a-call/input/Note.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-after-a-call/expected/Note.nms"
    }
   },
   {
@@ -3489,6 +4183,57 @@
     }
    },
    "note": "U+1ADD is unassigned in Unicode 16.0.0, so the value is in NFC and is written as it is."
+  },
+  {
+   "id": "lower-credential-edges",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "lower/credential-edges/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/words.namus.json": "lower/credential-edges/screens/words.namus.json"
+    }
+   },
+   "note": "Each text is one step short of what LooksLikeCredential refuses: no space after `bearer`; `private key` in small letters; a 30-character token; a key prefix with 15 characters; a 31-character run; 32 characters with no capital letter; and a long run of low entropy."
+  },
+  {
+   "id": "lower-block-string-text",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8",
+   "input": "lower/block-string-text/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/note.namus.json": "lower/block-string-text/screens/note.namus.json"
+    }
+   },
+   "note": "A block string literal is a string literal in chapters 8 to 10; its value here is the one line."
+  },
+  {
+   "id": "lower-result-after-a-nested-do",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "lower/result-after-a-nested-do/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/notes.namus.json": "lower/result-after-a-nested-do/screens/notes.namus.json"
+    }
+   },
+   "note": "The nested effect's result is only in its own then (9.8), so after the if, `a` still reads `result` of the first receipt (D35 does not apply)."
   },
   {
    "id": "check-N0504-mutation-v1",

@@ -1,0 +1,19 @@
+screen Notes() {
+  state total: integer plain = 0
+  state failed: bool plain = false
+
+  action send() {
+    let a = try await receipts.first()
+    total = a.count
+    do {
+      let b = try await receipts.second()
+      total = a.count + b.count
+    } catch {
+      failed = true
+    }
+  }
+
+  body {
+    Text("{total}")
+  }
+}

@@ -1,0 +1,7 @@
+screen Note() {
+  body {
+    Text("""
+      One line
+      """)
+  }
+}

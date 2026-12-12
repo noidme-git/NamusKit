@@ -1,0 +1,5 @@
+screen Token() {
+  body {
+    Text("Pay the bearer of this card")
+  }
+}
