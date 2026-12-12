@@ -4,7 +4,7 @@ import Testing
 
 /// A list row and a banner, titled in Hindi, Tamil and Telugu, at the default text size and the largest, at their ideal
 /// width and on a narrow phone: the title shows whole, wrapped rather than cut short, over nothing but the view's
-/// background, and nothing is drawn outside the view. See ``ScriptRenderingTests`` for the atoms.
+/// background, and nothing is drawn outside the view. See ``ScriptRenderingTests`` for the checks they share.
 @MainActor
 struct ScriptRenderingMoleculeTests {
     @Test(

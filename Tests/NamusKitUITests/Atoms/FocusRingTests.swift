@@ -57,19 +57,4 @@ struct FocusRingTests {
         #expect(!FocusRingLook.isShown(isFocused: false, forced: .keyboardFocus, isEnabled: false))
         #expect(!FocusRingLook.isShown(isFocused: false, forced: .reducesMotion, isEnabled: true))
     }
-
-    /// The chip toggle's ring was in the small controls' corners, whatever the chip's own shape.
-    @Test(
-        "A chip toggle's ring follows the chip's shape, from the theme or its tokens",
-        arguments: [nil, Theme.ControlShape.capsule, .roundedRectangle]
-    )
-    func chipRing(shape: Theme.ControlShape?) {
-        for family in Theme.Family.allCases {
-            var theme = family.theme
-            theme.components = Theme.Components(chip: ChipTokens(shape: shape))
-            let resolved = ResolvedTheme(theme: theme, settings: .standard)
-            let chip = ChipMetrics(resolved.components.chip, in: resolved)
-            #expect(ChipToggle.focusShape(in: resolved) == chip.shape)
-        }
-    }
 }

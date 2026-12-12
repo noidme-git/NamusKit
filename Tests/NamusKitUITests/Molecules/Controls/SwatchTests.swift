@@ -88,4 +88,9 @@ struct SwatchTests {
         }
         #expect(points == [CGPoint(x: 0, y: 10), CGPoint(x: 10, y: 0)])
     }
+
+    @Test("A swatch grows by the kit's rule for it: up to half as large again")
+    func growthRule() {
+        #expect(SwatchMetrics.growth == .halfAgain)
+    }
 }
