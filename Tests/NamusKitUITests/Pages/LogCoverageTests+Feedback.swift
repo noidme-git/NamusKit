@@ -90,15 +90,3 @@ extension LogCoverageTests {
         ]
     }
 }
-
-/// The toast an app shows, as its state holds it.
-@MainActor
-final class ToastShown {
-    /// A toast's item, identified by a number.
-    struct Item: Identifiable {
-        let id: Int
-    }
-
-    /// The toast shown; nil for none.
-    var item: Item?
-}
