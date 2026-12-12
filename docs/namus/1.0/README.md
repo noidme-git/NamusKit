@@ -34,5 +34,5 @@ The format that ships today is Namus 0.1, defined in [../SPEC.md](../SPEC.md).
 
 This revision defines the whole grammar and the canonical format of version 1.0, and the meaning of the M1
 subset: what the 0.1 format can express. Every other construct parses, and a compiler of this revision
-refuses it with N1201 until a later revision defines it. SPEC.md chapter 10 lists each one with its
+refuses it with N1901 until a later revision defines it. SPEC.md chapter 10 lists each one with its
 milestone.

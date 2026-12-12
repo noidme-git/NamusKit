@@ -687,6 +687,8 @@ super  switch  this  throw  trait  unsafe  var  where  while  with  yield
 | G5 | A limit may be raised by a later language version. It is never lowered. |
 | G6 | Removing a construct, or changing its meaning, needs a new edition and a tool that rewrites files mechanically. |
 | G7 | Keywords are English words in every edition. |
+| G8 | An enumeration may gain cases. The built-in enumerations of 8.5.1 and the enumerations of a vocabulary are **open**: a `match` over one ends with `case _`, even when it matches every case (8.10.5), so a new case refuses no file. The enumerations a project declares, and the phases of a source, are closed. |
+| G9 | A vocabulary only adds. A new version of a host or a kit adds atoms, optional properties, slots, events, capabilities, providers, native screens, types and cases; it never removes, renames or reorders one, and never makes a property required, so the order of labelled arguments (8.9.2) holds. An added name can meet a name the project declares: that is N0318, N0319 or N1103 at the project's name, and the project renames its own. This is the one way a vocabulary update can refuse a project that built before it. |
 
 #### 4.10.5 Built-in type names
 
@@ -2370,14 +2372,14 @@ defined where 7.8 says.
 | `offset` | integer | in an IR formula that does not parse | the place in the formula's text, in Unicode scalars from 0, as 0.1 §14 defines |
 | `rule` | string | always | the section that defines the rule: of this document, such as `8.10.3`, or of the 0.1 format, such as `0.1 §8` |
 | `found` | string | when the problem is one word or token | the word or token as written, cut to its first 64 Unicode scalars |
-| `candidates` | list of strings | for a name nothing declares, when names are declared there | the declared names, nearest first (7.5) |
+| `candidates` | list of strings | for a name nothing declares, when its place has names of that kind (8.4.3) | those names, nearest first (7.5) |
 | `related` | list of Related | when another place explains the problem | secondary locations, at most 8, in the order of 7.4 |
 | `fix` | Fix | when a fix is certain | an edit that removes the problem (7.6) |
 | `message` | string | always | what is wrong and how to fix it, in plain English |
 
-- A diagnostic has exactly one of `span` and `pointer`. A source file (`.nms`) uses spans. A JSON file, such
-  as an IR file, a theme, the settings file or the String Catalog, uses pointers. A diagnostic about a
-  whole file that is missing or is never read, such as N0201 and N0202, has neither.
+- A diagnostic has at most one of `span` and `pointer`. In a source file (`.nms`) it has a span. In a JSON
+  file, such as an IR file, a theme, the settings file or the String Catalog, it has a pointer. A diagnostic
+  about a whole file that is missing or is never read, such as N0201 and N0202, has neither.
 - A **Related** is an object with `file`, exactly one of `span` and `pointer`, and `note`: a short English
   phrase, such as `first declared here`.
 - The fields `code`, `name`, `severity`, `file`, `pointer`, `message`, `candidates` and `offset` have the
@@ -2428,15 +2430,19 @@ Note: in document order `/children/2` comes before `/children/10`, which a plain
 
 ### 7.5 Candidates
 
-For a name that nothing declares at its place, `candidates` holds names declared there, nearest first:
+For a name that nothing declares at its place, `candidates` holds the names that 8.4.3 lists for that place,
+each once, nearest first:
 
 1. by the fewest single-character insertions, deletions and substitutions that turn the name written into
-   the candidate, with letter case ignored;
+   the candidate, with ASCII letter case ignored;
 2. then in code point order.
 
-It holds at most 8 names. The message ends with `Did you mean X?` when the nearest name X is at most
-max(1, ⌊n / 3⌋) edits away, where n is the length of the name written; otherwise it names X as the nearest.
-A conforming compiler MUST give the same candidates in the same order.
+It holds at most 8 names. It is left out when the place has no names of that kind.
+
+**The message.** Let X be the first candidate, and n the number of Unicode scalars in the name written. When X
+is at most max(1, ⌊n / 3⌋) edits away, the message ends with `Did you mean X?`. Otherwise it ends with
+`The nearest name is X.` A conforming compiler MUST give the same candidates in the same order, and the same
+one of these two endings.
 
 ### 7.6 Fixes
 
@@ -2446,6 +2452,10 @@ overlapping. Applying a fix replaces the bytes of each span with its text.
 - A fix MUST NOT change a byte outside its spans.
 - A compiler SHOULD give a fix only when applying it removes the diagnostic and adds no lexical or syntax
   error.
+- For a name nothing declares, a compiler gives a fix only when the message ends with `Did you mean X?`, and
+  the fix writes X over the name. If the counter-example of 8.4.3 had `cout` in place of `cuont`, the
+  message would end with `Did you mean count?`, and the fix would be
+  `{"edits": [{"span": {"start": 82, "end": 86, "line": 5, "column": 13}, "text": "count"}]}`.
 - A runtime gives no fixes.
 - Conformance vectors do not compare fixes.
 
@@ -2463,9 +2473,12 @@ A code is `N`, two digits for its group and two digits for its place in the grou
 | N06 | navigation and structure | 0.1 §14 | a compiler and a runtime |
 | N07 | words | 0.1 §14 | a compiler and a runtime |
 | N08 | content | 0.1 §14 | a runtime |
+| N09 | contracts and marks | chapter 8 | a compiler |
 | N10 | source text: lexical, syntax, structure and format | chapters 4, 5 and 6 | a compiler; a formatter |
-| N11 | the static semantics of source | chapter 8 | a compiler |
-| N12 | constructs whose meaning comes later | chapter 10 | a compiler |
+| N11 | names, declarations and modules | chapter 8 | a compiler |
+| N12 | types, text and control flow | chapter 8 | a compiler |
+| N13 | tests | a later revision | a compiler |
+| N19 | constructs whose meaning comes later | chapter 10 | a compiler |
 
 - **A number never moves.** A code keeps its number for as long as the language exists. A new code takes the
   next free number of its group. A withdrawn code is retired: its number is never given to another rule
@@ -2474,18 +2487,22 @@ A code is `N`, two digits for its group and two digits for its place in the grou
 - **One rule, one code.** A rule that a compiler checks on source and a runtime checks on the IR has one
   code. The compiler reports it with a span, and the runtime with a pointer (8.12, 11.4).
 - Group numbers not in the table are unassigned. A later language version MAY assign one; once assigned, a
-  group keeps its area.
+  group keeps its area. N13 has no code in this revision.
+- **A full group.** A group holds at most 99 codes. When a group has used them all, the new codes of its area
+  go to an unassigned group, which the language version that needs it assigns to that area.
 
 ### 7.8 Where each code is defined
 
 | Codes | Defined in |
 |---|---|
 | N0101 to N0801 | 0.1 §14, with the IR rules of chapter 11 |
+| N0901 to N0902 | 8.13 |
 | N1001 to N1023 | 4.14 |
-| N1030 to N1048 | 5.12 |
+| N1030 to N1049 | 5.12 |
 | N1050 | 6.12 |
-| N1101 to N1117 | 8.13 |
-| N1201 | 10.1 |
+| N1101 to N1110 | 8.13 |
+| N1201 to N1207 | 8.13 |
+| N1901 | 10.1 |
 
 Each table gives the code, its name, its kind, its span and its fix. This chapter does not repeat them.
 
@@ -2512,7 +2529,8 @@ declared here`. The text form shows no fix.
 A run's diagnostics are one JSON object with one key, `diagnostics`: a list in the order of 7.4. Each item is
 the object of 7.1. A field that is not present is left out; an empty list is left out.
 
-Example: the first error of the counter-example in 8.4.3.
+Example: the first error of the counter-example in 8.4.3. `cuont` is two edits from `count`, more than
+max(1, ⌊5 / 3⌋), so the message names the nearest name and there is no fix (7.5).
 
 ```json
 {
@@ -2525,9 +2543,8 @@ Example: the first error of the counter-example in 8.4.3.
       "span": { "start": 82, "end": 87, "line": 5, "column": 13 },
       "rule": "8.4.2",
       "found": "cuont",
-      "candidates": ["count"],
-      "fix": { "edits": [ { "span": { "start": 82, "end": 87, "line": 5, "column": 13 }, "text": "count" } ] },
-      "message": "Nothing is named 'cuont' here. Did you mean count?"
+      "candidates": ["count", "env", "app", "settings"],
+      "message": "Nothing is named 'cuont' here. The nearest name is count."
     }
   ]
 }
