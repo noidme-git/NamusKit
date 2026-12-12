@@ -1914,6 +1914,174 @@
    }
   },
   {
+   "id": "check-N0403-no-navigation",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.1",
+   "input": "check/N0403-no-navigation",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0403",
+    "file": "app.nms",
+    "span": {
+     "start": 4,
+     "end": 10,
+     "line": 1,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "check-N0403-empty-body",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.10.2",
+   "input": "check/N0403-empty-body",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0403",
+    "file": "Bare.nms",
+    "span": {
+     "start": 23,
+     "end": 24,
+     "line": 2,
+     "column": 8
+    }
+   }
+  },
+  {
+   "id": "check-N0403-missing-required-argument",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.2",
+   "input": "check/N0403-missing-required-argument",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0403",
+    "file": "Steps.nms",
+    "span": {
+     "start": 79,
+     "end": 80,
+     "line": 5,
+     "column": 20
+    }
+   }
+  },
+  {
+   "id": "check-N1104-label-given-twice",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.2",
+   "input": "check/N1104-label-given-twice",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1104",
+    "file": "Twice.nms",
+    "span": {
+     "start": 55,
+     "end": 59,
+     "line": 3,
+     "column": 30
+    }
+   }
+  },
+  {
+   "id": "check-N1110-function-as-statement",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N1110-function-as-statement",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1110",
+    "file": "Noop.nms",
+    "span": {
+     "start": 71,
+     "end": 74,
+     "line": 5,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "check-N1116-missing-try-await",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N1116-missing-try-await",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1116",
+    "file": "Send.nms",
+    "span": {
+     "start": 62,
+     "end": 72,
+     "line": 4,
+     "column": 16
+    }
+   }
+  },
+  {
+   "id": "check-N1201-condition-written-under-its-block",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N1201-condition-written-under-its-block",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1201",
+    "file": "Flag.nms",
+    "span": {
+     "start": 107,
+     "end": 109,
+     "line": 6,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "check-N1201-do-without-an-effect",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N1201-do-without-an-effect",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1201",
+    "file": "Reset.nms",
+    "span": {
+     "start": 74,
+     "end": 76,
+     "line": 5,
+     "column": 5
+    }
+   }
+  },
+  {
    "id": "format-N1050-not-formatted",
    "kind": "format",
    "classes": [

@@ -1,0 +1,15 @@
+screen Reset() {
+  state count: integer plain = 0
+
+  action reset() {
+    do {
+      count = 0
+    } catch error {
+      count = 1
+    }
+  }
+
+  body {
+    Text("{count}")
+  }
+}

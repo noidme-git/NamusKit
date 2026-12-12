@@ -20,8 +20,9 @@ The format that ships today is Namus 0.1, defined in [../SPEC.md](../SPEC.md).
 - **SPEC.md is the one source of truth.** The examples and the vectors follow it. Where they differ, the
   document wins, and the vector is a defect.
 - **Every counter-example in SPEC.md is a vector.** The corpus adds a counter-example for every diagnostic
-  code SPEC.md defines, format pairs, token and outline vectors, lowering vectors and runtime vectors.
-  SPEC.md chapter 12 gives the layout and says how to run each kind.
+  code and every named rule SPEC.md defines, format pairs, token and outline vectors, lowering vectors and
+  runtime vectors. SPEC.md chapter 12 gives the layout, says how to run each kind, and names the one code
+  no vector can show.
 - **The shop example lowers to `vectors/lower/shop`.** That bundle is the 0.1 shop example with the
   differences SPEC.md section 12.6 lists, such as derived string keys.
 - **Resource files stay in the 0.1 format.** Themes, the settings file and the String Catalog are the same

@@ -1,0 +1,15 @@
+screen Flag() {
+  state isOn: bool plain = false
+  state count: integer plain = 0
+
+  action toggle() {
+    if isOn {
+      isOn = false
+      count = count + 1
+    }
+  }
+
+  body {
+    Text("{count}")
+  }
+}
