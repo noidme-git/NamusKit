@@ -1,9 +1,18 @@
 /// Why the renderer refused to run a capability: something that reaches outside the app, such as opening a link or
 /// sending a message.
 ///
-/// The checks run in the order the cases are listed, and the first that fails refuses the call. A refusal runs the
-/// action's `catch` with `error.kind` `refused`, or shows the renderer's own "This action isn't available" when the
-/// action has none. The log writes the capability's name and the refusal, never its arguments.
+/// The checks before a call run in the order the cases from `undeclared` to `busy` are listed, and the first that
+/// fails refuses it. The permission's step refuses a call as `notUserAction` too, when its permission was never asked
+/// for and no person's action started it, since only a person's action may ask. `unavailable` isn't one step in that
+/// order: it refuses a call wherever the renderer finds it can't make it, such as a renderer's own capability whose
+/// seam the app didn't give, found before its arguments or its permission are checked, or a permission with no
+/// requester to ask.
+///
+/// A refusal runs the action's `catch` with `error.kind` `refused`, except `permissionDenied`, which reads
+/// `permissionDenied` so a definition can tell the permission isn't granted. With no `catch`, the renderer shows its
+/// own "This action isn't available", a permission refused before any prompt included, so a tap never ends in
+/// silence; only a person who declines the permission prompt the action showed chose the refusal, so then nothing is
+/// shown. The log writes the capability's name and the refusal, never its arguments.
 public enum Refusal: String, Error, Hashable, Sendable, CaseIterable {
     /// The app's manifest doesn't declare the capability.
     case undeclared
@@ -11,12 +20,13 @@ public enum Refusal: String, Error, Hashable, Sendable, CaseIterable {
     case unregistered
     /// The app's Swift doesn't allow it: it's missing from the ``CapabilityPolicy`` the renderer was given.
     case notAllowed
-    /// It needs a person's own action, such as a tap, and the list it's in was started by something else, such as a
-    /// screen appearing.
+    /// It needs a person's own action, such as a tap, to run or to ask for its permission, and the list it's in was
+    /// started by something else, such as a screen appearing.
     case notUserAction
     /// An argument has no value, doesn't fit its parameter, or names a parameter the capability doesn't have.
     case badArgument
-    /// The person declined the system permission it needs.
+    /// The system permission it needs isn't granted: the person declined it, or something they can't change, such as
+    /// Screen Time, doesn't allow it.
     case permissionDenied
     /// It runs one call at a time, and one is still running.
     case busy

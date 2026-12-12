@@ -130,11 +130,13 @@ struct ScreenContext {
             format,
             arguments: arguments,
             locale: locale,
-            maximumLength: runtime.configuration.limits.wordsLength
+            maximumLength: runtime.configuration.limits.wordsLength,
+            maximumWidth: runtime.configuration.limits.formatWidth
         )
     }
 
-    /// The text `value` shows: words, untranslated words, or content from a formula; nil when it has none.
+    /// The text `value` shows: words, untranslated words, or content from a formula, held to the content rules; nil
+    /// when it has none.
     func text(_ value: PropertyValue, locals: LocalScope, roots: ActionRoots = ActionRoots()) -> String? {
         switch value {
         case .localized(let text):
@@ -142,7 +144,10 @@ struct ScreenContext {
         case .verbatim(let text):
             return text
         case .formula(let formula):
-            if case .string(let text)? = evaluate(formula, locals: locals, roots: roots) { return text }
+            if case .string(let text)? = evaluate(formula, locals: locals, roots: roots),
+               ContentRules.isValidString(text) {
+                return text
+            }
             return nil
         case .literal, .binding:
             return nil

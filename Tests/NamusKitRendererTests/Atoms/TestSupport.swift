@@ -282,7 +282,7 @@ struct MiniProject {
 enum ExampleProjects {
     /// The package's root, four folders up from this file.
     static let root = URL(filePath: #filePath)
-        .deletingLastPathComponent() // Organisms
+        .deletingLastPathComponent() // Atoms
         .deletingLastPathComponent() // NamusKitRendererTests
         .deletingLastPathComponent() // Tests
         .deletingLastPathComponent()
@@ -377,24 +377,32 @@ struct TestRun {
     let hosted: HostedApp
     let runtime: AppRuntime
     let sink: InMemoryLogSink
+    /// Wakes ``until(logged:)`` each time the run writes an entry.
+    let signal: LogSignal
     let recorder: CapabilityRecorder
     let links: LinkRecorder
+    /// The app's clock, which the test moves by hand.
+    let clock: ManualClock
 
     /// The start of every test's clock.
     nonisolated static let startDate = Date(timeIntervalSince1970: 1_767_225_600)
 
-    /// A log writing every level to `sink`, with a redactor.
-    static func log(_ sink: InMemoryLogSink) -> Log {
-        Log(
+    /// A log writing every level to `sink`, then to `signal` when there is one, with a redactor.
+    static func log(_ sink: InMemoryLogSink, signal: LogSignal? = nil) -> Log {
+        var destination: any LogSink = sink
+        if let signal {
+            destination = FanOutLogSink([sink, signal])
+        }
+        return Log(
             category: "app",
-            sink: sink,
+            sink: destination,
             minimumLevel: .debug,
             redactor: Redactor(salt: Data(0..<32)),
             now: { startDate }
         )
     }
 
-    /// A run of `project`.
+    /// A run of `project`, with the configuration a test changes through `configure`.
     static func start(
         _ project: MiniProject,
         allowing allowed: Set<QualifiedName> = [],
@@ -402,6 +410,7 @@ struct TestRun {
         keptState: (any KeyValueStore)? = nil,
         keptStateKey: String? = nil,
         limits: RendererLimits = .standard,
+        configure: (inout RendererConfiguration) -> Void = { _ in },
         adding extra: @Sendable (inout Registry) -> Void = { _ in }
     ) async throws -> TestRun {
         try await start(
@@ -412,6 +421,7 @@ struct TestRun {
             keptState: keptState,
             keptStateKey: keptStateKey,
             limits: limits,
+            configure: configure,
             adding: extra
         )
     }
@@ -425,14 +435,17 @@ struct TestRun {
         keptState: (any KeyValueStore)? = nil,
         keptStateKey: String? = nil,
         limits: RendererLimits = .standard,
+        configure: (inout RendererConfiguration) -> Void = { _ in },
         adding extra: @Sendable (inout Registry) -> Void = { _ in }
     ) async throws -> TestRun {
         let recorder = CapabilityRecorder()
         let adapters = try TestRegistrations.adapters()
         let app = try await TestLoader.load(contents, adapters: adapters, recorder: recorder, adding: extra)
         let sink = InMemoryLogSink()
+        let signal = LogSignal()
         let links = LinkRecorder()
-        let configuration = RendererConfiguration(
+        let clock = ManualClock(startDate: startDate)
+        var configuration = RendererConfiguration(
             adapters: adapters,
             capabilities: CapabilityPolicy(allowing: allowed),
             strings: strings,
@@ -441,10 +454,11 @@ struct TestRun {
             keptState: keptState,
             keptStateKey: keptStateKey,
             limits: limits,
-            clock: ManualClock(startDate: startDate),
+            clock: clock,
             startDate: startDate,
-            log: log(sink)
+            log: log(sink, signal: signal)
         )
+        configure(&configuration)
         let hosted = HostedApp(app: app, configuration: configuration)
         let runtime = hosted.runtime(for: app)
         runtime.openOutside = { url in
@@ -452,7 +466,15 @@ struct TestRun {
             return true
         }
         runtime.start()
-        return TestRun(hosted: hosted, runtime: runtime, sink: sink, recorder: recorder, links: links)
+        return TestRun(
+            hosted: hosted,
+            runtime: runtime,
+            sink: sink,
+            signal: signal,
+            recorder: recorder,
+            links: links,
+            clock: clock
+        )
     }
 
     /// The session of the screen on top, made and settled.
@@ -527,27 +549,53 @@ struct TestRun {
     }
 
     /// Returns once `condition` holds, woken by the observed state it reads changing, never by polling. A condition
-    /// that never holds runs into the suite's time limit.
+    /// on state nothing observes never wakes: wait for what the run logs with ``until(logged:)`` instead.
     func until(_ condition: @escaping @MainActor () -> Bool) async {
         await TestRun.until(condition)
     }
 
-    /// Returns once `condition` holds, woken by the observed state it reads changing.
+    /// Returns once `condition` holds, woken by the observed state it reads changing. A wait the suite's time limit
+    /// cancels returns at once, so the expectations after it fail instead of the run hanging.
     static func until(_ condition: @escaping @MainActor () -> Bool) async {
-        while !condition() {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                withObservationTracking {
-                    _ = condition()
-                } onChange: {
-                    continuation.resume()
-                }
-            }
+        for await holds in Observations(condition) where holds {
+            return
         }
+    }
+
+    /// Returns once the run has written an entry `matches` picks, woken by each entry it writes, never by polling.
+    func until(logged matches: (LogEntry) -> Bool) async {
+        await signal.wait(for: matches, in: sink)
     }
 
     /// The entries the run wrote under `category`.
     func entries(_ category: String) -> [LogEntry] {
         sink.entries.filter { $0.category == category }
+    }
+}
+
+/// A log sink that keeps nothing: each entry written beside an in-memory sink wakes the waits on that sink, so a test
+/// waits for an entry instead of polling for it.
+final class LogSignal: LogSink {
+    /// One element for each entry written since the signal was made, kept until a wait takes it.
+    private let written: AsyncStream<Void>
+    private let continuation: AsyncStream<Void>.Continuation
+
+    init() {
+        (written, continuation) = AsyncStream.makeStream()
+    }
+
+    func record(_ entry: LogEntry) {
+        continuation.yield()
+    }
+
+    /// Returns once `sink`, which takes each entry before this signal does, holds one `matches` picks. A wait the
+    /// suite's time limit cancels returns at once, so the expectations after it fail instead of the run hanging.
+    @MainActor
+    func wait(for matches: (LogEntry) -> Bool, in sink: InMemoryLogSink) async {
+        guard !sink.entries.contains(where: matches) else { return }
+        for await _ in written where sink.entries.contains(where: matches) {
+            return
+        }
     }
 }
 
