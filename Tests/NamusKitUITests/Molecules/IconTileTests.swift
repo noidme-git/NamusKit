@@ -39,6 +39,24 @@ struct IconTileTests {
         }
     }
 
+    @Test("A tile a component sizes keeps the side and shape it's given, and its glyph follows every text size")
+    func componentSized() throws {
+        let corners = Theme.Corners.rounded
+        let medium = SurfaceShape.roundedRectangle(radius: corners.medium)
+        let given = IconTile.Sizing.side(52, shape: medium)
+        #expect(given.side == 52)
+        #expect(given.shape(corners: corners) == medium, "its own shape, not the tile's small corners")
+        #expect(given.textSizes == IconMetrics.anyTextSize, "the component stops the side; the glyph follows the text")
+        let fitted = IconTile.Sizing.textStyle(.roundedSquare)
+        #expect(fitted.side == nil)
+        #expect(fitted.shape(corners: corners) == .roundedRectangle(radius: corners.small))
+        #expect(fitted.textSizes == IconTileMetrics.textSizes)
+        let icon = Icon(systemImage: "mic.slash.fill", textStyle: .title3)
+        let tile = IconTile(icon, fill: .accent, side: 52, shape: .circle)
+        let image = try #require(OffscreenDrawing.image(of: tile.theme(.solid), scale: 1))
+        #expect(image.width == 52 && image.height == 52, "drawn at the side it's given, not its text style's")
+    }
+
     @Test("A tile whose icon has no text style sizes its glyph and its shape to body; one with a style, to it")
     func sizing() {
         #expect(IconTile(Icon(systemImage: "wifi"), fill: .accent).textStyle == .body)
