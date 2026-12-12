@@ -1,0 +1,9 @@
+screen Counter(start: integer plain) {
+  action reset() {
+    start = 0
+  }
+
+  body {
+    Text("{start}")
+  }
+}

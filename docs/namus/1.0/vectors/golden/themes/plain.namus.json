@@ -1,0 +1,9 @@
+{
+  "namus": "0.1",
+  "kind": "theme",
+  "id": "plain",
+  "family": "solid",
+  "brand": {
+    "accent": "#1F5FBF"
+  }
+}

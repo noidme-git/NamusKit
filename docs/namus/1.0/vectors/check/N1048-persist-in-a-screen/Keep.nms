@@ -1,0 +1,7 @@
+screen Keep() {
+  persist state count: integer plain = 0
+
+  body {
+    Text("{count}")
+  }
+}

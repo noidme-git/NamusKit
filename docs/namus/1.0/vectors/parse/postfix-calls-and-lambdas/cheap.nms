@@ -1,0 +1,3 @@
+func cheap(items: list<Item>, limit: integer) -> integer {
+  return count(filter(items, x => x.price > limit)) + items[0].count
+}

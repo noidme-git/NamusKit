@@ -1,0 +1,9 @@
+screen Abs() {
+  state count: integer plain = 0
+
+  body {
+    if abs(count, 1) > 0 {
+      Text("{count}")
+    }
+  }
+}

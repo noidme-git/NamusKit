@@ -1,0 +1,7 @@
+screen Back() {
+  body {
+    Button("Back") {
+      on tap { try await navigate.back() }
+    }
+  }
+}

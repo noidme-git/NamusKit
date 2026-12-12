@@ -1,0 +1,12 @@
+screen Counter() {
+  state count: integer plain = 0
+
+  action reset() {
+    if count > 9 {
+      count = 9
+    }
+    else {
+      count = 0
+    }
+  }
+}

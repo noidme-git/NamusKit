@@ -1,0 +1,7 @@
+screen Flip() {
+  state isOn: bool plain = false
+
+  action flip() {
+    isOn = !!isOn
+  }
+}

@@ -1,0 +1,8 @@
+screen Salaam() {
+  title: "سلام"
+
+  body {
+    Text("שלום\u{200F}", role: .title)  // greeting
+    Text("مرحبا بالعالم")
+  }
+}

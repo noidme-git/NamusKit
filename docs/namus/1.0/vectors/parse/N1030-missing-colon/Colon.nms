@@ -1,0 +1,3 @@
+screen Colon() {
+  state count integer plain = 0
+}

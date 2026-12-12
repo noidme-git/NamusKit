@@ -1,0 +1,7 @@
+screen Tags() {
+  state tags: list<string> plain = ["new", "sale",]
+
+  body {
+    Text("Tags",)
+  }
+}

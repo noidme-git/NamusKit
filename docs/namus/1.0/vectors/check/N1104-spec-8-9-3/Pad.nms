@@ -1,0 +1,7 @@
+screen Pad() {
+  body {
+    Text("Hello")
+      .padding(.small)
+      .padding(.large)
+  }
+}

@@ -1,0 +1,41 @@
+screen Home() {
+  title: "Notes"
+
+  source profile: loadable<Profile> = account.profile()
+  state draft: string sensitive = ""
+  state saved: bool plain = false
+
+  action keep() {
+    try await account.save(note: draft)
+    saved = true
+  }
+
+  action clear() {
+    draft = ""
+    saved = false
+  }
+
+  body {
+    match profile {
+      case .loading => ProgressView()
+      case .empty => Text("No profile")
+      case .failed => Text("Couldn't load")
+      case .loaded(p) =>
+        VStack {
+          Button("Use my name") {
+            on tap { draft = p.name }
+          }
+          Button("Save") {
+            on tap { keep() }
+          }
+          Button("Clear") {
+            on tap { clear() }
+          }
+          Button("Help") {
+            on tap { try await link.open(.help, topic: "notes") }
+          }
+          Card(count: 1)
+        }
+    }
+  }
+}

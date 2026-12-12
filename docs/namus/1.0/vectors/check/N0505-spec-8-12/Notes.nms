@@ -1,0 +1,12 @@
+screen Notes() {
+  state draft: string sensitive = ""
+  state copy: string plain = ""
+
+  action keep() {
+    copy = draft
+  }
+
+  body {
+    Text(copy)
+  }
+}
