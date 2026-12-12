@@ -15,6 +15,22 @@ struct WebsiteGalleryTests {
         #expect(entries.allSatisfy { !$0.name.isEmpty && $0.id.allSatisfy { $0.isLetter || $0 == "." } })
         let molecules = Set(entries.filter { $0.level == .molecules }.map(\.id))
         #expect(molecules == [
+            // Two or more atoms as one unit, and the samples that show them: avatars, badges, chips, icon buttons
+            // and tiles, swatches, marks, rings, and the price and countdown texts.
+            "base.avatar", "base.avatarSymbol", "base.avatarWithoutName", "base.badgeCount", "base.badgeDiscount",
+            "base.badgeLabel", "base.badgeMuted", "base.badgeOverflow", "base.chip", "base.chipSelected",
+            "base.chipWithCount", "base.chipWithTokens", "base.chipWithTone", "base.iconButtonBorderless",
+            "base.iconButtonFloating", "base.iconButtonFloatingDisabled", "base.iconButtonOverMedia",
+            "base.iconButtonPrimary", "base.iconButtonSecondaryDestructive", "base.iconButtonWithTokens",
+            "control.flowStack", "control.flowStackCentered", "control.segmentedRing",
+            "control.segmentedRingDifferentiated", "control.swatch", "control.swatchDisabled", "control.swatchPattern",
+            "conversation.badgeSymbol", "conversation.codeGroups", "conversation.iconFilled", "conversation.typingDots",
+            "conversation.waveformBars", "conversation.waveformBarsLive",
+            "mark.imagePlaceholder", "mark.stepConnector", "mark.stepConnectorVertical", "mark.stepMarker",
+            "mark.stepMarkerPlain", "mark.swipeStamp", "mark.verificationBadge", "mark.verificationBadgeCaptioned",
+            "text.countdown", "text.countdownEnded", "text.countdownEndingSoon", "text.originalPriceText",
+            "text.originalPriceTextCaption", "text.priceText", "text.priceTextFree", "text.priceTextProminent",
+            "text.priceTextUnitPrice",
             "base.listRow", "base.listRowPlain", "base.banner", "base.bannerPlain", "base.emptyState",
             "conversation.qrCode", "gesture.selectableRow", "gesture.selectableRowSelecting",
             "gesture.selectableRowTicked",
@@ -77,9 +93,11 @@ struct WebsiteGalleryTests {
             "media.shutterButton", "media.shutterButtonRecording", "media.shutterButtonDisabled",
             "setting.themePicker", "setting.themePickerDark"
         ])
-        // A score is a ring gauge, an atom's style, and no molecule of its own.
+        // A score is drawn by the ring gauge style, a molecule, but a sample's level is read from the types it
+        // names, and a style named by its shorthand, `.gaugeStyle(.ring)`, names none: until the reader reads
+        // shorthands, such a sample lists with the atoms, as the button, ring and toggle styles' samples do.
         #expect(entries.first { $0.id == "control.scoreGauge" }?.level == .atoms)
-        #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
+        #expect(entries.first { $0.id == "base.avatar" }?.level == .molecules)
         #expect(entries.contains { $0.id == "control.slider" })
     }
 
@@ -97,8 +115,8 @@ struct WebsiteGalleryTests {
         #expect(levels.components["ListRow"] == .molecules)
         #expect(levels.components["QRCodeImage"] == .molecules)
         #expect(levels.components["SecurityCodeCard"] == .organisms, "a card holding the QR code molecule")
-        #expect(levels.components["Avatar"] == .atoms)
-        #expect(levels.components["Avatar.presence"] == .molecules, "a molecule that adds to an atom")
+        #expect(levels.components["Avatar"] == .molecules)
+        #expect(levels.components["Avatar.presence"] == .molecules, "a method its folder adds to another type")
         #expect(levels.components["Avatar.ring"] == .molecules)
         #expect(levels.components["MediaBackdrop"] == nil, "the samples' own scaffolding isn't a component")
     }
