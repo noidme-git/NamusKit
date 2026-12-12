@@ -1807,7 +1807,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | an Identifier that is not a MemberKeyword | an Identifier or a StringLiteral | Entry |
 | a TypeName | any | ViewCall |
 | `if`, `for`, `match` | any | the view statement |
-| anything else | | an error found as 5.12 says: N1030 at the first token that no row accepts, which is the second token when a row starts with the first |
+| anything else | | the code that 5.12 gives from its step 3 on (N1036, N1015, N1016 or N1030), at the first token that no row accepts, which is the second token when a row starts with the first |
 
 **The start of a statement.** The first row that matches applies.
 
@@ -1827,7 +1827,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | `[Test]` | `let` | LetStatement |
 | `[Test]` | `expect` followed by an Identifier | Expectation |
 | `[Test]` | another Identifier | Phrase |
-| any | anything else | an error found as 5.12 says: N1030 at the first token that no row accepts |
+| any | anything else | the code that 5.12 gives from its step 3 on (N1036, N1015, N1016 or N1030), at the first token that no row accepts |
 
 **Places that look ambiguous, and how the grammar settles each.**
 
@@ -1849,7 +1849,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | A14 | Can an expression go on after `>` or `?` at the end of a line? | No: both end a statement (4.7). Break after an operator that cannot end one, such as `&&`, `\|\|` or `:`. |
 | A15 | Where does an arm end? | At the `NEWLINE` before the next `case` or the closing `}`. |
 | A16 | Is `else` on a new line part of the `if` above? | No, and it is N1032. `else`, `catch` and `finally` follow `}` on the same line. |
-| A17 | Is `content.padding(…)` a slot with a modifier? | In a view, a name followed by `.` starts a qualified component call, whose last name is a TypeName. So in a view, a lowercase name after a `.` and followed by any token but `.` is N1038, with the span of the `.` before it, detected at the token after it: `padding` in `content.padding(.small)`, and in `content.padding` at the end of a line. A modifier follows only a component call. |
+| A17 | Is `content.padding(…)` a slot with a modifier? | In a view, a name followed by `.` starts a qualified component call, whose last name is a TypeName. So in a view, a lowercase Identifier after a `.` and followed by any token but `.` is N1038, with the span of the `.` before it, detected at the token after it: `padding` in `content.padding(.small)`, and in `content.padding` at the end of a line. When the next line starts with a token that step 1 of 5.12 looks at, such as `.`, step 1 comes first: N1038 at that token. A hard keyword or a reserved word after the `.` is found at the word, before the token after it: N1016 or N1015 (5.12, step 4), as in `content.for(.small)`. A modifier follows only a component call. |
 | A18 | Is a contextual keyword in an expression a keyword? | No. In an expression every word that is not a hard keyword or a reserved word is an Identifier. |
 | A19 | Is `name(…)` at the start of a view statement a function call? | No: it is a slot placement. Functions are called only inside expressions. |
 | A20 | Does `-` at the start of a line negate something? | No statement starts with `-`: N1031. |
@@ -2191,9 +2191,9 @@ Every other comment attaches to one item, by the first rule that applies:
    bracket of a bracket list attaches as a leading comment of the first item that follows, or as a dangling
    comment if none follows. The `=>` of a lambda is not an opening: a comment after it stands inside an
    expression.
-5. **After a call.** A trailing comment after the first token of the modifiers of a view call (the last
-   token of its arguments or block) attaches to that view call. It prints at the end of the line that holds
-   that token, so it stays there when the modifiers below it are sorted.
+5. **After a call.** A trailing comment after the last token of a view call's arguments or block, when
+   modifiers follow it, attaches to that view call. It prints at the end of the line that holds that token,
+   so it stays there when the modifiers below it are sorted.
 6. **Trailing.** A trailing comment after any other token attaches to the innermost item that ends at that
    token, or at the `,` after it. It prints at the end of that item's last line.
 
@@ -2764,14 +2764,22 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 | a `for` | its element name and its position name | in its `key` expression and its block |
 | a `match` arm | its payload name | in the arm's statements |
 | a lambda | its parameter | in its body |
-| an effect result | the name of `let n = try await …` | in the statements after it, to the end of its block, except where D35 says |
-| a `catch` | its name, if it has one | in the `catch` block, except where D35 says |
+| an effect result | the name of `let n = try await …` | in the statements after it, to the end of its block |
+| a `catch` | its name, if it has one | in the `catch` block |
+
+Where D35 applies, a result name or a `catch` name is still visible and resolves, and reading it is N1901
+(10.2): the read is chapter 10's, not an unknown name.
 
 Built-in functions (8.5.6) are not names in a scope. They are recognised by their name in the callee of a
 call, and a declaration or member may have the same name. So `count(xs)` inside an expression always calls
 the function. A call statement `n()` in an action runs the action `n` when the declaration has one.
-Otherwise, if `n` is a built-in function, the statement is N1107, since a function as a statement does
-nothing (8.11.2); and if it is not, `n` is an unknown action, N0308 (8.4.3).
+Otherwise:
+
+- When `n` is a built-in function, or a name visible there that is not an action, such as a state, a
+  parameter, a source, a root or an effect area, the statement is N1107, with the span of `n`: a function
+  as a statement does nothing (8.11.2), and a value cannot be run.
+- When `n` is neither, it is an unknown action, N0308, with the actions of the declaration as candidates
+  (8.4.3).
 
 #### 8.4.2 Resolving a name
 
@@ -2811,7 +2819,7 @@ CaseName without its `.`; for a name given by a string, the string literal.
 | a case: an implicit member or a pattern | N0407 unknownName | the cases of the enumeration expected there |
 | a property of a declaration or an entry | N0402 unknownProperty | the properties of its table (8.8) |
 | an argument label | N0402 or N0414 (8.9.2) | the labels of the callee's labelled parameters |
-| a modifier | N1108 unknownModifier | the modifiers of 8.9.3 |
+| a modifier | N1108 unknownModifier | the names of the table of 8.9.3, `componentTokens` included |
 | a slot | N0410 unknownSlot | the slots of the atom |
 | an event | N0411 unknownEvent | the events of the atom, or of the screen |
 | a theme or a provider, named by a string | N0309 or N0314 | the ids of the theme files, or the providers of the vocabulary |
@@ -2826,7 +2834,7 @@ CaseName without its `.`; for a name given by a string, the string literal.
 | a call statement `a()` | N0308 unknownActionList | the actions of the declaration |
 | a function: a callee of one name in an expression | N0408 unknownFunction | the functions of 8.5.6 |
 | a name after `.` | the code of 8.4.2 | the names 8.4.2 lists for what comes before the `.` |
-| the first name of any other expression | N0407 | the values visible there: the parameters, the `state` and `source` members, the names that `for`, `match` arms, lambdas, `let` and `catch` give, and `app`, `settings` and `env` |
+| the first name of any other expression | N0407 | the values visible there (8.4.1): the parameters, the `state` and `source` members, which in `app.nms` are the manifest's `state` members, the names that `for`, `match` arms, lambdas, `let` and `catch` give, even where D35 keeps one from being read, and `app`, `settings` and `env` |
 
 Counter-example: a misspelt state.
 
@@ -2966,7 +2974,9 @@ named by the entry. So `.home` names a tab where a tab is expected (8.11.2).
 #### 8.5.2 Type expressions
 
 In M1 a type is a built-in type, a record or enumeration of the project or of the vocabulary, `list<T>`, or
-`T?`, written as 5.5 allows. A name that names no type is N0312. A built-in type with the wrong number of
+`T?`, written as 5.5 allows. A name that names no type is N0312. When the name is declared as something
+else, such as a screen, a component, an atom or the app, the diagnostic has no candidates, since something
+declares the name (7.5), and its message says what the name is. A built-in type with the wrong number of
 type arguments, such as `list` or `integer<string>`, is N0119. Type parameters, qualified type names, function
 types, `binding` and the types `map` and `result` are chapter 10's.
 
@@ -3014,7 +3024,7 @@ expected. A value that is not accepted is N0401.
 |---|---|---|
 | IntegerLiteral | `integer` | `number`, `decimal` |
 | DecimalLiteral | `decimal` | `number` |
-| StringLiteral with no interpolation | `string` | `id` |
+| a string literal with no interpolation | `string` | `id` |
 | `true`, `false` | `bool` | |
 | `null` | | any `T?` |
 | DurationLiteral | `duration` | |
@@ -3830,7 +3840,8 @@ key and value it lowers to (9.6):
   value.
 - **Rule: modifiers are keyed.** A call holds each modifier at most once: a second one with the same name is
   N1104, at its name. Their order means nothing, which is why the formatter sorts them (6.6).
-- A modifier that is not in the table is N1108, with the table's names as candidates.
+- A modifier that is not in the table is N1108, with the table's names as candidates, `componentTokens`
+  included.
 - The arguments follow the argument rule (8.9.2).
 - The vocabulary adds no modifier, and no modifier sets a colour, a font, a size or a radius (1.5).
 
@@ -4606,6 +4617,8 @@ The grammar of chapter 5 covers all of version 1.0. This revision defines the me
 - A name that resolves to a declaration of 10.2 is N1901 at the name.
 - No other static rule is applied inside such a construct. Lexical and syntax errors inside it are still
   reported, since the file must parse.
+- A rule that compares two constructs, such as N1104 for a modifier given twice, does not count a construct
+  of 10.2. So two `.componentTokens(…)` on one call are two N1901, and no N1104.
 - N1901 counts as an error of step 3 of 8.1.
 - The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
   row into chapters 8 and 9.
