@@ -2011,7 +2011,8 @@ PrintItem(item, indent):
         fit, or holds a list that must break, it is printed by these same steps.
      d. Return these lines.
   7. Otherwise list is a clause list:
-     a. The first line is the text of item up to the end of the first element, then `,`.
+     a. The first line is the text of item up to the end of the first element, then `,`. This line may be
+        wider than 100: the first element never moves to a line of its own.
      b. Each later element follows on its own lines: PrintItem(element, indent + 2), then `,`, except after
         the last element.
      c. In the head of a match arm, `=>` stays on the last element's line.
@@ -2048,8 +2049,9 @@ func discounted(
 
 - A block's `{` ends the line of its header. Its items follow on their own lines at one more level. Its `}`
   starts a line at the header's indent.
-- An empty block is `{}` on the header's line.
-- `else`, `catch` and `finally` follow `}` on the same line: `} else {`, `} catch error {`, `} finally {`.
+- An empty block is `{}` on the header's line, also when `else`, `catch` or `finally` follows it:
+  `if isEmpty {} else {`, and `} catch {}` for an empty `catch` block.
+- `else`, `catch` and `finally` follow `}` on the same line: `} else {`, `} catch {`, `} finally {`.
 - An **inline block** is printed on its header's line: `on tap { open(contact) }`. It is used only for the
   block of an `on` handler or an alert `button`, and only when the block holds one statement with no block,
   no modifier, no comment and no broken list, and the line fits in 100.
@@ -2085,10 +2087,11 @@ VStack {
 - A member block: none after `{` or before `}`. Exactly one between members of different groups (6.7).
   Between members of the same group, one if either member spans more than one line or if the source had a
   blank line before the second; otherwise none.
-- Any other list of lines (statements, call-block items, arms, fields, cases, alert items, example items, the
-  properties of an entry): none after `{` or before `}`; between two items, one if the source had a blank
-  line before the second; otherwise none.
-- A broken bracket list or clause list holds no blank line.
+- Any other list of lines (statements, call-block items, arms, fields, cases, alert items, example items,
+  modifiers, the properties of an entry, the properties of an endpoint): none after `{` or before `}`;
+  between two items, one if the source had a blank line before the second; otherwise none.
+- A broken bracket list or clause list holds no blank line, even where the source had one. This rule wins
+  over 6.8: comments inside such a list print with no blank line before or between them.
 - An item **spans more than one line** if its printed form, without its leading comments, has a line break.
 - "The source had a blank line before an item" means a blank line came before the item's first leading
   comment, or before the item if it has none. That blank line moves with the item when 6.7 reorders.
@@ -2118,29 +2121,79 @@ diffs; the order of statements is behaviour, so it never changes.
 
 ### 6.8 Comments
 
-A comment is **own-line** if only white space comes before it on its line, and **trailing** otherwise. An
-**item** is anything 6.5 and 6.6 print on lines of its own: an import, a declaration, a member, a statement,
-a field, a case, an arm, a call-block item, an alert item, an example item, a property, an element of a
-breakable list.
+A comment is **own-line** if only white space comes before it on its line, and **trailing** otherwise.
 
-Each comment attaches to one item, by the first rule that applies:
+An **item** is one of these, and nothing else: an import; a declaration; a member; a statement; a modifier;
+a field; an enumeration case; a match arm; a slot fill or `on` handler in a call's block; a property or
+button of an alert; a `given` or `expect` line of an example; a property of an entry or an endpoint; an
+element of a bracket list (a parameter, an argument, a case field, an element or entry of a collection
+literal); an element of a clause list.
+
+A **list** is the items directly inside one of these, which run from the first token named to the last:
+
+| List | From | To |
+|---|---|---|
+| the file | its start | its end |
+| a block or a member block | its `{` | its `}` |
+| a bracket list | its opening bracket | its closing bracket |
+| a clause list | its keyword | its last element |
+| the statements of a match arm | its `=>` | the next `case` or the match's `}` |
+| the modifiers of a view call | the last token of the call's arguments or block | the last token of its last modifier |
+
+A comment is in a list when it lies between the list's first and last token. Its list is the innermost list
+it is in. A comment that lies inside an item of its list, and in no list within that item, stands inside an
+expression, a type or a header: no rule places it, and it is N1035. So does a comment after a binary
+operator, after `.` or inside `<` and `>`.
+
+Every other comment attaches to one item, by the first rule that applies:
 
 1. **Header.** Own-line comments before the first import or declaration, up to the last blank line before
-   that first item, are the file's header. They print first, followed by one blank line.
-2. **Leading.** An own-line comment attaches to the next item that starts after it in the same list. Leading
+   that first item, are the file's header. They print first, followed by one blank line. If no blank line
+   comes between those comments and the first item, there is no header, and the comments lead the first
+   item (rule 2).
+2. **Leading.** An own-line comment attaches to the next item that starts after it in its list. Leading
    comments print on their own lines, directly above the item, at its indent. A blank line between two of
-   them is kept as one; a blank line between the last of them and the item is removed.
+   them is kept as one, except in a broken list (6.6); a blank line between the last of them and the item is
+   removed. A leading comment moves with its item when 6.6 or 6.7 reorders: a comment above a modifier stays
+   above that modifier after sorting.
 3. **Dangling.** An own-line comment with no next item in its list prints after the last item, at the
-   indent of the list's items, with one blank line before it if the source had one. In a bracket list it
-   makes the list break.
-4. **After an opening.** A trailing comment after `{`, after `=>`, or after the opening bracket of a
-   breakable list attaches as a leading comment of the first item that follows, or as a dangling comment if
-   none follows.
+   indent of the list's items, with one blank line before it if the source had one, except in a broken list
+   (6.6). In a bracket list it makes the list break.
+4. **After an opening.** A trailing comment after `{`, after the `=>` of a match arm, or after the opening
+   bracket of a bracket list attaches as a leading comment of the first item that follows, or as a dangling
+   comment if none follows. The `=>` of a lambda is not an opening: a comment after it stands inside an
+   expression.
 5. **Trailing.** A trailing comment after any other token attaches to the innermost item that ends at that
    token, or at the `,` after it. It prints at the end of that item's last line.
 
-A comment no rule places, such as one after a binary operator or inside a type, is N1035. N1035 is a syntax
-error (2.3), and its detection point is the start of the comment.
+N1035 is a syntax error (2.3) that is found after parsing: a file has N1035 only when it has no other
+lexical or syntax error. Its span, and its detection point, is the comment.
+
+Example: comments with a blank line before the first declaration form the header.
+
+```
+// Shop screens.
+
+// The home screen.
+screen Home() {
+  body {
+    Text("Home")
+  }
+}
+```
+
+`// Shop screens.` is the header; `// The home screen.` leads the declaration. Without the blank line, both
+comments lead the declaration and the file has no header:
+
+```
+// Shop screens.
+// The home screen.
+screen Home() {
+  body {
+    Text("Home")
+  }
+}
+```
 
 Doc comments:
 
@@ -2169,13 +2222,18 @@ itself, except:
 | `"`, `\` and `{` | `\"`, `\\` and `\{` |
 | U+000A and U+0009 | `\n` and `\t` |
 | a character that may not stand as itself in a string (4.2, 4.3), including U+000D | `\u{` its code point in lowercase hex without leading zeros `}`: `\u{200e}`, `\u{d}` |
+| a default-ignorable code point that 4.3 allows raw, written as an escape in the source | the escape, in the same lowercase form: `\u{200d}`, `\u{fe0f}` |
 
 An interpolation is written as `{` its names and indexes `}`, with no spaces. So `"caf\u{e9}"` becomes
-`"café"`, and a joiner inside an Indic word stays as itself.
+`"café"`. A joiner or variation selector keeps the form the author gave it: written raw, as inside an Indic
+word, it stays raw; written as an escape, it stays an escape, so formatting never turns a visible escape
+into an invisible character. Parse(x) (6.1) records which form each one had.
 
 **Block strings.**
 
 - A block string stays a block string. Its opening `"""` ends its line.
+- The lines of the value are its parts between U+000A characters: the value `a` + U+000A + `b` has the
+  lines `a` and `b`, and a value that ends with U+000A has an empty last line. The empty value has no line.
 - Each line of the value is printed on its own line at one level deeper than the line on which `"""`
   opens. An empty line of the value is an empty line. The closing `"""` is on its own line at the same
   indent as the content.
@@ -2224,7 +2282,7 @@ screen Product(productID: id plain) {
     do {
       let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
       app.cartCount = receipt.lineCount
-    } catch error {
+    } catch {
       alert.show(addFailed)
     } finally { isAdding = false }
   }
@@ -2254,7 +2312,7 @@ screen Product(productID: id plain) {
     do {
       let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
       app.cartCount = receipt.lineCount
-    } catch error {
+    } catch {
       alert.show(addFailed)
     } finally {
       isAdding = false
