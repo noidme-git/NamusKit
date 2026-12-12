@@ -45,8 +45,6 @@ struct AccessibilityCoverageTests {
         }
     }
 
-    /// Monday, 30 November 2026, 00:53 UTC: the gallery's fixed moment for its dated samples.
-    nonisolated static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     /// The calendar the dated samples are read in.
     nonisolated static let calendar = Calendar(identifier: .gregorian)
     /// The time zone the dated samples are read in.
