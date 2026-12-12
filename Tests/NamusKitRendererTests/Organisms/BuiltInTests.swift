@@ -170,11 +170,12 @@ struct BuiltInTests {
         #expect(session.notice == nil)
     }
 
-    /// `limited` grants a permission as `authorized` does; `restricted` refuses it without asking, as the person
-    /// can't change it; a system that couldn't ask fails the action.
+    /// `limited` grants a permission as `authorized` does; `denied` and `restricted` refuse it without asking, as the
+    /// system won't ask again; a system that couldn't ask fails the action.
     @Test(arguments: [
         (PermissionStatus.limited, "scanned", false),
-        (PermissionStatus.restricted, "permissionDenied", true),
+        (PermissionStatus.denied, "permissionDenied", false),
+        (PermissionStatus.restricted, "permissionDenied", false),
         (PermissionStatus.notDetermined, "failed", true)
     ])
     func aPermissionsStatusDecidesTheCall(_ status: PermissionStatus, outcome: String, asks: Bool) async throws {
@@ -183,6 +184,23 @@ struct BuiltInTests {
         await run.run("tap", on: buttons[0], in: session)
         #expect(session.store.value(of: "outcome") == .string(outcome))
         #expect(permissions.asked == (asks ? [.camera] : []))
+    }
+
+    /// A permission never asked for isn't one the person declined. From an event no person started it refuses the
+    /// call as `notUserAction`, and in a list running as its screen leaves the call is cancelled, each without asking;
+    /// only a permission the person declined refuses it as `permissionDenied`.
+    @Test(arguments: [
+        (PermissionStatus.notDetermined, 0, false, "refused", "Refused contacts.find: notUserAction"),
+        (PermissionStatus.notDetermined, 1, true, "cancelled", "contacts.find was cancelled: its screen has gone"),
+        (PermissionStatus.denied, 0, false, "permissionDenied", "Refused contacts.find: permissionDenied")
+    ])
+    func aPermissionNeverAskedForIsntTakenAsDeclined(_ status: PermissionStatus, button: Int, isUserAction: Bool, outcome: String, logged: String) async throws {
+        let permissions = ScriptedPermissions(statuses: [.contacts: status], answers: [.contacts: .authorized])
+        let (run, session, buttons) = try await SystemFixture.contactsScreen(permissions: permissions)
+        await run.run("tap", on: buttons[button], in: session, isUserAction: isUserAction)
+        #expect(run.runtime.appState.value(of: "outcome") == .string(outcome))
+        #expect(permissions.asked.isEmpty)
+        #expect(run.entries("renderer.actions").contains { $0.message == logged })
     }
 
     @Test func sharingOffersTheWordsOrTheLinkToTheShareSheet() async throws {
