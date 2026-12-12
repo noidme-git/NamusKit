@@ -3026,6 +3026,9 @@ N0401 at line 2, column 32.
 - **Unify.** The branches of `? :` are matched in the same way, then unify: two values of a type T give T; T
   and `T?`, in either order, give `T?`; T and `null`, in either order, give `T?`, as 0.1 §4 does. Any other
   pair, `null` and `null` included, is N0401 at the second branch.
+- Where the place of a `? :` expects a type, each branch is a value in that place: an implicit member there
+  names a case of the enumeration the place expects. So where a `SurfaceRole` is expected,
+  `isOn ? .chip : .field` is one, and it lowers to a formula (8.9.3).
 - `&&`, `||`, `??` and `? :` are **lazy**: the right operand of `&&` is evaluated only when the left is true,
   that of `||` only when the left is false, that of `??` only when the left is `null`, and only the branch
   `? :` chooses is evaluated. Narrowing (8.5.8) relies on this.
