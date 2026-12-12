@@ -2159,9 +2159,188 @@ formatter could not print the file without losing the comment.
 
 ## 7. Diagnostics
 
-<!-- A later part writes this chapter: the one diagnostic schema (code, name, severity, file, span, rule,
-found, allowed, fix, message), the text and JSON forms, and the full code list. The N10 codes are defined
-where their rules are, in 4.14 and 5.12; this chapter lists them and adds the other groups. -->
+A **diagnostic** is one problem that a compiler, a formatter or a runtime reports. This chapter defines its
+fields, its order, its text form and its JSON form, and how codes are numbered. The rule behind each code is
+defined where 7.8 says.
+
+### 7.1 The diagnostic object
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `code` | string | always | `N` and four digits, such as `N1036` (7.7) |
+| `name` | string | always | the code's name in lower camel case, such as `missingLineBreak`; a code's name never changes |
+| `severity` | `error` or `warning` | always | 7.3 |
+| `file` | string | always | the file's path from the project's folder, folders joined by `/`, such as `screens/Product.nms` |
+| `span` | Span | in a source file | the primary location (7.2) |
+| `pointer` | string | in a JSON file | an RFC 6901 JSON Pointer to the value (7.2) |
+| `offset` | integer | in an IR formula that does not parse | the place in the formula's text, in Unicode scalars from 0, as 0.1 §14 defines |
+| `rule` | string | always | the number of the section of this document that defines the rule, such as `8.10.3` |
+| `found` | string | when the problem is one word or token | the word or token as written, cut to its first 64 Unicode scalars |
+| `candidates` | list of strings | for a name nothing declares, when names are declared there | the declared names, nearest first (7.5) |
+| `related` | list of Related | when another place explains the problem | secondary locations, at most 8, in the order of 7.4 |
+| `fix` | Fix | when a fix is certain | an edit that removes the problem (7.6) |
+| `message` | string | always | what is wrong and how to fix it, in plain English |
+
+- A diagnostic has exactly one of `span` and `pointer`. A source file (`.nms`) uses spans. A JSON file, such
+  as an IR file, a theme, the settings file or the String Catalog, uses pointers.
+- A **Related** is an object with `file`, exactly one of `span` and `pointer`, and `note`: a short English
+  phrase, such as `first declared here`.
+- The fields `code`, `name`, `severity`, `file`, `pointer`, `message`, `candidates` and `offset` have the
+  meaning 0.1 §14 gives them. A diagnostic of version 1.0 is a 0.1 diagnostic with more fields.
+
+### 7.2 Locations
+
+A **Span** is an object with four integers, counted as 3.6 defines:
+
+| Key | Meaning |
+|---|---|
+| `start` | the byte offset of the first byte, from 0 |
+| `end` | the byte offset just after the last byte; `end` is not included |
+| `line` | the line of `start`, from 1 |
+| `column` | the column of `start`, in Unicode scalar values, from 1 |
+
+- An empty span, with `start` equal to `end`, points between two characters. The end of a file is the empty
+  span at the file's length.
+- A **pointer** is an RFC 6901 JSON Pointer into the file read as JSON. The empty pointer `""` is the whole
+  file.
+- A tool that shows a location in other units, such as UTF-16 code units or user-perceived characters,
+  converts at its own edge. A diagnostic carries only the units of this section.
+
+### 7.3 Severity
+
+- An **error** refuses the project. A compiler that reports one writes no IR. A runtime that reports one
+  loads nothing from the bundle.
+- A **warning** says that something is likely wrong. The project is still accepted, and the IR is the same
+  as without the warning.
+- Each code has one severity, stated where the code is defined. One code differs by build, as in 0.1 §14:
+  N0601 is an error when the compiler builds for release and a warning otherwise. A runtime always checks as
+  a release build.
+- No option, setting or annotation changes a severity or hides a diagnostic.
+
+### 7.4 Order
+
+- **The first error** of a file is chosen as 2.3 says. Conformance vectors compare it.
+- **A list of diagnostics** is ordered by these keys, the first key first:
+  1. `file`, in code point order of the path;
+  2. the location: spans by `start`; pointers in document order: compare the reference tokens from the left,
+     array indexes as numbers and member names in code point order, and a pointer that is a prefix of
+     another comes first;
+  3. the code's number;
+  4. `message`, in code point order.
+- The same order applies to the `related` list of one diagnostic.
+
+Note: in document order `/children/2` comes before `/children/10`, which a plain string sort gets wrong.
+
+### 7.5 Candidates
+
+For a name that nothing declares at its place, `candidates` holds names declared there, nearest first:
+
+1. by the fewest single-character insertions, deletions and substitutions that turn the name written into
+   the candidate, with letter case ignored;
+2. then in code point order.
+
+It holds at most 8 names. The message ends with `Did you mean X?` when the nearest name X is at most
+max(1, ⌊n / 3⌋) edits away, where n is the length of the name written; otherwise it names X as the nearest.
+A conforming compiler MUST give the same candidates in the same order.
+
+### 7.6 Fixes
+
+A **Fix** is an object with `edits`, a list of objects `{span, text}` in one file, ordered by `start` and not
+overlapping. Applying a fix replaces the bytes of each span with its text.
+
+- A fix MUST NOT change a byte outside its spans.
+- A compiler SHOULD give a fix only when applying it removes the diagnostic and adds no lexical or syntax
+  error.
+- A runtime gives no fixes.
+- Conformance vectors do not compare fixes.
+
+### 7.7 Numbering
+
+A code is `N`, two digits for its group and two digits for its place in the group, from `01`.
+
+| Group | Area | Defined in | Reported by |
+|---|---|---|---|
+| N01 | reading a JSON file | 0.1 §14 | a runtime; a compiler for resource files |
+| N02 | the project and its lock | 0.1 §12 and §14 | a compiler and a runtime |
+| N03 | references | 0.1 §14 | a compiler and a runtime |
+| N04 | types and properties | 0.1 §14 | a compiler and a runtime |
+| N05 | capabilities and privacy | 0.1 §14 | a compiler and a runtime |
+| N06 | navigation and structure | 0.1 §14 | a compiler and a runtime |
+| N07 | words | 0.1 §14 | a compiler and a runtime |
+| N08 | content | 0.1 §14 | a runtime |
+| N10 | source text: lexical, syntax, structure and format | chapters 4, 5 and 6 | a compiler; a formatter |
+| N11 | the static semantics of source | chapter 8 | a compiler |
+| N12 | constructs whose meaning comes later | chapter 10 | a compiler |
+
+- **A number never moves.** A code keeps its number for as long as the language exists. A new code takes the
+  next free number of its group. A withdrawn code is retired: its number is never given to another rule
+  (2.5).
+- **The 0.1 codes keep their numbers.** Groups N01 to N08 are exactly those of 0.1 §14.
+- **One rule, one code.** A rule that a compiler checks on source and a runtime checks on the IR has one
+  code. The compiler reports it with a span, and the runtime with a pointer (8.12, 11.4).
+- Group numbers not in the table are unassigned. A later language version MAY assign one; once assigned, a
+  group keeps its area.
+
+### 7.8 Where each code is defined
+
+| Codes | Defined in |
+|---|---|
+| N0101 to N0801 | 0.1 §14, with the IR rules of chapter 11 |
+| N1001 to N1023 | 4.14 |
+| N1030 to N1048 | 5.12 |
+| N1050 | 6.12 |
+| N1101 to N1117 | 8.13 |
+| N1201 | 10.1 |
+
+Each table gives the code, its name, its kind, its span and its fix. This chapter does not repeat them.
+
+### 7.9 Text form
+
+A diagnostic in a source file is one line:
+
+```
+screens/Product.nms:12:5: error N1036 missingLineBreak: Two members on one line. Put each on its own line.
+```
+
+The parts are the file, the line and the column of the span, the severity, the code, the name and the message.
+A diagnostic in a JSON file uses the 0.1 form, with the pointer after `#`:
+
+```
+screens/product.namus.json#/body/slots/loaded: error N0404 textNeedsWords: Text takes words: ...
+```
+
+Each related location follows on its own line, indented two spaces: `  screens/Product.nms:4:3: note: first
+declared here`. The text form shows no fix.
+
+### 7.10 JSON form
+
+A run's diagnostics are one JSON object with one key, `diagnostics`: a list in the order of 7.4. Each item is
+the object of 7.1. A field that is not present is left out; an empty list is left out.
+
+```json
+{
+  "diagnostics": [
+    {
+      "code": "N0407",
+      "name": "unknownName",
+      "severity": "error",
+      "file": "screens/Counter.nms",
+      "span": { "start": 71, "end": 76, "line": 5, "column": 13 },
+      "rule": "8.4.3",
+      "found": "cuont",
+      "candidates": ["count"],
+      "fix": { "edits": [ { "span": { "start": 71, "end": 76, "line": 5, "column": 13 }, "text": "count" } ] },
+      "message": "Nothing is named 'cuont' here. Did you mean count?"
+    }
+  ]
+}
+```
+
+### 7.11 Diagnostics and logs
+
+`message`, `found`, `candidates`, `related` notes and fix texts may quote a source file. They are for the
+author's own tools. A log, a crash report or anything else that leaves the device carries only `code`,
+`file`, and `span` or `pointer` (0.1 §15).
 
 ## 8. Static semantics of the M1 subset
 
