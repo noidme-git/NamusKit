@@ -20,7 +20,7 @@ extension View {
     /// with an ``EmptyState``.
     ///
     /// - Made of: SwiftUI's placeholder redaction, the theme's pulse, and one "Loading" element for VoiceOver.
-    /// - Used by: an app's rows and cards while their content loads.
+    /// - Used by: ``LoadedImage``, and an app's rows and cards while their content loads.
     public func skeleton(_ isLoading: Bool) -> some View {
         modifier(SkeletonModifier(isLoading: isLoading))
     }

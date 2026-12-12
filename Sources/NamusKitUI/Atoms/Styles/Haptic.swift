@@ -16,7 +16,12 @@ extension View {
     /// it does. Don't make it the only sign that something happened: show it too, for people who don't feel it.
     ///
     /// - Made of: the system's sensory feedback, at the strength the theme gives the event.
-    /// - Used by: ``ChipToggleStyle``, ``SymbolToggleStyle``, and an app's own controls.
+    /// - Used by: ``ActionTile``, ``ChipGroup``, ``ChipToggleStyle``, ``CopyableText``, ``NumberPad``,
+    ///   ``PageIndicator``, ``PollOptionRow``, ``QuantityStepper``, ``RangeSlider``, ``RatingPicker``,
+    ///   ``ReactionPicker``, ``SelectionMarkToggleStyle``, ``SendButton``, ``ShutterButton``, ``SuggestionChips``,
+    ///   ``SwipeActionBar``, ``SymbolToggleStyle``, ``VoiceClipPlayer``,
+    ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `holdAction(duration:progress:label:perform:)`,
+    ///   `snapsToCorners(allowed:corner:)`, and an app's own controls.
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {
         modifier(HapticModifier(event: event, trigger: trigger))
     }
