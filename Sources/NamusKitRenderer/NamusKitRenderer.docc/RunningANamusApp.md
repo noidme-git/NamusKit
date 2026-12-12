@@ -123,9 +123,11 @@ declining a permission, which shows nothing. A node's event runs one list at a t
 list still runs is dropped.
 
 A capability that declares a system permission asks for it next, through your ``PermissionRequester``, which answers
-with NamusKitUI's `PermissionStatus`: `authorized` and `limited` grant it. The person is asked only from their own
-action on a screen that still shows; from any other event a permission not granted already refuses the call. A
-system that couldn't ask fails it.
+with NamusKitUI's `PermissionStatus`: `authorized` and `limited` grant it. A permission the person declined, or that
+something else such as Screen Time doesn't allow, refuses the call as `permissionDenied` without asking. One never
+asked for is asked for only from the person's own action on a screen that still shows: from any other event it
+refuses the call as `notUserAction`, since the person declined nothing, and in a list running as its screen leaves
+the call is cancelled. A system that couldn't ask fails it.
 
 Work outside the app has a timeout on the app's clock: a capability the limits' `capabilityTimeout`, or its own in
 `capabilityTimeouts`; a reload, a load of more rows and a fetch of the remote settings the limits' `loadTimeout`; and

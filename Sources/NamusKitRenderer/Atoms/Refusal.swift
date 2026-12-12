@@ -2,9 +2,11 @@
 /// sending a message.
 ///
 /// The checks before a call run in the order the cases from `undeclared` to `busy` are listed, and the first that
-/// fails refuses it. `unavailable` isn't one step in that order: it refuses a call wherever the renderer finds it can't
-/// make it, such as a renderer's own capability whose seam the app didn't give, found before its arguments or its
-/// permission are checked, or a permission with no requester to ask.
+/// fails refuses it. The permission's step refuses a call as `notUserAction` too, when its permission was never asked
+/// for and no person's action started it, since only a person's action may ask. `unavailable` isn't one step in that
+/// order: it refuses a call wherever the renderer finds it can't make it, such as a renderer's own capability whose
+/// seam the app didn't give, found before its arguments or its permission are checked, or a permission with no
+/// requester to ask.
 ///
 /// A refusal runs the action's `catch` with `error.kind` `refused`, except `permissionDenied`, which reads
 /// `permissionDenied` so a definition can tell the person declined. With no `catch`, the renderer shows its own "This
@@ -17,12 +19,13 @@ public enum Refusal: String, Error, Hashable, Sendable, CaseIterable {
     case unregistered
     /// The app's Swift doesn't allow it: it's missing from the ``CapabilityPolicy`` the renderer was given.
     case notAllowed
-    /// It needs a person's own action, such as a tap, and the list it's in was started by something else, such as a
-    /// screen appearing.
+    /// It needs a person's own action, such as a tap, to run or to ask for its permission, and the list it's in was
+    /// started by something else, such as a screen appearing.
     case notUserAction
     /// An argument has no value, doesn't fit its parameter, or names a parameter the capability doesn't have.
     case badArgument
-    /// The person declined the system permission it needs.
+    /// The system permission it needs isn't granted: the person declined it, or something they can't change, such as
+    /// Screen Time, doesn't allow it.
     case permissionDenied
     /// It runs one call at a time, and one is still running.
     case busy

@@ -126,6 +126,39 @@ enum SystemFixture {
         return (run, session, buttons)
     }
 
+    /// `contacts.find`, which a kit lets any event run, needs the contacts permission. On a screen pushed over home,
+    /// the first button runs it, and the second goes back first, so it runs as its screen leaves; each writes how it
+    /// ended to `app.outcome`.
+    static let contactsProject = MiniProject(files: [
+        "app.namus.json": MiniProject.manifest(#""capabilities": ["contacts.find"], "state": { "outcome": { "type": "string", "initial": "" } }"#),
+        "themes/brand.namus.json": MiniProject.theme,
+        "screens/home.namus.json": MiniProject.screen("home", body: #"{ "type": "Spacer" }"#),
+        "screens/next.namus.json": MiniProject.screen("next", body: #"""
+        { "type": "VStack", "children": [
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ \#(findContacts) ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "navigate.back" }, \#(findContacts) ] } }
+        ] }
+        """#)
+    ])
+    static let findContacts = #"{ "do": "contacts.find", "then": [ { "do": "state.set", "path": "app.outcome", "value": "found" } ], "catch": [ { "do": "state.set", "path": "app.outcome", "value": { "=": "\#(kind)" } } ] }"#
+
+    /// A run of ``contactsProject`` asking `permissions`, on its pushed screen, and that screen's two buttons.
+    static func contactsScreen(permissions: ScriptedPermissions) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
+        let run = try await TestRun.start(
+            contactsProject,
+            allowing: ["contacts.find"],
+            configure: { $0.permissions = permissions },
+            adding: { registry in
+                registry.add(NamusKitLanguage.Capability("contacts.find", effects: [.contacts], trigger: .anyEvent, permission: .contacts) { _ in .null })
+            }
+        )
+        run.runtime.navigation.push(ScreenInstance(screen: "next"))
+        let session = try await run.top()
+        var buttons: [ResolvedNode] = []
+        for index in 0..<2 { buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0) }
+        return (run, session, buttons)
+    }
+
     /// A run of the shop example on its product screen, with `backends` answering, and its add button.
     static func productScreen(
         backends: ScriptedBackends?,

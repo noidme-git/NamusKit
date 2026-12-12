@@ -9,16 +9,27 @@ import NamusKitUI
 extension ActionRunner {
     // MARK: Permissions
 
-    /// How a call that needs `permission` must end instead of running: refused, or failed when the system couldn't
-    /// ask; nil when the permission is granted, or the person grants it now. `authorized` and `limited` grant it.
+    /// How a call that needs `permission` must end instead of running: refused, cancelled, or failed when the system
+    /// couldn't ask; nil when the permission is granted, or the person grants it now. `authorized` and `limited`
+    /// grant it.
     ///
-    /// The person is asked only from their own action, on a screen still on a stack; from any other event a
-    /// permission not granted already refuses the call. With no ``PermissionRequester`` the renderer can't tell, so
-    /// it refuses the call as unavailable.
+    /// A permission the person declined, or one something else doesn't allow, refuses the call as `permissionDenied`
+    /// without asking, since the system won't ask again. One never asked for is asked for only from the person's own
+    /// action, on a screen still on a stack: from any other event it refuses the call as `notUserAction`, as the
+    /// person declined nothing, and in a list running as its screen leaves the call is cancelled, as no one would see
+    /// the prompt. With no ``PermissionRequester`` the renderer can't tell, so it refuses the call as unavailable.
     func ask(for permission: SystemPermission, by name: QualifiedName, from origin: Origin) async -> Outcome? {
         guard let requester = runtime?.configuration.permissions else { return refuse(name, .unavailable) }
-        if Self.grants(await requester.status(of: permission)) { return nil }
-        guard origin.isUserAction, origin.mayInteract, !Task.isCancelled else { return refuse(name, .permissionDenied) }
+        switch await requester.status(of: permission) {
+        case .authorized, .limited: return nil
+        case .denied, .restricted: return refuse(name, .permissionDenied)
+        case .notDetermined: break
+        }
+        guard origin.isUserAction else { return refuse(name, .notUserAction) }
+        guard origin.mayInteract, !Task.isCancelled else {
+            log.info("\(public: name) was cancelled: its screen has gone")
+            return .failed(.cancelled)
+        }
         log.info("Asked for the \(public: permission.rawValue) permission")
         do {
             return Self.grants(try await requester.request(permission)) ? nil : refuse(name, .permissionDenied)

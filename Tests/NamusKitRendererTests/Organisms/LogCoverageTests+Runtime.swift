@@ -173,6 +173,11 @@ extension LogCoverageTests {
         expectEntry(unasked, .error, "renderer.actions", "camera.scan failed: the system couldn't ask for the camera permission")
         expectClean(unasked)
 
+        let (leaving, leavingSession, leavingButtons) = try await SystemFixture.contactsScreen(permissions: ScriptedPermissions(answers: [:]))
+        await leaving.run("tap", on: leavingButtons[1], in: leavingSession)
+        expectEntry(leaving, .info, "renderer.actions", "contacts.find was cancelled: its screen has gone")
+        expectClean(leaving)
+
         let backends = ScriptedBackends(answers: ["shop.addToCart": Data(#"{"lineCount":1}"#.utf8)])
         let (shop, shopSession, add) = try await SystemFixture.productScreen(backends: backends)
         await shop.run("tap", on: add, in: shopSession)
