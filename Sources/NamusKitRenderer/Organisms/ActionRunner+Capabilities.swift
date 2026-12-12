@@ -6,11 +6,14 @@ import NamusKitUI
 extension ActionRunner {
     // MARK: Capabilities
 
-    /// Refuses the capability `name` for `refusal`, logging it: `error.kind` reads `permissionDenied` when the person
-    /// declined its permission, and `refused` for any other refusal.
-    func refuse(_ name: QualifiedName, _ refusal: Refusal) -> Outcome {
+    /// Refuses the capability `name` for `refusal`, logging it: `error.kind` reads `permissionDenied` when its
+    /// permission isn't granted, and `refused` for any other refusal.
+    ///
+    /// - Parameter isPersonsChoice: Whether the person chose the refusal during the action, by declining the
+    ///   permission prompt it showed, so the screen says nothing of it.
+    func refuse(_ name: QualifiedName, _ refusal: Refusal, isPersonsChoice: Bool = false) -> Outcome {
         log.warning("Refused \(public: name): \(public: refusal.rawValue)")
-        return .failed(refusal == .permissionDenied ? .permissionDenied : .refused)
+        return .failed(refusal == .permissionDenied ? .permissionDenied : .refused, isPersonsChoice: isPersonsChoice)
     }
 
     /// The first of the checks before arguments that refuses `name`; nil when it passes them.

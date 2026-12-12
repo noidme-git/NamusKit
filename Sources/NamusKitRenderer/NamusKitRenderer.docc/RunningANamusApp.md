@@ -118,16 +118,18 @@ Anything that reaches outside it is a capability, and each is checked before it 
 6. It isn't already running, when it runs one call at a time.
 
 The first check that fails refuses it, with a ``Refusal``. An action's `catch` runs with `error.kind`; when it has
-none, the screen says the action isn't available or didn't work, unless the person chose the outcome by cancelling or
-declining a permission, which shows nothing. A node's event runs one list at a time, so a second tap while the first
-list still runs is dropped.
+none, the screen says the action isn't available or didn't work, unless it was cancelled or the person declined the
+permission prompt it showed, which shows nothing. A node's event runs one list at a time, so a second tap while the
+first list still runs is dropped.
 
 A capability that declares a system permission asks for it next, through your ``PermissionRequester``, which answers
-with NamusKitUI's `PermissionStatus`: `authorized` and `limited` grant it. A permission the person declined, or that
-something else such as Screen Time doesn't allow, refuses the call as `permissionDenied` without asking. One never
-asked for is asked for only from the person's own action on a screen that still shows: from any other event it
+with NamusKitUI's `PermissionStatus`: `authorized` and `limited` grant it. A permission the person declined before, or
+that something else such as Screen Time doesn't allow, refuses the call as `permissionDenied` without asking; no
+prompt shows, so with no `catch` the screen says the action isn't available, and the tap never ends in silence. One
+never asked for is asked for only from the person's own action on a screen that still shows: from any other event it
 refuses the call as `notUserAction`, since the person declined nothing, and in a list running as its screen leaves
-the call is cancelled. A system that couldn't ask fails it.
+the call is cancelled. A person who declines the prompt refuses the call as `permissionDenied` too, by their own
+choice, so with no `catch` nothing is shown. A system that couldn't ask fails it.
 
 Work outside the app has a timeout on the app's clock: a capability the limits' `capabilityTimeout`, or its own in
 `capabilityTimeouts`; a reload, a load of more rows and a fetch of the remote settings the limits' `loadTimeout`; and

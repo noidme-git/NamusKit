@@ -9,9 +9,10 @@
 /// requester to ask.
 ///
 /// A refusal runs the action's `catch` with `error.kind` `refused`, except `permissionDenied`, which reads
-/// `permissionDenied` so a definition can tell the person declined. With no `catch`, the renderer shows its own "This
-/// action isn't available", except for `permissionDenied`: the person chose it, so nothing is shown. The log writes
-/// the capability's name and the refusal, never its arguments.
+/// `permissionDenied` so a definition can tell the permission isn't granted. With no `catch`, the renderer shows its
+/// own "This action isn't available", a permission refused before any prompt included, so a tap never ends in
+/// silence; only a person who declines the permission prompt the action showed chose the refusal, so then nothing is
+/// shown. The log writes the capability's name and the refusal, never its arguments.
 public enum Refusal: String, Error, Hashable, Sendable, CaseIterable {
     /// The app's manifest doesn't declare the capability.
     case undeclared

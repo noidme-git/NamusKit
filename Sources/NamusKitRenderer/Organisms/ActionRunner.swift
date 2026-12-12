@@ -7,9 +7,11 @@ import NamusKitUI
 ///
 /// A list runs in order. An action whose `if` is false or has no value is skipped. An action that finishes later (a
 /// capability, a reload) runs its `then` with `result`, or its `catch` with `error.kind`, then its `finally`; a
-/// refusal or a failure with no `catch` shows the renderer's own words instead, unless the person chose it by
-/// cancelling or declining a permission, which shows nothing. Each node's event runs one list at a time: a second tap
-/// while the first list still runs is dropped, which stops a double purchase.
+/// refusal or a failure with no `catch` shows the renderer's own words instead, unless it was cancelled or the person
+/// declined the permission prompt it showed, which show nothing. A permission refused before any prompt, as one the
+/// person declined before or one Screen Time doesn't allow, says the action isn't available, so a tap never ends in
+/// silence. Each node's event runs one list at a time: a second tap while the first list still runs is dropped, which
+/// stops a double purchase.
 ///
 /// A capability, anything that reaches outside the app, is checked in order before it runs, and the first check that
 /// fails refuses it (see ``Refusal``): declared in the manifest, registered in this binary, allowed by the app's
@@ -80,8 +82,23 @@ final class ActionRunner {
 
     /// How an action that finishes later ended.
     enum Outcome: Equatable {
+        /// It succeeded, with the result `then` reads as `result`.
         case succeeded(Value)
-        case failed(DataSourceState.ErrorKind)
+        /// It was refused, cancelled or failed, as a `catch` reads `error.kind`. `isPersonsChoice` marks an end the
+        /// person chose during the action, by declining the permission prompt it showed.
+        case failed(DataSourceState.ErrorKind, isPersonsChoice: Bool = false)
+
+        /// What the screen says when the action has no `catch`: that it isn't available when it was refused, a
+        /// permission refused before any prompt among them, so a tap never ends in silence, and that it didn't work
+        /// when it failed. Nil, saying nothing, when it succeeded or was cancelled, or the person chose how it ended.
+        var notice: Notice? {
+            guard case .failed(let kind, let isPersonsChoice) = self, !isPersonsChoice else { return nil }
+            return switch kind {
+            case .cancelled: nil
+            case .refused, .permissionDenied: .unavailable
+            case .failed, .offline: .failed
+            }
+        }
     }
 
     /// The capabilities the renderer provides itself.
@@ -316,8 +333,8 @@ final class ActionRunner {
         }
     }
 
-    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, a refusal or failure
-    /// shows the renderer's own words, except when the person chose it: they cancelled, or declined a permission.
+    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, the screen shows the
+    /// outcome's ``Outcome/notice``, the renderer's own words, when it has one.
     private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
         guard isLive(origin) else { return }
         var inner = origin
@@ -325,11 +342,11 @@ final class ActionRunner {
         case .succeeded(let result):
             inner.roots.result = result
             await run(action.onSuccess, from: inner)
-        case .failed(let kind):
+        case .failed(let kind, _):
             if action.onFailure.isEmpty {
-                if kind != .cancelled, kind != .permissionDenied, let session = origin.session {
+                if let notice = outcome.notice, let session = origin.session {
                     if origin.mayInteract {
-                        session.notice = kind == .refused ? .unavailable : .failed
+                        session.notice = notice
                     } else {
                         log.debug("Didn't say an action failed: its list runs as its screen leaves")
                     }
