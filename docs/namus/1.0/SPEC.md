@@ -2569,7 +2569,7 @@ A compiler checks a project in five steps.
 
 1. **Parse.** Read and parse every source file (chapters 4 and 5), and apply the structure checks (5.12).
 2. **Resolve.** Bind every name to what it names (8.4).
-3. **Check.** Apply the rules of 8.3 and 8.5 to 8.11.
+3. **Check.** Apply the rules of 8.3 to 8.11.
 4. **Lower.** Lower the project to the IR (chapter 9).
 5. **Check the IR.** Apply the rules of the 0.1 format to the lowered bundle (8.12).
 
@@ -2608,9 +2608,14 @@ app Corpus {
 ### 8.2 The M1 subset
 
 The M1 subset is the set of constructs whose meaning this revision defines. Each lowers to the 0.1 format
-(chapter 9). Together they express what sections 3 to 13 of the 0.1 format express, with three exceptions:
-the `concealed` modifier (write `if`), `count` with a predicate (write `count(filter(xs, p))`), and named
-accessibility actions, which chapter 10 defers.
+(chapter 9). Together they express what sections 3 to 13 of the 0.1 format express, with these exceptions:
+
+- the `concealed` modifier: write `if` (10.3);
+- `count` with a predicate: write `count(filter(xs, p))` (10.3);
+- named accessibility actions, which chapter 10 defers (D41);
+- a `DataPhase` node with no `empty` slot, which 0.1 draws with its `loaded` slot while the source is empty.
+  A `match` over a source says what each phase draws (8.10.5), so the `loaded` view never draws with no
+  value.
 
 | Construct | Rules | What it expresses in 0.1 |
 |---|---|---|
@@ -2634,8 +2639,10 @@ A project of this revision is an app. Its folder holds:
 
 - `app.nms`, the manifest. A project without one is N0201. An `app.nms` in any other folder is N0202.
 - declaration files of screens and components, and library files of `type`, `enum` and `endpoint`
-  declarations (5.2). A source file may be in the project's folder or in a folder inside it, other than
-  `themes`, `data` and `fixtures`. Its folder plays no part in what it means (9.1);
+  declarations (5.2). A source file may be in the project's folder or in a folder inside it, other than the
+  folders `themes`, `data` and `fixtures` at the top of the project. A `.nms` file anywhere inside those
+  three is N0202, with no span (7.1): it is never read. A source file's folder plays no part in what it
+  means (9.1);
 - **resource files**, in the 0.1 format: `themes/<id>.namus.json`, the settings file the manifest names,
   the String Catalog `<stringTable>.xcstrings`, bundled content `data/<name>.json`, and the folder
   `fixtures/`. A compiler checks them with the rules of the 0.1 format and reports with pointers (7.1).
@@ -2660,6 +2667,35 @@ type Product {
 ```
 
 N0318 at line 5, column 6.
+
+**Rule: one file per id.** Each screen, component and library file writes one file of the bundle, named by
+its id (9.1). Two screens, two components or two library files whose ids are the same when ASCII letter case
+is ignored are N0318 at the second, in the order of 7.4: at its name for a screen or a component, and at its
+first token for a library file. So `screen Abc` and `screen ABc` are refused in any two folders: they would
+write `screens/abc.namus.json` and `screens/aBc.namus.json`, which a file system that ignores case keeps as
+one file. So are `catalog.nms` and `shop/catalog.nms`, which would both write `data/catalog.namus.json`.
+
+Counter-example: two files. `Abc.nms`:
+
+```
+screen Abc() {
+  body {
+    Text("A")
+  }
+}
+```
+
+`more/ABc.nms`:
+
+```
+screen ABc() {
+  body {
+    Text("B")
+  }
+}
+```
+
+N0318 in `more/ABc.nms` at line 1, column 8.
 
 **Rule: names the language keeps.** The lower names of 8.4.1's first two rows (the roots and the effect
 areas), and the first name of every capability in the vocabulary, are kept. A library file whose base name is
@@ -2692,11 +2728,13 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 | a `for` | its element name and its position name | in its `key` expression and its block |
 | a `match` arm | its payload name | in the arm's statements |
 | a lambda | its parameter | in its body |
-| an effect result | the name of `let n = try await …` | in the statements after it, to the end of its block |
-| a `catch` | its name | in the `catch` block |
+| an effect result | the name of `let n = try await …` | in the statements after it, to the end of its block, except where D35 says |
+| a `catch` | its name, if it has one | in the `catch` block, except where D35 says |
 
 Built-in functions (8.5.6) are not names in a scope. They are recognised by their name in the callee of a
-call, and a declaration or member may have the same name.
+call, and a declaration or member may have the same name. So `count(xs)` inside an expression always calls
+the function. A call statement `n()` in an action runs the action `n` when the declaration has one; otherwise
+it names the function, and a function as a statement is N1107 (8.11.2).
 
 #### 8.4.2 Resolving a name
 
@@ -2704,8 +2742,8 @@ call, and a declaration or member may have the same name.
 Resolve(name, place):
   1. For each scope that encloses place, from the innermost to the outermost:
      a. If the scope holds name, return what it holds.
-  2. Raise the code of 8.4.3 for the kind of thing place expects, with the candidates of 7.5 drawn from
-     every name of that kind visible at place.
+  2. Raise the code that 8.4.3 gives for place, with the candidates 8.4.3 lists for it, in the order of
+     7.5.
 ```
 
 A path `a.b` resolves `a`, then `b` inside what `a` names:
@@ -2724,18 +2762,33 @@ A path `a.b` resolves `a`, then `b` inside what `a` names:
 
 #### 8.4.3 What an unknown name is reported as
 
-| The place expects | Code |
-|---|---|
-| a value, a field or an effect | N0407 unknownName |
-| a type | N0312 unknownType |
-| a component in a view | N0311 unknownComponent |
-| a screen | N0301 unknownScreen |
-| an alert | N0307 unknownAlert |
-| an action | N0308 unknownActionList |
-| a source | N0303 unknownSource |
-| an endpoint | N0304 unknownEndpoint |
-| an entry of the manifest: a tab, a backend or a link | N0316, N0305 or N0306 |
-| a theme, a provider or the settings file, named by a string | N0309, N0314 or N0315 |
+For each place a name can stand, the table gives the code for a name nothing declares there, and the names
+that are its candidates (7.5). The first row that fits the place applies. Each of these diagnostics has the
+span of the unknown name: for a case, the CaseName without its `.`; for a name given by a string, the string
+literal.
+
+| The place | Code | Candidates |
+|---|---|---|
+| a tab, a backend or a link, written as an implicit member | N0316, N0305 or N0306 | the entries of that word in the manifest |
+| a case: an implicit member or a pattern | N0407 unknownName | the cases of the enumeration expected there |
+| the first name of an expression | N0407 | the values visible there: the parameters, the `state` and `source` members, the names that `for`, `match` arms, lambdas, `let` and `catch` give, and `app`, `settings` and `env` |
+| a name after `.` | the code of 8.4.2 | the names 8.4.2 lists for what comes before the `.` |
+| the first name of a `source` value `l.e(…)` | N0304 unknownEndpoint | the library files |
+| the first name of an effect call `x.e(…)` | N0407 | the effect areas, the first name of each capability, and the library files |
+| a call statement `a()` | N0308 unknownActionList | the actions of the declaration |
+| a type | N0312 unknownType | the names of 4.10.5 other than `map` and `result`, and the records and enumerations of the project and of the vocabulary |
+| a view call | N0311 unknownComponent | the atoms of the vocabulary and the components of the project |
+| a screen | N0301 unknownScreen | the screens of the project and the native screens of the vocabulary |
+| an alert | N0307 unknownAlert | the alerts of the screen |
+| a source | N0303 unknownSource | the sources of the screen |
+| a theme or a provider, named by a string | N0309 or N0314 | the ids of the theme files, or the providers of the vocabulary |
+| the settings file, named by a string | N0315 | none |
+| a property of a declaration or an entry | N0402 unknownProperty | the properties of its table (8.8) |
+| an argument label | N0402 or N0414 (8.9.2) | the labels of the callee's labelled parameters |
+| a modifier | N1108 unknownModifier | the modifiers of 8.9.3 |
+| a function | N0408 unknownFunction | the functions of 8.5.6 |
+| a slot | N0410 unknownSlot | the slots of the atom |
+| an event | N0411 unknownEvent | the events of the atom, or of the screen |
 
 Counter-example: a misspelt state.
 
@@ -2753,7 +2806,7 @@ screen Counter() {
 }
 ```
 
-N0407 at line 5, column 13, with the candidate `count`.
+N0407 at line 5, column 13. Its candidates are `count`, `env`, `app` and `settings`, in that order (7.10).
 
 #### 8.4.4 Rule: no name hides another
 
@@ -2776,6 +2829,43 @@ screen Tags(items: list<string> plain) {
 
 N1103 at line 3, column 9.
 
+#### 8.4.5 Rule: every name is read
+
+A name that a statement or a pattern gives only so that something can read it MUST be read in its scope:
+
+- the payload name of `.loaded` or `.failed` in a `match` arm;
+- the name of a `catch`;
+- the position name of a `for`;
+- the name of `let n = try await …`.
+
+A name that nothing in its scope reads is N1110, with the span of the name. Leave it out: `case .loaded =>`,
+`} catch {`, `for e in xs key k`, `try await E`. So each statement has one spelling, and every name a reader
+sees is used. The grammar requires the element name of a `for` and the parameter of a lambda, so this rule
+does not apply to them.
+
+Counter-example: a `catch` that names an error it does not read.
+
+```
+screen Camera() {
+  state isAllowed: bool plain = false
+
+  action ask() {
+    do {
+      let granted = try await permission.request("camera")
+      isAllowed = granted
+    } catch error {
+      isAllowed = false
+    }
+  }
+
+  body {
+    Text("Camera")
+  }
+}
+```
+
+N1110 at line 8, column 13.
+
 ### 8.5 The type system
 
 #### 8.5.1 Built-in types
@@ -2791,17 +2881,22 @@ The built-in types are those of 0.1 §3, with two more that only the language us
 | `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded(T)` or `.failed(ErrorKind)` | only as the type of a `source` |
 
 `ErrorKind` is the enumeration of the error kinds a 0.1 runtime gives `error.kind`: `refused`, `cancelled`,
-`failed`, `offline` and `permissionDenied`. `map` and `result` are chapter 10's.
+`failed`, `offline` and `permissionDenied`. Like every built-in enumeration it is open (G8), so a later
+revision may add a kind. `map` and `result` are chapter 10's.
 
 **Built-in records** are records the language declares for the values of a few properties. Their names are
-TypeNames only in the property that takes them, so a project may declare a type with the same name.
+TypeNames only in the property that takes them, so a project may declare a type with the same name. Their
+fields are labelled parameters, in the order the table lists them (8.9.2). A required field that is missing
+is N0403. A field the table marks constant takes a constant (8.5.7).
 
 | Record | Fields | Taken by |
 |---|---|---|
-| `Cache` | `maxAge: duration`, `storage: CacheStorage` | an endpoint's `cache` |
-| `Search` | `text: binding string`, `prompt: text` | a screen's `search` |
-| `ToolbarItem` | `placement: ToolbarPlacement`, and one view in its block | a view statement of a `toolbar` region |
-| `WriteBudget` | `burst: integer`, `refillPerSecond: number` | a backend's `writeBudget` |
+| `Cache` | `maxAge: duration`, optional, constant; `storage: CacheStorage`, optional, constant. A field left out is left out of the IR, and means what 0.1 §9 gives it: `Cache()` is a cache with 0.1's defaults | an endpoint's `cache` |
+| `Search` | `text: binding string`, required; `prompt: text`, required | a screen's `search` |
+| `ToolbarItem` | `placement: ToolbarPlacement`, required, constant; and one view in its block | a view statement of a `toolbar` region |
+| `WriteBudget` | `burst: integer`, required, constant, from 1 to 1,000; `refillPerSecond: number`, required, constant, more than 0 and at most 100 | a backend's `writeBudget` |
+
+A value outside the bounds of `WriteBudget` is N0110 (8.12), as 0.1 checks it.
 
 **Built-in enumerations** are written only as implicit members (5.9), so their names never need to be
 written.
@@ -2811,10 +2906,16 @@ written.
 | `AlertStyle` | `alert`, `confirmationDialog` | an alert's `style` |
 | `ButtonRole` | `cancel`, `destructive` | an alert button's `role` |
 | `CacheStorage` | `memory`, `disk` | `Cache` |
+| `FrameAlignment` | `leading`, `center`, `trailing`, `top`, `bottom` | the `alignment` of the `frame` modifier |
 | `LinkParameter` | `id`, `string` | a link's `params` |
 | `Method` | `get`, `post`, `put`, `patch`, `delete` | an endpoint's `method` |
+| `PaddingEdge` | `top`, `bottom`, `leading`, `trailing`, `horizontal`, `vertical` | the `edges` of the `padding` modifier |
 | `PresentStyle` | `sheet`, `fullScreen` | `navigate.present` |
 | `Route` | `direct`, `private`, `switchable` | a backend's `route`, with the meaning 0.1 gives each; `private` never falls back to a direct route |
+| `ScrimEdge` | `top`, `bottom` | the `legibilityScrim` modifier |
+| `Sizing` | `fill`, `fit` | the `width` and `height` of the `frame` modifier |
+| `Spacing` | `xxSmall`, `xSmall`, `small`, `medium`, `large`, `xLarge`, `xxLarge`, `xxxLarge`: the spacings of the theme (0.1 §7) | the `padding` modifier, and atoms of the vocabulary that take a spacing |
+| `SurfaceRole` | `background`, `card`, `field`, `chip`, `bar`, `floatingControl`, `sheet`, `menu`, `overlayOnMedia`, `outgoingBubble`, `incomingBubble` | the `surface` modifier |
 | `TabRole` | `search` | a tab's `role` |
 | `TitleDisplay` | `inline`, `large` | a screen's `titleDisplay` |
 | `ToolbarPlacement` | `primaryAction`, `secondaryAction`, `cancellationAction`, `confirmationAction`, `principal` | `ToolbarItem` |
@@ -2879,8 +2980,9 @@ expected. A value that is not accepted is N0401.
 | DurationLiteral | `duration` | |
 | implicit member `.c` | the enumeration the place expects | |
 
-An implicit member where no enumeration is expected is N0401. One that names no case of the expected
-enumeration is N0407, with its cases as candidates.
+An implicit member where no enumeration is expected is N0401, with the span of the implicit member from its
+`.`. One that names no case of the expected enumeration is N0407, with the span of the case name alone and
+the enumeration's cases as candidates (8.4.3).
 
 Counter-example: a string where an integer is expected.
 
@@ -2911,10 +3013,13 @@ N0401 at line 2, column 32.
 | `==` `!=` | two values of one type, or `T?` and `T`, or `T?` and `null` | `bool` |
 | `&&` `\|\|` | two `bool` | `bool` |
 | `??` | `T?`, then a `T` | `T` |
-| `c ? a : b` | `bool`, then two values of one type | that type |
+| `c ? a : b` | `bool`, then two values that unify (below) | the unified type |
 
 - Operands of a binary operator are matched after literals adapt: in `price * 2` with `price` a `decimal`,
   the literal `2` is a `decimal`.
+- **Unify.** The branches of `? :` are matched in the same way, then unify: two values of a type T give T; T
+  and `T?`, in either order, give `T?`; T and `null`, in either order, give `T?`, as 0.1 §4 does. Any other
+  pair, `null` and `null` included, is N0401 at the second branch.
 - `&&`, `||`, `??` and `? :` are **lazy**: the right operand of `&&` is evaluated only when the left is true,
   that of `||` only when the left is false, that of `??` only when the left is `null`, and only the branch
   `? :` chooses is evaluated. Narrowing (8.5.8) relies on this.
@@ -2961,6 +3066,7 @@ The functions are the closed list of 0.1 §4, with `count` taking one argument a
 A **constant** is an expression whose value is known without running anything:
 
 - a literal, other than a string literal with an interpolation;
+- an implicit member without arguments, such as `.small`;
 - `-` directly before an integer or decimal literal;
 - `money(a, c)` with `a` an integer or decimal literal and `c` a string literal of three capital letters;
 - `date(s)` with `s` a string literal that is a date and time with an offset, as RFC 3339 defines;
@@ -2986,14 +3092,20 @@ N0415 at line 2, column 32.
 
 #### 8.5.8 Narrowing
 
-A value of type `T?` is used as a `T` only where it is **proven present**. In M1 these places prove a name
-or path `x` present, and nothing else does:
+A value of type `T?` is used as a `T` only where it is **proven present**. A **test** of a name or path `x` is
+`x != null`, `null != x`, or a chain of `&&` one of whose operands is such a test. In M1 these places prove
+`x` present, and nothing else does:
 
-1. the right operand of `&&`, when its left operand is `x != null`, or a chain of `&&` that holds one;
-2. in a view, the block of an `if` whose condition is such, and every view nested inside it;
-3. in a `match` over a source, the payload name of `.loaded`, which is a `T` for a `loadable<T>`.
+1. the right operand of `&&`, when its left operand is a test of `x`;
+2. the first branch of `c ? a : b`, when `c` is a test of `x`;
+3. in a view, the block of an `if` whose condition is a test of `x`, and every view nested inside it;
+4. in an action, the block of an `if` whose condition is a test of `x`, except the statements of a `do`
+   after its effect, and its `catch` and `finally` blocks, which run after the effect has waited (9.8);
+5. in a `match` over a source, the payload name of `.loaded`, which is a `T` for a `loadable<T>`.
 
-A `T?` used as a `T` anywhere else is N0406. Write `x ?? fallback`, or check first.
+Lowering keeps each proof where 0.1 §4 sees it: 9.8 repeats an action's condition on each action of its
+block, and 9.6 puts a view's condition on each node, so the check of 8.12 proves the same values present. A
+`T?` used as a `T` anywhere else is N0406. Write `x ?? fallback`, or test first.
 
 Counter-example: an optional parameter shown as text.
 
@@ -3019,8 +3131,12 @@ enumerations included:
 - the result type of an endpoint;
 - the type of a `state`, in a screen or in the manifest.
 
-A missing mark is N1106, with the span of the type. A mark on any other type, such as the type of a `source`,
-is N1107: such a place takes the sensitivity of what it reads.
+A missing mark is N0901, with the span of the type: the TypeExpression alone (5.5), without a refinement
+after it. A mark on any other type, such as the type of a `source`, is N0902: such a place takes the
+sensitivity of what it reads.
+
+Note: the rule asks for a mark on `bool` and on enumerations too. A later revision may relax it without
+refusing any file that builds today; the opposite change could not be made that way.
 
 Counter-example: `people.nms`.
 
@@ -3030,7 +3146,7 @@ type Contact {
 }
 ```
 
-N1106 at line 2, column 9.
+N0901 at line 2, column 9.
 
 **What a mark means.**
 
@@ -3046,10 +3162,77 @@ Everything else about sensitivity is as 0.1 §4 and §15 define it: which values
 functions and selections carry it, the rule for rows a sensitive value chose, and the table of where a
 sensitive value may flow. A value that flows where that table refuses it is N0505 (8.12).
 
+**Rule: a decision carries its sensitivity.** A write or an effect that runs only when a sensitive value says
+so tells that value to where it writes or sends. So a sensitive decision makes the writes and effects it
+decides sensitive.
+
+- A **decision** is the condition of an action `if`; the condition of a view `if`, which decides its block
+  and its `else` block; and the value a `match` over an enumeration matches, which decides each of its arms.
+  A decision is sensitive when its condition or value is (0.1 §4).
+- A `match` over a source decides by the source's phase, which 0.1 never makes sensitive, so it is not a
+  decision here. The rows of a `for` follow 0.1's own rule for rows a sensitive value chose (0.1 §4).
+- A sensitive decision decides: in an action `if`, each statement of its block; in a view, each handler and
+  each binding of each node drawn in its block or arm, at any depth; through a call of an action, each
+  statement of that action; and through `alert.show`, each statement of the alert's buttons. It decides the
+  actions those statements call in the same way.
+- A statement or binding that a sensitive decision decides is allowed only as the table says. Anything else
+  is N0505, with the span of its left side, its binding reference or its callee, and with the condition or
+  value of the decision as a related location.
+
+| Decided | Allowed when |
+|---|---|
+| `x = e`, `state.reset(x)`, a binding `$x` | `x` is sensitive state |
+| a call of an endpoint | its backend has `allowsSensitive` |
+| `data.reload(s)`, `data.loadMore(s)` | `s` reads static content, or an endpoint or a socket whose backend has `allowsSensitive` |
+| a capability, `navigate.push`, `navigate.present` | each argument goes to a parameter marked sensitive: by its registration for a capability (0.1 §13), by its mark for a screen |
+| `link.open` | never: a link leaves the device |
+| `share.show`, `alert.show`, `permission.request`, `theme.choose`, `navigate.back`, `navigate.dismiss`, `navigate.tab`, a call of an action | always; the statements of the action, or of the alert's buttons, are decided in turn |
+
+The IR has no place for this rule, so only the compiler applies it (11.4).
+
+Counter-example: a sensitive condition in an action.
+
+```
+screen Health() {
+  state note: string sensitive = ""
+  state flagged: bool plain = false
+
+  action check() {
+    if note != "" {
+      flagged = true
+    }
+  }
+
+  body {
+    Text("Health")
+  }
+}
+```
+
+N0505 at line 7, column 7.
+
+Counter-example: a tap that a sensitive condition draws.
+
+```
+screen Clinic(visit: string sensitive) {
+  state visits: integer plain = 0
+
+  body {
+    if visit != "" {
+      Button("Log visit") {
+        on tap { visits = visits + 1 }
+      }
+    }
+  }
+}
+```
+
+N0505 at line 7, column 18.
+
 **Marks and the IR.** Some marks have no place in the IR: the marks on parameters, and `sensitive` on the
-result of an endpoint that an action calls. The compiler checks them; the IR does not carry them. A mark
-only ever makes a project refused more often, never less, so the IR a runtime checks is never more
-permissive than the source the compiler checked.
+result of an endpoint that an action calls. Nor has the rule for decisions. The compiler checks them, and
+the IR does not carry them. A runtime applies the rules of 0.1 to the declarations the IR does carry, and
+takes those declarations as the author's (11.4).
 
 ### 8.7 Text and words
 
@@ -3090,7 +3273,7 @@ N0404 at line 5, column 10.
 
 An interpolation `{path}` (4.11.4) is allowed only in a string literal in a text place, and in the string
 values 8.8 names: a link's `url`, a deep link's pattern and an endpoint's `path` and `query`. Anywhere else
-it is N1108, with the span of the first `{`. A string is never built from values: a sentence with values in
+it is N1201, with the span of the first `{`. A string is never built from values: a sentence with values in
 it is words with arguments (0.1 §11).
 
 In a text place, the path is resolved like an expression (8.4). Its type MUST be one of `bool`, `integer`,
@@ -3111,7 +3294,7 @@ screen Greeting() {
 }
 ```
 
-N1108 at line 5, column 20.
+N1201 at line 5, column 20.
 
 #### 8.7.3 Keys and the catalog
 
@@ -3139,23 +3322,57 @@ So `Text("Quantity: {quantity}")` in `screen Product` has the format string `Qua
 again.
 
 **Rule: one text per key.** Two literals of a project that derive the same key with different format
-strings are N1109 at the second. This needs two texts whose SHA-256 values share their first 48 bits, so
+strings are N1106 at the second. This needs two texts whose SHA-256 values share their first 48 bits, so
 this rule has no counter-example.
 
 The catalog the compiler writes holds, for each derived key, the format string as the text of the source
-locale (9.7). Every other locale of `locales` MUST have a translation of the key in the project's catalog,
-with the same placeholders; 0.1 §11 checks this (N0702, N0703), with the span of the literal.
+locale (9.7). Every other locale of `locales` MUST have a translation of the key in the project's catalog
+(N0702, 0.1 §11), with the placeholders of the format string:
+
+- the same number of placeholders (N0703, 0.1 §11);
+- **Rule: placeholders match.** Each placeholder of a translation has the position and the kind of a
+  placeholder of the format string. The position of `%k$lld` or `%k$@` is k. A placeholder written without
+  a position, `%lld` or `%@`, has its place among such placeholders, counted from 1. The kind is `lld` or
+  `@`. A placeholder whose position, or whose kind at that position, the format string does not have is
+  N1207.
+
+Each of these errors has the span of the literal.
 
 **Plural forms.** A literal gives one text. A language that needs other forms for some numbers, such as
 "1 item" beside "2 items", gets them from the catalog: the project's catalog MAY give a derived key plural
 variations in the source locale, and the compiler keeps them (9.7). Each variation MUST have the format
-string's placeholders (N0703). Write the literal in the form most numbers take: `"{count} items"`.
+string's placeholders (N0703, N1207). Write the literal in the form most numbers take: `"{count} items"`.
+
+Note: a key changes whenever its text does, a typo fix included. Each other locale then needs a translation
+of the new key before the project builds again (N0702). Two equal texts in one declaration share one key,
+and so one translation. A later revision may let a literal name its own key.
+
+#### 8.7.4 Rule: no credential in a literal
+
+0.1 refuses a string of a definition file that looks like a credential (N0116, 0.1 §14), but it does not
+read the catalog. A literal in a text place lowers into the catalog (9.7), so the compiler applies the same
+test to the source: to each text segment (4.11.6) of every string literal, in a text place or not. A
+segment that looks like a credential is N0116, with the span of the literal, as an error of step 3 of 8.1.
+
+Counter-example:
+
+```
+screen Token() {
+  body {
+    Text("Bearer abcdefghijklmnop")
+  }
+}
+```
+
+N0116 at line 3, column 10.
 
 ### 8.8 Declarations
 
 Each property table below gives a property's name, the values it takes, and whether it is required. A
-property that is not in its table is N0402. A required one that is missing is N0403, with the span of the
-declaration's or entry's name. A property given twice is N1104. "Constant" means a constant of 8.5.7.
+property that is not in its table is N0402, with the span of the property's name. A required one that is
+missing is N0403, with the span of the declaration's or entry's name. A property given twice is N1104, with
+the span of the second one's name. "Constant" means a constant of 8.5.7. Each value is checked by
+CheckValue (8.9.2).
 
 #### 8.8.1 The manifest
 
@@ -3188,8 +3405,9 @@ app Corpus {
 
 N1101 at line 1, column 5.
 
-**Rule: one navigation.** A manifest has exactly one of a `root` property and `tab` entries. Both are N1117
-at the first `tab` entry. Neither is N0403.
+**Rule: one navigation.** A manifest has exactly one of a `root` property and `tab` entries. Both are N1109,
+with the span of the first token of whichever comes second: the name `root`, or the word `tab` of the first
+`tab` entry. Neither is N0403, with the span of the app's name.
 
 **Members.** `needs` lists the capabilities the project uses, by their 0.1 names, such as `api.send`,
 `link.open`, `share.show`, `permission.request` or a registered capability's name. A name given twice is
@@ -3214,7 +3432,7 @@ map, as `params` does.
 | `title` | text | no |
 | `titleDisplay` | `TitleDisplay` | no |
 | `search` | `Search(text: $s, prompt: …)`, with `s` a `string` state of the screen | no |
-| `componentTokens` | the value 0.1 gives the screen's `componentTokens` | no |
+| `componentTokens` | a constant map, as the `componentTokens` modifier takes it (8.9.3) | no |
 
 - Parameters are value parameters with a mark (8.6). A screen's parameter has no default in M1.
 - `on` handlers take the screen's events: `appear`, `disappear` and `refresh` (N0411 for another, N1104 for a
@@ -3224,7 +3442,7 @@ map, as `params` does.
   optional block of action statements (8.11).
 - `body` is required: a screen without one is N0403 at its name. `body` and `bottom` each hold one view
   (8.10.2). Each view statement of `toolbar` is a `ToolbarItem(placement: …) { … }` call holding one view;
-  any other is N1110.
+  any other is N1107.
 
 Counter-example: a screen with no body.
 
@@ -3263,14 +3481,14 @@ An endpoint says where data comes from. Its parameters and its result type have 
 | `path` | a string literal of `/`-separated segments; an interpolation is a whole segment and names a parameter | with `backend` or `socket`, yes; otherwise not allowed |
 | `query` | a map literal from string literals to string literals, or to an interpolation that names a parameter | no |
 | `body` | a map literal from string literals to parameter names | no; only with `backend` |
-| `cache` | `Cache(maxAge: …, storage: …)` of constants | no |
+| `cache` | `Cache(…)` (8.5.1) | no |
 | `pageSize` | constant `integer` | no |
-| `maxResponseBytes` | constant `integer` | no |
+| `maxResponseBytes` | constant `integer`, at most 8,388,608: the 8 MB of 0.1 §16, with 1 MB = 1,048,576 bytes | no |
 | `isIdempotent` | `bool` literal | no |
 | `timeout` | constant `duration` | no |
 
-- Two of `backend`, `provider`, `socket` and `static` are N1117 at the second. A property not allowed with
-  the one given is N1117 too.
+- Two of `backend`, `provider`, `socket` and `static` are N1109, with the span of the second one's name. A
+  property not allowed with the one given is N1109 too, at its name.
 - An endpoint with `.get`, a `provider`, a `socket` or `static` is a **source endpoint**: a `source` may
   read it. An endpoint with `backend` and any method is called from an action (8.11.2); a provider, socket
   or static endpoint is not.
@@ -3283,9 +3501,9 @@ An endpoint says where data comes from. Its parameters and its result type have 
 `source x: loadable<T> = lib.e(args)` gives the screen a source named `x`.
 
 - The value is a call of a source endpoint (8.8.5) with labelled arguments (8.9.2). A call of any other kind
-  is N1110.
+  is N1107.
 - `T` is the endpoint's result type, without its mark (N0401 otherwise).
-- The type carries no mark (8.6, N1107). A source is sensitive when its endpoint's result is.
+- The type carries no mark (8.6, N0902). A source is sensitive when its endpoint's result is.
 
 Counter-example: two files. `posting.nms`:
 
@@ -3309,7 +3527,7 @@ screen Feed() {
 }
 ```
 
-N1110 in `Feed.nms` at line 2, column 37.
+N1107 in `Feed.nms` at line 2, column 37.
 
 ### 8.9 Calls, arguments and modifiers
 
@@ -3329,7 +3547,7 @@ A TypeName followed by arguments or a block is a call. What it means depends on 
 - A native screen is named by its 0.1 identifier with the first letter made upper case: the native screen
   `scanner` is called `Scanner(…)`.
 - A TypeName in a place this table does not list, or one that names a kind the row does not take, is
-  N1110: a screen drawn as a view, a component given to `navigate.push`, a record built in a view. Building
+  N1107: a screen drawn as a view, a component given to `navigate.push`, a record built in a view. Building
   a record of the project in an expression is chapter 10's.
 - A TypeName that names nothing is N0311 in a view, N0301 where a screen is expected, and N0312 elsewhere.
 
@@ -3343,7 +3561,7 @@ screen Loop() {
 }
 ```
 
-N1110 at line 3, column 5.
+N1107 at line 3, column 5.
 
 #### 8.9.2 Rule: arguments match parameters
 
@@ -3391,6 +3609,10 @@ CheckValue(a, p):
 The steps find problems from left to right, so the first problem they raise is the one whose span comes
 first. A compiler that reports every error goes on after each one, as 2.3 allows.
 
+CheckValue gives at most one diagnostic for a value: that of the first step that fails, even where a later
+step would fail too. The same steps check the value of a property (8.8), with p the property, and the
+initial value of a `state`, with p taking a constant of the state's type.
+
 A positional parameter is never given with a label, and labelled arguments are always in declared order. So
 every call has one spelling.
 
@@ -3408,18 +3630,30 @@ N1105 at line 3, column 24.
 
 #### 8.9.3 Modifiers
 
-A modifier names one key of the node its call lowers to. The modifiers of M1 are the node keys of 0.1 §7:
+A modifier names one key of the node its call lowers to. The modifiers of M1 are the node keys of 0.1 §7,
+other than `concealed` (10.3). Each row gives the arguments, which of them take a constant (8.5.7), and the
+key and value it lowers to (9.6):
 
-| Modifier | Arguments | Lowers to (0.1 §7) |
-|---|---|---|
-| `a11y` | labelled: `label`, `hint` and `value` (text); `hidden`, `isHeader` and `combine` (bool); `sortPriority` (number) | the node's `a11y` |
-| `fallback` | one view call (8.9.1) | the node's `fallback` |
-| `id` | one string literal that is an identifier | the node's `id` |
-| `componentTokens`, `disabled`, `frame`, `legibilityScrim`, `padding`, `privacySensitive`, `skeleton`, `surface` | the value 0.1 gives that key: one argument for a single value, labelled arguments for an object | the key of the same name in the node's `modifiers` |
+| Modifier | Arguments | Constant | Lowers to |
+|---|---|---|---|
+| `a11y` | labelled, each optional, at least one: `label`, `hint` and `value` (text); `hidden`, `isHeader` and `combine` (`bool`); `sortPriority` (`integer`, from -100 to 100) | `hidden`, `isHeader`, `combine`, `sortPriority` | `a11y`: an object with one key per argument, each Value(argument) |
+| `componentTokens` | one map literal: each key a string literal that names a component, each value a map literal from string literals to literals; every key an identifier (0.1 §2); at most 32 components and 64 tokens each | yes | `modifiers.componentTokens`: the map as a JSON object |
+| `disabled` | one `bool` | no | `modifiers.disabled`: Value(argument, `bool`) |
+| `fallback` | one view call (8.9.1) | | `fallback`: Node(the call, none) |
+| `frame` | labelled, each optional, at least one: `width` and `height` (`Sizing`), then `alignment` (`FrameAlignment`) | yes | `modifiers.frame`: an object with one key per argument, each the case's name |
+| `id` | one string literal that is an identifier | yes | `id`: its value |
+| `legibilityScrim` | one `ScrimEdge` | yes | `modifiers.legibilityScrim`: the case's name |
+| `padding` | one `Spacing`; then, optionally, `edges`: a list literal of 1 to 6 different `PaddingEdge` cases | yes | `modifiers.padding`: the case's name; with `edges`, `{"amount": the case's name, "edges": the edges' names, in order}` |
+| `privacySensitive` | one `bool` | yes | `modifiers.privacySensitive`: the value |
+| `skeleton` | one `bool` | no | `modifiers.skeleton`: Value(argument, `bool`) |
+| `surface` | one `SurfaceRole` | no | `modifiers.surface`: Value(argument, `SurfaceRole`): the case's name, or a formula |
 
+- An argument written "one" is positional; every other argument is labelled, in the order of its row (8.9.2).
+- A modifier given no argument where its row asks for at least one is N0403, with the span of its `)`.
+- A value outside the bounds its row gives is the error 0.1 gives for it (8.12).
 - **Rule: modifiers are keyed.** A call holds each modifier at most once: a second one with the same name is
   N1104, at its name. Their order means nothing, which is why the formatter sorts them (6.6).
-- A modifier that is not in the table is N1111, with the table's names as candidates.
+- A modifier that is not in the table is N1108, with the table's names as candidates.
 - The arguments follow the argument rule (8.9.2).
 - The vocabulary adds no modifier, and no modifier sets a colour, a font, a size or a radius (1.5).
 
@@ -3454,11 +3688,16 @@ N1104 at line 5, column 8.
 
 These places hold one view: a slot fill, the block of a `for`, `body`, `bottom`, the block of a
 `ToolbarItem`, and a component's root. After lowering (9.6), the statements there MUST give exactly one node.
-More than one is chapter 10's. None is N0403, with the span of the place's opening `{`.
+More than one is chapter 10's (D25). None is N0403, with the span of the place's opening `{`, or of the
+component's name for a component with no root view.
 
 An arm of a `match` over a source holds one view, or is `{}`. An arm that is `{}` draws nothing in its
 cases, and changes how its `match` lowers (9.6, step 4). An arm with statements that give no node is N0403,
-and one whose statements give more than one node is chapter 10's.
+with the span of the arm's `=>`, and one whose statements give more than one node is chapter 10's.
+
+A `match` over a source with no `{}` arm lowers to one node (9.6, step 4a). Any other `match` gives a node for
+each arm that draws. So where one view goes, such a `match` with more than one arm that draws is D25: put it
+inside a container, such as `VStack`.
 
 #### 8.10.3 `if`
 
@@ -3483,14 +3722,16 @@ In `for e, i in xs key k { … }`:
 The value matched is a source, or a value of an enumeration type (N0401 for another type).
 
 - Each pattern `.c` names a case of the value's type (N0407, with the cases as candidates).
-- **Rule: every case once.** Every case is matched by exactly one arm. A case no arm matches is N1112 at
+- **Rule: every case once.** Every case is matched by exactly one arm. A case no arm matches is N1202 at
   `match`, and the message lists the cases left. A case already matched by an arm above, an arm after
-  `case _`, and `case _` when every case is already matched, are N1113 at the pattern.
+  `case _`, and `case _` when every case is already matched, are N1203 at the pattern.
+- **Open enumerations.** A `match` over a value of an open enumeration (G8) MUST end with `case _`, even when
+  every case is matched: N1202 at `match` otherwise. There, `case _` is never N1203, because it matches the
+  cases a later revision or vocabulary adds.
 - For a source of type `loadable<T>`: `.loaded(v)` names its value, a `T`; `.failed(k)` names its error
   kind, an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern, `.loaded` and
-  `.failed` take one name when the arm reads the payload, and none when it does not, so each arm has one
-  spelling. An arm with several patterns names nothing. Any other number of names is N0409, with the
-  span of the pattern.
+  `.failed` take one name or none, and a name the arm does not read is N1110 (8.4.5). An arm with several
+  patterns names nothing: a name there, or more than one name, is N0409, with the span of the pattern.
 - An enumeration case of M1 has no payload, so its pattern takes no name (N0409).
 
 Counter-example: two files. `sizes.nms`:
@@ -3514,7 +3755,7 @@ screen Shirt(size: Size plain) {
 }
 ```
 
-N1112 in `Shirt.nms` at line 3, column 5. The message names `.large`.
+N1202 in `Shirt.nms` at line 3, column 5. The message names `.large`.
 
 ### 8.11 Actions
 
@@ -3549,10 +3790,10 @@ capability in the vocabulary. An effect that **finishes later** may fail, and ha
 
 - **Rule: effects only in actions.** An effect is called only as an action statement: on its own, as the
   value of `let n = try await …`, or as the right side of an assignment it is the whole of. An effect
-  anywhere else, such as inside an expression or a view's argument, is N1115 at the callee. A call of a
-  built-in function as a statement does nothing, and is N1110.
+  anywhere else, such as inside an expression or a view's argument, is N1205 at the callee. A call of a
+  built-in function as a statement does nothing, and is N1107.
 - **Rule: `try await` says it waits.** An effect that finishes later is written `try await E`. One that
-  finishes at once, and an action call, are written without `try` and `await`. Either mistake is N1116 at the
+  finishes at once, and an action call, are written without `try` and `await`. Either mistake is N1206 at the
   callee. `try?` is chapter 10's.
 - The capabilities a project uses MUST be in `needs`, and each needs the trigger 0.1 §8 gives it: the four
   built-in ones run only from a person's own action (N0501, N0504; 8.12).
@@ -3569,23 +3810,31 @@ screen Back() {
 }
 ```
 
-N1116 at line 4, column 26.
+N1206 at line 4, column 26.
 
 #### 8.11.3 Statements
 
 | Statement | In M1 |
 |---|---|
-| `x = e` | `x` is a state of the screen, or `app.x` a state of the manifest. A field of a state is chapter 10's; anything else is N1114. `e` is accepted as the state's type (N0401). |
+| `x = e` | `x` is a state of the screen, or `app.x` a state of the manifest. A field of a state is chapter 10's; anything else is N1204. `e` is accepted as the state's type (N0401). |
 | a call | an effect of 8.11.2 or an action call |
 | `if c { … }` | `c` is a `bool` (N0401). See the rule below. |
 | `try await E`, `let n = try await E` | the shapes below |
-| `do { … } catch e { … } finally { … }` | the shapes below; `finally` is optional |
+| `do { … } catch n { … } finally { … }` | the shapes below; the name `n` and `finally` are optional |
 | `else` after an `if`; `for`, `match`, `return`, and `let` of an expression | chapter 10's |
 
-**Rule: a condition does not change under its block.** In M1 the IR has no block `if` in an action:
-lowering repeats the condition on each action the block lowers to (9.8), and each copy is read just before
-its action runs. So no action of the block but the last may write a state that the condition reads, directly
-or through the actions it runs, its `then`, `catch` and `finally` included. Such a write is chapter 10's.
+**Rule: a block runs whole.** In M1 the IR has no block `if` in an action: lowering repeats the condition on
+each action the block lowers to (9.8), and each copy is read just before its action runs. So the block runs
+whole only if its condition cannot change between its first action and its last. Two things could change it,
+and both are chapter 10's:
+
+1. a write, by an action of the block other than the last, to a state that the condition reads, directly or
+   through the actions it runs, its `then`, `catch` and `finally` included (D33);
+2. time passing within the block: a statement after a `do`, or after a call of an action that waits (D43).
+   An action **waits** when its list holds an effect that finishes later, directly or through the actions it
+   runs. While a list waits, `env`, sources, settings and state that other lists write may change.
+
+Between two actions of a list that do not wait, nothing but the list's own writes changes a value (11.6).
 
 **Rule: the shapes of an effect that finishes later.** An effect that finishes later is written in one of two
 shapes. Any other place is chapter 10's.
@@ -3595,12 +3844,14 @@ shapes. Any other place is chapter 10's.
    it fails, the action ends and the runtime shows its own words (0.1 §8).
 2. **In a `do` block**: the block's statements before the first effect that finishes later; that effect,
    `try await E` or `let n = try await E`; then statements in which every effect that finishes later is in a
-   nested `do` with a `catch`. If `E` fails, the `catch` block runs with its name bound to the error, whose
-   `kind` is an `ErrorKind`. The `finally` block runs after either. A `do` block with no effect that finishes
-   later is chapter 10's.
+   nested `do` with a `catch`. If `E` fails, the `catch` block runs, with its name, if it has one, bound to the
+   error, whose `kind` is an `ErrorKind`. The `finally` block runs after either. A `do` block with no effect
+   that finishes later is chapter 10's (D32), and so is an empty `catch` block (D42): 0.1 runs no empty list,
+   so the runtime would show its own words for a failure the source seems to handle.
 
-`n` has the effect's result type. In M1 an expression in a nested `do` MUST NOT read the result name of an
-enclosing one (chapter 10).
+`n` has the effect's result type. IR 0.1 has one name for the latest result and one for the latest error
+(9.2). So in M1, after a later effect that finishes later, and inside a nested `do`, an expression MUST NOT
+read an earlier result name or the name of an enclosing `catch` (D35).
 
 Counter-example: assigning to a parameter.
 
@@ -3616,7 +3867,7 @@ screen Counter(start: integer plain) {
 }
 ```
 
-N1114 at line 3, column 5.
+N1204 at line 3, column 5.
 
 ### 8.12 The rules of the IR
 
@@ -3695,23 +3946,25 @@ N0504 in `Share.nms` at line 5, column 15.
 
 | Code | Name | Kind | Span | What is wrong, and the fix |
 |---|---|---|---|---|
+| N0901 | markRequired | static | the type, without a refinement | Add `plain` or `sensitive` after the type. |
+| N0902 | markNotTaken | static | the mark | This place takes the sensitivity of what it reads. Remove the mark. |
 | N1101 | missingEdition | static | the app's name | The manifest has no `edition`. Add `edition: 1`. |
 | N1102 | unsupportedEdition | static | the value | This compiler implements edition 1 only. |
 | N1103 | shadowedName | static | the new name | The name hides another one visible here. Rename one of them. |
-| N1104 | givenTwice | static | the second one | A property, argument label, modifier, event handler or capability is given twice. Remove one. |
+| N1104 | givenTwice | static | the second one's name or label | A property, argument label, modifier, event handler or capability is given twice. Remove one. |
 | N1105 | argumentOrder | static | the argument | Write the unlabelled argument first, then labelled ones in declared order. A positional parameter takes no label. |
-| N1106 | markRequired | static | the type | Add `plain` or `sensitive` after the type. |
-| N1107 | markNotTaken | static | the mark | This place takes the sensitivity of what it reads. Remove the mark. |
-| N1108 | interpolationNotText | static | the first `{` | Interpolation makes words, so it belongs in text. Choose between words with `if`, or pass the value. |
-| N1109 | stringKeyCollision | static | the second literal | Two texts derive one key. Change one of the texts. |
-| N1110 | wrongCallee | static | the callee | What is called does not fit here, such as a screen drawn as a view or a POST endpoint read as a source. |
-| N1111 | unknownModifier | static | the modifier's name | No such modifier. The message names the nearest. |
-| N1112 | missingCase | static | the `match` keyword | Not every case is matched. Add an arm for each case the message lists, or `case _`. |
-| N1113 | unreachableCase | static | the pattern | An arm above already matches this case. Remove it. |
-| N1114 | notAssignable | static | the left side | Only state can be assigned. |
-| N1115 | effectOutsideAction | static | the callee | An effect runs only as an action statement. Move it into an action. |
-| N1116 | awaitMismatch | static | the callee | Write `try await` for an effect that finishes later, and only for one. |
-| N1117 | exclusiveProperties | static | the second property or entry | Two properties or entries exclude each other. Keep one. |
+| N1106 | stringKeyCollision | static | the second literal | Two texts derive one key. Change one of the texts. |
+| N1107 | wrongCallee | static | the callee | What is called does not fit here, such as a screen drawn as a view or a POST endpoint read as a source. |
+| N1108 | unknownModifier | static | the modifier's name | No such modifier. The message names the nearest. |
+| N1109 | exclusiveProperties | static | the first token of the second property or entry | Two properties or entries exclude each other. Keep one. |
+| N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `try await E`. |
+| N1201 | interpolationNotText | static | the first `{` | Interpolation makes words, so it belongs in text. Choose between words with `if`, or pass the value. |
+| N1202 | missingCase | static | the `match` keyword | Not every case is matched, or a match over an open enumeration has no `case _`. Add an arm for each case the message lists, or `case _`. |
+| N1203 | unreachableCase | static | the pattern | An arm above already matches this case. Remove it. |
+| N1204 | notAssignable | static | the left side | Only state can be assigned. |
+| N1205 | effectOutsideAction | static | the callee | An effect runs only as an action statement. Move it into an action. |
+| N1206 | awaitMismatch | static | the callee | Write `try await` for an effect that finishes later, and only for one. |
+| N1207 | placeholderMismatch | static | the string literal | A translation has a placeholder at a position, or of a kind, that the text does not have. Fix the translation in the catalog. |
 
 Every code in this table is an error.
 
