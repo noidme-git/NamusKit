@@ -1373,19 +1373,22 @@ Value :
 EffectCall :
   - `try` `?`? `await`? PostfixExpression
   - `await` PostfixExpression
-ExpressionStatement : PostfixExpression ( `=` Value )?
-DoStatement : `do` Block[Action] `catch` Identifier Block[Action] ( `finally` Block[Action] )?
+ExpressionStatement : Expression ( `=` Value )?
+DoStatement : `do` Block[Action] `catch` Identifier? Block[Action] ( `finally` Block[Action] )?
 ```
 
-- An expression statement without `=` is a call: its PostfixExpression ends in Arguments. One that is not a
-  call is N1044, because a value on its own does nothing.
+- An expression statement without `=` is a call: its Expression is a PostfixExpression that ends in
+  Arguments. Any other Expression is N1044, with the span of the whole Expression, because a value on its
+  own does nothing: in `count + 1` the span is `count + 1`.
 - An expression statement with `=` assigns. Its left side is a name, or names joined by `.`, with no call
-  and no index: `isAdding = true`, `app.cartCount = receipt.lineCount`. Any other left side is N1042.
+  and no index: `isAdding = true`, `app.cartCount = receipt.lineCount`. Any other left side is N1042, with
+  the span of the whole left side.
 - An effect call stands alone. It is a whole statement, the whole value of a `let`, or the whole right side
   of an assignment: name the result first (`let receipt = try await shop.addToCart(…)`), then use it. A token
   after the effect call other than the end of the statement is N1039, and so is `try` or `await` inside an
   expression, as in `f(try g())`.
-- `catch` names the error it catches: `catch error { … }`.
+- `catch` may name the error it catches: `catch error { … }`. The name is written exactly when the block
+  reads it (8.4.5), so a block that does not read the error is `catch { … }`.
 - `else`, `catch` and `finally` follow the closing `}` on the same line. At the start of a line they are N1032.
 - `return` with no value ends the action.
 
@@ -1397,7 +1400,7 @@ action addToCart() {
   do {
     let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
     app.cartCount = receipt.lineCount
-  } catch error {
+  } catch {
     alert.show(addFailed)
   } finally {
     isAdding = false
@@ -1436,7 +1439,8 @@ screen Cart() {
 }
 ```
 
-N1039 at line 5, column 13. Write `let fresh = try? await shop.total()`, then `total = fresh ?? total`.
+N1039 at line 5, column 13. Write `let fresh = try await shop.total()` on one line and `total = fresh` on
+the next.
 
 ### 5.8 Functions and control flow
 
@@ -1459,8 +1463,9 @@ ForNames : Identifier ( `,` Identifier )?
 MatchStatement[C] : `match` Expression `{` LinesOf(MatchArm[C]) `}`
 MatchArm[C] : `case` CommaChain(Pattern) `=>` ArmBody[C]
 Pattern :
-  - `.` Identifier PatternNames?
+  - `.` CaseName PatternNames?
   - `_`
+CaseName : any Name token that starts with a lowercase letter, hard keywords and reserved words included
 PatternNames : `(` CommaList(Identifier) `)`
 ArmBody[C] :
   - `{` `}`
@@ -1474,6 +1479,8 @@ ArmBody[C] :
 - `match` chooses by the case of an enumeration value. Each arm starts with `case`. An arm's statements
   follow `=>`, on the same line or on the lines below, up to the next `case` or the closing `}`.
 - An arm that does nothing is written `{}`. An arm with no statement is N1040.
+- An arm's statements are never in braces: after `=>`, `{` is the start of `{}` and nothing else. A `{`
+  after `=>` that is not followed by `}` is N1049: write the statements without the braces.
 - `case .loaded(p)` names the payload values, in order. `case .a, .b` gives two cases one body, and then names
   no payload. `case _` matches every case no other arm names.
 
@@ -1546,7 +1553,7 @@ Literal :
   - `true`
   - `false`
   - `null`
-ImplicitMember : `.` Identifier Arguments?
+ImplicitMember : `.` CaseName Arguments?
 CollectionLiteral :
   - `[` `]`
   - `[` `:` `]`
@@ -1594,7 +1601,11 @@ Precedence, loosest first, and associativity:
 - A type name in an expression constructs a value, as in `Product(id: x, title: t)`, or names a screen to
   navigate to, as in `navigate.push(Product(productID: id))`. Chapter 8 resolves which.
 - `money(…)` and `date(…)` are ordinary calls (4.11.7).
-- A `.` followed by a hard keyword is N1016, and by a reserved word other than `with`, N1015.
+- In a member access, a `.` followed by a hard keyword is N1016, and by a reserved word other than `with`,
+  N1015. After the `.` of an implicit member or a pattern, every lowercase name is a case name, keywords
+  included, because the `.` already decides: `route: .private`. A source enumeration cannot declare such a
+  case, since its case names are Identifiers (5.3); a built-in or vocabulary enumeration can, and its case is
+  written in the same way.
 
 Counter-example: a chained comparison.
 
@@ -1765,14 +1776,14 @@ Note: an implementation can check the claim with a test generated from the gramm
 | `.` | | N1038 |
 | a binary operator, `?` or `:` | | N1031 |
 | `persist` | `state` | StateMember |
-| a MemberKeyword | the token its production expects next: a name after `state`, `derived`, `source`, `event`, `action`, `on`, `alert`, `uses`, `may`, `must`, `never`, `needs`, `limits`; a string after `preview` and `example`; a string or a block string after `says`, `instructions` and `asks`; `{` after `body`, `toolbar`, `bottom`; a GenHash after `gen` | that member |
+| a MemberKeyword | the token its production expects next: a name, a reserved word or a hard keyword after `state`, `derived`, `source`, `event`, `action`, `on`, `alert`, `uses`, `may`, `must`, `never`, `needs`, `limits`; a string after `preview` and `example`; a string or a block string after `says`, `instructions` and `asks`; `{` after `body`, `toolbar`, `bottom`; a GenHash after `gen` | that member; a reserved word or hard keyword in the name's place is then N1015 or N1016 |
 | an Identifier | `:` | Property |
 | an Identifier | `(`, `NEWLINE` or `}` | SlotPlacement |
 | an Identifier | `.` | ViewCall with a qualified callee |
 | an Identifier that is not a MemberKeyword | an Identifier or a StringLiteral | Entry |
 | a TypeName | any | ViewCall |
 | `if`, `for`, `match` | any | the view statement |
-| anything else | | N1030 |
+| anything else | | an error found as 5.12 says: N1030 at the first token that no row accepts, which is the second token when a row starts with the first |
 
 **The start of a statement.** The first row that matches applies.
 
@@ -1783,7 +1794,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | any | a binary operator, `?` or `:` | N1031 |
 | `[View]`, `[Action]`, `[Func]` | `if`, `for`, `match` | that statement |
 | `[View]` | a TypeName, or an Identifier followed by `.` | ViewCall |
-| `[View]` | `slot` or `on` followed by an Identifier | a SlotFill or an OnHandler in a component call's block; N1030 elsewhere |
+| `[View]` | `slot` or `on` followed by an Identifier | a SlotFill or an OnHandler in the block of a view call (an atom or a component); N1030 elsewhere |
 | `[View]` | another Identifier | SlotPlacement |
 | `[Action]` | `let`, `do`, `return`, `try`, `await` | that statement |
 | `[Action]` | an Identifier, a TypeName, a literal, `(` or `[` | ExpressionStatement |
@@ -1792,7 +1803,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | `[Test]` | `let` | LetStatement |
 | `[Test]` | `expect` followed by an Identifier | Expectation |
 | `[Test]` | another Identifier | Phrase |
-| any | anything else | N1030 |
+| any | anything else | an error found as 5.12 says: N1030 at the first token that no row accepts |
 
 **Places that look ambiguous, and how the grammar settles each.**
 
@@ -1803,7 +1814,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | A3 | Is `.name` at the start of a line a modifier, an implicit member or a continued expression? | Only a modifier, after a view call. Inside `( )` and `[ ]` there are no line ends to start a line (4.7). Elsewhere it is N1031 or N1038. |
 | A4 | Is `<` a type argument list or less-than? | Types occur only after `:` in a parameter, field, state, derived, source or `let`, after `->`, and inside type arguments. Expressions never contain a type, and calls take no type arguments. |
 | A5 | Is `?` an optional type or a conditional? | After a type it makes the type optional; in an expression it starts a conditional; directly after `try` it belongs to `try`. The positions never overlap. |
-| A6 | In an action, is `x…` an assignment or a call? | Read the PostfixExpression; then `=` makes it an assignment, otherwise it is a call (N1044 if it is not). |
+| A6 | In an action, is `x…` an assignment or a call? | Read an Expression; then `=` makes it an assignment (N1042 if its left side is not a name path), otherwise it is a call (N1044, with the span of the whole Expression, if it is not). |
 | A7 | Is `state` a member keyword, a property, a slot or an entry word? | Two tokens: the member-start table. |
 | A8 | Does an argument start with a label, a lambda or a value? | Two tokens: an Identifier and `:` is a label; an Identifier and `=>` is a lambda; anything else is a value. |
 | A9 | Is `(` in an argument a lambda or a parenthesised expression? | Three tokens: `(`, an Identifier and `,` start a lambda. `(x) => e` is N1037: write `x => e`. |
@@ -1814,26 +1825,62 @@ Note: an implementation can check the claim with a test generated from the gramm
 | A14 | Can an expression go on after `>` or `?` at the end of a line? | No: both end a statement (4.7). Break after an operator that cannot end one, such as `&&`, `\|\|` or `:`. |
 | A15 | Where does an arm end? | At the `NEWLINE` before the next `case` or the closing `}`. |
 | A16 | Is `else` on a new line part of the `if` above? | No, and it is N1032. `else`, `catch` and `finally` follow `}` on the same line. |
-| A17 | Is `content.padding(…)` a slot with a modifier? | In a view, a name followed by `.` starts a qualified component call, so the lowercase `padding` there is N1038: a modifier follows a component call. |
+| A17 | Is `content.padding(…)` a slot with a modifier? | In a view, a name followed by `.` starts a qualified component call, whose last name is a TypeName. So `padding(` there is N1038, with the span of the `.`, detected at the `(`: a modifier follows a component call. |
 | A18 | Is a contextual keyword in an expression a keyword? | No. In an expression every word that is not a hard keyword or a reserved word is an Identifier. |
 | A19 | Is `name(…)` at the start of a view statement a function call? | No: it is a slot placement. Functions are called only inside expressions. |
 | A20 | Does `-` at the start of a line negate something? | No statement starts with `-`: N1031. |
 | A21 | Where does a phrase operand end? | Where a PostfixExpression cannot go on. `tap Button "Add"` has two operands; `shows title .primary` has one, `title.primary`. |
-| A22 | In a view, is `on` or `slot` a slot placement? | Followed by an Identifier, it starts a handler or a slot fill, which only a component call's block takes. Followed by anything else, it is a slot placement. |
+| A22 | In a view, is `on` or `slot` a slot placement? | Followed by an Identifier, it starts a handler or a slot fill, which only the block of a view call (an atom or a component) takes. Followed by anything else, it is a slot placement. |
+| A23 | Is `.private` a reserved word? | Not after the `.` of an implicit member or a pattern: there every lowercase name is a case name (5.9). Only a member access, `x.name`, refuses keywords and reserved words. |
+| A24 | Is `{` after `=>` a block? | Only as the empty arm `{}`. Any other token after that `{` is N1049. |
 
 ### 5.12 Syntax diagnostics
 
 Syntax errors are found by the parser; the formatter refuses a file that has one. Structure checks are
 applied by the compiler after parsing; the formatter does not apply them.
 
-- When the parser cannot accept a token, the code is the one whose row below describes the situation. N1030
-  applies only when no other row does.
+When the parser cannot accept a token t, the code and its place are found in this order:
+
+1. If t is a NEWLINE and a token u follows it, look at u. If u is `{`, `else`, `catch` or `finally`, it is
+   N1032 at u. If u is `.`, it is N1038 at u in a `[View]` block or a member block, and N1031 at u
+   elsewhere. If u is a binary operator, `?` or `:`, it is N1031 at u. Otherwise go on with t.
+2. If a row of the start tables of 5.11, a rule of chapters 4 and 5, or a row of the table below other than
+   N1030 describes the situation, that code.
+3. If t is a reserved word, N1015. If t is a hard keyword and the parser could accept an Identifier at t,
+   N1016.
+4. Otherwise, N1030 at t.
+
 - After a complete member, statement, field, case, arm or declaration, a token on the same line other than
   the closing bracket is N1036 if it can start another item of the same list, and N1030 if it cannot.
 - The detection point (4.6) of each syntax code is the start of its span, except for the rules this chapter
-  states in words: N1037 is detected at the `=>`; N1039 at the token after the effect call, or at a `try` or
-  `await` inside an expression; N1042 at the `=`; N1043 at the token after the component's name; N1044 at
-  the token that ends the statement.
+  states in words: a code found by looking through a NEWLINE (step 1) is detected at the NEWLINE; N1037 at
+  the `=>`; N1038 in A17 at the `(`; N1039 at the token after the effect call, or at a `try` or `await`
+  inside an expression; N1042 at the `=`; N1043 at the token after the component's name; N1044 at the token
+  after the Expression; N1049 at the token after the `{`.
+
+Counter-example: the opening brace of a screen on the line after its head.
+
+```
+screen Brace()
+{
+  title: "Brace"
+}
+```
+
+N1032 at line 2, column 1.
+
+Counter-example: an arm in braces.
+
+```
+molecule Status(delivery: Delivery plain) {
+  match delivery {
+    case .sent => { Text("Sent") }
+    case _ => {}
+  }
+}
+```
+
+N1049 at line 3, column 19.
 
 | Code | Name | Kind | Span | What is wrong, and the fix |
 |---|---|---|---|---|
@@ -1851,11 +1898,12 @@ applied by the compiler after parsing; the formatter does not apply them.
 | N1041 | typeClose | syntax | the `>=` | In a type, write `> =` with a space. |
 | N1042 | assignmentTarget | syntax | the left side | Only a name, or names joined by `.`, can be assigned. |
 | N1043 | missingArguments | syntax | the component name | A component call needs arguments or a block: `ProgressView()`. |
-| N1044 | valueStatement | syntax | the statement | A statement that is a value and not a call does nothing. |
+| N1044 | valueStatement | syntax | the whole Expression | A statement that is a value and not a call does nothing. |
 | N1045 | fileKind | structure | the first declaration that does not fit | The file's declarations do not fit its kind (5.2). |
 | N1046 | fileName | structure | the first token of the file | The file's name does not fit its declaration, is not a valid Name, or differs from another file's name only in case (5.2). |
 | N1047 | duplicateImport | structure | the second import | Two imports with the same path or name. Remove one. |
 | N1048 | notAllowedHere | structure | the member's first token | The declaration does not take this member, takes fewer of it, or `public` stands where it cannot (5.3, 5.4). |
+| N1049 | bracedArm | syntax | the `{` | An arm's statements are not in braces. Write them after `=>` without braces; `{}` alone is the arm that does nothing. |
 
 N1015 and N1016 (4.14) are also syntax errors. N1050 belongs to the formatter (6.1).
 
