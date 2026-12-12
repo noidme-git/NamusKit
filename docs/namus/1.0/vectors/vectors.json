@@ -804,6 +804,27 @@
    }
   },
   {
+   "id": "check-N0110-spec-8-8-4",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.4",
+   "input": "check/N0110-spec-8-8-4",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "kinds.nms",
+    "span": {
+     "start": 5,
+     "end": 9,
+     "line": 1,
+     "column": 6
+    }
+   }
+  },
+  {
    "id": "check-N1107-spec-8-8-6",
    "kind": "check",
    "classes": [
@@ -3442,6 +3463,423 @@
    "note": "Run as `namus fmt --check`. The span is the first line that differs."
   },
   {
+   "id": "check-N0116-long-name-in-text",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-long-name-in-text",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Long.nms",
+    "span": {
+     "start": 34,
+     "end": 78,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "Text is read, so a long name written in a string literal is refused. The same name as a formula path is never read (lower-long-names)."
+  },
+  {
+   "id": "check-N0116-web-address-in-text",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-web-address-in-text",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "Visit.nms",
+    "span": {
+     "start": 35,
+     "end": 88,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "Only a URL place is cut at each `/`. The same address as a backend's baseURL is accepted (lower-url-paths)."
+  },
+  {
+   "id": "check-N0116-token-in-a-url-path",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-token-in-a-url-path",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "app.nms",
+    "span": {
+     "start": 177,
+     "end": 244,
+     "line": 11,
+     "column": 10
+    }
+   },
+   "note": "A path segment of a URL place is a piece of its own, and this one is a token."
+  },
+  {
+   "id": "check-N0116-in-a-resource-file",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "check/N0116-in-a-resource-file",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116",
+    "file": "settings.namus.json",
+    "pointer": "/values/supportCode/default"
+   },
+   "note": "Step 5 reads the settings file, which the compiler copies as it is, and reports in it with a pointer."
+  },
+  {
+   "id": "check-N0110-empty-record",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.4",
+   "input": "check/N0110-empty-record",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "items.nms",
+    "span": {
+     "start": 5,
+     "end": 9,
+     "line": 1,
+     "column": 6
+    }
+   }
+  },
+  {
+   "id": "check-N0110-65-cases",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.4",
+   "input": "check/N0110-65-cases",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "sizes.nms",
+    "span": {
+     "start": 5,
+     "end": 9,
+     "line": 1,
+     "column": 6
+    }
+   },
+   "note": "One case more than the 0.1 shapes allow (11.10)."
+  },
+  {
+   "id": "parse-N1016-keyword-after-a-dot-in-a-view",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1016-keyword-after-a-dot-in-a-view",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1016",
+    "file": "Card.nms",
+    "span": {
+     "start": 41,
+     "end": 44,
+     "line": 3,
+     "column": 13
+    }
+   },
+   "note": "A17 is about a lowercase Identifier. A hard keyword after the `.` is found at the word itself (5.12, step 4), before the token after it."
+  },
+  {
+   "id": "parse-N1038-line-after-a-lowercase-name",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1038-line-after-a-lowercase-name",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1038",
+    "file": "Card.nms",
+    "span": {
+     "start": 55,
+     "end": 56,
+     "line": 4,
+     "column": 7
+    }
+   },
+   "note": "Step 1 of 5.12 looks through the NEWLINE after `padding` and comes first: N1038 at the `.` that starts the next line, not at the `.` before `padding` (A17)."
+  },
+  {
+   "id": "parse-N1016-let-as-a-member",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1016-let-as-a-member",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1016",
+    "file": "Count.nms",
+    "span": {
+     "start": 19,
+     "end": 22,
+     "line": 2,
+     "column": 3
+    }
+   },
+   "note": "No row of the member-start table accepts `let`. Step 4 of 5.12: a member may start with an Identifier."
+  },
+  {
+   "id": "parse-N1015-var-as-a-member",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1015-var-as-a-member",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1015",
+    "file": "Count.nms",
+    "span": {
+     "start": 19,
+     "end": 22,
+     "line": 2,
+     "column": 3
+    }
+   }
+  },
+  {
+   "id": "check-N1108-near-component-tokens",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.3",
+   "input": "check/N1108-near-component-tokens",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1108",
+    "file": "Tokens.nms",
+    "span": {
+     "start": 53,
+     "end": 63,
+     "line": 4,
+     "column": 8
+    },
+    "candidates": [
+     "componentTokens",
+     "padding",
+     "skeleton",
+     "disabled",
+     "frame",
+     "surface",
+     "a11y",
+     "fallback"
+    ]
+   },
+   "note": "`componentTokens` is a name of the table of 8.9.3, so it is a candidate, although it is chapter 10's."
+  },
+  {
+   "id": "check-N0312-screen-as-a-type",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.2",
+   "input": "check/N0312-screen-as-a-type",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0312",
+    "file": "Page.nms",
+    "span": {
+     "start": 18,
+     "end": 22,
+     "line": 1,
+     "column": 19
+    }
+   },
+   "note": "Home is declared, as a screen, so the diagnostic has no candidates (7.5)."
+  },
+  {
+   "id": "check-N1107-state-called-as-an-action",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.1",
+   "input": "check/N1107-state-called-as-an-action",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1107",
+    "file": "Counter.nms",
+    "span": {
+     "start": 97,
+     "end": 102,
+     "line": 6,
+     "column": 16
+    }
+   },
+   "note": "`total` is visible, as a state, so it is not an unknown action (N0308)."
+  },
+  {
+   "id": "check-N1901-component-tokens-twice",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "10.1",
+   "input": "check/N1901-component-tokens-twice",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Tokens.nms",
+    "span": {
+     "start": 53,
+     "end": 68,
+     "line": 4,
+     "column": 8
+    }
+   },
+   "others": [
+    {
+     "code": "N1901",
+     "file": "Tokens.nms",
+     "span": {
+      "start": 107,
+      "end": 122,
+      "line": 5,
+      "column": 8
+     }
+    }
+   ],
+   "note": "N1104 does not count a construct of 10.2."
+  },
+  {
+   "id": "check-N0407-manifest-state-candidates",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.3",
+   "input": "check/N0407-manifest-state-candidates",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "app.nms",
+    "span": {
+     "start": 229,
+     "end": 238,
+     "line": 14,
+     "column": 12
+    },
+    "candidates": [
+     "cartCount",
+     "app",
+     "env",
+     "settings"
+    ]
+   },
+   "note": "In app.nms the manifest's state members are values visible there."
+  },
+  {
+   "id": "check-N0505-nested-components",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-nested-components",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Intake.nms",
+    "span": {
+     "start": 77,
+     "end": 82,
+     "line": 4,
+     "column": 7
+    }
+   },
+   "note": "The block draws Panel, which draws Next, which holds the push: the span is the call of Panel."
+  },
+  {
+   "id": "check-N0505-decision-in-a-component",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-decision-in-a-component",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Gate.nms",
+    "span": {
+     "start": 96,
+     "end": 109,
+     "line": 4,
+     "column": 16
+    }
+   },
+   "note": "The decision is in Gate's own root view, so the push keeps its own span."
+  },
+  {
+   "id": "check-N0505-catch-of-a-called-do",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-catch-of-a-called-do",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Journal.nms",
+    "span": {
+     "start": 163,
+     "end": 169,
+     "line": 8,
+     "column": 7
+    }
+   },
+   "note": "The view's decision reaches the catch block of the do in the action the tap calls (8.6, at any depth). With `failed` marked sensitive, the project is accepted (lower-decision-through-a-called-do)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -4236,6 +4674,93 @@
    "note": "The nested effect's result is only in its own then (9.8), so after the if, `a` still reads `result` of the first receipt (D35 does not apply)."
   },
   {
+   "id": "lower-long-names",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "lower/long-names/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/checkoutSummaryView.namus.json": "lower/long-names/screens/checkoutSummaryView.namus.json"
+    }
+   },
+   "note": "The derived keys, the state's name and its paths look like tokens, and are names, which the IR test never reads (8.7.4). A screen name of 19 characters gives keys of 32 characters without the dot."
+  },
+  {
+   "id": "lower-url-paths",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.4",
+   "input": "lower/url-paths/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "app.namus.json": "lower/url-paths/app.namus.json",
+     "data/catalog.namus.json": "lower/url-paths/data/catalog.namus.json"
+    }
+   },
+   "note": "Each of the three URLs looks like a token when read whole. A URL place is cut at each `/`, and no segment does (8.7.4)."
+  },
+  {
+   "id": "lower-decision-through-a-handler",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/decision-through-a-handler/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/notes.namus.json": "lower/decision-through-a-handler/screens/notes.namus.json"
+    }
+   },
+   "note": "The view's decision reaches, through the handler and the action it calls, the if in that action, and through it the write to sensitive state, which the table allows (8.6, at any depth)."
+  },
+  {
+   "id": "lower-decision-through-a-called-do",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/decision-through-a-called-do/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/diary.namus.json": "lower/decision-through-a-called-do/data/diary.namus.json",
+     "screens/journal.namus.json": "lower/decision-through-a-called-do/screens/journal.namus.json"
+    }
+   },
+   "note": "The decision reaches the do in the called action: its endpoint's backend allows sensitive values, and its catch writes sensitive state (8.6, at any depth)."
+  },
+  {
+   "id": "lower-block-string-initial-value",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "lower/block-string-initial-value/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/memo.namus.json": "lower/block-string-initial-value/screens/memo.namus.json"
+    }
+   },
+   "note": "A string literal with no interpolation, a one-line block string included, is a `string` (8.5.4)."
+  },
+  {
    "id": "check-N0504-mutation-v1",
    "kind": "check",
    "classes": [
@@ -4623,6 +5148,281 @@
     "outcome": "refused",
     "code": "N0311"
    }
+  },
+  {
+   "id": "check-runtime-loads-the-golden-bundle",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.4",
+   "input": "lower/golden",
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "The bundle as the compiler wrote it loads with every check of 11.4 and 11.10. Its lock and its signedBy look like tokens, and neither is read (8.7.4)."
+  },
+  {
+   "id": "check-runtime-names-are-not-read",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "8.7.4",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "app.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/backends/api/baseURL",
+        "value": "https://api.example.com/v2/Catalog/Items/9876/"
+       },
+       {
+        "op": "replace",
+        "path": "/links/help/url",
+        "value": "https://help.example.com/Guides/CustomerAccounts2/PaymentMethods/{topic}"
+       }
+      ]
+     },
+     {
+      "file": "data/account.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/types/Stage",
+        "value": {
+         "enum": [
+          "quantityOfItemsInBasketForCheckout2",
+          "done"
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/quantityOfItemsInBasketForCheckout2",
+        "value": {
+         "initial": 0,
+         "type": "integer"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/state/stage",
+        "value": {
+         "initial": "quantityOfItemsInBasketForCheckout2",
+         "type": "Stage"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/actions/clear/-",
+        "value": {
+         "do": "state.set",
+         "path": "screen.quantityOfItemsInBasketForCheckout2",
+         "value": {
+          "=": "screen.stage == 'quantityOfItemsInBasketForCheckout2' ? screen.quantityOfItemsInBasketForCheckout2 + 1 : 0"
+         }
+        }
+       },
+       {
+        "op": "replace",
+        "path": "/body/slots/loaded/children/2/props/title/string",
+        "value": "checkoutSummaryView.ta63deadb8b91"
+       }
+      ]
+     },
+     {
+      "file": "Golden.xcstrings",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/strings/checkoutSummaryView.ta63deadb8b91",
+        "value": {
+         "localizations": {
+          "en": {
+           "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "A state's name, a state path, a formula's names, a case's name in a formula and as a literal, and a string key all look like tokens, and are names. The two URLs are cut at each `/`."
+  },
+  {
+   "id": "check-N0116-runtime-text-in-a-screen",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "8.7.4",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/actions/clear/0/value",
+        "value": "Zx9Qw3Er5Ty7Ui1Op2As4Df6Gh8Jk0Lm"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0116"
+   },
+   "note": "The value of a string state is text, and the IR test reads it."
+  },
+  {
+   "id": "check-N0110-runtime-screen-component-tokens",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/componentTokens",
+        "value": {
+         "k1": {
+          "cornerRadius": 8
+         },
+         "k2": {
+          "cornerRadius": 8
+         },
+         "k3": {
+          "cornerRadius": 8
+         },
+         "k4": {
+          "cornerRadius": 8
+         },
+         "k5": {
+          "cornerRadius": 8
+         },
+         "k6": {
+          "cornerRadius": 8
+         },
+         "k7": {
+          "cornerRadius": 8
+         },
+         "k8": {
+          "cornerRadius": 8
+         },
+         "k9": {
+          "cornerRadius": 8
+         },
+         "k10": {
+          "cornerRadius": 8
+         },
+         "k11": {
+          "cornerRadius": 8
+         },
+         "k12": {
+          "cornerRadius": 8
+         },
+         "k13": {
+          "cornerRadius": 8
+         },
+         "k14": {
+          "cornerRadius": 8
+         },
+         "k15": {
+          "cornerRadius": 8
+         },
+         "k16": {
+          "cornerRadius": 8
+         },
+         "k17": {
+          "cornerRadius": 8
+         },
+         "k18": {
+          "cornerRadius": 8
+         },
+         "k19": {
+          "cornerRadius": 8
+         },
+         "k20": {
+          "cornerRadius": 8
+         },
+         "k21": {
+          "cornerRadius": 8
+         },
+         "k22": {
+          "cornerRadius": 8
+         },
+         "k23": {
+          "cornerRadius": 8
+         },
+         "k24": {
+          "cornerRadius": 8
+         },
+         "k25": {
+          "cornerRadius": 8
+         },
+         "k26": {
+          "cornerRadius": 8
+         },
+         "k27": {
+          "cornerRadius": 8
+         },
+         "k28": {
+          "cornerRadius": 8
+         },
+         "k29": {
+          "cornerRadius": 8
+         },
+         "k30": {
+          "cornerRadius": 8
+         },
+         "k31": {
+          "cornerRadius": 8
+         },
+         "k32": {
+          "cornerRadius": 8
+         },
+         "k33": {
+          "cornerRadius": 8
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "A screen's componentTokens with 33 keys, one more than 11.10 allows."
   }
  ]
 }

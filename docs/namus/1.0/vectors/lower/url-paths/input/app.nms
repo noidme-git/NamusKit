@@ -1,0 +1,18 @@
+app Corpus {
+  edition: 1
+  locales: ["en"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  backend api {
+    baseURL: "https://cdn.shop-example.com/v2/Catalog/Items/9876/"
+    route: .direct
+  }
+
+  link guide {
+    params: ["topic": .string]
+    url: "https://help.shop-example.com/Guides/CustomerAccounts2/PaymentMethods/{topic}"
+  }
+}

@@ -1,0 +1,3 @@
+screen Count() {
+  var x = 1
+}

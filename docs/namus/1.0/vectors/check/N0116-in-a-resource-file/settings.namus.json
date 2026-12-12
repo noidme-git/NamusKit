@@ -1,0 +1,8 @@
+{
+  "id": "settings",
+  "kind": "settings",
+  "namus": "0.1",
+  "values": {
+    "supportCode": { "default": "Zx9Qw3Er5Ty7Ui1Op2As4Df6Gh8Jk0Lm", "type": "string" }
+  }
+}
