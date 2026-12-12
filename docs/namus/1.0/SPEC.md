@@ -929,7 +929,846 @@ one (G5).
 
 ## 5. Syntactic grammar
 
-<!-- Part 1 writes this chapter. -->
+### 5.1 Overview
+
+The syntactic grammar reads the tokens of chapter 4, without Ignored text, and builds a syntax tree. Its
+terminals are tokens. `NEWLINE` tokens occur only where a production names them (4.7). The goal symbol is
+`File`.
+
+In this chapter a token **starts a line** when a NEWLINE token comes directly before it. A production written
+with `[C]`, such as `Block[C]`, stands for one production per context, and `[C]` inside it means the same
+context. `GenRegion[Members]` and `GenRegion[Function]` are two productions in the same way.
+
+Four contexts change what a statement may be:
+
+| Context | Where | What its statements do |
+|---|---|---|
+| `[View]` | `body`, `toolbar`, `bottom`, `preview`, a component's root, and every block inside them | describe what is drawn |
+| `[Action]` | an `action`, an `on` handler, an alert `button`, and every block inside them | change state and run effects |
+| `[Func]` | a `func` body and every block inside it | compute a value |
+| `[Test]` | a `test` body | drive a screen and check it |
+
+This chapter defines the whole syntax of version 1.0. A construct that parses may still be refused: by a
+structure check (5.12), a value check (4.1) or a static rule (chapter 8), or because its meaning comes later
+(chapter 10).
+
+### 5.2 Files
+
+```
+File : Import* Declaration ( NEWLINE Declaration )* NEWLINE?
+Import : `import` Identifier StringLiteral NEWLINE
+```
+
+- An import gives a module a name in this file: `import ui "acme/ui"`. The name is required, so no rule
+  derives a name from a path. Chapter 10 says what the string names.
+- The kind of a file follows from its name: `app.nms`, `package.nms`, or a name that ends in `.test.nms`. Any
+  other file is a declaration file if its first declaration is a `screen`, a component or a `prompt`, and a
+  library file otherwise.
+- The rules of this section are structure checks: the compiler applies them after parsing, and the formatter
+  does not (2.3).
+
+| File | Holds | Name rule |
+|---|---|---|
+| `app.nms` | exactly one `app` declaration, and no import | |
+| `package.nms` | exactly one `package` declaration, and no import | |
+| `X.test.nms` | imports, then one or more `test` declarations | X is a valid base name |
+| declaration file | imports, then exactly one `screen`, `molecule`, `organism`, `template` or `prompt` declaration | the base name is the declaration's name: `Product.nms` holds `screen Product`, `summarise.nms` holds `prompt summarise` |
+| library file | imports, then one or more `type`, `enum`, `func`, `model` and `endpoint` declarations, in any mix | the base name is a lower name: `shop.nms` |
+
+- A file's base name is its name without `.nms`, or without `.test.nms` for a test file. It is a Name of 1 to
+  48 characters (4.9). The base names `app` and `package` belong to the manifests.
+- A file whose declarations do not fit its kind is N1045.
+- A declaration file whose base name is not its declaration's name, a library file whose base name is not a
+  LowerName, a base name that is not a valid Name, and two files in one folder whose names differ only in
+  letter case, are N1046. Of two names that differ only in case, the error is on the one that comes second in
+  code point order.
+- Two imports with the same path, or the same name, in one file are N1047.
+
+Note: names that differ only in case are refused because common file systems store them as one file.
+
+### 5.3 Declarations
+
+```
+Declaration : `public`? DeclarationBody
+DeclarationBody :
+  - ScreenDeclaration
+  - ComponentDeclaration
+  - ModelDeclaration
+  - RecordDeclaration
+  - EnumDeclaration
+  - FunctionDeclaration
+  - PromptDeclaration
+  - EndpointDeclaration
+  - AppDeclaration
+  - PackageDeclaration
+  - TestDeclaration
+ScreenDeclaration : `screen` TypeName Parameters MemberBlock
+ComponentDeclaration : Level TypeName TypeParameters? Parameters MemberBlock
+Level : one of `molecule` `organism` `template`
+ModelDeclaration : `model` TypeName MemberBlock
+RecordDeclaration : `type` TypeName TypeParameters? `{` LinesOf(Field)? `}`
+Field : Identifier `:` TypeSpec
+EnumDeclaration : `enum` TypeName TypeParameters? `{` LinesOf(EnumCase)? `}`
+EnumCase : `case` Identifier ( `(` CommaList(Field) `)` )?
+FunctionDeclaration : `func` Identifier TypeParameters? Parameters `->` TypeSpec FunctionBlock
+FunctionBlock : `{` LinesOf(FunctionItem)? `}`
+FunctionItem :
+  - Clause
+  - Example
+  - Says
+  - GenRegion[Function]
+  - Statement[Func]
+PromptDeclaration : `prompt` Identifier Parameters `->` TypeSpec MemberBlock
+EndpointDeclaration : `endpoint` Identifier Parameters `->` TypeSpec PropertyBlock
+AppDeclaration : `app` TypeName MemberBlock
+PackageDeclaration : `package` StringLiteral MemberBlock
+TestDeclaration : `test` StringLiteral Block[Test]
+```
+
+- Every declaration that is called or shown has a parameter list, even an empty one: `screen Home() { … }`.
+- `public` makes a declaration visible outside its module (chapter 10). Without it, a declaration is private
+  to its module.
+- A component's head word is its level. Chapter 10 says what each level may hold.
+- An enumeration case with a payload names each payload field: `case failed(reason: ErrorKind)`.
+
+Example: a library file.
+
+```
+type Product {
+  id: id
+  title: string plain
+  price: money plain
+  originalPrice: money? plain
+}
+
+enum Delivery {
+  case sending
+  case sent
+  case failed(reason: ErrorKind)
+}
+
+func discounted(price: money, off: decimal) -> money {
+  return money(price.amount * (1 - off), price.currency)
+}
+```
+
+### 5.4 Members
+
+```
+MemberBlock : `{` LinesOf(Member)? `}`
+Member :
+  - Property
+  - StateMember
+  - DerivedMember
+  - SourceMember
+  - EventMember
+  - ActionMember
+  - OnHandler
+  - AlertMember
+  - RegionMember
+  - PreviewMember
+  - Clause
+  - Example
+  - Says
+  - PromptText
+  - GenRegion[Members]
+  - Entry
+  - Statement[View]
+Property : Identifier `:` PropertyValue
+PropertyValue :
+  - BindingReference
+  - Expression
+PropertyBlock : `{` LinesOf(Property)? `}`
+StateMember : `persist`? `state` Identifier `:` TypeSpec `=` Expression
+DerivedMember : `derived` Identifier `:` TypeSpec `=` Expression
+SourceMember : `source` Identifier `:` TypeSpec `=` Expression
+EventMember : `event` Identifier Parameters
+ActionMember : `action` Identifier Parameters Block[Action]
+OnHandler : `on` Identifier PayloadNames? Block[Action]
+PayloadNames : `(` CommaList(Identifier) `)`
+AlertMember : `alert` Identifier `{` LinesOf(AlertItem)? `}`
+AlertItem :
+  - Property
+  - AlertButton
+AlertButton : `button` StringLiteral ( `role` `.` Identifier )? Block[Action]?
+RegionMember : Region Block[View]
+Region : one of `body` `toolbar` `bottom`
+PreviewMember : `preview` StringLiteral Block[View]
+Entry : EntryWord EntryName PropertyBlock
+EntryWord : Identifier but not MemberKeyword
+EntryName :
+  - Identifier
+  - StringLiteral
+MemberKeyword : one of `action` `alert` `asks` `body` `bottom` `derived` `event` `example` `gen`
+  `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state`
+  `toolbar` `uses`
+```
+
+- A state always has an initial value. There is no default (P2).
+- `persist` keeps an app state from one run of the app to the next (chapter 10).
+- A property's name, and the values it takes, come from its declaration's table of properties (chapters 8
+  and 10): a screen's `title`, an alert's `title` and `message`, a manifest's `edition`. An unknown property
+  name is an error (P2), never ignored.
+- An entry is a named group of properties in a manifest, such as `backend shop { … }` or `tab home { … }`.
+  Its word comes from the manifest's table of entry words, not from the grammar (G4).
+- An `on` handler names an event and, optionally, names for the event's payload values, in order.
+- A view statement among members is a component's root view (5.6).
+
+Which members each declaration takes is a structure check. A member a declaration does not take, or more of
+one member than the last column allows, is N1048.
+
+| Member | `screen` | `molecule` `organism` `template` | `model` | `func` | `prompt` | `app` | `package` | At most |
+|---|---|---|---|---|---|---|---|---|
+| Property | yes | | | | | yes | yes | |
+| `uses` | yes | yes | yes | yes | | | | one |
+| `may` | yes | yes | yes | | | | | one |
+| `must`, `never` | yes | yes | yes | yes | yes | | | |
+| `needs` | | | | | | yes | yes | one |
+| `example` | yes | yes | yes | yes | yes | | | |
+| `event` | | yes | | | | | | |
+| `source`, `derived`, `action` | yes | yes | yes | | | | | |
+| `state` | yes | yes | yes | | | yes | | |
+| `persist state` | | | | | | yes | | |
+| `on`, `alert`, `preview` | yes | yes | | | | | | |
+| `body`, `toolbar`, `bottom` | yes | | | | | | | one each |
+| view statement | | yes | | | | | | one |
+| `says`, `gen` | yes | yes | yes | yes | | | | one each |
+| `instructions`, `asks`, `limits` | | | | | yes | | | one each |
+| Entry | | | | | | yes | yes | |
+| statement | | | | yes | | | | |
+
+- Members inside a `gen` region follow the same table, except that a `gen` region holds no `uses`, `may`,
+  `must`, `never`, `example`, `says` or `gen`. Those stay outside the region, written by a person (N1048).
+- `public` before `app`, `package` or `test` is N1048.
+
+### 5.5 Parameters and types
+
+```
+Parameters : `(` CommaList(Parameter)? `)`
+Parameter :
+  - Identifier `:` TypeSpec ( `=` Expression )?
+  - `slot` Identifier Parameters? `?`?
+TypeParameters : `<` CommaList(TypeParameter) `>`
+TypeParameter : TypeName ( `:` Identifier )?
+TypeSpec : TypeExpression Refinement? Mark?
+TypeExpression :
+  - `binding` Type
+  - FunctionType
+  - Type
+FunctionType : `(` CommaList(Type)? `)` `->` Type
+Type : NamedType `?`?
+NamedType : ( Identifier `.` )* TypeWord TypeArguments?
+TypeWord :
+  - TypeName
+  - Identifier
+TypeArguments : `<` CommaList(Type) `>`
+Refinement :
+  - `in` SignedNumber `...` SignedNumber
+  - `max` IntegerLiteral
+SignedNumber : `-`? NumberLiteral
+NumberLiteral :
+  - IntegerLiteral
+  - DecimalLiteral
+Mark : one of `sensitive` `plain`
+```
+
+- A slot parameter takes a block of views from the caller (5.6). A slot with parameters, `slot row(item:
+  Product)`, passes values to the caller's block. `?` makes a slot optional.
+- A refinement bounds the values of a type: `integer in 1...20`, `string max 280`, `list<CartLine> max 200`.
+- The mark comes last: `money? plain`, `string max 280 sensitive`.
+- `binding T` is a parameter the component may write. The caller passes a binding reference, `$quantity`
+  (5.9).
+- A function type, such as `(integer) -> bool`, is the type of a parameter. Chapter 8 refuses it elsewhere.
+- Type arguments occur only in a type, never in an expression (5.11, A4).
+- A `>` that closes type arguments and is followed directly by `=` lexes as `>=` (4.12). In a type, a `>=`
+  token is N1041: put a space between `>` and `=`.
+
+Counter-example: `>` and `=` with no space between them.
+
+```
+screen Tags() {
+  state tags: list<string>= []
+}
+```
+
+N1041 at line 2, column 26.
+
+### 5.6 Views
+
+```
+Statement[View] :
+  - ViewCall
+  - SlotPlacement
+  - IfStatement[View]
+  - ForStatement[View]
+  - MatchStatement[View]
+ViewCall : Callee Arguments? CallBlock? Modifier*
+Callee : ( Identifier `.` )* TypeName
+CallBlock : `{` LinesOf(CallItem)? `}`
+CallItem :
+  - Statement[View]
+  - SlotFill
+  - OnHandler
+SlotFill : `slot` Identifier PayloadNames? Block[View]
+SlotPlacement : Identifier Arguments?
+Modifier : NEWLINE? `.` Identifier Arguments
+```
+
+- A view call draws a component: an atom from the vocabulary, or a component declared in source. It has
+  arguments, a block, or both. A call with neither is N1043: write `ProgressView()`.
+- When a call has a block and no arguments, the canonical form leaves out the parentheses: `ScrollView { … }`
+  (6.2).
+- In a call's block, view statements fill the callee's `content` slot, in order. `slot name { … }` fills
+  another slot. `on event { … }` handles an event the callee reports.
+- Inside a component, a slot placement draws what the caller gave for that slot: `trailing`, or
+  `row(item: product)` for a slot with parameters.
+- A modifier follows a view call, or another modifier of the same call, on the same line or on the next
+  one. A line that starts with `.` anywhere else is N1038 in a view and N1031 elsewhere.
+- A component sets no colours, fonts, sizes or radii (1.5). The vocabulary has no modifier for them, so
+  writing one is an unknown name (P2).
+
+Example: a component with a root view, a condition and a modifier.
+
+```
+molecule PriceBlock(price: money plain, original: money? plain) {
+  HStack(alignment: .firstTextBaseline, spacing: .small) {
+    PriceText(price, emphasis: .prominent)
+    if original != null {
+      OriginalPriceText(original, caption: "MRP")
+    }
+  }
+  .a11y(combine: true)
+}
+```
+
+Counter-example: a component named without arguments or a block.
+
+```
+molecule Loading() {
+  VStack {
+    ProgressView
+  }
+}
+```
+
+N1043 at line 3, column 5.
+
+Counter-example: a modifier after an `if`, not after a component call.
+
+```
+molecule Note(text: string plain) {
+  VStack {
+    if text != "" {
+      Text(text)
+    }
+    .padding(.small)
+  }
+}
+```
+
+N1038 at line 6, column 5.
+
+### 5.7 Actions
+
+```
+Block[C] : `{` LinesOf(Statement[C])? `}`
+Statement[Action] :
+  - LetStatement[Action]
+  - IfStatement[Action]
+  - ForStatement[Action]
+  - MatchStatement[Action]
+  - DoStatement
+  - `return`
+  - EffectCall
+  - ExpressionStatement
+LetStatement[Action] : `let` Identifier ( `:` TypeSpec )? `=` Value
+Value :
+  - EffectCall
+  - Expression
+EffectCall :
+  - `try` `?`? `await`? PostfixExpression
+  - `await` PostfixExpression
+ExpressionStatement : PostfixExpression ( `=` Value )?
+DoStatement : `do` Block[Action] `catch` Identifier Block[Action] ( `finally` Block[Action] )?
+```
+
+- An expression statement without `=` is a call: its PostfixExpression ends in Arguments. One that is not a
+  call is N1044, because a value on its own does nothing.
+- An expression statement with `=` assigns. Its left side is a name, or names joined by `.`, with no call
+  and no index: `isAdding = true`, `app.cartCount = receipt.lineCount`. Any other left side is N1042.
+- An effect call stands alone. It is a whole statement, the whole value of a `let`, or the whole right side
+  of an assignment: name the result first (`let receipt = try await shop.addToCart(…)`), then use it. A token
+  after the effect call other than the end of the statement is N1039, and so is `try` or `await` inside an
+  expression, as in `f(try g())`.
+- `catch` names the error it catches: `catch error { … }`.
+- `else`, `catch` and `finally` follow the closing `}` on the same line. At the start of a line they are N1032.
+- `return` with no value ends the action.
+
+Example:
+
+```
+action addToCart() {
+  isAdding = true
+  do {
+    let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
+    app.cartCount = receipt.lineCount
+  } catch error {
+    alert.show(addFailed)
+  } finally {
+    isAdding = false
+  }
+}
+```
+
+Counter-example: `else` at the start of a line.
+
+```
+screen Counter() {
+  state count: integer plain = 0
+
+  action reset() {
+    if count > 9 {
+      count = 9
+    }
+    else {
+      count = 0
+    }
+  }
+}
+```
+
+N1032 at line 8, column 5.
+
+Counter-example: an effect call inside a larger expression.
+
+```
+screen Cart() {
+  state total: money plain = money(0, "INR")
+
+  action refresh() {
+    total = try await shop.total() ?? total
+  }
+}
+```
+
+N1039 at line 5, column 13. Write `let fresh = try? await shop.total()`, then `total = fresh ?? total`.
+
+### 5.8 Functions and control flow
+
+```
+Statement[Func] :
+  - LetStatement[Func]
+  - IfStatement[Func]
+  - ForStatement[Func]
+  - MatchStatement[Func]
+  - `return` Expression
+LetStatement[Func] : `let` Identifier ( `:` TypeSpec )? `=` Expression
+IfStatement[C] : `if` Expression Block[C] ( `else` ElseBranch[C] )?
+ElseBranch[C] :
+  - IfStatement[C]
+  - Block[C]
+ForStatement[View] : `for` ForNames `in` Expression `key` Expression Block[View]
+ForStatement[Action] : `for` ForNames `in` Expression Block[Action]
+ForStatement[Func] : `for` ForNames `in` Expression Block[Func]
+ForNames : Identifier ( `,` Identifier )?
+MatchStatement[C] : `match` Expression `{` LinesOf(MatchArm[C]) `}`
+MatchArm[C] : `case` CommaChain(Pattern) `=>` ArmBody[C]
+Pattern :
+  - `.` Identifier PatternNames?
+  - `_`
+PatternNames : `(` CommaList(Identifier) `)`
+ArmBody[C] :
+  - `{` `}`
+  - Statement[C] ( NEWLINE [lookahead ∉ {`case`, `}`}] Statement[C] )*
+```
+
+- A function has no assignment and no call statement: it is pure (P4). Its `return` takes a value.
+- In a view, `for` needs `key`: an expression that tells rows apart, so a changed list keeps each row's
+  state. In an action or a function, `key` is N1030.
+- The optional second name of a `for` is the position, counted from 0: `for line, index in lines key line.id`.
+- `match` chooses by the case of an enumeration value. Each arm starts with `case`. An arm's statements
+  follow `=>`, on the same line or on the lines below, up to the next `case` or the closing `}`.
+- An arm that does nothing is written `{}`. An arm with no statement is N1040.
+- `case .loaded(p)` names the payload values, in order. `case .a, .b` gives two cases one body, and then names
+  no payload. `case _` matches every case no other arm names.
+
+Example: a `match` in a view.
+
+```
+match product {
+  case .loading => ProgressView()
+  case .empty => EmptyState(title: "Nothing here")
+  case .failed(kind) => EmptyState(title: "Couldn't load")
+  case .loaded(p) =>
+    ScrollView {
+      Text(p.title, role: .title)
+    }
+}
+```
+
+Counter-example: an arm with no statement.
+
+```
+molecule Status(delivery: Delivery) {
+  match delivery {
+    case .sending =>
+    case .sent => Text("Sent")
+    case .failed(reason) => Text("Not sent")
+  }
+}
+```
+
+N1040 at line 4, column 5. Write `case .sending => {}`.
+
+### 5.9 Expressions
+
+```
+Expression : ConditionalExpression
+ConditionalExpression : CoalesceExpression ( `?` Expression `:` Expression )?
+CoalesceExpression : OrExpression ( `??` OrExpression )*
+OrExpression : AndExpression ( `||` AndExpression )*
+AndExpression : EqualityExpression ( `&&` EqualityExpression )*
+EqualityExpression : RelationalExpression ( EqualityOperator RelationalExpression )?
+EqualityOperator : one of `==` `!=`
+RelationalExpression : AdditiveExpression ( RelationalOperator AdditiveExpression )?
+RelationalOperator : one of `<` `<=` `>` `>=`
+AdditiveExpression : MultiplicativeExpression ( AdditiveOperator MultiplicativeExpression )*
+AdditiveOperator : one of `+` `-`
+MultiplicativeExpression : UnaryExpression ( MultiplicativeOperator UnaryExpression )*
+MultiplicativeOperator : one of `*` `/` `%`
+UnaryExpression : PrefixOperator? PostfixExpression
+PrefixOperator : one of `!` `-`
+PostfixExpression : Primary PostfixOperation*
+PostfixOperation :
+  - `.` Identifier
+  - `.` TypeName
+  - `.` `with` Arguments
+  - `[` Expression `]`
+  - Arguments
+Primary :
+  - Literal
+  - Identifier
+  - TypeName
+  - ImplicitMember
+  - `(` Expression `)`
+  - CollectionLiteral
+Literal :
+  - IntegerLiteral
+  - DecimalLiteral
+  - DurationLiteral
+  - StringLiteral
+  - BlockStringLiteral
+  - `true`
+  - `false`
+  - `null`
+ImplicitMember : `.` Identifier Arguments?
+CollectionLiteral :
+  - `[` `]`
+  - `[` `:` `]`
+  - `[` CommaList(Expression) `]`
+  - `[` CommaList(MapEntry) `]`
+MapEntry : Expression `:` Expression
+Arguments : `(` CommaList(Argument)? `)`
+Argument : ( Identifier `:` )? ArgumentValue
+ArgumentValue :
+  - Lambda
+  - BindingReference
+  - Expression
+Lambda :
+  - Identifier `=>` Expression
+  - `(` Identifier ( `,` Identifier )+ `)` `=>` Expression
+BindingReference : `$` Identifier ( `.` Identifier )*
+```
+
+Precedence, loosest first, and associativity:
+
+| Level | Operators | Associativity |
+|---|---|---|
+| 1 | `? :` | right: `a ? b : c ? d : e` is `a ? b : (c ? d : e)` |
+| 2 | `??` | left |
+| 3 | `\|\|` | left |
+| 4 | `&&` | left |
+| 5 | `==` `!=` | none: `a == b == c` is N1033 |
+| 6 | `<` `<=` `>` `>=` | none: `a < b < c` is N1033 |
+| 7 | `+` `-` | left |
+| 8 | `*` `/` `%` | left |
+| 9 | prefix `!` `-` | one prefix only: `!!x` and `- -x` are N1034 |
+| 10 | `.` `[ ]` `( )` after a primary | left |
+
+- An expression contains no `{` outside a string token. That is what lets a block follow an expression
+  (5.11, A1).
+- An expression has no effect (P4). `try` and `await` occur only in an effect call (5.7).
+- `[]` is an empty list and `[:]` an empty map. `["a": 1]` is a map; `[1, 2]` is a list.
+- `p.with(price: x)` is a copy of the record `p` with the named fields replaced.
+- A lambda is only an argument: `filter(items, x => x.price > limit)`, `sort(items, (a, b) => a.price <
+  b.price)`. Its body is an expression.
+- A binding reference passes a state that the callee may write: `Stepper("Quantity", value: $quantity)`. It
+  occurs only as an argument or as a property value.
+- An implicit member, such as `.title` or `.failed(reason: .offline)`, is a case of the enumeration the
+  context expects.
+- A type name in an expression constructs a value, as in `Product(id: x, title: t)`, or names a screen to
+  navigate to, as in `navigate.push(Product(productID: id))`. Chapter 8 resolves which.
+- `money(…)` and `date(…)` are ordinary calls (4.11.7).
+- A `.` followed by a hard keyword is N1016, and by a reserved word other than `with`, N1015.
+
+Counter-example: a chained comparison.
+
+```
+func inRange(x: integer) -> bool {
+  return 1 < x < 10
+}
+```
+
+N1033 at line 2, column 16. Write `return 1 < x && x < 10`.
+
+Counter-example: a one-parameter lambda in parentheses.
+
+```
+func cheap(items: list<Product>) -> list<Product> {
+  return filter(items, (p) => p.price.amount < 100)
+}
+```
+
+N1037 at line 2, column 24. Write `p => p.price.amount < 100`.
+
+### 5.10 Clauses, prompts, generated code and tests
+
+```
+Clause :
+  - `uses` CommaChain(UseName)
+  - `may` CommaChain(QualifiedName)
+  - `must` CommaChain(Phrase)
+  - `never` CommaChain(Phrase)
+  - `needs` CommaChain(QualifiedName)
+  - `limits` CommaChain(Phrase)
+UseName : ( Identifier `.` )* TypeWord
+QualifiedName : Identifier ( `.` Identifier )*
+Example : `example` StringLiteral `{` LinesOf(ExampleItem)? `}`
+ExampleItem :
+  - `given` CommaChain(GivenArgument)
+  - Expectation
+GivenArgument : Identifier `:` ArgumentValue
+Expectation : `expect` CommaChain(Phrase)
+Phrase : Identifier PhraseOperand*
+PhraseOperand :
+  - CompareOperator
+  - UnaryExpression
+CompareOperator : one of `==` `!=` `<` `<=` `>` `>=`
+Says : `says` TextLiteral
+PromptText :
+  - `instructions` TextLiteral
+  - `asks` TextLiteral
+TextLiteral :
+  - StringLiteral
+  - BlockStringLiteral
+GenRegion[Members] : `gen` GenHash MemberBlock
+GenRegion[Function] : `gen` GenHash FunctionBlock
+Statement[Test] :
+  - LetStatement[Func]
+  - Expectation
+  - Phrase
+```
+
+- A clause states a contract on its declaration, whoever wrote the body (chapter 10). `uses` lists what the
+  body may draw or call. `may` lists the effects it may run; there is no wildcard. `must` and `never` state
+  checks. `needs` lists the capabilities of a manifest. `limits` bounds a run-time prompt.
+- A phrase is a check word followed by its operands: `contain Button`, `shows "MRP"`, `length <= 280`. The
+  grammar accepts any word and any operands. Chapter 10 lists the check words and the operands each takes
+  (G4).
+- An example gives inputs with `given` and checks with `expect`. Examples run (chapter 10).
+- `says` is the prompt from which a tool drafts a body. The drafted body is the `gen` region, and its GenHash
+  records what it was drafted from. `instructions` and `asks` are the text of a run-time prompt.
+- In a test, a phrase is a step: `tap "Add to cart"`, `advance 5s`. Chapter 10 lists the steps.
+
+Example: a drafted component. The hash is made up.
+
+```
+molecule PriceBlock(price: money plain, original: money? plain) {
+  uses PriceText, OriginalPriceText, Badge
+  never contain Button
+
+  example "discounted" {
+    given price: money(499.00, "INR"), original: money(799.00, "INR")
+    expect shows "MRP", shows Badge
+  }
+
+  says """
+    What the buyer pays, large. If there is an original price, show it struck through with a short
+    caption and a badge with the discount. A screen reader reads it as one item.
+    """
+
+  gen @sha256:9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e {
+    HStack(alignment: .firstTextBaseline, spacing: .small) {
+      PriceText(price, emphasis: .prominent)
+    }
+    .a11y(combine: true)
+  }
+}
+```
+
+Example: a run-time prompt.
+
+```
+prompt summarise(lines: list<string> sensitive) -> string max 280 {
+  example "two people" {
+    given lines: ["We should meet Friday.", "Friday works. Where?"]
+    expect length <= 280
+  }
+
+  instructions """
+    You summarise a conversation for a person who is in it. Write two plain sentences.
+    """
+
+  asks """
+    Summarise this conversation:
+
+    {lines}
+    """
+
+  limits time 20s, tokens 200
+}
+```
+
+Example: a test file, `Product.test.nms`.
+
+```
+test "adds one product to the cart" {
+  render Product(productID: "p-1042")
+  tap "Add to cart"
+  expect shows "Added"
+}
+```
+
+Example: an app manifest, `app.nms`. Its property and entry names come from the manifest's tables.
+
+```
+app Shop {
+  edition: 1
+  locales: ["en", "hi", "ta", "te"]
+
+  needs camera
+
+  persist state lastTab: string plain = "home"
+  state cartCount: integer plain = 0
+
+  tab home {
+    title: "Home"
+    systemImage: "house"
+    root: Home()
+  }
+
+  backend shop {
+    baseURL: "https://api.example.com/v1/"
+  }
+}
+```
+
+### 5.11 Lookahead and ambiguities
+
+**The claim.** At the start of a declaration, a member or a statement, at most two tokens decide which
+production applies. Inside an expression one token decides, except at the start of an argument, where `(`, a
+name and `,` decide a lambda (three tokens). The parser never backtracks. Where a production starts with a
+common part, such as an expression statement, the parser reads that part once and decides after it.
+
+Note: an implementation can check the claim with a test generated from the grammar.
+
+**The start of a member.** The first row that matches applies.
+
+| First token | Second token | Member |
+|---|---|---|
+| `else`, `catch`, `finally` or `{` | | N1032 |
+| `.` | | N1038 |
+| a binary operator, `?` or `:` | | N1031 |
+| `persist` | `state` | StateMember |
+| a MemberKeyword | the token its production expects next: a name after `state`, `derived`, `source`, `event`, `action`, `on`, `alert`, `uses`, `may`, `must`, `never`, `needs`, `limits`; a string after `preview` and `example`; a string or a block string after `says`, `instructions` and `asks`; `{` after `body`, `toolbar`, `bottom`; a GenHash after `gen` | that member |
+| an Identifier | `:` | Property |
+| an Identifier | `(`, `NEWLINE` or `}` | SlotPlacement |
+| an Identifier | `.` | ViewCall with a qualified callee |
+| an Identifier that is not a MemberKeyword | an Identifier or a StringLiteral | Entry |
+| a TypeName | any | ViewCall |
+| `if`, `for`, `match` | any | the view statement |
+| anything else | | N1030 |
+
+**The start of a statement.** The first row that matches applies.
+
+| Context | First token | Statement |
+|---|---|---|
+| any | `else`, `catch`, `finally` or `{` | N1032 |
+| any | `.` | N1038 in `[View]`, N1031 elsewhere |
+| any | a binary operator, `?` or `:` | N1031 |
+| `[View]`, `[Action]`, `[Func]` | `if`, `for`, `match` | that statement |
+| `[View]` | a TypeName, or an Identifier followed by `.` | ViewCall |
+| `[View]` | `slot` or `on` followed by an Identifier | a SlotFill or an OnHandler in a component call's block; N1030 elsewhere |
+| `[View]` | another Identifier | SlotPlacement |
+| `[Action]` | `let`, `do`, `return`, `try`, `await` | that statement |
+| `[Action]` | an Identifier, a TypeName, a literal, `(` or `[` | ExpressionStatement |
+| `[Func]` | `let`, `return` | that statement |
+| `[Func]` | `uses`, `may`, `must`, `never`, `needs`, `limits`, `example`, `says`, `gen` | the FunctionItem |
+| `[Test]` | `let` | LetStatement |
+| `[Test]` | `expect` followed by an Identifier | Expectation |
+| `[Test]` | another Identifier | Phrase |
+| any | anything else | N1030 |
+
+**Places that look ambiguous, and how the grammar settles each.**
+
+| # | Looks ambiguous | Settled by |
+|---|---|---|
+| A1 | Is the `{` after `Name(…)` a block, or part of an expression? | Expressions contain no `{`. After a view call, `{` opens its block. In the head of `if`, `for` and `match`, the expression ends at the first `{`. |
+| A2 | Does the condition in `if x == Foo(a: 1) {` swallow the block? | No: A1. |
+| A3 | Is `.name` at the start of a line a modifier, an implicit member or a continued expression? | Only a modifier, after a view call. Inside `( )` and `[ ]` there are no line ends to start a line (4.7). Elsewhere it is N1031 or N1038. |
+| A4 | Is `<` a type argument list or less-than? | Types occur only after `:` in a parameter, field, state, derived, source or `let`, after `->`, and inside type arguments. Expressions never contain a type, and calls take no type arguments. |
+| A5 | Is `?` an optional type or a conditional? | After a type it makes the type optional; in an expression it starts a conditional; directly after `try` it belongs to `try`. The positions never overlap. |
+| A6 | In an action, is `x…` an assignment or a call? | Read the PostfixExpression; then `=` makes it an assignment, otherwise it is a call (N1044 if it is not). |
+| A7 | Is `state` a member keyword, a property, a slot or an entry word? | Two tokens: the member-start table. |
+| A8 | Does an argument start with a label, a lambda or a value? | Two tokens: an Identifier and `:` is a label; an Identifier and `=>` is a lambda; anything else is a value. |
+| A9 | Is `(` in an argument a lambda or a parenthesised expression? | Three tokens: `(`, an Identifier and `,` start a lambda. `(x) => e` is N1037: write `x => e`. |
+| A10 | Is `[` a list or a map? | After `[`: `]` is an empty list, `:` an empty map; otherwise read an expression, then `:` makes a map and `,` or `]` a list. |
+| A11 | Is `1...20` a decimal? | No: a decimal point needs a digit after it, and `...` is one token (4.11.2, 4.12). |
+| A12 | Where can `$` occur? | Only at the start of a binding reference. |
+| A13 | Is `Name(` a component, a model, a record or a screen? | All are calls of a TypeName. Chapter 8 resolves the name; a record or a model takes no block. It is not a parse question. |
+| A14 | Can an expression go on after `>` or `?` at the end of a line? | No: both end a statement (4.7). Break after an operator that cannot end one, such as `&&`, `\|\|` or `:`. |
+| A15 | Where does an arm end? | At the `NEWLINE` before the next `case` or the closing `}`. |
+| A16 | Is `else` on a new line part of the `if` above? | No, and it is N1032. `else`, `catch` and `finally` follow `}` on the same line. |
+| A17 | Is `content.padding(…)` a slot with a modifier? | In a view, a name followed by `.` starts a qualified component call, so the lowercase `padding` there is N1038: a modifier follows a component call. |
+| A18 | Is a contextual keyword in an expression a keyword? | No. In an expression every word that is not a hard keyword or a reserved word is an Identifier. |
+| A19 | Is `name(…)` at the start of a view statement a function call? | No: it is a slot placement. Functions are called only inside expressions. |
+| A20 | Does `-` at the start of a line negate something? | No statement starts with `-`: N1031. |
+| A21 | Where does a phrase operand end? | Where a PostfixExpression cannot go on. `tap Button "Add"` has two operands; `shows title .primary` has one, `title.primary`. |
+| A22 | In a view, is `on` or `slot` a slot placement? | Followed by an Identifier, it starts a handler or a slot fill, which only a component call's block takes. Followed by anything else, it is a slot placement. |
+
+### 5.12 Syntax diagnostics
+
+Syntax errors are found by the parser; the formatter refuses a file that has one. Structure checks are
+applied by the compiler after parsing; the formatter does not apply them.
+
+- When the parser cannot accept a token, the code is the one whose row below describes the situation. N1030
+  applies only when no other row does.
+- After a complete member, statement, field, case, arm or declaration, a token on the same line other than
+  the closing bracket is N1036 if it can start another item of the same list, and N1030 if it cannot.
+
+| Code | Name | Kind | Span | What is wrong, and the fix |
+|---|---|---|---|---|
+| N1030 | unexpectedToken | syntax | the token, or the end of the file | The parser cannot accept this token here. The message names what it expected. |
+| N1031 | lineStart | syntax | the token | A line starts with a binary operator, `?`, `:` or `.`. Put the operator at the end of the line before. |
+| N1032 | keywordOnNewLine | syntax | the keyword or the `{` | `else`, `catch`, `finally` or `{` starts a line. Join it to the line before. |
+| N1033 | chainedComparison | syntax | the second operator | Comparisons do not chain. Write `a < b && b < c`. |
+| N1034 | doublePrefix | syntax | the second prefix | One prefix only. Write `x` for `!!x`. |
+| N1035 | misplacedComment | syntax | the comment | A comment where it cannot be kept (6.8). Move it to its own line. |
+| N1036 | missingLineBreak | syntax | the token that starts the second item | Two members, statements, fields or cases on one line. Put each on its own line. |
+| N1037 | parenthesizedLambda | syntax | from `(` to `=>` | A lambda with one parameter has no parentheses: `x => e`. |
+| N1038 | strayModifier | syntax | the `.` | A modifier follows a component call. |
+| N1039 | effectNotAlone | syntax | the `try` or `await` | An effect call stands alone, and `try` and `await` start it. Name its result with `let`, then use it. |
+| N1040 | emptyArm | syntax | the token after `=>` | An arm needs a statement. Write `{}` for an arm that does nothing. |
+| N1041 | typeClose | syntax | the `>=` | In a type, write `> =` with a space. |
+| N1042 | assignmentTarget | syntax | the left side | Only a name, or names joined by `.`, can be assigned. |
+| N1043 | missingArguments | syntax | the component name | A component call needs arguments or a block: `ProgressView()`. |
+| N1044 | valueStatement | syntax | the statement | A statement that is a value and not a call does nothing. |
+| N1045 | fileKind | structure | the first declaration that does not fit | The file's declarations do not fit its kind (5.2). |
+| N1046 | fileName | structure | the first token of the file | The file's name does not fit its declaration, is not a valid Name, or differs from another file's name only in case (5.2). |
+| N1047 | duplicateImport | structure | the second import | Two imports with the same path or name. Remove one. |
+| N1048 | notAllowedHere | structure | the member's first token | The declaration does not take this member, takes fewer of it, or `public` stands where it cannot (5.3, 5.4). |
+
+N1015 and N1016 (4.14) are also syntax errors. N1050 belongs to the formatter (6.1).
 
 ## 6. Canonical format
 
