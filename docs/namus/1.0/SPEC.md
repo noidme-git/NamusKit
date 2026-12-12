@@ -494,10 +494,12 @@ WhiteSpace :: one of U+0020 (SPACE) U+0009 (CHARACTER TABULATION)
   start of the first token the parser cannot accept, or the end of the file; 5.12 names the codes whose
   span starts elsewhere.
 - **Which error comes first.** The lexer stops at its first lexical error, and reads no token from the text
-  that holds it. Its **stop point** is the start of that text: the first character of the string literal,
-  block string literal, comment, name, number run or GenHash that holds the error; the refused character
-  or sequence itself; the bracket that 4.7 refuses; and for N1022, the end of the file. The parser reads only
-  the tokens before the stop point, and reaching their end is not a syntax error. If the text at the stop
+  that holds it. Its **stop point** is where the token it was reading, or tried to read, would start: the
+  first character of the string literal, block string literal, comment, number run or GenHash that holds the
+  error; for N1019, the first character of the run of letters, digits and `_` that holds the `_`; the
+  refused character or sequence itself, a character N1005 refuses included; the bracket that 4.7 refuses;
+  and for N1022, the end of the file. The parser reads only the tokens before the stop point, and reaching
+  their end is not a syntax error. If the text at the stop
   point holds more than one error, such as a string with a bad escape that never closes, the first is the
   one with the earliest detection point, and of two at the same point, the one with the lower code. So the
   first error of a file is the first syntax error in the tokens before the stop point, and otherwise that
