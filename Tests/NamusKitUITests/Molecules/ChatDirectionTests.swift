@@ -17,9 +17,9 @@ struct ChatDirectionTests {
     func typingLeads(family: Theme.Family) throws {
         let indicator = TypingIndicator(Text(verbatim: "Ada is typing"))
             .frame(width: 300)
-        for direction in MoleculeDirection.directions {
-            let pixels = try MoleculeDirection.draw(indicator, in: family, direction: direction)
-            let bubble = try MoleculeDirection.inkCentre(of: pixels)
+        for direction in ComponentDirection.directions {
+            let pixels = try ComponentDirection.draw(indicator, in: family, direction: direction)
+            let bubble = try ComponentDirection.inkCentre(of: pixels)
             let middle = Double(pixels.width) / 2
             if direction == .leftToRight {
                 #expect(bubble < middle, "\(family), \(direction): bubble at \(bubble), middle at \(middle)")
@@ -37,8 +37,8 @@ struct ChatDirectionTests {
         // Read, so the mark alone is in the accent; the flags and the time are in quieter colours.
         let line = TimestampLine(Self.moment, status: .read, flags: [.edited, .starred])
         let accent = family.theme.palette(for: .light).accent.text
-        for direction in MoleculeDirection.directions {
-            try MoleculeDirection.expect(accent, isLeading: false, in: line, family: family, direction: direction)
+        for direction in ComponentDirection.directions {
+            try ComponentDirection.expect(accent, isLeading: false, in: line, family: family, direction: direction)
         }
     }
 
@@ -61,8 +61,8 @@ struct ChatDirectionTests {
         )
         .frame(width: 280)
         let accent = family.theme.palette(for: .light).accent.text
-        for direction in MoleculeDirection.directions {
-            try MoleculeDirection.expect(accent, isLeading: true, in: player, family: family, direction: direction)
+        for direction in ComponentDirection.directions {
+            try ComponentDirection.expect(accent, isLeading: true, in: player, family: family, direction: direction)
         }
     }
 }

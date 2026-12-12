@@ -30,7 +30,7 @@ struct SearchFieldTests {
 
     @Test("Submitting writes how long the search is at info, never the words; clearing empties them and writes it")
     func submitAndClear() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = SearchFieldEvents(log: log.log)
         var submitted = 0
         SearchFieldLook.submit("Red shoes", events: events) { submitted += 1 }
@@ -50,7 +50,7 @@ struct SearchFieldTests {
     /// The ring took the clear button's place and VoiceOver heard nothing of it.
     @Test("Searching starts with \"In progress\" announced and written at debug; stopping is only written")
     func searchingIsAnnounced() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         func field(isSubmitting: Bool) -> some View {
             SearchField(String("Search"), text: .constant("Red shoes"), isSubmitting: isSubmitting)
@@ -69,21 +69,21 @@ struct SearchFieldTests {
     }
 
     @Test("The field draws inside its frame in every theme and both directions, with words and while searching",
-          arguments: Theme.Family.allCases, MoleculeDirection.directions)
+          arguments: Theme.Family.allCases, ComponentDirection.directions)
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         let field = VStack {
             SearchField(String("Search brands"), text: .constant(""))
             SearchField(String("Search brands"), text: .constant("Red shoes"), isSubmitting: true)
         }
-        try MoleculeDirection.expectDraws(field, width: 280, height: 120, family: family, direction: direction)
+        try ComponentDirection.expectDraws(field, width: 280, height: 120, family: family, direction: direction)
     }
 
     @Test("Words in Hindi, Tamil and Telugu stay inside the field at the largest size", arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             SearchField(sample.label, text: .constant(sample.title)),
             textSize: .accessibility5,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

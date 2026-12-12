@@ -3,24 +3,24 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// How the molecule tests check that a molecule lays out from the leading edge, in every built-in theme: a part is
-/// found by a colour only it draws, and its middle compared with the middle of everything the molecule draws.
+/// How the component tests check that a component lays out from the leading edge, in every built-in theme: a part is
+/// found by a colour only it draws, and its middle compared with the middle of everything the component draws.
 ///
 /// The parts the app gives, such as a title or a summary, are found by a probe: solid squares in a colour no theme
-/// uses, which the molecule keeps, as a `Text`'s own colour wins over the colour around it.
+/// uses, which the component keeps, as a `Text`'s own colour wins over the colour around it.
 @MainActor
-enum MoleculeDirection {
+enum ComponentDirection {
     /// A colour no theme draws with: the first probe.
     static let red = SRGBColor(red: 255, green: 0, blue: 0)
     /// A colour no theme draws with: the second probe.
     static let blue = SRGBColor(red: 0, green: 0, blue: 255)
 
-    /// Solid squares in `colour`, where a molecule shows the app's words.
+    /// Solid squares in `colour`, where a component shows the app's words.
     static func probe(_ colour: SRGBColor) -> Text {
         Text(verbatim: "■■■").foregroundStyle(Color(colour))
     }
 
-    /// A photo all in `colour`, where a molecule shows the app's image, such as a face.
+    /// A photo all in `colour`, where a component shows the app's image, such as a face.
     static func probeImage(_ colour: SRGBColor) throws -> Image {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(
@@ -126,9 +126,9 @@ enum MoleculeDirection {
     }
 }
 
-/// How the molecule tests check a molecule holding words in Hindi, Tamil and Telugu: drawn whole, inside its frame.
+/// How the component tests check a component holding words in Hindi, Tamil and Telugu: drawn whole, inside its frame.
 @MainActor
-enum MoleculeScripts {
+enum ComponentScripts {
     /// A narrow phone's width less its margins, in points: the atoms' fixture, ``ScriptRenderingTests/narrowWidth``.
     static let narrowWidth = ScriptRenderingTests.narrowWidth
 
@@ -186,9 +186,9 @@ final class HeardAnnouncements {
     }
 }
 
-/// Where a test reads what a molecule wrote to its log.
+/// Where a test reads what a component wrote to its log.
 @MainActor
-struct MoleculeLog {
+struct ComponentLog {
     /// The sink the log writes to.
     let sink = InMemoryLogSink()
 

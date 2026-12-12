@@ -29,7 +29,7 @@ struct SortMenuTests {
 
     @Test("Choosing writes the order's place in the list, never its words, then sets it; one not listed says so")
     func choosing() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = SortMenuEvents(log: log.log)
         let selection = HeldValue("relevance")
         SortMenuLook.choose("newest", in: Self.options, selection: selection.binding, events: events)
@@ -46,13 +46,13 @@ struct SortMenuTests {
 
     @Test(
         "Its symbol leads and the order chosen trails: on the right left to right, the left right to left, every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: false,
-            in: SortMenuLabel(chosen: MoleculeDirection.probe(MoleculeDirection.red)),
+            in: SortMenuLabel(chosen: ComponentDirection.probe(ComponentDirection.red)),
             family: family,
             direction: direction
         )
@@ -68,6 +68,6 @@ struct SortMenuTests {
         try ScriptRenderingTests.checkTitle(title, textSize: textSize, width: width) { title in
             SortMenuLabel(chosen: title)
         }
-        try MoleculeScripts.expectInside(SortMenuLabel(chosen: nil), textSize: textSize)
+        try ComponentScripts.expectInside(SortMenuLabel(chosen: nil), textSize: textSize)
     }
 }

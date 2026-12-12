@@ -42,7 +42,7 @@ struct CodeFieldTests {
 
     @Test("The app setting the code, such as clearing it after a rejection, is followed and written")
     func appSetsCode() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let code = HeldValue("482193")
         func field() -> some View {
             CodeField(code: code.binding)
@@ -108,7 +108,7 @@ struct CodeFieldTests {
 
     @Test("Marked invalid, it writes a warning and VoiceOver announces that the code wasn't accepted")
     func invalidIsAnnounced() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         func field(isInvalid: Bool) -> some View {
             CodeField(code: .constant("482193"), isInvalid: isInvalid)
@@ -128,8 +128,8 @@ struct CodeFieldTests {
     )
     func leftToRight(family: Theme.Family) throws {
         let field = CodeField(code: .constant("12"), length: 4)
-        let leftToRight = try MoleculeDirection.draw(field, in: family, direction: .leftToRight)
-        let rightToLeft = try MoleculeDirection.draw(field, in: family, direction: .rightToLeft)
+        let leftToRight = try ComponentDirection.draw(field, in: family, direction: .leftToRight)
+        let rightToLeft = try ComponentDirection.draw(field, in: family, direction: .rightToLeft)
         #expect(leftToRight.width == rightToLeft.width && leftToRight.height == rightToLeft.height)
         let differing = (0..<leftToRight.height).flatMap { row in
             (0..<leftToRight.width).filter { column in
@@ -144,11 +144,11 @@ struct CodeFieldTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func fitsNarrowPhone(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             CodeField(code: .constant("1234")),
             textSize: textSize,
             locale: sample.nativeDigits,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

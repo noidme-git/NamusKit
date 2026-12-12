@@ -35,7 +35,7 @@ struct SearchSuggestionRowTests {
 
     @Test("Choosing, filling and deleting write the row's kind and place at info, and whether a swipe deleted it")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = SearchSuggestionRowEvents(log: log.log)
         var ran: [String] = []
         SearchSuggestionRowLook.choose(kind: .category, index: 0, events: events) { ran.append("choose") }
@@ -53,7 +53,7 @@ struct SearchSuggestionRowTests {
 
     @Test(
         "The row draws inside its frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         let row = SearchSuggestionRow(
@@ -64,15 +64,15 @@ struct SearchSuggestionRowTests {
             onFill: {},
             onChoose: {}
         )
-        try MoleculeDirection.expectDraws(row, width: 280, height: 64, family: family, direction: direction)
+        try ComponentDirection.expectDraws(row, width: 280, height: 64, family: family, direction: direction)
     }
 
     @Test("Words in Hindi, Tamil and Telugu stay inside the row at the largest text size", arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             SearchSuggestionRow(sample.title, highlights: [0..<2], index: 0, onFill: {}, onChoose: {}),
             textSize: .accessibility5,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

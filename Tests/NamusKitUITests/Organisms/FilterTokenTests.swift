@@ -24,7 +24,7 @@ struct FilterTokenTests {
 
     @Test("Removing writes the facet's identifier redacted, never in the clear, then runs the app's remove")
     func remove() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var removed = 0
         FilterTokenLook.remove(id: "colour-red", events: FilterTokenEvents(log: log.log)) { removed += 1 }
         FilterTokenLook.remove(id: nil, events: FilterTokenEvents(log: log.log)) { removed += 1 }
@@ -40,13 +40,13 @@ struct FilterTokenTests {
 
     @Test(
         "Its words lead and its X trails, mirrored right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
-            in: FilterToken(MoleculeDirection.probe(MoleculeDirection.red)) {},
+            in: FilterToken(ComponentDirection.probe(ComponentDirection.red)) {},
             family: family,
             direction: direction
         )

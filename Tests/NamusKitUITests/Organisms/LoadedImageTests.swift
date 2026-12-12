@@ -15,7 +15,7 @@ struct LoadedImageTests {
         _ reference: ImageReference?,
         loader: (any ImageLoader)?,
         clock: ManualClock = ManualClock(),
-        log: MoleculeLog
+        log: ComponentLog
     ) async -> LoadedImagePhase {
         await LoadedImageLook.run(
             reference,
@@ -28,7 +28,7 @@ struct LoadedImageTests {
 
     @Test("A load writes its start, with the reference redacted, and how long it took on the injected clock")
     func loads() async throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let clock = ManualClock()
         let loader = FakeImageLoader(.image, clock: clock, takes: .milliseconds(120))
         let phase = await Self.run(Self.reference, loader: loader, clock: clock, log: log)
@@ -47,7 +47,7 @@ struct LoadedImageTests {
 
     @Test("A failed load shows the failed placeholder and writes the error's summary at warning")
     func fails() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let phase = await Self.run(Self.reference, loader: FakeImageLoader(.failure), log: log)
         #expect(phase == .failed)
         let failure = log.sink.entries.last
@@ -58,7 +58,7 @@ struct LoadedImageTests {
 
     @Test("A cancelled load stays loading and writes no outcome")
     func cancelled() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let phase = await Self.run(Self.reference, loader: FakeImageLoader(.cancelled), log: log)
         #expect(phase == .loading)
         #expect(log.sink.entries.map(\.message).allSatisfy { $0.hasPrefix("loading") })
@@ -68,7 +68,7 @@ struct LoadedImageTests {
     /// screen: once written as a failure, every fast scroll filled the log with false warnings.
     @Test("A load or a preview cancelled with the view's task writes no failure, however the loader reports it")
     func cancelledByURLSession() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = LoadedImageEvents(log: log.log)
         let loader = FakeImageLoader(.urlCancelled)
         let load = Task { @MainActor in
@@ -135,19 +135,19 @@ struct LoadedImageTests {
 
     @Test("Without a reference it's concealed and loads nothing; without a loader it falls back, at notice")
     func withoutReferenceOrLoader() async {
-        let concealedLog = MoleculeLog()
+        let concealedLog = ComponentLog()
         let loader = FakeImageLoader(.image)
         #expect(await Self.run(nil, loader: loader, log: concealedLog) == .concealed)
         #expect(concealedLog.sink.entries.isEmpty)
         #expect(loader.pixelSizes.isEmpty)
-        let fallbackLog = MoleculeLog()
+        let fallbackLog = ComponentLog()
         #expect(await Self.run(Self.reference, loader: nil, log: fallbackLog) == .empty)
         #expect(fallbackLog.written == [LogCoverageTests.Written(.notice, "fallback reason=noLoader")])
     }
 
     @Test("A preview that fails writes so at debug and shows nothing; a cancelled one writes nothing")
     func preview() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = LoadedImageEvents(log: log.log)
         let failed = await LoadedImageLook.preview(
             Self.reference,
@@ -185,7 +185,7 @@ struct LoadedImageTests {
 
     @Test("A retry writes the tap at info and asks for a new load; a new size or attempt is a new request")
     func retry() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let attempt = HeldValue(0)
         LoadedImageLook.retry(attempt: attempt.binding, events: LoadedImageEvents(log: log.log))
         #expect(attempt.value == 1)
@@ -218,7 +218,7 @@ struct LoadedImageTests {
 
     @Test(
         "Concealed, without a loader and failed, it draws inside its frame in both directions, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         // The failed placeholder as the image draws it, in the image's clip.
@@ -232,7 +232,7 @@ struct LoadedImageTests {
             AnyView(LoadedImageRetryButton(label: nil) {}.clipShape(clip))
         ]
         for view in views {
-            try MoleculeDirection.expectDraws(view, width: 72, height: 96, family: family, direction: direction)
+            try ComponentDirection.expectDraws(view, width: 72, height: 96, family: family, direction: direction)
         }
     }
 
@@ -245,8 +245,8 @@ struct LoadedImageTests {
 
     @Test("Its placeholders stay inside its frame at the largest text size", arguments: ScriptRenderingTests.textSizes)
     func largestText(textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.expectInside(LoadedImage(nil).frame(height: 96), textSize: textSize, width: 72)
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(LoadedImage(nil).frame(height: 96), textSize: textSize, width: 72)
+        try ComponentScripts.expectInside(
             LoadedImageRetryButton(label: nil) {}.frame(height: 96),
             textSize: textSize,
             width: 72

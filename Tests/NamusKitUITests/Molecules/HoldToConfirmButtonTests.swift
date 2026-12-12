@@ -14,7 +14,7 @@ struct HoldToConfirmButtonTests {
 
     /// What the button writes for a hold of two seconds that goes through `events`, as the hold's phases report them.
     static func written(_ events: [HoldPhase.Event]) -> [LogCoverageTests.Written] {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let buttonEvents = HoldToConfirmButtonEvents(log: log.log)
         var phase = HoldPhase.idle
         for event in events {
@@ -85,7 +85,7 @@ struct HoldToConfirmButtonTests {
                 held: 0,
                 isFocused: isFocused
             )
-            return try MoleculeDirection.draw(face, in: family, direction: .leftToRight)
+            return try ComponentDirection.draw(face, in: family, direction: .leftToRight)
         }
         let focused = try pixels(isFocused: true)
         let unfocused = try pixels(isFocused: false)
@@ -95,7 +95,7 @@ struct HoldToConfirmButtonTests {
 
     @Test("Confirming writes where from, never the title, and runs the action once")
     func confirm() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var ran = 0
         HoldToConfirmLook.confirm(source: .hold, events: HoldToConfirmButtonEvents(log: log.log)) { ran += 1 }
         HoldToConfirmLook.confirm(source: .accessibility, events: HoldToConfirmButtonEvents(log: log.log)) { ran += 1 }
@@ -169,10 +169,10 @@ struct HoldToConfirmButtonTests {
 
     @Test(
         "The ring and title draw inside the frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             Self.sendSOS,
             width: 220,
             height: try Self.kitButtonHeight(in: family),
@@ -183,15 +183,15 @@ struct HoldToConfirmButtonTests {
 
     @Test(
         "The ring leads and the title follows, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let button = HoldToConfirmButton(
-            MoleculeDirection.probe(MoleculeDirection.red),
+            ComponentDirection.probe(ComponentDirection.red),
             confirmationTitle: Text(verbatim: "Send?")
         ) {}
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: false,
             in: button,
             family: family,
@@ -201,7 +201,7 @@ struct HoldToConfirmButtonTests {
 
     @Test("A title in each script shows whole on a narrow phone at the largest text size", arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { title in
             HoldToConfirmButton(title, confirmationTitle: Text(verbatim: "?")) {}
         }
     }

@@ -12,7 +12,7 @@ struct ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func listRow(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ListRow(title) {
                 Avatar(sample.name)
             } trailing: {
@@ -26,7 +26,7 @@ struct ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func banner(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             Banner(title, systemImage: "wifi.slash", tone: .warning, isPresented: .constant(true))
         }
     }
@@ -42,7 +42,7 @@ struct ScriptRenderingMoleculeTests {
             Badge(count: 1_000)
         }
         func drawn(_ locale: Locale) throws -> ScriptDrawing.Drawn {
-            try ScriptDrawing.draw(row, textSize: textSize, locale: locale, width: MoleculeScripts.narrowWidth)
+            try ScriptDrawing.draw(row, textSize: textSize, locale: locale, width: ComponentScripts.narrowWidth)
         }
         let native = try drawn(sample.nativeDigits)
         #expect(native.pixels.isVisible(inside: native.frame))

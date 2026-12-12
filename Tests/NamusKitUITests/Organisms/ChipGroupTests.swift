@@ -22,7 +22,7 @@ struct ChipGroupTests {
 
     @Test("Of several, a tap chooses or unchooses one; past the limit it's refused at warning, and nothing changes")
     func multiple() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = ChipGroupEvents(log: log.log)
         let options = Self.options(["Hiking", "Jazz", "Travel"])
         let chosen = HeldValue<Set<String>>(["Jazz"])
@@ -71,7 +71,7 @@ struct ChipGroupTests {
         #expect(ChipGroupLook.isTakingTaps(jazz, chosen: ["Jazz"]))
         #expect(!ChipGroupLook.isTakingTaps(jazz, chosen: ["Hiking"]))
         #expect(ChipGroupLook.isTakingTaps(options[0], chosen: []))
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let chosen = HeldValue<Set<String>>(["Hiking", "Jazz"])
         let selection = ChipGroupSelection.multiple(chosen.binding, limit: nil)
         let events = ChipGroupEvents(log: log.log)
@@ -149,19 +149,19 @@ struct ChipGroupTests {
 
     @Test(
         "The chips run from the leading edge, the first before the second in reading order, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let options = [
-            FilterFacet.Option(id: "first", title: MoleculeDirection.probe(MoleculeDirection.red)),
-            FilterFacet.Option(id: "second", title: MoleculeDirection.probe(MoleculeDirection.blue))
+            FilterFacet.Option(id: "first", title: ComponentDirection.probe(ComponentDirection.red)),
+            FilterFacet.Option(id: "second", title: ComponentDirection.probe(ComponentDirection.blue))
         ]
         for layout in ChipGroup<EmptyView>.Layout.allCases {
             let group = ChipGroup(String("Colours"), options: options, selection: .constant(nil), layout: layout)
                 .frame(width: 280)
-            try MoleculeDirection.expect(
-                MoleculeDirection.red,
-                before: MoleculeDirection.blue,
+            try ComponentDirection.expect(
+                ComponentDirection.red,
+                before: ComponentDirection.blue,
                 in: group,
                 family: family,
                 direction: direction
@@ -175,7 +175,7 @@ struct ChipGroupTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let one = [FilterFacet.Option(id: "one", title: Text(verbatim: "S"))]
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ChipGroup(title, options: one, selection: .constant(nil))
         }
         let width = textSize.isAccessibilitySize ? ScriptRenderingTests.labelWidth : nil
@@ -188,10 +188,10 @@ struct ChipGroupTests {
             )
         }
         // With a limit, the count beside the title: side by side, or stacked under it at accessibility sizes.
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ChipGroup(title, options: one, selection: .constant(["one"]), limit: 7)
         }
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             ChipGroup(String(sample.label), options: one, selection: .constant(["one"]), limit: 7),
             sample: sample,
             textSize: textSize

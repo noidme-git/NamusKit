@@ -34,7 +34,7 @@ struct SuggestionChipsTests {
 
     @Test("Choosing tells the app the place, which the log writes, never the words; how many show is written at debug")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var chosen: [Int] = []
         SuggestionChipsLook.choose(2, events: SuggestionChipsEvents(log: log.log)) { chosen.append($0) }
         func chips(_ count: Int) -> some View {
@@ -53,16 +53,16 @@ struct SuggestionChipsTests {
 
     @Test(
         "The first suggestion sits at the leading edge, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func leadingFirst(family: Theme.Family, direction: LayoutDirection) throws {
         let chips = SuggestionChips([
-            MoleculeDirection.probe(MoleculeDirection.red),
-            MoleculeDirection.probe(MoleculeDirection.blue)
+            ComponentDirection.probe(ComponentDirection.red),
+            ComponentDirection.probe(ComponentDirection.blue)
         ]) { _ in }
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
-            before: MoleculeDirection.blue,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
+            before: ComponentDirection.blue,
             in: chips.frame(width: 240),
             family: family,
             direction: direction
@@ -71,10 +71,10 @@ struct SuggestionChipsTests {
 
     @Test("Suggestions in each script scroll inside a narrow phone at the largest size", arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             SuggestionChips([sample.title, sample.label]) { _ in },
             textSize: .accessibility5,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

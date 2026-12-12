@@ -36,7 +36,7 @@ struct MeasureMoleculeTests {
 
     @Test("A scale writes nothing: the value and its words are the app's")
     func scaleSilent() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         _ = Stage(
             ScaleIndicator(
                 value: 0.5,
@@ -118,7 +118,7 @@ struct MeasureMoleculeTests {
 
     @Test("Reaching the threshold and dropping below are written at debug, never the sentence or the progress")
     func thresholdLogs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = ThresholdNoteEvents(log: log.log)
         ThresholdNoteLook.reachedChanged(
             to: true,
@@ -195,7 +195,7 @@ struct MeasureMoleculeTests {
 
     @Test("A tap on the next step is written at info, never its words, then runs the app's action")
     func completenessTap() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var tapped = 0
         CompletenessCardLook.tapNextStep(events: CompletenessCardEvents(log: log.log)) { tapped += 1 }
         #expect(tapped == 1)

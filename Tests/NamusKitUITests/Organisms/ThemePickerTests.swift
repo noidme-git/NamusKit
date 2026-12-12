@@ -53,7 +53,7 @@ struct ThemePickerTests {
 
     @Test("Choosing a family or an appearance is written at info by its name, then set")
     func choosing() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = ThemePickerEvents(log: log.log)
         let family = HeldValue(Theme.Family.glass)
         ThemePickerLook.choose(.immersive, selection: family.binding, events: events)
@@ -70,7 +70,7 @@ struct ThemePickerTests {
     /// Each sample is drawn in its family's theme: installing those would write a theme change for each.
     @Test("Drawing the samples of every family installs none of them: the log has no theme change")
     func samplesInstallNoTheme() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let stage = Stage(
             ThemePicker(selection: .constant(.glass), appearance: .constant(.system))
                 .frame(width: 340)
@@ -86,11 +86,11 @@ struct ThemePickerTests {
 
     @Test(
         "It draws inside its frame in both directions, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         let picker = ThemePicker(selection: .constant(family), appearance: .constant(.system))
-        try MoleculeDirection.expectDraws(picker, width: 340, height: 360, family: family, direction: direction)
+        try ComponentDirection.expectDraws(picker, width: 340, height: 360, family: family, direction: direction)
     }
 
     /// The glass sample's outgoing bubble is in the accent's quiet colour, which the outlined sample, whose bubbles
@@ -98,7 +98,7 @@ struct ThemePickerTests {
     /// picker's own accent.
     @Test(
         "The families' samples follow their order from the leading edge, mirrored right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func samplesRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let picker = ThemePicker(
@@ -109,7 +109,7 @@ struct ThemePickerTests {
         .frame(width: 340)
         let glassBubble = Theme.Family.glass.theme.palette(for: .light)[.accent].surface
         let chosenMark = family.theme.palette(for: .light)[.accent].text
-        try MoleculeDirection.expect(glassBubble, before: chosenMark, in: picker, family: family, direction: direction)
+        try ComponentDirection.expect(glassBubble, before: chosenMark, in: picker, family: family, direction: direction)
     }
 
     @Test(
@@ -118,7 +118,7 @@ struct ThemePickerTests {
     )
     func largestText(textSize: DynamicTypeSize) throws {
         let picker = ThemePicker(selection: .constant(.highContrast), appearance: .constant(.system))
-        try MoleculeScripts.expectInside(picker, textSize: textSize, width: MoleculeScripts.narrowWidth)
+        try ComponentScripts.expectInside(picker, textSize: textSize, width: ComponentScripts.narrowWidth)
     }
 
     @Test(
@@ -127,11 +127,11 @@ struct ThemePickerTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let picker = ThemePicker(selection: .constant(.highContrast), appearance: .constant(.system))
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             picker,
             textSize: textSize,
             locale: Locale(identifier: sample.language),
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 
@@ -140,9 +140,9 @@ struct ThemePickerTests {
     func stacksAtAccessibilitySizes() throws {
         func height(_ families: [Theme.Family], _ textSize: DynamicTypeSize) throws -> Int {
             let picker = ThemePicker(families: families, selection: .constant(.glass), appearance: .constant(.system))
-                .frame(width: MoleculeScripts.narrowWidth)
+                .frame(width: ComponentScripts.narrowWidth)
                 .environment(\.dynamicTypeSize, textSize)
-            return try MoleculeDirection.draw(picker, in: .solid, direction: .leftToRight).height
+            return try ComponentDirection.draw(picker, in: .solid, direction: .leftToRight).height
         }
         let all = Theme.Family.allCases
         #expect(try height(all, .accessibility1) > 3 * height([.glass], .accessibility1))

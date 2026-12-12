@@ -56,16 +56,16 @@ struct PriceLabelTests {
 
     @Test(
         "Its caption hangs from the leading edge under the prices, left or right by direction, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let label = PriceLabel(
             Self.rupees(499),
             original: Self.rupees(999),
-            caption: MoleculeDirection.probe(MoleculeDirection.red)
+            caption: ComponentDirection.probe(ComponentDirection.red)
         )
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: label,
             family: family,
@@ -78,10 +78,10 @@ struct PriceLabelTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { caption in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { caption in
             PriceLabel(Self.rupees(499), original: Self.rupees(999), caption: caption)
         }
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             PriceLabel(Self.rupees(777), original: Self.rupees(1_777), emphasis: .prominent),
             sample: sample,
             textSize: textSize

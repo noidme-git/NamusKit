@@ -83,7 +83,7 @@ struct BannerTests {
                 Button(String("Settings")) {}
             }
             .frame(width: 240)
-            let pixels = try MoleculeDirection.draw(banner, in: family, direction: .leftToRight)
+            let pixels = try ComponentDirection.draw(banner, in: family, direction: .leftToRight)
             let words = palette[tone].text
             #expect(pixels.count(of: words, inColumns: 0..<pixels.width) > 0, "\(family), \(tone)")
             // The card's own colour, a few points inside its leading edge, halfway down.

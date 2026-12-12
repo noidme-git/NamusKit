@@ -38,9 +38,9 @@ struct BannerStyleTests {
         }
         // The top leading corner of the banner, inside the drawing's 8-point margin, at two pixels a point.
         let corner = 8 * 2
-        let bar = try MoleculeDirection.draw(banner(.bar), in: family, direction: .leftToRight)
+        let bar = try ComponentDirection.draw(banner(.bar), in: family, direction: .leftToRight)
         #expect(bar.colour(column: corner, row: corner).alpha == 255, "\(family)")
-        let card = try MoleculeDirection.draw(banner(.card), in: family, direction: .leftToRight)
+        let card = try ComponentDirection.draw(banner(.card), in: family, direction: .leftToRight)
         #expect(card.colour(column: corner, row: corner).alpha < 255, "\(family)")
     }
 
@@ -54,14 +54,14 @@ struct BannerStyleTests {
 
     @Test(
         "A bar's words lead: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let bar = Banner(MoleculeDirection.probe(MoleculeDirection.red), systemImage: "wifi.slash", tone: .warning)
+        let bar = Banner(ComponentDirection.probe(ComponentDirection.red), systemImage: "wifi.slash", tone: .warning)
             .bannerStyle(.bar)
             .frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             isLeading: true,
             in: bar,
             family: family,

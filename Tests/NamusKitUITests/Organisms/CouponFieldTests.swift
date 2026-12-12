@@ -115,7 +115,7 @@ struct CouponFieldTests {
 
     @Test("Apply writes the tap, never the code, says \"In progress\", starts the check; not twice, nor with no code")
     func apply() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         let events = CouponFieldEvents(log: log.log)
         let announcer = Announcer { heard.announce($0) }
@@ -135,7 +135,7 @@ struct CouponFieldTests {
 
     @Test("The check gets the code; one that throws is written with its error and announced; a cancel is neither")
     func check() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         let events = CouponFieldEvents(log: log.log)
         let announcer = Announcer { heard.announce($0) }
@@ -171,7 +171,7 @@ struct CouponFieldTests {
 
     @Test("A code applied or refused is written, the reason at warning, and announced; never the code or message")
     func statusChanges() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         let events = CouponFieldEvents(log: log.log)
         let announcer = Announcer { heard.announce($0) }
@@ -225,10 +225,10 @@ struct CouponFieldTests {
 
     @Test(
         "The field, its button and the reason draw inside the frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             CouponField(code: .constant("OLD50"), status: .rejected(.expired)) { _ in } remove: {},
             width: 300,
             height: 90,
@@ -239,12 +239,12 @@ struct CouponFieldTests {
 
     @Test(
         "Apply trails the field, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func applyTrails(family: Theme.Family, direction: LayoutDirection) throws {
         // Apply is the one part on the accent's quiet surface: the kit's secondary button.
         let apply = family.theme.palette(for: .light)[.accent].surface
-        try MoleculeDirection.expect(
+        try ComponentDirection.expect(
             apply,
             isLeading: false,
             in: CouponField(code: .constant("SAVE10"), status: .unapplied) { _ in } remove: {}.frame(width: 300),
@@ -256,7 +256,7 @@ struct CouponFieldTests {
     @Test("The app's message in each script, and the button under the field, fit a narrow phone at the largest size",
           arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { message in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: .accessibility5) { message in
             CouponField(code: .constant("SAVE10"), status: .applied(message: message)) { _ in } remove: {}
         }
     }

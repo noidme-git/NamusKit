@@ -77,11 +77,11 @@ struct CountdownTests {
             now: Self.now,
             end: Self.now.addingTimeInterval(-60),
             warning: 3_600,
-            endedText: MoleculeDirection.probe(MoleculeDirection.red)
+            endedText: ComponentDirection.probe(ComponentDirection.red)
         )
-        for direction in MoleculeDirection.directions {
-            try MoleculeDirection.expect(
-                MoleculeDirection.red,
+        for direction in ComponentDirection.directions {
+            try ComponentDirection.expect(
+                ComponentDirection.red,
                 isLeading: false,
                 in: line,
                 family: family,

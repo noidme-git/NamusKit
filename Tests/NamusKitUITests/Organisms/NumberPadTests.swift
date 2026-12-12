@@ -9,7 +9,7 @@ struct NumberPadTests {
 
     @Test("Digits add up to the length; delete takes the last; biometrics runs the app's; no digit is logged")
     func press() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = NumberPadEvents(log: log.log)
         let code = HeldValue("")
         for digit in [4, 8, 2, 9, 1] {
@@ -35,7 +35,7 @@ struct NumberPadTests {
 
     @Test("How many digits are entered is written as it changes, and the code completed once, as it reaches the length")
     func counts() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = NumberPadEvents(log: log.log)
         NumberPadLook.countChanged(from: 5, to: 6, length: 6, events: events)
         NumberPadLook.countChanged(from: 6, to: 5, length: 6, events: events)
@@ -50,7 +50,7 @@ struct NumberPadTests {
 
     @Test("A refused code is written at warning and announced")
     func rejected() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         NumberPadLook.rejected(
             events: NumberPadEvents(log: log.log),
@@ -129,7 +129,7 @@ struct NumberPadTests {
 
     @Test("The keys locking and coming back are each written and announced; a pad that appears unlocked says nothing")
     func lockChanges() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         func change(from wasLocked: Bool, to isLocked: Bool) {
             NumberPadLook.lockChanged(
@@ -257,10 +257,10 @@ struct NumberPadTests {
 extension NumberPadTests {
     @Test(
         "The keys lay out as a phone's keypad in every theme and both directions, inside the frame",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             NumberPad(code: .constant("12")) {},
             width: 300,
             height: 460,
@@ -293,11 +293,11 @@ extension NumberPadTests {
 
     @Test(
         "The dots and keys run left to right in both directions: the first dot fills first, delete is at the right",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func leftToRight(family: Theme.Family, direction: LayoutDirection) throws {
         // One digit of six entered, and no biometrics key, so the bottom row is a space, 0 and delete.
-        let pixels = try MoleculeDirection.draw(NumberPad(code: .constant("1")), in: family, direction: direction)
+        let pixels = try ComponentDirection.draw(NumberPad(code: .constant("1")), in: family, direction: direction)
         let drawn = Set(pixels.visibleRows)
         let top = try #require(drawn.min())
         let bottom = try #require(drawn.max())
@@ -316,9 +316,9 @@ extension NumberPadTests {
     @Test("The pad fits a narrow phone's width in every theme, its keys smaller where the theme's would be too wide",
           arguments: Theme.Family.allCases)
     func fitsNarrow(family: Theme.Family) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             NumberPad(code: .constant("12")) {},
-            width: MoleculeScripts.narrowWidth,
+            width: ComponentScripts.narrowWidth,
             height: 460,
             family: family,
             direction: .leftToRight
@@ -328,11 +328,11 @@ extension NumberPadTests {
     @Test("Keys keep their size, so the pad fits a narrow phone at the largest text size, in each script's digits",
           arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             NumberPad(code: .constant("12")) {},
             textSize: .accessibility5,
             locale: sample.nativeDigits,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

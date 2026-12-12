@@ -57,10 +57,10 @@ struct ReceiptRowTests {
 
     @Test(
         "The mark or face, the label and the time draw inside the frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             ReceiptRow(member: "Ada Lovelace", date: Self.moment),
             width: 280,
             height: 52,
@@ -71,14 +71,14 @@ struct ReceiptRowTests {
 
     @Test(
         "A member's face leads and the time trails, in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func faceLeads(family: Theme.Family, direction: LayoutDirection) throws {
-        let face = try MoleculeDirection.probeImage(MoleculeDirection.red)
+        let face = try ComponentDirection.probeImage(ComponentDirection.red)
         // The time is the one part in the secondary text colour; the name is in the primary one.
         let time = family.theme.palette(for: .light).secondaryText
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
+        try ComponentDirection.expect(
+            ComponentDirection.red,
             before: time,
             in: ReceiptRow(member: "Ada Lovelace", image: face, date: Self.moment).frame(width: 280),
             family: family,
@@ -89,11 +89,11 @@ struct ReceiptRowTests {
     @Test("A member's name in each script stacks over the time on a narrow phone at the largest text size",
           arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             ReceiptRow(member: sample.name, date: Self.moment),
             textSize: .accessibility5,
             locale: sample.nativeDigits,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

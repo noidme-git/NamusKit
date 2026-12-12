@@ -10,7 +10,7 @@ struct EmptyStateFailureTests {
 
     @Test("A tap starts the retry at once and writes it; a tap while it runs does nothing and writes nothing")
     func tap() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = EmptyStateEvents(log: log.log)
         #expect(EmptyStateLook.tap(isRetrying: false, events: events))
         #expect(!EmptyStateLook.tap(isRetrying: true, events: events), "a second quick tap starts no second retry")
@@ -22,7 +22,7 @@ struct EmptyStateFailureTests {
 
     @Test("A retry that works runs once, writes its end, and announces nothing")
     func retryWorks() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         var runs = 0
         await EmptyStateLook.run(
@@ -38,7 +38,7 @@ struct EmptyStateFailureTests {
 
     @Test("A retry that fails again is announced as Still couldn't load, and its error written at error")
     func retryFails() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         await EmptyStateLook.run(
             EmptyStateRetry { throw FakeLoadFailure.offline },
@@ -55,7 +55,7 @@ struct EmptyStateFailureTests {
 
     @Test("A retry cancelled because the button went away is neither announced nor written as a failure")
     func retryCancelled() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         await EmptyStateLook.run(
             EmptyStateRetry { throw CancellationError() },
@@ -100,11 +100,11 @@ struct EmptyStateFailureTests {
 
     @Test(
         "A failure draws inside its frame in both directions, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let failure = EmptyState(failure: String("Couldn't load"), description: Text(verbatim: "Offline")) {}
-        try MoleculeDirection.expectDraws(failure, width: 280, height: 320, family: family, direction: direction)
+        try ComponentDirection.expectDraws(failure, width: 280, height: 320, family: family, direction: direction)
     }
 
     @Test(
@@ -112,7 +112,7 @@ struct EmptyStateFailureTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             EmptyState(failure: title) {}
         }
     }

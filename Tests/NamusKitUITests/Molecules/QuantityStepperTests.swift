@@ -57,7 +57,7 @@ struct QuantityStepperTests {
 
     @Test("A step adds or takes away the step, kept within the range; one past either end is refused at warning")
     func steps() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = QuantityStepperEvents(log: log.log)
         let value = HeldValue(8)
         func perform(_ action: QuantityStepperAction, step: Int = 1, onRemove: (() -> Void)? = nil) {
@@ -90,7 +90,7 @@ struct QuantityStepperTests {
 
     @Test("A VoiceOver swipe down at the lowest quantity keeps the line; only the named Remove action removes it")
     func swipeDownNeverRemoves() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         var removed = 0
         let drawn = DrawnAccessibility(QuantityStepper(value: .constant(1), in: 1...10) { removed += 1 }.log(log.log))
         try drawn.adjust(.decrement)
@@ -105,7 +105,7 @@ struct QuantityStepperTests {
 
     @Test("While the app updates it, every action waits, VoiceOver hears In progress, and the start is announced")
     func updating() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let value = HeldValue(4)
         var removed = 0
         let rules = QuantityStepperRules(range: 1...10, isUpdating: true) { removed += 1 }
@@ -124,7 +124,7 @@ struct QuantityStepperTests {
         )
         #expect(applied.contains(updating))
         let heard = HeardAnnouncements()
-        let changes = MoleculeLog()
+        let changes = ComponentLog()
         let changeEvents = QuantityStepperEvents(log: changes.log)
         QuantityStepperLook.updatingChanged(
             true,
@@ -217,12 +217,12 @@ struct QuantityStepperTests {
 
     @Test(
         "The trash can, leading, is on the left left to right and on the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let palette = family.theme.palette(for: .light)
         let trash = ButtonColors.colors(.borderless, tone: .danger, isEnabled: true, in: palette).label
-        try MoleculeDirection.expect(
+        try ComponentDirection.expect(
             trash,
             isLeading: true,
             in: QuantityStepper(value: .constant(1), in: 1...10) {},
@@ -237,11 +237,11 @@ struct QuantityStepperTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         // On a narrow phone, so a stepper that outgrew it at the largest size fails.
-        try MoleculeScripts.expectNativeDigits(
+        try ComponentScripts.expectNativeDigits(
             QuantityStepper(value: .constant(7), in: 1...10) {},
             sample: sample,
             textSize: textSize,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 

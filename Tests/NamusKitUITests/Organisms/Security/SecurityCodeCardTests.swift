@@ -57,7 +57,7 @@ struct SecurityCodeCardTests {
 
     @Test("Copy puts the written code on the pasteboard, announces Copied and is written at info, never the code")
     func copies() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let copies = Copies()
         let heard = HeardAnnouncements()
         SecurityCodeCardLook.copy(
@@ -109,7 +109,7 @@ struct SecurityCodeCardTests {
 
     @Test("A changed code is written at warning as it shows; scan and mark at info; never the code or the payload")
     func logs() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = SecurityCodeCardEvents(log: log.log)
         events.appeared(.unverified)
         events.appeared(.changed)
@@ -131,13 +131,13 @@ struct SecurityCodeCardTests {
 
     @Test(
         "It draws inside its frame, with its warning, in both directions, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         // Narrower than the frame, which leaves room at its sides for the card's shadow where the theme raises cards.
         let card = SecurityCodeCard(code: Self.code, payload: "pairing", status: .changed) {} onMarkVerified: {}
             .frame(width: 300)
-        try MoleculeDirection.expectDraws(card, width: 340, height: 760, family: family, direction: direction)
+        try ComponentDirection.expectDraws(card, width: 340, height: 760, family: family, direction: direction)
     }
 
     @Test(
@@ -147,7 +147,7 @@ struct SecurityCodeCardTests {
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let card = SecurityCodeCard(code: Self.code, payload: "pairing", status: .changed) {} onMarkVerified: {}
             .environment(\.locale, Locale(identifier: sample.language))
-        try MoleculeScripts.expectInside(card, textSize: textSize, width: MoleculeScripts.narrowWidth)
+        try ComponentScripts.expectInside(card, textSize: textSize, width: ComponentScripts.narrowWidth)
     }
 
     @Test("Its tokens set the code's groups and its space, over the theme's; a group is never empty")
