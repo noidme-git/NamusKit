@@ -1,0 +1,65 @@
+type ProductRow {
+  id: id plain
+  title: string plain
+  price: money plain
+}
+
+type Rating {
+  average: number plain
+  count: integer plain
+}
+
+type Stock {
+  status: Availability plain
+  remaining: integer? plain
+  isAvailable: bool plain
+}
+
+type ProductDetail {
+  id: id plain
+  title: string plain
+  brand: string? plain
+  image: image? plain
+  price: money plain
+  originalPrice: money? plain
+  rating: Rating? plain
+  stock: Stock plain
+}
+
+type CartSummary {
+  lineCount: integer plain
+}
+
+type SignedSettings {
+  payload: string plain
+  signature: string plain
+}
+
+endpoint products() -> list<ProductRow> plain {
+  backend: .shop
+  method: .get
+  path: "products"
+  cache: Cache(maxAge: 5m, storage: .memory)
+}
+
+endpoint product(id: id plain) -> ProductDetail plain {
+  backend: .shop
+  method: .get
+  path: "products/{id}"
+  cache: Cache(maxAge: 1m, storage: .memory)
+}
+
+endpoint addToCart(productID: id plain, quantity: integer plain) -> CartSummary plain {
+  backend: .shop
+  method: .post
+  path: "cart/lines"
+  body: ["productID": productID, "quantity": quantity]
+  isIdempotent: false
+}
+
+endpoint settings() -> SignedSettings plain {
+  backend: .shop
+  method: .get
+  path: "app-settings"
+  maxResponseBytes: 65536
+}
