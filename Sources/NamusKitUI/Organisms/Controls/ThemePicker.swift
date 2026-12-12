@@ -67,7 +67,8 @@ public struct ThemePicker: View {
     /// Creates a theme picker.
     ///
     /// - Parameters:
-    ///   - families: The families people may choose from, in the order shown; every built-in family by default.
+    ///   - families: The families people may choose from, in the order shown, each once, where it first comes; every
+    ///     built-in family by default.
     ///   - brand: The app's brand, which each sample is drawn in; the system's colours by default.
     ///   - selection: The chosen family.
     ///   - appearance: Whether the app is light, dark or follows the system.
@@ -77,7 +78,7 @@ public struct ThemePicker: View {
         selection: Binding<Theme.Family>,
         appearance: Binding<AppearanceMode>
     ) {
-        self.families = families
+        self.families = families.uniqued()
         self.brand = brand
         self.selection = selection
         self.appearance = appearance

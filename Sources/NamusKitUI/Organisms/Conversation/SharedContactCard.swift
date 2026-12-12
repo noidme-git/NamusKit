@@ -75,8 +75,8 @@ public struct SharedContactCard: View {
     ///   - subtitle: A line under the name, such as a phone number; none by default.
     ///   - relation: Who they are to the person, which says "You" on the person's own card, and decides the actions
     ///     offered when the app gives none; someone in their contacts by default.
-    ///   - actions: The actions offered, in order, as the app's rules decide them; nil, the default, offers those of
-    ///     `relation`, and an empty list none.
+    ///   - actions: The actions offered, in order, as the app's rules decide them, each once, where it first comes;
+    ///     nil, the default, offers those of `relation`, and an empty list none.
     ///   - onOpen: What a tap on the card does: open the contact.
     ///   - onAction: What each action does, given which.
     public init(
@@ -94,7 +94,7 @@ public struct SharedContactCard: View {
         self.colorSeed = colorSeed
         self.subtitle = subtitle
         self.relation = relation
-        self.actions = actions ?? SharedContactCardLook.actions(for: relation)
+        self.actions = (actions ?? SharedContactCardLook.actions(for: relation)).uniqued()
         self.onOpen = onOpen
         self.onAction = onAction
     }

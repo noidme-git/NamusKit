@@ -51,6 +51,19 @@ struct ThemePickerTests {
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 3)
     }
 
+    @Test("A family the app gives twice is offered once, so no two samples share an identity")
+    func repeatedFamilies() {
+        let picker = ThemePicker(
+            families: [.glass, .solid, .glass],
+            selection: .constant(.solid),
+            appearance: .constant(.system)
+        )
+        let applied = AppliedAccessibilityReading.values(in: picker.frame(width: 340))
+        let glass = applied.filter { $0 == ThemePickerLook.choiceAccessibility(.glass, isSelected: false) }
+        #expect(glass.count == 1)
+        #expect(applied.filter { $0 == ThemePickerLook.choiceAccessibility(.solid, isSelected: true) }.count == 1)
+    }
+
     @Test("Choosing a family or an appearance is written at info by its name, then set")
     func choosing() {
         let log = ComponentLog()

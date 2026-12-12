@@ -109,16 +109,25 @@ struct ShareOrganismTests {
         #expect(String(localized: SharedContactCardLook.you) == "You")
     }
 
+    /// How many buttons `card` draws: the card's own, and one for each action it offers.
+    static func buttons(_ card: SharedContactCard) -> Int {
+        AppliedAccessibilityReading.values(in: card.frame(width: 320))
+            .filter { $0 == ButtonChromeLook.labelAccessibility }
+            .count
+    }
+
     @Test("The app's own actions replace the relation's: Add alone, or none, even for someone who isn't a contact")
     func contactAppActions() {
-        func buttons(_ card: SharedContactCard) -> Int {
-            AppliedAccessibilityReading.values(in: card.frame(width: 320))
-                .filter { $0 == ButtonChromeLook.labelAccessibility }
-                .count
-        }
-        #expect(buttons(SharedContactCard("Sara", relation: .unknown, actions: [.add]) {} onAction: { _ in }) == 2)
-        #expect(buttons(SharedContactCard("Sara", relation: .unknown, actions: []) {} onAction: { _ in }) == 1)
-        #expect(buttons(SharedContactCard("Ada", relation: .you, actions: [.message]) {} onAction: { _ in }) == 2)
+        #expect(Self.buttons(SharedContactCard("Sara", relation: .unknown, actions: [.add]) {} onAction: { _ in }) == 2)
+        #expect(Self.buttons(SharedContactCard("Sara", relation: .unknown, actions: []) {} onAction: { _ in }) == 1)
+        #expect(Self.buttons(SharedContactCard("Ada", relation: .you, actions: [.message]) {} onAction: { _ in }) == 2)
+    }
+
+    @Test("An action the app gives twice is offered once, so no two buttons share an identity")
+    func contactRepeatedActions() {
+        let actions: [SharedContactCard.Action] = [.message, .add, .message]
+        let card = SharedContactCard("Sara", relation: .unknown, actions: actions) {} onAction: { _ in }
+        #expect(Self.buttons(card) == 3, "the card's own button, Message and Add")
     }
 
     @Test("The card is a group named Contact and the name; its button reads the name, with its line or You")
