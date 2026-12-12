@@ -2583,7 +2583,8 @@ The built-in types are those of 0.1 §3, with two more that only the language us
 | `text` | words for a person to read | only as the type of a property of the vocabulary or of a table of this chapter |
 | `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded(T)` or `.failed(ErrorKind)` | only as the type of a `source` |
 
-`ErrorKind` is the enumeration of the error kinds 0.1 gives `error.kind`. `map` and `result` are chapter 10's.
+`ErrorKind` is the enumeration of the error kinds a 0.1 runtime gives `error.kind`: `refused`, `cancelled`,
+`failed`, `offline` and `permissionDenied`. `map` and `result` are chapter 10's.
 
 **Built-in records** are records the language declares for the values of a few properties. Their names are
 TypeNames only in the property that takes them, so a project may declare a type with the same name.
