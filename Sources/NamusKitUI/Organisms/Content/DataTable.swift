@@ -374,53 +374,11 @@ extension View {
     }
 }
 
-/// The button on each part of a row people can tap: it tells the table while it's pressed, so the table dims every
-/// part of the row as one, and draws the theme's focus ring round its part, where its part takes focus, and takes
-/// taps over at least ``HitArea/minimumSize``, as ``MarkButtonStyle`` does. It doesn't dim its part itself: the table
-/// does.
-private struct DataTableRowButtonStyle: ButtonStyle {
-    /// The row's index.
-    let row: Int
-    /// The row the table dims as pressed.
-    let pressedRow: Binding<Int?>
-
-    func makeBody(configuration: Configuration) -> some View {
-        DataTableRowButtonChrome(configuration: configuration, row: row, pressedRow: pressedRow)
-    }
-}
-
-/// A row's button's part, its focus ring, and its press, told to the table.
-private struct DataTableRowButtonChrome: View {
-    let configuration: ButtonStyleConfiguration
-    let row: Int
-    let pressedRow: Binding<Int?>
-
-    @Environment(\.isFocused) private var isFocused
-
-    var body: some View {
-        configuration.label
-            .focusRing(isFocused: isFocused, in: SurfaceShape.rectangle)
-            .viewAccessibility(ButtonChromeLook.labelAccessibility)
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                pressedRow.wrappedValue = DataTableLook.pressedRow(
-                    after: pressedRow.wrappedValue,
-                    row: row,
-                    isPressed: isPressed
-                )
-            }
-    }
-}
-
 #Preview("Data table") {
     @Previewable @State var unit = "cm"
     ThemesPreview {
         DataTable(
-            columns: [
-                DataTable.Column(id: "size", title: Text(verbatim: "Size")),
-                DataTable.Column(id: "chest", title: Text(verbatim: "Chest")),
-                DataTable.Column(id: "waist", title: Text(verbatim: "Waist")),
-                DataTable.Column(id: "hip", title: Text(verbatim: "Hip"))
-            ],
+            columns: ["Size", "Chest", "Waist", "Hip"].map { DataTable.Column(id: $0, title: Text(verbatim: $0)) },
             rows: [
                 DataTable.Row(id: "s", header: Text(verbatim: "S"), cells: [
                     Text(verbatim: "91 cm"), Text(verbatim: "76 cm"), Text(verbatim: "96 cm")
@@ -431,10 +389,7 @@ private struct DataTableRowButtonChrome: View {
             ],
             highlightedRow: 1,
             highlightedColumn: 2,
-            units: [
-                DataTable.UnitOption(id: "cm", title: Text(verbatim: "cm")),
-                DataTable.UnitOption(id: "in", title: Text(verbatim: "in"))
-            ],
+            units: ["cm", "in"].map { DataTable.UnitOption(id: $0, title: Text(verbatim: $0)) },
             unit: $unit
         ) { _ in }
         .frame(width: 300)
