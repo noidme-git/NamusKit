@@ -153,13 +153,14 @@ struct SourceBlock {
     }
 
     /// The last line of the declaration starting at `start`: where its braces close, or the line before the next
-    /// declaration where it has none, as an import.
+    /// declaration where it has none, as an import. A `where` clause on a line of its own is part of the declaration.
     static func end(of start: Int, in lines: [String]) -> Int {
         var depth = 0
         var opened = false
         for index in start..<lines.count {
             let line = lines[index]
-            if !opened, index > start, let first = line.first, !first.isWhitespace, first != "{" {
+            if !opened, index > start, let first = line.first, !first.isWhitespace, first != "{",
+               !line.hasPrefix("where ") {
                 return index - 1
             }
             depth += line.count { $0 == "{" } - line.count { $0 == "}" }
@@ -173,13 +174,14 @@ struct SourceBlock {
 
     /// The members of an extension of `type` whose body is `lines`: a modifier for each function an `extension View`
     /// declares, and for each public one returning a view that another extension declares; each other member part of
-    /// `type`.
+    /// `type`. A member starts at a line of the extension's own indent that starts a declaration, with a word, an
+    /// attribute or a directive, so the line that closes parameters written over several lines stays in its function.
     static func members(of type: String, in lines: [String]) -> [SourceBlock] {
         var members: [[String]] = []
         var depth = 0
         for line in lines {
-            let startsMember = depth == 0 && line.hasPrefix("    ") && !line.hasPrefix("     ")
-                && !line.hasPrefix("    }")
+            let first = line.hasPrefix("    ") ? line.dropFirst(4).first : nil
+            let startsMember = depth == 0 && (first?.isLetter == true || first == "@" || first == "#")
             let followsAttribute = members.last?.last?.wholeMatch(of: /\s*@\w+(?:\(.*\))?/) != nil
             if startsMember, !followsAttribute {
                 members.append([line])

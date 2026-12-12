@@ -56,6 +56,36 @@ extension DocumentationTests {
         #expect(ComponentUses(files: pages, components: components).users.isEmpty, "the pages only show components")
     }
 
+    /// The reader ended a type at a `where` clause on a line of its own, and a modifier at the line closing its
+    /// parameters, so it missed what RangeSlider, `edgeSwipeAction`, `holdAction` and `toast` use.
+    @Test("A declaration written over several lines uses what its body uses")
+    func usesFollowDeclarationsOverSeveralLines() {
+        let source = """
+            public struct Meter<Value: BinaryFloatingPoint>: View
+            where Value.Stride: BinaryFloatingPoint {
+                public var body: some View {
+                    EmptyView().surface(.card)
+                }
+            }
+
+            extension View {
+                public func surface(_ role: SurfaceRole) -> some View {
+                    background(.gray)
+                }
+
+                public func pinned(
+                    to edge: Edge
+                ) -> some View {
+                    surface(.bar)
+                }
+            }
+            """
+        let files = [KitSources.File(path: "Molecules/Meter.swift", text: source)]
+        let users = ComponentUses(files: files, components: ["Meter", "surface", "pinned"]).users["surface"] ?? []
+        #expect(users.contains("Meter"), "a where clause on a line of its own is part of the type's declaration")
+        #expect(users.contains("pinned"), "a modifier's body follows parameters written over several lines")
+    }
+
     /// Most components' lines named a few of the components that use them: a check that a reader could trust them was
     /// missing.
     @Test("Every component's Used by line names each component of the kit that uses it, but the foundations'")
