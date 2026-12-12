@@ -32,7 +32,7 @@ struct ThemePickerTests {
         #expect(AccessibilityWords(chosen).label == "High contrast")
         #expect(AccessibilityWords(chosen).inputLabels == ["High contrast"], "Voice Control answers to the name")
         #expect(chosen.traits.contains(.isSelected))
-        #expect(!ThemePickerLook.choiceAccessibility(.glass, isSelected: false).traits.contains(.isSelected))
+        #expect(ThemePickerLook.choiceAccessibility(.glass, isSelected: false).traits.contains(.isSelected) == false)
     }
 
     @Test("Drawn, it offers every family it's given, each with the chrome that draws the focus ring")
@@ -47,7 +47,7 @@ struct ThemePickerTests {
         #expect(applied.contains(ThemePickerLook.choiceAccessibility(.glass, isSelected: false)))
         #expect(applied.contains(ThemePickerLook.choiceAccessibility(.solid, isSelected: true)))
         #expect(applied.contains(ThemePickerLook.choiceAccessibility(.highContrast, isSelected: false)))
-        #expect(!applied.contains(ThemePickerLook.choiceAccessibility(.outlined, isSelected: false)))
+        #expect(applied.contains(ThemePickerLook.choiceAccessibility(.outlined, isSelected: false)) == false)
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 3)
     }
 

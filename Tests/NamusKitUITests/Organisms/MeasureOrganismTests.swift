@@ -12,10 +12,10 @@ struct MeasureOrganismTests {
 
     @Test("The threshold is reached at 1 or more; a value that isn't a number never reaches it")
     func thresholdReached() {
-        #expect(!ThresholdNoteLook.isReached(0.99))
+        #expect(ThresholdNoteLook.isReached(0.99) == false)
         #expect(ThresholdNoteLook.isReached(1))
         #expect(ThresholdNoteLook.isReached(1.4))
-        #expect(!ThresholdNoteLook.isReached(.nan))
+        #expect(ThresholdNoteLook.isReached(.nan) == false)
     }
 
     @Test("It reads as the gauge does: its sentence, then how far along, rounded down so 100% means reached")
@@ -118,7 +118,7 @@ struct MeasureOrganismTests {
         let done = AppliedAccessibilityReading.values(
             in: CompletenessCard(value: 1, nextStep: Text(verbatim: "Add photos")) {}.frame(width: 320)
         )
-        #expect(!done.contains(ButtonChromeLook.labelAccessibility), "nothing left to do")
+        #expect(done.contains(ButtonChromeLook.labelAccessibility) == false, "nothing left to do")
     }
 
     @Test("Becoming complete while it shows announces All done, once")

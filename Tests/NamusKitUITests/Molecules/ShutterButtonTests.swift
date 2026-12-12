@@ -46,7 +46,7 @@ struct ShutterButtonTests {
             == "Take photo")
         #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Record video") }
         #expect(started == 0)
-        #expect(!isRecording.value)
+        #expect(isRecording.value == false)
     }
 
     @Test("Disabled, it takes no photo and starts no video, but a video it records still stops")
@@ -132,7 +132,7 @@ struct ShutterButtonTests {
                 #expect(isRecording.value)
             }
         }
-        #expect(!isRecording.value)
+        #expect(isRecording.value == false)
         #expect(ran == [.photo, .videoStarted, .videoStopped])
         #expect(log.written == [
             LogCoverageTests.Written(.info, "photoTapped"),
