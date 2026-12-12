@@ -2297,7 +2297,7 @@ A code is `N`, two digits for its group and two digits for its place in the grou
 
 Each table gives the code, its name, its kind, its span and its fix. This chapter does not repeat them.
 
-### 7.9 Text form
+### 7.9 Text output
 
 A diagnostic in a source file is one line:
 
@@ -2315,7 +2315,7 @@ screens/product.namus.json#/body/slots/loaded: error N0404 textNeedsWords: Text 
 Each related location follows on its own line, indented two spaces: `  screens/Product.nms:4:3: note: first
 declared here`. The text form shows no fix.
 
-### 7.10 JSON form
+### 7.10 JSON output
 
 A run's diagnostics are one JSON object with one key, `diagnostics`: a list in the order of 7.4. Each item is
 the object of 7.1. A field that is not present is left out; an empty list is left out.
@@ -2566,7 +2566,7 @@ screen Tags(items: list<string> plain) {
 
 N1103 at line 3, column 9.
 
-### 8.5 Types
+### 8.5 The type system
 
 #### 8.5.1 Built-in types
 
@@ -4115,7 +4115,7 @@ Rules for these checks:
 - The derived keys of the catalog (8.7.3) use SHA-256 to name text, not to protect it. A GenHash (4.11.9)
   is chapter 10's.
 
-### 11.6 Run-time rules the lowering relies on
+### 11.6 Execution rules the lowering relies on
 
 Chapter 9 depends on these rules. A conforming runtime MUST follow them.
 
