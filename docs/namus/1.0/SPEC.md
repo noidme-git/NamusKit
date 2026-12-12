@@ -2474,7 +2474,7 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 | Scope | Names it holds | Where they are visible |
 |---|---|---|
 | the language | the roots `app`, `settings` and `env` | everywhere |
-| the language | the effect areas `alert`, `data`, `link`, `navigate`, `permission`, `share`, `state` and `theme` | in actions |
+| the language | the effect areas `alert`, `data`, `link`, `navigate`, `permission`, `share`, `state` and `theme` | everywhere; an effect is called only in an action (8.11.2) |
 | the vocabulary | atoms, native screens, record and enumeration types, and the first name of each capability | everywhere |
 | the project | screens, components, records and enumerations; each library file, by its base name | everywhere |
 | a declaration | its parameters, and its `state`, `source`, `action` and `alert` members | in the declaration |
@@ -2736,7 +2736,7 @@ The functions are the closed list of 0.1 §4, with `count` taking one argument a
 | `ratio(part, whole)` | two `number`, or two `money` | `number?`, `null` when `whole` is zero |
 | `date(s)` | `string` | `date` |
 | `isBefore(a, b)` | two `date` | `bool` |
-| `verbatim(s)` | `string` | `text`; only in a text place (8.7) |
+| `verbatim(s)` | a string literal with no interpolation | `text`; only in a text place (8.7) |
 
 - A call with too many or too few arguments is N0409. A function name that is not in the list is N0408,
   with the list's names as candidates.
@@ -2853,7 +2853,7 @@ A value in a text place is one of these:
 | Value | Meaning | Lowers to (9.7) |
 |---|---|---|
 | a string literal | words in the source locale, translated through the catalog | words, with a derived key |
-| `verbatim(s)`, with `s` of type `string` | text shown as it is, never translated, such as a brand | untranslated words |
+| `verbatim(s)`, with `s` a string literal | text shown as it is, never translated, such as a brand | untranslated words |
 | an expression of type `string` or `id` that does not give a constant string | a value from content or state, shown as it is | a formula |
 
 An expression **gives a constant string** when it is a string literal, a `? :` whose two branches give
@@ -2923,8 +2923,8 @@ Key(literal):
   4. Return prefix, ".t", and h, joined.
 ```
 
-So `Text("Quantity: {quantity}")` in `screen Product` has the format string `Quantity: %1$lld` and a key
-such as `product.t3a9c4e02b1d7`. The key changes when the text changes, so a changed text is translated
+So `Text("Quantity: {quantity}")` in `screen Product` has the format string `Quantity: %1$lld` and the key
+`product.te5b5382e500d`. The key changes when the text changes, so a changed text is translated
 again.
 
 **Rule: one text per key.** Two literals of a project that derive the same key with different format
@@ -3759,8 +3759,7 @@ Text(e):
   1. If e is a string literal: let args be the Formula of each interpolation's path, in order.
      Return {"string": Key(e), "args": [{"=": arg} for each arg]}, with "args" left out when there
      are none (8.7.3).
-  2. If e is verbatim(s): if s is a string literal, return {"verbatim": its value}; otherwise return
-     {"verbatim": {"=": Formula(s)}}.
+  2. If e is verbatim(s), return {"verbatim": the value of s}.
   3. Return {"=": Formula(e)}.
 ```
 
