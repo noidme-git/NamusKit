@@ -2425,7 +2425,8 @@ A project of this revision is an app. Its folder holds:
 
 - `app.nms`, the manifest. A project without one is N0201. An `app.nms` in any other folder is N0202.
 - declaration files of screens and components, and library files of `type`, `enum` and `endpoint`
-  declarations (5.2);
+  declarations (5.2). A source file may be in the project's folder or in a folder inside it, other than
+  `themes`, `data` and `fixtures`. Its folder plays no part in what it means (9.1);
 - **resource files**, in the 0.1 format: `themes/<id>.namus.json`, the settings file the manifest names,
   the String Catalog `<stringTable>.xcstrings`, bundled content `data/<name>.json`, and the folder
   `fixtures/`. A compiler checks them with the rules of the 0.1 format and reports with pointers (7.1).
@@ -2935,6 +2936,11 @@ The catalog the compiler writes holds, for each derived key, the format string a
 locale (9.7). Every other locale of `locales` MUST have a translation of the key in the project's catalog,
 with the same placeholders; 0.1 §11 checks this (N0702, N0703), with the span of the literal.
 
+**Plural forms.** A literal gives one text. A language that needs other forms for some numbers, such as
+"1 item" beside "2 items", gets them from the catalog: the project's catalog MAY give a derived key plural
+variations in the source locale, and the compiler keeps them (9.7). Each variation MUST have the format
+string's placeholders (N0703). Write the literal in the form most numbers take: `"{count} items"`.
+
 ### 8.8 Declarations
 
 Each property table below gives a property's name, the values it takes, and whether it is required. A
@@ -3236,10 +3242,13 @@ N1104 at line 5, column 8.
 
 #### 8.10.2 One view
 
-These places hold one view: a slot fill, the block of a `for`, an arm of a `match` over a source, `body`,
-`bottom`, the block of a `ToolbarItem`, and a component's root. After lowering (9.6), the statements there
-MUST give exactly one node. More than one is chapter 10's. None is N0403, with the span of the place's
-opening `{`.
+These places hold one view: a slot fill, the block of a `for`, `body`, `bottom`, the block of a
+`ToolbarItem`, and a component's root. After lowering (9.6), the statements there MUST give exactly one node.
+More than one is chapter 10's. None is N0403, with the span of the place's opening `{`.
+
+An arm of a `match` over a source holds one view, or is `{}`. An arm that is `{}` draws nothing in its
+cases, and changes how its `match` lowers (9.6, step 4). An arm with statements that give no node is N0403,
+and one whose statements give more than one node is chapter 10's.
 
 #### 8.10.3 `if`
 
@@ -3268,8 +3277,9 @@ The value matched is a source, or a value of an enumeration type (N0401 for anot
   `match`, and the message lists the cases left. A case already matched by an arm above, an arm after
   `case _`, and `case _` when every case is already matched, are N1113 at the pattern.
 - For a source of type `loadable<T>`: `.loaded(v)` names its value, a `T`; `.failed(k)` names its error
-  kind, an `ErrorKind`; `.loading` and `.empty` take no name. A pattern with the wrong number of names is
-  N0409. An arm with several patterns names nothing.
+  kind, an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern, the name of
+  `.loaded` or `.failed` may be left out when the arm does not read it. An arm with several patterns names
+  nothing. Any other number of names is N0409.
 - An enumeration case of M1 has no payload, so its pattern takes no name (N0409).
 
 Counter-example: two files. `sizes.nms`:
@@ -3513,11 +3523,14 @@ project and vocabulary (2.3).
 | `namus.lock.json` | the lock (9.9) |
 
 - **Ids.** The id of a declaration named by a TypeName is that name with its first letter made lower case:
-  `screen Product` is `screens/product.namus.json`, with the id `product`. The id of a library file is its
-  base name.
+  `screen Product` is `screens/product.namus.json`, with the id `product`, and `app Shop` has the id
+  `shop`. The id of a library file is its base name. The folder a source file is in plays no part (8.3).
 - **Bytes.** Every JSON file the compiler writes is canonical JSON (11.3).
 - **Shapes.** Every definition file starts with the keys `namus` (`"0.1"`), `kind` and `id` (0.1 §2). A key
   whose value this chapter says is left out is not written at all. The compiler writes no `$comment`.
+- **Empty collections.** A key that a table of this chapter fills with one item for each declaration,
+  member, entry, argument, statement or case is left out when there are none. A value written by Literal
+  (9.4), such as the initial value `[]` of a list state, is always written.
 - Source files and `fixtures/` are not written into the bundle.
 
 ### 9.2 Names
@@ -3629,7 +3642,7 @@ So `money(499.00, "INR")` lowers to `{"amount": "499.00", "currency": "INR"}`, a
 | `deepLinks` | one object per `deepLink` entry, in source order |
 | `settings` | `settings`; left out when it is |
 
-An empty map or list is left out. The objects of the entries:
+An empty map or list is left out (9.1). The objects of the entries:
 
 | Entry | Object |
 |---|---|
@@ -3684,7 +3697,7 @@ component's root view.
 |---|---|
 | `types` | one key per `type`: one key per field, TypeText of its type, or `{"type": TypeText, "sensitive": true}` for a sensitive field; and one key per `enum`: `{"enum": [its cases, in order]}` |
 | `endpoints` | one key per endpoint with a `backend`: the object below |
-| `sources` | one key per source endpoint (8.8.5), with the endpoint's name: the object below |
+| `sources` | one key per source endpoint (8.8.5) that a `source` member of the project reads, with the endpoint's name: the object below |
 
 An endpoint with a `backend` lowers to: `backend`: the entry's name; `method`: the case's name in capitals
 (`"GET"`); `path`: a list with one item per segment, a string for a fixed segment and `{"param": p}` for an
@@ -3718,9 +3731,15 @@ Nodes(s, cond):
   3. If s is `for e, i in xs key k { V }`, return a list of one node: "type" "ForEach"; "if" as Node
      step 1 sets it; "props" {"items": {"=": Formula(xs)}, "key": {"=": Formula(k)}, "as": "e"}; and
      "slots" {"content": One(V)}.
-  4. If s is a `match` over the source x, return a list of one node: "type" "DataPhase"; "if" as Node
-     step 1 sets it; "props" {"data": "x"}; and "slots" with the keys "loading", "loaded", "empty" and
-     "failed", each One of the statements of the arm that matches that case.
+  4. If s is a `match` over the source x:
+     a. If no arm is `{}`, return a list of one node: "type" "DataPhase"; "if" as Node step 1 sets it;
+        "props" {"data": "x"}; and "slots" with the keys "loading", "loaded", "empty" and "failed", each
+        One of the statements of the arm that matches that case.
+     b. Otherwise, lower s as step 5 does, with the phase of x in place of v: the test of a case `.c` is
+        the expression `P == "c"`, where P is the formula path `data.x.phase`, a path that only lowering
+        writes. So `case .loaded(p) => V` gives the nodes of V with the condition
+        `data.x.phase == 'loaded'`, under which 0.1 §4 proves `data.x.value` present, and an arm `{}`
+        gives no node.
   5. Otherwise s is a `match` over a value v of an enumeration. Let out be an empty list. For each arm, in
      order, let m be `v == .c` for an arm of one case `.c`, the `||` of these for an arm of several
      cases, and Not(the `||` of every case the arms above name) for `case _`; append the Nodes of each
@@ -3750,7 +3769,7 @@ Node(s, cond):
 - `And(a, b)` is `b` when `a` is none, `a` when `b` is none, and the expression `a && b` otherwise.
   `Not(c)` is the expression `!c`. Both build expression trees, so Formula adds the parentheses they need:
   `a && !(b || c)`.
-- A key with an empty map or list is left out.
+- A key with an empty map or list is left out (9.1).
 
 ### 9.7 Text and the catalog
 
@@ -3766,7 +3785,8 @@ Text(e):
 The catalog `<stringTable>.xcstrings` the compiler writes is the project's catalog, changed in two ways:
 
 1. its source language is `sourceLocale`;
-2. for each derived key, the text of the source locale is the key's format string, marked translated.
+2. for each derived key, the text of the source locale is the key's format string, marked translated,
+   unless the project's catalog gives the key plural variations in the source locale; those are kept.
 
 Every other key and translation is kept as it is. The file is written as canonical JSON (11.3).
 
