@@ -124,6 +124,22 @@ enum ComponentDirection {
         #expect(pixels.isVisible(inside: frame), "\(family), \(direction)", sourceLocation: sourceLocation)
         #expect(!pixels.isVisible(outside: frame), "\(family), \(direction)", sourceLocation: sourceLocation)
     }
+
+    /// `view` drawn in `family`, light, in `direction`, and the middle column, from 0 to 1 across it, of its pixels in
+    /// `colour`.
+    static func centre(
+        of colour: SRGBColor,
+        in view: some View,
+        family: Theme.Family,
+        direction: LayoutDirection
+    ) throws -> Double? {
+        let drawn = view
+            .theme(family.theme)
+            .environment(\.colorScheme, .light)
+            .environment(\.layoutDirection, direction)
+        let pixels = try #require(OffscreenDrawing.image(of: drawn).flatMap(Pixels.init))
+        return pixels.centreColumn(of: colour).map { $0 / Double(pixels.width) }
+    }
 }
 
 /// How the component tests check a component holding words in Hindi, Tamil and Telugu: drawn whole, inside its frame.
