@@ -3228,22 +3228,24 @@ decides sensitive.
   refuses it, though `if isEmpty(rows)` on the same rows is refused. The rows of a `for` follow 0.1's own
   rule for rows a sensitive value chose (0.1 §4).
 - A sensitive decision decides:
-  - in an action `if`, each statement of its block, at any depth: an `if`, a `do` or a `let` there is
-    decided through the statements and the effect it holds, and is not itself a row of the table below;
-  - in a view, each handler and each binding of each node drawn in its block or arm, at any depth;
-  - in a view, through each call of a component drawn in its block or arm, at any depth: each handler and
-    each binding that the component's root view draws, at any depth, and those of the components it draws
-    in turn;
-  - through a call of an action, each statement of that action;
-  - through `alert.show`, each statement of the alert's buttons.
-
-  It decides the actions those statements call in the same way.
+  - in an action `if`: each statement of its block;
+  - in a view: each handler and each binding of each node drawn in its block or arm, at any depth, and
+    through each call of a component drawn there, those that the component's root view draws, at any
+    depth, with those of the components it draws in turn;
+  - through a handler it decides: each statement of the handler;
+  - through a call of an action it decides: each statement of that action;
+  - through an `alert.show` it decides: each statement of the alert's buttons.
+- **At any depth.** An `if`, a `do` or a `let` is not a row of the table below. Wherever a decision decides
+  one, through any of the ways above and at any depth, it decides what that statement holds: the
+  statements of its blocks, a `do`'s `catch` and `finally` included, and the effect a `let` waits for.
 - A statement or binding that a sensitive decision decides is allowed only as the table says. Anything else
   is N0505, with the span of its left side, its binding reference or its callee, and with the condition or
-  value of the decision as a related location: of the innermost one, when several decide it. When the
-  statement or binding is inside a component, the span is instead the callee of the component call in the
-  decision's block or arm, and the statement's left side, binding reference or callee is a second related
-  location.
+  value of the decision as a related location: of the innermost one, when several decide it.
+- When the statement or binding is inside a component that the decision's block or arm draws, the span is
+  instead the callee of the component call that stands in that block or arm, and the statement's left
+  side, binding reference or callee is a second related location. When components nest, so that the block
+  draws `A` and `A` draws `B`, which holds the statement, the span is the call of `A`. A decision in a
+  component's own root view is in that component, so the statements it decides there keep their own spans.
 
 | Decided | Allowed when |
 |---|---|
@@ -3649,7 +3651,19 @@ they form no cycle, is checked as 0.1 checks fragments (N0603, N0604).
 
 - A record's fields have marks (8.6) and are told apart by name (N0318). A field's type is any M1 type other
   than `loadable` and `text` (N0401).
-- An enumeration has one or more cases, told apart by name (N0318). A case with a payload is chapter 10's.
+- An enumeration's cases are told apart by name (N0318). A case with a payload is chapter 10's.
+
+**Rule: fields and cases.** A record has 1 to 64 fields, and an enumeration has 1 to 64 cases, as the 0.1
+shapes bound them (11.10). A record or an enumeration with fewer or more is N0110, with the span of its
+name, as an error of step 3 of 8.1.
+
+Counter-example: `kinds.nms`.
+
+```
+enum Kind {}
+```
+
+N0110 at line 1, column 6.
 
 #### 8.8.5 Endpoints
 
@@ -4056,12 +4070,13 @@ shapes. Any other place is chapter 10's.
    that finishes later is chapter 10's (D32), and so is an empty `catch` block (D42): 0.1 runs no empty list,
    so the runtime would show its own words for a failure the source seems to handle.
 
-`n` has the effect's result type. IR 0.1 has one name for the latest result and one for the latest error
-(9.2), and each `then` and `catch` list has its own (9.8). So in M1 an expression MUST NOT read a result
-name after a later effect that finishes later at the top level of the same block, nor inside a `do` nested
-in the name's scope; and it MUST NOT read the name of a `catch` inside a `do` nested in that `catch` block
-(D35). An effect in a nested `do` is not later for the statements after that `do`, or after the `if` that
-holds it: they lower into the same list as the name, which still reads the same result.
+`n` has the effect's result type. IR 0.1 has one name for a result and one for an error (9.2), and each
+`then` and `catch` list reads those of the action it belongs to (9.8, 11.6 rule 6). So in M1 an expression
+MUST NOT read a result name after a later effect that finishes later at the top level of the same block,
+nor inside a `do` nested in the name's scope; and it MUST NOT read the name of a `catch` inside a `do`
+nested in that `catch` block (D35). An effect in a nested `do` is not later for the statements after that
+`do`, or after the `if` that holds it: they lower into the same list as the name, which still reads the
+same result.
 
 Counter-example: assigning to a parameter.
 
@@ -4913,6 +4928,10 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
    of its list, when the first does not wait (8.11.3), no state, source, setting or `env` value changes,
    except by the writes of those actions. A runtime that reads a clock or the network for `env` reads them
    between such runs, not inside one. Lowering relies on this for each block it splits into actions (9.8).
+6. **A list keeps its result and error.** In a `then` list, `result` is the result of the action the list
+   belongs to, and in a `catch` list, `error` is that action's error, for the whole list, whatever actions
+   run inside it. An action inside the list that has its own `then` or `catch` gives its result or error to
+   those lists only.
 
 ### 11.7 Text the IR can carry
 
@@ -4971,8 +4990,13 @@ applies them at step 5 (8.12), and a runtime at load (11.4), as this table state
 | A `padding.edges` list with no element or more than 6 | N0110 |
 | A `padding.edges` list of 1 to 6 elements that holds an edge twice | N0109 |
 | A backend's `writeBudget` whose `burst` is not from 1 to 1,000, or whose `refillPerSecond` is not more than 0 and at most 100 | N0110 |
-| A `componentTokens` modifier, or a theme's `components`, with more than 32 keys, or with a key that holds more than 64 tokens | N0110 |
-| A key of a `componentTokens` modifier or of a theme's `components`, or the name of a token in one, that is not an identifier (0.1 §2) | N0109 |
+| A screen's `componentTokens`, a node's `componentTokens` modifier, or a theme's `components`, with more than 32 keys, or with a key that holds more than 64 tokens | N0110 |
+| A key of a screen's `componentTokens`, of a node's `componentTokens` modifier or of a theme's `components`, or the name of a token in one, that is not an identifier (0.1 §2) | N0109 |
+| A record type with no field or more than 64, or an enumeration with no case or more than 64 | N0110 |
+| An enumeration that holds a case twice | N0109 |
+
+The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list
+reads after an action inside it has run. Rule 6 of 11.6 states it.
 
 ## 12. Appendices
 
