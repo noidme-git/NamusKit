@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NamusKitUI
 
-extension PluralWordsMoleculeTests {
+extension PluralWordsOrganismTests {
     /// How many rows a table has, as each language reads it.
     struct TableRows: CustomTestStringConvertible, Sendable {
         let language: String

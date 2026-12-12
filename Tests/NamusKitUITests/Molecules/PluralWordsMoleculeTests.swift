@@ -2,54 +2,59 @@ import Foundation
 import Testing
 @testable import NamusKitUI
 
-/// The molecules' words that hold a count, resolved from the compiled catalog in each language it ships: a tag list's
-/// count in common takes the language's form for one and for several, and a position among a total keeps its numbers
-/// in the order each language reads them. See ``PluralWordsTests`` for the atoms.
+/// The molecules' words that hold a count, resolved from the compiled catalog in each language it ships, for one and
+/// for several: a badge's count above its maximum, read and shown, and a discount. See ``PluralWordsTests`` for the
+/// atoms and ``PluralWordsOrganismTests`` for the organisms.
 @MainActor
 struct PluralWordsMoleculeTests {
-    /// A position among a total, as each language reads it.
-    struct Position: CustomTestStringConvertible, Sendable {
-        let language: String
-        /// The words for the second of five.
-        let secondOfFive: String
-        /// The words for the second step of four, the current one.
-        let currentStep: String
-        var testDescription: String { language }
+    @Test(
+        "A badge's count above its maximum, for one and for five, reads in each language",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
+        arguments: [
+            PluralWordsTests.Reading(language: "en", one: "More than 1", five: "More than 5"),
+            PluralWordsTests.Reading(language: "hi", one: "1 से अधिक", five: "5 से अधिक"),
+            PluralWordsTests.Reading(language: "ta", one: "1-க்கும் மேல்", five: "5-க்கும் மேல்"),
+            PluralWordsTests.Reading(language: "te", one: "1 కంటే ఎక్కువ", five: "5 కంటే ఎక్కువ")
+        ]
+    )
+    func moreThan(reading: PluralWordsTests.Reading) throws {
+        let locale = try #require(BuiltStrings.languages[reading.language])
+        #expect(Badge(count: 2, maximum: 1).accessibility.label.words?.string(in: locale) == reading.one)
+        #expect(Badge(count: 6, maximum: 5).accessibility.label.words?.string(in: locale) == reading.five)
+    }
+
+    /// The badge's visible "99+" became a word with a form for one and for several, but nothing read it.
+    @Test(
+        "A badge's visible count above its maximum, for one and for five, reads in each language",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
+        arguments: [
+            PluralWordsTests.Reading(language: "en", one: "1+", five: "5+"),
+            PluralWordsTests.Reading(language: "hi", one: "1+", five: "5+"),
+            PluralWordsTests.Reading(language: "ta", one: "1+", five: "5+"),
+            PluralWordsTests.Reading(language: "te", one: "1+", five: "5+")
+        ]
+    )
+    func overflowShown(reading: PluralWordsTests.Reading) throws {
+        let locale = try #require(BuiltStrings.languages[reading.language])
+        #expect(BuiltStrings.string(Badge.overflowWords(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(Badge.overflowWords(5), in: locale) == reading.five)
     }
 
     @Test(
-        "A tag list with one tag in common and with five reads in each language's form for that count",
+        "A discount of one percent and of five percent reads in each language",
         .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
         arguments: [
-            PluralWordsTests.Reading(language: "en", one: "1 in common", five: "5 in common"),
-            PluralWordsTests.Reading(language: "hi", one: "1 साझा है", five: "5 साझा हैं"),
-            PluralWordsTests.Reading(language: "ta", one: "1 பொதுவானது", five: "5 பொதுவானவை"),
-            PluralWordsTests.Reading(language: "te", one: "1 ఉమ్మడిగా ఉంది", five: "5 ఉమ్మడిగా ఉన్నాయి")
+            PluralWordsTests.Reading(language: "en", one: "1 percent off", five: "5 percent off"),
+            PluralWordsTests.Reading(language: "hi", one: "1 प्रतिशत की छूट", five: "5 प्रतिशत की छूट"),
+            PluralWordsTests.Reading(language: "ta", one: "1 சதவீதம் தள்ளுபடி", five: "5 சதவீதம் தள்ளுபடி"),
+            PluralWordsTests.Reading(language: "te", one: "1 శాతం తగ్గింపు", five: "5 శాతం తగ్గింపు")
         ]
     )
-    func inCommon(reading: PluralWordsTests.Reading) throws {
+    func percentOff(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        let one = TagListLook.accessibility(highlightedCount: 1).value
-        let five = TagListLook.accessibility(highlightedCount: 5).value
+        let one = Badge(discount: Decimal(string: "0.01")).accessibility.label.words
+        let five = Badge(discount: Decimal(string: "0.05")).accessibility.label.words
         #expect(one?.string(in: locale) == reading.one)
         #expect(five?.string(in: locale) == reading.five)
-    }
-
-    @Test(
-        "A rating's, a page's and a step's position reads its numbers in the order each language puts them",
-        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
-        arguments: [
-            Position(language: "en", secondOfFive: "2 of 5", currentStep: "Step 2 of 4, current"),
-            Position(language: "hi", secondOfFive: "5 में से 2", currentStep: "4 में से चरण 2, वर्तमान"),
-            Position(language: "ta", secondOfFive: "5-இல் 2", currentStep: "4-இல் படி 2, தற்போதையது"),
-            Position(language: "te", secondOfFive: "5 లో 2", currentStep: "4 లో దశ 2, ప్రస్తుతం")
-        ]
-    )
-    func position(reading: Position) throws {
-        let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(RatingPickerLook.value(rating: 2, maximum: 5).string(in: locale) == reading.secondOfFive)
-        #expect(PageIndicatorLook.accessibility(page: 1, count: 5).value?.string(in: locale) == reading.secondOfFive)
-        #expect(BuiltStrings.string(StepProgressLook.place(2, of: 4, status: .current), in: locale)
-            == reading.currentStep)
     }
 }
