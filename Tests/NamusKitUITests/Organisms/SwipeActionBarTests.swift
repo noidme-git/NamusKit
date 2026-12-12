@@ -95,28 +95,41 @@ struct SwipeActionBarTests {
 
     /// The ring took its width from the ring sizes, so at the default size it floated 8 to 10 points off the button,
     /// and a button an app made wider than the ring had the ring drawn over its face.
+    /// The icon buttons' widths, the theme's and wider ones an app set, each with the bar's gap, the theme's and a
+    /// wider one.
+    nonisolated static let ringTokens: [(buttons: IconButtonTokens, bar: SwipeActionBarTokens)] = [
+        IconButtonTokens(), IconButtonTokens(diameters: [.regular: 64, .large: 80])
+    ].flatMap { buttons in [SwipeActionBarTokens(), SwipeActionBarTokens(ringGap: 10)].map { (buttons, $0) } }
+
+    /// The sizes and text scales a ring is drawn at.
+    nonisolated static let ringDrawings: [(size: ControlSize, textScale: CGFloat)] = [ControlSize.regular, .large]
+        .flatMap { size in [1, 1.5, 2].map { (size, CGFloat($0)) } }
+
     @Test(
         "A timed effect's ring clears its button by the tokens' gap, at every size, text scale and button width",
-        arguments: [IconButtonTokens(), IconButtonTokens(diameters: [.regular: 64, .large: 80])]
+        arguments: ringTokens, ringDrawings
     )
-    func ringEnclosesButton(buttons: IconButtonTokens) {
-        let theme = ResolvedTheme(theme: Theme(components: Theme.Components(iconButton: buttons)), settings: .standard)
-        for tokens in [SwipeActionBarTokens(), SwipeActionBarTokens(ringGap: 10)] {
-            let gap = tokens.ringGap(in: theme)
-            for size in [ControlSize.regular, .large] {
-                for textScale in [1, 1.5, 2] as [CGFloat] {
-                    let button = IconButtonMetrics(buttons, size: size, in: theme, textScale: textScale)
-                    let ring = SwipeActionBarLook.ringSide(around: button, tokens: tokens, in: theme)
-                    let inside = ring * (1 - 2 * RingMetrics.thicknessShare)
-                    #expect(abs(inside - (button.diameter + 2 * gap)) < 0.001, "\(size) at \(textScale)")
-                    let room = SwipeActionBarLook.ringRoom(ring: ring, button: button)
-                    #expect(abs(button.diameter + 2 * room - ring) < 0.001, "the button takes the ring's room")
-                }
-            }
-        }
+    func ringEnclosesButton(
+        tokens: (buttons: IconButtonTokens, bar: SwipeActionBarTokens),
+        drawing: (size: ControlSize, textScale: CGFloat)
+    ) {
+        let components = Theme.Components(iconButton: tokens.buttons)
+        let theme = ResolvedTheme(theme: Theme(components: components), settings: .standard)
+        let gap = tokens.bar.ringGap(in: theme)
+        let button = IconButtonMetrics(tokens.buttons, size: drawing.size, in: theme, textScale: drawing.textScale)
+        let ring = SwipeActionBarLook.ringSide(around: button, tokens: tokens.bar, in: theme)
+        let inside = ring * (1 - 2 * RingMetrics.thicknessShare)
+        #expect(abs(inside - (button.diameter + 2 * gap)) < 0.001)
+        let room = SwipeActionBarLook.ringRoom(ring: ring, button: button)
+        #expect(abs(button.diameter + 2 * room - ring) < 0.001, "the button takes the ring's room")
+    }
+
+    @Test("The ring's gap is the theme's smallest space unless the tokens set one, and no room is kept without a ring")
+    func ringDefaults() {
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
         #expect(SwipeActionBarTokens().ringGap(in: theme) == theme.spacing.xxSmall)
-        let none = IconButtonMetrics(buttons, size: .regular, in: theme, textScale: 1)
-        #expect(SwipeActionBarLook.ringRoom(ring: nil, button: none) == 0, "no room kept without a ring")
+        let button = IconButtonMetrics(IconButtonTokens(), size: .regular, in: theme, textScale: 1)
+        #expect(SwipeActionBarLook.ringRoom(ring: nil, button: button) == 0)
     }
 
     @Test("A long press shows each button large, with an allowance or an effect or neither")
@@ -161,33 +174,33 @@ struct SwipeActionBarTests {
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("account-42") })
     }
 
-    @Test("A tap plays a selection for undo and the app's own, and an impact for what acts on the card")
-    func haptics() {
-        let custom = SwipeActionBar.Kind.custom(id: "rewind", systemImage: "backward", title: Text(verbatim: "Rewind"))
-        #expect(SwipeActionBarLook.haptic(of: .undo) == .selection)
-        #expect(SwipeActionBarLook.haptic(of: custom) == .selection)
-        for kind in [SwipeActionBar.Kind.pass, .like, .highlight, .boost] {
-            #expect(SwipeActionBarLook.haptic(of: kind) == .impact, "\(kind)")
-        }
+    @Test("A tap plays a selection for undo and the app's own, and an impact for what acts on the card", arguments: [
+        (SwipeActionBar.Kind.undo, Theme.HapticEvent.selection),
+        (.custom(id: "rewind", systemImage: "backward", title: Text(verbatim: "Rewind")), .selection),
+        (.pass, .impact),
+        (.like, .impact),
+        (.highlight, .impact),
+        (.boost, .impact)
+    ])
+    func haptics(kind: SwipeActionBar.Kind, haptic: Theme.HapticEvent) {
+        #expect(SwipeActionBarLook.haptic(of: kind) == haptic)
     }
 
     /// At the largest text size, four or five buttons growing as icon buttons do ran past a narrow phone's width.
     @Test(
         "Four or five buttons, counted, unlimited or boosted, stay inside a narrow phone at every text size",
-        arguments: ScriptRenderingTests.textSizes
+        arguments: ScriptRenderingTests.textSizes, [4, 5]
     )
-    func fitsNarrowPhone(textSize: DynamicTypeSize) throws {
-        let four: [SwipeActionBar.Action] = [
-            .init(.pass), .init(.undo), .init(.highlight, quota: .limited(remaining: 3)), .init(.like)
+    func fitsNarrowPhone(textSize: DynamicTypeSize, count: Int) throws {
+        let actions: [SwipeActionBar.Action] = [
+            .init(.pass), .init(.undo), .init(.highlight, quota: .limited(remaining: 3)), .init(.like),
+            .init(.boost, quota: .unlimited, effectProgress: 0.4)
         ]
-        let five = four + [.init(.boost, quota: .unlimited, effectProgress: 0.4)]
-        for actions in [four, five] {
-            try ComponentScripts.expectInside(
-                SwipeActionBar(actions: actions) { _ in },
-                textSize: textSize,
-                width: ComponentScripts.narrowWidth
-            )
-        }
+        try ComponentScripts.expectInside(
+            SwipeActionBar(actions: Array(actions.prefix(count))) { _ in },
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
     }
 
     @Test("The text sizes the bar falls back to run from the largest before the accessibility sizes to the default")
