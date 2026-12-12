@@ -119,7 +119,7 @@ Open theme work, each with the step that owns it:
 - **The next component tokens**, so no component keeps a size or an opacity of its own: the watermark's opacity
   first (the last literal opacity in a component), then the badge's least side, the step marker's diameter, the
   slider track's thickness and the slider's dragging scale, each as tokens of its component in `Theme.Components`.
-- **Loaded images**: the molecules that load an image or an avatar through the app's `ImageLoader` add the one
+- **Loaded images**: the components that load an image or an avatar through the app's `ImageLoader` add the one
   place that asks the loader, with its own tests, when they're built.
 
 ## Rules every kit follows
@@ -151,9 +151,9 @@ all of this on every test run; a kit whose move into the levels hasn't merged ye
 
 | Level | In NamusKitUI | In every other kit |
 |---|---|---|
-| Atoms | the smallest views, modifiers and styles, and the values under them: theme, tokens, colour maths, surfaces | the smallest types: values, IDs, errors, protocols and seams |
-| Molecules | views made only of atoms | small compositions of atoms: codecs, policies, small helpers |
-| Organisms | views made of molecules and atoms | the services an app uses |
+| Atoms | the smallest views (one text, symbol, image, shape or surface, line, dot or track) and, beneath them, the foundations: theme, tokens, colour maths, values, and styles and behaviours that add no part of their own | the smallest types: values, IDs, errors, protocols and seams |
+| Molecules | two or more atoms as one unit | small compositions of atoms: codecs, policies, small helpers |
+| Organisms | views built from molecules, with or without atoms | the services an app uses |
 | Templates | screen layouts | ready-made wirings of organisms |
 | Pages | templates wired to state and logs | runnable examples |
 
@@ -186,13 +186,13 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
 - **Every language.** The kit's words ship in English, Hindi, Tamil and Telugu. A word that holds a count has a form
   for one and a form for several in each, resolved from the built bundle for 1 and 5. The release gate
   (`Tools/release-gate/run.sh`, see CONTRIBUTING.md) fails while a word awaits a speaker's review.
-- **Every script.** The atoms and molecules that hold words or numbers are drawn in Devanagari, Tamil and Telugu, and
-  in those scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn
-  in the script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an
-  ellipsis, a row's and a banner's title keeps all its ink when it wraps in a narrow space, and no title draws over
-  another part. A badge's and a chip's words take one line at the default sizes, by design, so there they're proven
-  whole at their own width, and at accessibility sizes wrapped in a narrow space. A brand font without those scripts
-  falls back to the system's.
+- **Every script.** The components that hold words or numbers are drawn in Devanagari, Tamil and Telugu, and in those
+  scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn in the
+  script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an ellipsis,
+  a row's and a banner's title keeps all its ink when it wraps in a narrow space, and no title draws over another part.
+  A badge's and a chip's words take one line at the default sizes, by design, so there they're proven whole at their own
+  width, and at accessibility sizes wrapped in a narrow space. A brand font without those scripts falls back to the
+  system's.
 - **The largest text size, on the Mac.** The suite runs with `swift test` on the Mac, where text doesn't grow with
   Dynamic Type: there AX5 proves the layouts it switches to (stacking, line limits, wrapping), not text grown to AX5's
   size. That takes a run on iOS, which this package's tests don't do yet.

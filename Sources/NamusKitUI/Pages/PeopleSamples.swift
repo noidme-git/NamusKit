@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules about a person and where they live: an avatar's presence dot, edit button and ring,
+/// The samples of the components about a person and where they live: an avatar's presence dot, edit button and ring,
 /// alone and together, a saved address on a card, and a stack of faces.
 enum PeopleSample: String, CaseIterable {
     case avatarPresence
@@ -16,7 +16,7 @@ enum PeopleSample: String, CaseIterable {
     case avatarStackOverflow
 }
 
-/// One of the people molecules' samples, drawn with the theme above it.
+/// One of the people samples, drawn with the theme above it.
 struct PeopleSampleView: View {
     let sample: PeopleSample
 

@@ -118,8 +118,8 @@ placeholders: "Loading", "Couldn't load" and "Hidden", what it hears of a progre
 gone, "In progress", what it hears of a segmented ring, such as "3 new" or "All seen", the actions offered in place of
 gestures: "Move to top left" and the other corners, and "Copy" on a QR code, the hint on a control people press and
 hold, "Choose it from the actions; a double tap does nothing", and the other name Voice Control answers to for a
-banner's close button, "Dismiss". The molecules add theirs: a price that's "Unavailable", "Rated 4.3 out of 5" and
-"1,204 ratings", "No ratings yet", a stepper's "Quantity", "Decrease quantity", "Increase quantity" and "Remove", a
+banner's close button, "Dismiss". Other components add theirs: a price that's "Unavailable", "Rated 4.3 out of 5"
+and "1,204 ratings", "No ratings yet", a stepper's "Quantity", "Decrease quantity", "Increase quantity" and "Remove", a
 range slider's "Price, minimum" and "Price, maximum", a chip group's "3 of 5" and "You can choose up to 5", a filter's
 "Remove filter Red", "Sort", "Tries loading it again", "Try Again" and "Still couldn't load".
 A word that holds a count has a form for one and a form for several in each language, and so does a count with its
@@ -137,9 +137,11 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 ## Topics
 
-The kit's parts are grouped by level, as its folders are: atoms are the smallest views, styles and modifiers, and the
-values under them (the theme, tokens, colour and surfaces); molecules are made of atoms. Each part's documentation
-ends with what it's made of and what uses it.
+The kit's parts are grouped by level, as its folders are. An atom is the smallest view: one text, symbol, image, shape
+or surface, line, dot or track. Beneath the atoms, in the same folder, are the foundations: the theme and its parts,
+tokens, colour, and the styles, behaviours and layout that add no part of their own. A molecule is two or more atoms as
+one unit, and an organism is built from molecules, with or without atoms. Each part's documentation ends with what
+it's made of and what uses it.
 
 ### Essentials
 
@@ -266,173 +268,186 @@ ends with what it's made of and what uses it.
 - ``Spacing``
 - ``Motion``
 - ``HitArea``
+- ``TextRole``
 
-### Atoms: styling modifiers
+### Atoms: styles, behaviours and layout
+
+- ``SwiftUI/View/textRole(_:)``
+- ``SwiftUI/View/textStyle(_:)``
+- ``SwiftUI/View/motion(_:value:)``
+- ``SwiftUI/View/motionTransition(_:)``
+- ``SwiftUI/View/minimumHitArea(_:)``
+- ``TextButtonStyle``
+- ``CaptionLabelStyle``
+- ``SwiftUI/View/skeleton(_:)``
+- ``SwiftUI/View/haptic(_:trigger:)``
+- ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text,_)``
+- ``SwiftUI/View/snapsToCorners(allowed:corner:)``
+- ``ScreenCorner``
+- ``FlowStack``
+- ``SwiftUI/View/log(_:)``
+
+### Atoms: surfaces and overlays
 
 - ``SurfaceRole``
 - ``GlassSurface``
 - ``SwiftUI/View/surface(_:isSelected:isFocused:isInvalid:isInteractive:)``
 - ``SwiftUI/View/surface(_:in:isSelected:isFocused:isInvalid:isInteractive:)``
-- ``TextRole``
-- ``SwiftUI/View/textRole(_:)``
-- ``SwiftUI/View/textStyle(_:)``
-- ``SwiftUI/View/motion(_:value:)``
-- ``SwiftUI/View/motionTransition(_:)``
-- ``SwiftUI/View/haptic(_:trigger:)``
-- ``SwiftUI/View/minimumHitArea(_:)``
-- ``SwiftUI/View/log(_:)``
-
-### Atoms: buttons and fields
-
-- ``PrimaryButtonStyle``
-- ``SecondaryButtonStyle``
-- ``FloatingButtonStyle``
-- ``TextButtonStyle``
 - ``CardSurfaceButtonStyle``
-- ``IconButton``
-- ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
+- ``SwiftUI/View/legibilityScrim(edge:)``
 
-### Atoms: people, labels and symbols
+### Atoms: symbols, marks and placeholders
 
-- ``Avatar``
-- ``Badge``
-- ``Chip``
-- ``ChipToggleStyle``
 - ``Icon``
 - ``Separator``
+- ``RatingSymbol``
+- ``IndicatorDot``
+- ``SelectionMark``
+- ``StepConnector``
+- ``SkeletonBlock``
 
-### Atoms: text, prices and counts
+### Atoms: text and counts
 
-- ``PriceText``
-- ``OriginalPriceText``
 - ``CountText``
-- ``CountdownText``
 - ``TimestampText``
 - ``StockStatusText``
 - ``MatchHighlightText``
 
-### Atoms: marks
-
-- ``RatingSymbol``
-- ``IndicatorDot``
-- ``SelectionMark``
-- ``VerificationBadge``
-- ``StepMarker``
-- ``StepConnector``
-- ``SwipeStamp``
-
-### Atoms: placeholders
-
-- ``ImagePlaceholder``
-- ``SkeletonBlock``
-- ``SwiftUI/View/skeleton(_:)``
-
-### Atoms: controls and gauges
+### Atoms: controls and gestures
 
 - ``SymbolToggleStyle``
-- ``SelectionMarkToggleStyle``
-- ``Swatch``
-- ``CapacityGaugeStyle``
-- ``RingGaugeStyle``
-
-### Atoms: rings
-
-- ``RingProgressViewStyle``
-- ``SegmentedRing``
-
-### Atoms: gestures
-
 - ``SwiftUI/View/edgeSwipeAction(edge:systemImage:label:threshold:perform:)-(_,_,Text,_,_)``
 - ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``
-- ``SwiftUI/View/snapsToCorners(allowed:corner:)``
-- ``ScreenCorner``
-- ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text,_)``
 - ``ActionSource``
-
-### Atoms: layout and overlays
-
-- ``FlowStack``
-- ``SwiftUI/View/legibilityScrim(edge:)``
-- ``SwiftUI/View/concealed(_:label:)``
 
 ### Atoms: conversation shapes, marks and text
 
 - ``BubbleShape``
 - ``DeliveryMark``
 - ``DurationText``
-- ``WaveformBars``
-- ``TypingDots``
-- ``CaptionLabelStyle``
 - ``DistanceText``
-- ``CodeGroupsText``
-- ``SwiftUI/View/watermark(_:)``
 
-### Molecules
+### Molecules: buttons and fields
 
+- ``PrimaryButtonStyle``
+- ``SecondaryButtonStyle``
+- ``FloatingButtonStyle``
+- ``IconButton``
+- ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
+
+### Molecules: people, labels and symbols
+
+- ``Avatar``
+- ``Badge``
+- ``Chip``
+- ``ChipToggleStyle``
 - ``IconTile``
+
+### Molecules: prices, ratings and counts
+
+- ``PriceText``
+- ``OriginalPriceText``
+- ``CountdownText``
+- ``RatingIndicator``
+
+### Molecules: marks, placeholders and covers
+
+- ``VerificationBadge``
+- ``StepMarker``
+- ``SwipeStamp``
+- ``ImagePlaceholder``
+- ``SwiftUI/View/concealed(_:label:)``
+
+### Molecules: controls, gauges and rings
+
+- ``SelectionMarkToggleStyle``
+- ``Swatch``
+- ``CapacityGaugeStyle``
+- ``RingGaugeStyle``
+- ``RingProgressViewStyle``
+- ``SegmentedRing``
+
+### Molecules: rows, banners and content
+
 - ``ListRow``
 - ``Banner``
 - ``BannerAnnouncement``
 - ``SwiftUI/View/bannerAnnounces(_:)``
 - ``BannerStyle``
 - ``SwiftUI/View/bannerStyle(_:)``
-- ``EmptyState``
-- ``QRCodeImage``
-- ``SwiftUI/View/qrCodeCopyable(_:)``
 - ``RatingPicker``
 - ``PageIndicator``
-- ``TagList``
-- ``Countdown``
-- ``StepProgress``
-- ``StatusTimeline``
 - ``SectionHeader``
 - ``ExpandableText``
-- ``FactRow``
 
-### Molecules: prices and ratings
-
-- ``PriceLabel``
-- ``RatingIndicator``
-
-### Molecules: choosing and adjusting
+### Molecules: choosing, adjusting and confirming
 
 - ``QuantityStepper``
 - ``RangeSlider``
-- ``ChipGroup``
-- ``FilterToken``
 - ``SortMenu``
+- ``HoldToConfirmButton``
 
-### Molecules: images, failures and actions
-
-- ``LoadedImage``
-- ``ActionBar``
-- ``BarAction``
-
-### Molecules: forms
+### Molecules: forms, notes and links
 
 - ``PhoneField``
-- ``FormField``
 - ``CooldownButton``
-
-### Molecules: notes, features and held-back content
-
 - ``Footnote``
-- ``FeatureRow``
-- ``GatedContent``
 - ``SponsoredMark``
 - ``LinkConfirmation``
 - ``SwiftUI/View/confirmsOpeningLinks(_:)``
 
-### Molecules: entry, feedback and people
+### Molecules: entry and feedback
+
+- ``SearchField``
+- ``SearchSuggestionRow``
+- ``CopyableText``
+- ``Toast``
+- ``SwiftUI/View/toast(item:edge:duration:content:)``
+
+### Molecules: conversation
+
+- ``TimestampLine``
+- ``InlineNotice``
+- ``SendButton``
+- ``WaveformBars``
+- ``TypingDots``
+- ``CodeGroupsText``
+- ``SwiftUI/View/watermark(_:)``
+
+### Molecules: measures and the camera
+
+- ``ScaleIndicator``
+- ``ShutterButton``
+
+### Organisms: content, progress and empty states
+
+- ``EmptyState``
+- ``TagList``
+- ``FactRow``
+- ``Countdown``
+- ``StepProgress``
+- ``StatusTimeline``
+
+### Organisms: prices, choosing and actions
+
+- ``PriceLabel``
+- ``ChipGroup``
+- ``FilterToken``
+- ``LoadedImage``
+- ``ActionBar``
+- ``BarAction``
+
+### Organisms: forms, features and held-back content
+
+- ``FormField``
+- ``FeatureRow``
+- ``GatedContent``
+
+### Organisms: entry, feedback and people
 
 - ``HistogramRow``
 - ``SwipeActionBar``
-- ``SearchField``
-- ``SearchSuggestionRow``
-- ``Toast``
-- ``SwiftUI/View/toast(item:edge:duration:content:)``
 - ``CodeField``
-- ``CopyableText``
 - ``AddressCard``
 - ``Avatar/presence(_:)``
 - ``Avatar/editable(action:)``
@@ -441,48 +456,41 @@ ends with what it's made of and what uses it.
 - ``DecoratedAvatar``
 - ``AvatarStack``
 
-### Molecules: codes, choices, confirming and allowances
+### Organisms: codes, choices and allowances
 
 - ``CouponField``
 - ``NumberPad``
 - ``PollOptionRow``
 - ``SuggestionChips``
-- ``HoldToConfirmButton``
 - ``QuotaMeter``
 
-### Molecules: conversation
+### Organisms: conversation
 
-- ``TimestampLine``
 - ``ReceiptRow``
-- ``InlineNotice``
 - ``TypingIndicator``
 - ``ReactionStrip``
 - ``ReactionPicker``
 - ``VoiceClipPlayer``
 - ``TransferOverlay``
-- ``SendButton``
 - ``JumpButton``
 
-### Molecules: calls
+### Organisms: calls
 
 - ``ActionTile``
 - ``CallHeader``
 - ``CallRow``
 
-### Molecules: measures and tables
+### Organisms: measures and tables
 
-- ``ScaleIndicator``
 - ``ThresholdNote``
 - ``CompletenessCard``
 - ``DataTable``
 
-### Molecules: places, contacts, the camera and settings
+### Organisms: places, contacts, codes and settings
 
 - ``PlaceRow``
 - ``SharedContactCard``
-- ``ShutterButton``
-- ``ThemePicker``
-
-### Organisms
-
+- ``QRCodeImage``
+- ``SwiftUI/View/qrCodeCopyable(_:)``
 - ``SecurityCodeCard``
+- ``ThemePicker``

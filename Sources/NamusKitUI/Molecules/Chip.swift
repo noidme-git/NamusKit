@@ -8,7 +8,7 @@ import SwiftUI
 /// selection never shows by colour alone; VoiceOver reports it as selected. A chip given a tone, such as a tag two
 /// people share or the reaction a person gave, is drawn in that tone's quiet colours without being selected: no
 /// checkmark, and no selected trait. Selection wins over a tone. The accessory sits after the title, on the same
-/// surface, for what a molecule adds to a chip: a remove button, a count, a "+".
+/// surface, for what a component adds to a chip: a remove button, a count, a "+".
 ///
 /// ```swift
 /// Chip("Design", systemImage: "paintbrush")
@@ -30,7 +30,7 @@ import SwiftUI
 /// Its shape, edge, padding and type come from the theme, and an app changes them for every chip, or for the chips of
 /// one part of it, with ``ChipTokens``. Its title stays on one line, and wraps at the accessibility text
 /// sizes rather than being cut short. VoiceOver reads the symbol and title as one element, selected or not, and the
-/// accessory as its own elements, so a remove button keeps its name; a molecule that wants one element for all of it,
+/// accessory as its own elements, so a remove button keeps its name; a component that wants one element for all of it,
 /// such as a reaction's "Thumbs up, 3, including you", combines them and gives the label. A tone is colour alone, so
 /// say what it means another way too: a symbol, or the words VoiceOver reads. With Differentiate Without Color on, a
 /// chip in a tone is outlined in it as well. The chip only draws, and writes
@@ -194,8 +194,8 @@ extension Chip where Accessory == EmptyView {
 
 /// A chip drawn as the label of a button that acts, such as a suggestion people tap to send: the chip's chrome, as
 /// something people act on, so it takes the theme's edge for controls where the theme draws one. The button around it
-/// reads it, writes its taps and draws the focus ring; the chip only draws. Internal: a molecule that offers actions as
-/// chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
+/// reads it, writes its taps and draws the focus ring; the chip only draws. Internal: a component that offers actions
+/// as chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
 struct ChipButtonLabel: View {
     /// The chip's words.
     let title: Text

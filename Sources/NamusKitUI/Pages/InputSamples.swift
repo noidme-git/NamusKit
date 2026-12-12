@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules people choose and adjust with: the quantity stepper, the range slider, the chip group,
+/// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
 /// the filter token, the sort menu, a poll's options, suggestion chips and the hold-to-confirm button.
 enum InputSample: String, CaseIterable {
     case quantityStepper
@@ -18,7 +18,7 @@ enum InputSample: String, CaseIterable {
     case holdToConfirmButton
 }
 
-/// One of the input molecules' samples, drawn with the theme above it.
+/// One of the input samples, drawn with the theme above it.
 struct InputSampleView: View {
     let sample: InputSample
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules that measure or set out values: the scale indicator, the threshold note, the
+/// The samples of the components that measure or set out values: the scale indicator, the threshold note, the
 /// completeness card and the data table.
 enum MeasureSample: String, CaseIterable {
     case scaleIndicator
@@ -13,7 +13,7 @@ enum MeasureSample: String, CaseIterable {
     case dataTableUnits
 }
 
-/// One of the measuring molecules' samples, drawn with the theme above it.
+/// One of the measuring samples, drawn with the theme above it.
 struct MeasureSampleView: View {
     let sample: MeasureSample
 

@@ -8,7 +8,7 @@ import Testing
 /// and the largest: what they draw stays inside their frame, numbers are drawn in the script's own digits, and words
 /// and numbers aren't cut short or drawn over the view's other parts. Before, no test drew a word of these scripts, and
 /// the largest text size was only checked to draw something. Each view's script tests sit at its level, beside its
-/// other tests or in ``ScriptRenderingMoleculeTests``.
+/// other tests or in ``ScriptRenderingMoleculeTests`` and ``ScriptRenderingOrganismTests``.
 ///
 /// A view that cuts text short ends it in an ellipsis where it runs out of room, so it draws the text, and the same
 /// text with more after it, alike: that's how these tests find text cut short inside a fixed frame. Where a view grows

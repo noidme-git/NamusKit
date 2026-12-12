@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules people fill in forms with: the phone number field, the form field and the cooldown
+/// The samples of the components people fill in forms with: the phone number field, the form field and the cooldown
 /// button.
 enum FormSample: String, CaseIterable {
     case phoneField
@@ -15,7 +15,7 @@ enum FormSample: String, CaseIterable {
     case cooldownButtonReady
 }
 
-/// One of the form molecules' samples, drawn with the theme above it.
+/// One of the form samples, drawn with the theme above it.
 struct FormSampleView: View {
     let sample: FormSample
 

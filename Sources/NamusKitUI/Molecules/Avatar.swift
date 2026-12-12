@@ -28,13 +28,13 @@ import SwiftUI
 /// - Used by: ``ListRow``'s leading content, ``AvatarStack``, ``ReceiptRow``, ``SharedContactCard``, and an app's
 ///   people.
 public struct Avatar: View {
-    /// The person's or group's name: what the molecules that show several avatars, such as a stack of faces, read
+    /// The person's or group's name: what the components that show several avatars, such as a stack of faces, read
     /// for the avatars they show.
     let name: String
     private let image: Image?
     private let systemImage: String?
     private let colorSeed: String?
-    /// How large the circle is: what the molecules that add to an avatar, such as its presence dot, size their parts
+    /// How large the circle is: what the components that add to an avatar, such as its presence dot, size their parts
     /// by.
     let size: Size
 
