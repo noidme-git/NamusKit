@@ -2177,7 +2177,7 @@ defined where 7.8 says.
 | `span` | Span | in a source file | the primary location (7.2) |
 | `pointer` | string | in a JSON file | an RFC 6901 JSON Pointer to the value (7.2) |
 | `offset` | integer | in an IR formula that does not parse | the place in the formula's text, in Unicode scalars from 0, as 0.1 §14 defines |
-| `rule` | string | always | the number of the section of this document that defines the rule, such as `8.10.3` |
+| `rule` | string | always | the section that defines the rule: of this document, such as `8.10.3`, or of the 0.1 format, such as `0.1 §8` |
 | `found` | string | when the problem is one word or token | the word or token as written, cut to its first 64 Unicode scalars |
 | `candidates` | list of strings | for a name nothing declares, when names are declared there | the declared names, nearest first (7.5) |
 | `related` | list of Related | when another place explains the problem | secondary locations, at most 8, in the order of 7.4 |
