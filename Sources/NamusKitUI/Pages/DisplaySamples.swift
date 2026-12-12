@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules that show something: the price label, the rating indicator, the loaded image, the
+/// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
 /// failed empty state, the action bar, the allowance meter and a message's receipt rows.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
@@ -22,7 +22,7 @@ enum DisplaySample: String, CaseIterable {
     case receiptRowMember
 }
 
-/// One of the display molecules' samples, drawn with the theme above it.
+/// One of the display samples, drawn with the theme above it.
 struct DisplaySampleView: View {
     let sample: DisplaySample
 

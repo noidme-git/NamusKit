@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules people type or copy into: the search field, the suggestion rows under it, the code
+/// The samples of the components people type or copy into: the search field, the suggestion rows under it, the code
 /// field, the copyable text, the coupon field and the passcode pad.
 enum EntrySample: String, CaseIterable {
     case searchField
@@ -22,7 +22,7 @@ enum EntrySample: String, CaseIterable {
     case numberPadLocked
 }
 
-/// One of the entry molecules' samples, drawn with the theme above it.
+/// One of the entry samples, drawn with the theme above it.
 struct EntrySampleView: View {
     let sample: EntrySample
 

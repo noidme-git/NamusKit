@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The samples of the molecules an app's settings are made of: the theme picker, following the system, and dark in
+/// The samples of the components an app's settings are made of: the theme picker, following the system, and dark in
 /// high contrast.
 enum SettingSample: String, CaseIterable {
     case themePicker
     case themePickerDark
 }
 
-/// One of the settings molecules' samples, drawn with the theme above it.
+/// One of the settings samples, drawn with the theme above it.
 struct SettingSampleView: View {
     let sample: SettingSample
 
