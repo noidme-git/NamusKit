@@ -41,8 +41,7 @@ import SwiftUI
 ///
 /// - Made of: a ``Banner`` in the warning tone for the warning, a ``QRCodeImage``, a ``CodeGroupsText``, a
 ///   ``VerificationBadge``, and buttons in the kit's styles, on the card surface, from ``SecurityCodeCardTokens``. It's
-///   an organism, not the molecule the catalogue first listed, because the banner is a molecule and the QR code an
-///   organism.
+///   an organism: the banner is a molecule and the QR code an organism.
 /// - Used by: an app's contact verification and device pairing screens.
 public struct SecurityCodeCard: View {
     /// Whether the person has compared the code, and whether it has changed since.
