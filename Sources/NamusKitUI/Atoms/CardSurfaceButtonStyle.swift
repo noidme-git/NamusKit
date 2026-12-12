@@ -33,7 +33,7 @@ import SwiftUI
 /// reached. Give the card's other actions a context menu or accessibility actions.
 ///
 /// - Made of: the theme's card surface, raised under a pointer, with the kit's press response.
-/// - Used by: an app's cards that open something.
+/// - Used by: ``AddressCard``, and an app's cards that open something.
 public struct CardSurfaceButtonStyle: ButtonStyle {
     private let isSelected: Bool
 

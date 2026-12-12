@@ -21,7 +21,7 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` drawn empty in the colour for marks, and the same ``Icon`` filled in the tone over it, to its
 ///   share.
-/// - Used by: ``RatingPicker``, and an app's ratings, a row of them per rating.
+/// - Used by: ``RatingIndicator``, ``RatingPicker``, and an app's ratings, a row of them per rating.
 public struct RatingSymbol: View {
     /// How large a rating symbol is.
     public enum Size: Sendable, Hashable, CaseIterable {

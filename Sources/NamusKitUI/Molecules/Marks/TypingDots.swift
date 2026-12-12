@@ -23,7 +23,7 @@ import SwiftUI
 /// when someone stops. They only draw, and write nothing to the log.
 ///
 /// - Made of: three dots on one canvas, in the palette's colour for marks, moved by the theme's pulse.
-/// - Used by: an app's typing bubbles, on a ``BubbleShape``.
+/// - Used by: ``TypingIndicator``, and an app's typing bubbles, on a ``BubbleShape``.
 public struct TypingDots: View {
     /// Creates the dots.
     public init() {}

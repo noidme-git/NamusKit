@@ -27,7 +27,8 @@ import SwiftUI
 /// - Made of: the count or words in the caption style, or an ``Icon``, on the tone's fill in the theme's
 ///   small-control shape.
 /// - Used by: ``ListRow``'s trailing content, ``AvatarStack``'s count of the rest, ``SwipeActionBar``'s allowances,
-///   and an app's counts, labels and marks.
+///   ``ActionTile``'s count, ``AddressCard``, ``JumpButton``, ``PriceLabel``, ``VoiceClipPlayer``, and an app's counts,
+///   labels and marks.
 public struct Badge: View {
     private enum Content: Equatable {
         case count(BadgeCount)

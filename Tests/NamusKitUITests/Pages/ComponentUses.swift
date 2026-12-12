@@ -1,0 +1,203 @@
+import Foundation
+
+/// Which of the kit's public components use which, read from its sources, so each component's "Used by" line can be
+/// checked against the components that use it.
+///
+/// A component uses another where its code names it: a type by its name, a modifier by a call on a view, a style by its
+/// shorthand, as `.buttonStyle(.primary)` names ``PrimaryButtonStyle``; directly, or through the kit's internal types
+/// and modifiers, but never through another public component. A word in a string or a comment, a preview, or a type
+/// nested in a component, such as `Avatar.Size`, doesn't use it.
+struct ComponentUses {
+    /// The folders, under the sources, whose components are foundations, beneath the atoms: the theme, tokens, colour,
+    /// values, styles, layout, logging and accessibility (docs/KITS.md). Nearly every component uses them, so their
+    /// "Used by" lines say so in a sentence rather than by name.
+    static let foundationFolders = [
+        "Atoms/Theme/", "Atoms/Tokens/", "Atoms/Color/", "Atoms/Values/", "Atoms/Styles/", "Atoms/Layout/",
+        "Atoms/Logging/", "Atoms/Accessibility/"
+    ]
+
+    /// The folders whose code uses components: the pages only show them.
+    static let levelFolders = ["Atoms/", "Molecules/", "Organisms/", "Templates/"]
+
+    /// The public components each public component is used by, by name: a type's, or a modifier's.
+    let users: [String: Set<String>]
+
+    /// The uses, in `files`, of `components`, the public components' names.
+    init(files: [KitSources.File], components: Set<String>) {
+        let files = files.filter { file in Self.levelFolders.contains(where: file.path.hasPrefix) }
+        let blocks = files.flatMap { SourceBlock.blocks(in: KitSources.code(of: $0.text)) }
+        var styles: [String: String] = [:]
+        for shorthand in files.flatMap({ KitSources.styleShorthands(in: $0.text) }) {
+            styles["\(shorthand.modifier).\(shorthand.shorthand)"] = shorthand.style
+        }
+        let types = components.union(blocks.filter { $0.kind == .type && !$0.isPublic }.map(\.owner))
+        let modifiers = Set(blocks.filter { $0.kind == .modifier }.map(\.owner))
+        var edges: [String: Set<String>] = [:]
+        for block in blocks {
+            edges[block.owner, default: []].formUnion(block.uses(types: types, modifiers: modifiers, styles: styles))
+        }
+        var users: [String: Set<String>] = [:]
+        for user in components {
+            var seen: Set<String> = []
+            var pending = Array(edges[user] ?? [])
+            while let next = pending.popLast() {
+                guard seen.insert(next).inserted else { continue }
+                if components.contains(next) {
+                    if next != user {
+                        users[next, default: []].insert(user)
+                    }
+                } else {
+                    pending.append(contentsOf: edges[next] ?? [])
+                }
+            }
+        }
+        self.users = users
+    }
+}
+
+/// A top-level declaration's code in the kit's sources: a type's, a modifier's, or another member of an extension,
+/// which is part of the type it extends.
+struct SourceBlock {
+    /// What a block declares.
+    enum Kind {
+        case type, modifier, member
+    }
+
+    let kind: Kind
+    /// The type or modifier it declares or is part of.
+    let owner: String
+    /// Whether it's declared public.
+    let isPublic: Bool
+    /// Its code, with strings emptied and comments left out.
+    let code: String
+
+    /// The types among `types` and the modifiers among `modifiers` its code uses, and the styles it names by their
+    /// shorthands in `styles`, keyed "modifier.shorthand".
+    func uses(types: Set<String>, modifiers: Set<String>, styles: [String: String]) -> Set<String> {
+        var uses: Set<String> = []
+        for match in code.matches(of: /[A-Za-z_]\w*/) {
+            let word = String(match.output)
+            guard word.first?.isUppercase == true, types.contains(word),
+                  !Self.isNested(code[match.range.upperBound...]),
+                  !Self.isMember(code[..<match.range.lowerBound]) else { continue }
+            uses.insert(word)
+        }
+        for match in code.matches(of: /\.\s*([a-z]\w*)\s*\(/) {
+            let name = String(match.output.1)
+            let receiver = Self.receiver(of: code[..<match.range.lowerBound])
+            if modifiers.contains(name), receiver?.first?.isUppercase != true {
+                uses.insert(name)
+            }
+        }
+        if kind == .modifier {
+            // Inside a modifier, another is called on the view it modifies without a dot.
+            for match in code.matches(of: /(?:^|[\s({,])([a-z]\w*)\(/) where match.output.1 != owner {
+                let name = String(match.output.1)
+                if modifiers.contains(name) {
+                    uses.insert(name)
+                }
+            }
+        }
+        for match in code.matches(of: /\.([a-z]\w*)\(\s*\.([a-z]\w*)/) {
+            if let style = styles["\(match.output.1).\(match.output.2)"] {
+                uses.insert(style)
+            }
+        }
+        return uses
+    }
+
+    /// Whether the code after a type's name goes on to a type nested in it, as `.Size` after `Avatar`.
+    private static func isNested(_ after: Substring) -> Bool {
+        let rest = after.drop(while: \.isWhitespace)
+        return rest.first == "." && rest.dropFirst().drop(while: \.isWhitespace).first?.isUppercase == true
+    }
+
+    /// Whether the code before a name makes it a member of something else, as `Size` in `Avatar.Size`.
+    private static func isMember(_ before: Substring) -> Bool {
+        before.reversed().drop(while: \.isWhitespace).first == "."
+    }
+
+    /// The name a call's dot follows, `Self` in `Self.tap(…)`; nil where an expression, such as a view built on the
+    /// line above, does.
+    private static func receiver(of before: Substring) -> Substring? {
+        let trimmed = before.reversed().drop(while: \.isWhitespace)
+        let name = trimmed.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+        return name.isEmpty ? nil : Substring(name.reversed())
+    }
+
+    /// The blocks of a file's `code`: each top-level type, each modifier, and each other member of an extension, as
+    /// part of the type it extends; previews, and the extensions that declare a style's shorthands, left out.
+    static func blocks(in code: String) -> [SourceBlock] {
+        let lines = code.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let type = /^(public )?(?:\w+ )*?(?:struct|enum|class|actor|protocol) (\w+)/
+        var blocks: [SourceBlock] = []
+        var index = 0
+        while index < lines.count {
+            let line = lines[index].replacing(/^(?:@\w+(?:\([^)]*\))?\s+)+/, with: "")
+            let isDeclaration = line.first?.isLetter == true || line.hasPrefix("#Preview")
+            let end = isDeclaration ? Self.end(of: index, in: lines) : index
+            defer { index = end + 1 }
+            if let match = line.firstMatch(of: type) {
+                blocks.append(SourceBlock(
+                    kind: .type,
+                    owner: String(match.output.2),
+                    isPublic: match.output.1 != nil,
+                    code: lines[index...end].joined(separator: "\n")
+                ))
+            } else if let match = line.firstMatch(of: /^(?:public |private |fileprivate )?extension (\w+)/),
+                      !line.contains(" where Self == "), end > index {
+                blocks += members(of: String(match.output.1), in: Array(lines[(index + 1)..<end]))
+            }
+        }
+        return blocks
+    }
+
+    /// The last line of the declaration starting at `start`: where its braces close, or the line before the next
+    /// declaration where it has none, as an import.
+    static func end(of start: Int, in lines: [String]) -> Int {
+        var depth = 0
+        var opened = false
+        for index in start..<lines.count {
+            let line = lines[index]
+            if !opened, index > start, let first = line.first, !first.isWhitespace, first != "{" {
+                return index - 1
+            }
+            depth += line.count { $0 == "{" } - line.count { $0 == "}" }
+            opened = opened || line.contains("{")
+            if opened, depth <= 0 {
+                return index
+            }
+        }
+        return lines.count - 1
+    }
+
+    /// The members of an extension of `type` whose body is `lines`: a modifier for each function an `extension View`
+    /// declares, and for each public one returning a view that another extension declares; each other member part of
+    /// `type`.
+    static func members(of type: String, in lines: [String]) -> [SourceBlock] {
+        var members: [[String]] = []
+        var depth = 0
+        for line in lines {
+            let startsMember = depth == 0 && line.hasPrefix("    ") && !line.hasPrefix("     ")
+                && !line.hasPrefix("    }")
+            let followsAttribute = members.last?.last?.wholeMatch(of: /\s*@\w+(?:\(.*\))?/) != nil
+            if startsMember, !followsAttribute {
+                members.append([line])
+            } else if !members.isEmpty {
+                members[members.count - 1].append(line)
+            }
+            depth += line.count { $0 == "{" } - line.count { $0 == "}" }
+        }
+        let function = /^\s*(?:@\w+(?:\([^)]*\))?\s+)*(public )?(?:\w+ )*?func (\w+)/
+        return members.map { member in
+            let code = member.joined(separator: "\n")
+            let signature = code.prefix { $0 != "{" }
+            guard let match = code.firstMatch(of: function), !signature.contains("static "),
+                  type == "View" || (match.output.1 != nil && signature.contains("some View")) else {
+                return SourceBlock(kind: .member, owner: type, isPublic: false, code: code)
+            }
+            let isPublic = match.output.1 != nil
+            return SourceBlock(kind: .modifier, owner: String(match.output.2), isPublic: isPublic, code: code)
+        }
+    }
+}

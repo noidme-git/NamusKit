@@ -27,7 +27,8 @@ extension View {
     /// label.
     ///
     /// - Made of: a blur, an ``Icon`` of a lock and the app's label on the theme's floating-control surface.
-    /// - Used by: an app's photos and details shared only once allowed.
+    /// - Used by: ``FactRow``, ``GatedContent``, ``LoadedImage``'s hidden previews, and an app's photos and details
+    ///   shared only once allowed.
     ///
     /// - Parameters:
     ///   - isConcealed: Whether the view is hidden.

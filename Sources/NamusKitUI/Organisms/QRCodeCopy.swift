@@ -19,7 +19,7 @@ extension View {
     /// who can't scan it the string another way, such as text they read out.
     ///
     /// - Made of: an environment value the codes below read.
-    /// - Used by: an app's pairing screens.
+    /// - Used by: ``SecurityCodeCard``, and an app's pairing screens.
     ///
     /// - Parameter isCopyable: Whether codes offer a Copy action.
     public func qrCodeCopyable(_ isCopyable: Bool) -> some View {

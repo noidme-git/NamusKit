@@ -18,7 +18,7 @@ import SwiftUI
 /// Don't use it for a price people pay: that's ``PriceText``. Strike only a price the product really sold at.
 ///
 /// - Made of: the caption and the struck amount, in the secondary text role, formatted as ``PriceText`` formats one.
-/// - Used by: an app's product prices.
+/// - Used by: ``PriceLabel``, and an app's product prices.
 public struct OriginalPriceText: View {
     private let price: Price
     private let caption: Text?
