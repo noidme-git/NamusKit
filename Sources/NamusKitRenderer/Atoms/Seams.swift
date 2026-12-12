@@ -74,12 +74,17 @@ public protocol InAppLinkOpener: Sendable {
 /// definition says can reach a URL or a header of its own. The client sends it under the backend's base URL the way
 /// the app's Swift set the backend up: with the credential the manifest names attached, on its network route, and
 /// paced by its write budget when the request writes. ``APIBackendClient`` is one, over NamusKitAPI's `APIClient`.
-/// What comes back is untrusted: the renderer reads it through NamusKitLanguage's `ContentDecoder`, or verifies it as
-/// signed settings, before anything uses it.
+/// What comes back is untrusted: the renderer refuses a body longer than the request's `maximumResponseBytes`, and
+/// reads the rest through NamusKitLanguage's `ContentDecoder`, or verifies it as signed settings, before anything uses
+/// it. A client whose transport can stop reading at that size should, so a body that large never fills memory; one
+/// that reads a whole body first, as ``APIBackendClient`` does, leaves the refusal to the renderer.
 ///
 /// Until an app gives one, `api.send` is refused as unavailable and settings keep their bundled defaults.
 public protocol BackendClient: Sendable {
-    /// Sends `request`, and returns the body of a successful response, of at most its `maximumResponseBytes`.
+    /// Sends `request`, and returns the body of a successful response.
+    ///
+    /// Stop reading the body once it's longer than the request's `maximumResponseBytes`, where the transport can: the
+    /// renderer refuses a longer body either way.
     ///
     /// - Throws: What the request failed with, which runs the action's `catch`.
     func send(_ request: BackendRequest) async throws -> Data
@@ -108,7 +113,8 @@ public struct BackendRequest: Hashable, Sendable {
     public let isWrite: Bool
     /// Whether sending it twice does no more than once, so a client may retry it.
     public let isIdempotent: Bool
-    /// The most bytes the response's body may hold.
+    /// The most bytes the response's body may hold: the endpoint's own limit, or else the app's. The renderer refuses
+    /// a longer body.
     public let maximumResponseBytes: Int
     /// How long one attempt may take, as the endpoint declares it; nil when it declares none, which leaves it to the
     /// client. The renderer stops waiting for the whole request at the same time, or at its own timeout when there's

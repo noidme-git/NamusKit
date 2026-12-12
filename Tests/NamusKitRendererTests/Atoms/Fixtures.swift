@@ -172,12 +172,25 @@ enum SystemFixture {
         return (run, session, buttons)
     }
 
-    /// A run of the shop example on its product screen, with `backends` answering, and its add button.
+    /// A run of the shop example on its product screen, with `backends` answering, and its add button; its
+    /// `addToCart` endpoint declares `maxResponseBytes` when it's given.
     static func productScreen(
         backends: ScriptedBackends?,
-        limits: RendererLimits = .standard
+        limits: RendererLimits = .standard,
+        maxResponseBytes: Int? = nil
     ) async throws -> (TestRun, ScreenSession, ResolvedNode) {
-        let contents = try ExampleProjects.contents("shop")
+        var contents = try ExampleProjects.contents("shop")
+        if let maxResponseBytes {
+            let path = "data/shop.namus.json"
+            let file = try #require(contents[path])
+            var data = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+            var endpoints = try #require(data["endpoints"] as? [String: Any])
+            var addToCart = try #require(endpoints["addToCart"] as? [String: Any])
+            addToCart["maxResponseBytes"] = maxResponseBytes
+            endpoints["addToCart"] = addToCart
+            data["endpoints"] = endpoints
+            contents[path] = try JSONSerialization.data(withJSONObject: data, options: [.sortedKeys, .withoutEscapingSlashes])
+        }
         let run = try await TestRun.start(
             contents: contents,
             strings: try ExampleProjects.strings(contents),

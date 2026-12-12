@@ -149,7 +149,9 @@ The renderer provides these capabilities itself, each through a seam in the conf
 unavailable when the seam is missing:
 
 - `api.send` sends the request an endpoint declares through your ``BackendClient``, and reads its response as the
-  endpoint's type for `then`; ``APIBackendClient`` sends it through NamusKitAPI's `APIClient`, one for each backend;
+  endpoint's type for `then`; ``APIBackendClient`` sends it through NamusKitAPI's `APIClient`, one for each backend.
+  A response longer than the endpoint's `maxResponseBytes`, or else the app's limit, is refused; a client that can
+  stop reading at that size should, since `APIClient` reads a whole body first;
 - `share.show` offers words or a link of the manifest, as a ``ShareItem``, through your ``SharePresenter``;
 - `permission.request` asks for a permission through your ``PermissionRequester``.
 
@@ -168,9 +170,10 @@ When the app's settings let values change remotely and the configuration has a `
 signed payload from the endpoint the settings name as the app shows, and again each time their `refresh` has passed
 since the last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`. A fetch that fails is tried
 again after 30 seconds, and after a wait that doubles with each failure in a row, up to that refresh; one cut short
-as the app stops showing is tried again when it shows. NamusKitLanguage's verifier checks each payload; an accepted
-one replaces the bundled defaults until it expires, and is kept, under a key of its own that a data wipe leaves, so
-the next run applies it at once and refuses an older one.
+as the app stops showing is tried again when it shows. A payload longer than its endpoint's `maxResponseBytes` is
+refused, and NamusKitLanguage's verifier checks every other; an accepted one replaces the bundled defaults until it
+expires, and is kept, under a key of its own that a data wipe leaves, so the next run applies it at once and refuses
+an older one.
 
 ### Words and themes
 

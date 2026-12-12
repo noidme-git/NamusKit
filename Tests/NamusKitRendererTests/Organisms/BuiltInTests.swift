@@ -42,6 +42,23 @@ struct BuiltInTests {
         #expect(run.runtime.appState.value(of: "cartCount") == .integer(0))
     }
 
+    /// A response is held to its endpoint's `maxResponseBytes`, whichever client sent it: one a byte longer is
+    /// refused before it's read and the catch runs; one exactly that long is read.
+    @Test(arguments: [(1, false), (0, true)])
+    func aResponseIsHeldToItsEndpointsSizeLimit(_ excess: Int, isRead: Bool) async throws {
+        let limit = 1_024
+        let empty = #"{"lineCount":3,"note":""}"#
+        let body = Data(#"{"lineCount":3,"note":"\#(String(repeating: "a", count: limit + excess - empty.utf8.count))"}"#.utf8)
+        #expect(body.count == limit + excess)
+        let backends = ScriptedBackends(answers: ["shop.addToCart": body])
+        let (run, session, button) = try await SystemFixture.productScreen(backends: backends, maxResponseBytes: limit)
+        await run.run("tap", on: button, in: session)
+        #expect(run.runtime.appState.value(of: "cartCount") == .integer(isRead ? 3 : 0))
+        #expect((session.alert == "addFailed") == !isRead)
+        let request = try #require(backends.requests.first { $0.endpoint == "shop.addToCart" })
+        #expect(request.maximumResponseBytes == limit)
+    }
+
     @Test func anEndpointCallWithNoBackendClientIsRefusedAndItsCatchRuns() async throws {
         let (run, session, button) = try await SystemFixture.productScreen(backends: nil)
         await run.run("tap", on: button, in: session)

@@ -10,12 +10,12 @@ import NamusKitLanguage
 /// last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`, however short a `refresh` the
 /// definition gives. A fetch that fails is tried again after a wait that starts at 30 seconds and doubles with each
 /// failure in a row, up to that refresh; a fetch cut short as the app stopped showing is tried again as soon as it
-/// shows. One that's refused as a whole (badly signed, for another app, expired, or older than the last accepted)
-/// changes nothing; the values in force stay. The newest accepted payload is kept, as it came, in the store the app
-/// keeps state in, under a key of its own that a data wipe leaves alone: read back at the next run, it's checked
-/// again and used until it expires, and its sequence keeps an older payload, replayed or left on disk, from rolling
-/// a setting back. Once a payload's expiry passes, every setting goes back to its bundled default until a newer one
-/// arrives.
+/// shows. One that's refused as a whole (longer than its endpoint allows, badly signed, for another app, expired, or
+/// older than the last accepted) changes nothing; the values in force stay. The newest accepted payload is kept, as
+/// it came, in the store the app keeps state in, under a key of its own that a data wipe leaves alone: read back at
+/// the next run, it's checked again and used until it expires, and its sequence keeps an older payload, replayed or
+/// left on disk, from rolling a setting back. Once a payload's expiry passes, every setting goes back to its bundled
+/// default until a newer one arrives.
 ///
 /// It writes under "renderer.settings": at debug each fetch, and a kept payload that expired; at notice the settings
 /// applied, by count, and their expiry; at warning a fetch or a payload that failed, with the error's summary and when
@@ -142,6 +142,10 @@ final class RemoteSettings {
             let envelope = try await Deadline.run(within: timeout, on: stopwatch) { try await client.send(request) }
             failures = 0
             nextFetch = stopwatch.elapsed + interval
+            // The endpoint's own limit, which may be below the size the verifier holds every payload to.
+            guard envelope.count <= request.maximumResponseBytes else {
+                throw LanguageError.settingsRejected(.tooLarge)
+            }
             let verified = try verifier.verify(envelope, at: now, lastSequence: sequence)
             accept(verified)
             if let store, let storeKey { store.save(envelope, to: storeKey) }
