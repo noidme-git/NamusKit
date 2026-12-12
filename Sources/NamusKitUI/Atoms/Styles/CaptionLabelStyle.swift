@@ -20,7 +20,8 @@ import SwiftUI
 /// the log.
 ///
 /// - Made of: the label's own icon and words, in the caption text role or a tone's text colour.
-/// - Used by: an app's message, review and post captions.
+/// - Used by: ``CallHeader``'s note, ``FormField``'s error, ``SponsoredMark``, and an app's message, review and post
+///   captions.
 public struct CaptionLabelStyle: LabelStyle {
     /// The tone the label is drawn in; nil for the caption's quieter text colour.
     let tone: Tone?

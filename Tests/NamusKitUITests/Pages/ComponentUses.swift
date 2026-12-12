@@ -8,14 +8,6 @@ import Foundation
 /// and modifiers, but never through another public component. A word in a string or a comment, a preview, or a type
 /// nested in a component, such as `Avatar.Size`, doesn't use it.
 struct ComponentUses {
-    /// The folders, under the sources, whose components are foundations, beneath the atoms: the theme, tokens, colour,
-    /// values, styles, layout, logging and accessibility (docs/KITS.md). Nearly every component uses them, so their
-    /// "Used by" lines say so in a sentence rather than by name.
-    static let foundationFolders = [
-        "Atoms/Theme/", "Atoms/Tokens/", "Atoms/Color/", "Atoms/Values/", "Atoms/Styles/", "Atoms/Layout/",
-        "Atoms/Logging/", "Atoms/Accessibility/"
-    ]
-
     /// The folders whose code uses components: the pages only show them.
     static let levelFolders = ["Atoms/", "Molecules/", "Organisms/", "Templates/"]
 

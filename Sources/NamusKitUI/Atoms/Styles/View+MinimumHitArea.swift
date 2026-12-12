@@ -17,7 +17,7 @@ extension View {
     /// Don't use it to make a control look bigger: it only widens where taps land, so neighbours must leave room.
     ///
     /// - Made of: a content shape grown to the size; nothing drawn.
-    /// - Used by: ``IconButton``, ``Swatch``, the chip toggle, and an app's small controls.
+    /// - Used by: every kit control, for its tap area, and an app's small controls.
     public func minimumHitArea(_ size: CGFloat = HitArea.minimumSize) -> some View {
         contentShape(MinimumHitAreaShape(minimum: size))
     }

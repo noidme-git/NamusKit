@@ -18,7 +18,7 @@ extension View {
     /// ```
     ///
     /// - Made of: the theme's font for the style.
-    /// - Used by: an app's words over photos and on surfaces that colour them.
+    /// - Used by: ``Icon``, ``IconTile``, and an app's words over photos and on surfaces that colour them.
     public func textStyle(_ style: Font.TextStyle) -> some View {
         modifier(TextStyleModifier(style: style))
     }
