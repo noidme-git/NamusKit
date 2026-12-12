@@ -1772,7 +1772,386 @@ N1015 and N1016 (4.14) are also syntax errors. N1050 belongs to the formatter (6
 
 ## 6. Canonical format
 
-<!-- Part 1 writes this chapter. -->
+The canonical format is the one layout of a Namus source file. `namus fmt` prints it. It has no options, and
+it needs only the grammar: no vocabulary, no other file, no setting (2.3).
+
+### 6.1 The four properties
+
+In this chapter, x is a source file with no lexical or syntax error, and fmt(x) is its canonical form.
+Parse(x) is the syntax tree of x together with its comments (6.8) and the blank lines that 6.6 keeps.
+
+| # | Property | What holds |
+|---|---|---|
+| FP1 | Idempotent | fmt(fmt(x)) equals fmt(x), byte for byte. |
+| FP2 | Meaning kept | The syntax tree of fmt(x), without comments, blank lines and positions, equals that of x after the changes listed in 6.2. If x compiles, fmt(x) compiles to the same IR, byte for byte, apart from any source positions the IR records. |
+| FP3 | One printer | fmt(x) equals Print(Parse(x)). The output depends on Parse(x) only, never on any other spacing of x: two files with equal Parse results print the same bytes. |
+| FP4 | Nothing lost | Every comment of x is in fmt(x) once, attached to the same item (6.8), with the same text apart from white space at its end and NFC (4.4). Every literal keeps its value apart from NFC. Every name keeps its spelling. |
+
+- These rules define fmt(x) exactly. Two conforming formatters write the same bytes for every x.
+- A file that is not in the canonical format is not an error to the compiler: the compiler accepts every
+  layout the grammars accept.
+- `namus fmt --check` reports N1050 for a file that differs from its canonical form, and writes nothing.
+- The canonical format belongs to the language version, not to the edition (2.5). A later version may change
+  it, for example to fix a formatter bug.
+
+### 6.2 What the formatter changes
+
+The formatter changes only these. Each one is a second spelling of one meaning (P1).
+
+1. Spaces, indentation and line breaks (6.3 to 6.5), and blank lines (6.6).
+2. Trailing commas: a broken bracket list has one after every element, and a list on one line has none
+   (6.5).
+3. An empty argument list before a call block is removed: `ScrollView() { … }` becomes `ScrollView { … }`.
+4. The order of members (6.7), of the items in a call's block, an alert and an example (6.6), of modifiers
+   (6.6) and of imports (6.10).
+5. How a literal is written: escapes, NFC and the unit of a duration (6.9).
+6. The line terminators, which become LF (4.1).
+
+The formatter never changes the order of declarations, statements, arguments, parameters, fields, cases,
+arms, elements, buttons or entries, the digits of a number, the parentheses an author wrote, a name, or
+whether a string is written as a string or as a block string.
+
+### 6.3 Characters, lines and width
+
+- The file is UTF-8, its lines end with LF, and its last line ends with exactly one LF.
+- No line ends with a space or a tab. No line holds a tab, except inside the text of a comment.
+- Each level of indentation is two spaces. A level is added by a block, by a broken list (6.5), by the
+  continuation lines of a broken clause list, by the content of a block string (6.9), by the modifiers of a
+  call (6.6), and by an arm body on its own lines (6.6).
+- The width of a line is its number of Unicode scalar values, the unit of a column (3.6). Its limit is 100.
+  A trailing comment does not count toward it.
+- A line may be wider than 100 only when 6.5 gives it no place to break, as with a long string.
+
+Note: a scalar is not the width a script takes on screen. A word in Devanagari or Tamil often has more
+scalars than it shows letters, so such a line breaks earlier than it needs to. Counting scalars keeps every
+formatter in step without a font.
+
+### 6.4 Spaces within a line
+
+Tokens on one line have one space between them, except:
+
+| No space | Example |
+|---|---|
+| after `(` and `[`, and before `)`, `]` and `,` | `f(a, b)`, `[1, 2]` |
+| before the `(` of Arguments, Parameters, PayloadNames, PatternNames and a case's fields, and before the `[` of an index | `Text("Hi")`, `screen Home()`, `case failed(reason: ErrorKind)`, `lines[0]` |
+| before and after a `.` that accesses a member: a PostfixOperation, a qualified name or a modifier | `p.title`, `p.with(price: x)`, `shop.Product`, `.lineLimit(2)` |
+| after a `.` that starts an implicit member, a pattern or a button's role; such a `.` has one space before it | `role: .title`, `case .a, .b`, `button "Cancel" role .cancel` |
+| before `:`, except in a conditional | `title: "Home"`, `T: ordered`, `["a": 1]` |
+| inside `<` and `>` and before `<` | `list<Product>`, `first<T: ordered>(items: list<T>)` |
+| before the `?` of an optional type, and between `try` and `?` | `money?`, `try? await` |
+| around `...` | `in 1...20`, `in -5...5` |
+| after a prefix `!` or `-`, and after `$` | `!isEmpty`, `-x`, `$quantity` |
+| inside `{}` and `[:]` | `case .idle => {}`, `[:]` |
+
+- Binary operators, `=`, `=>`, `->`, and the `?` and `:` of a conditional have one space on each side.
+- An inline block (6.6) has one space after `{` and one before `}`.
+- A trailing comment follows its line after one space.
+
+### 6.5 Breaking long lines
+
+Lines break only at lists. The **breakable lists** are of two shapes:
+
+- **Bracket lists:** Parameters, Arguments, the fields of an enumeration case, and collection literals.
+- **Clause lists:** the CommaChain of `uses`, `may`, `must`, `never`, `needs`, `limits`, `given` and
+  `expect`, and the patterns of a match arm.
+
+An expression never breaks anywhere else: to shorten one, name a part with `let`.
+
+A list **must break** if a comment is attached inside it (6.8), if it holds a block string, or if a list
+inside it must break.
+
+```
+PrintItem(item, indent):
+  1. Let flat be item printed on one line, with the spaces of 6.4.
+  2. If no list of item must break, and indent + Width(flat) <= 100, return flat at indent.
+  3. Let lists be the breakable lists of item that are not inside another breakable list of item.
+  4. If lists is empty, return flat at indent.
+  5. Let list be the first of lists, in the order of its first token.
+  6. If list is a bracket list:
+     a. The first line is the text of item up to and including the opening bracket of list.
+     b. Each element of list follows on its own lines: PrintItem(element, indent + 2), then `,`.
+     c. A line at indent starts with the closing bracket and holds the rest of item. If that line does not
+        fit, or holds a list that must break, it is printed by these same steps.
+     d. Return these lines.
+  7. Otherwise list is a clause list:
+     a. The first line is the text of item up to the end of the first element, then `,`.
+     b. Each later element follows on its own lines: PrintItem(element, indent + 2), then `,`, except after
+        the last element.
+     c. In the head of a match arm, `=>` stays on the last element's line.
+     d. Return these lines.
+```
+
+- PrintItem is applied to each item's first line: for an item with a block, the text up to and including
+  its `{`. The items of the block are printed by their own calls. The line that holds the `}` and what
+  follows it, such as `} else if x {`, is printed as an item of its own.
+- The head of a match arm, from `case` to `=>`, is printed as an item of its own when its body does not
+  stay on its line (6.6).
+
+Example:
+
+```
+func discounted(price: money, off: decimal, floor: money, label: string max 40) -> money {
+```
+
+is 90 columns and stays as it is. With a longer parameter list, it becomes:
+
+```
+func discounted(
+  price: money,
+  off: decimal,
+  floor: money,
+  label: string max 40,
+  rounding: Rounding,
+) -> money {
+```
+
+### 6.6 Blocks, arms, modifiers and blank lines
+
+**Blocks.**
+
+- A block's `{` ends the line of its header. Its items follow on their own lines at one more level. Its `}`
+  starts a line at the header's indent.
+- An empty block is `{}` on the header's line.
+- `else`, `catch` and `finally` follow `}` on the same line: `} else {`, `} catch error {`, `} finally {`.
+- An **inline block** is printed on its header's line: `on tap { open(contact) }`. It is used only for the
+  block of an `on` handler or an alert `button`, and only when the block holds one statement with no block,
+  no modifier, no comment and no broken list, and the line fits in 100.
+- In a call's block, view statements come first, then slot fills, then `on` handlers. Each kind keeps its
+  order.
+- In an alert, properties come before buttons. In an example, `given` lines come before `expect` lines.
+  Each kind keeps its order.
+
+**Arms.** An arm whose body is one statement with no block, no modifier, no comment and no broken list is
+printed on one line, `case .loading => ProgressView()`, if the line fits in 100. Otherwise its statements
+follow on their own lines at one more level. An arm that does nothing is `case .idle => {}`.
+
+**Modifiers.**
+
+- Each modifier is on its own line.
+- Modifiers are sorted by name, in code point order; two with the same name keep their order. They are
+  keyed, not ordered (chapter 8): a sorted list shows that order means nothing.
+- If the last line of the call starts with its closing `}` or `)`, its modifiers are at the call's indent.
+  Otherwise they are one level deeper.
+
+```
+VStack {
+  Text(product.title, role: .title)
+    .lineLimit(2)
+}
+.padding(.medium)
+```
+
+**Blank lines.** No line is blank except where these rules put one, and no two blank lines are adjacent.
+
+- The file: after the header comments (6.8), after the last import, and between two declarations, exactly
+  one blank line. None at the start or the end of the file.
+- A member block: none after `{` or before `}`. Exactly one between members of different groups (6.7).
+  Between members of the same group, one if either member spans more than one line or if the source had a
+  blank line before the second; otherwise none.
+- Any other list of lines (statements, call-block items, arms, fields, cases, alert items, example items, the
+  properties of an entry): none after `{` or before `}`; between two items, one if the source had a blank
+  line before the second; otherwise none.
+- A broken bracket list or clause list holds no blank line.
+- An item **spans more than one line** if its printed form, without its leading comments, has a line break.
+- "The source had a blank line before an item" means a blank line came before the item's first leading
+  comment, or before the item if it has none. That blank line moves with the item when 6.7 reorders.
+
+### 6.7 Member order
+
+Members are printed in this order of groups, and within a group in the order of the kinds listed. Members of
+the same kind keep their order. The order of members carries no meaning, so a fixed order removes noise from
+diffs; the order of statements is behaviour, so it never changes.
+
+| Group | Kinds, in order |
+|---|---|
+| 1 | properties |
+| 2 | `uses`, `may`, `must`, `never`, `needs` |
+| 3 | `example` |
+| 4 | `event` |
+| 5 | `source`, `state` and `persist state`, `derived` |
+| 6 | `on`, `action`, `alert` |
+| 7 | entries |
+| 8 | a component's root view, `body`, `toolbar`, `bottom` |
+| 9 | `preview` |
+| 10 | `instructions`, `asks`, `limits` |
+| 11 | `says`, `gen` |
+
+- In a function's block, its statements form one group between group 3 and group 11, in their order.
+- The members of a `gen` region are ordered by the same table.
+
+### 6.8 Comments
+
+A comment is **own-line** if only white space comes before it on its line, and **trailing** otherwise. An
+**item** is anything 6.5 and 6.6 print on lines of its own: an import, a declaration, a member, a statement,
+a field, a case, an arm, a call-block item, an alert item, an example item, a property, an element of a
+breakable list.
+
+Each comment attaches to one item, by the first rule that applies:
+
+1. **Header.** Own-line comments before the first import or declaration, up to the last blank line before
+   that first item, are the file's header. They print first, followed by one blank line.
+2. **Leading.** An own-line comment attaches to the next item that starts after it in the same list. Leading
+   comments print on their own lines, directly above the item, at its indent. A blank line between two of
+   them is kept as one; a blank line between the last of them and the item is removed.
+3. **Dangling.** An own-line comment with no next item in its list prints after the last item, at the
+   indent of the list's items, with one blank line before it if the source had one. In a bracket list it
+   makes the list break.
+4. **After an opening.** A trailing comment after `{`, after `=>`, or after the opening bracket of a
+   breakable list attaches as a leading comment of the first item that follows, or as a dangling comment if
+   none follows.
+5. **Trailing.** A trailing comment after any other token attaches to the innermost item that ends at that
+   token, or at the `,` after it. It prints at the end of that item's last line.
+
+A comment no rule places, such as one after a binary operator or inside a type, is N1035. N1035 is a syntax
+error (2.3), and its detection point is the start of the comment.
+
+Doc comments:
+
+- A doc comment is one or more `///` lines directly above a declaration, a member, a field, an enumeration
+  case or a parameter, with no blank line and no other comment between them and that item.
+- A `///` comment anywhere else is N1035.
+
+Counter-example: a comment the formatter cannot place.
+
+```
+func total(price: money, count: integer) -> money {
+  return money(price.amount * // per item
+    count, price.currency)
+}
+```
+
+N1035 at line 2, column 31. Put the comment on its own line above the statement.
+
+### 6.9 Literals
+
+**Strings.** The value of each text segment is first put in NFC (4.4). Then each character is written as
+itself, except:
+
+| Character | Written as |
+|---|---|
+| `"`, `\` and `{` | `\"`, `\\` and `\{` |
+| U+000A and U+0009 | `\n` and `\t` |
+| a character that may not stand as itself in a string (4.2, 4.3), including U+000D | `\u{` its code point in lowercase hex without leading zeros `}`: `\u{200e}`, `\u{d}` |
+
+An interpolation is written as `{` its names and indexes `}`, with no spaces. So `"caf\u{e9}"` becomes
+`"café"`, and a joiner inside an Indic word stays as itself.
+
+**Block strings.**
+
+- A block string stays a block string. Its opening `"""` ends its line.
+- Each line of the value is printed on its own line at one level deeper than the line on which `"""`
+  opens. An empty line of the value is an empty line. The closing `"""` is on its own line at the same
+  indent as the content.
+- Characters are written as in a string, except that U+000A ends a line, and:
+  - a `"` is written `\"` when the two characters printed before it on its line are both an unescaped `"`;
+  - a space that ends a line of the value is written `\u{20}`.
+
+**Numbers.** Integers and decimals are printed as written: `499.00` keeps both zeros.
+
+**Durations.** A duration of zero is printed `0s`. Any other duration is printed in the largest of `h`, `m`
+and `s` that divides its value in seconds: `120s` becomes `2m`, `90s` stays `90s`, `3600s` becomes `1h`. A
+duration over the limit of 4.11.3 is printed as written.
+
+**Comments.** A comment's text is put in NFC, and white space at its end is removed.
+
+### 6.10 Imports
+
+Imports are sorted by path, in code point order, then by name. They have no blank line between them, and
+their leading comments move with them.
+
+### 6.11 A worked example
+
+Example: a file as written.
+
+```
+// Product page.
+
+import shop "acme/shop"
+import format "acme/format"
+screen Product(productID: id) {
+  body {
+    ScrollView() {
+      Text(product.title,role:.title).lineLimit(2)
+      Text(format.price(product.price), role: .headline)
+      Text("Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.", role: .caption) // promise
+    }
+  }
+  state quantity: integer in 1...20 plain = 1
+  title: "Product"
+  source product: Product = shop.product(id: productID)
+  action addToCart() {
+    isAdding = true
+    do {
+      let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
+      app.cartCount = receipt.lineCount
+    } catch error {
+      alert.show(addFailed)
+    } finally { isAdding = false }
+  }
+  state isAdding: bool plain = false
+  alert addFailed { title: "Couldn't add to cart"
+    button "OK" }
+}
+```
+
+Example: the same file after `namus fmt`.
+
+```
+// Product page.
+
+import format "acme/format"
+import shop "acme/shop"
+
+screen Product(productID: id) {
+  title: "Product"
+
+  source product: Product = shop.product(id: productID)
+  state quantity: integer in 1...20 plain = 1
+  state isAdding: bool plain = false
+
+  action addToCart() {
+    isAdding = true
+    do {
+      let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
+      app.cartCount = receipt.lineCount
+    } catch error {
+      alert.show(addFailed)
+    } finally {
+      isAdding = false
+    }
+  }
+
+  alert addFailed {
+    title: "Couldn't add to cart"
+    button "OK"
+  }
+
+  body {
+    ScrollView {
+      Text(product.title, role: .title)
+        .lineLimit(2)
+      Text(format.price(product.price), role: .headline)
+      Text(
+        "Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.",
+        role: .caption,
+      ) // promise
+    }
+  }
+}
+```
+
+What changed: the imports are sorted and a blank line follows them; the members are in group order (6.7);
+`ScrollView()` lost its empty `()`; the modifier is on its own line; the long call broke at its argument
+list and kept its trailing comment; the `finally` block and the alert are on lines of their own.
+
+### 6.12 Format diagnostics
+
+| Code | Name | Kind | Span | What is wrong, and the fix |
+|---|---|---|---|---|
+| N1050 | notFormatted | format | the first line where the file and its canonical form differ | The file is not in the canonical format. Run `namus fmt`. Only `namus fmt --check` reports it. |
+
+N1035 (5.12) is defined by 6.8. It is a syntax error, so both the compiler and the formatter report it: the
+formatter could not print the file without losing the comment.
 
 ## 7. Diagnostics
 
