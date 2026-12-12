@@ -13,99 +13,115 @@ struct WebsiteGalleryTests {
         #expect(entries.count == ComponentSample.allCases.count)
         #expect(Set(entries.map(\.id)).count == entries.count)
         #expect(entries.allSatisfy { !$0.name.isEmpty && $0.id.allSatisfy { $0.isLetter || $0 == "." } })
+        #expect(entries.contains { $0.id == "control.slider" })
+    }
+
+    @Test("A sample that shows a molecule and no organism is listed at the molecules' level")
+    func moleculeSamplesListed() throws {
+        let entries = try WebsiteGallery.entries()
         let molecules = Set(entries.filter { $0.level == .molecules }.map(\.id))
         #expect(molecules == [
-            // Two or more atoms as one unit, and the samples that show them: avatars, badges, chips, icon buttons
-            // and tiles, swatches, marks, rings, and the price and countdown texts.
+            // Two or more atoms as one unit, and the samples that show one but no organism, by its type, a modifier
+            // such as `.concealed(_:label:)` or a style's shorthand such as `.buttonStyle(.primary)`: avatars, badges,
+            // chips, buttons, rows, banners, fields, marks, rings, gauges, swatches, and the price and countdown texts.
             "base.avatar", "base.avatarSymbol", "base.avatarWithoutName", "base.badgeCount", "base.badgeDiscount",
-            "base.badgeLabel", "base.badgeMuted", "base.badgeOverflow", "base.chip", "base.chipSelected",
-            "base.chipWithCount", "base.chipWithTokens", "base.chipWithTone", "base.iconButtonBorderless",
+            "base.badgeLabel", "base.badgeMuted", "base.badgeOverflow", "base.banner", "base.bannerPlain", "base.chip",
+            "base.chipSelected", "base.chipToggle", "base.chipWithCount", "base.chipWithTokens", "base.chipWithTone",
+            "base.destructivePrimaryButton", "base.field", "base.fieldFocused", "base.fieldInvalid",
+            "base.floatingButton", "base.floatingButtonOverMedia", "base.iconButtonBorderless",
             "base.iconButtonFloating", "base.iconButtonFloatingDisabled", "base.iconButtonOverMedia",
             "base.iconButtonPrimary", "base.iconButtonSecondaryDestructive", "base.iconButtonWithTokens",
-            "control.flowStack", "control.flowStackCentered", "control.segmentedRing",
-            "control.segmentedRingDifferentiated", "control.swatch", "control.swatchDisabled", "control.swatchPattern",
-            "conversation.badgeSymbol", "conversation.codeGroups", "conversation.iconFilled", "conversation.typingDots",
-            "conversation.waveformBars", "conversation.waveformBarsLive",
-            "mark.imagePlaceholder", "mark.stepConnector", "mark.stepConnectorVertical", "mark.stepMarker",
-            "mark.stepMarkerPlain", "mark.swipeStamp", "mark.verificationBadge", "mark.verificationBadgeCaptioned",
+            "base.listRow", "base.listRowPlain", "base.primaryButton", "base.secondaryButton",
             "text.countdown", "text.countdownEnded", "text.countdownEndingSoon", "text.originalPriceText",
             "text.originalPriceTextCaption", "text.priceText", "text.priceTextFree", "text.priceTextProminent",
             "text.priceTextUnitPrice",
-            "base.listRow", "base.listRowPlain", "base.banner", "base.bannerPlain", "base.emptyState",
-            "conversation.qrCode", "gesture.selectableRow", "gesture.selectableRowSelecting",
+            "mark.imagePlaceholder", "mark.stepConnector", "mark.stepConnectorVertical", "mark.stepMarker",
+            "mark.stepMarkerPlain", "mark.swipeStamp", "mark.verificationBadge", "mark.verificationBadgeCaptioned",
+            "control.capacityGauge", "control.concealed", "control.concealedText", "control.flowStack",
+            "control.flowStackCentered", "control.ringGauge", "control.ringProgress", "control.ringProgressDisabled",
+            "control.ringProgressIndeterminate", "control.scoreGauge", "control.segmentedRing",
+            "control.segmentedRingDifferentiated", "control.selectionMarkToggle", "control.selectionMarkToggleDisabled",
+            "control.swatch", "control.swatchDisabled", "control.swatchPattern",
+            "conversation.badgeSymbol", "conversation.codeGroups", "conversation.iconFilled", "conversation.typingDots",
+            "conversation.watermark", "conversation.waveformBars", "conversation.waveformBarsLive",
+            "gesture.holdAction", "gesture.selectableRow", "gesture.selectableRowSelecting",
             "gesture.selectableRowTicked",
-            "progress.pageIndicator", "progress.pageIndicatorWindowed", "progress.pageIndicatorSegments",
-            "progress.countdown", "progress.countdownEndingSoon", "progress.countdownEnded", "progress.stepProgress",
-            "progress.stepProgressFailed", "progress.statusTimeline", "progress.statusTimelineExpandable",
-            "content.ratingPicker", "content.ratingPickerUnset", "content.ratingPickerDisabled", "content.tagList",
-            "content.tagListPlain", "content.sectionHeader", "content.sectionHeaderPlain", "content.expandableText",
-            "content.expandableTextExpanded", "content.factRow", "content.factRowConcealed",
-            "content.factRowEmphasized",
-            "input.quantityStepper", "input.quantityStepperAtMinimum", "input.quantityStepperUpdating",
-            "input.rangeSlider", "input.rangeSliderSingle", "input.chipGroup", "input.chipGroupScrolling",
-            "input.filterToken", "input.sortMenu",
-            "display.priceLabel", "display.priceLabelDiscounted", "display.priceLabelUnavailable",
+            "progress.pageIndicator", "progress.pageIndicatorSegments", "progress.pageIndicatorWindowed",
+            "content.expandableText", "content.expandableTextExpanded", "content.ratingPicker",
+            "content.ratingPickerDisabled", "content.ratingPickerUnset", "content.sectionHeader",
+            "content.sectionHeaderPlain",
+            "input.holdToConfirmButton", "input.quantityStepper", "input.quantityStepperAtMinimum",
+            "input.quantityStepperUpdating", "input.rangeSlider", "input.rangeSliderSingle", "input.sortMenu",
             "display.ratingIndicator", "display.ratingIndicatorCompact", "display.ratingIndicatorEmpty",
-            "display.loadedImage", "display.loadedImageConcealed", "display.emptyStateFailure", "display.actionBar",
-            "display.actionBarLoading", "display.actionBarPrimaryDisabled",
-            "form.phoneField", "form.phoneFieldInvalid", "form.formField", "form.formFieldHelp", "form.formFieldError",
-            "form.formFieldOverLimit", "form.formFieldSecure", "form.formFieldMultiline", "form.cooldownButtonCooling",
-            "form.cooldownButtonReady",
-            "common.footnote", "common.footnoteLearnMore", "common.featureRow", "common.featureRowPlain",
-            "common.gatedContentLocked", "common.gatedContentRequested", "common.gatedContentUnlocked",
-            "common.sponsoredMark", "common.sponsoredMarkPlain", "common.bannerBar", "common.linkConfirmation",
-            "entry.searchField", "entry.searchFieldWithText", "entry.searchFieldSubmitting",
-            "entry.searchSuggestionRow", "entry.searchSuggestionRowRecent", "entry.searchSuggestionRowCategory",
-            "entry.codeField", "entry.codeFieldTyped", "entry.codeFieldInvalid", "entry.codeFieldAlphanumeric",
-            "entry.copyableText", "entry.copyableTextLabelled",
-            "feedback.toast", "feedback.toastWithAction", "feedback.toastWithLeading", "feedback.swipeActionBar",
-            "feedback.swipeActionBarCounted", "feedback.histogramRow", "feedback.histogramRowSelected",
-            "feedback.histogramRowEmpty",
-            "people.avatarPresence", "people.avatarPresenceLarge", "people.avatarEditable",
-            "people.avatarRingSegments", "people.avatarRingProgress", "people.avatarDecorated",
-            "people.addressCard",
-            "people.addressCardSelectable", "people.addressCardUnavailable",
-            "people.avatarStack", "people.avatarStackOverflow",
-            "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
-            "entry.numberPadLocked",
-            "input.pollOptionRow", "input.pollOptionRowResults", "input.suggestionChips", "input.holdToConfirmButton",
-            "display.quotaMeter", "display.quotaMeterExhausted", "display.quotaMeterUnlimited", "display.receiptRow",
-            "display.receiptRowMember",
+            "form.cooldownButtonCooling", "form.cooldownButtonReady", "form.phoneField", "form.phoneFieldInvalid",
+            "common.bannerBar", "common.footnote", "common.footnoteLearnMore", "common.linkConfirmation",
+            "common.sponsoredMark", "common.sponsoredMarkPlain",
+            "entry.copyableText", "entry.copyableTextLabelled", "entry.searchField", "entry.searchFieldSubmitting",
+            "entry.searchFieldWithText", "entry.searchSuggestionRow", "entry.searchSuggestionRowCategory",
+            "entry.searchSuggestionRowRecent",
+            "feedback.toast", "feedback.toastWithAction", "feedback.toastWithLeading",
+            "chat.inlineNotice", "chat.inlineNoticeAction", "chat.inlineNoticeBand", "chat.inlineNoticeDay",
+            "chat.sendButton", "chat.sendButtonDisabled", "chat.sendButtonRecord", "chat.sendButtonSave",
             "chat.timestampLine", "chat.timestampLineFlagged", "chat.timestampLineOnMedia",
-            "chat.timestampLineRightToLeft", "chat.inlineNotice", "chat.inlineNoticeBand", "chat.inlineNoticeDay",
-            "chat.inlineNoticeAction", "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.reactionStrip",
-            "chat.reactionStripOverflow", "chat.reactionPicker", "chat.reactionPickerChosen", "chat.voiceClipPlayer",
-            "chat.voiceClipPlayerPlaying", "chat.voiceClipPlayerFailed", "chat.voiceClipPlayerLive",
-            "chat.voiceClipPlayerLoading", "chat.voiceClipPlayerPaused", "chat.voiceClipPlayerEnded",
-            "chat.transferOverlay", "chat.transferOverlayUpload", "chat.transferOverlayMoving",
-            "chat.transferOverlayFailed", "chat.transferOverlayCancelled", "chat.sendButton", "chat.sendButtonRecord",
-            "chat.sendButtonSave", "chat.sendButtonDisabled", "chat.jumpButton", "chat.jumpButtonCount",
-            "call.actionTiles", "call.actionTilesToggled", "call.actionTileSquare", "call.actionTilePlain",
-            "call.actionTileBadged", "call.actionTileProgress", "call.actionTileDisabled", "call.callHeaderRinging",
-            "call.callHeaderConnected", "call.callHeaderEnded", "call.callRowMissed", "call.callRowOutgoing",
-            "call.callRowRepeated",
-            "feedback.swipeActionBarBoosted",
-            "measure.scaleIndicator", "measure.scaleIndicatorEnds", "measure.thresholdNote",
-            "measure.thresholdNoteReached", "measure.completenessCard", "measure.completenessCardComplete",
-            "measure.dataTable", "measure.dataTableUnits",
-            "share.placeRow", "share.placeRowCurrentLocation", "share.sharedContactCard",
-            "share.sharedContactCardKnown", "share.sharedContactCardYou",
-            "media.shutterButton", "media.shutterButtonRecording", "media.shutterButtonDisabled",
-            "setting.themePicker", "setting.themePickerDark"
+            "chat.timestampLineRightToLeft",
+            "measure.scaleIndicator", "measure.scaleIndicatorEnds",
+            "media.shutterButton", "media.shutterButtonDisabled", "media.shutterButtonRecording"
         ])
-        // A score is drawn by the ring gauge style, a molecule, but a sample's level is read from the types it
-        // names, and a style named by its shorthand, `.gaugeStyle(.ring)`, names none: until the reader reads
-        // shorthands, such a sample lists with the atoms, as the button, ring and toggle styles' samples do.
-        #expect(entries.first { $0.id == "control.scoreGauge" }?.level == .atoms)
+        // A score is drawn by the ring gauge style, a molecule, which the sample names only by its shorthand,
+        // `.gaugeStyle(.ring)`.
+        #expect(entries.first { $0.id == "control.scoreGauge" }?.level == .molecules)
         #expect(entries.first { $0.id == "base.avatar" }?.level == .molecules)
-        #expect(entries.contains { $0.id == "control.slider" })
     }
 
     @Test("A sample that shows an organism is listed at the organisms' level")
     func organismSamplesListed() throws {
         let organisms = Set(try WebsiteGallery.entries().filter { $0.level == .organisms }.map(\.id))
         #expect(organisms == [
-            "share.securityCodeCard", "share.securityCodeCardVerified", "share.securityCodeCardChanged"
+            // Built from molecules, with or without atoms, and the samples that show one: empty states, the QR code,
+            // step progress, timelines and countdowns, form, code, coupon and number fields, cards, rows, bars and
+            // meters, the decorated avatars and stacks, tags, chip groups, and a conversation's and a call's parts.
+            "base.emptyState",
+            "conversation.qrCode",
+            "progress.countdown", "progress.countdownEnded", "progress.countdownEndingSoon", "progress.statusTimeline",
+            "progress.statusTimelineExpandable", "progress.stepProgress", "progress.stepProgressFailed",
+            "content.factRow", "content.factRowConcealed", "content.factRowEmphasized", "content.tagList",
+            "content.tagListPlain",
+            "input.chipGroup", "input.chipGroupScrolling", "input.filterToken", "input.pollOptionRow",
+            "input.pollOptionRowResults", "input.suggestionChips",
+            "display.actionBar", "display.actionBarLoading", "display.actionBarPrimaryDisabled",
+            "display.emptyStateFailure", "display.loadedImage", "display.loadedImageConcealed", "display.priceLabel",
+            "display.priceLabelDiscounted", "display.priceLabelUnavailable", "display.quotaMeter",
+            "display.quotaMeterExhausted", "display.quotaMeterUnlimited", "display.receiptRow",
+            "display.receiptRowMember",
+            "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
+            "form.formFieldOverLimit", "form.formFieldSecure",
+            "common.featureRow", "common.featureRowPlain", "common.gatedContentLocked", "common.gatedContentRequested",
+            "common.gatedContentUnlocked",
+            "entry.codeField", "entry.codeFieldAlphanumeric", "entry.codeFieldInvalid", "entry.codeFieldTyped",
+            "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
+            "entry.numberPadLocked",
+            "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
+            "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
+            "people.addressCard", "people.addressCardSelectable", "people.addressCardUnavailable",
+            "people.avatarDecorated", "people.avatarEditable", "people.avatarPresence", "people.avatarPresenceLarge",
+            "people.avatarRingProgress", "people.avatarRingSegments", "people.avatarStack",
+            "people.avatarStackOverflow",
+            "chat.jumpButton", "chat.jumpButtonCount", "chat.reactionPicker", "chat.reactionPickerChosen",
+            "chat.reactionStrip", "chat.reactionStripOverflow", "chat.transferOverlay", "chat.transferOverlayCancelled",
+            "chat.transferOverlayFailed", "chat.transferOverlayMoving", "chat.transferOverlayUpload",
+            "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.voiceClipPlayer", "chat.voiceClipPlayerEnded",
+            "chat.voiceClipPlayerFailed", "chat.voiceClipPlayerLive", "chat.voiceClipPlayerLoading",
+            "chat.voiceClipPlayerPaused", "chat.voiceClipPlayerPlaying",
+            "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
+            "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
+            "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",
+            "call.callRowRepeated",
+            "measure.completenessCard", "measure.completenessCardComplete", "measure.dataTable",
+            "measure.dataTableUnits", "measure.thresholdNote", "measure.thresholdNoteReached",
+            "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
+            "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
+            "share.sharedContactCardKnown", "share.sharedContactCardYou",
+            "setting.themePicker", "setting.themePickerDark"
         ])
     }
 
@@ -113,11 +129,14 @@ struct WebsiteGalleryTests {
     func componentLevelsFromFolders() throws {
         let levels = try WebsiteGallery.Levels.kit()
         #expect(levels.components["ListRow"] == .molecules)
-        #expect(levels.components["QRCodeImage"] == .molecules)
-        #expect(levels.components["SecurityCodeCard"] == .organisms, "a card holding the QR code molecule")
+        #expect(levels.components["QRCodeImage"] == .organisms)
+        #expect(levels.components["SecurityCodeCard"] == .organisms, "a card holding the QR code")
         #expect(levels.components["Avatar"] == .molecules)
-        #expect(levels.components["Avatar.presence"] == .molecules, "a method its folder adds to another type")
-        #expect(levels.components["Avatar.ring"] == .molecules)
+        #expect(levels.components["Avatar.presence"] == .organisms, "a method its folder adds to another type")
+        #expect(levels.components["Avatar.ring"] == .organisms)
+        #expect(levels.components["concealed"] == .molecules, "a modifier, at its folder's level")
+        #expect(levels.components["gaugeStyle.ring"] == .molecules, "a style's shorthand, at its folder's level")
+        #expect(levels.components["labelStyle.caption"] == .atoms)
         #expect(levels.components["MediaBackdrop"] == nil, "the samples' own scaffolding isn't a component")
     }
 
@@ -157,7 +176,7 @@ struct WebsiteGalleryTests {
         #expect(names["small"] == nil, "a nested switch's cases aren't samples")
     }
 
-    @Test("A method a folder adds to another type counts where a case names both the type and the method")
+    @Test("A method a folder adds to another type counts where a case names both, and a modifier where it's named")
     func extensionMethodsCountWithTheirType() {
         let source = """
             extension Avatar {
@@ -169,11 +188,35 @@ struct WebsiteGalleryTests {
                 public func toast() -> some View { self }
             }
             """
-        #expect(WebsiteGallery.Levels.extensionMethods(in: source) == ["Avatar.presence", "View.toast"])
-        let components = ["Avatar", "Avatar.presence", "ListRow"]
+        #expect(WebsiteGallery.Levels.extensionMethods(in: source) == ["Avatar.presence", "toast"])
+        let components = ["Avatar", "Avatar.presence", "ListRow", "toast"]
         let named = WebsiteGallery.Levels.named(by: ["Avatar", "presence"], among: components)
         #expect(named == ["Avatar", "Avatar.presence"])
         #expect(WebsiteGallery.Levels.named(by: ["ProgressView", "ring", "presence"], among: components).isEmpty)
+        #expect(WebsiteGallery.Levels.named(by: ["Text", "toast"], among: components) == ["toast"], "on any view")
+    }
+
+    @Test("A style's shorthand counts where a case names both the modifier and the shorthand")
+    func styleShorthandsCountWithTheirModifier() {
+        let source = """
+            extension ButtonStyle where Self == PrimaryButtonStyle {
+                public static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+            }
+
+            extension GaugeStyle where Self == RingGaugeStyle {
+                public static func ring(tone: Tone) -> RingGaugeStyle { RingGaugeStyle(tone: tone) }
+                static var hidden: RingGaugeStyle { RingGaugeStyle() }
+            }
+
+            extension Avatar {
+                public func presence(_ presence: Presence) -> some View { self }
+            }
+            """
+        #expect(WebsiteGallery.Levels.styleShorthands(in: source) == ["buttonStyle.primary", "gaugeStyle.ring"])
+        let components = ["buttonStyle.primary", "gaugeStyle.ring", "progressViewStyle.ring"]
+        let gauge = WebsiteGallery.Levels.named(by: ["Gauge", "gaugeStyle", "ring", "tone"], among: components)
+        #expect(gauge == ["gaugeStyle.ring"], "a ring progress view's shorthand has the name but not the modifier")
+        #expect(WebsiteGallery.Levels.named(by: ["Button", "primary"], among: components).isEmpty)
     }
 
     @Test(
