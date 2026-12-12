@@ -45,18 +45,25 @@ private final class HeldWork: Sendable {
 }
 
 /// Work held to a time limit: the caller gets the result in time, `Passed` at the limit, and `CancellationError` at
-/// once when it's cancelled; work that outlives the wait hands how it ended to the late-end hook, exactly once.
+/// once when it's cancelled; work that outlives the wait hands how it ended to the late-end hook, exactly once, with
+/// why the wait stopped, so a caller can tell a timeout from a cancellation.
 @Suite(.timeLimit(.minutes(1)))
 struct DeadlineTests {
-    @Test func cancellingTheCallerEndsTheWaitAtOnceCancelsTheWorkAndHandsOverItsLateEnd() async throws {
+    /// A late end and why the wait stopped, as the hook hands them over.
+    struct LateEnd: Equatable {
+        let value: Int?
+        let ending: Deadline.Ending
+    }
+
+    @Test func cancellingTheCallerEndsTheWaitAtOnceCancelsTheWorkAndHandsOverItsLateEndAsCancelled() async throws {
         let clock = ManualClock()
         let work = HeldWork()
-        let (lateEnds, lateEnd) = AsyncStream<Int?>.makeStream()
+        let (lateEnds, lateEnd) = AsyncStream<LateEnd>.makeStream()
         let caller = Task {
             try await Deadline.run(
                 within: .seconds(10),
                 on: Stopwatch(clock),
-                onLateEnd: { lateEnd.yield(try? $0.get()) },
+                onLateEnd: { lateEnd.yield(LateEnd(value: try? $0.get(), ending: $1)) },
                 { await work.run(returning: 7) }
             )
         }
@@ -65,19 +72,19 @@ struct DeadlineTests {
         await #expect(throws: CancellationError.self) { try await caller.value }
         work.release()
         var ends = lateEnds.makeAsyncIterator()
-        #expect(await ends.next() == 7)
+        #expect(await ends.next() == LateEnd(value: 7, ending: .cancelled))
         #expect(work.wasCancelled)
     }
 
-    @Test func atTheLimitTheCallerGetsPassedAndTheLateResultGoesToTheHook() async throws {
+    @Test func atTheLimitTheCallerGetsPassedAndTheLateResultGoesToTheHookAsTimedOut() async throws {
         let clock = ManualClock()
         let work = HeldWork()
-        let (lateEnds, lateEnd) = AsyncStream<Int?>.makeStream()
+        let (lateEnds, lateEnd) = AsyncStream<LateEnd>.makeStream()
         let caller = Task {
             try await Deadline.run(
                 within: .seconds(10),
                 on: Stopwatch(clock),
-                onLateEnd: { lateEnd.yield(try? $0.get()) },
+                onLateEnd: { lateEnd.yield(LateEnd(value: try? $0.get(), ending: $1)) },
                 { await work.run(returning: 7) }
             )
         }
@@ -87,7 +94,7 @@ struct DeadlineTests {
         await #expect(throws: Deadline.Passed.self) { try await caller.value }
         work.release()
         var ends = lateEnds.makeAsyncIterator()
-        #expect(await ends.next() == 7)
+        #expect(await ends.next() == LateEnd(value: 7, ending: .timedOut))
     }
 
     @Test func workThatEndsInTimeGivesItsResultAndNoLateEnd() async throws {
@@ -96,7 +103,7 @@ struct DeadlineTests {
         let result = try await Deadline.run(
             within: .seconds(10),
             on: Stopwatch(clock),
-            onLateEnd: { _ in lateEnds.withLock { $0 += 1 } },
+            onLateEnd: { _, _ in lateEnds.withLock { $0 += 1 } },
             { 7 }
         )
         #expect(result == 7)

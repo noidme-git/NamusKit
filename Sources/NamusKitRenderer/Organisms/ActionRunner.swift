@@ -20,8 +20,9 @@ import NamusKitUI
 /// that may never return has a timeout: a capability the limits' `capabilityTimeout` or its own in
 /// `capabilityTimeouts`, a source's reload the limits' `loadTimeout`, and either one reading an endpoint that
 /// declares a `timeout` that one. Once it passes, the action fails and frees its node; a capability that runs one call
-/// at a time keeps its slot until the call really ends, and a result that comes after is dropped and noted. A person
-/// isn't hurried: a link's question, a permission's prompt and the share sheet wait.
+/// at a time keeps its slot until the call really ends, and a result that comes after is dropped and noted, as is one
+/// that comes after its list was cancelled. A person isn't hurried: a link's question, a permission's prompt and the
+/// share sheet wait.
 ///
 /// A run its budget ends (see below) stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
 /// after, because a `finally` that ran could start the very lists the budget stopped. A definition mustn't count on its
@@ -49,11 +50,12 @@ import NamusKitUI
 /// `navigate.dismiss`, and the `finally` around them, still run, held to the rule. Its session's stopping spares it,
 /// and letting the runtime go cancels it, as it does every other list.
 ///
-/// It writes under "renderer.actions": at info each list run, by event and node, and each capability that succeeded
-/// or was cancelled; at debug each second tap dropped, each list that ended because its screen went, and each list
-/// whose own navigation took its screen away; at warning each refusal, by capability and reason, each action that
-/// names something the screen doesn't hold, each navigation or alert a leaving list asked for, and each run its
-/// budget ended; at error each failure, with the error's summary. Never an argument, a value or a word.
+/// It writes under "renderer.actions": at info each list run, by event and node, each permission asked for, and each
+/// capability that succeeded or was cancelled; at debug each second tap dropped, each list that ended because its
+/// screen went, each list whose own navigation took its screen away, and each capability that ended after its call
+/// was cancelled; at warning each refusal, by capability and reason, each capability that ended after its timeout,
+/// each action that names something the screen doesn't hold, each navigation or alert a leaving list asked for, and
+/// each run its budget ended; at error each failure, with the error's summary. Never an argument, a value or a word.
 @MainActor
 final class ActionRunner {
     /// Where an action list runs: its screen, the names in scope, whether a person started it, how deeply named lists

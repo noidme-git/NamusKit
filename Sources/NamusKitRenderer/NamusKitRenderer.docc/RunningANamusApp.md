@@ -133,8 +133,9 @@ Work outside the app has a timeout on the app's clock: a capability the limits' 
 `capabilityTimeouts`; a reload, a load of more rows and a fetch of the remote settings the limits' `loadTimeout`; and
 any of them that reads an endpoint declaring a `timeout`, that one. Once it passes, the call fails, its `catch` runs,
 and its node is free again. A capability that runs one call at a time keeps its slot until the call really ends, so a
-second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and noted. A timeout
-the limits give to a capability the app doesn't declare, a misspelt name for example, is noted as the app starts.
+second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and noted. So is one
+that comes after its list was cancelled, as when the person left the screen, though no timeout passed. A timeout the
+limits give to a capability the app doesn't declare, a misspelt name for example, is noted as the app starts.
 
 A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
 `actionsPerRun` actions, and yields to the screen as it goes. A run its budget ends stops where it is, as a cancelled
@@ -190,8 +191,8 @@ The renderer writes through the `Log` in its configuration, under "renderer" and
 - "renderer.screens": each screen shown and hidden, at notice;
 - "renderer.navigation": each move between screens, at notice, and moves refused, at warning;
 - "renderer.actions": each list run, at info; each capability refused, each run its budget ends and each capability
-  that ends after its timeout, at warning; each permission asked for, at info; each failure, a timeout passed among
-  them, at error;
+  that ends after its timeout, at warning; each capability that ends after its call was cancelled, at debug; each
+  permission asked for, at info; each failure, a timeout passed among them, at error;
 - "renderer.nodes": each fallback drawn and each row dropped, by node path, at warning;
 - "renderer.state": each write and each save, by count and bytes, at debug; each write refused, at warning; each save
   refused, at error;
