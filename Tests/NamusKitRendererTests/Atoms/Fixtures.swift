@@ -115,14 +115,27 @@ enum SystemFixture {
         """#
     )
 
-    /// A run of ``project`` with `configure` changing its configuration, its screen and its buttons.
-    static func screen(configure: (inout RendererConfiguration) -> Void) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
+    /// The same screen's camera and permission buttons with no `catch`, so how they end shows as the renderer's notice.
+    static let uncaughtProject = MiniProject.home(
+        manifest: #""capabilities": ["camera.scan", "permission.request"]"#,
+        body: #"""
+        { "type": "VStack", "children": [
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "camera.scan" } ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "permission.request", "permission": "camera" } ] } }
+        ] }
+        """#
+    )
+
+    /// A run of `project`, ``project`` unless another is given, with `configure` changing its configuration, its
+    /// screen and its buttons.
+    static func screen(_ project: MiniProject = project, configure: (inout RendererConfiguration) -> Void) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
         let run = try await TestRun.start(project, allowing: ["camera.scan", "permission.request", "share.show"], configure: configure) { registry in
             registry.add(NamusKitLanguage.Capability("camera.scan", effects: [.camera], permission: .camera) { _ in .null })
         }
         let session = try await run.top()
+        let count = try #require(session.definition).body.children.count
         var buttons: [ResolvedNode] = []
-        for index in 0..<4 { buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0) }
+        for index in 0..<count { buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0) }
         return (run, session, buttons)
     }
 

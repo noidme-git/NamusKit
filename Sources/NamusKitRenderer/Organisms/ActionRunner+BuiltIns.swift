@@ -13,11 +13,13 @@ extension ActionRunner {
     /// couldn't ask; nil when the permission is granted, or the person grants it now. `authorized` and `limited`
     /// grant it.
     ///
-    /// A permission the person declined, or one something else doesn't allow, refuses the call as `permissionDenied`
-    /// without asking, since the system won't ask again. One never asked for is asked for only from the person's own
-    /// action, on a screen still on a stack: from any other event it refuses the call as `notUserAction`, as the
-    /// person declined nothing, and in a list running as its screen leaves the call is cancelled, as no one would see
-    /// the prompt. With no ``PermissionRequester`` the renderer can't tell, so it refuses the call as unavailable.
+    /// A permission the person declined before, or one something else doesn't allow, refuses the call as
+    /// `permissionDenied` without asking, since the system won't ask again; no prompt shows, so with no `catch` the
+    /// screen says the action isn't available. One never asked for is asked for only from the person's own action, on
+    /// a screen still on a stack: from any other event it refuses the call as `notUserAction`, as the person declined
+    /// nothing, and in a list running as its screen leaves the call is cancelled, as no one would see the prompt. A
+    /// person who declines the prompt refuses the call as `permissionDenied` by their own choice, so the screen says
+    /// nothing. With no ``PermissionRequester`` the renderer can't tell, so it refuses the call as unavailable.
     func ask(for permission: SystemPermission, by name: QualifiedName, from origin: Origin) async -> Outcome? {
         guard let requester = runtime?.configuration.permissions else { return refuse(name, .unavailable) }
         switch await requester.status(of: permission) {
@@ -32,7 +34,9 @@ extension ActionRunner {
         }
         log.info("Asked for the \(public: permission.rawValue) permission")
         do {
-            return Self.grants(try await requester.request(permission)) ? nil : refuse(name, .permissionDenied)
+            let answer = try await requester.request(permission)
+            guard !Self.grants(answer) else { return nil }
+            return refuse(name, .permissionDenied, isPersonsChoice: answer == .denied)
         } catch {
             let asked = permission.rawValue
             log.error("\(public: name) failed: the system couldn't ask for the \(public: asked) permission: \(error)")
@@ -46,7 +50,8 @@ extension ActionRunner {
     }
 
     /// Runs `permission.request`: asks the person for `permission`, when it isn't granted already. Succeeds once it's
-    /// granted; fails with `permissionDenied` when the person declines.
+    /// granted; fails with `permissionDenied` when it isn't, whether the person declines now or it was refused before
+    /// any prompt.
     func requestPermission(_ permission: SystemPermission, from origin: Origin) async -> Outcome {
         let name: QualifiedName = "permission.request"
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }

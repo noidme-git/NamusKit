@@ -28,7 +28,8 @@ public struct DataSourceState: Hashable, Sendable {
         case failed
         /// The device is offline.
         case offline
-        /// The person declined a system permission it needs.
+        /// A system permission it needs isn't granted: the person declined it, now or before, or something they can't
+        /// change, such as Screen Time, doesn't allow it.
         case permissionDenied
     }
 

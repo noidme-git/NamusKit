@@ -155,19 +155,30 @@ struct BuiltInTests {
         #expect(none.entries("renderer.actions").contains { $0.message == "Refused permission.request: unavailable" })
     }
 
-    /// A person who declines a permission chose it: an action with no `catch` shows no notice, as when they cancel.
-    @Test func aDeclinedPermissionWithNoCatchShowsNoNotice() async throws {
-        let project = MiniProject.home(
-            manifest: #""capabilities": ["permission.request"]"#,
-            body: #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "permission.request", "permission": "camera" } ] } }"#
-        )
-        let permissions = ScriptedPermissions(answers: [.camera: .denied])
-        let run = try await TestRun.start(project, allowing: ["permission.request"]) { $0.permissions = permissions }
-        let session = try await run.top()
-        let button = try #require(try run.resolve([], in: session)).0
-        await run.run("tap", on: button, in: session)
-        #expect(permissions.asked == [.camera])
-        #expect(session.notice == nil)
+    /// How a permission was refused decides what a tap with no `catch` shows. Declined at the prompt the tap showed, the
+    /// person chose it, so nothing is, as when they cancel. Refused before any prompt, as one declined before or one
+    /// Screen Time doesn't allow, the screen says the action isn't available, so the tap never ends in silence. A `catch`
+    /// reads `permissionDenied` in every case. Button 0 scans with the camera, button 1 asks for the camera.
+    @Test(arguments: [
+        (PermissionStatus.restricted, PermissionStatus?.none, 0, Notice?.some(.unavailable)),
+        (PermissionStatus.restricted, PermissionStatus?.none, 1, Notice?.some(.unavailable)),
+        (PermissionStatus.denied, PermissionStatus?.none, 0, Notice?.some(.unavailable)),
+        (PermissionStatus.denied, PermissionStatus?.none, 1, Notice?.some(.unavailable)),
+        (PermissionStatus.notDetermined, PermissionStatus?.some(.denied), 0, Notice?.none),
+        (PermissionStatus.notDetermined, PermissionStatus?.some(.denied), 1, Notice?.none)
+    ])
+    func onlyAPermissionDeclinedAtItsPromptEndsATapSilently(_ status: PermissionStatus, answer: PermissionStatus?, button: Int, notice: Notice?) async throws {
+        let answers = answer.map { [SystemPermission.camera: $0] } ?? [:]
+        let permissions = ScriptedPermissions(statuses: [.camera: status], answers: answers)
+        let (uncaught, uncaughtSession, uncaughtButtons) = try await SystemFixture.screen(SystemFixture.uncaughtProject) { $0.permissions = permissions }
+        await uncaught.run("tap", on: uncaughtButtons[button], in: uncaughtSession)
+        #expect(uncaughtSession.notice == notice)
+        #expect(permissions.asked == (status == .notDetermined ? [.camera] : []))
+
+        let caughtPermissions = ScriptedPermissions(statuses: [.camera: status], answers: answers)
+        let (caught, caughtSession, caughtButtons) = try await SystemFixture.screen { $0.permissions = caughtPermissions }
+        await caught.run("tap", on: caughtButtons[button], in: caughtSession)
+        #expect(caughtSession.store.value(of: "outcome") == .string("permissionDenied"))
     }
 
     /// `limited` grants a permission as `authorized` does; `denied` and `restricted` refuse it without asking, as the
