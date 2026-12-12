@@ -5,27 +5,16 @@ import Testing
 /// curated in two places; and every public view, style, shape and modifier says what it's made of and where it's
 /// used, so a reader can follow a component down to its atoms and up to the screens that use it.
 struct DocumentationTests {
-    /// The kit's sources, four folders up from this file.
-    static let sources = URL(filePath: #filePath)
-        .deletingLastPathComponent() // Pages
-        .deletingLastPathComponent() // NamusKitUITests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent()
-        .appending(path: "Sources/NamusKitUI")
-
     /// The names of the public types declared at the top level of the kit's Swift files.
     static func publicTypes() throws -> [String] {
-        let declaration = /^public (?:final )?(?:struct|enum|class|actor|protocol) (\w+)/.anchorsMatchLineEndings()
-        return try files(withExtension: "swift").flatMap { text in
-            text.matches(of: declaration).map { String($0.output.1) }
-        }
+        try KitSources.files(withExtension: "swift").flatMap { KitSources.publicTypes(in: $0.text) }
     }
 
     /// The type names the catalogue's pages list in their topics, as "- ``Name``", once for each time they're listed.
     static func listedTypes() throws -> [String] {
         let entry = /^- ``(\w+)``$/.anchorsMatchLineEndings()
-        return try files(withExtension: "md").flatMap { text in
-            text.matches(of: entry).map { String($0.output.1) }
+        return try KitSources.files(withExtension: "md").flatMap { file in
+            file.text.matches(of: entry).map { String($0.output.1) }
         }
     }
 
@@ -35,18 +24,35 @@ struct DocumentationTests {
         let name: String
         /// The doc comment's lines, with the attributes between them and the declaration.
         let documentation: String
+        /// The file it's declared in, under the kit's sources, such as "Atoms/Icon.swift".
+        let path: String
 
         /// Whether the doc comment says what it's made of and where it's used.
         var hasLineage: Bool {
             documentation.contains("/// - Made of: ") && documentation.contains("/// - Used by: ")
+        }
+
+        /// The words of the doc comment's "Used by" line, with the lines it runs on to; none without one.
+        var usedBy: Set<String> {
+            var paragraph: [String] = []
+            for line in documentation.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+                if line.hasPrefix("/// - Used by: ") {
+                    paragraph = [line]
+                } else if !paragraph.isEmpty, line.hasPrefix("///   ") {
+                    paragraph.append(line)
+                } else if !paragraph.isEmpty {
+                    break
+                }
+            }
+            return KitSources.words(in: paragraph.joined(separator: " "))
         }
     }
 
     /// The kit's public views, styles and shapes, declared at the top level of a file, and its modifiers: the public
     /// methods that return `some View`, other than a style's or a modifier's body.
     static func components() throws -> [Component] {
-        try files(withExtension: "swift").flatMap { text in
-            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        try KitSources.files(withExtension: "swift").flatMap { file in
+            let lines = file.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
             return lines.indices.compactMap { index -> Component? in
                 guard lines[index].hasPrefix("public ") || lines[index].hasPrefix("    public func ") else {
                     return nil
@@ -59,7 +65,7 @@ struct DocumentationTests {
                     let trimmed = line.trimmingCharacters(in: .whitespaces)
                     return trimmed.hasPrefix("///") || trimmed.hasPrefix("@")
                 }
-                return Component(name: name, documentation: above.reversed().joined(separator: "\n"))
+                return Component(name: name, documentation: above.reversed().joined(separator: "\n"), path: file.path)
             }
         }
     }
@@ -67,7 +73,7 @@ struct DocumentationTests {
     /// The protocols that make a type a component: views, the shapes they draw and the styles of system controls.
     static let componentProtocols: Set<String> = [
         "View", "ViewModifier", "Shape", "InsettableShape",
-        "ButtonStyle", "PrimitiveButtonStyle", "LabelStyle", "ToggleStyle", "GaugeStyle"
+        "ButtonStyle", "PrimitiveButtonStyle", "LabelStyle", "ToggleStyle", "GaugeStyle", "ProgressViewStyle"
     ]
 
     /// The name a declaration starting at its first line gives a component, or nil when it declares something else.
@@ -82,17 +88,6 @@ struct DocumentationTests {
             return String(match.output.1)
         }
         return nil
-    }
-
-    /// The text of every file under the kit's sources with `pathExtension`.
-    static func files(withExtension pathExtension: String) throws -> [String] {
-        var texts: [String] = []
-        let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
-        while let file = files?.nextObject() as? URL {
-            guard file.pathExtension == pathExtension else { continue }
-            texts.append(try String(contentsOf: file, encoding: .utf8))
-        }
-        return texts
     }
 
     @Test("Every public type is listed in the catalogue's topics, and only once")
