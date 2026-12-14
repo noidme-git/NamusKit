@@ -23,8 +23,10 @@ enum LargeStack {
         thread.stackSize = size
         thread.start()
         finished.wait()
-        // The thread set the value before it signalled, so the fallback never runs.
-        return outcome.value.withLock { $0 } ?? work()
+        guard let result = outcome.value.withLock({ $0 }) else {
+            preconditionFailure("The thread sets its result before it signals.")
+        }
+        return result
     }
 }
 

@@ -96,9 +96,9 @@ public enum Keyword: String, CaseIterable, Sendable {
     /// Whether the word is a hard keyword, never a name (4.10.1).
     public var isHard: Bool { positions.contains(.everywhere) }
 
-    /// Whether a line can end after this hard keyword when it isn't a member, as `.in` is: the hard keywords other
-    /// than `false`, `null`, `return` and `true` always need more on the line, so a line end after them is no
-    /// statement end (4.7).
+    /// Whether the line needs more after this word, so that a line end after it is no statement end (4.7): true for
+    /// the hard keywords other than `false`, `null`, `return` and `true`. After `.` the word is a member, as in
+    /// `.in`, and the line can end there; the lexer checks the token before it.
     var needsMore: Bool {
         switch self {
         case .await, .case, .catch, .do, .else, .finally, .for, .if, .in, .let, .match, .try: true
