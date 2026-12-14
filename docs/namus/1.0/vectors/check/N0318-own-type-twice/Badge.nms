@@ -1,0 +1,7 @@
+component Badge() {
+  Text("New")
+}
+
+enum Problem {
+  case none
+}

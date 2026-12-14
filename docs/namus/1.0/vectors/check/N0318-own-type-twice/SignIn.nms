@@ -1,0 +1,10 @@
+screen SignIn() {
+  state problem: Problem plain = .none
+
+  Text("Sign in")
+}
+
+enum Problem {
+  case none
+  case wrongDetails
+}

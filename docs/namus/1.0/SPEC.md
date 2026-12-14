@@ -98,6 +98,7 @@ These are choices, not gaps.
 | expression | a pure computation of a value |
 | component | a declaration headed `component`: a view that screens and other components call by name; its level is computed (8.8.3) |
 | root view | the view statements among the members of a screen or a component: what it draws (5.4) |
+| own type | a record or an enumeration declared after the screen or component of a declaration file, and seen only in that file (5.2, 8.4.1) |
 | atom | a component drawn by the host's native code and registered with the runtime |
 | vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; and record and enumeration types (8.1) |
 | action | a named block of statements that runs when something happens; the only place an effect occurs |
@@ -1056,8 +1057,8 @@ Import : `import` Identifier StringLiteral NEWLINE
 - An import gives a module a name in this file: `import ui "acme/ui"`. The name is required, so no rule
   derives a name from a path. Chapter 10 says what the string names.
 - The kind of a file follows from its name: `app.nms`, `package.nms`, or a name that ends in `.test.nms`. Any
-  other file is a declaration file if its first declaration is a `screen`, a component or a `prompt`, and a
-  library file otherwise.
+  other file is a declaration file if it holds a `screen`, a component or a `prompt`, and a library file
+  otherwise.
 - The rules of this section are structure checks: the compiler applies them after parsing, and the formatter
   does not (2.3).
 
@@ -1066,16 +1067,17 @@ Import : `import` Identifier StringLiteral NEWLINE
 | `app.nms` | exactly one `app` declaration, and no import | |
 | `package.nms` | exactly one `package` declaration, and no import | |
 | `X.test.nms` | imports, then one or more `test` declarations | X is a valid base name |
-| declaration file | imports, then exactly one `screen`, `component` or `prompt` declaration | the base name is the declaration's name: `Product.nms` holds `screen Product`, `summarise.nms` holds `prompt summarise` |
+| declaration file | imports, then exactly one `screen`, `component` or `prompt` declaration; after a `screen` or a `component`, any number of `type` and `enum` declarations, its **own types** | the base name is the name of its `screen`, `component` or `prompt`: `Product.nms` holds `screen Product`, `summarise.nms` holds `prompt summarise` |
 | library file | imports, then one or more `type`, `enum`, `func`, `model` and `endpoint` declarations, in any mix | the base name is a lower name: `shop.nms` |
 
 - A file's base name is its name without `.nms`, or without `.test.nms` for a test file. It is a Name of 1 to
   48 characters (4.9). The base names `app` and `package` belong to the manifests.
-- A file whose declarations do not fit its kind is N1045.
-- A declaration file whose base name is not its declaration's name, a library file whose base name is not a
-  LowerName, a base name that is not a valid Name, and two files in one folder whose names differ only in
-  letter case, are N1046. Of two names that differ only in case, the error is on the one that comes second in
-  code point order.
+- A file whose declarations do not fit its kind is N1045. So is an own type before its screen or component,
+  and a `func`, `model` or `endpoint` in a declaration file: such a declaration goes in a library file.
+- A declaration file whose base name is not the name of its `screen`, `component` or `prompt`, a library file
+  whose base name is not a LowerName, a base name that is not a valid Name, and two files in one folder whose
+  names differ only in letter case, are N1046. Of two names that differ only in case, the error is on the one
+  that comes second in code point order.
 - Two imports with the same path, or the same name, in one file are N1047.
 
 Note: names that differ only in case are refused because common file systems store them as one file.
@@ -2670,7 +2672,7 @@ The M1 subset is the set of constructs whose meaning this revision defines. Each
 | the manifest `app.nms`: properties, `needs`, `state`, `persist state`, and the entries `tab`, `backend`, `link` and `deepLink` | 8.8.1 | the manifest (§5) |
 | `screen` with parameters, properties, `state`, `source`, `action`, `on`, `alert`, a root view, `toolbar` and `bottom` | 8.8.2 | a screen (§6) |
 | `component` with value parameters and one root view | 8.8.3 | a fragment (§6) |
-| `type` and `enum` without type parameters, and cases without payloads | 8.8.4 | records and enumerations (§9) |
+| `type` and `enum` without type parameters, and cases without payloads, in a library file or as own types (5.2) | 8.8.4 | records and enumerations (§9) |
 | `endpoint`, and `source` members that call one | 8.8.5, 8.8.6 | endpoints and sources (§9) |
 | calls of atoms and components, modifiers, and `if`, `for` and `match` in views | 8.9, 8.10 | nodes (§7) |
 | the action statements of 8.11 | 8.11 | actions (§8) |
@@ -2686,10 +2688,10 @@ revision gives for it.
 A project of this revision is an app. Its folder holds:
 
 - `app.nms`, the manifest. A project without one is N0201. An `app.nms` in any other folder is N0202.
-- declaration files of screens and components, and library files of `type`, `enum` and `endpoint`
-  declarations (5.2). A source file may be in the project's folder or in a folder inside it, other than the
-  folders `themes`, `data` and `fixtures` at the top of the project. A `.nms` file anywhere inside those
-  three is N0202, with no span (7.1): it is never read. A source file's folder plays no part in what it
+- declaration files of screens and components, with their own types, and library files of `type`, `enum` and
+  `endpoint` declarations (5.2). A source file may be in the project's folder or in a folder inside it, other
+  than the folders `themes`, `data` and `fixtures` at the top of the project. A `.nms` file anywhere inside
+  those three is N0202, with no span (7.1): it is never read. A source file's folder plays no part in what it
   means (9.1);
 - **resource files**, in the 0.1 format: `themes/<id>.namus.json`, the settings file the manifest names,
   the String Catalog `<stringTable>.xcstrings`, bundled content `data/<name>.json`, and the folder
@@ -2716,12 +2718,14 @@ type Product {
 
 N0318 at line 5, column 6.
 
-**Rule: one file per id.** Each screen, component and library file writes one file of the bundle, named by
-its id (9.1). Two screens, two components or two library files whose ids are the same when ASCII letter case
-is ignored are N0318 at the second, in the order of 7.4: at its name for a screen or a component, and at its
-first token for a library file. So `screen Abc` and `screen ABc` are refused in any two folders: they would
-write `screens/abc.namus.json` and `screens/aBc.namus.json`, which a file system that ignores case keeps as
-one file. So are `catalog.nms` and `shop/catalog.nms`, which would both write `data/catalog.namus.json`.
+**Rule: one file per id.** Each screen, component and library file writes one file of the bundle, named by its
+id (9.1), and a declaration file with own types writes a data file too, with the id of its screen or component
+(9.5.4). Two screens, two components or two data files whose ids are the same when ASCII letter case is
+ignored are N0318 at the second, in the order of 7.4: at its name for a screen or a component, at its first
+token for a library file, and at the name of its first own type for a declaration file. So `screen Abc` and
+`screen ABc` are refused in any two folders: they would write `screens/abc.namus.json` and
+`screens/aBc.namus.json`, which a file system that ignores case keeps as one file. So are `catalog.nms` and
+`shop/catalog.nms`, which would both write `data/catalog.namus.json`.
 
 Counter-example: two files. `Abc.nms`:
 
@@ -2766,7 +2770,8 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 | the language | the roots `app`, `settings` and `env` | everywhere |
 | the language | the effect areas `alert`, `data`, `link`, `navigate`, `permission`, `share`, `state` and `theme` | everywhere; an effect is called only in an action (8.11.2) |
 | the vocabulary | atoms, native screens, record and enumeration types, and the first name of each capability | everywhere |
-| the project | screens, components, records and enumerations; each library file, by its base name | everywhere |
+| the project | screens, components, and the records and enumerations of library files; each library file, by its base name | everywhere |
+| a declaration file | its own types (5.2) | in that file |
 | a declaration | its parameters, and its `state`, `source`, `action` and `alert` members | in the declaration |
 | an endpoint | its parameters | in its property block |
 | a `for` | its element name and its position name | in its `key` expression and its block |
@@ -2777,6 +2782,36 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 
 Where D35 applies, a result name or a `catch` name is still visible and resolves, and reading it is N1901
 (10.2): the read is chapter 10's, not an unknown name.
+
+An own type is one of the project's TypeNames (8.3), so no other declaration may take its name, but only its
+own file sees it. Another file that names it is N0312, and the type is not among the candidates there
+(8.4.3). The message says which file declares it: to share it, move it into a library file. A value of an own
+type may still reach another file without its name being written, as `.new` does in `Badge(kind: .new)`.
+
+Counter-example: two files. `SignIn.nms`:
+
+```
+screen SignIn() {
+  state problem: Problem plain = .none
+
+  Text("Sign in")
+}
+
+enum Problem {
+  case none
+  case wrongDetails
+}
+```
+
+`Help.nms`:
+
+```
+screen Help(problem: Problem plain) {
+  Text("Help")
+}
+```
+
+N0312 in `Help.nms` at line 1, column 22. `Problem` is an own type of `SignIn.nms`.
 
 Built-in functions (8.5.6) are not names in a scope. They are recognised by their name in the callee of a
 call, and a declaration or member may have the same name. So `count(xs)` inside an expression always calls
@@ -2836,7 +2871,7 @@ CaseName without its `.`; for a name given by a string, the string literal.
 | a source: the argument of `data.reload` or `data.loadMore` | N0303 unknownSource | the sources of the screen |
 | a view call (8.9.1) | N0311 unknownComponent | the atoms of the vocabulary and the components of the project |
 | a screen, where 8.9.1 takes one | N0301 unknownScreen | the screens of the project and the native screens of the vocabulary |
-| a type, and a TypeName in any other place | N0312 unknownType | the names of 4.10.5 other than `map` and `result`, and the records and enumerations of the project and of the vocabulary |
+| a type, and a TypeName in any other place | N0312 unknownType | the names of 4.10.5 other than `map` and `result`, the records and enumerations of the vocabulary, and those of the project that are visible there (8.4.1) |
 | the first name of a `source` value `l.e(…)` | N0304 unknownEndpoint | the library files |
 | the first name of any other callee of two or more names, `x.e(…)`: an effect call, or a call in an expression (8.5.6) | N0407 | the effect areas, the first name of each capability, and the library files |
 | a call statement `a()` | N0308 unknownActionList | the actions of the declaration |
@@ -4504,7 +4539,7 @@ or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not
 | a link's `params` | at most 4 keys, each an identifier | N0110; N0109 |
 | a link's `url` | at most 512 characters: `https://`, a host, then any number of parts, each a `/` and then either URL text or one interpolation that fills the whole part, then an optional `/`; so `/item-{id}` is N0109 | N0110; N0109 |
 | a deep link's pattern | at most 200 characters: a small letter and at most 31 small letters, digits, `+`, `.` and `-`; then `://`; then letters, digits, `/`, `.`, `_`, `-` and interpolations | N0110; N0109 |
-| in one library file: the endpoints with a `backend`; the source endpoints a `source` reads; the `type` and `enum` declarations together, since both lower into one `types` map | at most 64; 64; 64 | N0110 |
+| in one library file: the endpoints with a `backend`; the source endpoints a `source` reads; the `type` and `enum` declarations together, since both lower into one `types` map, and so the own types of one declaration file | at most 64; 64; 64 | N0110 |
 | the endpoints with a `backend` in the project | at most 256 | N0110 |
 | the fields of a `type`, the cases of an `enum` | 8.8.4 | N0110 |
 | an endpoint's `path` | 1 to 8 segments (8.8.5); a fixed one is URL text of at most 64 characters | N0110; N0109 |
@@ -4615,14 +4650,15 @@ project and vocabulary (2.3).
 | `app.namus.json` | the manifest (9.5.1) |
 | `screens/<id>.namus.json` | each screen (9.5.2) |
 | `fragments/<id>.namus.json` | each component (9.5.3) |
-| `data/<id>.namus.json` | each library file that declares something (9.5.4) |
+| `data/<id>.namus.json` | each library file that declares something, and each declaration file with own types (9.5.4) |
 | `themes/<id>.namus.json`, the settings file, `data/<name>.json` | the resource files, copied byte for byte |
 | `<stringTable>.xcstrings` | the project's catalog, with the derived keys (9.7) |
 | `namus.lock.json` | the lock (9.9) |
 
 - **Ids.** The id of a declaration named by a TypeName is that name with its first letter made lower case:
   `screen Product` is `screens/product.namus.json`, with the id `product`, and `app Shop` has the id
-  `shop`. The id of a library file is its base name. The folder a source file is in plays no part (8.3).
+  `shop`. The id of a library file is its base name, and the id of the data file of a declaration file's
+  own types is the id of its screen or component. The folder a source file is in plays no part (8.3).
 - **Bytes.** Every JSON file the compiler writes is canonical JSON (11.3), except the resource files: those
   it copies byte for byte, as the author wrote them.
 - **Shapes.** Every definition file holds the keys `namus` (`"0.1"`), `kind` and `id` (0.1 §2); the canonical
@@ -4809,9 +4845,11 @@ State(s):
 `fragments/<id>.namus.json` has the kind `fragment`, `params` as a screen's, and `body`: the node of the
 component's root view.
 
-#### 9.5.4 Library files
+#### 9.5.4 Library files and own types
 
-`data/<id>.namus.json` has the kind `data`.
+`data/<id>.namus.json` has the kind `data`. The table gives its keys for a library file. A declaration file
+with own types writes a data file that holds only `types`, from its own types, with the id of its screen or
+component: the own types of `SignIn.nms` go to `data/signIn.namus.json`.
 
 | 0.1 key | Value |
 |---|---|
