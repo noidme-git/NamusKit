@@ -8,9 +8,9 @@ import Observation
 /// source changes and not when another does.
 @MainActor
 @Observable
-final class SourceCell {
+package final class SourceCell {
     /// The source's state now, as its ``SourceListener`` let it in.
-    var state: DataSourceState
+    package var state: DataSourceState
     /// What the source was last asked for; nil when its arguments had no value, which leaves it failed.
     @ObservationIgnored var request: DataSourceRequest?
 
@@ -93,7 +93,7 @@ final class RunningList {
 /// the session go ends itself (``end()``), after which no list starts in it.
 @MainActor
 @Observable
-final class ScreenSession {
+package final class ScreenSession {
     /// The instance.
     let instance: ScreenInstance
     /// The screen's definition; nil for a native screen.
@@ -143,7 +143,7 @@ final class ScreenSession {
     }
 
     /// Returns once every source asked for has reported its first state, or stopped.
-    func settled() async {
+    package func settled() async {
         for cell in sources.values where cell.request != nil {
             await cell.firstReport()
         }

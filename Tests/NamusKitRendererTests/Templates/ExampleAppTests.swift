@@ -2,6 +2,7 @@ import Foundation
 import NamusKitApp
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitRendererTesting
 import NamusKitTesting
 import Testing
 @testable import NamusKitRenderer
@@ -18,7 +19,7 @@ struct ExampleAppTests {
         let id: ModuleID = "catalog"
 
         func register(into registry: inout Registry) {
-            registry.add(TestRegistrations.availability)
+            registry.add(ExampleRegistrations.availability)
         }
 
         func start(with context: any ModuleContext) async throws {}

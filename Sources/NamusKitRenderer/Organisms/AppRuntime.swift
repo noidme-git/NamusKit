@@ -24,9 +24,9 @@ import Observation
 /// doesn't declare.
 @MainActor
 @Observable
-final class AppRuntime {
+package final class AppRuntime {
     /// The app.
-    @ObservationIgnored let app: ValidatedApp
+    @ObservationIgnored package let app: ValidatedApp
     /// What the app gave the renderer.
     @ObservationIgnored let configuration: RendererConfiguration
     /// The records and enumerations values are checked against.
@@ -45,7 +45,7 @@ final class AppRuntime {
     /// The signed remote settings; nil when the app lets nothing change remotely or reaches no backend.
     @ObservationIgnored private(set) var remoteSettings: RemoteSettings?
     /// The read-only context formulas read under `env`.
-    @ObservationIgnored let environment: EnvironmentModel
+    @ObservationIgnored package let environment: EnvironmentModel
     /// Where the person is.
     @ObservationIgnored let navigation: NavigationModel
     /// Computes formulas, held to the app's step budget.
@@ -58,7 +58,7 @@ final class AppRuntime {
     @ObservationIgnored private(set) var runner: ActionRunner!
 
     /// The theme chosen with `theme.choose`, or the manifest's default.
-    private(set) var themeID: Identifier
+    package private(set) var themeID: Identifier
     /// The theme the app wears now.
     private(set) var theme: Theme = .glass
     /// Hands a link that leads out of the app to the system; the host sets it from SwiftUI's `openURL`.
@@ -174,7 +174,7 @@ final class AppRuntime {
     /// The session of `instance`, made the first time it's prepared: its state at its initial values, and its data
     /// sources listening while the runtime runs. Nil for a native screen, which holds no session.
     @discardableResult
-    func prepare(_ instance: ScreenInstance) -> ScreenSession? {
+    package func prepare(_ instance: ScreenInstance) -> ScreenSession? {
         if let session = sessions[instance.id] { return session }
         guard let definition = app.screens[instance.screen] else { return nil }
         var initial: [Identifier: Value] = [:]
@@ -325,7 +325,7 @@ final class AppRuntime {
 
     /// Runs the app while its host shows: moves `env.now` on with the app's clock, and starts every live screen's
     /// sources again, until ``stop()``.
-    func start() {
+    package func start() {
         guard !isRunning, !isEnded else { return }
         isRunning = true
         for root in navigation.roots.values { prepare(root) }

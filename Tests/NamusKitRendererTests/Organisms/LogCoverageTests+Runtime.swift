@@ -3,6 +3,7 @@ import NamusKitAPI
 import NamusKitCore
 import NamusKitLanguage
 import NamusKitRealtime
+import NamusKitRendererTesting
 import NamusKitTesting
 import Testing
 @testable import NamusKitRenderer

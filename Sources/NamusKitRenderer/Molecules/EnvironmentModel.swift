@@ -9,17 +9,17 @@ import Observation
 /// moves `now` on with the app's clock.
 @MainActor
 @Observable
-final class EnvironmentModel {
+package final class EnvironmentModel {
     /// The locale's identifier, such as `en_IN`.
-    var locale: String
+    package var locale: String
     /// `leftToRight` or `rightToLeft`.
-    var layoutDirection: String
+    package var layoutDirection: String
     /// `light` or `dark`.
-    var colorScheme: String
+    package var colorScheme: String
     /// The text size's name, such as `large` or `accessibility3`.
-    var dynamicTypeSize: String
+    package var dynamicTypeSize: String
     /// Whether text is at one of the accessibility sizes.
-    var isAccessibilitySize: Bool
+    package var isAccessibilitySize: Bool
     /// Whether the person asked for less motion.
     var reduceMotion: Bool
     /// `compact` or `regular`.

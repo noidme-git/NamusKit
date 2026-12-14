@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 35 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 36 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them.
 
 ## Layers
@@ -9,7 +9,7 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 
 | Layer | Kits |
 |---|---|
-| Scaffold | App, Renderer, Testing |
+| Scaffold | App, Renderer, Testing, RendererTesting |
 | Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
 | Design | UI |
 | Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases |
@@ -20,7 +20,9 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 UI depends only on Core, for its `Log`, so any app can use the look with Core alone. Testing may import any kit
 it provides doubles, seed keys or sample data for, and nothing imports Testing except test targets. A test target that
 links Testing builds those kits too: today they include Nostr, and with it Realtime and the secp256k1 library, for
-`PrivateKey(testSeed:)`.
+`PrivateKey(testSeed:)`. RendererTesting sits beside the renderer and imports it, to describe what it draws as text:
+test targets and tools import it, never an app. It isn't part of Testing, which only test targets may import and whose
+every user would then build the renderer.
 
 Renderer sits with App because it runs a whole app described in Language, as one of App's modules. Language sits with
 Identity because it verifies signed remote settings with Identity's keys.
@@ -64,6 +66,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 33 | NamusKitCallsRTC | Domain | wiring: NamusKitCalls' media engine over NamusKitRTC's peer sessions, and the reporter that tells the call center when media connects and drops, so RTC needs nothing from Calls | 3 |
 | 34 | NamusKitLanguage | Identity | the Namus language: a JSON app description read strictly, validated, its safe formulas evaluated, versions migrated, the bundle's hash lock checked, and the registries kits fill (components, capabilities, data providers); no UI | 7 |
 | 35 | NamusKitRenderer | Scaffold | draws a validated Namus app with NamusKitUI's widgets: component adapters, the state store, the action runner, navigation, data sources, the app host view and the fallbacks, and the NamusKitApp module that loads it as the app starts | 7 |
+| 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens | 7 |
 
 ## Naming and API design
 

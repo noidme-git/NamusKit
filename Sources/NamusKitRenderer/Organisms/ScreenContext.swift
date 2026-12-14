@@ -8,16 +8,25 @@ import NamusKitLanguage
 /// `screen.quantity` reads that one state cell, so a view drawn from it draws again when the quantity changes and not
 /// when another key does. The roots are a closed list; a formula reading anything else finds no value.
 @MainActor
-struct ScreenContext {
+package struct ScreenContext {
     /// The running app.
     let runtime: AppRuntime
     /// The screen's session; nil outside a screen, as a tab's badge is.
     let session: ScreenSession?
 
+    /// What `session`'s nodes are drawn and run against in `runtime`; `session` is nil outside a screen.
+    package init(runtime: AppRuntime, session: ScreenSession?) {
+        self.runtime = runtime
+        self.session = session
+    }
+
     /// The values an action's `then` and `catch` read, under `result` and `error`.
-    struct ActionRoots: Sendable {
+    package struct ActionRoots: Sendable {
         var result: ActionResult?
         var error: Value?
+
+        /// No result and no error, as outside a `then` and a `catch`.
+        package init() {}
     }
 
     /// What an action gave its `then` as `result`, with what drawing it and passing it on must know: the type the
@@ -146,7 +155,7 @@ struct ScreenContext {
 
     /// The text `value` shows: words, untranslated words, or content from a formula, held to the content rules; nil
     /// when it has none.
-    func text(_ value: PropertyValue, locals: LocalScope, roots: ActionRoots = ActionRoots()) -> String? {
+    package func text(_ value: PropertyValue, locals: LocalScope, roots: ActionRoots = ActionRoots()) -> String? {
         switch value {
         case .localized(let text):
             return words(text, locals: locals, roots: roots)

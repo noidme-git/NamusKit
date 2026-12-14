@@ -1,30 +1,78 @@
 import Foundation
 import NamusKitLanguage
+import NamusKitRenderer
 import NamusKitUI
-@testable import NamusKitRenderer
 
 /// A text outline of what a screen draws now: each node the renderer resolves, with its properties, modifiers and
 /// accessibility, in the order it draws them.
 ///
-/// It walks the same resolution the views draw from (``ScreenContext/resolve(_:at:locals:)``), so a golden of the
-/// outline pins what a definition means on screen without depending on pixels: a property that loses its value, a
-/// fallback, a row dropped or an `if` that flips shows as a changed line.
+/// It walks the same resolution the renderer's views draw from, so a golden of the outline pins what a definition
+/// means on screen without depending on pixels: a property that loses its value, a fallback, a row dropped or an `if`
+/// that flips shows as a changed line. Tests and tools use it; an app never links it.
+///
+/// ```swift
+/// let tree = RenderTree(app: app, configuration: RendererConfiguration(strings: strings, data: sampleData))
+/// let outline = await tree.outline(of: "home")
+/// ```
 @MainActor
-struct RenderTree {
-    /// What the outline is drawn under: the environment formulas read and the theme family it names.
-    struct Settings: Hashable {
-        var family: Theme.Family?
-        var layoutDirection = "leftToRight"
-        var colorScheme = "light"
-        var dynamicTypeSize = "large"
-        var isAccessibilitySize = false
-        var locale = "en"
+public struct RenderTree {
+    /// What an outline is drawn under: the environment formulas read, and the theme family its first line names.
+    public struct Settings: Hashable, Sendable {
+        /// The theme family the outline names; nil for the theme the app wears.
+        public var family: Theme.Family?
+        /// What formulas read as `env.layoutDirection`: `leftToRight` or `rightToLeft`.
+        public var layoutDirection: String
+        /// What formulas read as `env.colorScheme`: `light` or `dark`.
+        public var colorScheme: String
+        /// What formulas read as `env.dynamicTypeSize`, such as `large` or `accessibility5`.
+        public var dynamicTypeSize: String
+        /// What formulas read as `env.isAccessibilitySize`: whether text is at an accessibility size.
+        public var isAccessibilitySize: Bool
+        /// What formulas read as `env.locale`, such as `en`.
+        public var locale: String
+
+        /// The settings given, and otherwise English, left to right, light and the default text size, in the theme the
+        /// app wears.
+        public init(
+            family: Theme.Family? = nil,
+            layoutDirection: String = "leftToRight",
+            colorScheme: String = "light",
+            dynamicTypeSize: String = "large",
+            isAccessibilitySize: Bool = false,
+            locale: String = "en"
+        ) {
+            self.family = family
+            self.layoutDirection = layoutDirection
+            self.colorScheme = colorScheme
+            self.dynamicTypeSize = dynamicTypeSize
+            self.isAccessibilitySize = isAccessibilitySize
+            self.locale = locale
+        }
     }
 
-    let runtime: AppRuntime
+    /// The run whose screens are outlined.
+    package let runtime: AppRuntime
+
+    /// Outlines of `app` as a host runs it with `configuration`: the words come from the configuration's strings, and
+    /// each source's data from its data loader.
+    public init(app: ValidatedApp, configuration: RendererConfiguration) {
+        runtime = HostedApp(app: app, configuration: configuration).runtime(for: app)
+        runtime.start()
+    }
+
+    /// Outlines of what `runtime` draws, for the tests in this package that drive a run of their own.
+    package init(runtime: AppRuntime) {
+        self.runtime = runtime
+    }
 
     /// The outline of `screen` with `arguments`, under `settings`, once its sources first reported.
-    func outline(
+    ///
+    /// - Parameters:
+    ///   - screen: One of the app's screens. A screen the app doesn't have is outlined as the fallback drawn for it.
+    ///   - arguments: The screen's parameters.
+    ///   - sensitiveArguments: The parameters given a sensitive value, which the outline marks `private` where drawn.
+    ///   - settings: What the environment holds while the screen is outlined.
+    public func outline(
         of screen: Identifier,
         arguments: [Identifier: Value] = [:],
         sensitiveArguments: Set<Identifier> = [],
@@ -32,10 +80,7 @@ struct RenderTree {
     ) async -> String {
         apply(settings)
         let instance = ScreenInstance(screen: screen, arguments: arguments, sensitiveArguments: sensitiveArguments)
-        guard let definition = runtime.app.screens[screen] else {
-            return header(settings) + "\nfallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)\n"
-        }
-        guard let session = runtime.prepare(instance) else {
+        guard let definition = runtime.app.screens[screen], let session = runtime.prepare(instance) else {
             return header(settings) + "\nfallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)\n"
         }
         await session.settled()
@@ -97,7 +142,7 @@ struct RenderTree {
         }
     }
 
-    /// The lines of a node's fallback, as ``FallbackView`` draws it: the node's own, or the neutral placeholder.
+    /// The lines of a node's fallback, as the renderer draws it: the node's own, or the neutral placeholder.
     private func fallbackLines(
         _ fallback: (reason: FallbackReason, node: Node?),
         at path: JSONPointer,
@@ -115,7 +160,7 @@ struct RenderTree {
         return lines
     }
 
-    /// The lines of a `ForEach`'s rows, or of its fallback when it dropped every item, as ``ForEachView`` draws them.
+    /// The lines of a `ForEach`'s rows, or of its fallback when it dropped every item, as the renderer draws them.
     private func forEachLines(of node: ResolvedNode, context: ScreenContext, depth: Int) -> [String] {
         let indent = String(repeating: "  ", count: depth)
         guard let content = node.node.slots["content"] else { return [] }
@@ -186,7 +231,7 @@ struct RenderTree {
     // MARK: Describing
 
     /// One node's line: its type, its properties, its modifiers and its accessibility.
-    static func describe(_ node: ResolvedNode, _ modifiers: ResolvedModifiers) -> String {
+    package static func describe(_ node: ResolvedNode, _ modifiers: ResolvedModifiers) -> String {
         var parts = [node.type.rawValue]
         for name in node.properties.names {
             guard let entry = node.properties.entries[name] else { continue }
@@ -232,7 +277,7 @@ struct RenderTree {
     }
 
     /// A value as one line of text.
-    static func describe(_ value: Value) -> String {
+    private static func describe(_ value: Value) -> String {
         switch value {
         case .null: "null"
         case .bool(let flag): String(flag)
@@ -250,7 +295,7 @@ struct RenderTree {
     }
 
     /// `text` in quotes, with quotes, backslashes and line breaks escaped.
-    static func quoted(_ text: String) -> String {
+    private static func quoted(_ text: String) -> String {
         let escaped = text
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")

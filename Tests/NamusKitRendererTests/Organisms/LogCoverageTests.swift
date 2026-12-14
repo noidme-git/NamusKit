@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitRendererTesting
 import NamusKitTesting
 import SwiftUI
 import Testing
