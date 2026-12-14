@@ -14,7 +14,7 @@ screen Mods() {
       .legibilityScrim(.bottom)
       .privacySensitive(true)
     Text("Busy")
-      .disabled(!isOn)
       .skeleton(isOn)
+      .disabled(!isOn)
   }
 }

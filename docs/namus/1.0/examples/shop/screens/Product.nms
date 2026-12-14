@@ -93,9 +93,9 @@ screen Product(productID: id plain) {
     match product {
       case .loaded(p) =>
         Button("Add to Cart", style: .primary) { on tap { addToCart() } }
-          .disabled(!p.stock.isAvailable || isAdding)
-          .frame(width: .fill)
           .padding(.medium)
+          .frame(width: .fill)
+          .disabled(!p.stock.isAvailable || isAdding)
       case _ => {}
     }
   }

@@ -1,3 +1,0 @@
-screen Note() {
-  Text("Note").padding(.small).a11y(isHeader: true)
-}

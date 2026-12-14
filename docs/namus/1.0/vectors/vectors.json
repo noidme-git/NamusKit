@@ -6560,16 +6560,16 @@
    }
   },
   {
-   "id": "format-modifiers-sorted",
+   "id": "format-modifiers-in-apply-order",
    "kind": "format",
    "classes": [
     "formatter"
    ],
    "rule": "6.6",
-   "input": "format/modifiers-sorted/input/Note.nms",
+   "input": "format/modifiers-in-apply-order/input/Note.nms",
    "expect": {
     "outcome": "accepted",
-    "formatted": "format/modifiers-sorted/expected/Note.nms"
+    "formatted": "format/modifiers-in-apply-order/expected/Note.nms"
    }
   },
   {

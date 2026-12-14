@@ -1,5 +1,5 @@
 screen Note() {
   Text("Note") // the title
-    .a11y(isHeader: true)
     .padding(.small)
+    .a11y(isHeader: true)
 }

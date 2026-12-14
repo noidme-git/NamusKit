@@ -2141,17 +2141,23 @@ follow on their own lines at one more level. An arm that does nothing is `case .
 **Modifiers.**
 
 - Each modifier is on its own line.
-- Modifiers are sorted by name, in code point order; two with the same name keep their order. They are
-  keyed, not ordered (chapter 8): a sorted list shows that order means nothing.
+- Modifiers are printed in the order a runtime applies them (11.6, rule 7), the first applied first:
+  `padding`, `frame`, `surface`, `legibilityScrim`, `skeleton`, `concealed`, `disabled`,
+  `privacySensitive`, `a11y`. Then come `fallback` and `id`, which are not applied around the view, and
+  then any other name, in code point order. Two with the same name keep their order.
+- So the text reads from the view outwards: `.padding(.medium)` above `.surface(.card)` means the card
+  holds the padding. Modifiers are keyed, not ordered (8.9.3): the order a source writes them in has no
+  effect, so the formatter prints the one that shows what a runtime does.
 - If the last line of the call starts with its closing `}` or `)`, its modifiers are at the call's indent.
   Otherwise they are one level deeper.
 
 ```
 VStack {
   Text(product.title, role: .title)
-    .lineLimit(2)
+    .a11y(isHeader: true)
 }
 .padding(.medium)
+.surface(.card)
 ```
 
 **Blank lines.** No line is blank except where these rules put one, and no two blank lines are adjacent.
@@ -2229,7 +2235,7 @@ Every other comment attaches to one item, by the first rule that applies:
    comments print on their own lines, directly above the item, at its indent. A blank line between two of
    them is kept as one, except in a broken list (6.6); a blank line between the last of them and the item is
    removed. A leading comment moves with its item when 6.6 or 6.7 reorders: a comment above a modifier stays
-   above that modifier after sorting.
+   above that modifier after reordering.
 3. **Dangling.** An own-line comment with no next item in its list prints after the last item, at the
    indent of the list's items, with one blank line before it if the source had one, except in a broken list
    (6.6). In a bracket list it makes the list break.
@@ -2239,7 +2245,7 @@ Every other comment attaches to one item, by the first rule that applies:
    expression.
 5. **After a call.** A trailing comment after the last token of a view call's arguments or block, when
    modifiers follow it, attaches to that view call. It prints at the end of the line that holds that token,
-   so it stays there when the modifiers below it are sorted.
+   so it stays there when the modifiers below it are reordered.
 6. **Trailing.** A trailing comment after any other token attaches to the innermost item that ends at that
    token, or at the `,` after it. It prints at the end of that item's last line.
 
@@ -4240,7 +4246,8 @@ key and value it lowers to (9.6):
   N0110. An `id` that is not an identifier (0.1 §2) is N0109. These are rules of the IR (11.10), so step 5
   finds them (8.12), with the span of the argument's value.
 - **Rule: modifiers are keyed.** A call holds each modifier at most once: a second one with the same name is
-  N1104, at its name. Their order means nothing, which is why the formatter sorts them (6.6).
+  N1104, at its name. The order they are written in has no effect: a runtime applies them in one order
+  (11.6, rule 7), and the formatter prints them in that order (6.6).
 - A modifier that is not in the table is N1108, with the table's names as candidates, `componentTokens`
   included.
 - The arguments follow the argument rule (8.9.2).
@@ -5495,6 +5502,12 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
    `then` list, and its error only to its own `catch` list. So that action's `catch` and `finally` lists
    read the `result` of the list around it, and its `then` and `finally` lists read the `error` of the list
    around it.
+7. **Modifiers apply in one order.** A node's modifiers apply around what its component draws, in this
+   order, from the inside out: `padding`, `frame`, `surface`, `legibilityScrim`, `skeleton`, `concealed`,
+   `disabled`, `privacySensitive`, `a11y`. So the padding lies inside the surface, and a `frame` of `fill`
+   sizes the padded view. The IR writes the modifiers as the keys of one object (9.6), which carry no order,
+   so this order is the only one. `fallback` and `id` are not applied around the view: `fallback` is drawn in
+   its place, and `id` names it (0.1 §7).
 
 ### 11.7 Text the IR can carry
 
@@ -5625,8 +5638,9 @@ a key or a token names is chapter 10's (D44).
 | A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space`, counted as 8.5.4 counts them. Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, an element of a literal list, or a string literal inside a formula whose type is `id` as item 2 of the list of names in 8.7.4 reads a literal's type, from its operator or its place: an operand of `==` or `!=` whose other operand is an `id` or an `id?`, as in `screen.picked == 'p 1'`, a branch of `? :` or the right operand of `??` whose whole is one, or the value of `contains(xs, v)` when `xs` is a `list<id>`. This is what the source literals of 8.5.4 lower to | N0401 |
 | A formula in a text place (0.1 §7) that gives a constant string, as 8.7.1 defines it for literals, conditionals and `??`, such as `screen.isOn ? 'On' : null`. Where the place requires a value and the formula may give `null`, N0406 has the same pointer, and N0404, the lower code, comes first (7.4) | N0404 |
 
-The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list
-reads after an action inside it has run. Rule 6 of 11.6 states it.
+The 0.1 format also leaves two execution rules unstated: which result and error a `then` or `catch` list
+reads after an action inside it has run, and the order in which a node's modifiers apply. Rules 6 and 7 of
+11.6 state them.
 
 ## 12. Appendices
 

@@ -1,0 +1,3 @@
+screen Note() {
+  Text("Note").a11y(isHeader: true).surface(.card).padding(.small)
+}
