@@ -6940,6 +6940,28 @@
    "note": "A25 applies whatever token follows the effect's second name, as A17 does."
   },
   {
+   "id": "parse-N1038-three-names-ending-like-an-effect",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1038-three-names-ending-like-an-effect",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1038",
+    "file": "Back.nms",
+    "span": {
+     "start": 41,
+     "end": 42,
+     "line": 3,
+     "column": 15
+    }
+   },
+   "note": "A25 needs a callee of exactly two names. Here A17 finds `back` after the second `.`, so the code is N1038 at that `.`, detected at the `(`."
+  },
+  {
    "id": "check-N0109-string-table-from-a-long-app-name",
    "kind": "check",
    "classes": [
