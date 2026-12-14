@@ -22,35 +22,12 @@ func firstError(_ files: [String: String], vocabulary: Vocabulary = .conformance
     checked(files, vocabulary: vocabulary).firstError.map(written)
 }
 
-/// The manifest of the corpus project (spec 8.1), which a counter-example of chapter 8 is checked with.
-let corpusManifest = """
-    app Corpus {
-      edition: 1
-      locales: ["en"]
-      root: Home()
-      sourceLocale: "en"
-      stringTable: "Corpus"
-      theme: "plain"
-
-      backend api {
-        baseURL: "https://api.example.com/v1/"
-        route: .direct
-      }
-    }
-
-    """
+/// The manifest of the corpus project (spec 8.1, 12.2), which a counter-example of chapter 8 is checked with.
+let corpusManifest = String(decoding: CheckVectors.corpus["app.nms"] ?? [], as: UTF8.self)
 
 /// The files of the corpus project (spec 12.2), with `files` added or put in their place.
 func withCorpus(_ files: [String: String]) -> [String: String] {
-    var project = [
-        "app.nms": corpusManifest,
-        "Home.nms": "screen Home() {\n  body {\n    Text(verbatim(\"Home\"))\n  }\n}\n",
-        "themes/plain.namus.json": """
-            {"brand": {"accent": "#1F5FBF"}, "family": "solid", "id": "plain", "kind": "theme", "namus": "0.1"}
-
-            """,
-        "Corpus.xcstrings": "{\"sourceLanguage\": \"en\", \"strings\": {}, \"version\": \"1.0\"}\n"
-    ]
+    var project = CheckVectors.corpus.mapValues { String(decoding: $0, as: UTF8.self) }
     project.merge(files) { $1 }
     return project
 }

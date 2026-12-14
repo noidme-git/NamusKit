@@ -1,0 +1,122 @@
+import Foundation
+import NamusSyntax
+import Testing
+@testable import NamusCheck
+
+/// A `check` vector of the conformance corpus whose class is `compiler` (spec 12.1.3): a project, and the first
+/// diagnostic a compiler gives for it.
+struct CheckVector: Sendable, CustomTestStringConvertible {
+    /// The vector's name, unique in the corpus.
+    let id: String
+    /// The section whose rule the vector shows, such as `8.4.3`.
+    let rule: String
+    /// The project's files: the input's, and the corpus's that the input doesn't replace.
+    let files: [ProjectFile]
+    /// The first diagnostic, as ``written(_:withCandidates:)`` writes it.
+    let expected: String
+    /// Whether the vector names the first diagnostic's candidates, so they are compared too.
+    let comparesCandidates: Bool
+
+    var testDescription: String { id }
+
+    /// What the checker gives for the project, written as ``expected`` is.
+    func outcome() -> String {
+        let checked = Checker.check(files, with: .conformance)
+        return checked.firstError.map { written($0, withCandidates: comparesCandidates) } ?? "accepted"
+    }
+}
+
+/// The compiler's check vectors of the 1.0 draft, read from the repository.
+enum CheckVectors {
+    /// The `vectors` folder: this file is `Tools/namus/Tests/NamusCheckTests/Atoms/CheckVectors.swift`.
+    static let folder: URL = {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { url.deleteLastPathComponent() }
+        return url.appending(path: "docs/namus/1.0/vectors")
+    }()
+
+    /// The files of the corpus project (12.2), by path.
+    static let corpus: [String: [UInt8]] = (try? files(in: folder.appending(path: "corpus"))) ?? [:]
+
+    /// Every check vector of the class `compiler`; none when the manifest can't be read, which
+    /// ``CheckVectorTests`` reports.
+    static let compiler: [CheckVector] = (try? load()) ?? []
+
+    private struct Manifest: Decodable {
+        let vectors: [Entry]
+    }
+
+    private struct Entry: Decodable {
+        let id: String
+        let kind: String
+        let classes: [String]
+        let rule: String
+        let input: String
+        let corpus: Bool?
+        let expect: Expect
+    }
+
+    private struct Expect: Decodable {
+        let code: String?
+        let file: String?
+        let span: Span?
+        let pointer: String?
+        let candidates: [String]?
+    }
+
+    private struct Span: Decodable {
+        let start: Int
+        let end: Int
+        let line: Int
+        let column: Int
+    }
+
+    /// Reads the manifest and every compiler check vector's files.
+    static func load() throws -> [CheckVector] {
+        let data = try Data(contentsOf: folder.appending(path: "vectors.json"))
+        let entries = try JSONDecoder().decode(Manifest.self, from: data).vectors
+        return try entries.filter { $0.kind == "check" && $0.classes == ["compiler"] }.map { entry in
+            var files = entry.corpus == true ? corpus : [:]
+            files.merge(try Self.files(in: folder.appending(path: entry.input))) { $1 }
+            let expect = entry.expect
+            let location = if let span = expect.span {
+                "\(span.start)..<\(span.end) \(span.line):\(span.column)"
+            } else if let pointer = expect.pointer {
+                "#\(pointer)"
+            } else {
+                "the whole file"
+            }
+            let candidates = expect.candidates.map { " [" + $0.joined(separator: ", ") + "]" } ?? ""
+            return CheckVector(
+                id: entry.id, rule: entry.rule,
+                files: files.map { ProjectFile(path: $0.key, bytes: $0.value) },
+                expected: "\(expect.code ?? "?") \(expect.file ?? "?") \(location)\(candidates)",
+                comparesCandidates: expect.candidates != nil
+            )
+        }
+    }
+
+    /// Every file under `folder`, by its path from it.
+    static func files(in folder: URL) throws -> [String: [UInt8]] {
+        let base = folder.standardizedFileURL.path + "/"
+        var files: [String: [UInt8]] = [:]
+        let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey])
+        while let url = walker?.nextObject() as? URL {
+            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+            files[String(url.standardizedFileURL.path.dropFirst(base.count))] = Array(try Data(contentsOf: url))
+        }
+        return files
+    }
+}
+
+/// A first diagnostic as a vector gives it: `N0407 Counter.nms 72..<77 5:13`, with the candidates in brackets
+/// when `withCandidates`.
+func written(_ diagnostic: Diagnostic, withCandidates: Bool) -> String {
+    let location = switch diagnostic.location {
+    case .span(let span)?: "\(span.start)..<\(span.end) \(span.line):\(span.column)"
+    case .pointer(let pointer)?: "#\(pointer)"
+    case nil: "the whole file"
+    }
+    let candidates = withCandidates ? " [" + diagnostic.candidates.joined(separator: ", ") + "]" : ""
+    return "\(diagnostic.code) \(diagnostic.file) \(location)\(candidates)"
+}

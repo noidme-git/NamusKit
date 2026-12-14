@@ -15,7 +15,10 @@ public enum Checker {
     /// Checks the project whose folder holds `files`, built for the host whose vocabulary is `vocabulary`.
     public static func check(_ files: [ProjectFile], with vocabulary: Vocabulary) -> CheckedProject {
         var findings = Findings()
-        _ = ProjectReading.read(files, into: &findings)
+        let project = ProjectReading.read(files, into: &findings)
+        ValueChecks.check(project, into: &findings)
+        StructureChecks.check(project, into: &findings)
+        LaterConstructs.check(project, into: &findings)
         return CheckedProject(diagnostics: findings.counted)
     }
 }

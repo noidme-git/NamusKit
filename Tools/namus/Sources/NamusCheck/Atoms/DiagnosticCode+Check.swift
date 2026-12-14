@@ -1,7 +1,8 @@
 import NamusKitLanguage
 import NamusSyntax
 
-// The codes the check reports, each defined once here (spec 7.7, 7.8). A code of the 0.1 format (groups N01 to N08)
+// The codes the check reports beyond those of reading a file, which NamusSyntax defines, each defined once here
+// (spec 7.7, 7.8). A code of the 0.1 format (groups N01 to N08)
 // keeps the number and the name 0.1 §14 gives it, read from the 0.1 format's own kit, so the two can never differ.
 
 extension DiagnosticCode {
@@ -107,4 +108,11 @@ extension DiagnosticCode {
     static let unreadName = Self(1110, "unreadName")
     /// N1205: an effect outside an action statement.
     static let effectOutsideAction = Self(1205, "effectOutsideAction")
+}
+
+// MARK: - Constructs a later revision defines (spec 10.1)
+
+extension DiagnosticCode {
+    /// N1901: a construct whose meaning a later revision defines.
+    static let notYetSupported = Self(1901, "notYetSupported")
 }
