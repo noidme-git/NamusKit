@@ -100,7 +100,14 @@ struct StringCatalogTests {
         "theme-family.immersive": "Immersive", "theme-family.high-contrast": "High contrast",
         // A table's name, as VoiceOver reaches it: "Table" is also a verb; and a cell under its column's title,
         // whose punctuation another title and value pair may want otherwise.
-        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@"
+        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@",
+        // The kinds of content a quote, a thumbnail or a list row names: nouns, such as "Contact" and "Message", which
+        // a button's verbs share in English.
+        "content-kind.text": "Message", "content-kind.photo": "Photo", "content-kind.video": "Video",
+        "content-kind.audio": "Audio", "content-kind.document": "Document", "content-kind.location": "Location",
+        "content-kind.live-location": "Live location", "content-kind.contact": "Contact",
+        "content-kind.poll": "Poll", "content-kind.sticker": "Sticker",
+        "content-kind.deleted": "This message was deleted"
     ]
 
     let catalog: StringCatalog

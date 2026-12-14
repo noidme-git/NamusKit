@@ -74,7 +74,7 @@ enum VoiceClipPlayerLook {
                 increment: Action.step(.increment),
                 decrement: Action.step(.decrement)
             ),
-            inputLabels: [.kit(voiceMessage), .kit(state == .playing ? pauseName : playName)]
+            inputLabels: [.kit(KitWords.voiceMessage), .kit(state == .playing ? pauseName : playName)]
         )
     }
 
@@ -130,15 +130,6 @@ enum VoiceClipPlayerLook {
             "\(rate, format: .number.precision(.fractionLength(0...1)))×",
             bundle: #bundle,
             comment: "A voice message's playback speed on its chip, such as 1.5×: the number, then the sign for times."
-        )
-    }
-
-    /// "Voice message": what Voice Control answers to.
-    static var voiceMessage: LocalizedStringResource {
-        LocalizedStringResource(
-            "Voice message",
-            bundle: #bundle,
-            comment: "A name Voice Control answers to for a voice message's player."
         )
     }
 

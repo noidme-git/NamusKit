@@ -1,7 +1,8 @@
 import Foundation
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again"), shared states ("Unavailable", "Unlimited") and shared counts ("3 new", "3 left").
+/// "Dismiss", "Send", "Try Again"), shared things ("Voice message"), shared states ("Unavailable", "Unlimited") and
+/// shared counts ("3 new", "3 left").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -59,6 +60,19 @@ enum KitWords {
             comment: """
                 Another name Voice Control answers to for the X button that closes a banner. Also the action that \
                 takes a short note at the edge of the screen away, offered in place of swiping it.
+                """
+        )
+    }
+
+    /// "Voice message": a recorded spoken clip, as Voice Control names its player, and as a quote of one or a list
+    /// row names what it holds.
+    static var voiceMessage: LocalizedStringResource {
+        LocalizedStringResource(
+            "Voice message",
+            bundle: #bundle,
+            comment: """
+                A recorded spoken clip: a name Voice Control answers to for a voice message's player, and the word a \
+                quote of one, or a list row, shows for what it holds.
                 """
         )
     }
