@@ -225,20 +225,26 @@ extension SyntaxReader {
     }
 
     /// A `try` or `await` inside an expression: N1039 at the word. What follows it is read as the effect call it
-    /// starts.
+    /// starts. Each `try` or `await` right after it starts an effect call inside that one; the run is read in a loop
+    /// and its calls finished from the innermost out, so no bracket need bound how long it is.
     private mutating func effectInExpression() {
         report(.effectNotAlone, tokens[position].range, detectedAt: position, rule: "5.7", found: text(position),
                message: "`try` and `await` start an effect call, which stands alone. Name its result with `let`, "
                 + "then use it.")
-        let marker = builder.start()
-        if eat(.try) {
-            eat(.questionMark)
-            eat(.await)
-        } else {
-            advance()
-        }
+        var markers: [SyntaxTreeBuilder.Marker] = []
+        repeat {
+            markers.append(builder.start())
+            if eat(.try) {
+                eat(.questionMark)
+                eat(.await)
+            } else {
+                advance()
+            }
+        } while isKeyword(.try, at: position) || isKeyword(.await, at: position)
         postfixExpression()
-        builder.finish(marker, as: .effectCall)
+        for marker in markers.reversed() {
+            builder.finish(marker, as: .effectCall)
+        }
     }
 
     /// ImplicitMember : `.` CaseName Arguments?, where a CaseName is any name that starts with a lowercase letter.

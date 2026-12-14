@@ -85,6 +85,14 @@ struct ParserTreeTests {
             + "arguments(argument(nameExpression)))))))))))")
     }
 
+    @Test func eachEffectWordOfARunStartsAnEffectCallInsideTheOneBefore() {
+        let text = "screen A() {\n  action go() {\n    let x = try await await f()\n  }\n}\n"
+        let tree = parsed(text)
+        #expect(shape(tree.root) == "file(screenDeclaration(parameters memberBlock(actionMember(parameters block("
+            + "letStatement(effectCall(effectCall(callExpression(nameExpression arguments)))))))))")
+        #expect(tree.errors.map { "\($0.code)" } == ["N1039"])
+    }
+
     @Test func anElseIfIsAnIfInsideTheElse() {
         let text = """
             func sign(a: integer) -> integer {
