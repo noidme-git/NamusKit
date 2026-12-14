@@ -3792,6 +3792,11 @@ again.
 strings are N1106 at the second. This needs two texts whose SHA-256 values share their first 48 bits, so
 this rule has no counter-example.
 
+**The catalog file.** The project's catalog is the file `<stringTable>.xcstrings` (8.3). It may be left out:
+the compiler then reads it as `{"sourceLanguage": sourceLocale, "strings": {}, "version": "1.0"}`, a
+catalog with no translation. An app of one locale needs none. The bundle always holds the catalog the
+compiler writes (9.7), so a compiler never reports N0701; a runtime does, for a bundle without it.
+
 The catalog the compiler writes holds, for each derived key, the format string as the text of the source
 locale (9.7). Every other locale of `locales` MUST have a translation of the key in the project's catalog
 (N0702, 0.1 §11). A translation, and each plural variation below, holds the placeholders of the format
@@ -3942,13 +3947,46 @@ CheckValue (8.9.2).
 |---|---|---|
 | `edition` | the integer literal `1` | yes |
 | `sourceLocale` | a string literal: the locale the source's text literals are written in | yes |
-| `locales` | a list of string literals that holds `sourceLocale` | yes |
-| `stringTable` | a string literal: the name of the catalog | yes |
+| `locales` | a list of string literals that holds `sourceLocale` | no; when left out, `[sourceLocale]` |
+| `stringTable` | a string literal: the name of the catalog | no; when left out, the app's name |
 | `theme` | a string literal: the id of a theme file | yes |
 | `themeChoices` | a list of string literals: theme ids | no |
 | `root` | a call, with no arguments, of a screen with no parameters | either `root` or `tab` entries |
 | `imageHosts` | a list of string literals | no |
 | `settings` | a string literal: the id of the settings file | no |
+
+**The smallest app.** An app writes `edition`, `sourceLocale`, `theme`, and `root` or `tab` entries. A
+property that the table gives a value for when it is left out takes that value, and is checked as if it
+were written there, with the span of the app's name: an app whose name has more than 32 characters is not a
+`stringTable` (8.12), so it writes one. `edition` and `sourceLocale` have no default: a default edition
+would change what old files mean (2.5), and a default locale would guess the author's language. `theme` has
+none either: the theme sets every colour, font and size (1.5), and IR 0.1 requires one. The catalog file may
+be left out (8.7.3). So the smallest app is three files.
+
+Example: the smallest app. `app.nms`:
+
+```
+app Hello {
+  edition: 1
+  root: Home()
+  sourceLocale: "en"
+  theme: "plain"
+}
+```
+
+`Home.nms`:
+
+```
+screen Home() {
+  Text("Hello")
+}
+```
+
+`themes/plain.namus.json`, a theme file of the 0.1 format (0.1 §1):
+
+```
+{ "brand": { "accent": "#1F5FBF" }, "family": "solid", "id": "plain", "kind": "theme", "namus": "0.1" }
+```
 
 **Rule: an edition.** A manifest with no `edition` is N1101, with the span of the app's name. An `edition`
 other than `1` is N1102, with the span of the value. There is no default (2.5).
@@ -4638,7 +4676,7 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | Codes | Span |
 |---|---|
 | N0103 | the first token of the innermost source construct that gave an object or a list inside 48 others; of several, the first in the order of 7.4 |
-| N0104 | the name of the declaration whose file is too large; for a library file, its first token; for the catalog, the manifest's `stringTable` value |
+| N0104 | the name of the declaration whose file is too large; for a library file, its first token; for the catalog, the manifest's `stringTable` value, or the app's name when it is left out |
 | N0105, N0109, N0110, N0111 | the literal or expression that gave the value; for a count, as below |
 | N0118 | the expression; for a condition that lowering built from the enclosing `if` statements and `match` arms (9.6), the part the innermost of them adds: the condition of an `if`, or the patterns of an arm, from the first to the last |
 | N0203 | the app's name |
@@ -4656,7 +4694,6 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | N0606 | the first token of the first statement that lowers into a list nested too deep (8.11.3) |
 | N0607 | the deep link's pattern |
 | N0608 | the callee of the view call |
-| N0701 | the manifest's `stringTable` value |
 | N0702, N0703 | the string literal |
 | any other code | the innermost source construct that gave the IR value at the rule's pointer |
 
@@ -4963,7 +5000,7 @@ to `"PT5M"`; and `90s` to `"PT1M30S"`. The longest duration literal, 35,999,999 
 | 0.1 key | Value |
 |---|---|
 | `minimumRenderer` | `"0.1"` |
-| `strings` | `{"table": stringTable, "locales": locales}` |
+| `strings` | `{"table": stringTable, "locales": locales}`, with the values 8.8.1 gives those left out |
 | `theme` | `{"default": theme, "choices": themeChoices}`; `choices` left out when `themeChoices` is |
 | `navigation` | `{"stack": {"root": the id of root's screen}}`, or `{"tabs": [...]}` with one object per `tab` entry, in source order |
 | `state` | one key per `state`, by name: State(s) below |
@@ -5118,7 +5155,7 @@ Text(e):
 ```
 
 The catalog `<stringTable>.xcstrings` the compiler writes is Catalog(c), where c is the project's catalog
-read as JSON:
+read as JSON, or the empty catalog of 8.7.3 when the project has none:
 
 ```
 Catalog(c):

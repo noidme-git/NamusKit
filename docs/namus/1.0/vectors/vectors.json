@@ -6709,6 +6709,28 @@
    "note": "A25 applies whatever token follows the effect's second name, as A17 does."
   },
   {
+   "id": "check-N0109-string-table-from-a-long-app-name",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.1",
+   "input": "check/N0109-string-table-from-a-long-app-name",
+   "corpus": false,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 4,
+     "end": 37,
+     "line": 1,
+     "column": 5
+    }
+   },
+   "note": "Left out, `stringTable` is the app's name, which here has 33 characters, one more than a `stringTable` holds (8.12)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -7606,6 +7628,25 @@
     }
    },
    "note": "The view's decision reaches, through the handler and the action it calls, the if in that action, and through it the write to sensitive state, which the table allows (8.6, at any depth)."
+  },
+  {
+   "id": "lower-smallest-app",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.1",
+   "input": "lower/smallest-app/input",
+   "corpus": false,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "Hello.xcstrings": "lower/smallest-app/Hello.xcstrings",
+     "app.namus.json": "lower/smallest-app/app.namus.json",
+     "screens/home.namus.json": "lower/smallest-app/screens/home.namus.json"
+    }
+   },
+   "note": "`locales` is `[sourceLocale]` and `stringTable` the app's name when left out, and a project with no catalog file reads it as the empty catalog (8.7.3), so three files make an app."
   },
   {
    "id": "lower-names-beside-effect-areas",

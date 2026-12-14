@@ -1,0 +1,1 @@
+{"id":"hello","kind":"app","minimumRenderer":"0.1","namus":"0.1","navigation":{"stack":{"root":"home"}},"strings":{"locales":["en"],"table":"Hello"},"theme":{"default":"plain"}}
