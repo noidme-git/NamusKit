@@ -133,18 +133,7 @@ extension ScreenContext {
         let properties = ResolvedProperties(
             entries: entries,
             read: { context.boundState(at: $0) },
-            write: { path, value in
-                // `change` follows only a write the state kept: a refused one changed nothing.
-                guard context.write(value, at: path), let change = node.events["change"] else { return }
-                context.runtime.runner.perform(
-                    change,
-                    event: "change",
-                    at: path.description,
-                    locals: locals,
-                    in: context.session,
-                    isUserAction: false
-                )
-            }
+            write: { context.edit(node, writing: $1, at: $0, locals: locals) }
         )
         let resolved = ResolvedNode(
             type: node.type,
@@ -155,6 +144,21 @@ extension ScreenContext {
             actions: actions(for: node, schema: schema, at: path, locals: locals)
         )
         return .component(resolved, modifiers)
+    }
+
+    /// A person's edit of `node` through its binding: `value` written at `path`, held to its declaration, then the
+    /// node's `change` list run, but only when the write changed the state. A refused write changed nothing, and
+    /// neither did one of the value the state already held, as when a picker's chosen option is picked again.
+    private func edit(_ node: Node, writing value: Value, at path: StatePath, locals: LocalScope) {
+        guard case .success(.changed) = write(value, at: path), let change = node.events["change"] else { return }
+        runtime.runner.perform(
+            change,
+            event: "change",
+            at: path.description,
+            locals: locals,
+            in: session,
+            isUserAction: false
+        )
     }
 
     /// The entry `value` gives for a property of `type`; nil when it has none. Text a formula computes holds to the

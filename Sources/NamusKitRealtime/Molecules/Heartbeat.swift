@@ -49,8 +49,8 @@ enum Heartbeat {
             }
             log.debug("Pinging a quiet socket")
             do throws(RealtimeError) {
-                try await withDeadline(interval, on: stopwatch) { () async throws(RealtimeError) in
-                    try await socket.ping()
+                try await Deadline.run(within: interval, on: stopwatch, orThrow: RealtimeError.init) {
+                    () async throws(RealtimeError) in try await socket.ping()
                 }
                 log.debug("The pong came")
                 missed = 0
@@ -88,8 +88,8 @@ enum Heartbeat {
     ) async -> RealtimeError? {
         let sentAt = stopwatch.elapsed
         do throws(RealtimeError) {
-            try await withDeadline(timeout, on: stopwatch) { () async throws(RealtimeError) in
-                try await socket.ping()
+            try await Deadline.run(within: timeout, on: stopwatch, orThrow: RealtimeError.init) {
+                () async throws(RealtimeError) in try await socket.ping()
             }
             return nil
         } catch .timedOut {

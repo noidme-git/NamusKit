@@ -194,10 +194,12 @@ struct ScreenContext {
         store(for: path)?.boundValue(of: path.key)
     }
 
-    /// Writes `value` at `path`, held to its declaration. Returns whether it was kept.
+    /// Writes `value` at `path`, held to its declaration.
+    ///
+    /// - Returns: Whether the write changed the state or found the value already there, or why it was refused.
     @discardableResult
-    func write(_ value: Value, at path: StatePath) -> Bool {
-        guard let store = store(for: path) else { return false }
-        return store.set(value, at: path.key).isSuccess
+    func write(_ value: Value, at path: StatePath) -> Result<StateWrite, StateRejection> {
+        guard let store = store(for: path) else { return .failure(.undeclared) }
+        return store.set(value, at: path.key)
     }
 }

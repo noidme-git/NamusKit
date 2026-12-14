@@ -26,6 +26,7 @@ or change what an app can do after it ships.
 - [16. Limits](#16-limits)
 - [17. Versions and migrations](#17-versions-and-migrations)
 - [18. The Swift API](#18-the-swift-api)
+- [19. Running an app](#19-running-an-app)
 
 ## 1. A project
 
@@ -386,6 +387,10 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
   backend, or `static` content bundled beside the data file with its `staticType`. A source may be `sensitive`; a
   sensitive source is never cached on disk. `pageSize` is for sources that page.
 - A screen uses a source as `data.<name>` with `{"source": "<data file>.<source>", "with": {…}}`.
+- An endpoint's `timeout` and a cache's `maxAge` are longer than no time: one of no time, such as `PT0S`, is refused
+  as `outOfRange`. A limit of no time has always passed, so a call to that endpoint would fail as it starts while its
+  request might still reach the server, and a value kept for no time is never fresh: a source that keeps nothing has
+  no `cache`.
 
 ## 10. Settings, and remote settings
 
@@ -421,6 +426,10 @@ any payload the clock calls unexpired is accepted again.
 Otherwise the whole payload is refused and every bundled default stays. Each key is then held alone: one that isn't
 declared, isn't `remote`, or is outside its type, `range`, `choices` or `maxLength` is dropped and counted, and the
 rest apply.
+
+`refresh` is how long the app waits before it fetches the payload again, and is longer than no time: a `refresh` of
+no time, such as `PT0S`, is refused as `outOfRange`, since it would send every device to the backend without pause. A
+renderer may also hold a short `refresh` to a minimum of its own.
 
 **What a setting can't do.** A setting is a value, never behaviour. A remote value is only shown: the validator
 follows it through every formula that reads it, and through a `ForEach` element taken from a list it chose. One rule
@@ -497,7 +506,7 @@ A project can only use what the app's Swift registers, through a `Registry`, bef
 | Registration | What it adds |
 |---|---|
 | `ComponentSchema` | a component: its properties (each a value, a constant or a binding, with a type), slots, events (each a person's action or not), whether it takes children, and whether VoiceOver needs a name for it |
-| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default when its effects or permission reach the location, the contacts, the camera or the microphone, and `followsArguments`, sensitive when an argument was, by default otherwise; `never` only when the kit says so, for a result it vouches for, such as a yes or no), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
+| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default when its effects or permission reach the location, the contacts, the camera or the microphone, and `followsArguments`, sensitive when an argument was, by default otherwise; `never` only when the kit says so, for a result it vouches for, such as a yes or no), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission, its exclusivity (`exclusive` by default for money and communication) and its timeout (the renderer's standard one by default, a time of its own longer than none, or none for one that waits on the person) |
 | `DataProvider` | a source of on-device records, live and paged or not, with typed parameters |
 | `NativeScreen` | a screen drawn in Swift that navigation may reach, with typed parameters |
 | `RecordType`, `EnumerationType` | types content and parameters may use |
@@ -639,3 +648,45 @@ old for. 0.1 is the first version.
 | `ProjectCheck(vocabulary:limits:configuration:log:)` | `validate(projectAt:checksLock:)` and `lockfile(forProjectAt:)`, for build tools |
 | `SchemaWriter` | the JSON Schemas of every file kind |
 | `Lockfile` | the lockfile's digests and bytes, and its read `Contents` |
+
+## 19. Running an app
+
+This section states what a renderer does while a project runs. The key words "MUST" and "MUST NOT" in it are to be
+interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119),
+[RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
+They bind a renderer, not a definition. Where NamusKitRenderer lets an app tune a bound, its `RendererLimits` name
+and default follow in parentheses.
+
+**A run's budget.** A run is the action list one event starts, with every list it runs: its `then`, `catch` and
+`finally`, and the named lists it runs. A renderer MUST bound the actions one run takes, counted across all of them
+(`actionsPerRun`, 1,000). A run that reaches the bound MUST stop where it is, as a cancelled run does: no `then`,
+`catch` or `finally` of it runs after, since one that ran could start the very lists the bound stopped. So a
+definition can't count on a `finally` to undo state in a run that long.
+
+**Time limits.** A renderer MUST stop waiting for work outside the app once its time limit on the app's clock has
+passed:
+
+| Work | Its time limit |
+|---|---|
+| `api.send` | its endpoint's `timeout`, or else the standard one (`capabilityTimeout`, 60 seconds) |
+| a registered capability | the timeout its registration states (section 13), or else the standard one |
+| `data.reload`, `data.loadMore` | the `timeout` of the endpoint the source reads, when it declares one, or else the load time (`loadTimeout`, 60 seconds) |
+| a fetch of the remote settings | the settings endpoint's `timeout`, or else the load time |
+
+Work that waits on the person has none: `link.open`, `share.show`, `permission.request`, and a capability registered
+with none. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind` `offline`
+while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as a fetch
+that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A capability
+that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that another call
+is refused meanwhile.
+
+**When `change` runs.** A control's `change` list MUST run only when a person's edit of the control has changed the
+state it's bound to: never for an edit the state refused, and never when that state changes any other way, such as
+by a `state.set`, so two controls can't feed each other. The list still doesn't count as a person's action for a
+capability (section 8).
+
+**When a source is asked again.** A source's arguments follow the state they read. When what they read changes, a
+renderer MUST wait until it has held still for a settle delay (`sourceArgumentsDelay`, 300 milliseconds) before it
+asks the source again, so a person typing into a search field is asked for once they pause. It MUST ask again only
+when the settled arguments differ from those of the request the source holds, and it MUST end the older request
+then: a state the older request reports after that MUST NOT reach the screen.

@@ -24,10 +24,7 @@ extension WebSocketConnection.Configuration {
         WebSocketConnection.Configuration(
             retryPolicy: RetryPolicy(
                 maximumAttempts: .max,
-                initialDelay: .seconds(1),
-                maximumDelay: .seconds(8),
-                multiplier: 2,
-                jitter: 0,
+                backoff: Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(8), multiplier: 2, jitter: 0),
                 maximumRetryAfter: .seconds(300),
                 retryableStatusCodes: WebSocketConnection.Configuration.retryableHandshakeStatusCodes
             ),

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitPlaces
 import NamusKitSafety
 
@@ -14,7 +15,17 @@ extension Recipient {
 
 extension SafetyAlert.RetryPolicy {
     /// The standard waits without jitter, so a test knows when each retry comes: 2 seconds, then 4, 8 and so on.
-    static let exact = SafetyAlert.RetryPolicy(jitter: 0)
+    static let exact = exactly(from: .seconds(2))
+
+    /// Waits without jitter that start at `first` and double up to a minute, so a test knows when each retry comes.
+    ///
+    /// - Parameters:
+    ///   - first: The first wait.
+    ///   - maximumAttempts: The most times an alert is tried; nil never gives up.
+    static func exactly(from first: Duration, maximumAttempts: Int? = nil) -> Self {
+        let backoff = Backoff(initialDelay: first, maximumDelay: .seconds(60), jitter: 0)
+        return Self(backoff: backoff, maximumAttempts: maximumAttempts)
+    }
 }
 
 extension AlertPolicy {

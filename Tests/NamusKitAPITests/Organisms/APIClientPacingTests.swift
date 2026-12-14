@@ -82,7 +82,7 @@ struct APIClientPacingTests {
         let clock = ImmediateClock()
         let server = StubServer([.status(429, headers: ["Retry-After": "3600"])], otherwise: .status(201))
         let budget = WriteBudget(burst: 5, refillPerSecond: 1, clock: clock)
-        let policy = RetryPolicy(jitter: 0, maximumRetryAfter: .seconds(60))
+        let policy = RetryPolicy(backoff: RetryPolicy.withoutJitter.backoff, maximumRetryAfter: .seconds(60))
         let client = makeClient(server, retryPolicy: policy, writeBudget: budget, clock: clock)
         let error = await #expect(throws: APIError.self) {
             try await client.send(Endpoint<Void>(method: .post, path: "messages"))

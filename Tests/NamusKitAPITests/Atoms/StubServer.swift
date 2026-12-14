@@ -13,6 +13,11 @@ enum StubReply: Sendable {
     /// No answer at all until the request is cancelled.
     case hang
 
+    /// An answer with a status code that sends `body`, then nothing more until the request is cancelled: a body that
+    /// never ends. It says its content type, since a session holds back an answer without one until it has enough of
+    /// the body to guess the type, or the body ends.
+    case unfinished(Int, body: Data)
+
     /// A 302 (Found) to `location`: the session asks the client's redirect guard how to follow it, then sends the
     /// request it gives to `location`, whose own stub server answers.
     case redirect(location: URL)
@@ -168,6 +173,15 @@ final class StubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)
+        case .unfinished(let code, let body):
+            let fields = ["Content-Type": "application/json"]
+            let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: fields)
+            guard let response else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+                return
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: body)
         case .failure(let code):
             client?.urlProtocol(self, didFailWithError: URLError(code))
         case .hang:

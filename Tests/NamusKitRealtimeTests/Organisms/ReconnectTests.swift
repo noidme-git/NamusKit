@@ -100,9 +100,9 @@ struct ReconnectTests {
 
     @Test func jitterTakesUpToItsShareOffEachWait() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.retryPolicy.initialDelay = .seconds(10)
-        configuration.retryPolicy.maximumDelay = .seconds(10)
-        configuration.retryPolicy.jitter = 0.5
+        configuration.retryPolicy.backoff.initialDelay = .seconds(10)
+        configuration.retryPolicy.backoff.maximumDelay = .seconds(10)
+        configuration.retryPolicy.backoff.jitter = 0.5
         let harness = Harness(configuration: configuration)
         await harness.connection.start()
         for _ in 1...5 {
@@ -195,7 +195,7 @@ struct ReconnectTests {
 
     @Test func aRetryAfterShorterThanTheBackoffLeavesTheBackoff() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.retryPolicy.initialDelay = .seconds(5)
+        configuration.retryPolicy.backoff.initialDelay = .seconds(5)
         let harness = Harness(configuration: configuration)
         await harness.connection.start()
         let socket = try await harness.server.nextSocket()

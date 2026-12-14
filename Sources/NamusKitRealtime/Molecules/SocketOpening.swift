@@ -46,11 +46,15 @@ struct SocketOpening: Sendable {
     func open(within handshakeTimeout: Duration) async -> Result<Opened, RealtimeError> {
         let socket: any WebSocket
         do throws(RealtimeError) {
-            socket = try await withDeadline(
-                handshakeTimeout,
+            socket = try await Deadline.run(
+                within: handshakeTimeout,
                 on: stopwatch,
-                discard: { $0.close() },
-                operation: { [connector, request] () async throws(RealtimeError) -> any WebSocket in
+                orThrow: RealtimeError.init,
+                onLateEnd: { late, _ in
+                    // A socket that opens after the opening stopped waiting is closed rather than leaked.
+                    if case .success(let socket) = late { socket.close() }
+                },
+                { [connector, request] () async throws(RealtimeError) -> any WebSocket in
                     try await connector.connect(request)
                 }
             )
@@ -65,14 +69,9 @@ struct SocketOpening: Sendable {
         log.debug("The handshake finished; authenticating")
         let pending = PendingSocket(socket: socket, request: request)
         do throws(RealtimeError) {
-            try await withDeadline(
-                authenticationTimeout,
-                on: stopwatch,
-                onTimeout: { socket.close() },
-                operation: { () async throws(RealtimeError) in
-                    try await pending.authenticate(with: authenticator)
-                }
-            )
+            try await Deadline.run(within: authenticationTimeout, on: stopwatch, orThrow: RealtimeError.init) {
+                () async throws(RealtimeError) in try await pending.authenticate(with: authenticator)
+            }
         } catch {
             log.debug("The authentication failed: \(public: error)")
             _ = pending.finish()

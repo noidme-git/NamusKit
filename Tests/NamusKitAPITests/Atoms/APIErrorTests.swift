@@ -37,7 +37,8 @@ struct APIErrorTests {
         (.signingFailed(TestFailure()), "APIError.signingFailed"),
         (.decodingFailed(TestFailure()), "APIError.decodingFailed"),
         (.routeUnavailable, "APIError.routeUnavailable"),
-        (.timedOut, "APIError.timedOut")
+        (.timedOut, "APIError.timedOut"),
+        (.responseTooLarge, "APIError.responseTooLarge")
     ]
 
     @Test(arguments: descriptions)

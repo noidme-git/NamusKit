@@ -98,7 +98,7 @@ extension SOSTests {
         sender.failAlways(.sam)
         let sos = makeSOS(SOS.Policy(alerts: AlertPolicy(
             locationUpdateInterval: nil,
-            retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(1), jitter: 0, maximumAttempts: 2)
+            retry: .exactly(from: .seconds(1), maximumAttempts: 2)
         )))
         try await startAndCountDown(sos, alerting: [.sam], at: here)
         #expect(await eventually {
@@ -130,7 +130,7 @@ extension SOSTests {
         sender.fail(.sam, times: 1)
         let sos = makeSOS(SOS.Policy(alerts: AlertPolicy(
             locationUpdateInterval: nil,
-            retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(60), jitter: 0)
+            retry: .exactly(from: .seconds(60))
         )))
         try await startAndCountDown(sos, alerting: [.sam], at: here)
         #expect(await eventually {

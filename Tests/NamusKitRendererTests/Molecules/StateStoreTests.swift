@@ -9,10 +9,13 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct StateStoreTests {
+    /// A write that fits is kept, and says whether it changed the state: writing the value held already changes
+    /// nothing and notes nothing.
     @Test func aWriteThatFitsIsKept() async throws {
         let run = try await TestRun.start(StateFixture.project)
         let store = run.runtime.appState
-        #expect(store.set(.integer(3), at: "count").isSuccess)
+        #expect(store.set(.integer(3), at: "count") == .success(.changed))
+        #expect(store.set(.integer(3), at: "count") == .success(.unchanged))
         #expect(store.value(of: "count") == .integer(3))
         #expect(run.entries("renderer.state").map(\.message) == ["Set app.count"])
     }
@@ -152,15 +155,5 @@ struct StateStoreTests {
         #expect(run.runtime.existingSession(for: next) == nil)
         #expect(session.isStopped)
         #expect(run.runtime.prepare(next) !== session)
-    }
-}
-
-extension Result where Success == Void, Failure == StateRejection {
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        switch (lhs, rhs) {
-        case (.success, .success): true
-        case (.failure(let left), .failure(let right)): left == right
-        default: false
-        }
     }
 }

@@ -46,7 +46,8 @@ public struct DataDefinition: Hashable, Sendable {
         public let maximumResponseBytes: Int?
         /// Whether sending it twice does no more than once; nil for the method's own rule.
         public let isIdempotent: Bool?
-        /// How long the request may take; nil for the client's default.
+        /// How long the request may take, longer than no time, which the validator refuses; nil for the client's
+        /// default.
         public let timeout: Duration?
 
         /// Whether the request writes: any method but GET.
@@ -85,7 +86,7 @@ public struct DataDefinition: Hashable, Sendable {
 
     /// How long a source's values are kept, and where.
     public struct Cache: Hashable, Sendable {
-        /// How long a value is fresh; nil for the default.
+        /// How long a value is fresh, longer than no time, which the validator refuses; nil for the default.
         public let maximumAge: Duration?
         /// Where values are kept; nil for memory.
         public let storage: Storage?

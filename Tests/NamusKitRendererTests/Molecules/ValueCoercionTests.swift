@@ -209,6 +209,7 @@ struct WordsFormatterTests {
     }
 
     /// A field as wide as the limit is formatted; one wider, or a precision past it, is refused before any text is.
+    /// So is one wider than a whole number holds, even with no limit: it's refused, never read wrapped or as a trap.
     @Test func aWidthOrPrecisionPastTheLimitIsRefused() {
         #expect(format("%64lld", [.integer(1)])?.count == 64)
         #expect(format("%65lld", [.integer(1)]) == nil)
@@ -216,6 +217,40 @@ struct WordsFormatterTests {
         #expect(format("%.64f", [.number(1)]) != nil)
         #expect(format("%.65f", [.number(1)]) == nil)
         #expect(format("%1$65@", [.string("a")]) == nil)
+        for unbounded in ["%9999999999999999999d", "%.9999999999999999999f"] {
+            let words = WordsFormatter.format(
+                unbounded,
+                arguments: [.integer(1)],
+                locale: english,
+                maximumLength: .max,
+                maximumWidth: .max
+            )
+            #expect(words == nil)
+        }
+    }
+
+    /// The words' length bounds a width or a precision too, whatever the width limit, so an app that raises that limit
+    /// can't have a field built that the words could never hold. A field as wide as the words may be long is formatted;
+    /// one past it, or a precision past it, is refused before any text is, even `%g`'s, which may print fewer digits.
+    @Test(arguments: [
+        ("%100d", Value.integer(1), true),
+        ("%101d", .integer(1), false),
+        ("%.100g", .number(0.5), true),
+        ("%.101g", .number(0.5), false)
+    ])
+    func aWidthOrPrecisionPastTheWordsLengthIsRefusedWhateverTheWidthLimit(
+        _ format: String,
+        _ argument: Value,
+        isFormatted: Bool
+    ) {
+        let words = WordsFormatter.format(
+            format,
+            arguments: [argument],
+            locale: english,
+            maximumLength: 100,
+            maximumWidth: .max
+        )
+        #expect((words != nil) == isFormatted)
     }
 
     /// The whole numbers each specifier takes, from C's types: `%d` an `int`'s, `%lld` and the other 64-bit ones a

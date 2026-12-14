@@ -36,6 +36,13 @@ extension Linker {
         return nil
     }
 
+    /// Reports `duration` as out of range when it's no time, or less, however it's written: a time limit, a wait or a
+    /// freshness of no time has always passed already, so each is a time longer than none.
+    mutating func checkLongerThanNone(_ duration: Duration?, file: String, at pointer: JSONPointer, _ message: String) {
+        guard let duration, duration <= .zero else { return }
+        report(.outOfRange, file: file, at: pointer, message)
+    }
+
     /// The type of a formula, reporting it when it doesn't type-check.
     mutating func check(
         _ formula: Formula,

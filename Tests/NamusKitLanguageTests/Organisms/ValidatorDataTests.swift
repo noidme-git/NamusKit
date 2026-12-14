@@ -56,6 +56,37 @@ import Testing
         #expect(TestProject.minimal.with("data/shop.namus.json", file).errors() == [.notOneOf])
     }
 
+    /// A time limit of no time has always passed, so a call to an endpoint with one would fail as it starts while its
+    /// request might still reach the server. It's refused however it's written; any time longer than none is the
+    /// app's to choose.
+    @Test(arguments: ["PT0S", "PT0M", "P0D"])
+    func anEndpointsTimeoutOfNoTimeIsRefused(timeout: String) throws {
+        let file = { (timeout: String) in
+            self.data(#""endpoints": { "list": { "backend": "api", "method": "GET", "path": ["items"], "response": "string", "timeout": "\#(timeout)" } }"#)
+        }
+        let project = TestProject.minimal.manifest(adding: backend)
+        let refused = project.with("data/shop.namus.json", file(timeout)).diagnostics().filter { $0.severity == .error }
+        #expect(refused.map { "\($0.code.number) \($0.file) \($0.pointer)" } == [
+            "N0110 data/shop.namus.json /endpoints/list/timeout"
+        ])
+        try project.with("data/shop.namus.json", file("PT1S")).validate()
+    }
+
+    /// A value kept for no time is never fresh, so a cache whose `maxAge` is none keeps nothing. It's refused however
+    /// it's written: a source that shouldn't keep its values leaves the cache out.
+    @Test(arguments: ["PT0S", "PT0M", "P0D"])
+    func aCachesMaxAgeOfNoTimeIsRefused(maxAge: String) throws {
+        let file = { (maxAge: String) in
+            self.data(#""endpoints": { "list": { "backend": "api", "method": "GET", "path": ["items"], "response": "string" } }, "sources": { "items": { "endpoint": "list", "cache": { "maxAge": "\#(maxAge)" } } }"#)
+        }
+        let project = TestProject.minimal.manifest(adding: backend)
+        let refused = project.with("data/shop.namus.json", file(maxAge)).diagnostics().filter { $0.severity == .error }
+        #expect(refused.map { "\($0.code.number) \($0.file) \($0.pointer)" } == [
+            "N0110 data/shop.namus.json /sources/items/cache/maxAge"
+        ])
+        try project.with("data/shop.namus.json", file("PT1S")).validate()
+    }
+
     @Test func aTypeIsDeclared() {
         let file = data(#""types": { "Item": { "id": "id", "owner": "Person" } }"#)
         #expect(TestProject.minimal.with("data/shop.namus.json", file).errors() == [.unknownType])
@@ -145,6 +176,21 @@ import Testing
         // 43 characters whose last one leaves bits over, so they aren't 32 bytes of canonical base64url.
         let notAKey = String(repeating: "A", count: 42) + "B"
         #expect(settings(value, remote: remote("shop.settings", notAKey)).errors() == [.invalidFormat])
+    }
+
+    /// Settings asked to be fetched again after no time would send every device to the backend without pause, so a
+    /// refresh of no time is refused, however it's written; any time longer than none is the app's to choose.
+    @Test(arguments: ["PT0S", "PT0M", "P0D"])
+    func aRefreshOfNoTimeIsRefused(refresh: String) throws {
+        let value = #""limit": { "type": "integer", "default": 5, "remote": true }"#
+        let remote = { (refresh: String) in
+            #", "remote": { "endpoint": "shop.settings", "signedBy": "\#(self.key)", "refresh": "\#(refresh)" }"#
+        }
+        let refused = settings(value, remote: remote(refresh)).diagnostics().filter { $0.severity == .error }
+        #expect(refused.map { "\($0.code.number) \($0.file) \($0.pointer)" } == [
+            "N0110 settings.namus.json /remote/refresh"
+        ])
+        try settings(value, remote: remote("PT1S")).validate()
     }
 
     @Test func validatedSettingsGiveTheirDefaults() throws {

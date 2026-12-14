@@ -76,15 +76,15 @@ public protocol InAppLinkOpener: Sendable {
 /// paced by its write budget when the request writes. ``APIBackendClient`` is one, over NamusKitAPI's `APIClient`.
 /// What comes back is untrusted: the renderer refuses a body longer than the request's `maximumResponseBytes`, and
 /// reads the rest through NamusKitLanguage's `ContentDecoder`, or verifies it as signed settings, before anything uses
-/// it. A client whose transport can stop reading at that size should, so a body that large never fills memory; one
-/// that reads a whole body first, as ``APIBackendClient`` does, leaves the refusal to the renderer.
+/// it. A client whose transport can stop reading at that size should, as ``APIBackendClient`` does, so a body that
+/// large never fills memory; the renderer's refusal still holds a client that reads a whole body first.
 ///
 /// Until an app gives one, `api.send` is refused as unavailable and settings keep their bundled defaults.
 public protocol BackendClient: Sendable {
     /// Sends `request`, and returns the body of a successful response.
     ///
-    /// Stop reading the body once it's longer than the request's `maximumResponseBytes`, where the transport can: the
-    /// renderer refuses a longer body either way.
+    /// Stop reading the body once it's longer than the request's `maximumResponseBytes`, and fail, where the
+    /// transport can: the renderer refuses a longer body either way.
     ///
     /// - Throws: What the request failed with, which runs the action's `catch`.
     func send(_ request: BackendRequest) async throws -> Data

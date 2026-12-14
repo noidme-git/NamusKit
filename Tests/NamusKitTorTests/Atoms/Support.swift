@@ -55,9 +55,20 @@ struct ClientHarness {
         )
     }
 
-    /// Starts the client and brings it to ready on `testProxy`.
-    func startReady() async {
+    /// Starts the client and waits for its first check of the engine to end, in the sleep before its next.
+    ///
+    /// The client's watcher makes that check in a task of its own, which may run before `start()` returns or well
+    /// after it, so a test that changes the engine first can't know which check sees the change. After this, the next
+    /// check sees it, on the clock. The engine must start, or there's no check to wait for.
+    func startAndWaitForTheFirstCheck() async {
         await client.start()
+        await clock.waitForSleepers(count: 1)
+    }
+
+    /// Starts the client and brings it to ready on `testProxy` at its second check, on the tick: the first sees the
+    /// bootstrap under way, so a ready client's next check is a whole `readyCheckInterval` after this returns.
+    func startReady() async {
+        await startAndWaitForTheFirstCheck()
         engine.finishBootstrap(on: testProxy)
         await tick(clock, by: policy.checkInterval)
         await waitForState(of: client, .ready(testProxy))
