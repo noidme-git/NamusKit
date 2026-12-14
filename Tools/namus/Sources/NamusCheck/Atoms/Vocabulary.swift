@@ -37,6 +37,18 @@ public struct Vocabulary: Sendable {
 }
 
 extension Vocabulary {
+    /// The TypeNames the vocabulary takes (8.3): its atoms, native screens, record types and enumeration types.
+    var typeNames: Set<String> {
+        Set(atoms.map(\.name) + nativeScreens.map(\.id) + records.map(\.name) + enumerations.map(\.name))
+    }
+
+    /// The first name of each capability, such as `camera` for `camera.capture` (8.4.1).
+    var capabilityFirstNames: Set<String> {
+        Set(capabilities.compactMap { $0.name.split(separator: ".").first.map(String.init) })
+    }
+}
+
+extension Vocabulary {
     /// One component the host draws (spec 8.1, 12.3).
     public struct Atom: Sendable {
         /// The atom's TypeName, such as `Text`.

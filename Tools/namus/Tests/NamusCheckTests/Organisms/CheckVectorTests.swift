@@ -4,7 +4,7 @@ import Testing
 /// The compiler's check vectors of the conformance corpus (spec 12.1.3): each project gives its first diagnostic.
 struct CheckVectorTests {
     /// The sections whose rules the checker implements: a vector of any of them gives exactly its first diagnostic.
-    static let implemented: Set<String> = ["4.4", "4.9", "4.11.1", "4.11.6", "5.2", "5.4", "8"]
+    static let implemented: Set<String> = ["4.4", "4.9", "4.11.1", "4.11.6", "5.2", "5.4", "8", "8.3"]
 
     /// Vectors that the draft on main gets wrong, and why. They are run, but not held to their expectation.
     static let knownWrong: [String: String] = [
