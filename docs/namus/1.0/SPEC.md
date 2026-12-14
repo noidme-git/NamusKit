@@ -3690,10 +3690,11 @@ A **constant** is an expression whose value is known without running anything:
 - `date(s)` with `s` a string literal that is a date and time with an offset, as RFC 3339 defines;
 - a list literal whose elements are constants.
 
-A place that takes a constant: the initial value of a `state`, the value of a property whose table says
-"constant", and a property of an atom that the vocabulary declares constant (0.1 §7). Anything else there is
-N0415. IR 0.1 writes each of them as a literal, the part of a screen that exists before anything runs, and a
-compiler computes no expression at build time.
+A place that takes a constant: the initial value of a `state`; the value of a property, or of a field of a
+built-in record (8.5.1), whose table says "constant"; a property of an atom that the vocabulary declares
+constant (0.1 §7); and the argument of `permission.request` (8.11.2). Anything else there is N0415. IR 0.1
+writes each of them as a literal, the part of a screen that exists before anything runs, and a compiler
+computes no expression at build time.
 
 So a state cannot start from a parameter, from `env.now` or from loaded data. To start it from a parameter
 or from `env.now`, set it when the screen first appears, and keep a second state that says it is set, so the
@@ -4110,15 +4111,17 @@ screen Switch() {
 }
 ```
 
-**Rule: no words through a `string` parameter.** A parameter of a component **reaches a text place** when
-a text place of the component's root view reads it, in its value or in an interpolation, or when the root
-view gives it, in the value of an argument, to a parameter of a component that reaches a text place in
-turn. An argument that gives a constant string to a parameter of type `string` or `string?` that reaches a
-text place is N1208, with the span of the argument's value. Only a string literal in a text place is
-translated, so the component would show those words as they are, in every locale (0.1 §6). Until a
-component can take a `text` parameter (D24), give it an enumeration parameter and choose its words in its
-root view, or pass the value the words are built from, such as a name from content. 0.1 §6 lets a
-fragment show a value given to it, so only the compiler applies this rule (11.4).
+**Rule: no words through a `string` parameter.** A parameter of a component **reaches a text place** when a
+text place of the component's root view reads it, in its value or in an interpolation, or when the root view
+gives it, in the value of an argument, to a parameter of a component that reaches a text place in turn.
+Reaching is the least relation these two clauses give, so a parameter reaches a text place only through a
+finite chain of calls: a walk that visits each parameter once finds it, and ends even when components call one
+another in a cycle, which step 5 refuses (N0603). An argument that gives a constant string to a parameter of
+type `string` or `string?` that reaches a text place is N1208, with the span of the argument's value. Only a
+string literal in a text place is translated, so the component would show those words as they are, in every
+locale (0.1 §6). Until a component can take a `text` parameter (D24), give it an enumeration parameter and
+choose its words in its root view, or pass the value the words are built from, such as a name from content.
+0.1 §6 lets a fragment show a value given to it, so only the compiler applies this rule (11.4).
 
 Counter-example: words passed to a component. `Tag.nms`:
 
