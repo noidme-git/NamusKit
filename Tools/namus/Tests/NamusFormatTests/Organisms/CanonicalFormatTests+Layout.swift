@@ -1,6 +1,7 @@
-// The cases of ``CanonicalFormatTests``: each a file as written, and its canonical form.
+// The cases of ``CanonicalFormatTests`` about where lines break and blank lines stand, spaces, comments and
+// literals (6.4, 6.5, 6.6, 6.8, 6.9): each a file as written, and its canonical form.
 extension CanonicalFormatTests {
-    static let cases: [Case] = [
+    static let layoutCases: [Case] = [
         Case(
             description: "6.5: a declaration that fits stays on its line, at 90 columns",
             written: """
@@ -269,27 +270,6 @@ extension CanonicalFormatTests {
 
                   limits time 20s, tokens 200
                 }
-
-                """
-        ),
-        Case(
-            description: "6.10: imports sort by path, then name; their comments move with them",
-            written: """
-                import shop "acme/shop" // the shop
-                // Formats prices.
-                import format "acme/format"
-                import cart "acme/shop"
-
-                screen A() {}
-
-                """,
-            canonical: """
-                // Formats prices.
-                import format "acme/format"
-                import cart "acme/shop"
-                import shop "acme/shop" // the shop
-
-                screen A() {}
 
                 """
         ),
