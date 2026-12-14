@@ -338,7 +338,7 @@ extension Outbox {
     /// The wait before retry number `retry` of an item, never shorter than a millisecond, so an item that no
     /// transport can carry is never tried in a tight loop.
     private func retryDelay(beforeRetry retry: Int) -> Duration {
-        max(.milliseconds(1), policy.backoff.delay(beforeRetry: retry, randomUnit: randomUnit()))
+        max(.milliseconds(1), policy.backoff.delay(afterFailures: retry, randomUnit: randomUnit()))
     }
 
     // MARK: Deadlines

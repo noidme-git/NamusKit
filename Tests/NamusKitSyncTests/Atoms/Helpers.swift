@@ -16,7 +16,7 @@ let outboxDirectory = "outbox"
 extension Outbox.Policy {
     /// The standard policy without jitter, so every wait is exact: retries after 1, 2, 4… seconds.
     static var exact: Self {
-        Outbox.Policy(backoff: Outbox.Backoff(jitter: 0))
+        Outbox.Policy(backoff: Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(300), jitter: 0))
     }
 }
 
