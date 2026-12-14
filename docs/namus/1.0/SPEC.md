@@ -2548,7 +2548,7 @@ A code is `N`, two digits for its group and two digits for its place in the grou
 | N1030 to N1049, N1051 | 5.12 |
 | N1050 | 6.12 |
 | N1101 to N1110 | 8.13 |
-| N1201 to N1207 | 8.13 |
+| N1201 to N1208 | 8.13 |
 | N1901 | 10.1 |
 
 Each table gives the code, its name, its kind, its span and its fix. This chapter does not repeat them.
@@ -3587,6 +3587,34 @@ screen Switch() {
 
 N0404 at line 4, column 8.
 
+**Rule: no words through a `string` parameter.** A parameter of a component **reaches a text place** when
+a text place of the component's root view reads it, in its value or in an interpolation, or when the root
+view gives it, in the value of an argument, to a parameter of a component that reaches a text place in
+turn. An argument that gives a constant string to a parameter of type `string` or `string?` that reaches a
+text place is N1208, with the span of the argument's value. Only a string literal in a text place is
+translated, so the component would show those words as they are, in every locale (0.1 §6). Until a
+component can take a `text` parameter (D24), give it an enumeration parameter and choose its words in its
+root view, or pass the value the words are built from, such as a name from content. 0.1 §6 lets a
+fragment show a value given to it, so only the compiler applies this rule (11.4).
+
+Counter-example: words passed to a component. `Tag.nms`:
+
+```
+component Tag(name: string plain) {
+  Text(name)
+}
+```
+
+`Recipe.nms`:
+
+```
+screen Recipe() {
+  Tag(name: "Vegan")
+}
+```
+
+N1208 in `Recipe.nms` at line 2, column 13.
+
 #### 8.7.2 Interpolation
 
 An interpolation `{path}` (4.11.4) is allowed only in a string literal in a text place, and in the string
@@ -4624,6 +4652,7 @@ N0504 in `Share.nms` at line 5, column 11.
 | N1205 | effectOutsideAction | static | the callee | An effect runs only as an action statement. Move it into an action. |
 | N1206 | awaitMismatch | static | the callee | Write `await` for an effect that finishes later, and only for one. `try` alone marks nothing. |
 | N1207 | placeholderMismatch | static | the string literal | A translation has a placeholder at a position, or of a kind, that the text does not have; a `%` that starts no placeholder; or placeholders both with and without a position (8.7.3). Fix the translation in the catalog. |
+| N1208 | untranslatedWords | static | the argument's value | These words reach a text place through a `string` parameter, so no locale translates them. Choose the words in the component, with an enumeration parameter, or pass the value they are built from (8.7.1). |
 
 Every code in this table is an error.
 
@@ -5364,9 +5393,10 @@ Rules for these checks:
   parameters and the rule for decisions (8.6), binds the compiler alone. So do the sensitive status values
   of a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and
   where they flow, such as a slot of a `DataPhase` node that writes plain state, or a `state.set` that
-  writes `data.x.hasMore` into plain state. A bundle whose declarations were changed consistently, such as
-  `sensitive` removed from both a source and the state it fills, passes these checks; only the signature
-  and the lock stop it.
+  writes `data.x.hasMore` into plain state. So does the rule against words through a `string` parameter
+  (8.7.1): 0.1 §6 lets a fragment show a value given to it. A bundle whose declarations were changed
+  consistently, such as `sensitive` removed from both a source and the state it fills, passes these checks;
+  only the signature and the lock stop it.
 - **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
   screen the binary did not register is refused (N0311, N0502, N0314, N0301).
 - **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).

@@ -877,6 +877,27 @@
    }
   },
   {
+   "id": "check-N1208-spec-8-7-1",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-spec-8-7-1",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 30,
+     "end": 37,
+     "line": 2,
+     "column": 13
+    }
+   }
+  },
+  {
    "id": "check-N1201-spec-8-7-2",
    "kind": "check",
    "classes": [
@@ -6251,6 +6272,94 @@
    "note": "Own types are TypeNames of the project, so two files cannot each declare their own `Problem` (8.3). The second in the order of 7.4 is in `SignIn.nms`."
   },
   {
+   "id": "check-N1208-choice-of-two-literals",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-choice-of-two-literals",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 49,
+     "end": 81,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "A `? :` of two literals gives a constant string (8.7.1), so its words would show untranslated too."
+  },
+  {
+   "id": "check-N1208-through-a-nested-component",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-through-a-nested-component",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 32,
+     "end": 40,
+     "line": 2,
+     "column": 15
+    }
+   },
+   "note": "`title` reaches a text place through `Tag`, whose parameter reaches one in turn (8.7.1)."
+  },
+  {
+   "id": "check-N1208-in-an-interpolation",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-in-an-interpolation",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 30,
+     "end": 37,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "An interpolation in a text place reads `name`, so the parameter reaches the text place (8.7.1)."
+  },
+  {
+   "id": "check-N1208-optional-string-parameter",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-optional-string-parameter",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 30,
+     "end": 37,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "The rule covers a parameter of type `string?` as it does one of type `string` (8.7.1)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -9393,6 +9502,24 @@
     }
    },
    "note": "`hasMore` and `isRefreshing` of the sensitive source are sensitive, and its backend takes no sensitive value, yet the block may ask for its next page: the decision is made only from its status values (8.6)."
+  },
+  {
+   "id": "lower-literal-that-reaches-no-text",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "lower/literal-that-reaches-no-text/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "fragments/tag.namus.json": "lower/literal-that-reaches-no-text/fragments/tag.namus.json",
+     "screens/recipe.namus.json": "lower/literal-that-reaches-no-text/screens/recipe.namus.json"
+    }
+   },
+   "note": "`kind` is read only by a condition, never in a text place, so the literal it is given is a value, not words (8.7.1). The words the component shows are its own, and are translated."
   },
   {
    "id": "lower-id-of-128-non-ascii-scalars",

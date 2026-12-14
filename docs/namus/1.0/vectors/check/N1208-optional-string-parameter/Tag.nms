@@ -1,0 +1,7 @@
+component Tag(name: string? plain) {
+  VStack {
+    if name != null {
+      Text(name)
+    }
+  }
+}
