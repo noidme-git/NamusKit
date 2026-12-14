@@ -2827,9 +2827,11 @@ A **Span** is an object with four integers, counted as 3.6 defines:
   as without the warning, except that a debug build writes the format string (the text of the source
   locale) as each missing translation (8.7.3), so the bundle still passes a runtime's check.
 - Each code has one severity, stated where the code is defined. Three codes differ by build: N0601, as in
-  0.1 §14, N0702 and N1110 are errors when the compiler builds for release and warnings otherwise. So a
-  screen, a text or a block that is still being written runs in a debug build, and a release build refuses
-  it. A runtime always checks as a release build.
+  0.1 §14, N0702 and N1110 are errors when the compiler builds for release and warnings otherwise. A
+  runtime always checks as a release build (11.4). So a text not yet translated (N0702) or a name not yet
+  read (N1110) runs in a debug build, since the debug build fills the translation and no name reaches the
+  IR, and a release build refuses it. An unreached screen (N0601) runs in neither: a debug compile only
+  warns, and every runtime then refuses the bundle with N0601.
 - No option, setting or annotation changes a severity or hides a diagnostic.
 
 ### 7.4 Order
