@@ -87,12 +87,37 @@ extension Linker {
     /// The fragments a node inserts directly, as many times as it does.
     static func insertedFragments(in node: Node) -> [Identifier] {
         var found: [Identifier] = []
-        if node.type == .fragment, case .literal(.string(let name))? = node.properties["fragment"],
-           let id = Identifier(rawValue: name) {
-            found.append(id)
-        }
+        if let id = node.insertedFragment { found.append(id) }
         for contained in node.containedNodes { found += insertedFragments(in: contained) }
         return found
+    }
+
+    /// The fragments of `edges` that aren't on a cycle, each after every fragment it inserts, so a value computed
+    /// over the graph in this order reads only values already computed. It's found with a list of fragments still
+    /// to place, not on the thread's stack, so a chain as long as a project's files allow can't exhaust the stack.
+    static func insertedFirst(
+        _ edges: [Identifier: Set<Identifier>],
+        leavingOut cyclic: Set<Identifier>
+    ) -> [Identifier] {
+        var order: [Identifier] = []
+        var placed: Set<Identifier> = []
+        for root in edges.keys.sorted() where !cyclic.contains(root) {
+            var pending: [(id: Identifier, isExpanded: Bool)] = [(root, false)]
+            while let (id, isExpanded) = pending.popLast() {
+                guard !placed.contains(id) else { continue }
+                if isExpanded {
+                    placed.insert(id)
+                    order.append(id)
+                } else {
+                    // Placed once what it inserts is: nothing it reaches leads back to it, since it's on no cycle.
+                    pending.append((id, true))
+                    for next in (edges[id] ?? []).sorted() where edges[next] != nil && !cyclic.contains(next) {
+                        pending.append((next, false))
+                    }
+                }
+            }
+        }
+        return order
     }
 
     /// Reports fragments that insert themselves, and screens whose fragments nest past the limit.
@@ -110,14 +135,11 @@ extension Linker {
                 "The fragment inserts itself, directly or through other fragments."
             )
         }
+        // A fragment on a cycle is reported as one and adds no depth; one that isn't there is one level.
         var depths: [Identifier: Int] = [:]
-        func depth(_ id: Identifier) -> Int {
-            if let known = depths[id] { return known }
-            guard !cyclicFragments.contains(id) else { return 0 }
-            depths[id] = 1
-            let result = 1 + (edges[id] ?? []).map(depth).max().orZero
-            depths[id] = result
-            return result
+        func depth(_ id: Identifier) -> Int { depths[id] ?? (cyclicFragments.contains(id) ? 0 : 1) }
+        for id in Self.insertedFirst(edges, leavingOut: cyclicFragments) {
+            depths[id] = 1 + (edges[id] ?? []).map(depth).max().orZero
         }
         for id in project.screens.keys.sorted() {
             guard let located = project.screens[id] else { continue }
@@ -200,16 +222,16 @@ extension Linker {
     mutating func countNodes() {
         let largest = max(limits.nodesPerScreen, limits.nodesPerApp)
         let counts = NodeCount(ceiling: largest == .max ? .max : largest + 1)
+        // Each fragment's total, after the totals of the fragments it inserts; one on a cycle counts none.
         var totals: [Identifier: Int] = [:]
-        func total(ofFragment id: Identifier) -> Int {
-            if let known = totals[id] { return known }
-            guard !cyclicFragments.contains(id) else { return 0 }
-            totals[id] = 0
-            let result = counts.total(own: ownNodes[.fragment(id)] ?? 0, inserting: inserts[.fragment(id)] ?? [:]) {
+        func total(ofFragment id: Identifier) -> Int { totals[id] ?? 0 }
+        let insertions = Dictionary(uniqueKeysWithValues: project.fragments.keys.map { id in
+            (id, Set((inserts[.fragment(id)] ?? [:]).keys))
+        })
+        for id in Self.insertedFirst(insertions, leavingOut: cyclicFragments) {
+            totals[id] = counts.total(own: ownNodes[.fragment(id)] ?? 0, inserting: inserts[.fragment(id)] ?? [:]) {
                 total(ofFragment: $0)
             }
-            totals[id] = result
-            return result
         }
         var appTotal = 0
         for id in project.screens.keys.sorted() {

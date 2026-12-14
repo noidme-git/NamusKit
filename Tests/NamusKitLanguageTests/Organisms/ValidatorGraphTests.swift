@@ -81,6 +81,102 @@ import Testing
         return project.home(body: #"{ "type": "Fragment", "props": { "fragment": "level0" } }"#)
     }
 
+    // MARK: Following what a node can reach
+
+    /// A chain of `levels` fragments, each inserting the next twice: a search that entered a fragment once for each
+    /// path to it would enter the last one 2^(levels - 1) times.
+    static func doublingChain(levels: Int) -> TestProject {
+        var project = TestProject.minimal
+        for level in 0..<levels {
+            let inner = level + 1 < levels
+                ? Array(repeating: #"{ "type": "Fragment", "props": { "fragment": "level\#(level + 1)" } }"#, count: 2).joined(separator: ", ")
+                : #"{ "type": "Spacer" }"#
+            project = project.with(
+                "fragments/level\(level).namus.json",
+                #"{ "namus": "0.1", "kind": "fragment", "id": "level\#(level)", "body": { "type": "VStack", "children": [ \#(inner) ] } }"#
+            )
+        }
+        return project
+    }
+
+    /// `project` with a remote setting `isEnabled`, which may only decide what's shown.
+    static func withRemoteSetting(_ project: TestProject) -> TestProject {
+        project
+            .manifest(
+                adding: #"""
+                    "backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } },
+                    "settings": "settings"
+                    """#
+            )
+            .with(
+                "data/remote.namus.json",
+                #"{ "namus": "0.1", "kind": "data", "id": "remote", "endpoints": { "settings": { "backend": "api", "method": "GET", "path": ["settings"], "response": "string" } } }"#
+            )
+            .with(
+                "settings.namus.json",
+                #"""
+                { "namus": "0.1", "kind": "settings", "id": "settings",
+                  "values": { "isEnabled": { "type": "bool", "default": false, "remote": true } },
+                  "remote": { "endpoint": "remote.settings", "signedBy": "XGHOI0vRkvsO7pRCfAVIkPHCerTFY-i88iyrbYUa7I0", "refresh": "PT6H" } }
+                """#
+            )
+    }
+
+    /// Whether a row a sensitive value decides runs actions on its own, and whether a remote value gates an effect,
+    /// is found by following inserted fragments: each fragment is entered once, however many paths reach it, so a
+    /// chain that doubles at each level is checked in time and reported only for what it is, too many nodes nested
+    /// too deep.
+    @Test func followingFragmentsEntersEachOnce() {
+        let insert = #"{ "type": "Fragment", "props": { "fragment": "level0" } }"#
+        let state = #""state": { "draft": { "type": "string", "initial": "", "sensitive": true }, "tags": { "type": "list<string>", "initial": [] } },"#
+        let row = #"{ "type": "VStack", "children": [ { "type": "ForEach", "props": { "items": { "=": "filter(screen.tags, it == screen.draft)" }, "key": { "=": "item" } }, "slots": { "content": \#(insert) } } ] }"#
+        let inRow = Self.doublingChain(levels: 48).home(extra: state, body: row)
+        #expect(Set(inRow.errors()) == [.tooManyNodes, .fragmentTooDeep])
+
+        let gated = #"{ "type": "Fragment", "if": { "=": "settings.isEnabled" }, "props": { "fragment": "level0" } }"#
+        let behindAGate = Self.withRemoteSetting(Self.doublingChain(levels: 48)).home(body: gated)
+        #expect(Set(behindAGate.errors()) == [.tooManyNodes, .fragmentTooDeep])
+    }
+
+    /// Whether a remote value gates an effect is found by following named lists and alerts too, each entered once:
+    /// 32 lists that each run the next twice, and 16 alerts whose four buttons each show the next, end at once.
+    @Test func followingNamedListsAndAlertsEntersEachOnce() throws {
+        var lists = (0..<31).map { #""l\#($0)": [ { "do": "run", "actions": "l\#($0 + 1)" }, { "do": "run", "actions": "l\#($0 + 1)" } ]"# }
+        lists.append(#""l31": [ { "do": "navigate.back" } ]"#)
+        let button = { (action: String) in
+            #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "if": { "=": "settings.isEnabled" }, \#(action) } ] } }"#
+        }
+        let runs = Self.withRemoteSetting(.minimal)
+            .home(extra: #""actions": { \#(lists.joined(separator: ", ")) },"#, body: button(#""do": "run", "actions": "l0""#))
+        try runs.validate()
+
+        let alerts = (0..<16).map { index in
+            let next = index + 1 < 16
+                ? Array(repeating: #"{ "title": { "string": "home.title" }, "do": [ { "do": "alert.show", "alert": "a\#(index + 1)" } ] }"#, count: 4).joined(separator: ", ")
+                : #"{ "title": { "string": "home.title" }, "role": "cancel" }"#
+            return #""a\#(index)": { "title": { "string": "home.title" }, "buttons": [ \#(next) ] }"#
+        }
+        let shows = Self.withRemoteSetting(.minimal)
+            .home(extra: #""alerts": { \#(alerts.joined(separator: ", ")) },"#, body: button(#""do": "alert.show", "alert": "a0""#))
+        try shows.validate()
+    }
+
+    /// A chain of fragments as long as a project's files allow ends in a diagnostic, never in a crash, wherever it's
+    /// inserted: counting its nodes, measuring its depth and searching it keep nothing on the thread's stack for
+    /// each fragment they follow.
+    @Test func aChainAsLongAsTheFilesAllowEndsInADiagnostic() {
+        let levels = Limits.standard.files - 20
+        #expect(Self.nested(levels: levels).errors() == [.fragmentTooDeep])
+
+        let insert = #"{ "type": "Fragment", "props": { "fragment": "level0" } }"#
+        let state = #""state": { "draft": { "type": "string", "initial": "", "sensitive": true }, "tags": { "type": "list<string>", "initial": [] } },"#
+        let row = #"{ "type": "ForEach", "props": { "items": { "=": "filter(screen.tags, it == screen.draft)" }, "key": { "=": "item" } }, "slots": { "content": \#(insert) } }"#
+        #expect(Self.nested(levels: levels).home(extra: state, body: row).errors() == [.fragmentTooDeep])
+
+        let gated = #"{ "type": "Fragment", "if": { "=": "settings.isEnabled" }, "props": { "fragment": "level0" } }"#
+        #expect(Self.withRemoteSetting(Self.nested(levels: levels)).home(body: gated).errors() == [.fragmentTooDeep])
+    }
+
     @Test func fragmentsNestAtMostTheirLimit() throws {
         var limits = Limits.standard
         limits.nodesPerScreen = .max
