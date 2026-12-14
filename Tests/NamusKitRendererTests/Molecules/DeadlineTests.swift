@@ -46,7 +46,8 @@ private final class HeldWork: Sendable {
 
 /// Work held to a time limit: the caller gets the result in time, `Passed` at the limit, and `CancellationError` at
 /// once when it's cancelled; work that outlives the wait hands how it ended to the late-end hook, exactly once, with
-/// why the wait stopped, so a caller can tell a timeout from a cancellation.
+/// why the wait stopped, so a caller can tell a timeout from a cancellation. With no limit, only the work's end or a
+/// cancellation ends the wait.
 @Suite(.timeLimit(.minutes(1)))
 struct DeadlineTests {
     /// A late end and why the wait stopped, as the hook hands them over.
@@ -55,13 +56,17 @@ struct DeadlineTests {
         let ending: Deadline.Ending
     }
 
-    @Test func cancellingTheCallerEndsTheWaitAtOnceCancelsTheWorkAndHandsOverItsLateEndAsCancelled() async throws {
+    /// With a limit or with none, the same way.
+    @Test(arguments: [Duration.seconds(10), nil])
+    func cancellingTheCallerEndsTheWaitAtOnceCancelsTheWorkAndHandsOverItsLateEndAsCancelled(
+        within limit: Duration?
+    ) async throws {
         let clock = ManualClock()
         let work = HeldWork()
         let (lateEnds, lateEnd) = AsyncStream<LateEnd>.makeStream()
         let caller = Task {
             try await Deadline.run(
-                within: .seconds(10),
+                within: limit,
                 on: Stopwatch(clock),
                 onLateEnd: { lateEnd.yield(LateEnd(value: try? $0.get(), ending: $1)) },
                 { await work.run(returning: 7) }
@@ -95,6 +100,21 @@ struct DeadlineTests {
         work.release()
         var ends = lateEnds.makeAsyncIterator()
         #expect(await ends.next() == LateEnd(value: 7, ending: .timedOut))
+    }
+
+    /// With no limit no timer is set, so however far the clock moves the caller waits for the work's own end.
+    @Test func withNoLimitTheCallerWaitsForTheWorkHoweverLongItTakes() async throws {
+        let clock = ManualClock()
+        let work = HeldWork()
+        let caller = Task {
+            try await Deadline.run(within: nil, on: Stopwatch(clock)) { await work.run(returning: 7) }
+        }
+        await work.waitUntilStarted()
+        #expect(clock.sleeperCount == 0)
+        clock.advance(by: .seconds(365 * 24 * 60 * 60))
+        work.release()
+        #expect(try await caller.value == 7)
+        #expect(!work.wasCancelled)
     }
 
     @Test func workThatEndsInTimeGivesItsResultAndNoLateEnd() async throws {

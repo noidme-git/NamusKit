@@ -5,7 +5,8 @@ import Synchronization
 /// that may never return.
 ///
 /// The caller gets the work's result when it ends within the limit, and ``Passed`` once the limit has passed; either
-/// way the other side is cancelled. The work runs in a task of its own, so a call that ignores cancellation can't keep
+/// way the other side is cancelled. Work given no limit is waited for however long it takes, and only cancelling the
+/// caller ends that wait early. The work runs in a task of its own, so a call that ignores cancellation can't keep
 /// its caller waiting: it's left to end on its own, and what it gives then goes to `onLateEnd`, so the caller can
 /// free what the work still held and note that it ended late. Cancelling the caller ends the wait at once with
 /// `CancellationError`, cancels the work, and hands a late end to `onLateEnd` the same way. The race is decided in one
@@ -28,17 +29,20 @@ enum Deadline {
 
     /// The result of `work`, unless `limit` passes first on `stopwatch`.
     ///
-    /// - Parameter onLateEnd: Takes how the work ended, when it ended after the caller stopped waiting, and why the
-    ///   caller stopped.
+    /// - Parameters:
+    ///   - limit: How long the caller waits; nil to wait for the work however long it takes, so only cancelling the
+    ///     caller ends the wait early.
+    ///   - onLateEnd: Takes how the work ended, when it ended after the caller stopped waiting, and why the caller
+    ///     stopped.
     /// - Throws: ``Passed`` once the limit has passed, `CancellationError` when the caller is cancelled, and otherwise
     ///   what `work` throws.
     static func run<Output: Sendable>(
-        within limit: Duration,
+        within limit: Duration?,
         on stopwatch: Stopwatch,
         onLateEnd: @escaping @Sendable (Result<Output, any Error>, Ending) -> Void = { _, _ in },
         _ work: @escaping @Sendable () async throws -> Output
     ) async throws -> Output {
-        let deadline = stopwatch.elapsed + limit
+        let deadline = limit.map { stopwatch.elapsed + $0 }
         let outcome = Outcome<Output>()
         let worker = Task {
             let result: Result<Output, any Error>
@@ -49,11 +53,15 @@ enum Deadline {
             }
             if let ending = outcome.finish(with: result) { onLateEnd(result, ending) }
         }
-        let timer = Task {
-            guard (try? await stopwatch.sleep(until: deadline)) != nil, outcome.stopWaiting(.timedOut) else { return }
-            worker.cancel()
+        let timer = deadline.map { deadline in
+            Task {
+                guard (try? await stopwatch.sleep(until: deadline)) != nil, outcome.stopWaiting(.timedOut) else {
+                    return
+                }
+                worker.cancel()
+            }
         }
-        defer { timer.cancel() }
+        defer { timer?.cancel() }
         return try await withTaskCancellationHandler {
             try await outcome.value()
         } onCancel: {

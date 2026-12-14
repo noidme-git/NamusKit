@@ -131,13 +131,14 @@ refuses the call as `notUserAction`, since the person declined nothing, and in a
 the call is cancelled. A person who declines the prompt refuses the call as `permissionDenied` too, by their own
 choice, so with no `catch` nothing is shown. A system that couldn't ask fails it.
 
-Work outside the app has a timeout on the app's clock: a capability the limits' `capabilityTimeout`, or its own in
-`capabilityTimeouts`; a reload, a load of more rows and a fetch of the remote settings the limits' `loadTimeout`; and
-any of them that reads an endpoint declaring a `timeout`, that one. Once it passes, the call fails, its `catch` runs,
-and its node is free again. A capability that runs one call at a time keeps its slot until the call really ends, so a
-second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and noted. So is one
-that comes after its list was cancelled, as when the person left the screen, though no timeout passed. A timeout the
-limits give to a capability the app doesn't declare, a misspelt name for example, is noted as the app starts.
+Work outside the app has a timeout on the app's clock: a capability the one its registration states, or the limits'
+`capabilityTimeout` when it states none; a reload, a load of more rows and a fetch of the remote settings the limits'
+`loadTimeout`; and any of them that reads an endpoint declaring a `timeout`, that one. Once it passes, the call fails,
+its `catch` runs, and its node is free again. A capability that runs one call at a time keeps its slot until the call
+really ends, so a second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and
+noted. So is one that comes after its list was cancelled, as when the person left the screen, though no timeout
+passed. A capability that waits on the person, such as a purchase whose system sheet they're reading, may state it
+has no timeout: its call then ends only as the work ends or as its list is cancelled.
 
 A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
 `actionsPerRun` actions, and yields to the screen as it goes. A run its budget ends stops where it is, as a cancelled

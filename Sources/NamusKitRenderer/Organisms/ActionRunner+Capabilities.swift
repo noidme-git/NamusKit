@@ -53,7 +53,7 @@ extension ActionRunner {
         if isExclusive {
             guard runningExclusive.insert(name).inserted else { return refuse(name, .busy) }
         }
-        let timeout = limits.timeout(for: name)
+        let timeout = limits.timeout(for: capability)
         let invocation = NamusKitLanguage.Capability.Invocation(arguments: values)
         do {
             let result = try await Deadline.run(
@@ -74,7 +74,8 @@ extension ActionRunner {
             log.info("\(public: name) succeeded")
             return .succeeded(fitted)
         } catch is Deadline.Passed {
-            log.error("\(public: name) failed: it didn't end within \(timeout)")
+            // Only a call with a timeout can pass it.
+            log.error("\(public: name) failed: it didn't end within \(timeout ?? .zero)")
             return .failed(failure())
         } catch is CancellationError {
             log.info("\(public: name) was cancelled")

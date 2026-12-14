@@ -93,7 +93,7 @@ struct BuiltInTests {
     /// the first call really ends, late, its result is dropped and noted, and the slot is free.
     @Test func aCapabilityPastItsTimeoutFreesItsNodeButHoldsItsSlotUntilItEnds() async throws {
         var limits = RendererLimits.standard
-        limits.capabilityTimeouts["message.send"] = .seconds(2)
+        limits.capabilityTimeout = .seconds(2)
         let (run, session, buttons) = try await ActionsFixture.start(limits: limits)
         await run.recorder.hold("message.send")
         let first = try #require(run.start("tap", on: buttons[0], in: session))
@@ -116,21 +116,51 @@ struct BuiltInTests {
         #expect(run.runtime.runner.runningExclusive.isEmpty)
     }
 
-    @Test func aCapabilitysOwnTimeoutReplacesTheStandardOne() {
+    /// A capability takes the limits' standard timeout unless its registration states a time of its own, or none.
+    @Test(arguments: [
+        (NamusKitLanguage.Capability.Timeout.standard, Duration?.some(.seconds(30))),
+        (.after(.seconds(600)), .seconds(600)),
+        (.never, nil)
+    ])
+    func aCapabilitysTimeoutIsTheOneItStatesOrTheStandardOne(_ stated: NamusKitLanguage.Capability.Timeout, limit: Duration?) {
         var limits = RendererLimits.standard
-        limits.capabilityTimeouts["purchase.buy"] = .seconds(600)
-        #expect(limits.timeout(for: "purchase.buy") == .seconds(600))
-        #expect(limits.timeout(for: "message.send") == limits.capabilityTimeout)
+        limits.capabilityTimeout = .seconds(30)
+        let capability = NamusKitLanguage.Capability("report.export", effects: [.storage], timeout: stated) { _ in .null }
+        #expect(limits.timeout(for: capability) == limit)
     }
 
-    /// A timeout given to a capability the app doesn't declare, such as a misspelt one, is noted as the app starts.
-    @Test func aTimeoutForACapabilityTheAppDoesntDeclareIsNoted() async throws {
+    /// A capability that states its own timeout fails at it, not at the standard one, and a result it gives after is
+    /// dropped and noted as after any timeout.
+    @Test func aCapabilityFailsAtTheTimeoutItStates() async throws {
+        let gate = CapabilityRecorder()
+        let (run, session, button) = try await TimeoutFixture.screen("report.export", effects: [.storage], timeout: .after(.seconds(2)), gate: gate)
+        await gate.hold("report.export")
+        let task = try #require(run.start("tap", on: button, in: session))
+        await gate.waitUntilHeld(1)
+        run.clock.advance(by: .seconds(2))
+        await task.value
+        #expect(session.store.value(of: "outcome") == .string("caught"))
+        #expect(run.entries("renderer.actions").contains { $0.level == .error && $0.message == "report.export failed: it didn't end within 2.0 seconds" })
+        await gate.release()
+        await run.until(logged: { $0.category == "renderer.actions" && $0.level == .warning && $0.message == "report.export succeeded after its timeout: its result was dropped" })
+    }
+
+    /// A capability that waits on the person, such as a purchase whose system sheet they're reading, states no
+    /// timeout: however long the clock runs on, the call ends only as the work ends or as it's cancelled.
+    @Test func aCapabilityThatStatesNoTimeoutRunsUntilItEnds() async throws {
         var limits = RendererLimits.standard
-        limits.capabilityTimeouts["message.sned"] = .seconds(5)
-        limits.capabilityTimeouts["message.send"] = .seconds(5)
-        let run = try await TestRun.start(ActionsFixture.project, allowing: ActionsFixture.everything, limits: limits)
-        let warnings = run.entries("renderer").filter { $0.level == .warning }.map(\.message)
-        #expect(warnings == ["The limits give a timeout to message.sned, which the app doesn't declare"])
+        limits.capabilityTimeout = .seconds(5)
+        let gate = CapabilityRecorder()
+        let (run, session, button) = try await TimeoutFixture.screen("checkout.pay", effects: [.money], timeout: .never, limits: limits, gate: gate)
+        await gate.hold("checkout.pay")
+        let task = try #require(run.start("tap", on: button, in: session))
+        await gate.waitUntilHeld(1)
+        run.clock.advance(by: .seconds(60 * 60))
+        await gate.release()
+        await task.value
+        #expect(session.store.value(of: "outcome") == .string("ended"))
+        #expect(run.entries("renderer.actions").contains { $0.level == .info && $0.message == "checkout.pay succeeded" })
+        #expect(!run.entries("renderer.actions").contains { $0.message.hasPrefix("checkout.pay failed") })
     }
 
     // MARK: Permissions and sharing

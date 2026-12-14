@@ -43,7 +43,7 @@ extension LogCoverageTests {
         expectRendererClean(budget)
 
         var deadlines = RendererLimits.standard
-        deadlines.capabilityTimeouts["note.save"] = .seconds(1)
+        deadlines.capabilityTimeout = .seconds(1)
         let late = try await TestRun.start(Self.project, allowing: ["note.save"], limits: deadlines)
         let session = try await late.top()
         await late.recorder.hold("note.save")
@@ -56,12 +56,6 @@ extension LogCoverageTests {
         expectEntry(late, .error, "renderer.actions", "note.save failed: it didn't end within 1.0 seconds")
         await late.until(logged: { $0.level == .warning && $0.message == "note.save succeeded after its timeout: its result was dropped" })
         expectClean(late)
-
-        var misspelt = RendererLimits.standard
-        misspelt.capabilityTimeouts["note.sav"] = .seconds(5)
-        let noted = try await TestRun.start(Self.project, allowing: ["note.save"], limits: misspelt)
-        expectEntry(noted, .warning, "renderer", "The limits give a timeout to note.sav, which the app doesn't declare")
-        expectClean(noted)
     }
 
     /// A call that ends after its caller was cancelled, as when a data wipe ends the run while the call still waits,

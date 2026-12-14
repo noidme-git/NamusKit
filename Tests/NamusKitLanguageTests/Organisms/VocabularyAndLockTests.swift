@@ -109,6 +109,24 @@ import Testing
         #expect(vocabulary.capabilities["call.start"] == nil)
     }
 
+    /// A capability is given the renderer's standard time unless it states its own: a time of its own, or none for one
+    /// that waits on the person. A time of zero or less is kept out and reported, since every call would fail at once.
+    @Test func aCapabilityStatesItsOwnTimeoutOrTakesTheStandardOne() {
+        let vocabulary = TestVocabulary.vocabulary { registry in
+            registry.add(Capability("file.export", effects: [.storage], timeout: .after(.seconds(120))) { _ in .null })
+            registry.add(Capability("checkout.pay", effects: [.money], timeout: .never) { _ in .null })
+            registry.add(Capability("cache.trim", effects: [.storage], timeout: .after(.zero)) { _ in .null })
+            registry.add(Capability("cache.fill", effects: [.storage], timeout: .after(.seconds(-1))) { _ in .null })
+        }
+        #expect(vocabulary.capabilities["message.send"]?.timeout == .standard)
+        #expect(vocabulary.capabilities["file.export"]?.timeout == .after(.seconds(120)))
+        #expect(vocabulary.capabilities["checkout.pay"]?.timeout == .never)
+        #expect(vocabulary.capabilities["cache.trim"] == nil)
+        #expect(vocabulary.capabilities["cache.fill"] == nil)
+        let refused = vocabulary.problems.map { "\($0.code.number) \($0.pointer)" }.sorted()
+        #expect(refused == ["N0110 /capabilities/cache.fill/timeout", "N0110 /capabilities/cache.trim/timeout"])
+    }
+
     @Test func moneyAndCommunicationRunOneCallAtATimeUnlessToldOtherwise() {
         let capabilities = TestVocabulary.standard.capabilities
         #expect(capabilities["purchase.buy"]?.exclusivity == .exclusive)

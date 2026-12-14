@@ -209,6 +209,40 @@ enum SystemFixture {
     }
 }
 
+/// A home screen whose button runs one capability, registered with a timeout of its own and recording into a
+/// recorder the test holds, and writes how it ended to `outcome`: `ended`, or `caught` when it failed.
+@MainActor
+enum TimeoutFixture {
+    /// A run allowing `name`, registered with `effects` and `timeout` and recording into `gate`, its screen and its
+    /// button.
+    static func screen(
+        _ name: QualifiedName,
+        effects: Set<NamusKitLanguage.Capability.Effect>,
+        timeout: NamusKitLanguage.Capability.Timeout,
+        limits: RendererLimits = .standard,
+        gate: CapabilityRecorder
+    ) async throws -> (TestRun, ScreenSession, ResolvedNode) {
+        let project = MiniProject.home(
+            manifest: #""capabilities": ["\#(name.rawValue)"]"#,
+            extra: #""state": { "outcome": { "type": "string", "initial": "" } },"#,
+            body: #"""
+            { "type": "VStack", "children": [
+              { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+                { "do": "\#(name.rawValue)", "then": [ { "do": "state.set", "path": "screen.outcome", "value": "ended" } ],
+                  "catch": [ { "do": "state.set", "path": "screen.outcome", "value": "caught" } ] } ] } }
+            ] }
+            """#
+        )
+        let run = try await TestRun.start(project, allowing: [name], limits: limits, adding: { registry in
+            registry.add(NamusKitLanguage.Capability(name, effects: effects, timeout: timeout) { invocation in
+                try await gate.call(name.rawValue, invocation.arguments)
+            })
+        })
+        let session = try await run.top()
+        return (run, session, try #require(try run.resolve(["children", "0"], in: session)).0)
+    }
+}
+
 // MARK: Kept state
 
 /// App state held to its declaration: a count kept between runs, in a range; a sensitive code of at most four
