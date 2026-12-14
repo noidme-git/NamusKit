@@ -16,6 +16,8 @@ struct CheckVector: Sendable, CustomTestStringConvertible {
     let expected: String
     /// Whether the vector names the first diagnostic's candidates, so they are compared too.
     let comparesCandidates: Bool
+    /// The first diagnostic as the vector writes it in JSON.
+    let expect: CheckVectors.Expect
 
     var testDescription: String { id }
 
@@ -97,19 +99,34 @@ enum CheckVectors {
         }
     }
 
-    private struct Expect: Decodable {
+    /// A diagnostic in JSON, as a vector writes its expectation and `namus check --json` writes each diagnostic
+    /// (7.10, 12.1.3), with the members the vector compares.
+    struct Expect: Decodable, Equatable, Sendable {
         let code: String?
         let file: String?
         let span: Span?
         let pointer: String?
         let candidates: [String]?
+
+        /// Whether `other`, a diagnostic the tool wrote, is this one: its code, its file, its span or pointer, and
+        /// its candidates when this one names them.
+        func isMet(by other: Expect) -> Bool {
+            code == other.code && file == other.file && span == other.span && pointer == other.pointer
+                && (candidates == nil || candidates == (other.candidates ?? []))
+        }
     }
 
-    private struct Span: Decodable {
+    /// A span in JSON.
+    struct Span: Decodable, Equatable, Sendable {
         let start: Int
         let end: Int
         let line: Int
         let column: Int
+    }
+
+    /// What `namus check --json` writes.
+    struct Output: Decodable {
+        let diagnostics: [Expect]
     }
 
     /// Reads the manifest and every compiler check vector's files.
@@ -132,7 +149,7 @@ enum CheckVectors {
                 id: entry.id, rule: entry.rule,
                 files: files.map { ProjectFile(path: $0.key, bytes: $0.value) },
                 expected: "\(expect.code ?? "?") \(expect.file ?? "?") \(location)\(candidates)",
-                comparesCandidates: expect.candidates != nil
+                comparesCandidates: expect.candidates != nil, expect: expect
             )
         }
     }

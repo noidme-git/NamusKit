@@ -1,3 +1,5 @@
+import Foundation
+import NamusSyntax
 import Testing
 @testable import NamusCheck
 
@@ -48,6 +50,17 @@ struct CheckVectorTests {
     @Test(arguments: implementedVectors)
     func aVectorOfAnImplementedRuleGivesItsFirstDiagnostic(_ vector: CheckVector) {
         #expect(vector.outcome() == vector.expected)
+    }
+
+    /// `namus check --json` writes the first diagnostic as the vector writes its expectation (7.10): the JSON the
+    /// command prints, read back, has the vector's code, file, span or pointer, and candidates.
+    @Test(arguments: implementedVectors)
+    func theJSONOfTheFirstDiagnosticIsTheVectors(_ vector: CheckVector) throws {
+        let first = Checker.check(vector.files, with: .conformance).firstError
+        let json = Diagnostic.json(of: first.map { [$0] } ?? [])
+        let written = try JSONDecoder().decode(CheckVectors.Output.self, from: Data(json.utf8)).diagnostics
+        #expect(written.count == 1)
+        #expect(written.first.map(vector.expect.isMet) == true)
     }
 
     /// Every project the corpus lowers is valid, so the check accepts it (12.1.4): no rule refuses a valid project.

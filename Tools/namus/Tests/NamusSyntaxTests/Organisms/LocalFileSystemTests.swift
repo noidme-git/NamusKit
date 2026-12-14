@@ -8,13 +8,14 @@ struct LocalFileSystemTests {
     /// A folder of its own under the temporary folder, holding a project with no error, removed when the test ends.
     private static func withFolder(_ body: (String) throws -> Void) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "namus-tool-\(UUID().uuidString)").path
-        try FileManager.default.createDirectory(atPath: folder + "/shop/screens", withIntermediateDirectories: true)
+        for inner in ["/shop/screens", "/shop/themes"] {
+            try FileManager.default.createDirectory(atPath: folder + inner, withIntermediateDirectories: true)
+        }
         defer { try? FileManager.default.removeItem(atPath: folder) }
-        let files = [
-            "shop/app.nms": "app Shop {\n  edition: 1\n  root: Home()\n}\n",
+        let files = SmallProject.files(in: "shop/").merging([
             "shop/Home.nms": "screen Home() {\n  body {\n    Text(verbatim(\"Home\"))\n  }\n}\n",
             "shop/screens/A.nms": "screen A() {\n  body {\n    Text(verbatim(\"A\"))\n  }\n}\n"
-        ]
+        ]) { $1 }
         for (path, text) in files {
             try Data(text.utf8).write(to: URL(filePath: folder + "/" + path))
         }

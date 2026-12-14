@@ -5,12 +5,11 @@ import Testing
 /// `namus check`: each folder given checked as a project, each source file given read for its syntax, and what is
 /// wrong reported (spec 7.9, 7.10), with an exit status that says whether anything is wrong.
 struct CheckCommandTests {
-    /// A project's manifest, and a screen that reads a name nothing declares.
-    private static let project = [
-        "shop/app.nms": "app Shop {\n  edition: 1\n  root: Home()\n}\n",
+    /// A small project whose screen reads a name nothing declares.
+    private static let project = SmallProject.files(in: "shop/").merging([
         "shop/Home.nms": "screen Home() {\n  state count: integer plain = 0\n\n  body {\n    if cuont > 0 {\n"
             + "      Text(verbatim(\"Some\"))\n    }\n  }\n}\n"
-    ]
+    ]) { $1 }
 
     @Test func theShopExampleChecksClean() {
         let folder = Specification.folder.appending(path: "examples/shop").path
@@ -49,6 +48,12 @@ struct CheckCommandTests {
         ])
         let result = CheckCommand(fileSystem: files).run(paths: ["shop"], json: false)
         #expect(result.output == """
+            app.nms:1:5: error N0403 missingProperty: The manifest has neither a `root` nor `tab` entries. Add one \
+            of them.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `locales`. Add it.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `sourceLocale`. Add it.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `stringTable`. Add it.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `theme`. Add it.
             screens/Cart.nms:2:17: error N1036 missingLineBreak: Two items on one line: `body` starts another. \
             Put each on its own line.
             screens/Home.nms:2:15: error N1030 unexpectedToken: Expected `:`, found `integer`.
