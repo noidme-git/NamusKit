@@ -26,8 +26,9 @@ struct TypeCatalog: Sendable {
     init() {}
 }
 
-/// Fits values to declared types, and reads literals as them: the one place the renderer decides whether a value is
-/// of a type, so state, parameters, arguments and components all hold the same rule.
+/// Fits the values the app's own formulas computed to declared types, and reads literals as them: the one place the
+/// renderer decides whether such a value is of a type, so state, parameters, arguments and components all hold the
+/// same rule.
 ///
 /// It fails closed: a value that doesn't fit gives nil, never a guess. Numbers widen as formulas widen them (a whole
 /// number fits a number or a decimal, a decimal fits a number), and a whole value in a number or a decimal fits an
@@ -35,8 +36,14 @@ struct TypeCatalog: Sendable {
 /// exact as a number too: formulas compute in 64 bits, and a result past that range fits no integer. A record keeps
 /// only its declared fields.
 ///
-/// What text may hold, and how decimals, moments and lengths of time are written, it takes from NamusKitLanguage's
-/// `ContentRules`, the rules content is held to, so a value fits here exactly when it would as content.
+/// What text, an identifier, a currency code and an image's address may hold, and how a literal writes a decimal, a
+/// moment or a length of time, it takes from NamusKitLanguage's `ContentRules`. How long text may be isn't held here
+/// but where it's kept: state holds it to its declared `maxLength`, or the standard length when it declares none, and
+/// words to the length the words formatter allows. A computed number, moment or length of time is as the formulas
+/// computed it: a decimal keeps the digits arithmetic gave it, and a moment or a length of time may lie past what
+/// content can write. That's not a door for values from outside the formulas: an endpoint's response, a loader's
+/// values and a capability's result are rebuilt as content by the runtime's `ContentDecoder` before any formula reads
+/// them.
 enum ValueCoercion {
     /// `value` as a value of `type`, or nil when it doesn't fit.
     static func coerce(_ value: Value, to type: ValueType, in types: TypeCatalog) -> Value? {

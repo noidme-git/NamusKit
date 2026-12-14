@@ -7,13 +7,15 @@ import Observation
 /// the screen gives it now, checks every state the loader reports before the screen sees it, and asks again on a new
 /// stream once what the arguments read has changed and settled.
 ///
-/// The door is closed to anything the source didn't declare. Each value is rebuilt from the source's declared type,
-/// which drops a field no record declares and refuses text that breaks the content rules, and held to the app's
-/// content bounds: no string longer, and no list longer, than content may be. A paged source's own list may hold
-/// every page loaded so far, up to the rows a list draws. A list is checked item by item: an item that doesn't fit is
-/// dropped and counted, and the rest are shown, so one message a sender wrote with a hidden control can't empty a
-/// timeline. A value that doesn't fit as a whole, or a list with more items than it may hold, fails the source,
-/// keeping what it showed before.
+/// The door is closed to anything the source didn't declare. Each value is rebuilt from the source's declared type by
+/// NamusKitLanguage's `ContentDecoder`, by every rule content from the network is held to: a field no record declares
+/// is dropped, text that breaks the content rules is refused, a decimal, a moment and a length of time are held to what
+/// content can write, and no string, list or nesting is longer or deeper than content may be. A paged source's own list
+/// may hold every page loaded so far, up to the rows a list draws and never past the language limits' `itemsPerList`. A
+/// list keeps the items that fit, at any depth: an item that doesn't fit is dropped and counted, and the rest are
+/// shown, so one message a sender wrote with a hidden control can't empty a timeline. A value that doesn't fit as a
+/// whole, nests deeper than content may, or whose list holds more items than it may, fails the source, keeping what it
+/// showed before.
 ///
 /// Arguments are computed in the screen's scope and observed for as long as the listener runs, through one
 /// `Observations` sequence. When what they read changes, such as a search field's state, the listener waits until the
@@ -34,10 +36,10 @@ final class SourceListener {
     private let source: QualifiedName
     private let definition: DataDefinition.Source
     private let valueType: ValueType
+    private let isSensitive: Bool
     private let arguments: @MainActor () -> [Identifier: Value]?
     private let loader: any DataSourceLoader
-    private let types: TypeCatalog
-    private let bounds: ContentBounds
+    private let decoder: ContentDecoder
     private let pagedListLength: Int?
     private let delay: Duration
     private let stopwatch: Stopwatch
@@ -55,8 +57,10 @@ final class SourceListener {
     /// A listener for the screen's source `name`: `source`, defined by `definition`, giving values of `valueType`.
     ///
     /// - Parameters:
+    ///   - isSensitive: Whether what the source gives back is personal data on this screen, as the validator proved.
     ///   - arguments: The source's arguments, computed in the screen's scope; nil when one has no value. Observed, so
     ///     a change of what it reads asks again.
+    ///   - decoder: Rebuilds each value the loader reports by the app's types and content rules.
     ///   - pagedListLength: The most items the source's own list holds when it pages; nil when it doesn't page.
     ///   - delay: How long the arguments hold still after a change before the source is asked again.
     ///   - throttle: Spaces out the warning for items dropped, so a live source that keeps reporting them writes it
@@ -67,10 +71,10 @@ final class SourceListener {
         source: QualifiedName,
         definition: DataDefinition.Source,
         valueType: ValueType,
+        isSensitive: Bool,
         arguments: @escaping @MainActor () -> [Identifier: Value]?,
         loader: any DataSourceLoader,
-        types: TypeCatalog,
-        bounds: ContentBounds,
+        decoder: ContentDecoder,
         pagedListLength: Int?,
         delay: Duration,
         stopwatch: Stopwatch,
@@ -82,10 +86,10 @@ final class SourceListener {
         self.source = source
         self.definition = definition
         self.valueType = valueType
+        self.isSensitive = isSensitive
         self.arguments = arguments
         self.loader = loader
-        self.types = types
-        self.bounds = bounds
+        self.decoder = decoder
         self.pagedListLength = pagedListLength
         self.delay = delay
         self.stopwatch = stopwatch
@@ -148,7 +152,8 @@ final class SourceListener {
             source: source,
             definition: definition,
             valueType: valueType,
-            arguments: values
+            arguments: values,
+            isSensitive: isSensitive
         )
         guard request != cell.request || stream == nil else { return values }
         if let held = cell.request, held != request {
@@ -182,22 +187,22 @@ final class SourceListener {
 
     // MARK: The door
 
-    /// Takes a state the loader reported, once its value fits the source's type and the content bounds, less the
-    /// items of a list that don't; otherwise fails the source, keeping what it showed.
+    /// Takes a state the loader reported, once its value is rebuilt as content of the source's type, less the items
+    /// of its lists that don't fit; otherwise fails the source, keeping what it showed.
     private func take(_ state: DataSourceState) {
         var checked = state
         if let value = state.value {
-            guard let admitted = admitted(value) else {
+            guard let rebuilt = try? decoder.rebuild(value, as: valueType, maximumItems: pagedListLength) else {
                 cell.report(.failed(.failed, keeping: cell.state.value))
                 log.warning(
                     "Source \(public: name) failed: the loader gave a value that doesn't fit \(public: valueType)"
                 )
                 return
             }
-            checked.value = admitted.value
-            if admitted.dropped > 0, throttle.allows("items|\(source)|\(name)") {
+            checked.value = rebuilt.value
+            if rebuilt.droppedItems > 0, throttle.allows("items|\(source)|\(name)") {
                 log.warning(
-                    "Source \(public: name) dropped \(admitted.dropped) item(s) that don't fit \(public: valueType)"
+                    "Source \(public: name) dropped \(rebuilt.droppedItems) item(s) that don't fit \(public: valueType)"
                 )
             }
         }
@@ -206,22 +211,6 @@ final class SourceListener {
         if previous != checked.phase {
             log.debug("Source \(public: name) is \(public: checked.phase.rawValue)")
         }
-    }
-
-    /// `value` as the screen may see it, rebuilt from the source's type and held to the bounds, with how many of a
-    /// list's items were dropped for not fitting; nil when the value doesn't fit as a whole, or its list holds more
-    /// items than it may.
-    private func admitted(_ value: Value) -> (value: Value, dropped: Int)? {
-        guard case .list(let element) = valueType.unwrapped, case .list(let items) = value else {
-            guard let fitted = ValueCoercion.coerce(value, to: valueType, in: types),
-                  bounds.admits(fitted, outerListLength: pagedListLength) else { return nil }
-            return (fitted, 0)
-        }
-        guard items.count <= pagedListLength ?? bounds.listLength else { return nil }
-        let kept = items.compactMap { item in
-            ValueCoercion.coerce(item, to: element, in: types).flatMap { bounds.admits($0) ? $0 : nil }
-        }
-        return (.list(kept), items.count - kept.count)
     }
 }
 

@@ -108,6 +108,11 @@ public struct DataSourceRequest: Hashable, Sendable {
     public let valueType: ValueType
     /// The arguments, each already computed and checked.
     public let arguments: [Identifier: Value]
+    /// Whether what the source gives back is personal data on this screen, as the validator proved: its definition
+    /// says so, or the screen asks for it with a sensitive value, so what comes back is as sensitive as what was sent.
+    /// A loader keeps such values in memory only, keys no shared cache by these arguments, and logs none of them; the
+    /// validator refuses a cache on disk for them.
+    public let isSensitive: Bool
 
     /// A request.
     public init(
@@ -115,12 +120,14 @@ public struct DataSourceRequest: Hashable, Sendable {
         source: QualifiedName,
         definition: DataDefinition.Source,
         valueType: ValueType,
-        arguments: [Identifier: Value]
+        arguments: [Identifier: Value],
+        isSensitive: Bool
     ) {
         self.name = name
         self.source = source
         self.definition = definition
         self.valueType = valueType
         self.arguments = arguments
+        self.isSensitive = isSensitive
     }
 }

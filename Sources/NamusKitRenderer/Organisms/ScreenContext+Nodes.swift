@@ -328,7 +328,10 @@ extension ScreenContext {
             var locals = node.locals
             locals.elements[name] = item
             locals.index = index
-            if isSensitive { locals.sensitiveNames.insert(name.rawValue) }
+            // The element and its place are as sensitive as the list, whatever an enclosing list bound to the names.
+            for bound in [name.rawValue, "index"] {
+                if isSensitive { locals.sensitiveNames.insert(bound) } else { locals.sensitiveNames.remove(bound) }
+            }
             let key: String? = switch evaluate(keyFormula, locals: locals) {
             case .string(let text)?: "s:" + text
             case .integer(let whole)?: "i:\(whole)"

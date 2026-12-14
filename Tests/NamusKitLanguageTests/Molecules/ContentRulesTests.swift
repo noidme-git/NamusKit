@@ -111,6 +111,20 @@ import Testing
         }
     }
 
+    /// A moment is one RFC 3339 names with a four-digit year, in UTC: from the first moment of the year 0000 to the
+    /// last of 9999. Text past either end, through a longer year or an offset, names none.
+    @Test func aMomentIsFromTheYear0000ToTheYear9999InUTC() {
+        #expect(ContentRules.date(from: "0000-01-01T00:00:00Z") == Date(timeIntervalSince1970: -62_167_392_000))
+        #expect(ContentRules.date(from: "9999-12-31T23:59:59.999Z") != nil)
+        #expect(ContentRules.date(from: "9999-12-31T23:59:59+18:00") != nil)
+        let refused = [
+            "10000-01-01T00:00:00Z", "99999-12-31T23:59:59Z", "9999-12-31T23:00:00-01:00", "0000-01-01T00:00:00+01:00"
+        ]
+        for text in refused {
+            #expect(ContentRules.date(from: text) == nil, "\(text.debugDescription)")
+        }
+    }
+
     @Test func aLengthOfTimeIsDaysOrHoursMinutesAndSecondsInOrder() {
         #expect(ContentRules.duration(from: "PT5M") == .seconds(300))
         #expect(ContentRules.duration(from: "PT1H30M") == .seconds(5_400))

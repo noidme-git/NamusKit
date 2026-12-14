@@ -165,12 +165,10 @@ extension Linker {
             )
         }
         inserts[scope.owner, default: [:]][id, default: 0] += 1
-        if scope.isInSensitiveRow, !cyclicFragments.contains(id),
-           runsActionsUnprompted(fragment.value.body, visited: [id]) {
+        if scope.isInSensitiveRow, !cyclicFragments.contains(id), runsActionsUnprompted(inFragment: id) {
             reportUnpromptedActions(file: file, at: pointer)
         }
-        if scope.isGated, !cyclicFragments.contains(id),
-           containsGuardedEffect(fragment.value.body, in: nil, visited: [.fragment(id)]) {
+        if scope.isGated, !cyclicFragments.contains(id), containsGuardedEffect(inFragment: id) {
             reportRemoteGate(file: file, at: pointer.appending("if"))
         }
         let arguments = fragmentArguments(of: node, file: file, at: props)
@@ -188,22 +186,26 @@ extension Linker {
         }
     }
 
-    /// Whether a node, what it holds, or a fragment it inserts runs actions on an event a person doesn't trigger,
-    /// such as `appear`.
-    ///
-    /// - Parameter visited: The fragments already entered.
-    func runsActionsUnprompted(_ node: Node, visited: Set<Identifier>) -> Bool {
-        let schema = vocabulary.components[node.type]
-        let runsUnprompted = node.events.contains { event, actions in
-            !actions.isEmpty && !(schema?.events.first { $0.name == event }?.isUserAction ?? false)
+    /// Whether a fragment's body, or a fragment it inserts, runs actions on an event a person doesn't trigger, such
+    /// as `appear`. Like `containsGuardedEffect(inFragment:)`, it keeps the nodes still to look at in a list, not on
+    /// the thread's stack, and enters each fragment once.
+    func runsActionsUnprompted(inFragment id: Identifier) -> Bool {
+        guard let fragment = project.fragments[id] else { return false }
+        var entered: Set<Identifier> = [id]
+        var pending = [fragment.value.body]
+        while let node = pending.popLast() {
+            let schema = vocabulary.components[node.type]
+            let runsUnprompted = node.events.contains { event, actions in
+                !actions.isEmpty && !(schema?.events.first { $0.name == event }?.isUserAction ?? false)
+            }
+            if runsUnprompted { return true }
+            if let inserted = node.insertedFragment, let fragment = project.fragments[inserted],
+               entered.insert(inserted).inserted {
+                pending.append(fragment.value.body)
+            }
+            pending += node.containedNodes
         }
-        if runsUnprompted { return true }
-        if node.type == .fragment, case .literal(.string(let name))? = node.properties["fragment"],
-           let id = Identifier(rawValue: name), !visited.contains(id), let fragment = project.fragments[id],
-           runsActionsUnprompted(fragment.value.body, visited: visited.union([id])) {
-            return true
-        }
-        return node.containedNodes.contains { runsActionsUnprompted($0, visited: visited) }
+        return false
     }
 
     /// Reports actions an event a person doesn't trigger runs in a row a sensitive value decides (see
