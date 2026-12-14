@@ -153,6 +153,8 @@ enum LoggedComponent: String, CaseIterable {
     case filterBar
     /// ``QuoteBlock``: a tap that jumps to the original.
     case quoteBlock
+    /// ``LinkCard``: a tap that opens the link, and a preview removed.
+    case linkCard
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -229,6 +231,7 @@ enum LoggedComponent: String, CaseIterable {
         case .swatchPicker: SwatchPickerEvents.category
         case .filterBar: FilterBarEvents.category
         case .quoteBlock: QuoteBlockEvents.category
+        case .linkCard: LinkCardEvents.category
         }
     }
 

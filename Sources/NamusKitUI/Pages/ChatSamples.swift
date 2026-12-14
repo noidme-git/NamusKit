@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
-/// message and a quote of an earlier one.
+/// message, a quote of an earlier one and a link's preview.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -39,6 +39,8 @@ enum ChatSample: String, CaseIterable {
     case quoteBlock
     case quoteBlockPhoto
     case quoteBlockUnavailable
+    case linkCard
+    case linkCardCompact
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -156,6 +158,16 @@ struct ChatSampleView: View {
             JumpButton(newCount: 3) {}
         case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable:
             quote(sample.quote)
+        case .linkCard:
+            if let link = Self.link {
+                LinkCard(link)
+                    .frame(width: Self.width)
+            }
+        case .linkCardCompact:
+            if let link = Self.link {
+                LinkCard(link, style: .compact) {}
+                    .frame(width: Self.width)
+            }
         }
     }
 
@@ -167,6 +179,16 @@ struct ChatSampleView: View {
                 .padding(theme.spacing.small)
                 .surface(.incomingBubble)
         }
+    }
+
+    /// A preview of a guide on an example site.
+    private static let link = URL(string: "https://example.com/guide").flatMap(LinkDestination.init(url:)).map {
+        LinkSummary(
+            destination: $0,
+            title: Text(verbatim: "A guide"),
+            detail: Text(verbatim: "Everything you need for your first week."),
+            image: ImageReference(id: "sample-page")
+        )
     }
 
     /// The 42-second voice message `clip` describes, in a bubble.

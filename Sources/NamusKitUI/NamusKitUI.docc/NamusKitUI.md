@@ -263,6 +263,7 @@ it's made of and what uses it.
 - ``SwatchPickerTokens``
 - ``FilterBarTokens``
 - ``QuoteBlockTokens``
+- ``LinkCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -490,6 +491,7 @@ it's made of and what uses it.
 - ``TransferOverlay``
 - ``JumpButton``
 - ``QuoteBlock``
+- ``LinkCard``
 
 ### Organisms: calls
 

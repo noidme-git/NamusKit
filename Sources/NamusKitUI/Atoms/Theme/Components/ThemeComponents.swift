@@ -186,6 +186,8 @@ extension Theme {
         public var filterBar = FilterBarTokens()
         /// How quotes look: ``QuoteBlock``.
         public var quoteBlock = QuoteBlockTokens()
+        /// How link previews look: ``LinkCard``.
+        public var linkCard = LinkCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

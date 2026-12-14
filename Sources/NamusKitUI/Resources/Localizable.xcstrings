@@ -5893,6 +5893,35 @@
         }
       }
     },
+    "Remove preview" : {
+      "comment" : "The button on a link's preview above a message being written that takes the preview away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove preview"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "प्रीव्यू हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்னோட்டத்தை அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రివ్యూను తీసివేయండి"
+          }
+        }
+      }
+    },
     "Renewing" : {
       "comment" : "Shown in place of the countdown under an allowance such as likes once its time has run out, while the app renews it.",
       "localizations" : {

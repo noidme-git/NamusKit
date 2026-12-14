@@ -29,6 +29,8 @@ extension LogCoverageTests {
             .writes(.jumpButton)
         case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable:
             .writes(.quoteBlock)
+        case .linkCard, .linkCardCompact:
+            .writes(.linkCard)
         }
     }
 

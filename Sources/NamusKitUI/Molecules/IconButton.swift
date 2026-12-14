@@ -30,9 +30,9 @@ import SwiftUI
 ///
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
 ///   theme.
-/// - Used by: ``Banner``'s close button, ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons,
-///   ``DecoratedAvatar``'s edit button, ``CallRow``, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FormField``,
-///   ``JumpButton``, ``QuantityStepper``, ``ReactionPicker``, ``SearchField``, ``SearchSuggestionRow``,
+/// - Used by: ``Banner``'s close button, ``LinkCard``, ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s
+///   buttons, ``DecoratedAvatar``'s edit button, ``CallRow``, ``CopyableText``, ``FilterBar``, ``FilterToken``,
+///   ``FormField``, ``JumpButton``, ``QuantityStepper``, ``ReactionPicker``, ``SearchField``, ``SearchSuggestionRow``,
 ///   ``SendButton``, ``SponsoredMark``, ``TransferOverlay``, ``VoiceClipPlayer``, and an app's toolbars, cards and
 ///   media.
 public struct IconButton: View {

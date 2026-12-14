@@ -35,7 +35,7 @@ extension View {
     /// on it to block harmful sites: it shows where a link goes, and the person decides.
     ///
     /// - Made of: the environment's `openURL` action, ``LinkDestination`` and a confirmation dialog.
-    /// - Used by: an app's message, comment and profile text with links other people wrote.
+    /// - Used by: ``LinkCard``, and an app's message, comment and profile text with links other people wrote.
     ///
     /// - Parameter confirmation: When links ask first; every web link by default.
     public func confirmsOpeningLinks(_ confirmation: LinkConfirmation = .always) -> some View {

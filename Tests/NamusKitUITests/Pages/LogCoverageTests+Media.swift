@@ -16,4 +16,19 @@ extension LogCoverageTests {
         QuoteBlockLook.tap(events: QuoteBlockEvents(log: log)) {}
         return [Written(.info, "tapped")]
     }
+
+    /// Draws a compact ``LinkCard`` titled with the app's words, then opens it and removes it through the seams its
+    /// buttons call.
+    static func driveLinkCard(_ log: Log) -> [Written] {
+        guard let url = URL(string: "https://example.com/page"), let destination = LinkDestination(url: url) else {
+            return []
+        }
+        let words = Text(verbatim: appText)
+        let link = LinkSummary(destination: destination, title: words, detail: words)
+        _ = Stage(LinkCard(link, style: .compact) {}.log(log))
+        let events = LinkCardEvents(log: log)
+        LinkCardLook.open(link, with: OpenURLAction { _ in .handled }, events: events)
+        LinkCardLook.remove(events: events) {}
+        return [Written(.info, "tapped"), Written(.info, "removed")]
+    }
 }

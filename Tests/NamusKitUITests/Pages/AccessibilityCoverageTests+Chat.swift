@@ -52,6 +52,7 @@ extension AccessibilityCoverageTests {
         case .jumpButtonCount:
             .control(name: JumpButtonLook.accessibility(newCount: 3), target: ButtonChromeLook.labelAccessibility)
         case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable: quoteReading(sample.quote)
+        case .linkCard, .linkCardCompact: linkCardReading
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -64,6 +65,14 @@ extension AccessibilityCoverageTests {
                 quote ?? QuoteSummary(author: Text(verbatim: ""), colorSeed: "", content: .unavailable),
                 isTappable: true
             ),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
+
+    /// What VoiceOver gets from a link preview sample: one link, its title, then the host it goes to.
+    static var linkCardReading: Reading {
+        .control(
+            name: LinkCardLook.accessibility(title: Text(verbatim: "A guide"), host: "example.com"),
             target: ButtonChromeLook.labelAccessibility
         )
     }

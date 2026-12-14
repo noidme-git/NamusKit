@@ -102,7 +102,8 @@ extension Theme.Components {
         Registered("ratingBreakdown", \.ratingBreakdown) { $0.overridden(by: $1) },
         Registered("swatchPicker", \.swatchPicker) { $0.overridden(by: $1) },
         Registered("filterBar", \.filterBar) { $0.overridden(by: $1) },
-        Registered("quoteBlock", \.quoteBlock) { $0.overridden(by: $1) }
+        Registered("quoteBlock", \.quoteBlock) { $0.overridden(by: $1) },
+        Registered("linkCard", \.linkCard) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
