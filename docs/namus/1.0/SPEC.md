@@ -3251,13 +3251,14 @@ decides sensitive.
     nest, so that the block draws `A` and `A` draws `B`, which holds the statement, the span is the call of
     `A`. A decision in a component's own root view is in that component's declaration, so the statements
     it decides there keep their own spans.
-- **One N0505 for each span.** A statement or binding gives one N0505 for each span its decisions give it.
-  So decisions in one declaration give one N0505, and decisions in two declarations give two, one in each
-  file. That holds whether one decision is inside the other, as when a screen's sensitive condition draws
-  a component with a sensitive condition of its own, or not, as when two screens' sensitive conditions
-  draw the same component. The related locations of each N0505 are the condition or value of every
-  decision that gives it its span and, when the span is a component call, the statement's left side,
-  binding reference or callee.
+- **One N0505 for each span.** A statement or binding gives one N0505 for each span its decisions give it,
+  and never two with the same span. So a statement that two nested decisions of its own declaration decide
+  gives one N0505. A statement in a component gives two, one in each file, when a sensitive `if` of the
+  component decides it and the block of a sensitive `if` of a screen draws the component; and so it does
+  when the blocks of sensitive `if` statements of two screens draw the component. Two calls of the
+  component in one screen, each in the block of a sensitive `if`, give it two, one at each call. The
+  related locations of each N0505 are the condition or value of every decision that gives it its span
+  and, when the span is a component call, the statement's left side, binding reference or callee.
 
 | Decided | Allowed when |
 |---|---|
@@ -3511,11 +3512,12 @@ definition file the test reads every string value except a name. A string value,
 2. a value of an enumeration, or a word of a closed list of 0.1, such as a `kind`, a `method` or a
    `placement`: the case's name or the word. A string is a value of an enumeration when its type is one.
    As a value written as it is, its type is that of its place, such as a `surface`, a property that the
-   vocabulary types as an enumeration, or the `initial` of a state of an enumeration type. As a string
-   literal in a formula, its type is the one the typing of 0.1 §4 gives it, from its operator or from the
-   type its place takes: so it is a case's name as an operand of `==` or `!=` whose other operand has an
-   enumeration type, as a branch of `? :` or the right operand of `??` when the whole has an enumeration
-   type, and as the value of `contains(xs, v)` when `xs` is a list of an enumeration type;
+   vocabulary types as an enumeration, the `initial` of a state of an enumeration type, or an element of a
+   list of such values. As a string literal in a formula, its type is the one the typing of 0.1 §4 gives
+   it, from its operator or from the type its place takes: so it is a case's name as an operand of `==` or
+   `!=` whose other operand has an enumeration type, as a branch of `? :` or the right operand of `??`
+   when the whole has an enumeration type, and as the value of `contains(xs, v)` when `xs` is a list of an
+   enumeration type;
 3. the text of a formula outside its string literals. The value of a string literal in a formula is one
    piece, unless 2 makes it a name;
 4. the settings file's `signedBy`, a public key.
@@ -4678,14 +4680,15 @@ The grammar of chapter 5 covers all of version 1.0. This revision defines the me
 - No other static rule is applied inside such a construct, with two exceptions: the value checks of 4.1
   (N1004, N1006, N1008, N1021), which a compiler applies to each token as it reads it, and the credential
   test of 8.7.4 (N0116), since a secret in the source is a secret whether or not its construct has a
-  meaning yet. Lexical and syntax errors inside it are still reported, since the file must parse. So in
-  `tell("Bearer abcdefghijklmnop")`, a call of an action with an argument (D29), N0116 and N1901 have the
-  same span, and N0116 comes first (2.3).
+  meaning yet. So in `tell("Bearer abcdefghijklmnop")`, a call of an action with an argument (D29), N0116
+  and N1901 have the same span, and N0116 comes first (2.3). Lexical and syntax errors inside a construct
+  are still reported, since the file must parse, and so are the structure checks of 5.12, such as N1047
+  for two imports with the same name (12.1.6).
 - The construct of D25 starts at the statement that gives the second node, and runs to the end of its
   place. The statements before it are not inside it, and are checked as usual.
-- A rule that compares two constructs, such as N1104 for a modifier given twice, ignores a construct of
-  10.2. So two `.componentTokens(…)` on one call are two N1901, and no N1104. A rule that bounds a count
-  counts it (8.8.4).
+- A static rule that compares two constructs, such as N1104 for a modifier given twice, ignores a
+  construct of 10.2. So two `.componentTokens(…)` on one call are two N1901, and no N1104. A static rule
+  that bounds a count counts it (8.8.4).
 - N1901 counts as an error of step 3 of 8.1.
 - The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
   row into chapters 8 and 9.
@@ -5052,9 +5055,9 @@ a key or a token names is chapter 10's (D44).
 | Rule | Code |
 |---|---|
 | A string value of a definition file that is not a name, with a piece for which LooksLikeCredential returns true, as 8.7.4 defines them | N0116 |
-| A number, or a count of items, outside the bounds its shape or 0.1 §16 gives it. For one: an `a11y.sortPriority` outside -100 to 100; a backend's `writeBudget` whose `burst` is not from 1 to 1,000, or whose `refillPerSecond` is not more than 0 and at most 100; a `padding.edges` list with no element or more than 6; a map of component tokens with more than 32 keys, or a key with more than 64 tokens; a record with no field or more than 64; an enumeration with no case or more than 64; and `navigation.tabs` with fewer than 2 tabs or more than 6 | N0110 |
+| A number, a count of items or the length of a string, outside the bounds its shape or 0.1 §16 gives it. For one: an `a11y.sortPriority` outside -100 to 100; a backend's `writeBudget` whose `burst` is not from 1 to 1,000, or whose `refillPerSecond` is not more than 0 and at most 100; a `padding.edges` list with no element or more than 6; a map of component tokens with more than 32 keys, or a key with more than 64 tokens; a record with no field or more than 64; an enumeration with no case or more than 64; and `navigation.tabs` with fewer than 2 tabs or more than 6 | N0110 |
 | A list whose shape requires its elements to differ, with an element twice, such as a `padding.edges` list that holds an edge twice, or `capabilities` that holds a capability twice. A list that also breaks its count is N0110. The `enum` list of an enumeration type is the one exception: see the next row | N0109 |
-| A key of a map that does not have the form its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier | N0109 |
+| A string, or a key of a map, that does not have the form the pattern of its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier | N0109 |
 | An enumeration type of a data file (0.1 §9) whose `enum` list holds a case twice, with a pointer to the second. A case is a name (8.8.4), so this is a rule of names, at step 5, and not N0109 | N0318 |
 
 The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list
