@@ -108,12 +108,14 @@ extension FileChecker {
         case .state:
             resolution = .state(text(name))
             type = member.node(.typeSpec).flatMap { spec in
-                context.types.resolveSpec(spec, in: tree, allowsRefinement: true, into: &findings, model: &model)
+                context.types.resolveSpec(spec, in: tree, marking: .required, allowsRefinement: true,
+                                          into: &findings, model: &model)
             }
         case .source:
             resolution = .source(text(name))
             type = member.node(.typeSpec).flatMap { spec in
-                context.types.resolveSpec(spec, in: tree, allowsLoadable: true, into: &findings, model: &model)
+                context.types.resolveSpec(spec, in: tree, marking: .refused, allowsLoadable: true,
+                                          into: &findings, model: &model)
             }
         case .action: resolution = .action(text(name))
         case .alert: resolution = .alert(text(name))

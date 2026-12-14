@@ -43,19 +43,24 @@ struct TypeResolver: Sendable {
     /// The host's vocabulary.
     let vocabulary: Vocabulary
 
-    /// The type of the type spec `node` (5.5), with its mark kept in `model`. A refinement is allowed only where
-    /// `allowsRefinement` says, on a `state` (8.5.3); anywhere else it is D23, and so is `max` on a list. The type
-    /// may be `loadable<T>` only where `allowsLoadable` says, on a `source`.
+    /// Whether the place of a type spec takes a mark (8.6).
+    enum Marking: Sendable {
+        /// A boundary: a record field, a parameter of a screen, a component or an endpoint, an endpoint's result,
+        /// or a state. The type ends with a mark.
+        case required
+        /// Any other place, such as a source, which takes the sensitivity of what it reads. The type has no mark.
+        case refused
+    }
+
+    /// The type of the type spec `node` (5.5), its mark held to `marking` and kept in `model`. A refinement is
+    /// allowed only where `allowsRefinement` says, on a `state` (8.5.3); anywhere else it is D23, and so is `max` on
+    /// a list. The type may be `loadable<T>` only where `allowsLoadable` says, on a `source`.
     func resolveSpec(
-        _ node: SyntaxNode, in tree: SyntaxTree, allowsRefinement: Bool = false, allowsLoadable: Bool = false,
-        into findings: inout Findings, model: inout CheckedModel
+        _ node: SyntaxNode, in tree: SyntaxTree, marking: Marking, allowsRefinement: Bool = false,
+        allowsLoadable: Bool = false, into findings: inout Findings, model: inout CheckedModel
     ) -> StaticType? {
+        mark(of: node, marking, in: tree, into: &findings, model: &model)
         let id = CheckedModel.NodeID(node, in: tree)
-        switch node.ownTokens.last.map(tree.text) {
-        case "plain": model.marks[id] = .plain
-        case "sensitive": model.marks[id] = .sensitive
-        default: break
-        }
         guard let expression = node.nodes.first else { return nil }
         let type = resolve(expression, in: tree, allowsLoadable: allowsLoadable, into: &findings)
         if let refinement = node.node(.refinement), let word = refinement.tokens.first,
@@ -64,6 +69,35 @@ struct TypeResolver: Sendable {
         }
         if let type { model.types[id] = type }
         return type
+    }
+
+    /// The rule of a mark at every boundary (8.6): where `marking` requires one, a type spec with none is N0901 at
+    /// the type alone, without a refinement; anywhere else, a mark is N0902 at the mark. A mark is kept in `model`.
+    private func mark(
+        of node: SyntaxNode, _ marking: Marking, in tree: SyntaxTree, into findings: inout Findings,
+        model: inout CheckedModel
+    ) {
+        let word = node.ownTokens.last
+        let mark: Mark? = switch word.map(tree.text) {
+        case "plain": .plain
+        case "sensitive": .sensitive
+        default: nil
+        }
+        switch (marking, mark, word) {
+        case (.required, let mark?, _):
+            model.marks[CheckedModel.NodeID(node, in: tree)] = mark
+        case (.required, nil, _):
+            guard let type = node.nodes.first else { return }
+            findings.report(Diagnostic(.markRequired, file: tree.source.path, at: .span(type.span), rule: "8.6",
+                                       message: "This type crosses a boundary, so it ends with a mark. Add `plain` "
+                                           + "or `sensitive` after the type."))
+        case (.refused, _?, let word?):
+            findings.report(Diagnostic(.markNotTaken, file: tree.source.path, at: .span(tree.span(word)),
+                                       rule: "8.6", found: tree.text(word), message: "This place takes the "
+                                           + "sensitivity of what it reads. Remove the mark."))
+        default:
+            break
+        }
     }
 
     /// The type of `node`, a type spec's ``SyntaxKind/type``, ``SyntaxKind/bindingType`` or

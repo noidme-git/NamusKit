@@ -172,14 +172,15 @@ struct SignatureReading {
         }
     }
 
-    /// Resolves the type of a type spec once, and keeps it and its mark in the model. Only a state's may have a
-    /// refinement (8.5.3).
+    /// Resolves the type of a type spec once, and keeps it and its mark in the model. Each of these is a boundary,
+    /// whose type takes a mark (8.6). Only a state's may have a refinement (8.5.3).
     private func typeSpec(
         _ node: SyntaxNode?, in tree: SyntaxTree, allowsRefinement: Bool = false, _ findings: inout Findings,
         _ model: inout CheckedModel
     ) -> StaticType? {
         guard let node else { return nil }
-        return types.resolveSpec(node, in: tree, allowsRefinement: allowsRefinement, into: &findings, model: &model)
+        return types.resolveSpec(node, in: tree, marking: .required, allowsRefinement: allowsRefinement,
+                                 into: &findings, model: &model)
     }
 
     /// N0318 for each symbol whose name an earlier one of the same scope has (8.4.4). The check of each body reports

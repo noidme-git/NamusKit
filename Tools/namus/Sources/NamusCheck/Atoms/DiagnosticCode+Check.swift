@@ -106,20 +106,44 @@ extension DiagnosticCode {
 // MARK: - Static rules (spec 8.13)
 
 extension DiagnosticCode {
+    /// N0901: a type at a boundary with no mark.
+    static let markRequired = Self(901, "markRequired")
+    /// N0902: a mark where the place takes the sensitivity of what it reads.
+    static let markNotTaken = Self(902, "markNotTaken")
+    /// N1101: a manifest with no `edition`.
+    static let missingEdition = Self(1101, "missingEdition")
+    /// N1102: an edition this compiler doesn't implement.
+    static let unsupportedEdition = Self(1102, "unsupportedEdition")
     /// N1103: a name that hides another one visible where it is declared.
     static let shadowedName = Self(1103, "shadowedName")
     /// N1104: a property, a modifier or a label given twice.
     static let givenTwice = Self(1104, "givenTwice")
     /// N1105: an argument out of the order of the parameters.
     static let argumentOrder = Self(1105, "argumentOrder")
+    /// N1106: two texts that derive one key.
+    static let stringKeyCollision = Self(1106, "stringKeyCollision")
     /// N1107: what is called doesn't fit where it is called.
     static let wrongCallee = Self(1107, "wrongCallee")
     /// N1108: a modifier the language doesn't have.
     static let unknownModifier = Self(1108, "unknownModifier")
+    /// N1109: two properties or entries that exclude each other, or a property its endpoint doesn't take.
+    static let exclusiveProperties = Self(1109, "exclusiveProperties")
     /// N1110: a name nothing reads.
     static let unreadName = Self(1110, "unreadName")
+    /// N1201: an interpolation outside text.
+    static let interpolationNotText = Self(1201, "interpolationNotText")
+    /// N1202: a `match` that doesn't match every case.
+    static let missingCase = Self(1202, "missingCase")
+    /// N1203: an arm whose case an arm above matches.
+    static let unreachableCase = Self(1203, "unreachableCase")
+    /// N1204: an assignment to something that isn't state.
+    static let notAssignable = Self(1204, "notAssignable")
     /// N1205: an effect outside an action statement.
     static let effectOutsideAction = Self(1205, "effectOutsideAction")
+    /// N1206: `try await` on an effect that finishes at once, or none on one that finishes later.
+    static let awaitMismatch = Self(1206, "awaitMismatch")
+    /// N1207: a translation whose placeholders don't fit its text.
+    static let placeholderMismatch = Self(1207, "placeholderMismatch")
 }
 
 // MARK: - Constructs a later revision defines (spec 10.1)
