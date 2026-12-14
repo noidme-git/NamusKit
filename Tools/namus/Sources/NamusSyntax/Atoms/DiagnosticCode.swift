@@ -115,12 +115,14 @@ extension DiagnosticCode {
     public static let valueStatement = Self(1044, "valueStatement")
     /// N1049: a match arm's statements in braces.
     public static let bracedArm = Self(1049, "bracedArm")
+    /// N1051: a root view in a `body { }` block; a root view is written bare.
+    public static let bodyBlock = Self(1051, "bodyBlock")
 
     /// The codes of syntax errors the parser finds (5.12, and N1035 of 6.8), in number order. The structure checks
     /// (N1045 to N1048) are a compiler's, after parsing.
     public static let syntax: [DiagnosticCode] = [
         .unexpectedToken, .lineStart, .keywordOnNewLine, .chainedComparison, .doublePrefix, .misplacedComment,
         .missingLineBreak, .parenthesizedLambda, .strayModifier, .effectNotAlone, .emptyArm, .typeClose,
-        .assignmentTarget, .missingArguments, .valueStatement, .bracedArm
+        .assignmentTarget, .missingArguments, .valueStatement, .bracedArm, .bodyBlock
     ]
 }

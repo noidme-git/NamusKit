@@ -176,6 +176,12 @@ struct ParserErrorTests {
         ("screen A() {\n  title for\n}\n", "N1016@21..<24"),
         // `toolbar` needs `{` next; `foo` is the first token no row of the member table accepts.
         ("screen A() {\n  toolbar foo {\n  }\n}\n", "N1030@23..<26"),
+        // A root view is written bare: `body {` at the start of a member is N1051 at `body` (5.11).
+        ("screen A() {\n  body {\n    Text(\"a\")\n  }\n}\n", "N1051@15..<19"),
+        ("screen A() {\n  title: \"A\"\n  gen @sha256:\(String(repeating: "0f", count: 32)) {\n"
+            + "    body {\n    }\n  }\n}\n", "N1051@111..<115"),
+        // In a block of views the member table doesn't apply: `body` is a slot placement, and `{` can't follow it.
+        ("screen A() {\n  VStack {\n    body {\n    }\n  }\n}\n", "N1030@33..<34"),
         // A function's statement never starts with a name.
         ("func f() -> integer {\n  x = 1\n}\n", "N1030@24..<25"),
         ("func f() -> integer {\n  await g()\n}\n", "N1030@24..<29"),
@@ -209,6 +215,14 @@ struct ParserErrorTests {
         #expect(parsed(text).errors.map(written) == [error])
     }
 
+    @Test func readingGoesOnAfterABodyBlock() {
+        // N1051 skips `body` and reads its block as views, so a later mistake is found too.
+        let tree = parsed("screen A() {\n  body {\n    Text(\"a\")\n  }\n  state 5: integer plain = 0\n}\n")
+        #expect(tree.errors.map(written) == ["N1051@15..<19", "N1030@48..<49"])
+        #expect(shape(tree.root) == "file(screenDeclaration(parameters memberBlock(error "
+            + "block(viewCall(callee arguments(argument(literalExpression)))) error)))")
+    }
+
     @Test func theDeepestNestingAFileMayHaveReadsOnAnyThread() {
         // 64 brackets open at once is the most a file may have (4.13): one block and 63 parentheses here. A
         // test runs on a secondary thread, whose stack is small.
@@ -238,6 +252,9 @@ struct ParserErrorTests {
 
     @Test(arguments: [
         "screen A() {\n  state: 5\n}\n",
+        // `body` is an ordinary name: a property's, and an entry's word.
+        "screen A() {\n  body: 5\n}\n",
+        "app A {\n  body home {\n    title: \"Home\"\n  }\n}\n",
         "test \"taps\" {\n  tap Button \"Add\"\n  advance 5s\n  expect shows \"Added\", length <= 280\n}\n",
         "screen A() {\n  on refresh { try await data.reload(items) }\n}\n",
         "screen A(line: CartLine plain) {\n  action bump() {\n    line = line.with(quantity: 2)\n  }\n}\n",

@@ -18,6 +18,8 @@ public enum Keyword: String, CaseIterable, Sendable {
     // At the start of a member.
     case action, alert, asks, bottom, derived, event, example, gen, instructions, limits, may, must, needs, never, on
     case persist, preview, says, source, state, toolbar, uses
+    // An ordinary identifier that one row of the member table names: before `{` it starts no member (5.11).
+    case body
     // In a parameter list, and in the block of a view call.
     case slot
     // In an alert.
@@ -43,6 +45,9 @@ public enum Keyword: String, CaseIterable, Sendable {
         case declarationStart
         /// At the start of a member.
         case memberStart
+        /// At the start of a member and followed by `{`, where the word is N1051: a root view is written bare (5.11).
+        /// The word is an Identifier there as everywhere else; no production takes it as a keyword.
+        case bodyBlock
         /// In a parameter list.
         case parameterList
         /// In the block of a view call: an atom or a component.
@@ -65,7 +70,7 @@ public enum Keyword: String, CaseIterable, Sendable {
         case recordUpdate
     }
 
-    /// The positions where the word is a keyword.
+    /// The positions where the word is a keyword, or, for `body`, the one place the grammar names it.
     public var positions: Set<Position> {
         switch self {
         case .await, .case, .catch, .do, .else, .false, .finally, .for, .if, .in, .let, .match, .null, .return, .true,
@@ -74,6 +79,7 @@ public enum Keyword: String, CaseIterable, Sendable {
         case .app, .component, .endpoint, .enum, .func, .import, .model, .prompt, .public, .screen, .test, .type:
             [.declarationStart]
         case .on: [.memberStart, .viewCallBlock]
+        case .body: [.bodyBlock]
         case .action, .alert, .asks, .bottom, .derived, .event, .example, .gen, .instructions, .limits, .may, .must,
              .needs, .never, .persist, .preview, .says, .source, .state, .toolbar, .uses:
             [.memberStart]

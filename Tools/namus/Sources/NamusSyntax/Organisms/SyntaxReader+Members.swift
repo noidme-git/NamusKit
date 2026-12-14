@@ -19,6 +19,10 @@ extension SyntaxReader {
             unexpected(at: first, expected: "a member", itemStart: true)
             return
         }
+        if isKeyword(.body, at: first), isPunctuator(.openBrace, at: second) {
+            bodyBlock()
+            return
+        }
         if isMemberKeyword(first), let keyword = keyword(first), memberKeyword(keyword, takes: second) {
             keywordMember(keyword)
             return
@@ -34,6 +38,20 @@ extension SyntaxReader {
         } else {
             unexpected(at: first, expected: "a member", itemStart: true, identifierOK: true)
         }
+    }
+
+    /// The Identifier `body` and `{` at the start of a member (the member table of 5.11): N1051, with the span of
+    /// `body`, found at the `{`, since a root view is written bare (5.4). The word is skipped and its block is read as
+    /// the views it holds, so reading goes on after it.
+    private mutating func bodyBlock() {
+        let word = position
+        report(.bodyBlock, tokens[word].range, detectedAt: word + 1, rule: "5.4", found: text(word),
+               message: "A root view is written bare, without `body { }`. Write the views of the block directly "
+                + "among the members, one level out.")
+        let marker = builder.start()
+        advance()
+        builder.finish(marker, as: .error)
+        block(.view)
     }
 
     /// The rows of the member table for an Identifier: by the token after it.
