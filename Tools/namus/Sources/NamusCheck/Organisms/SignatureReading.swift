@@ -96,12 +96,15 @@ struct SignatureReading {
             findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "type parameters"))
         }
         let cases = declared.node.node(.caseBlock)?.nodes.filter { $0.kind == .enumCase } ?? []
-        return cases.compactMap { enumCase in
+        let names = cases.compactMap { enumCase -> Symbol? in
             if readable, let payload = enumCase.node(.payloadFields), let open = payload.tokens.first {
                 findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "a case with a payload"))
             }
-            return enumCase.ownTokens.dropFirst().first.map(tree.text)
+            guard let name = enumCase.ownTokens.dropFirst().first else { return nil }
+            return Symbol(tree.text(name), .enumerationCase(tree.text(name)), type: nil, at: tree.span(name))
         }
+        if readable { reportDuplicates(names, in: tree, &findings) }
+        return names.map(\.name)
     }
 
     /// The endpoints of a library file.
@@ -180,7 +183,7 @@ struct SignatureReading {
     }
 
     /// N0318 for each symbol whose name an earlier one of the same scope has (8.4.4). The check of each body reports
-    /// those of the scopes it builds; this reports those of a record's fields.
+    /// those of the scopes it builds; this reports those of a record's fields and an enumeration's cases.
     func reportDuplicates(_ symbols: [Symbol], in tree: SyntaxTree, _ findings: inout Findings) {
         var seen: Set<String> = []
         for symbol in symbols {

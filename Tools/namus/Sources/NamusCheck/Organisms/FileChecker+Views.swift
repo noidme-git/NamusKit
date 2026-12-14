@@ -68,12 +68,7 @@ extension FileChecker {
         case .viewCall:
             viewCall(node, in: scope)
         case .ifStatement:
-            guard let condition = node.nodes.first else { return }
-            _ = place(condition, as: .bool, in: scope)
-            let blocks = node.nodes.filter { $0.kind == .block }
-            viewBlock(blocks.first, in: scope.proving(tests(condition)))
-            for branch in node.nodes.dropFirst() where branch.kind == .ifStatement { view(branch, in: scope) }
-            if blocks.count > 1 { viewBlock(blocks[1], in: scope) }
+            ifView(node, in: scope)
         case .forStatement:
             forView(node, in: scope)
         case .matchStatement:
@@ -82,6 +77,19 @@ extension FileChecker {
             reportLater("a slot placement", at: node.span)
         default:
             for child in node.nodes { _ = value(child, in: scope) }
+        }
+    }
+
+    /// An `if` in a view and its `else if` branches, walked with a loop since no bracket bounds how many follow:
+    /// each block sees what its condition proves (8.5.8).
+    private mutating func ifView(_ node: SyntaxNode, in scope: LocalScope) {
+        var branch: SyntaxNode? = node
+        while let current = branch, let condition = current.nodes.first {
+            _ = place(condition, as: .bool, in: scope)
+            let blocks = current.nodes.filter { $0.kind == .block }
+            viewBlock(blocks.first, in: scope.proving(tests(condition)))
+            if blocks.count > 1 { viewBlock(blocks[1], in: scope) }
+            branch = current.nodes.dropFirst().first { $0.kind == .ifStatement }
         }
     }
 
@@ -234,9 +242,9 @@ extension FileChecker {
         case .loadable(let element)?:
             phases = ["loading": nil, "empty": nil, "loaded": element, "failed": .builtInEnumeration(.errorKind)]
         case .enumeration(let name)?:
-            phases = Dictionary(uniqueKeysWithValues: (context.signatures.cases[name] ?? []).map { ($0, nil) })
+            phases = Dictionary((context.signatures.cases[name] ?? []).map { ($0, nil) }) { first, _ in first }
         case .builtInEnumeration(let enumeration)?:
-            phases = Dictionary(uniqueKeysWithValues: enumeration.cases.map { ($0, nil) })
+            phases = Dictionary(enumeration.cases.map { ($0, nil) }) { first, _ in first }
         default:
             _ = mismatch(subject, "a source or a value of an enumeration")
             return

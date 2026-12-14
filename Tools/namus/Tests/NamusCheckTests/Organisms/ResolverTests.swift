@@ -43,6 +43,15 @@ struct ResolverTests {
         #expect(checked(files).diagnostics.map(written) == ["N0318 Twice.nms 1:35"])
     }
 
+    @Test func aCaseGivenTwiceIsN0318AndAMatchOverItsEnumerationStillChecks() {
+        let files = withCorpus([
+            "kinds.nms": "enum Kind {\n  case shirt\n  case shirt\n}\n",
+            "Pick.nms": "screen Pick(kind: Kind plain) {\n  body {\n    match kind {\n"
+                + "      case .shirt => Text(verbatim(\"Shirt\"))\n    }\n  }\n}\n"
+        ])
+        #expect(checked(files).diagnostics.map(written) == ["N0318 kinds.nms 3:8"])
+    }
+
     @Test func aCatchWithoutANameBindsNothing() {
         let manifest = corpusManifest.replacingOccurrences(of: "  theme: \"plain\"\n",
                                                            with: "  theme: \"plain\"\n\n  needs permission.request\n")
