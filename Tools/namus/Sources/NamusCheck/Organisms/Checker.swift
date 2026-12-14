@@ -27,6 +27,7 @@ public enum Checker {
         ValueChecks.check(project, into: &findings)
         StructureChecks.check(project, into: &findings)
         LaterConstructs.check(project, into: &findings)
+        CredentialCheck.check(project, into: &findings)
         let scope = Declarations.collect(project, vocabulary: vocabulary, into: &findings)
         var declarations = DeclarationChecker(project, scope: scope, vocabulary: vocabulary, into: &findings)
         declarations.check(project, into: &findings)
