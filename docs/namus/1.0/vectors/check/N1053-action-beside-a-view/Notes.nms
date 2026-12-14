@@ -1,0 +1,12 @@
+screen Notes() {
+  state saved: bool plain = false
+
+  action save() {
+    saved = true
+  }
+
+  VStack {
+    Text("Notes")
+    save()
+  }
+}

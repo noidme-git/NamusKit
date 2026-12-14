@@ -1342,6 +1342,12 @@ Modifier : NEWLINE? `.` Identifier Arguments
   another slot. `on event { … }` handles an event the callee reports.
 - Inside a component, a slot placement draws what the caller gave for that slot: `trailing`, or
   `row(item: product)` for a slot with parameters.
+- **Rule: actions run from events.** A view draws; it runs nothing. A slot placement whose name is the name
+  of an `action` of its declaration, such as `save()` in `Button("Save") { save() }`, is N1053, a structure
+  check (5.12), with the span of the name. The place it stands in is checked as if it were not there,
+  except that a place it leaves with no view is not reported as empty. No other rule applies to it, and it
+  is not D19. The fix wraps the line in `on tap { … }`: a call's events are handled in its block.
+- A built-in effect where a view goes, such as `navigate.back()`, is N1052 (A25).
 - A modifier follows a view call, or another modifier of the same call, on the same line or on the next
   one. A line that starts with `.` anywhere else is N1038 in a `[View]` block or a member block, and N1031
   elsewhere (5.12).
@@ -1388,6 +1394,36 @@ component Note(text: string plain) {
 ```
 
 N1038 at line 6, column 5.
+
+Counter-example: an action called where a view goes.
+
+```
+screen Notes() {
+  state saved: bool plain = false
+
+  action save() {
+    saved = true
+  }
+
+  Button("Save") {
+    save()
+  }
+}
+```
+
+N1053 at line 9, column 5. Write `Button("Save") { on tap { save() } }`.
+
+Counter-example: an effect called where a view goes.
+
+```
+screen Detail() {
+  Button("Back") {
+    navigate.back()
+  }
+}
+```
+
+N1052 at line 3, column 5. Write `Button("Back") { on tap { navigate.back() } }`.
 
 ### 5.7 Actions
 
@@ -1876,6 +1912,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | A22 | In a view, is `on` or `slot` a slot placement? | Followed by an Identifier, it starts a handler or a slot fill, which only the block of a view call (an atom or a component) takes. Followed by anything else, it is a slot placement. |
 | A23 | Is `.private` a reserved word? | Not after the `.` of an implicit member or a pattern: there every lowercase name is a case name (5.9). Only a member access, `x.name`, refuses keywords and reserved words. |
 | A24 | Is `{` after `=>` a block? | Only as the empty arm `{}`. Any other token after that `{` is N1049. |
+| A25 | Is `navigate.back()` in a view an effect? | An effect runs only in an action (8.11.2). In A17's place, when the callee's first name and the lowercase Identifier after its `.` are the two names of a built-in effect of 8.11.2, such as `navigate.back` or `share.show`, the code is N1052 and not N1038, with the span from the first name to the lowercase Identifier. It is detected where A17 detects N1038, and A17's rules for a NEWLINE and for a keyword after the `.` apply to it too. |
 
 ### 5.12 Syntax diagnostics
 
@@ -1903,7 +1940,8 @@ When the parser cannot accept a token t, the code and its place are found in thi
   states in words: a code found by looking through a NEWLINE (step 1) is detected at the NEWLINE; N1037 at
   the `=>`; N1038 in A17 at the token after the lowercase name; N1039 at the token after the effect call,
   or at a `try` or `await` inside an expression; N1042 at the `=`; N1043 at the token after the callee;
-  N1044 at the token after the Expression; N1049 at the token after the `{`; N1051 at the `{` after `body`.
+  N1044 at the token after the Expression; N1049 at the token after the `{`; N1051 at the `{` after `body`;
+  N1052 at the token after the effect's second name (A25).
 
 Counter-example: the opening brace of a screen on the line after its head.
 
@@ -1970,6 +2008,8 @@ screen Home() {
 | N1048 | notAllowedHere | structure | the member's first token | The declaration does not take this member, takes fewer of it, or `public` stands where it cannot (5.3, 5.4). |
 | N1049 | bracedArm | syntax | the `{` | An arm's statements are not in braces. Write them after `=>` without braces; `{}` alone is the arm that does nothing. |
 | N1051 | bodyBlock | syntax | the word `body` | A root view is written bare, without `body { }` (5.4). The fix deletes `body`, its `{` and its `}`, and moves the lines between them one level out. |
+| N1052 | effectInView | syntax | the effect's two names, such as `navigate.back` | An effect runs in an action, from an event, not in a view. Write it in an `on` handler of the call: `Button("Back") { on tap { navigate.back() } }`. |
+| N1053 | actionInView | structure | the slot placement's name | An action runs from an event, not in a view (5.6). The fix wraps the line in `on tap { … }`. |
 
 N1015 and N1016 (4.14) are also syntax errors. N1050 belongs to the formatter (6.1).
 
@@ -2572,7 +2612,7 @@ A code is `N`, two digits for its group and two digits for its place in the grou
 | N0101 to N0801 | 0.1 §14, with the IR rules of chapter 11 |
 | N0901 to N0902 | 8.13 |
 | N1001 to N1023 | 4.14 |
-| N1030 to N1049, N1051 | 5.12 |
+| N1030 to N1049, N1051 to N1053 | 5.12 |
 | N1050 | 6.12 |
 | N1101 to N1110 | 8.13 |
 | N1201 to N1208 | 8.13 |
@@ -4213,6 +4253,27 @@ initial value of a `state`, with p taking a constant of the state's type.
 A positional parameter is never given with a label, and labelled arguments are always in declared order. So
 every call has one spelling.
 
+**An event is not an argument.** When step 2.b.i raises N0402 for a label that is `action`, or that starts
+with `on` and an upper-case letter, such as `onClick`, the message also says that a call's events are
+handled in its block, `Button("Save") { on tap { save() } }`, and names the events the callee reports.
+
+Counter-example: an event passed as an argument.
+
+```
+screen Notes() {
+  state saved: bool plain = false
+
+  action save() {
+    saved = true
+  }
+
+  Button("Save", onClick: save)
+}
+```
+
+N0402 at line 8, column 18. The message says that the events of `Button` are handled in its block. Write
+`Button("Save") { on tap { save() } }`.
+
 Counter-example: a label before the positional argument.
 
 ```
@@ -4298,6 +4359,8 @@ N0110 at line 3, column 41.
   characters, so it is N0110 at step 5 (8.12), wherever no N0608 is reported first.
 - A call of a component draws its root view with the arguments given (0.1 §6, fragments). A block, slot
   fills or handlers on a component call are chapter 10's.
+- An action or an effect where a view goes, as in `Button("Save") { save() }`, is N1053 or N1052 (5.6):
+  it runs from an `on` handler.
 
 #### 8.10.2 One view
 
@@ -5223,7 +5286,7 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D16 | `says`, and `gen` regions with their GenHash | 5.10 | M4 | |
 | D17 | an `on` handler with payload names | 5.4 | M2 | the `(` |
 | D18 | a parameter with a default value | 5.5 | M2 | the `=` |
-| D19 | `slot` parameters, and slot placements | 5.5, 5.6 | M2 | |
+| D19 | `slot` parameters, and slot placements other than those N1053 refuses | 5.5, 5.6 | M2 | |
 | D20 | `binding` in a declared parameter's type | 5.5 | M2 | |
 | D21 | a function type | 5.5 | M2 | |
 | D22 | the types `map` and `result`, a qualified type name, and type arguments on a declared type | 4.10.5, 5.5 | M2 | the type's first token |
