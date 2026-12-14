@@ -190,6 +190,8 @@ extension Theme {
         public var quoteBlock = QuoteBlockTokens()
         /// How link previews look: ``LinkCard``.
         public var linkCard = LinkCardTokens()
+        /// How photo and video thumbnails look: ``MediaThumbnail``.
+        public var mediaThumbnail = MediaThumbnailTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

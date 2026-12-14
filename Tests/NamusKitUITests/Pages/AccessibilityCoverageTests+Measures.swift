@@ -79,6 +79,24 @@ extension AccessibilityCoverageTests {
         case .carousel, .carouselSegments:
             // The pages are a group named by the app's title; the indicator under them is read as its own.
             .element(CarouselLook.accessibility(title: Text(verbatim: "Photos")))
+        case .mediaThumbnail:
+            .control(
+                name: MediaThumbnailLook.accessibility(kind: .photo, viewOnce: nil),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .mediaThumbnailVideo, .mediaThumbnailMoving:
+            .control(
+                name: MediaThumbnailLook.accessibility(kind: .video(length: .seconds(42)), viewOnce: nil),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .mediaThumbnailViewOnce:
+            .control(
+                name: MediaThumbnailLook.accessibility(kind: .photo, viewOnce: .unopened),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .mediaThumbnailOpened:
+            // Opened once, it can't be opened again: it's read, not a button.
+            .element(MediaThumbnailLook.accessibility(kind: .photo, viewOnce: .opened))
         }
     }
 

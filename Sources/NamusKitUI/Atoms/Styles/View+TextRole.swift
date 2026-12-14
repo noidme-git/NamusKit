@@ -17,9 +17,9 @@ extension View {
     /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``ChipGroup``, ``ChoiceGroup``,
     ///   ``CodeGroupsText``, ``CompletenessCard``, ``CouponField``, ``DataTable``, ``ExpandableText``, ``FactRow``,
     ///   ``FeatureRow``, ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``,
-    ///   ``MatchHighlightText``, ``NumberPad``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PlaceRow``,
-    ///   ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``, ``QuotaMeter``,
-    ///   ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``RingGaugeStyle``,
+    ///   ``MatchHighlightText``, ``MediaThumbnail``, ``NumberPad``, ``OriginalPriceText``, ``PaymentMethodRow``,
+    ///   ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``,
+    ///   ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``RingGaugeStyle``,
     ///   ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``, ``SortMenu``,
     ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``Toast``,
     ///   ``VoiceClipPlayer``, and an app's own text.

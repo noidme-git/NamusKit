@@ -4936,6 +4936,35 @@
         }
       }
     },
+    "Opened" : {
+      "comment" : "Shown in place of a photo or a video that could be opened only one time, once it has been.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opened"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "खोला गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திறக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తెరవబడింది"
+          }
+        }
+      }
+    },
     "Original message not found" : {
       "comment" : "What a quote shows in place of an earlier message that isn't on this device, such as one cleared.",
       "localizations" : {
@@ -7619,6 +7648,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "వీడియో రికార్డింగ్ ఆగింది"
+          }
+        }
+      }
+    },
+    "View once" : {
+      "comment" : "Said of a photo or a video in a conversation that can be opened only one time, until it is.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View once"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एक बार देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒருமுறை பார்க்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఒకసారి చూడండి"
           }
         }
       }

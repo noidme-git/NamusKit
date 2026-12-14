@@ -111,6 +111,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.carousel` | ``Carousel`` | `settled` at debug, with the page's index, each time it comes to rest on another page, and `swiped`, with the index, where a person swiped there; its indicator writes its own under `ui.page-indicator`; never what's on a page |
 | `ui.quote-block` | ``QuoteBlock`` | `tapped`, where a person jumps to the original; never the author or the words |
 | `ui.link-card` | ``LinkCard`` | `tapped`, which asks before the link opens, and `removed`; the question writes its own under `ui.link-confirmation`; never the address, the host or the page's words |
+| `ui.media-thumbnail` | ``MediaThumbnail`` | `opened`, with its kind, and `viewOnce=true` for a view-once item; its image and its transfer overlay write their own; never the image or what it shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles

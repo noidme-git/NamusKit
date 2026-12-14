@@ -265,6 +265,7 @@ it's made of and what uses it.
 - ``CarouselTokens``
 - ``QuoteBlockTokens``
 - ``LinkCardTokens``
+- ``MediaThumbnailTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -497,6 +498,7 @@ it's made of and what uses it.
 ### Organisms: media
 
 - ``Carousel``
+- ``MediaThumbnail``
 
 ### Organisms: calls
 

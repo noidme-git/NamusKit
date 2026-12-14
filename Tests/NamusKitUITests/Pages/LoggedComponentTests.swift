@@ -157,6 +157,8 @@ enum LoggedComponent: String, CaseIterable {
     case quoteBlock
     /// ``LinkCard``: a tap that opens the link, and a preview removed.
     case linkCard
+    /// ``MediaThumbnail``: a photo or video opened.
+    case mediaThumbnail
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -235,6 +237,7 @@ enum LoggedComponent: String, CaseIterable {
         case .carousel: CarouselEvents.category
         case .quoteBlock: QuoteBlockEvents.category
         case .linkCard: LinkCardEvents.category
+        case .mediaThumbnail: MediaThumbnailEvents.category
         }
     }
 

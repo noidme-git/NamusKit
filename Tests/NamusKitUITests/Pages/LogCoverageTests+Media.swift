@@ -52,4 +52,15 @@ extension LogCoverageTests {
         LinkCardLook.remove(events: events) {}
         return [Written(.info, "tapped"), Written(.info, "removed")]
     }
+
+    /// Draws a ``MediaThumbnail`` of a video, then opens it, and a view-once photo, through the seam its button calls.
+    /// Its image and its overlay write their own loads and taps.
+    static func driveMediaThumbnail(_ log: Log) -> [Written] {
+        let video = MediaThumbnail.Kind.video(length: .seconds(5))
+        _ = Stage(MediaThumbnail(ImageReference(id: appText), kind: video) {}.log(log))
+        let events = MediaThumbnailEvents(log: log)
+        MediaThumbnailLook.open(kind: video, viewOnce: nil, events: events) {}
+        MediaThumbnailLook.open(kind: .photo, viewOnce: .unopened, events: events) {}
+        return [Written(.info, "opened kind=video"), Written(.info, "opened kind=photo viewOnce=true")]
+    }
 }

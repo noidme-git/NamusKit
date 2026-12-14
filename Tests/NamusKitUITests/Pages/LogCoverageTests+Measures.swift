@@ -30,6 +30,9 @@ extension LogCoverageTests {
         switch sample {
         case .shutterButton, .shutterButtonRecording, .shutterButtonDisabled: .writes(.shutterButton)
         case .carousel, .carouselSegments: .writes(.carousel)
+        case .mediaThumbnail, .mediaThumbnailVideo, .mediaThumbnailMoving, .mediaThumbnailViewOnce,
+             .mediaThumbnailOpened:
+            .writes(.mediaThumbnail)
         }
     }
 

@@ -1,13 +1,19 @@
 import SwiftUI
 
-/// The samples of the components a camera screen and a gallery are made of: the shutter, idle, recording with its
-/// progress, and disabled; and pages with dots or segments.
+/// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
+/// with its progress, and disabled; pages with dots or segments; and a photo's or a video's thumbnail, ready, moving,
+/// view once and opened.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
     case shutterButtonDisabled
     case carousel
     case carouselSegments
+    case mediaThumbnail
+    case mediaThumbnailVideo
+    case mediaThumbnailMoving
+    case mediaThumbnailViewOnce
+    case mediaThumbnailOpened
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -33,11 +39,28 @@ struct MediaSampleView: View {
             pages(style: .dots)
         case .carouselSegments:
             pages(style: .segments(progress: 0.4))
+        case .mediaThumbnail:
+            thumbnail(MediaThumbnail(Self.photo, timestamp: Self.time) {})
+        case .mediaThumbnailVideo:
+            thumbnail(MediaThumbnail(Self.photo, kind: Self.video, timestamp: Self.time) {})
+        case .mediaThumbnailMoving:
+            thumbnail(MediaThumbnail(Self.photo, kind: Self.video, transfer: .transferring(progress: 0.4)) {})
+        case .mediaThumbnailViewOnce:
+            MediaThumbnail(nil, viewOnce: .unopened, timestamp: TimestampLine(Self.moment)) {}
+                .frame(width: Self.width)
+        case .mediaThumbnailOpened:
+            MediaThumbnail(nil, viewOnce: .opened, timestamp: TimestampLine(Self.moment)) {}
+                .frame(width: Self.width)
         }
     }
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let pageNames = ["Front", "Side", "Back"].map(MediaSamplePage.init)
+    private static let photo = ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "A beach at dusk"))
+    private static let video = MediaThumbnail.Kind.video(length: .seconds(42))
+    /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    private static let time = TimestampLine(moment, status: .read, onMedia: true)
     private static let width: CGFloat = 240
 
     /// Three pages of a product's photos, the second showing, under an indicator in `style`.
@@ -48,6 +71,12 @@ struct MediaSampleView: View {
                 .surface(.card)
         }
         .frame(width: Self.width, height: Self.width * 3 / 4)
+    }
+
+    /// `thumbnail` in a picture's shape.
+    private func thumbnail(_ thumbnail: MediaThumbnail) -> some View {
+        thumbnail
+            .frame(width: Self.width, height: Self.width * 3 / 4)
     }
 }
 
