@@ -61,10 +61,16 @@ the ``HostedApp`` running it owns that key and its data wipe step on both paths:
 - A ``HostedApp`` you make from an app you loaded keys it by the app's identifier, and you add its step with
   ``HostedApp/register(into:)``.
 
-Either way, a `keptStateKey` in the configuration chooses the key instead. While the app runs, the wipe also puts
-its kept values back to their initial ones, so a later write keeps only what was written after the wipe. Erase kept
-state only through the step: removing its key from the store yourself leaves the running app's values in place, and
-its next write keeps them again.
+Either way, a `keptStateKey` in the configuration chooses the key instead. Writes are saved together at most once
+per the limits' `keptStateDelay`, counted from the first write after a save, so someone typing without a pause still
+has their writes kept that often; what's left is saved when the app stops or its run ends. A save past
+`keptStateBytes` is refused and logged, and the store keeps the last one that fit. Text is measured in Unicode
+scalars, as the language counts it.
+
+A wipe ends every run of the app and starts it over: its kept values go back to their initial ones, its screens and
+their state go, and its actions and sources end, so nothing written before the wipe is kept again. Erase kept state
+only through the step: removing its key from the store yourself leaves the running app's values in place, and its
+next save keeps them again.
 
 ### Data
 
@@ -74,9 +80,22 @@ draw the slot for the phase, and `data.reload` and `data.loadMore` call the load
 through the stream it keeps open while the screen shows. ``InMemoryDataSources`` reports fixed states, again on each
 reload, for previews and tests.
 
-The host starts the app when it appears and stops it when it disappears: sources stop listening while it's hidden and
-start again when it shows, and every screen keeps its state. Action lists belong to the screen that started them, and
-end when it leaves every stack, unless the list's own navigation took it away. Every list ends when the host lets the
+A source's arguments follow the state they read: once they've held still on new values for the limits'
+`sourceArgumentsDelay`, the source is asked again with a new ``DataSourceRequest``, the old stream ends, and only the
+new one reports. A loader ends its work in the stream's `onTermination`.
+
+Every value a loader reports is checked at the door before a screen sees it: it's rebuilt from the source's declared
+type, so a field nothing declares is dropped, and its text must follow the language's content rules and lengths. An
+item of a list that doesn't fit is dropped, noted in the log, and the rest show; a value that doesn't fit as a whole
+fails the source, which keeps what it showed. A reload and a load of more rows each end at the endpoint's `timeout`,
+or else the limits' `loadTimeout`.
+
+The host starts the app when it appears and when the scene comes back to the foreground, and stops it when it
+disappears or the scene goes to the background: sources stop listening while it's hidden and start again when it
+shows, and every screen keeps its state. Given a `NetworkMonitor`, the run follows the device's network, which formulas
+read as `env.isOnline` and which makes work that fails while offline fail as `offline`; without one, the device is
+assumed online, and `env.isOnline` is true. Action lists belong to the screen that started them, and end when it
+leaves every stack, unless the list's own navigation took it away. Every list ends when the host lets the
 app's run go, a list still running as its screen leaves too.
 
 A list that runs as its screen leaves may write state and call capabilities, but never navigates, shows an alert or
@@ -99,13 +118,62 @@ Anything that reaches outside it is a capability, and each is checked before it 
 6. It isn't already running, when it runs one call at a time.
 
 The first check that fails refuses it, with a ``Refusal``. An action's `catch` runs with `error.kind`; when it has
-none, the screen says the action isn't available or didn't work. A node's event runs one list at a time, so a second
-tap while the first list still runs is dropped.
+none, the screen says the action isn't available or didn't work, unless it was cancelled or the person declined the
+permission prompt it showed, which shows nothing. A node's event runs one list at a time, so a second tap while the
+first list still runs is dropped.
+
+A capability that declares a system permission asks for it next, through your ``PermissionRequester``, which answers
+with NamusKitUI's `PermissionStatus`: `authorized` and `limited` grant it. A permission the person declined before, or
+that something else such as Screen Time doesn't allow, refuses the call as `permissionDenied` without asking; no
+prompt shows, so with no `catch` the screen says the action isn't available, and the tap never ends in silence. One
+never asked for is asked for only from the person's own action on a screen that still shows: from any other event it
+refuses the call as `notUserAction`, since the person declined nothing, and in a list running as its screen leaves
+the call is cancelled. A person who declines the prompt refuses the call as `permissionDenied` too, by their own
+choice, so with no `catch` nothing is shown. A system that couldn't ask fails it.
+
+Work outside the app has a timeout on the app's clock: a capability the limits' `capabilityTimeout`, or its own in
+`capabilityTimeouts`; a reload, a load of more rows and a fetch of the remote settings the limits' `loadTimeout`; and
+any of them that reads an endpoint declaring a `timeout`, that one. Once it passes, the call fails, its `catch` runs,
+and its node is free again. A capability that runs one call at a time keeps its slot until the call really ends, so a
+second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and noted. So is one
+that comes after its list was cancelled, as when the person left the screen, though no timeout passed. A timeout the
+limits give to a capability the app doesn't declare, a misspelt name for example, is noted as the app starts.
+
+A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
+`actionsPerRun` actions, and yields to the screen as it goes. A run its budget ends stops where it is, as a cancelled
+one does: no `then`, `catch` or `finally` runs after, so a definition mustn't count on its `finally` to undo state in
+a run that long. A control's `change` list runs only from a person's edit, never from a `state.set`, so two fields
+can't feed each other.
+
+The renderer provides these capabilities itself, each through a seam in the configuration, and refuses each as
+unavailable when the seam is missing:
+
+- `api.send` sends the request an endpoint declares through your ``BackendClient``, and reads its response as the
+  endpoint's type for `then`; ``APIBackendClient`` sends it through NamusKitAPI's `APIClient`, one for each backend.
+  A response longer than the endpoint's `maxResponseBytes`, or else the app's limit, is refused; a client that can
+  stop reading at that size should, since `APIClient` reads a whole body first;
+- `share.show` offers words or a link of the manifest, as a ``ShareItem``, through your ``SharePresenter``;
+- `permission.request` asks for a permission through your ``PermissionRequester``.
 
 `link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (``RouteLinkOpener`` goes
-through NamusKitApp's `AppModel`), or, once the person confirms, outside it through SwiftUI's `openURL`. The question names the host the link
-really reaches, as NamusKitUI's `LinkDestination` reads it: in its ASCII form, so an internationalised look-alike can't
-pass for a trusted name, and an IPv4 address written in shorthand as its dotted quad.
+through NamusKitApp's `AppModel`), or, once the person confirms, outside it through SwiftUI's `openURL`. The question
+names the host the link really reaches, as NamusKitUI's `LinkDestination` reads it: in its ASCII form, so an
+internationalised look-alike can't pass for a trusted name, and an IPv4 address written in shorthand as its dotted
+quad.
+
+These run-time rules (the budget, the timeouts, when `change` runs and when a source is asked again) are this
+renderer's: NamusKitLanguage's specification doesn't state them yet.
+
+### Remote settings
+
+When the app's settings let values change remotely and the configuration has a ``BackendClient``, the run fetches the
+signed payload from the endpoint the settings name as the app shows, and again each time their `refresh` has passed
+since the last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`. A fetch that fails is tried
+again after 30 seconds, and after a wait that doubles with each failure in a row, up to that refresh; one cut short
+as the app stops showing is tried again when it shows. A payload longer than its endpoint's `maxResponseBytes` is
+refused, and NamusKitLanguage's verifier checks every other; an accepted one replaces the bundled defaults until it
+expires, and is kept, under a key of its own that a data wipe leaves, so the next run applies it at once and refuses
+an older one.
 
 ### Words and themes
 
@@ -127,10 +195,21 @@ The renderer writes through the `Log` in its configuration, under "renderer" and
 
 - "renderer.screens": each screen shown and hidden, at notice;
 - "renderer.navigation": each move between screens, at notice, and moves refused, at warning;
-- "renderer.actions": each list run, at info; each capability refused, at warning; each failure, at error;
+- "renderer.actions": each list run, at info; each capability refused, each run its budget ends and each capability
+  that ends after its timeout, at warning; each capability that ends after its call was cancelled, at debug; each
+  permission asked for, at info; each failure, a timeout passed among them, at error;
 - "renderer.nodes": each fallback drawn and each row dropped, by node path, at warning;
-- "renderer.state": each write, at debug, and each write refused, at warning;
-- "renderer.data": each source's phase, at debug, and each failure;
+- "renderer.state": each write and each save, by count and bytes, at debug; each write refused, at warning; each save
+  refused, at error;
+- "renderer.data": each source's phase and each time it's asked again, at debug; each source that fails, a value
+  refused at the door among them, and each list's items dropped there, at warning; each reload or load of more rows
+  that fails, a timeout passed among them, at error;
+- "renderer.settings": each fetch, and a kept payload that expired, at debug; the settings applied and their expiry,
+  at notice; each payload refused and each fetch that failed, with when it's tried again, at warning;
+- "renderer.backends": each request ``APIBackendClient`` sends, by endpoint and backend, at debug; a request to a
+  backend it has no client for, at error;
+- "renderer": the run starting, stopping and ending for good, at debug; the device going online or offline, at
+  notice; a timeout the limits give to a capability the app doesn't declare, at warning;
 - "renderer.host": loading the app.
 
 It never writes a value, a word or an argument: identifiers, counts, kinds and paths only.

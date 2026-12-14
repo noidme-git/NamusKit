@@ -21,7 +21,7 @@ import SwiftUI
 /// writes nothing to the log: a length is never logged.
 ///
 /// - Made of: `Text` formatting the time with digits all one width, in a `TimelineView` while it runs.
-/// - Used by: an app's voice clips, calls and recordings.
+/// - Used by: ``CallHeader``, ``VoiceClipPlayer``, and an app's voice clips, calls and recordings.
 public struct DurationText: View {
     private let content: DurationContent
 

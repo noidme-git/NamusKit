@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The samples of the molecules that show and take content: ratings, tags, section headers, long words and facts.
+/// The samples of the components that show and take content: ratings, tags, section headers, long words and facts.
 ///
 /// The gallery groups samples by what the component is about, not by the folder its code sits in: the rating picker,
 /// a control in `Molecules/Controls`, is here beside the tags and facts it's shown with on a product or a review, as
@@ -20,7 +20,7 @@ enum ContentSample: String, CaseIterable {
     case factRowEmphasized
 }
 
-/// One of the content molecules' samples, drawn with the theme above it.
+/// One of the content samples, drawn with the theme above it.
 struct ContentSampleView: View {
     let sample: ContentSample
 

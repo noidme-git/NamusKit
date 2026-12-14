@@ -21,13 +21,6 @@ struct AtomTests {
         #expect(DataSourceState.failed(.offline, keeping: .list([])).error == .offline)
     }
 
-    @Test func aDataPhaseFallsBackFromSlotToSlot() {
-        #expect(DataPhaseView.slotNames(for: .loading) == ["loading"])
-        #expect(DataPhaseView.slotNames(for: .loaded) == ["loaded"])
-        #expect(DataPhaseView.slotNames(for: .empty) == ["empty", "loaded"])
-        #expect(DataPhaseView.slotNames(for: .failed) == ["failed"])
-    }
-
     @Test func thePolicyAllowsOnlyWhatItNames() {
         let policy = CapabilityPolicy(allowing: ["message.send"])
         #expect(policy.allows("message.send"))

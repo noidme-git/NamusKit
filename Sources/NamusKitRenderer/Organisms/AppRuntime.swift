@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitRealtime
 import NamusKitUI
 import Observation
 
@@ -12,12 +13,15 @@ import Observation
 /// formulas, the remote gate's verdicts, the run graph), and holds at run time only what a validator can't know
 /// ahead: values, a person's taps and the device's state.
 ///
-/// It runs while its host shows (``start()``) and pauses while it doesn't (``stop()``): its clock and its screens'
-/// sources stop, and their state stays. Letting the runtime go ends everything it started: its clock, the lists a tab
+/// It runs while its host shows (``start()``) and pauses while it doesn't (``stop()``): its clock, its screens'
+/// sources, its watch of the network and its fetch of remote settings stop, and their state stays; the kept app
+/// state waiting to be saved is saved. Letting the runtime go ends everything it started: its clock, the lists a tab
 /// started, and every list its screens started, a list still running as its screen leaves too.
 ///
-/// It writes under "renderer": at debug its start and stop, its clock, and each screen's session made or let go, by
-/// the screen's identifier; at notice each theme chosen; at warning a theme refused or made with fallback colours.
+/// It writes under "renderer": at debug its start and stop, its end for good, its clock, and each screen's session
+/// made or let go, by the screen's identifier; at notice each theme chosen, and the device going online or offline; at
+/// warning a theme refused or made with fallback colours, and a timeout the limits give to a capability the app
+/// doesn't declare.
 @MainActor
 @Observable
 final class AppRuntime {
@@ -29,8 +33,13 @@ final class AppRuntime {
     @ObservationIgnored let types: TypeCatalog
     /// The app's state.
     @ObservationIgnored let appState: StateStore
-    /// The settings formulas read: the bundled defaults.
-    @ObservationIgnored let settings: Value
+    /// The settings formulas read: the bundled defaults, with the accepted remote values in their place while they
+    /// last.
+    private(set) var settings: Value
+    /// The bundled defaults, by setting key.
+    @ObservationIgnored private let defaultSettings: [String: Value]
+    /// The signed remote settings; nil when the app lets nothing change remotely or reaches no backend.
+    @ObservationIgnored private(set) var remoteSettings: RemoteSettings?
     /// The read-only context formulas read under `env`.
     @ObservationIgnored let environment: EnvironmentModel
     /// Where the person is.
@@ -59,8 +68,11 @@ final class AppRuntime {
     @ObservationIgnored private var releasedSessions: [WeakSession] = []
     @ObservationIgnored private var themes: [Identifier: Theme] = [:]
     @ObservationIgnored private var clockTask: Task<Void, Never>?
+    @ObservationIgnored private var networkTask: Task<Void, Never>?
     /// Whether the host shows the app: sources listen only then.
     @ObservationIgnored private(set) var isRunning = false
+    /// Whether the run ended for good, and so never starts again.
+    @ObservationIgnored private(set) var isEnded = false
     /// The action lists started outside any screen, such as a tab's, by a number of their own.
     @ObservationIgnored private var tasks: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var nextTask = 0
@@ -83,11 +95,18 @@ final class AppRuntime {
             initialValues: initial,
             types: types,
             stringLength: app.limits.stateStringLength,
-            persistence: keptState,
+            saving: keptState.map {
+                KeptStateSaving(
+                    state: $0,
+                    delay: configuration.limits.keptStateDelay,
+                    stopwatch: configuration.stopwatch
+                )
+            },
             log: configuration.log
         )
         var settings: [String: Value] = [:]
         for (key, value) in app.settingsDefaults { settings[key.rawValue] = value }
+        defaultSettings = settings
         self.settings = .record(settings)
         environment = EnvironmentModel(now: configuration.startDate + configuration.stopwatch.elapsed)
         navigation = NavigationModel(app.manifest.navigation, limits: configuration.limits, log: configuration.log)
@@ -99,14 +118,47 @@ final class AppRuntime {
         themeID = app.manifest.themes.defaultTheme
         runner = ActionRunner(runtime: self)
         theme = makeTheme(themeID)
+        if let client = configuration.backends {
+            remoteSettings = RemoteSettings(
+                app: app,
+                client: client,
+                store: configuration.keptState,
+                storeKey: configuration.keptStateKey.map { "\($0).settings" },
+                stopwatch: configuration.stopwatch,
+                startDate: configuration.startDate,
+                limits: configuration.limits,
+                log: configuration.log
+            ) { [weak self] values in self?.applySettings(values) }
+            remoteSettings?.restore()
+        }
         for root in navigation.roots.values { prepare(root) }
+        for name in configuration.limits.capabilityTimeouts.keys.sorted()
+        where !app.manifest.capabilities.contains(name) {
+            log.warning("The limits give a timeout to \(public: name), which the app doesn't declare")
+        }
     }
 
     isolated deinit {
-        clockTask?.cancel()
+        end()
+    }
+
+    /// Ends the run for good, as letting it go and a data wipe do: saves the kept app state still waiting, then closes
+    /// it, so nothing written after is ever kept; stops the clock, the sources, the network watch and the settings
+    /// fetch; and cancels every list it or its screens started, a list leaving with its screen too. Once ended, the run
+    /// never starts again, and no list starts in it: a screen torn down after a wipe can't run its `disappear` and
+    /// keep state from before it.
+    func end() {
+        guard !isEnded else { return }
+        stop()
+        isEnded = true
+        appState.saveKept()
+        appState.close()
         for task in tasks.values { task.cancel() }
-        for session in sessions.values { session.stop(includingLeavingLists: true) }
-        for released in releasedSessions { released.session?.stop(includingLeavingLists: true) }
+        tasks.removeAll()
+        for session in sessions.values { session.end() }
+        for released in releasedSessions { released.session?.end() }
+        releasedSessions.removeAll()
+        log.debug("Ended the run for good: \(sessions.count) screen(s)")
     }
 
     // MARK: Sessions
@@ -154,9 +206,10 @@ final class AppRuntime {
     }
 
     /// Runs `work` as a task the runtime owns, for a list started outside any screen; letting the runtime go cancels
-    /// it.
+    /// it. Nil, running nothing, once the run has ended.
     @discardableResult
     func run(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard !isEnded else { return nil }
         let number = nextTask
         nextTask += 1
         let task = Task { [weak self] in
@@ -167,35 +220,55 @@ final class AppRuntime {
         return task
     }
 
-    /// Asks the data loader for each source `session`'s screen names, with arguments computed in the screen's scope.
+    /// Starts a listener for each source `session`'s screen names, asking the data loader with arguments computed in
+    /// the screen's scope, and again when what they read changes.
     private func startSources(of session: ScreenSession) {
         guard !session.isListening, let definition = session.definition else { return }
         var dataLog = configuration.log
         dataLog.category = "renderer.data"
         for name in definition.data.keys.sorted() {
-            guard let request = definition.data[name], let source = app.source(named: request.source) else { continue }
-            let context = ScreenContext(runtime: self, session: session)
-            var arguments: [Identifier: Value] = [:]
-            var isAvailable = true
-            for (parameter, argument) in request.arguments {
-                guard let value = context.argument(argument, locals: LocalScope()) else {
-                    isAvailable = false
-                    break
-                }
-                arguments[parameter] = value
-            }
-            guard isAvailable else {
-                session.fail(name, log: dataLog)
+            guard let request = definition.data[name], let cell = session.sources[name] else { continue }
+            guard let source = app.source(named: request.source),
+                  let valueType = app.valueType(of: source, in: request.source.namespace) else {
+                cell.report(.failed(.failed))
+                dataLog.warning("Source \(public: name) failed: the app has no such source")
                 continue
             }
-            let sourceRequest = DataSourceRequest(
+            let listener = SourceListener(
                 name: name,
+                cell: cell,
                 source: request.source,
                 definition: source,
-                arguments: arguments
+                valueType: valueType,
+                arguments: { [weak self, weak session] in
+                    guard let self, let session else { return nil }
+                    return self.arguments(of: request, in: session)
+                },
+                loader: configuration.data,
+                types: types,
+                bounds: ContentBounds(app.limits),
+                pagedListLength: app.isPaged(source) ? configuration.limits.rowsPerList : nil,
+                delay: configuration.limits.sourceArgumentsDelay,
+                stopwatch: configuration.stopwatch,
+                throttle: throttle,
+                log: configuration.log
             )
-            session.listen(to: sourceRequest, through: configuration.data, log: dataLog)
+            session.listen(listener)
         }
+    }
+
+    /// The arguments `request` gives its source, computed in `session`'s scope; nil when one has no value.
+    private func arguments(
+        of request: ScreenDefinition.DataRequest,
+        in session: ScreenSession
+    ) -> [Identifier: Value]? {
+        let context = ScreenContext(runtime: self, session: session)
+        var values: [Identifier: Value] = [:]
+        for (parameter, argument) in request.arguments {
+            guard let value = context.argument(argument, locals: LocalScope()) else { return nil }
+            values[parameter] = value
+        }
+        return values
     }
 
     /// Writes that `instance` showed or hid: at notice under "renderer.screens", by the screen's identifier, never its
@@ -236,12 +309,22 @@ final class AppRuntime {
         return true
     }
 
+    // MARK: Settings
+
+    /// Puts `values`, accepted remote settings, in place of their defaults; every other setting keeps its default.
+    private func applySettings(_ values: [Identifier: Value]) {
+        var record = defaultSettings
+        for (key, value) in values { record[key.rawValue] = value }
+        let applied = Value.record(record)
+        if applied != settings { settings = applied }
+    }
+
     // MARK: The clock
 
     /// Runs the app while its host shows: moves `env.now` on with the app's clock, and starts every live screen's
     /// sources again, until ``stop()``.
     func start() {
-        guard !isRunning else { return }
+        guard !isRunning, !isEnded else { return }
         isRunning = true
         for root in navigation.roots.values { prepare(root) }
         for session in sessions.values { startSources(of: session) }
@@ -259,15 +342,32 @@ final class AppRuntime {
                 self?.environment.now = start + stopwatch.elapsed
             }
         }
+        if let network = configuration.network {
+            networkTask = Task { [weak self] in
+                for await path in network.pathUpdates() {
+                    guard let self else { return }
+                    let isOnline = path.isAvailable
+                    if environment.isOnline != isOnline {
+                        environment.isOnline = isOnline
+                        log.notice("The device is \(public: isOnline ? "online" : "offline")")
+                    }
+                }
+            }
+        }
+        remoteSettings?.start()
     }
 
-    /// Pauses the app while its host doesn't show: stops the clock and every screen's sources, keeping every screen's
-    /// state and the lists still running, until ``start()``.
+    /// Pauses the app while its host doesn't show: saves the kept app state still waiting out its delay, and stops the
+    /// clock and every screen's sources, keeping every screen's state and the lists still running, until ``start()``.
     func stop() {
         guard isRunning else { return }
         isRunning = false
+        appState.saveKept()
         clockTask?.cancel()
         clockTask = nil
+        networkTask?.cancel()
+        networkTask = nil
+        remoteSettings?.stop()
         for session in sessions.values { session.stopListening() }
         log.debug("Stopped: the clock and \(sessions.count) screen(s)' sources")
     }

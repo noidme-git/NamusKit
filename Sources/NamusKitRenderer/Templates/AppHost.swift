@@ -76,6 +76,10 @@ private struct RuntimeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    /// Whether the host is on screen: a host that disappeared, covered by a push or in a tab not selected, stays
+    /// paused when the scene comes back to the foreground.
+    @State private var isShown = false
 
     var body: some View {
         Group {
@@ -101,9 +105,22 @@ private struct RuntimeView: View {
                     openURL(url) { continuation.resume(returning: $0) }
                 }
             }
+            isShown = true
             runtime.start()
         }
-        .onDisappear { runtime.stop() }
+        .onDisappear {
+            isShown = false
+            runtime.stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // The app pauses while its scene is in the background, as it does while it isn't shown, and starts again
+            // in the foreground only where it shows.
+            switch phase {
+            case .background: runtime.stop()
+            case .active where isShown: runtime.start()
+            default: break
+            }
+        }
     }
 
     /// What formulas read of SwiftUI's environment.

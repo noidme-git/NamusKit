@@ -42,7 +42,7 @@ struct CooldownButtonTests {
 
     @Test("Turning ready after cooling down is announced once, by name where the kit can read it")
     func readyAnnounced() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let heard = HeardAnnouncements()
         let events = CooldownButtonEvents(log: log.log)
         func change(_ previous: CooldownPhase, _ phase: CooldownPhase, title: String?) {
@@ -74,7 +74,7 @@ struct CooldownButtonTests {
 
     @Test("A tap is written at info, never the title, and the button works until the action returns")
     func tap() async {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let isWorking = HeldValue(false)
         let (finished, done) = AsyncStream<Void>.makeStream()
         CooldownButtonLook.tap(isWorking: isWorking.binding, events: CooldownButtonEvents(log: log.log)) {
@@ -98,13 +98,13 @@ struct CooldownButtonTests {
 
     @Test(
         "Its title and time left draw inside it in both directions, the title leading, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let cooling = CooldownButton(MoleculeDirection.probe(MoleculeDirection.red), availableAt: .distantFuture) {}
-        try MoleculeDirection.expectDraws(cooling, width: 280, height: 60, family: family, direction: direction)
-        let ready = CooldownButton(MoleculeDirection.probe(MoleculeDirection.red), availableAt: .distantPast) {}
-        try MoleculeDirection.expectDraws(ready, width: 280, height: 60, family: family, direction: direction)
+        let cooling = CooldownButton(ComponentDirection.probe(ComponentDirection.red), availableAt: .distantFuture) {}
+        try ComponentDirection.expectDraws(cooling, width: 280, height: 60, family: family, direction: direction)
+        let ready = CooldownButton(ComponentDirection.probe(ComponentDirection.red), availableAt: .distantPast) {}
+        try ComponentDirection.expectDraws(ready, width: 280, height: 60, family: family, direction: direction)
     }
 
     @Test("Its tokens set its tone and the space before the time left, over the theme's")

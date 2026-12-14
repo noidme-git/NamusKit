@@ -3,8 +3,8 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the people molecules' samples writes, as ``duty(of:)`` asks. The edit button on an avatar is an
-    /// icon button, which writes its taps.
+    /// What one of the people samples writes, as ``duty(of:)`` asks. The edit button on an avatar is an icon button,
+    /// which writes its taps.
     static func peopleDuty(of sample: PeopleSample) -> Duty {
         switch sample {
         case .avatarPresence, .avatarPresenceLarge:
@@ -38,7 +38,7 @@ extension LogCoverageTests {
 }
 
 extension LogCoverageTests.SilentComponent {
-    /// Why a people molecule writes nothing; empty for any other, which the reasons test catches.
+    /// Why a people component writes nothing; empty for any other, which the reasons test catches.
     var peopleReason: String {
         switch self {
         case .avatarPresence:

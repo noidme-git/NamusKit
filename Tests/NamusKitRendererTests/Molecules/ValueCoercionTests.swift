@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitLanguage
+import NamusKitTesting
 import Testing
 @testable import NamusKitRenderer
 
@@ -23,16 +24,74 @@ struct ValueCoercionTests {
 
     @Test func aWholeDecimalPastTwoToThe53IsTheSameWholeNumber() throws {
         let large = try #require(Decimal(string: "9007199254740993"))
-        #expect(ValueCoercion.coerce(.decimal(large), to: .integer, in: types) == .integer(9_007_199_254_740_993))
+        #expect(ValueCoercion.wholeNumber(of: large) == 9_007_199_254_740_993)
         let tooLarge = try #require(Decimal(string: "92233720368547758080"))
-        #expect(ValueCoercion.coerce(.decimal(tooLarge), to: .integer, in: types) == nil)
+        #expect(ValueCoercion.wholeNumber(of: tooLarge) == nil)
         #expect(ValueCoercion.wholeNumber(of: Decimal(-12)) == -12)
+    }
+
+    /// An integer is a whole number within ±2⁵³: at the bound it fits, one past it fits no integer, however it came.
+    @Test func anIntegerIsHeldWithinTwoToThe53() throws {
+        let bound = 9_007_199_254_740_992
+        #expect(ValueCoercion.coerce(.integer(bound), to: .integer, in: types) == .integer(bound))
+        #expect(ValueCoercion.coerce(.integer(-bound), to: .integer, in: types) == .integer(-bound))
+        #expect(ValueCoercion.coerce(.integer(bound + 1), to: .integer, in: types) == nil)
+        #expect(ValueCoercion.coerce(.integer(-bound - 1), to: .integer, in: types) == nil)
+        let past = try #require(Decimal(string: "9007199254740993"))
+        #expect(ValueCoercion.coerce(.decimal(past), to: .integer, in: types) == nil)
+        #expect(ValueCoercion.coerce(.list([.integer(1), .integer(bound + 1)]), to: .list(.integer), in: types) == nil)
+    }
+
+    /// A decimal is read with a point as its separator, as kept state and Swift's number text write it: the one helper
+    /// every decimal read goes through names its own locale, never the device's.
+    @Test(arguments: [
+        ("12.50", Decimal(1_250) / 100),
+        ("1e-7", Decimal(1) / 10_000_000),
+        ("-0.5", Decimal(-5) / 10),
+        ("1E+3", Decimal(1_000)),
+        ("7", Decimal(7))
+    ])
+    func aDecimalIsReadWithAPointAsItsSeparator(_ text: String, _ expected: Decimal) {
+        #expect(ValueCoercion.decimal(writtenAs: text) == expected)
+    }
+
+    /// Text a locale formats for people isn't a decimal as kept state writes it: refused, never read as its prefix
+    /// (German `1.234,5` as 1.234, French `1 234,5` as 1). Foundation's own formatter writes each case, so it's the text
+    /// a device in that locale really shows.
+    @Test(arguments: ["de_DE", "fr_FR", "hi_IN", "ar_EG"])
+    func textALocaleFormatsForPeopleIsRefused(_ locale: String) {
+        let shown = (Decimal(12_345) / 10).formatted(.number.locale(Locale(identifier: locale)))
+        #expect(ValueCoercion.decimal(writtenAs: shown) == nil, "\(locale) shows \(shown)")
+    }
+
+    /// Only the whole text is a decimal: Foundation's parser reads a prefix (`12abc` as 12, `1,5` as 1), which kept
+    /// state, read back as untrusted, must never pass.
+    @Test(arguments: ["12abc", "1,5", "  7", "7 ", "", "-", ".5", "5.", "1e", "1e+", "+1", "0x10", "1.2.3", "١٢"])
+    func textThatIsntAWholeDecimalIsRefused(_ text: String) {
+        #expect(ValueCoercion.decimal(writtenAs: text) == nil)
+    }
+
+    /// Every decimal reads back as itself from the text it writes, and every finite double from Swift's text of it.
+    @Test func decimalsAndNumbersReadBackFromTheTextTheyWrite() throws {
+        var generator = SeededRandomNumberGenerator(seed: 0x5EED)
+        for _ in 0..<500 {
+            let digits = Int.random(in: 0...999_999_999_999, using: &generator)
+            let scale = Int.random(in: 0...8, using: &generator)
+            var decimal = Decimal(digits)
+            for _ in 0..<scale { decimal /= 10 }
+            if Bool.random(using: &generator) { decimal.negate() }
+            #expect(ValueCoercion.decimal(writtenAs: decimal.description) == decimal, "\(decimal)")
+            let number = Double.random(in: -1e15...1e15, using: &generator) * (Bool.random(using: &generator) ? 1 : 1e-20)
+            let read = try #require(ValueCoercion.decimal(writtenAs: String(number)), "\(number)")
+            #expect(abs(NSDecimalNumber(decimal: read).doubleValue - number) <= abs(number) * 1e-12, "\(number)")
+        }
+        #expect(ValueCoercion.read(.number(2.5), as: .decimal, in: types) == .decimal(Decimal(25) / 10))
     }
 
     @Test func textMustBeCleanAndIdentifiersPlain() {
         #expect(ValueCoercion.coerce(.string("Hello"), to: .string, in: types) == .string("Hello"))
         #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .string, in: types) == .string("One\nTwo"))
-        #expect(ValueCoercion.coerce(.string("One\tTwo"), to: .string, in: types) == .string("One\tTwo"))
+        #expect(ValueCoercion.coerce(.string("One\tTwo\r\n"), to: .string, in: types) == .string("One\tTwo\r\n"))
         #expect(ValueCoercion.coerce(.string("One\u{7}Two"), to: .string, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .id, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("Hel\u{202E}lo"), to: .string, in: types) == nil)
@@ -96,7 +155,7 @@ struct WordsFormatterTests {
     let english = Locale(identifier: "en_US")
 
     func format(_ format: String, _ arguments: [Value]) -> String? {
-        WordsFormatter.format(format, arguments: arguments, locale: english, maximumLength: 100)
+        WordsFormatter.format(format, arguments: arguments, locale: english, maximumLength: 100, maximumWidth: 64)
     }
 
     @Test func argumentsArePlacedInOrderOrByPosition() {
@@ -111,9 +170,14 @@ struct WordsFormatterTests {
         #expect(price?.contains("$") == true)
     }
 
-    @Test(arguments: ["%n", "%s", "%*d", "%.*f", "%3$@", "%@ %lld", "%c", "%lc"])
-    func unsafeOrMismatchedFormatsAreRefused(format text: String) {
-        #expect(format(text, [.string("a")]) == nil)
+    /// A format is refused whatever it's given when a specifier reads memory (`%n`, `%s`), takes its width from an
+    /// argument, names a position past the arguments, places any character (`%c`), or has a length modifier String
+    /// Catalogs don't write: `h` and `hh` print a number in 16 or 8 bits, 70,000 as 4,464, and `L` reads a long double.
+    @Test(arguments: [
+        "%n", "%s", "%*d", "%.*f", "%3$@", "%@ %lld", "%c", "%lc", "%hd", "%hhd", "%hu", "%Lf", "%lhd", "%llld", "%l@"
+    ], [Value.string("a"), .integer(1)])
+    func unsafeOrMismatchedFormatsAreRefused(format text: String, argument: Value) {
+        #expect(format(text, [argument]) == nil)
     }
 
     @Test func aPluralVariableTakesOnlyAWholeNumber() {
@@ -134,7 +198,70 @@ struct WordsFormatterTests {
     }
 
     @Test func wordsLongerThanTheLimitAreRefused() {
-        let words = WordsFormatter.format("%@", arguments: [.string("abcdef")], locale: english, maximumLength: 5)
+        let words = WordsFormatter.format(
+            "%@",
+            arguments: [.string("abcdef")],
+            locale: english,
+            maximumLength: 5,
+            maximumWidth: 64
+        )
         #expect(words == nil)
+    }
+
+    /// A field as wide as the limit is formatted; one wider, or a precision past it, is refused before any text is.
+    @Test func aWidthOrPrecisionPastTheLimitIsRefused() {
+        #expect(format("%64lld", [.integer(1)])?.count == 64)
+        #expect(format("%65lld", [.integer(1)]) == nil)
+        #expect(format("%999999999d", [.integer(1)]) == nil)
+        #expect(format("%.64f", [.number(1)]) != nil)
+        #expect(format("%.65f", [.number(1)]) == nil)
+        #expect(format("%1$65@", [.string("a")]) == nil)
+    }
+
+    /// The whole numbers each specifier takes, from C's types: `%d` an `int`'s, `%lld` and the other 64-bit ones a
+    /// `long long`'s. An unsigned one takes only the numbers from 0 its signed twin holds: Foundation prints a negative
+    /// number, and with a locale a `%u` past `Int32.max`, as a wrong large one (`%u` of 3,000,000,000 as
+    /// 18,446,744,072,414,584,320).
+    static let wholeNumberRanges: [String: ClosedRange<Int>] = [
+        "%d": Int(Int32.min)...Int(Int32.max),
+        "%i": Int(Int32.min)...Int(Int32.max),
+        "%u": 0...Int(Int32.max),
+        "%ld": Int.min...Int.max,
+        "%lld": Int.min...Int.max,
+        "%qd": Int.min...Int.max,
+        "%jd": Int.min...Int.max,
+        "%zd": Int.min...Int.max,
+        "%td": Int.min...Int.max,
+        "%lu": 0...Int.max,
+        "%llu": 0...Int.max
+    ]
+
+    /// Numbers at the edges of 8, 16, 32 and 64 bits, signed and not.
+    static let edgeNumbers = [
+        Int.min, Int(Int32.min) - 1, Int(Int32.min), -70_000, -300, -1, 0, 1, 255, 300, 70_000,
+        Int(Int32.max), Int(Int32.max) + 1, Int(UInt32.max), Int(UInt32.max) + 1, Int.max
+    ]
+
+    /// A whole number is printed as the number it is, grouped for the locale, or refused: never cut to fewer bits,
+    /// and never a negative number read as a large unsigned one.
+    @Test(arguments: wholeNumberRanges.keys.sorted(), edgeNumbers)
+    func aWholeNumberIsPrintedAsItIsOrRefused(specifier: String, number: Int) throws {
+        let range = try #require(Self.wholeNumberRanges[specifier])
+        let expected = range.contains(number) ? number.formatted(.number.locale(english)) : nil
+        #expect(format(specifier, [.integer(number)]) == expected)
+    }
+
+    /// One argument read by two specifiers is refused unless both read it as the same kind.
+    @Test func oneArgumentReadAsTwoKindsIsRefused() {
+        #expect(format("%1$d %1$lld", [.integer(1)]) == nil)
+        #expect(format("%1$d %1$u", [.integer(1)]) == nil)
+        #expect(format("%1$d %1$i", [.integer(1)]) == "1 1")
+    }
+
+    /// Text placed by `%@` holds to the content rules: a bidi override can't reorder the words around it.
+    @Test func textThatBreaksTheContentRulesIsRefused() {
+        #expect(format("Hi %@", [.string("Ada")]) == "Hi Ada")
+        #expect(format("Hi %@", [.string("A\u{202E}da")]) == nil)
+        #expect(format("Hi %@", [.string("A\u{0}da")]) == nil)
     }
 }

@@ -40,8 +40,8 @@ extension AccessibilityCoverageTests {
             timestamp(.day)
         case .timestampLastSeen:
             timestamp(.lastSeen)
-        case .iconFilled:
-            .hidden(Icon(systemImage: "wifi").filled(fill: .accent).accessibility)
+        case .iconTile:
+            .hidden(IconTile(Icon(systemImage: "wifi"), fill: .accent).accessibility)
         case .badgeSymbol:
             .element(Badge(Text(verbatim: "Mentioned"), systemImage: "at").accessibility)
         }

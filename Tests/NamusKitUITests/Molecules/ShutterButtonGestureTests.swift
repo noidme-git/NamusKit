@@ -14,7 +14,7 @@ struct ShutterButtonGestureTests {
         #expect(gesture.pressed().isEmpty)
         #expect(gesture.isTouching, "the button shows itself pressed")
         #expect(gesture.released(isRecording: false) == [.photo])
-        #expect(!gesture.isTouching)
+        #expect(gesture.isTouching == false)
     }
 
     @Test("A press held for the hold time starts a video; lifting the finger stops it, with no photo")

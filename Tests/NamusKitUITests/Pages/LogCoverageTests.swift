@@ -9,22 +9,6 @@ import Testing
 /// component is listed with the reason it writes nothing, and every gallery sample is one or the other.
 @MainActor
 struct LogCoverageTests {
-    /// Words the components below are given as their titles, messages, descriptions and symbols. No entry may carry
-    /// them.
-    nonisolated static let appText = "Kq3 Private Words"
-
-    /// Whether `message` has the shape every entry has: an event's name, then fields whose values are the kit's own
-    /// words, Booleans, counts or redacted identifiers, and an `error` field holding an error's summary, its type and
-    /// case. Free text, such as a title, doesn't fit.
-    static func hasEntryShape(_ message: String) -> Bool {
-        // Extended syntax: spaces are ignored, so `\x20` is the one space between fields.
-        message.wholeMatch(of: #/
-            [a-z][A-Za-z]*
-            ( \x20 ( [a-z][A-Za-z]*=( [a-z][A-Za-z]* | [0-9]+ | <id:[0-9a-f]{6}> | <redacted> )
-                  | error=[A-Z][A-Za-z]*\.[a-z][A-Za-z]* ) )*
-            /#) != nil
-    }
-
     @Test(
         "Each event is written at its level, under its component's category, with no text the app gave",
         arguments: LoggedComponent.allCases
@@ -38,15 +22,6 @@ struct LogCoverageTests {
             #expect(!entry.message.contains(Self.appText))
             #expect(Self.hasEntryShape(entry.message), "\(entry.message)")
         }
-    }
-
-    @Test("An entry's shape takes an event's name and the kit's own fields, never free text", arguments: [
-        ("cancelled thumb=upper", true), ("settled lowerBand=1 upperBand=3", true), ("shown id=<id:0a1b2c>", true),
-        ("failed error=LoaderError.timedOut", true), ("drag cancelled", false), ("chosen title=Kq3 Private", false),
-        ("Opened", false), ("settled band=", false)
-    ])
-    func entryShape(message: String, fits: Bool) {
-        #expect(Self.hasEntryShape(message) == fits)
     }
 
     @Test("Every sample in the gallery either writes through a covered component or is listed as silent, with a reason")
@@ -70,25 +45,6 @@ struct LogCoverageTests {
     }
 
     // MARK: - Driving each component
-
-    /// One entry as a test expects it.
-    struct Written: Equatable, CustomStringConvertible {
-        let level: LogLevel
-        let message: String
-
-        init(_ level: LogLevel, _ message: String) {
-            self.level = level
-            self.message = message
-        }
-
-        init(_ entry: LogEntry) {
-            self.init(entry.level, entry.message)
-        }
-
-        var description: String {
-            "\(level) \(message)"
-        }
-    }
 
     private static func driveTheme(_ log: Log) -> [Written] {
         func themed(_ theme: Theme) -> some View {

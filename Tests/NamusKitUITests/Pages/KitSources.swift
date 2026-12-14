@@ -1,0 +1,83 @@
+import Foundation
+
+/// The kit's sources, read as text: the one reader the documentation tests and the gallery's levels share, so both see
+/// the kit's files, its public types, its code and its words the same way.
+enum KitSources {
+    /// The kit's sources, `Sources/NamusKitUI`, four folders up from this file.
+    static let root = URL(filePath: #filePath)
+        .deletingLastPathComponent() // Pages
+        .deletingLastPathComponent() // NamusKitUITests
+        .deletingLastPathComponent() // Tests
+        .deletingLastPathComponent()
+        .appending(path: "Sources/NamusKitUI")
+
+    /// A file of the kit's sources.
+    struct File {
+        /// Where it is under the sources' folder, such as "Atoms/Icon.swift".
+        let path: String
+        /// Its text.
+        let text: String
+    }
+
+    /// Every file under `folder`, the sources' own by default, with `pathExtension`, by path; none when it has none.
+    static func files(withExtension pathExtension: String, in folder: URL = root) throws -> [File] {
+        let base = root.standardizedFileURL.pathComponents
+        let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
+        var files: [File] = []
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.pathExtension == pathExtension else { continue }
+            let path = url.standardizedFileURL.pathComponents.dropFirst(base.count).joined(separator: "/")
+            files.append(File(path: path, text: try String(contentsOf: url, encoding: .utf8)))
+        }
+        return files.sorted { $0.path < $1.path }
+    }
+
+    /// The names of the public types declared at the top level of `text`.
+    static func publicTypes(in text: String) -> [String] {
+        let declaration = /^public (?:final )?(?:struct|enum|class|actor|protocol) (\w+)/.anchorsMatchLineEndings()
+        return text.matches(of: declaration).map { String($0.output.1) }
+    }
+
+    /// `text` with its string literals emptied, those over several lines first, and its comments left out, so a word
+    /// shown or said is never taken for a type named.
+    static func code(of text: String) -> String {
+        text.replacing(/"""[\s\S]*?"""/, with: "\"\"")
+            .replacing(/"(?:[^"\\\n]|\\.)*"/, with: "\"\"")
+            .replacing(/\/\/[^\n]*/, with: "")
+    }
+
+    /// The identifiers in `text`.
+    static func words(in text: String) -> Set<String> {
+        Set(text.matches(of: /[A-Za-z_]\w*/).map { String($0.output) })
+    }
+
+    /// A shorthand an extension declares for a style: `primary` for ``PrimaryButtonStyle``, which a view writes as
+    /// `.buttonStyle(.primary)`.
+    struct StyleShorthand: Hashable {
+        /// The modifier that takes the style: "buttonStyle".
+        let modifier: String
+        /// The shorthand: "primary".
+        let shorthand: String
+        /// The style's type: "PrimaryButtonStyle".
+        let style: String
+    }
+
+    /// The shorthands `text` declares for styles in its top-level extensions, such as `primary` from
+    /// `extension ButtonStyle where Self == PrimaryButtonStyle { public static var primary … }`.
+    static func styleShorthands(in text: String) -> [StyleShorthand] {
+        var shorthands: [StyleShorthand] = []
+        var extended: (modifier: String, style: String)?
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            if let match = line.firstMatch(of: /^extension (\w+) where Self == (\w+) \{/) {
+                let kind = match.output.1
+                extended = ("\(kind.prefix(1).lowercased())\(kind.dropFirst())", String(match.output.2))
+            } else if line.hasPrefix("}") {
+                extended = nil
+            } else if let extended, let match = line.firstMatch(of: /^    public static (?:var|func) (\w+)/) {
+                let shorthand = String(match.output.1)
+                shorthands.append(.init(modifier: extended.modifier, shorthand: shorthand, style: extended.style))
+            }
+        }
+        return shorthands
+    }
+}

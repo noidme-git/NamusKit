@@ -4,7 +4,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    // MARK: - Driving the form and common molecules, as ``drive(_:into:)`` asks
+    // MARK: - Driving the form and common components, as ``drive(_:into:)`` asks
 
     /// Draws a ``PhoneField`` the app's check turns invalid and valid again, then taps its code through the seam its
     /// button calls, and returns what it writes.

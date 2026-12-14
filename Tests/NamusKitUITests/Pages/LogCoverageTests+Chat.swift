@@ -3,8 +3,8 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the conversation molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples
-    /// with `ChatSampleView`.
+    /// What one of the conversation samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// `ChatSampleView`.
     static func chatDuty(of sample: ChatSample) -> Duty {
         switch sample {
         case .timestampLine, .timestampLineFlagged, .timestampLineOnMedia, .timestampLineRightToLeft:
@@ -30,7 +30,7 @@ extension LogCoverageTests {
         }
     }
 
-    /// What one of the call molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// What one of the call samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `CallSampleView`.
     static func callDuty(of sample: CallSample) -> Duty {
         switch sample {

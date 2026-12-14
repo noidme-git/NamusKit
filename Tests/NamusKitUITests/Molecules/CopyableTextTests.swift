@@ -20,7 +20,7 @@ struct CopyableTextTests {
 
     @Test("Copying puts the string on the pasteboard, writes that it did, never the string, and announces \"Copied\"")
     func copies() {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let copied = HeardAnnouncements()
         let heard = HeardAnnouncements()
         CopyableTextLook.copy(
@@ -69,10 +69,10 @@ struct CopyableTextTests {
 
     @Test(
         "The string and its button draw inside the frame in every theme and both directions",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
+        arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
-        try MoleculeDirection.expectDraws(
+        try ComponentDirection.expectDraws(
             CopyableText("SAVE10", label: Text(verbatim: "Coupon")),
             width: 200,
             height: 56,
@@ -83,10 +83,10 @@ struct CopyableTextTests {
 
     @Test("A long string wraps inside a narrow phone at the largest text size", arguments: ScriptSample.all)
     func wraps(sample: ScriptSample) throws {
-        try MoleculeScripts.expectInside(
+        try ComponentScripts.expectInside(
             CopyableText("https://example.com/invite/\(sample.language)/ABCDEFGHIJKLMNOP"),
             textSize: .accessibility5,
-            width: MoleculeScripts.narrowWidth
+            width: ComponentScripts.narrowWidth
         )
     }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the feedback molecules' samples writes, as ``duty(of:)`` asks.
+    /// What one of the feedback samples writes, as ``duty(of:)`` asks.
     static func feedbackDuty(of sample: FeedbackSample) -> Duty {
         switch sample {
         case .toast, .toastWithAction, .toastWithLeading:
@@ -89,16 +89,4 @@ extension LogCoverageTests {
             Written(.info, "actionTapped")
         ]
     }
-}
-
-/// The toast an app shows, as its state holds it.
-@MainActor
-final class ToastShown {
-    /// A toast's item, identified by a number.
-    struct Item: Identifiable {
-        let id: Int
-    }
-
-    /// The toast shown; nil for none.
-    var item: Item?
 }

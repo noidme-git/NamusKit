@@ -66,7 +66,7 @@ struct LinkConfirmationTests {
 
     @Test("Each tap is written at its level with what the address is like, never the address or the host")
     func written() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let events = LinkConfirmationEvents(log: log.log)
         var asked: [LinkDestination] = []
         for (address, confirmation) in [
@@ -98,7 +98,7 @@ struct LinkConfirmationTests {
 
     @Test("Open opens the link through the app's openURL, written as opened after asking")
     func open() throws {
-        let log = MoleculeLog()
+        let log = ComponentLog()
         let opened = HeldValue<URL?>(nil)
         let destination = try Self.destination("https://example.com/guide")
         let openURL = OpenURLAction { url in
@@ -120,7 +120,7 @@ struct LinkConfirmationTests {
             opened.value.append(url)
             return .handled
         }
-        let events = LinkConfirmationEvents(log: MoleculeLog().log)
+        let events = LinkConfirmationEvents(log: ComponentLog().log)
         let destination = try Self.destination("https://example.com/guide")
         var asked: LinkDestination?
         _ = LinkConfirmationLook.handle(
