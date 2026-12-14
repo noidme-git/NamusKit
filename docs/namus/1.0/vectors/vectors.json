@@ -6611,6 +6611,138 @@
    "note": "The rule covers a parameter of type `string?` as it does one of type `string` (8.7.1)."
   },
   {
+   "id": "check-N1208-screen-parameter-given-by-navigate-push",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-screen-parameter-given-by-navigate-push",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Settings.nms",
+    "span": {
+     "start": 79,
+     "end": 88,
+     "line": 2,
+     "column": 60
+    }
+   },
+   "note": "A screen's `title` is a text place (8.7.1), so `heading` reaches one, and the words given to it would show untranslated. Choose them in `Page`, with an enumeration parameter."
+  },
+  {
+   "id": "check-N1208-screen-parameter-through-a-component",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-screen-parameter-through-a-component",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Saved.nms",
+    "span": {
+     "start": 78,
+     "end": 85,
+     "line": 2,
+     "column": 62
+    }
+   },
+   "note": "`message` reaches a text place through `Tag`, so a screen call given by `navigate.present` gives words to a parameter that reaches one (8.7.1)."
+  },
+  {
+   "id": "check-N1208-literal-beside-a-value",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-literal-beside-a-value",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Story.nms",
+    "span": {
+     "start": 74,
+     "end": 107,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "The value can give the literal `\"Breaking\"` as well as `section`, so when it gives the literal, those words show untranslated (8.7.1). Give `Tag` the choice instead."
+  },
+  {
+   "id": "check-N1208-literal-as-a-fallback",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-literal-as-a-fallback",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Album.nms",
+    "span": {
+     "start": 50,
+     "end": 76,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "A `??` can give its right operand, so the fallback's words reach the text place untranslated (8.7.1). Give `Tag` a `string?` parameter and choose the words there."
+  },
+  {
+   "id": "check-N1208-not-for-a-literal-in-a-condition",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-not-for-a-literal-in-a-condition",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Shelf.nms",
+    "span": {
+     "start": 127,
+     "end": 134,
+     "line": 4,
+     "column": 15
+    }
+   },
+   "note": "The value on line 3 can give `title` or `diet`, never `\"vegan\"`, which only chooses between them, so the first N1208 is on line 4 (8.7.1)."
+  },
+  {
+   "id": "check-N1201-interpolation-given-to-a-string-parameter",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.2",
+   "input": "check/N1201-interpolation-given-to-a-string-parameter",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1201",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 52,
+     "end": 53,
+     "line": 2,
+     "column": 17
+    }
+   },
+   "note": "A parameter is not a text place, so the interpolation is N1201, and the literal, which holds one, gives no N1208 (8.7.1)."
+  },
+  {
    "id": "check-N0505-disabled-component-call",
    "kind": "check",
    "classes": [

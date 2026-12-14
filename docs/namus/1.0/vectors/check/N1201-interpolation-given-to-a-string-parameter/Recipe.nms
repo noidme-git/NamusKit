@@ -1,0 +1,3 @@
+screen Recipe(cook: string plain) {
+  Tag(name: "By {cook}")
+}

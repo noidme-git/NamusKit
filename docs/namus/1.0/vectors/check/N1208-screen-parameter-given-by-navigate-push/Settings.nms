@@ -1,0 +1,3 @@
+screen Settings() {
+  Button("Privacy") { on tap { navigate.push(Page(heading: "Privacy")) } }
+}

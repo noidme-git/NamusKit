@@ -4126,17 +4126,30 @@ screen Switch() {
 }
 ```
 
-**Rule: no words through a `string` parameter.** A parameter of a component **reaches a text place** when a
-text place of the component's root view reads it, in its value or in an interpolation, or when the root view
-gives it, in the value of an argument, to a parameter of a component that reaches a text place in turn.
-Reaching is the least relation these two clauses give, so a parameter reaches a text place only through a
-finite chain of calls: a walk that visits each parameter once finds it, and ends even when components call one
-another in a cycle, which step 5 refuses (N0603). An argument that gives a constant string to a parameter of
-type `string` or `string?` that reaches a text place is N1208, with the span of the argument's value. Only a
-string literal in a text place is translated, so the component would show those words as they are, in every
-locale (0.1 §6). Until a component can take a `text` parameter (D24), give it an enumeration parameter and
-choose its words in its root view, or pass the value the words are built from, such as a name from content.
-0.1 §6 lets a fragment show a value given to it, so only the compiler applies this rule (11.4).
+**Rule: no words through a `string` parameter.** An expression **can give** each expression that may be its
+whole value: itself, and for a parenthesised expression, a `? :` or a `??`, also what the expression inside,
+each branch or each operand can give. So `isNew ? name : "New"` can give `name` and `"New"`, and
+`code == "vip" ? a : b` can give `a` and `b`, but not `code` or `"vip"`.
+
+A parameter of a component or a screen **reaches a text place** when a text place of its declaration reads
+it, in its value or in an interpolation, or when the value of an argument in its declaration can give it and
+that argument goes to a parameter, of a component or a screen, that reaches a text place in turn. A
+component's text places are those of its root view. A screen's are all those it holds, such as its `title`,
+its views and its alerts, and its arguments include those of the screen calls that its actions and handlers
+show (8.11.2). Reaching is the least relation these two clauses give, so a parameter reaches a text place only
+through a finite chain of calls: a walk that visits each parameter once finds it, and ends even when
+declarations call one another in a cycle, as screens may and components may not (N0603).
+
+An argument given to a parameter of type `string` or `string?` that reaches a text place is N1208, with the
+span of the argument's value, when the value can give a string literal without an interpolation: the literal
+alone, a choice between literals such as `isVegan ? "Vegan" : "Vegetarian"`, or a literal beside a value,
+such as `isNew ? name : "New"` or `artist ?? "Unknown artist"`. Only a string literal in a text place is
+translated, so the component or the screen would show those words as they are, in every locale (0.1 §6). A
+string literal with an interpolation is N1201 there instead (8.7.2), since a parameter is not a text place.
+Choose the words in the component or the screen that receives them, with an enumeration parameter, or pass
+the value they are built from, such as a name from content; a component may take words once it can take a
+`text` parameter (D24). 0.1 §6 lets a fragment or a screen show a value given to it, so only the compiler
+applies this rule (11.4).
 
 Counter-example: words passed to a component. `Tag.nms`:
 
@@ -5313,7 +5326,7 @@ N0504 in `Share.nms` at line 5, column 11. Run it from a person's action:
 | N1205 | effectOutsideAction | static | the callee | An effect runs only as an action statement. Move it into an action. |
 | N1206 | awaitMismatch | static | the callee | Write `await` for an effect that finishes later, and only for one. `try` alone marks nothing. |
 | N1207 | placeholderMismatch | static | the string literal | A translation has a placeholder at a position, or of a kind, that the text does not have; a `%` that starts no placeholder; or placeholders both with and without a position (8.7.3). Fix the translation in the catalog. |
-| N1208 | untranslatedWords | static | the argument's value | These words reach a text place through a `string` parameter, so no locale translates them. Choose the words in the component, with an enumeration parameter, or pass the value they are built from (8.7.1). |
+| N1208 | untranslatedWords | static | the argument's value | These words reach a text place through a `string` parameter, so no locale translates them. Choose the words in the component or the screen that receives them, with an enumeration parameter, or pass the value they are built from (8.7.1). |
 
 Every code in this table is an error, except N1110 in a debug build (7.3).
 
@@ -6072,9 +6085,9 @@ Rules for these checks:
   a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and where
   they flow, such as a slot of a `DataPhase` node that writes plain state, or a `state.set` that writes
   `data.x.hasMore` into plain state. So does the rule against words through a `string` parameter (8.7.1): 0.1
-  §6 lets a fragment show a value given to it. So do the types an interpolation may have (8.7.2). A bundle
-  whose declarations were changed consistently, such as `sensitive` removed from both a source and the state
-  it fills, passes these checks; only the signature and the lock stop it.
+  §6 lets a fragment or a screen show a value given to it. So do the types an interpolation may have
+  (8.7.2). A bundle whose declarations were changed consistently, such as `sensitive` removed from both a
+  source and the state it fills, passes these checks; only the signature and the lock stop it.
 - **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
   screen the binary did not register is refused (N0311, N0502, N0314, N0301).
 - **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).
