@@ -10,6 +10,4 @@ enum BuiltInFunctions {
         "verbatim": 1...1
     ]
 
-    /// The functions that take a lambda as their second argument.
-    static let takingALambda: Set<String> = ["filter", "any", "all", "sum"]
 }

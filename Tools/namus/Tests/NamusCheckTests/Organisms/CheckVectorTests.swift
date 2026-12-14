@@ -4,9 +4,10 @@ import Testing
 /// The compiler's check vectors of the conformance corpus (spec 12.1.3): each project gives its first diagnostic.
 struct CheckVectorTests {
     /// The sections whose rules the checker implements: a vector of any of them gives exactly its first diagnostic.
+    /// They are 8.1 to 8.5 with the reading rules they rest on, and the calls of 8.9.1 and 8.9.2 that 8.5.6 needs.
     static let implemented: Set<String> = [
         "4.4", "4.9", "4.11.1", "4.11.6", "5.2", "5.4", "8", "8.3", "8.4.1", "8.4.3", "8.4.4", "8.4.5", "8.5.2",
-        "8.5.3", "8.5.4", "8.5.5", "8.5.6", "8.5.7", "8.5.8"
+        "8.5.3", "8.5.4", "8.5.5", "8.5.6", "8.5.7", "8.5.8", "8.9.1", "8.9.2"
     ]
 
     /// Vectors that the draft on main gets wrong, and why. They are run, but not held to their expectation.
