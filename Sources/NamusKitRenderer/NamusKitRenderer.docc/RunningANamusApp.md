@@ -170,8 +170,9 @@ renderer's: NamusKitLanguage's specification doesn't state them yet.
 When the app's settings let values change remotely and the configuration has a ``BackendClient``, the run fetches the
 signed payload from the endpoint the settings name as the app shows, and again each time their `refresh` has passed
 since the last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`. A fetch that fails is tried
-again after 30 seconds, and after a wait that doubles with each failure in a row, up to that refresh; one cut short
-as the app stops showing is tried again when it shows. A payload longer than its endpoint's `maxResponseBytes` is
+again after 30 seconds, and after a wait that doubles with each failure in a row, up to that refresh, through
+NamusKitCore's `Backoff`: up to half of each wait is taken away at random, so the devices of an app whose fetches
+failed together don't all fetch again together. One cut short as the app stops showing is tried again when it shows. A payload longer than its endpoint's `maxResponseBytes` is
 refused, and NamusKitLanguage's verifier checks every other; an accepted one replaces the bundled defaults until it
 expires, and is kept, under a key of its own that a data wipe leaves, so the next run applies it at once and refuses
 an older one.

@@ -9,9 +9,11 @@ import NamusKitLanguage
 /// A payload is fetched when the app first shows, and again each time the settings' `refresh` has passed since the
 /// last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`, however short a `refresh` the
 /// definition gives. A fetch that fails is tried again after a wait that starts at 30 seconds and doubles with each
-/// failure in a row, up to that refresh; a fetch cut short as the app stopped showing is tried again as soon as it
-/// shows. One that's refused as a whole (longer than its endpoint allows, badly signed, for another app, expired, or
-/// older than the last accepted) changes nothing; the values in force stay. The newest accepted payload is kept, as
+/// failure in a row, up to that refresh, through NamusKitCore's `Backoff`; up to half of each wait is taken away at
+/// random, so the devices of an app whose fetches failed together don't all fetch again together. A fetch cut short as
+/// the app stopped showing is tried again as soon as it shows. One that's refused as a whole (longer than its endpoint
+/// allows, badly signed, for another app, expired, or older than the last accepted) changes nothing; the values in
+/// force stay. The newest accepted payload is kept, as
 /// it came, in the store the app keeps state in, under a key of its own that a data wipe leaves alone: read back at
 /// the next run, it's checked again and used until it expires, and its sequence keeps an older payload, replayed or
 /// left on disk, from rolling a setting back. Once a payload's expiry passes, every setting goes back to its bundled
@@ -22,7 +24,8 @@ import NamusKitLanguage
 /// it's tried again, and a kept payload refused for any reason but its age. Never a value.
 @MainActor
 final class RemoteSettings {
-    /// The wait before trying a failed fetch again the first time; it doubles with each failure in a row.
+    /// The wait before trying a failed fetch again the first time, before jitter; it doubles with each failure in a
+    /// row.
     static let firstRetry: Duration = .seconds(30)
 
     private let app: ValidatedApp
@@ -36,6 +39,10 @@ final class RemoteSettings {
     private let timeout: Duration
     /// How long after a fetch ends the next is due: the settings' `refresh`, held to the limits' minimum.
     private let interval: Duration
+    /// The waits before trying a failed fetch again: from ``firstRetry`` up to the interval, with half jitter.
+    private let retry: Backoff
+    /// A random number from 0 up to 1 for each retry's jitter.
+    private let randomUnit: @Sendable () -> Double
     private let log: Log
     private let apply: @MainActor ([Identifier: Value]) -> Void
 
@@ -56,6 +63,7 @@ final class RemoteSettings {
     ///   - storeKey: The key it's kept under.
     ///   - limits: How long a fetch may take when the endpoint declares no `timeout` (`loadTimeout`), and the shortest
     ///     time between fetches (`minimumSettingsRefresh`).
+    ///   - randomUnit: A random number from 0 up to 1 for each retry's jitter.
     ///   - apply: Puts the accepted values in place of the defaults; empty puts every default back.
     init?(
         app: ValidatedApp,
@@ -66,6 +74,7 @@ final class RemoteSettings {
         startDate: Date,
         limits: RendererLimits,
         log: Log,
+        randomUnit: @escaping @Sendable () -> Double,
         apply: @escaping @MainActor ([Identifier: Value]) -> Void
     ) {
         guard let settings = app.settings, let remote = settings.remote,
@@ -80,6 +89,8 @@ final class RemoteSettings {
         self.startDate = startDate
         timeout = limits.timeout(forEndpoint: remote.endpoint, in: app, otherwise: limits.loadTimeout)
         interval = max(remote.refresh, limits.minimumSettingsRefresh)
+        retry = Backoff(initialDelay: Self.firstRetry, maximumDelay: interval)
+        self.randomUnit = randomUnit
         var log = log
         log.category = "renderer.settings"
         self.log = log
@@ -160,7 +171,7 @@ final class RemoteSettings {
             // Cut short as the app stopped showing: due at once when it shows again.
             if Task.isCancelled { return }
             failures += 1
-            let wait = min(interval, Self.firstRetry * (1 << min(failures - 1, 20)))
+            let wait = retry.delay(afterFailures: failures, randomUnit: randomUnit())
             nextFetch = stopwatch.elapsed + wait
             log.warning("Couldn't refresh the remote settings: \(error); trying again in \(wait)")
         }

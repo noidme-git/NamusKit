@@ -458,6 +458,8 @@ struct TestRun {
             startDate: startDate,
             log: log(sink, signal: signal)
         )
+        // 0 keeps each whole wait, so a retry's wait reads the same on every run.
+        configuration.randomUnit = { 0 }
         configure(&configuration)
         let hosted = HostedApp(app: app, configuration: configuration)
         let runtime = hosted.runtime(for: app)

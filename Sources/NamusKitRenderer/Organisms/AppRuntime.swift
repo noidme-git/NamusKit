@@ -127,7 +127,8 @@ final class AppRuntime {
                 stopwatch: configuration.stopwatch,
                 startDate: configuration.startDate,
                 limits: configuration.limits,
-                log: configuration.log
+                log: configuration.log,
+                randomUnit: configuration.randomUnit
             ) { [weak self] values in self?.applySettings(values) }
             remoteSettings?.restore()
         }
