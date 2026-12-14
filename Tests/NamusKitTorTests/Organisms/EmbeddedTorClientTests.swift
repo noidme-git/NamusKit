@@ -70,6 +70,21 @@ struct EmbeddedTorClientTests {
 
     // MARK: Checks
 
+    /// The harness brings a client to ready on its second check: the first sees the bootstrap under way, so the
+    /// client is ready on the harness's tick and its next check is a whole `readyCheckInterval` after that. The
+    /// tests that move the clock on from a ready client count on it.
+    @Test func startReadyLeavesAWholeReadyCheckIntervalBeforeTheNextCheck() async {
+        let harness = ClientHarness(policy: BootstrapPolicy(
+            checkInterval: .seconds(1),
+            readyCheckInterval: .seconds(10)
+        ))
+        await harness.startReady()
+        await harness.clock.waitForSleepers(count: 1)
+
+        #expect(harness.clock.now == TestInstant(offset: .seconds(1)))
+        #expect(harness.clock.nextDeadline == TestInstant(offset: .seconds(11)))
+    }
+
     @Test func aReadyClientChecksTheEngineOnlyEveryReadyCheckInterval() async {
         let harness = ClientHarness(policy: BootstrapPolicy(
             checkInterval: .seconds(1),
@@ -175,11 +190,12 @@ struct EmbeddedTorClientTests {
             maximumRestarts: 2,
             initialRestartDelay: .seconds(2)
         ))
-        await harness.client.start()
+        await harness.startAndWaitForTheFirstCheck()
 
         harness.engine.exit()
         await tick(harness.clock, by: .seconds(1))
         await tick(harness.clock, by: .seconds(1))
+        await harness.clock.waitForSleepers(count: 1)
         #expect(harness.engine.calls.count == 1)
         harness.clock.advance(by: .seconds(1))
         await harness.engine.waitForCalls(count: 2)
