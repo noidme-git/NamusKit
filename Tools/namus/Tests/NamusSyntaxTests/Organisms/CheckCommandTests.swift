@@ -30,6 +30,20 @@ struct CheckCommandTests {
         #expect(result.status == 1)
     }
 
+    @Test func theFilesOfSeveralPathsAreReportedUnderThePathsAsGiven() {
+        // With one folder, the project's folder, a file's path is its path from it (7.1). With several, the
+        // folder's path as given comes first, so two folders' files never share a name.
+        let broken = "screen A() {\n  state 5: integer plain = 0\n}\n"
+        let files = MemoryFileSystem(["shop/app.nms": broken, "blog/app.nms": broken, "notes/A.nms": broken])
+        let result = CheckCommand(fileSystem: files).run(paths: ["shop", "blog/", "notes/A.nms"], json: false)
+        #expect(result.output == """
+            blog/app.nms:2:9: error N1030 unexpectedToken: Expected a name after `state`, found `5`.
+            notes/A.nms:2:9: error N1030 unexpectedToken: Expected a name after `state`, found `5`.
+            shop/app.nms:2:9: error N1030 unexpectedToken: Expected a name after `state`, found `5`.
+
+            """)
+    }
+
     @Test func jsonHoldsEveryDiagnosticAsAnObject() {
         let files = MemoryFileSystem(["A.nms": "screen A() {\n  state 5: integer plain = 0\n}\n"])
         let result = CheckCommand(fileSystem: files).run(paths: ["A.nms"], json: true)

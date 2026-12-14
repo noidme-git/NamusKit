@@ -2,10 +2,12 @@ import NamusSyntax
 
 /// `namus check`: reads every source file under the paths it is given, and reports their diagnostics.
 ///
-/// A folder is read with the folders inside it, and its files are reported by their paths from it, folders joined by
-/// `/`; a file given by its path is reported by that path. Only `.nms` files are read from a folder, and names that
-/// start with `.` are skipped. A path that names nothing, or a file given by a path that doesn't end in `.nms`, stops
-/// the run before anything is reported.
+/// A folder is read with the folders inside it. A folder given alone is the project's folder, and its files are
+/// reported by their paths from it, folders joined by `/` (spec 7.1). When several paths are given, a folder's files
+/// are reported under the folder's path as given, so two folders' files never share a name. A file given by its path
+/// is reported by that path. Only `.nms` files are read from a folder, and names that start with `.` are skipped. A
+/// path that names nothing, or a file given by a path that doesn't end in `.nms`, stops the run before anything is
+/// reported.
 struct CheckCommand {
     /// Where the files are read from.
     let fileSystem: any FileSystem
@@ -30,7 +32,7 @@ struct CheckCommand {
         var diagnostics: [Diagnostic] = []
         do throws(Refusal) {
             for path in paths {
-                for source in try sources(at: path) {
+                for source in try sources(at: path, isAlone: paths.count == 1) {
                     diagnostics += try self.diagnostics(of: source)
                 }
             }
@@ -53,8 +55,9 @@ struct CheckCommand {
         return Parser.parse(SourceFile(path: source.reported, bytes: bytes)).diagnostics
     }
 
-    /// The source files `path` names.
-    private func sources(at path: String) throws(Refusal) -> [Source] {
+    /// The source files `path` names. A folder's files are reported by their paths from it when `path` is `isAlone`,
+    /// the only path given, and under `path` otherwise.
+    private func sources(at path: String, isAlone: Bool) throws(Refusal) -> [Source] {
         switch fileSystem.kind(of: path) {
         case .file?:
             guard path.hasSuffix(Self.sourceEnding) else {
@@ -62,7 +65,8 @@ struct CheckCommand {
             }
             return [Source(reported: path, path: path)]
         case .folder?:
-            return try sources(inFolder: path, reportedUnder: "")
+            let prefix = isAlone ? "" : path.hasSuffix("/") ? path : path + "/"
+            return try sources(inFolder: path, reportedUnder: prefix)
         case nil:
             throw Refusal(message: "no such file or folder: \(path)")
         }
