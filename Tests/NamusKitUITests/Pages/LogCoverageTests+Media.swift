@@ -5,6 +5,27 @@ import SwiftUI
 extension LogCoverageTests {
     // MARK: - Driving the paging, quotes, link previews and thumbnails, as ``drive(_:into:)`` asks
 
+    /// A page the carousel's drive shows.
+    private struct DrivenPage: Identifiable {
+        let id: String
+    }
+
+    /// Draws a ``Carousel``, then settles it as a person's swipe and the app's change of page do, through the seam its
+    /// scroll calls once it comes to rest. Its indicator writes its own taps.
+    static func driveCarousel(_ log: Log) -> [Written] {
+        let pages = [DrivenPage(id: appText), DrivenPage(id: "b")]
+        _ = Stage(Carousel(appText, pages, selection: .constant(0)) { Text(verbatim: $0.id) }.log(log))
+        let selection = HeldValue(0)
+        let events = CarouselEvents(log: log)
+        CarouselLook.settle(on: 1, from: 0, byPerson: true, selection: selection.binding, events: events)
+        CarouselLook.settle(on: 0, from: 1, byPerson: false, selection: selection.binding, events: events)
+        return [
+            Written(.debug, "settled page=1"),
+            Written(.info, "swiped page=1"),
+            Written(.debug, "settled page=0")
+        ]
+    }
+
     /// Draws a ``QuoteBlock`` of the app's words, then taps it through the seam its button calls.
     static func driveQuoteBlock(_ log: Log) -> [Written] {
         let quote = QuoteSummary(

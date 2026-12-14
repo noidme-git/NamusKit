@@ -78,6 +78,7 @@ extension Theme.Components {
     ///   - ratingBreakdown: How rating breakdowns look.
     ///   - swatchPicker: How swatch pickers look.
     ///   - filterBar: How filter bars look.
+    ///   - carousel: How carousels look.
     ///   - quoteBlock: How quotes look.
     ///   - linkCard: How link previews look.
     public init(
@@ -157,6 +158,7 @@ extension Theme.Components {
         ratingBreakdown: RatingBreakdownTokens = RatingBreakdownTokens(),
         swatchPicker: SwatchPickerTokens = SwatchPickerTokens(),
         filterBar: FilterBarTokens = FilterBarTokens(),
+        carousel: CarouselTokens = CarouselTokens(),
         quoteBlock: QuoteBlockTokens = QuoteBlockTokens(),
         linkCard: LinkCardTokens = LinkCardTokens()
     ) {
@@ -236,6 +238,7 @@ extension Theme.Components {
         self.ratingBreakdown = ratingBreakdown
         self.swatchPicker = swatchPicker
         self.filterBar = filterBar
+        self.carousel = carousel
         self.quoteBlock = quoteBlock
         self.linkCard = linkCard
     }

@@ -184,6 +184,8 @@ extension Theme {
         public var swatchPicker = SwatchPickerTokens()
         /// How filter bars look: ``FilterBar``.
         public var filterBar = FilterBarTokens()
+        /// How carousels look: ``Carousel``.
+        public var carousel = CarouselTokens()
         /// How quotes look: ``QuoteBlock``.
         public var quoteBlock = QuoteBlockTokens()
         /// How link previews look: ``LinkCard``.

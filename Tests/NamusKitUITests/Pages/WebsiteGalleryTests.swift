@@ -283,6 +283,6 @@ extension WebsiteGalleryTests {
         "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
         "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
         "share.sharedContactCardKnown", "share.sharedContactCardYou",
-        "setting.themePicker", "setting.themePickerDark"
+        "media.carousel", "media.carouselSegments", "setting.themePicker", "setting.themePickerDark"
     ]
 }

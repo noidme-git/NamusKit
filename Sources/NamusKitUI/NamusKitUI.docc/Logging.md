@@ -108,6 +108,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.rating-breakdown` | ``RatingBreakdown`` | `writeTapped`; each bar writes its own taps under `ui.histogram-row` |
 | `ui.swatch-picker` | ``SwatchPicker`` | `chosen`, with the swatch's index, and `showAll`; `selection` at debug, with the index or `none`, and `unavailableChosen` at debug, with the index of a choice that's out of stock; never a name |
 | `ui.filter-bar` | ``FilterBar`` | `filtersOpened`, `tokenRemoved`, with the token's index, and `clearedAll`, with how many applied; `appliedCount` at debug, as the bar shows and as it changes; never a facet, an option or a title |
+| `ui.carousel` | ``Carousel`` | `settled` at debug, with the page's index, each time it comes to rest on another page, and `swiped`, with the index, where a person swiped there; its indicator writes its own under `ui.page-indicator`; never what's on a page |
 | `ui.quote-block` | ``QuoteBlock`` | `tapped`, where a person jumps to the original; never the author or the words |
 | `ui.link-card` | ``LinkCard`` | `tapped`, which asks before the link opens, and `removed`; the question writes its own under `ui.link-confirmation`; never the address, the host or the page's words |
 

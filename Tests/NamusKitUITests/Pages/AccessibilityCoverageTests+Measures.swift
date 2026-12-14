@@ -76,6 +76,9 @@ extension AccessibilityCoverageTests {
                 name: ShutterButtonLook.accessibility(isRecording: true, isEnabled: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .carousel, .carouselSegments:
+            // The pages are a group named by the app's title; the indicator under them is read as its own.
+            .element(CarouselLook.accessibility(title: Text(verbatim: "Photos")))
         }
     }
 

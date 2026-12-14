@@ -102,6 +102,7 @@ extension Theme.Components {
         Registered("ratingBreakdown", \.ratingBreakdown) { $0.overridden(by: $1) },
         Registered("swatchPicker", \.swatchPicker) { $0.overridden(by: $1) },
         Registered("filterBar", \.filterBar) { $0.overridden(by: $1) },
+        Registered("carousel", \.carousel) { $0.overridden(by: $1) },
         Registered("quoteBlock", \.quoteBlock) { $0.overridden(by: $1) },
         Registered("linkCard", \.linkCard) { $0.overridden(by: $1) }
     ]

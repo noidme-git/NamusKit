@@ -262,6 +262,7 @@ it's made of and what uses it.
 - ``RatingBreakdownTokens``
 - ``SwatchPickerTokens``
 - ``FilterBarTokens``
+- ``CarouselTokens``
 - ``QuoteBlockTokens``
 - ``LinkCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
@@ -492,6 +493,10 @@ it's made of and what uses it.
 - ``JumpButton``
 - ``QuoteBlock``
 - ``LinkCard``
+
+### Organisms: media
+
+- ``Carousel``
 
 ### Organisms: calls
 

@@ -1,0 +1,258 @@
+import NamusKitCore
+import SwiftUI
+
+/// Pages a person swipes between, one at a time, with a ``PageIndicator`` under them that shows which one: a product's
+/// photos, an app's banners, the photos on a profile.
+///
+/// The app gives the pages' data, each element with an identity that outlives its place, and a page for each; the
+/// carousel lays each page across its whole width and settles on one page at a time. The selection is the current
+/// page's index, from 0, and moves both ways: a person's swipe, or a tap on the indicator, changes it, and a change the
+/// app makes scrolls to that page in the theme's motion. One outside the pages shows as the nearest end. It never moves
+/// on its own.
+///
+/// ```swift
+/// @State private var photo = 0
+///
+/// Carousel("Photos", product.photos, selection: $photo) { photo in
+///     LoadedImage(photo)
+/// }
+/// .aspectRatio(1, contentMode: .fit)
+/// ```
+///
+/// - States: one page, which shows no indicator, or many; dots, or segments that fill as a page plays.
+/// - Interactions: a swipe across the pages; a tap, a drag or the arrow keys on the indicator, which mirror in
+///   right-to-left languages, where the first page is on the right.
+///
+/// VoiceOver reads the carousel as a group named by its title, holding the current page alone, then the indicator,
+/// "Page, 2 of 6", which a swipe up or down moves to the next page or the one before. The space between the pages and
+/// the indicator comes from ``CarouselTokens``.
+///
+/// It writes to the log under "ui.carousel": at debug each page it comes to rest on, and at info each page a person
+/// swiped to. It writes page indexes, never what's on them; the indicator writes its own taps.
+///
+/// Don't use it for steps a person must take in order: that's ``StepProgress`` over the steps. Don't use it to hide
+/// choices a person needs to compare side by side.
+///
+/// - Made of: the pages in a horizontal paging `ScrollView`, and a ``PageIndicator``.
+/// - Used by: an app's photo galleries, banners and profile photos.
+public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Data.Element: Identifiable {
+    private let title: Text
+    private let data: Data
+    private let selection: Binding<Int>
+    private let style: PageIndicator.Style
+    private let page: (Data.Element) -> Page
+
+    /// Creates a carousel titled by a localized string from the app's main bundle.
+    ///
+    /// - Parameters:
+    ///   - titleKey: What the pages are, such as "Photos": VoiceOver's name for them.
+    ///   - data: The pages' data, in the order they show.
+    ///   - selection: The current page's index, from 0.
+    ///   - style: How the indicator draws the pages: dots, the default, or segments.
+    ///   - page: The page for an element.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        _ data: Data,
+        selection: Binding<Int>,
+        style: PageIndicator.Style = .dots,
+        @ViewBuilder page: @escaping (Data.Element) -> Page
+    ) {
+        self.init(Text(titleKey), data, selection: selection, style: style, page: page)
+    }
+
+    /// Creates a carousel titled by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        _ data: Data,
+        selection: Binding<Int>,
+        style: PageIndicator.Style = .dots,
+        @ViewBuilder page: @escaping (Data.Element) -> Page
+    ) {
+        self.init(Text(titleResource), data, selection: selection, style: style, page: page)
+    }
+
+    /// Creates a carousel titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        _ data: Data,
+        selection: Binding<Int>,
+        style: PageIndicator.Style = .dots,
+        @ViewBuilder page: @escaping (Data.Element) -> Page
+    ) {
+        self.init(Text(title), data, selection: selection, style: style, page: page)
+    }
+
+    /// Creates a carousel titled by a `Text` you have formatted or styled.
+    ///
+    /// - Parameters:
+    ///   - title: What the pages are: VoiceOver's name for them.
+    ///   - data: The pages' data, in the order they show.
+    ///   - selection: The current page's index, from 0.
+    ///   - style: How the indicator draws the pages: dots, the default, or segments.
+    ///   - page: The page for an element.
+    public init(
+        _ title: Text,
+        _ data: Data,
+        selection: Binding<Int>,
+        style: PageIndicator.Style = .dots,
+        @ViewBuilder page: @escaping (Data.Element) -> Page
+    ) {
+        self.title = title
+        self.data = data
+        self.selection = selection
+        self.style = style
+        self.page = page
+        let shown = CarouselLook.shown(selection.wrappedValue, count: data.count)
+        _position = State(initialValue: data.dropFirst(shown).first?.id)
+        _settledPage = State(initialValue: shown)
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+    @State private var position: Data.Element.ID?
+    @State private var settledPage: Int
+    @State private var isPersonScrolling = false
+
+    /// The pages and the indicator.
+    public var body: some View {
+        let ids = data.map(\.id)
+        let shown = CarouselLook.shown(selection.wrappedValue, count: ids.count)
+        VStack(spacing: theme.components.carousel.spacing(in: theme)) {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(Array(data.enumerated()), id: \.element.id) { index, element in
+                        page(element)
+                            .containerRelativeFrame(.horizontal)
+                            .viewAccessibility(CarouselLook.pageAccessibility(isCurrent: index == shown))
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.hidden)
+            .scrollPosition(id: $position)
+            .onScrollPhaseChange { _, phase in
+                settle(phase, ids: ids)
+            }
+            PageIndicator(count: ids.count, selection: selection, style: style)
+        }
+        .viewAccessibility(CarouselLook.accessibility(title: title))
+        .onChange(of: shown) { _, shown in
+            guard ids.indices.contains(shown), position != ids[shown] else { return }
+            withAnimation(theme.motion.animation(.standard)) {
+                position = ids[shown]
+            }
+        }
+    }
+
+    /// Follows the scroll through `phase`: whether a person is moving it, and, once it comes to rest, the page it
+    /// rests on.
+    private func settle(_ phase: ScrollPhase, ids: [Data.Element.ID]) {
+        switch phase {
+        case .tracking, .interacting, .decelerating:
+            isPersonScrolling = true
+        case .animating:
+            isPersonScrolling = false
+        case .idle:
+            guard let page = CarouselLook.page(atRest: position, in: ids) else { return }
+            CarouselLook.settle(
+                on: page,
+                from: settledPage,
+                byPerson: isPersonScrolling,
+                selection: selection,
+                events: CarouselEvents(log: log)
+            )
+            settledPage = page
+            isPersonScrolling = false
+        @unknown default:
+            break
+        }
+    }
+}
+
+/// Which page a carousel shows, what VoiceOver hears of it, and what coming to rest on a page does.
+enum CarouselLook {
+    /// `selection` kept within `count` pages: the nearest end for one outside them; 0 with none.
+    static func shown(_ selection: Int, count: Int) -> Int {
+        min(max(selection, 0), max(count - 1, 0))
+    }
+
+    /// The index of the page whose identity is `position` among `ids`; nil when the scroll rests on none of them.
+    static func page<ID: Hashable>(atRest position: ID?, in ids: [ID]) -> Int? {
+        position.flatMap { ids.firstIndex(of: $0) }
+    }
+
+    /// What coming to rest on `page`, after `previous`, does: selects it, and writes it, with a person's swipe at
+    /// info. A scroll that comes back to the page it left writes nothing.
+    static func settle(
+        on page: Int,
+        from previous: Int,
+        byPerson: Bool,
+        selection: Binding<Int>,
+        events: CarouselEvents
+    ) {
+        guard page != previous else { return }
+        if selection.wrappedValue != page {
+            selection.wrappedValue = page
+        }
+        events.settled(page: page)
+        if byPerson {
+            events.swiped(page: page)
+        }
+    }
+
+    /// What VoiceOver hears of the pages: a group named by `title`.
+    static func accessibility(title: Text) -> ViewAccessibility {
+        ViewAccessibility(element: .container, label: .words(.given(title)))
+    }
+
+    /// What VoiceOver hears of a page: the current one as it's drawn, and none of the others, which the indicator
+    /// reaches.
+    static func pageAccessibility(isCurrent: Bool) -> ViewAccessibility {
+        ViewAccessibility(isHidden: !isCurrent)
+    }
+}
+
+/// What a carousel writes to the log, under "ui.carousel": each page it comes to rest on, and each page a person
+/// swiped to. Page indexes only, never what's on them.
+struct CarouselEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.carousel"
+
+    /// Events written to `log`, under the carousel's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// The carousel came to rest on `page`.
+    func settled(page: Int) {
+        log.debug("settled page=\(page)")
+    }
+
+    /// A person swiped to `page`.
+    func swiped(page: Int) {
+        log.info("swiped page=\(page)")
+    }
+}
+
+#Preview("Carousel") {
+    @Previewable @State var page = 1
+    let colours = [PreviewSwatch(id: "first"), PreviewSwatch(id: "second"), PreviewSwatch(id: "third")]
+    ThemesPreview {
+        Carousel(String("Photos"), colours, selection: $page) { swatch in
+            Text(verbatim: swatch.id)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .surface(.card)
+        }
+        .frame(height: 160)
+    }
+}
+
+/// A page of the preview.
+private struct PreviewSwatch: Identifiable {
+    let id: String
+}

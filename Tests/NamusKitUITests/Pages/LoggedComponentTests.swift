@@ -151,6 +151,8 @@ enum LoggedComponent: String, CaseIterable {
     case swatchPicker
     /// ``FilterBar``: the filters opened, tokens removed, all cleared, and how many apply.
     case filterBar
+    /// ``Carousel``: each page it settles on, and the pages people swipe to.
+    case carousel
     /// ``QuoteBlock``: a tap that jumps to the original.
     case quoteBlock
     /// ``LinkCard``: a tap that opens the link, and a preview removed.
@@ -230,6 +232,7 @@ enum LoggedComponent: String, CaseIterable {
         case .ratingBreakdown: RatingBreakdownEvents.category
         case .swatchPicker: SwatchPickerEvents.category
         case .filterBar: FilterBarEvents.category
+        case .carousel: CarouselEvents.category
         case .quoteBlock: QuoteBlockEvents.category
         case .linkCard: LinkCardEvents.category
         }
