@@ -218,4 +218,27 @@ extension LogCoverageTests {
             for text in personal { #expect(!entry.message.contains(text), "\(entry.message)") }
         }
     }
+
+    /// Work past the standard time, the status of a permission and a link into the app, is logged at error by its
+    /// limit, and a wait on the person that its screen ended at info.
+    @Test func boundedWaitsAreLogged() async throws {
+        let held = Held()
+        defer { held.release() }
+        let (run, session, buttons) = try await WaitBoundTests.start(held)
+        for effect in [WaitBoundTests.Effect.scan, .openInApp] {
+            let task = try #require(run.start("tap", on: buttons[effect.rawValue], in: session))
+            await run.clock.waitForSleepers(count: 2)
+            run.clock.advance(by: .seconds(5))
+            await task.value
+        }
+        expectEntry(run, .error, "renderer.actions", "camera.scan failed: the camera permission's status didn't come within 5.0 seconds")
+        expectEntry(run, .error, "renderer.actions", "link.open failed: no route opened the link order within 5.0 seconds")
+        let share = try #require(run.start("tap", on: buttons[WaitBoundTests.Effect.share.rawValue], in: session))
+        await held.sharing.sheets.waitForArrivals(1)
+        #expect(run.runtime.navigation.back())
+        run.runtime.releaseSessions()
+        await share.value
+        expectEntry(run, .info, "renderer.actions", "share.show was cancelled: its screen has gone")
+        expectClean(run)
+    }
 }

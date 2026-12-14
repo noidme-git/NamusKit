@@ -670,11 +670,15 @@ passed:
 |---|---|
 | `api.send` | its endpoint's `timeout`, or else the standard one (`capabilityTimeout`, 60 seconds) |
 | a registered capability | the timeout its registration states (section 13), or else the standard one |
+| the status of the permission a capability or `permission.request` needs | the standard one |
+| `link.open` of a link into the app | the standard one |
 | `data.reload`, `data.loadMore` | the `timeout` of the endpoint the source reads, when it declares one, or else the load time (`loadTimeout`, 60 seconds) |
 | a fetch of the remote settings | the settings endpoint's `timeout`, or else the load time |
 
-Work that waits on the person has none: `link.open`, `share.show`, `permission.request`, and a capability registered
-with none. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind` `offline`
+Work that waits on the person has none: a permission's prompt, the share sheet, the question before a link leaves the
+app and the system opening the link, and a capability registered with none. Such a wait MUST end when the person
+answers, and at once, as cancelled, when its screen leaves every stack, even when what shows the question goes on
+showing it. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind` `offline`
 while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as a fetch
 that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A capability
 that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that another call

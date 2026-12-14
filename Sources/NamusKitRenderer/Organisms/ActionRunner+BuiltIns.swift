@@ -10,36 +10,59 @@ extension ActionRunner {
     // MARK: Permissions
 
     /// How a call that needs `permission` must end instead of running: refused, cancelled, or failed when the system
-    /// couldn't ask; nil when the permission is granted, or the person grants it now. `authorized` and `limited`
-    /// grant it.
+    /// couldn't tell or couldn't ask; nil when the permission is granted, or the person grants it now. `authorized` and
+    /// `limited` grant it.
     ///
-    /// A permission the person declined before, or one something else doesn't allow, refuses the call as
-    /// `permissionDenied` without asking, since the system won't ask again; no prompt shows, so with no `catch` the
-    /// screen says the action isn't available. One never asked for is asked for only from the person's own action, on
-    /// a screen still on a stack: from any other event it refuses the call as `notUserAction`, as the person declined
-    /// nothing, and in a list running as its screen leaves the call is cancelled, as no one would see the prompt. A
-    /// person who declines the prompt refuses the call as `permissionDenied` by their own choice, so the screen says
-    /// nothing. With no ``PermissionRequester`` the renderer can't tell, so it refuses the call as unavailable.
+    /// The system's status of the permission is work outside the app, read for at most the limits'
+    /// `capabilityTimeout`: a service that never answers fails the call. A permission the person declined before, or
+    /// one something else doesn't allow, refuses the call as `permissionDenied` without asking, since the system
+    /// won't ask again; no prompt shows, so with no `catch` the screen says the action isn't available. One never
+    /// asked for is asked for only from the person's own action, on a screen still on a stack: from any other event it
+    /// refuses the call as `notUserAction`, as the person declined nothing, and in a list running as its screen leaves
+    /// the call is cancelled, as no one would see the prompt. The prompt waits on the person: see
+    /// ``prompt(for:by:_:)``. With no ``PermissionRequester`` the renderer can't tell, so it refuses the call as
+    /// unavailable.
     func ask(for permission: SystemPermission, by name: QualifiedName, from origin: Origin) async -> Outcome? {
-        guard let requester = runtime?.configuration.permissions else { return refuse(name, .unavailable) }
-        switch await requester.status(of: permission) {
+        guard let requester = runtime?.configuration.permissions,
+              let limit = runtime?.configuration.limits.capabilityTimeout else { return refuse(name, .unavailable) }
+        let status: PermissionStatus
+        do {
+            status = try await wait(.outside(within: limit)) { await requester.status(of: permission) }
+        } catch {
+            guard error as? StoppedWaiting == .timedOut else { return cancelledWithItsScreen(name) }
+            let kind = permission.rawValue
+            log.error("\(public: name) failed: the \(public: kind) permission's status didn't come within \(limit)")
+            return .failed(failure())
+        }
+        switch status {
         case .authorized, .limited: return nil
         case .denied, .restricted: return refuse(name, .permissionDenied)
         case .notDetermined: break
         }
         guard origin.isUserAction else { return refuse(name, .notUserAction) }
-        guard origin.mayInteract, !Task.isCancelled else {
-            log.info("\(public: name) was cancelled: its screen has gone")
-            return .failed(.cancelled)
-        }
-        log.info("Asked for the \(public: permission.rawValue) permission")
+        guard origin.mayInteract, !Task.isCancelled else { return cancelledWithItsScreen(name) }
+        return await prompt(for: permission, by: name, requester)
+    }
+
+    /// Shows the system's prompt for `permission` through `requester`: nil when the person grants it, or how the call
+    /// of `name` ends instead. The prompt waits on the person with no time limit, and the call ends, cancelled, when
+    /// its screen leaves. A person who declines refuses the call as `permissionDenied` by their own choice, so the
+    /// screen says nothing; a system that couldn't ask fails it.
+    private func prompt(
+        for permission: SystemPermission,
+        by name: QualifiedName,
+        _ requester: any PermissionRequester
+    ) async -> Outcome? {
+        let kind = permission.rawValue
+        log.info("Asked for the \(public: kind) permission")
         do {
-            let answer = try await requester.request(permission)
+            let answer = try await wait(.onThePerson) { try await requester.request(permission) }
             guard !Self.grants(answer) else { return nil }
             return refuse(name, .permissionDenied, isPersonsChoice: answer == .denied)
+        } catch StoppedWaiting.cancelled {
+            return cancelledWithItsScreen(name)
         } catch {
-            let asked = permission.rawValue
-            log.error("\(public: name) failed: the system couldn't ask for the \(public: asked) permission: \(error)")
+            log.error("\(public: name) failed: the system couldn't ask for the \(public: kind) permission: \(error)")
             return .failed(failure())
         }
     }
@@ -63,7 +86,8 @@ extension ActionRunner {
     // MARK: Sharing
 
     /// Runs `share.show`: offers the words or the link to the share sheet, once the screen can still show it.
-    /// Succeeds when the person shared; cancelled when they closed the sheet.
+    /// Succeeds when the person shared; cancelled when they closed the sheet. The sheet waits on the person with no
+    /// time limit, and its call ends, cancelled, when its screen leaves.
     func share(_ content: Action.ShareContent, from origin: Origin) async -> Outcome {
         let name: QualifiedName = "share.show"
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
@@ -83,11 +107,11 @@ extension ActionRunner {
             }
             item = .link(url)
         }
-        guard origin.mayInteract, !Task.isCancelled else {
-            log.info("share.show was cancelled: its screen has gone")
-            return .failed(.cancelled)
+        guard origin.mayInteract, !Task.isCancelled,
+              let shared = try? await wait(.onThePerson, { await presenter.share(item) }) else {
+            return cancelledWithItsScreen(name)
         }
-        guard await presenter.share(item) else {
+        guard shared else {
             log.info("share.show was cancelled")
             return .failed(.cancelled)
         }
@@ -127,12 +151,7 @@ extension ActionRunner {
         let timeout = limits.timeout(forEndpoint: endpoint, in: runtime.app, otherwise: limits.capabilityTimeout)
         let decoder = ContentDecoder(app: runtime.app, log: runtime.configuration.log)
         do {
-            let body = try await Deadline.run(
-                within: timeout,
-                on: runtime.configuration.stopwatch,
-                orThrow: StoppedWaiting.init,
-                { try await client.send(request) }
-            )
+            let body = try await wait(.outside(within: timeout)) { try await client.send(request) }
             let response = try decoder.decode(body, as: declared.response, maximumBytes: request.maximumResponseBytes)
             log.info("api.send succeeded: \(public: endpoint)")
             return .succeeded(response)

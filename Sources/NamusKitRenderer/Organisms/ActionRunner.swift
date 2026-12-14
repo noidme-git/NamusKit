@@ -18,13 +18,16 @@ import NamusKitUI
 /// ``CapabilityPolicy``, started by a person's own action unless its kit allows any event, given arguments that fit,
 /// granted the system permission it declares, and not already running when it runs one call at a time. The renderer's
 /// own four (`link.open`, `api.send`, `share.show`, `permission.request`) always need a person's action, and each runs
-/// through the seam the app's configuration gives it, refused as unavailable when there's none. Work outside the app
-/// that may never return has a timeout: a capability the one its registration states, or the limits'
-/// `capabilityTimeout` when it states none, a source's reload the limits' `loadTimeout`, and either one reading an
-/// endpoint that declares a `timeout` that one. Once it passes, the action fails and frees its node; a capability that
-/// runs one call at a time keeps its slot until the call really ends, and a result that comes after is dropped and
-/// noted, as is one that comes after its list was cancelled. A person isn't hurried: a link's question, a permission's
-/// prompt and the share sheet wait, and so does a capability that waits on the person and states it has no timeout.
+/// through the seam the app's configuration gives it, refused as unavailable when there's none. Every wait an action
+/// makes has a bound (see ``Wait``). Work outside the app that may never return has a timeout: a capability the one
+/// its registration states, or the limits' `capabilityTimeout` when it states none, which is also what the system's
+/// status of a permission and the app's routes opening a link have; a source's reload the limits' `loadTimeout`; and
+/// either one reading an endpoint that declares a `timeout` that one. Once it passes, the action fails and frees its
+/// node; a capability that runs one call at a time keeps its slot until the call really ends, and a result that comes
+/// after is dropped and noted, as is one that comes after its list was cancelled. A person isn't hurried: a link's
+/// question and the system opening the link, a permission's prompt and the share sheet wait for them, and so does a
+/// capability that waits on the person and states it has no timeout; each ends when they answer, or when its screen
+/// leaves.
 ///
 /// A run its budget ends (see below) stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
 /// after, because a `finally` that ran could start the very lists the budget stopped. A definition mustn't count on its
