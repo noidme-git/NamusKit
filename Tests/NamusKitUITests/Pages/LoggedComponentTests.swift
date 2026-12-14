@@ -151,6 +151,8 @@ enum LoggedComponent: String, CaseIterable {
     case swatchPicker
     /// ``FilterBar``: the filters opened, tokens removed, all cleared, and how many apply.
     case filterBar
+    /// ``QuoteBlock``: a tap that jumps to the original.
+    case quoteBlock
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -226,6 +228,7 @@ enum LoggedComponent: String, CaseIterable {
         case .ratingBreakdown: RatingBreakdownEvents.category
         case .swatchPicker: SwatchPickerEvents.category
         case .filterBar: FilterBarEvents.category
+        case .quoteBlock: QuoteBlockEvents.category
         }
     }
 

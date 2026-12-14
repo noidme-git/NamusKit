@@ -78,6 +78,7 @@ extension Theme.Components {
     ///   - ratingBreakdown: How rating breakdowns look.
     ///   - swatchPicker: How swatch pickers look.
     ///   - filterBar: How filter bars look.
+    ///   - quoteBlock: How quotes look.
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -154,7 +155,8 @@ extension Theme.Components {
         priceBreakdown: PriceBreakdownTokens = PriceBreakdownTokens(),
         ratingBreakdown: RatingBreakdownTokens = RatingBreakdownTokens(),
         swatchPicker: SwatchPickerTokens = SwatchPickerTokens(),
-        filterBar: FilterBarTokens = FilterBarTokens()
+        filterBar: FilterBarTokens = FilterBarTokens(),
+        quoteBlock: QuoteBlockTokens = QuoteBlockTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -232,5 +234,6 @@ extension Theme.Components {
         self.ratingBreakdown = ratingBreakdown
         self.swatchPicker = swatchPicker
         self.filterBar = filterBar
+        self.quoteBlock = quoteBlock
     }
 }

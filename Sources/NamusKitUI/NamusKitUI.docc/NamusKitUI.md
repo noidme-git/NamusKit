@@ -262,6 +262,7 @@ it's made of and what uses it.
 - ``RatingBreakdownTokens``
 - ``SwatchPickerTokens``
 - ``FilterBarTokens``
+- ``QuoteBlockTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -488,6 +489,7 @@ it's made of and what uses it.
 - ``VoiceClipPlayer``
 - ``TransferOverlay``
 - ``JumpButton``
+- ``QuoteBlock``
 
 ### Organisms: calls
 

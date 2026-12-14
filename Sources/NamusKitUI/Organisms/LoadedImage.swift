@@ -37,7 +37,8 @@ import SwiftUI
 ///
 /// - Made of: a ``SkeletonBlock`` marked with `skeleton(_:)`, an ``ImagePlaceholder``, a preview under
 ///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
-/// - Used by: ``SwatchPicker``'s image swatches, and an app's product photos, profile photos, thumbnails and media.
+/// - Used by: ``QuoteBlock``, ``SwatchPicker``'s image swatches, and an app's product photos, profile photos,
+///   thumbnails and media.
 public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?

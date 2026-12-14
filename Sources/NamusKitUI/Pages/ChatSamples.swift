@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
-/// someone typing, reactions, a voice message, a photo's transfer, the composer's button and the way back to the
-/// newest message.
+/// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
+/// message and a quote of an earlier one.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -36,6 +36,9 @@ enum ChatSample: String, CaseIterable {
     case sendButtonDisabled
     case jumpButton
     case jumpButtonCount
+    case quoteBlock
+    case quoteBlockPhoto
+    case quoteBlockUnavailable
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -151,6 +154,18 @@ struct ChatSampleView: View {
             JumpButton {}
         case .jumpButtonCount:
             JumpButton(newCount: 3) {}
+        case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable:
+            quote(sample.quote)
+        }
+    }
+
+    /// `quote`, in a reply's bubble, which jumps to it.
+    @ViewBuilder private func quote(_ quote: QuoteSummary?) -> some View {
+        if let quote {
+            QuoteBlock(quote, on: .incomingBubble) {}
+                .frame(width: Self.width)
+                .padding(theme.spacing.small)
+                .surface(.incomingBubble)
         }
     }
 
@@ -209,5 +224,18 @@ extension ChatSample {
         case .voiceClipPlayerEnded: VoiceClipSample(state: .ended, position: .seconds(42), isPlayed: true)
         default: nil
         }
+    }
+
+    /// The quote of Ada's this sample shows: a message, a photo, or one not on the device; nil for the samples of
+    /// other components. The one place the gallery and the tests that read it take each quote from.
+    var quote: QuoteSummary? {
+        let content: QuoteSummary.Content
+        switch self {
+        case .quoteBlock: content = .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
+        case .quoteBlockPhoto: content = .available(kind: .photo, thumbnail: ImageReference(id: "sample-photo"))
+        case .quoteBlockUnavailable: content = .unavailable
+        default: return nil
+        }
+        return QuoteSummary(author: Text(verbatim: "Ada Lovelace"), colorSeed: "Ada Lovelace", content: content)
     }
 }

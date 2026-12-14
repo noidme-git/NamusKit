@@ -184,6 +184,8 @@ extension Theme {
         public var swatchPicker = SwatchPickerTokens()
         /// How filter bars look: ``FilterBar``.
         public var filterBar = FilterBarTokens()
+        /// How quotes look: ``QuoteBlock``.
+        public var quoteBlock = QuoteBlockTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

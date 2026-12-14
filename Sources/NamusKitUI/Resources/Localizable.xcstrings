@@ -4936,6 +4936,35 @@
         }
       }
     },
+    "Original message not found" : {
+      "comment" : "What a quote shows in place of an earlier message that isn't on this device, such as one cleared.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original message not found"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मूल संदेश नहीं मिला"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மூலச் செய்தி கிடைக்கவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అసలు సందేశం కనబడలేదు"
+          }
+        }
+      }
+    },
     "Original price %@" : {
       "comment" : "VoiceOver's reading of a struck-through price before a discount: Original price 999 rupees.",
       "localizations" : {
@@ -5918,6 +5947,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పునరుద్ధరణకు ఇంకా"
+          }
+        }
+      }
+    },
+    "Replying to %@" : {
+      "comment" : "VoiceOver's name for a quote of an earlier message above a reply: the quoted person's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replying to %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को जवाब"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ க்குப் பதில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ కి జవాబు"
           }
         }
       }

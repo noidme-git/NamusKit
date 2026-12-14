@@ -51,9 +51,22 @@ extension AccessibilityCoverageTests {
             .control(name: JumpButtonLook.accessibility(newCount: 0), target: ButtonChromeLook.labelAccessibility)
         case .jumpButtonCount:
             .control(name: JumpButtonLook.accessibility(newCount: 3), target: ButtonChromeLook.labelAccessibility)
+        case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable: quoteReading(sample.quote)
         }
     }
     // swiftlint:enable cyclomatic_complexity
+
+    /// What VoiceOver gets from a quote sample: whatever it quotes, who is quoted and then what, as a button that
+    /// jumps to it.
+    static func quoteReading(_ quote: QuoteSummary?) -> Reading {
+        .control(
+            name: QuoteBlockLook.accessibility(
+                quote ?? QuoteSummary(author: Text(verbatim: ""), colorSeed: "", content: .unavailable),
+                isTappable: true
+            ),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
 
     /// What VoiceOver gets from one of the call samples.
     static func callReading(of sample: CallSample) -> Reading {
