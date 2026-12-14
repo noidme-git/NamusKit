@@ -42,6 +42,32 @@ struct LocalFileSystemWritingTests {
         }
     }
 
+    @Test func aFileAnotherHardLinkNamesIsRefusedAndLeftAsItIs() throws {
+        // Replacing the file would leave the other link with the old text.
+        try Self.withFolder { folder in
+            try FileManager.default.linkItem(atPath: folder + "/A.nms", toPath: folder + "/B.nms")
+            #expect(throws: (any Error).self) {
+                try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/A.nms")
+            }
+            #expect(try String(contentsOfFile: folder + "/A.nms", encoding: .utf8) == Self.written)
+            #expect(try String(contentsOfFile: folder + "/B.nms", encoding: .utf8) == Self.written)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder).sorted() == ["A.nms", "B.nms"])
+        }
+    }
+
+    @Test func aWriteKeepsTheFilesExtendedAttributes() throws {
+        try Self.withFolder { folder in
+            let path = folder + "/A.nms"
+            let mark = Array("kept".utf8)
+            #expect(setxattr(path, "com.example.mark", mark, mark.count, 0, 0) == 0)
+            try LocalFileSystem().write(Array("type A {}\n".utf8), to: path)
+            var read = [UInt8](repeating: 0, count: 16)
+            let count = getxattr(path, "com.example.mark", &read, read.count, 0, 0)
+            #expect(count == mark.count)
+            #expect(Array(read.prefix(max(count, 0))) == mark)
+        }
+    }
+
     @Test func aWriteItsFolderRefusesLeavesTheFileAsItWasAndNoOtherFile() throws {
         try Self.withFolder { folder in
             let files = FileManager.default
