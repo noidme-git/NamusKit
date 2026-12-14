@@ -1,4 +1,4 @@
-molecule Note(text: string plain) {
+component Note(text: string plain) {
   VStack {
     if text != "" {
       Text(text)

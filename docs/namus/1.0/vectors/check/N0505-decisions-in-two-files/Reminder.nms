@@ -1,4 +1,4 @@
-molecule Reminder(visit: string sensitive) {
+component Reminder(visit: string sensitive) {
   if visit != "" {
     Button("Next") {
       on tap { navigate.push(Step(number: 2)) }

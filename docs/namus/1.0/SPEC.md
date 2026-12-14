@@ -96,7 +96,7 @@ These are choices, not gaps.
 | member | a construct directly inside a declaration's braces, such as a property, a state, an action or a clause |
 | statement | a construct inside a block of a view, an action, a function or a test |
 | expression | a pure computation of a value |
-| component | a declaration headed `molecule`, `organism` or `template`; the head word is its level |
+| component | a declaration headed `component`: a view that screens and other components call by name; its level is computed (8.8.3) |
 | atom | a component drawn by the host's native code and registered with the runtime |
 | vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; and record and enumeration types (8.1) |
 | action | a named block of statements that runs when something happens; the only place an effect occurs |
@@ -661,7 +661,7 @@ Identifier, so a field may be named `state` and a parameter `key`.
 
 | Position | Words |
 |---|---|
-| start of a declaration | `app` `endpoint` `enum` `func` `import` `model` `molecule` `organism` `prompt` `public` `screen` `template` `test` `type` |
+| start of a declaration | `app` `component` `endpoint` `enum` `func` `import` `model` `prompt` `public` `screen` `test` `type` |
 | start of a member | `action` `alert` `asks` `body` `bottom` `derived` `event` `example` `gen` `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses` |
 | in a parameter list | `slot` |
 | in the block of a view call (an atom or a component) | `on` `slot` |
@@ -1073,7 +1073,7 @@ Import : `import` Identifier StringLiteral NEWLINE
 | `app.nms` | exactly one `app` declaration, and no import | |
 | `package.nms` | exactly one `package` declaration, and no import | |
 | `X.test.nms` | imports, then one or more `test` declarations | X is a valid base name |
-| declaration file | imports, then exactly one `screen`, `molecule`, `organism`, `template` or `prompt` declaration | the base name is the declaration's name: `Product.nms` holds `screen Product`, `summarise.nms` holds `prompt summarise` |
+| declaration file | imports, then exactly one `screen`, `component` or `prompt` declaration | the base name is the declaration's name: `Product.nms` holds `screen Product`, `summarise.nms` holds `prompt summarise` |
 | library file | imports, then one or more `type`, `enum`, `func`, `model` and `endpoint` declarations, in any mix | the base name is a lower name: `shop.nms` |
 
 - A file's base name is its name without `.nms`, or without `.test.nms` for a test file. It is a Name of 1 to
@@ -1104,8 +1104,7 @@ DeclarationBody :
   - PackageDeclaration
   - TestDeclaration
 ScreenDeclaration : `screen` TypeName Parameters MemberBlock
-ComponentDeclaration : Level TypeName TypeParameters? Parameters MemberBlock
-Level : one of `molecule` `organism` `template`
+ComponentDeclaration : `component` TypeName TypeParameters? Parameters MemberBlock
 ModelDeclaration : `model` TypeName MemberBlock
 RecordDeclaration : `type` TypeName TypeParameters? `{` LinesOf(Field)? `}`
 Field : Identifier `:` TypeSpec
@@ -1129,7 +1128,7 @@ TestDeclaration : `test` StringLiteral Block[Test]
 - Every declaration that is called or shown has a parameter list, even an empty one: `screen Home() { … }`.
 - `public` makes a declaration visible outside its module (chapter 10). Without it, a declaration is private
   to its module.
-- A component's head word is its level. Chapter 10 says what each level may hold.
+- A component's level is not written. The checker computes it (8.8.3).
 - An enumeration case with a payload names each payload field: `case failed(reason: ErrorKind)`.
 
 Example: a library file.
@@ -1218,7 +1217,7 @@ MemberKeyword : one of `action` `alert` `asks` `body` `bottom` `derived` `event`
 Which members each declaration takes is a structure check. A member a declaration does not take, or more of
 one member than the last column allows, is N1048.
 
-| Member | `screen` | `molecule` `organism` `template` | `model` | `func` | `prompt` | `app` | `package` | At most |
+| Member | `screen` | `component` | `model` | `func` | `prompt` | `app` | `package` | At most |
 |---|---|---|---|---|---|---|---|---|
 | Property | yes | | | | | yes | yes | |
 | `uses` | yes | yes | yes | yes | | | | one |
@@ -1336,7 +1335,7 @@ Modifier : NEWLINE? `.` Identifier Arguments
 Example: a component with a root view, a condition and a modifier.
 
 ```
-molecule PriceBlock(price: money plain, original: money? plain) {
+component PriceBlock(price: money plain, original: money? plain) {
   HStack(alignment: .firstTextBaseline, spacing: .small) {
     PriceText(price, emphasis: .prominent)
     if original != null {
@@ -1350,7 +1349,7 @@ molecule PriceBlock(price: money plain, original: money? plain) {
 Counter-example: a component named without arguments or a block.
 
 ```
-molecule Loading() {
+component Loading() {
   VStack {
     ProgressView
   }
@@ -1362,7 +1361,7 @@ N1043 at line 3, column 5.
 Counter-example: a modifier after an `if`, not after a component call.
 
 ```
-molecule Note(text: string plain) {
+component Note(text: string plain) {
   VStack {
     if text != "" {
       Text(text)
@@ -1523,7 +1522,7 @@ match product {
 Counter-example: an arm with no statement.
 
 ```
-molecule Status(delivery: Delivery) {
+component Status(delivery: Delivery) {
   match delivery {
     case .sending =>
     case .sent => Text("Sent")
@@ -1704,7 +1703,7 @@ Statement[Test] :
 Example: a drafted component. The hash is made up.
 
 ```
-molecule PriceBlock(price: money plain, original: money? plain) {
+component PriceBlock(price: money plain, original: money? plain) {
   uses PriceText, OriginalPriceText, Badge
   never contain Button
 
@@ -1901,7 +1900,7 @@ N1032 at line 2, column 1.
 Counter-example: an arm in braces.
 
 ```
-molecule Status(delivery: Delivery plain) {
+component Status(delivery: Delivery plain) {
   match delivery {
     case .sent => { Text("Sent") }
     case _ => {}
@@ -2658,7 +2657,7 @@ The M1 subset is the set of constructs whose meaning this revision defines. Each
 |---|---|---|
 | the manifest `app.nms`: properties, `needs`, `state`, `persist state`, and the entries `tab`, `backend`, `link` and `deepLink` | 8.8.1 | the manifest (§5) |
 | `screen` with parameters, properties, `state`, `source`, `action`, `on`, `alert`, `body`, `toolbar` and `bottom` | 8.8.2 | a screen (§6) |
-| `molecule`, `organism` and `template` with value parameters and one root view | 8.8.3 | a fragment (§6) |
+| `component` with value parameters and one root view | 8.8.3 | a fragment (§6) |
 | `type` and `enum` without type parameters, and cases without payloads | 8.8.4 | records and enumerations (§9) |
 | `endpoint`, and `source` members that call one | 8.8.5, 8.8.6 | endpoints and sources (§9) |
 | calls of atoms and components, modifiers, and `if`, `for` and `match` in views | 8.9, 8.10 | nodes (§7) |
@@ -3444,7 +3443,7 @@ screen Step(number: integer plain) {
 `Next.nms`:
 
 ```
-molecule Next() {
+component Next() {
   Button("Next") {
     on tap { navigate.push(Step(number: 2)) }
   }
@@ -3897,9 +3896,14 @@ N0403 at line 1, column 8.
 #### 8.8.3 Components
 
 In M1 a component has value parameters with marks, and one view statement: its root view. It has no other
-members; each other member is chapter 10's. Its level, `molecule`, `organism` or `template`, has no rule in
-this revision (chapter 10). A component may call atoms and other components; how deeply they nest, and that
-they form no cycle, is checked as 0.1 checks fragments (N0603, N0604).
+members; each other member is chapter 10's. A component may call atoms and other components; how deeply they
+nest, and that they form no cycle, is checked as 0.1 checks fragments (N0603, N0604).
+
+**Level.** A component's level is computed, never written. A component whose root view calls no component
+has level 1. Any other component has one more than the highest level of the components called anywhere in
+its root view. Calls form no cycle (N0603), so every component has a level. A compiler SHOULD show each
+component's level where it lists a project's components. The level is not a diagnostic, no rule reads it,
+and it does not reach the IR.
 
 #### 8.8.4 Records and enumerations
 
@@ -5188,8 +5192,6 @@ each row of 10.2 is in exactly one topic.
 
 - **Modules and packages** (D1 to D3, M4): what the string of an `import` names, visibility, the package
   manifest and its `needs`, and what a package may declare.
-- **Component levels** (M2): which of `molecule`, `organism` and `template` may use which. This revision
-  applies no level rule (8.8.3).
 - **Contracts** (D14, M2): what `uses`, `may`, `must` and `never` allow, the check words of a phrase and the
   operands each takes.
 - **Examples and tests** (D4, D15, M2): how an example runs on the drawn screen, and the steps of a test, such

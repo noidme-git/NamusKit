@@ -192,8 +192,8 @@
     "code": "N1043",
     "file": "Loading.nms",
     "span": {
-     "start": 36,
-     "end": 48,
+     "start": 37,
+     "end": 49,
      "line": 3,
      "column": 5
     }
@@ -213,8 +213,8 @@
     "code": "N1038",
     "file": "Note.nms",
     "span": {
-     "start": 94,
-     "end": 95,
+     "start": 95,
+     "end": 96,
      "line": 6,
      "column": 5
     }
@@ -276,8 +276,8 @@
     "code": "N1040",
     "file": "Status.nms",
     "span": {
-     "start": 82,
-     "end": 86,
+     "start": 83,
+     "end": 87,
      "line": 4,
      "column": 5
     }
@@ -360,8 +360,8 @@
     "code": "N1049",
     "file": "Status.nms",
     "span": {
-     "start": 81,
-     "end": 82,
+     "start": 82,
+     "end": 83,
      "line": 3,
      "column": 19
     }
@@ -3147,8 +3147,8 @@
     "code": "N1038",
     "file": "Card.nms",
     "span": {
-     "start": 40,
-     "end": 41,
+     "start": 41,
+     "end": 42,
      "line": 3,
      "column": 12
     }
@@ -3233,10 +3233,10 @@
     "code": "N1030",
     "file": "Toggle.nms",
     "span": {
-     "start": 30,
-     "end": 35,
+     "start": 31,
+     "end": 36,
      "line": 1,
-     "column": 31
+     "column": 32
     }
    },
    "note": "`plain` never names a type (5.5), so after `binding` it is the first token the parser cannot accept."
@@ -3791,8 +3791,8 @@
     "code": "N1016",
     "file": "Card.nms",
     "span": {
-     "start": 41,
-     "end": 44,
+     "start": 42,
+     "end": 45,
      "line": 3,
      "column": 13
     }
@@ -3813,8 +3813,8 @@
     "code": "N1038",
     "file": "Card.nms",
     "span": {
-     "start": 55,
-     "end": 56,
+     "start": 56,
+     "end": 57,
      "line": 4,
      "column": 7
     }
@@ -4038,8 +4038,8 @@
     "code": "N0505",
     "file": "Gate.nms",
     "span": {
-     "start": 96,
-     "end": 109,
+     "start": 97,
+     "end": 110,
      "line": 4,
      "column": 16
     }
@@ -4082,8 +4082,8 @@
     "code": "N1032",
     "file": "Card.nms",
     "span": {
-     "start": 53,
-     "end": 54,
+     "start": 54,
+     "end": 55,
      "line": 4,
      "column": 5
     }
@@ -4104,8 +4104,8 @@
     "code": "N1031",
     "file": "Card.nms",
     "span": {
-     "start": 55,
-     "end": 56,
+     "start": 56,
+     "end": 57,
      "line": 4,
      "column": 7
     }
@@ -4201,8 +4201,8 @@
      "code": "N0505",
      "file": "Reminder.nms",
      "span": {
-      "start": 100,
-      "end": 113,
+      "start": 101,
+      "end": 114,
       "line": 4,
       "column": 16
      }
@@ -6021,6 +6021,28 @@
     }
    },
    "note": "129 Unicode scalars that draw as 128 characters: the last two, U+0078 U+0301, draw as one. An id counts scalars, so this is one too many (8.5.4)."
+  },
+  {
+   "id": "parse-N1030-level-word-as-a-head",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.3",
+   "input": "parse/N1030-level-word-as-a-head",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "Card.nms",
+    "span": {
+     "start": 0,
+     "end": 8,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "A component is headed `component`, and its level is computed (8.8.3). `molecule`, `organism` and `template` are ordinary Identifiers, so a declaration cannot start with one."
   },
   {
    "id": "format-spacing",
