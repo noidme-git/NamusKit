@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// How an ``EmbeddedTorClient`` watches its engine: how long a bootstrap may take, what happens when it takes longer,
 /// how often the engine's status is read, and how often an engine whose run ends on its own is started again.
 ///
@@ -63,15 +65,10 @@ public struct BootstrapPolicy: Sendable, Hashable {
     }
 
     /// The wait before restart number `attempt` in a row, counted from 1: ``initialRestartDelay`` doubled for each
-    /// restart before it, and never more than ``maximumRestartDelay``.
+    /// restart before it, and never more than ``maximumRestartDelay``. The engine runs on the device, so restarts
+    /// can't crowd a server and their waits have no jitter.
     func delay(beforeRestart attempt: Int) -> Duration {
-        let ceiling = max(maximumRestartDelay, .zero)
-        var delay = max(initialRestartDelay, .zero)
-        var doublings = max(attempt - 1, 0)
-        while doublings > 0, delay < ceiling {
-            delay *= 2
-            doublings -= 1
-        }
-        return min(delay, ceiling)
+        Backoff(initialDelay: initialRestartDelay, maximumDelay: maximumRestartDelay, jitter: 0)
+            .delay(afterFailures: attempt, randomUnit: 0)
     }
 }

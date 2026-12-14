@@ -101,7 +101,7 @@ struct NavigationTests {
         )
         let run = try await TestRun.start(Self.project.with("screens/home.namus.json", home))
         let session = try await run.top()
-        #expect(session.store.set(.string("Two\nlines"), at: "name") == .success(()))
+        #expect(session.store.set(.string("Two\nlines"), at: "name") == .success(.changed))
         let button = try #require(try run.resolve([], in: session)).0
         await run.run("tap", on: button, in: session)
         #expect(run.runtime.navigation.top?.arguments["name"] == .string("Two\nlines"))

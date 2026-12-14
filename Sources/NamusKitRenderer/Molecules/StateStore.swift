@@ -18,6 +18,14 @@ final class StateCell {
     }
 }
 
+/// What a write the state kept did to it.
+enum StateWrite: Hashable, Sendable {
+    /// The state holds the value written, which it didn't before.
+    case changed
+    /// The state held that value already, so nothing changed.
+    case unchanged
+}
+
 /// Why a write to state was refused. The log writes the path and this, never the value.
 enum StateRejection: String, Error, Hashable, Sendable {
     /// Nothing is declared at that path.
@@ -163,9 +171,9 @@ final class StateStore {
 
     /// Writes `value` at `key`, if it fits the key's declaration.
     ///
-    /// - Returns: Whether the write was kept, or why it was refused.
+    /// - Returns: Whether the write changed the state or found the value already there, or why it was refused.
     @discardableResult
-    func set(_ value: Value, at key: Identifier) -> Result<Void, StateRejection> {
+    func set(_ value: Value, at key: Identifier) -> Result<StateWrite, StateRejection> {
         let path = StatePath(scope: scope, key: key)
         guard let declaration = declarations[key], let cell = cells[key] else {
             log.warning("Refused a write to \(public: path): \(public: StateRejection.undeclared.rawValue)")
@@ -177,11 +185,11 @@ final class StateStore {
             cell.refusals += 1
             return .failure(rejection)
         case .success(let fitted):
-            guard cell.value != fitted else { return .success(()) }
+            guard cell.value != fitted else { return .success(.unchanged) }
             cell.value = fitted
             log.debug("Set \(public: path)")
             if declaration.isPersisted, !declaration.isSensitive { keep() }
-            return .success(())
+            return .success(.changed)
         }
     }
 
@@ -214,11 +222,6 @@ final class StateStore {
             forgotten += 1
         }
         log.info("Forgot the kept app state: \(forgotten) value(s) back to their initial ones")
-    }
-
-    /// Whether the state at `key` is declared sensitive.
-    func isSensitive(_ key: Identifier) -> Bool {
-        declarations[key]?.isSensitive ?? false
     }
 
     /// `value` fitted to `declaration`, or why it doesn't fit.

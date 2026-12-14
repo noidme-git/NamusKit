@@ -10,7 +10,8 @@ gives it the ways items can go, its ``Outbox/Transport``s, in the order to try t
 say, then a server. Each item goes by the first transport that can carry it now, and falls back to the next when one
 doesn't take it.
 
-- **Sent once.** Until a transport accepts an item, the outbox tries it again after a growing ``Outbox/Backoff``,
+- **Sent once.** Until a transport accepts an item, the outbox tries it again after a growing wait, its policy's
+  `Backoff` from NamusKitCore,
   until it expires or the transports have refused it as often as its ``Outbox/Policy`` allows. Once a transport accepts it, the outbox doesn't send it again, except as the
   policy says: to back up a direct link that doesn't keep what it accepts, and once more after a long wait without a
   delivery receipt, before a server drops its copy. Items that aren't delivered in time fail as expired.
@@ -133,7 +134,6 @@ In tests, give the outbox an `InMemoryFileStore`, a clock you move by hand, and 
 ### Policy
 
 - ``Outbox/Policy``
-- ``Outbox/Backoff``
 
 ### States and receipts
 

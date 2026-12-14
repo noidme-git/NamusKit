@@ -74,6 +74,16 @@ struct APIBackendClientTests {
         #expect(timedOut, "The client failed with \(String(describing: error)), not its timeout")
     }
 
+    /// The client stops reading a body once it's longer than the request allows, so a body that large never fills
+    /// memory, and the request fails.
+    @Test func aBodyLongerThanTheRequestAllowsIsntReadPastIt() async throws {
+        let server = StubServer(responses: [.status(200, body: Data(repeating: 1, count: 5))])
+        let request = BackendRequest(endpoint: "shop.products", backend: "shop", method: .get, path: "products", query: [], body: nil, isWrite: false, isIdempotent: true, maximumResponseBytes: 4)
+        let error = await #expect(throws: APIError.self) { try await APIBackendClient(clients: ["shop": client(server)]).send(request) }
+        let tooLarge = if case .responseTooLarge? = error { true } else { false }
+        #expect(tooLarge, "The client failed with \(String(describing: error)), not as too large")
+    }
+
     @Test func aBackendWithNoClientFails() async throws {
         let sink = InMemoryLogSink()
         let request = try #require(BackendRequest(endpoint: "shop.products", arguments: [:], in: try await shop()))

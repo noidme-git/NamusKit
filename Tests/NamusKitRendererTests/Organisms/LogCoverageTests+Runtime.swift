@@ -15,9 +15,10 @@ import Testing
 /// endpoints and the requests `APIBackendClient` sends.
 ///
 /// More types that don't log, and why:
-/// - `Deadline`, `ContentBounds`, `ValueJSON` and `BackendRequest`'s composition from an endpoint are pure: the
-///   runner, the source listener and the remote settings that call them log what they decide, a capability that ends
-///   after its timeout or after its call was cancelled included.
+/// - `ValueJSON` and `BackendRequest`'s composition from an endpoint are pure, and so is NamusKitCore's `Deadline`,
+///   which the runner and the remote settings hold work to; `ContentDecoder`'s rebuild writes nothing: the code that
+///   calls them logs what they decide, a capability that ends after its timeout or after its call was cancelled
+///   included.
 /// - `ScreenSession` and `SourceCell` hold a screen's state and tasks; the runtime logs each session made, let go and
 ///   ended, and the runner each list it refuses to start.
 /// - `BackendRequest`, `ShareItem` and the seams (`BackendClient`, `PermissionRequester`, `SharePresenter`) are
@@ -43,7 +44,7 @@ extension LogCoverageTests {
         expectRendererClean(budget)
 
         var deadlines = RendererLimits.standard
-        deadlines.capabilityTimeouts["note.save"] = .seconds(1)
+        deadlines.capabilityTimeout = .seconds(1)
         let late = try await TestRun.start(Self.project, allowing: ["note.save"], limits: deadlines)
         let session = try await late.top()
         await late.recorder.hold("note.save")
@@ -56,12 +57,6 @@ extension LogCoverageTests {
         expectEntry(late, .error, "renderer.actions", "note.save failed: it didn't end within 1.0 seconds")
         await late.until(logged: { $0.level == .warning && $0.message == "note.save succeeded after its timeout: its result was dropped" })
         expectClean(late)
-
-        var misspelt = RendererLimits.standard
-        misspelt.capabilityTimeouts["note.sav"] = .seconds(5)
-        let noted = try await TestRun.start(Self.project, allowing: ["note.save"], limits: misspelt)
-        expectEntry(noted, .warning, "renderer", "The limits give a timeout to note.sav, which the app doesn't declare")
-        expectClean(noted)
     }
 
     /// A call that ends after its caller was cancelled, as when a data wipe ends the run while the call still waits,

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 extension Outbox {
     /// When the outbox sends an item again, and when it gives up on it.
@@ -20,7 +21,7 @@ extension Outbox {
     /// let policy = Outbox.Policy(lifetime: .seconds(5 * 86_400), redeliveryDelay: .seconds(2 * 86_400))
     /// ```
     public struct Policy: Sendable, Hashable {
-        /// How long to wait before trying an item again that no transport has accepted.
+        /// How long to wait before trying an item again that no transport has accepted, as NamusKitCore's `Backoff`.
         public var backoff: Backoff
 
         /// How many times the transports may refuse an item before it fails as refused; values below 1 count as 1.
@@ -67,7 +68,8 @@ extension Outbox {
         /// Creates a policy.
         ///
         /// - Parameters:
-        ///   - backoff: How long to wait before trying an item again that no transport has accepted.
+        ///   - backoff: How long to wait before trying an item again that no transport has accepted: from a second,
+        ///     doubling up to five minutes, with half jitter, by default.
         ///   - maximumAttempts: How many times the transports may refuse an item before it fails.
         ///   - lifetime: How long after it's added an item may go undelivered; 7 days by default.
         ///   - redeliveryDelay: How long after a transport that keeps items accepts one, without a delivery receipt,
@@ -79,7 +81,7 @@ extension Outbox {
         ///   - maximumItemsPerDestination: The most items the outbox holds for one destination that no transport
         ///     keeps yet.
         public init(
-            backoff: Backoff = Backoff(),
+            backoff: Backoff = Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(300)),
             maximumAttempts: Int = 10,
             lifetime: Duration = .seconds(7 * 86_400),
             redeliveryDelay: Duration? = nil,
@@ -100,67 +102,6 @@ extension Outbox {
         /// seconds, no redelivery, five minutes for a transport to answer, and up to 1,000 items waiting for each
         /// destination.
         public static let standard = Policy()
-    }
-
-    /// How long to wait before trying an item again: exponential backoff with jitter.
-    ///
-    /// The waits grow from ``initialDelay`` by ``multiplier`` up to ``maximumDelay``, and ``jitter`` makes each one
-    /// random, so that many items, or many devices, failing together don't all try again together.
-    public struct Backoff: Sendable, Hashable {
-        /// The wait before the first retry, before jitter.
-        public var initialDelay: Duration
-
-        /// The longest the waits grow to, before jitter.
-        public var maximumDelay: Duration
-
-        /// How much longer each wait is than the one before; values below 1 count as 1.
-        public var multiplier: Double
-
-        /// How much of each wait is random, from 0 to 1.
-        ///
-        /// At 0 the outbox waits exactly the backoff; at 1, anywhere from no time up to the backoff; at 0.5, from
-        /// half the backoff up to all of it.
-        public var jitter: Double
-
-        /// Creates a backoff.
-        ///
-        /// - Parameters:
-        ///   - initialDelay: The wait before the first retry, before jitter.
-        ///   - maximumDelay: The longest the waits grow to, before jitter.
-        ///   - multiplier: How much longer each wait is than the one before.
-        ///   - jitter: How much of each wait is random, from 0 (none) to 1 (all of it).
-        public init(
-            initialDelay: Duration = .seconds(1),
-            maximumDelay: Duration = .seconds(300),
-            multiplier: Double = 2,
-            jitter: Double = 0.5
-        ) {
-            self.initialDelay = initialDelay
-            self.maximumDelay = maximumDelay
-            self.multiplier = multiplier
-            self.jitter = jitter
-        }
-
-        /// The wait before retry number `retry` (1 for the first), with jitter applied.
-        ///
-        /// - Parameters:
-        ///   - retry: Which retry this is, from 1.
-        ///   - randomUnit: A random number from 0 up to 1: 0 keeps the whole backoff, and values towards 1 take away up
-        ///     to ``jitter`` of it.
-        func delay(beforeRetry retry: Int, randomUnit: Double) -> Duration {
-            let initial = max(0, initialDelay.timeInterval)
-            guard initial > 0 else { return .zero }
-            let ceiling = max(0, maximumDelay.timeInterval)
-            let growth = multiplier.isFinite ? max(1, multiplier) : 1
-            var seconds = initial * pow(growth, Double(max(0, retry - 1)))
-            if !seconds.isFinite || seconds > ceiling {
-                seconds = ceiling
-            }
-            let spread = jitter.isFinite ? min(1, max(0, jitter)) : 0
-            let unit = randomUnit.isFinite ? min(1, max(0, randomUnit)) : 0
-            seconds *= 1 - spread * unit
-            return .seconds(max(0, seconds))
-        }
     }
 }
 

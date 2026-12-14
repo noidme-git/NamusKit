@@ -19,12 +19,16 @@ import NamusKitUI
 /// granted the system permission it declares, and not already running when it runs one call at a time. The renderer's
 /// own four (`link.open`, `api.send`, `share.show`, `permission.request`) always need a person's action, and each runs
 /// through the seam the app's configuration gives it, refused as unavailable when there's none. Work outside the app
-/// that may never return has a timeout: a capability the limits' `capabilityTimeout` or its own in
-/// `capabilityTimeouts`, a source's reload the limits' `loadTimeout`, and either one reading an endpoint that
-/// declares a `timeout` that one. Once it passes, the action fails and frees its node; a capability that runs one call
-/// at a time keeps its slot until the call really ends, and a result that comes after is dropped and noted, as is one
-/// that comes after its list was cancelled. A person isn't hurried: a link's question, a permission's prompt and the
-/// share sheet wait.
+/// that may never return has a timeout: a capability the one its registration states, or the limits'
+/// `capabilityTimeout` when it states none, a source's reload the limits' `loadTimeout`, and either one reading an
+/// endpoint that declares a `timeout` that one. Once it passes, the action fails and frees its node; a capability that
+/// runs one call at a time keeps its slot until the call really ends, and a result that comes after is dropped and
+/// noted, as is one that comes after its list was cancelled. A person isn't hurried: a link's question, a permission's
+/// prompt and the share sheet wait, and so does a capability that waits on the person and states it has no timeout.
+///
+/// A capability's result reaches `then` only as the runtime's `ContentDecoder` rebuilds it, as content of its declared
+/// type: a kit's Swift built it, often from what people sent, so it's held to every rule content from the network is,
+/// and one that doesn't fit as a whole fails the action.
 ///
 /// A run its budget ends (see below) stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
 /// after, because a `finally` that ran could start the very lists the budget stopped. A definition mustn't count on its
@@ -56,8 +60,9 @@ import NamusKitUI
 /// capability that succeeded or was cancelled; at debug each second tap dropped, each list that ended because its
 /// screen went, each list whose own navigation took its screen away, and each capability that ended after its call
 /// was cancelled; at warning each refusal, by capability and reason, each capability that ended after its timeout,
-/// each action that names something the screen doesn't hold, each navigation or alert a leaving list asked for, and
-/// each run its budget ended; at error each failure, with the error's summary. Never an argument, a value or a word.
+/// the items of a capability's result dropped as not fitting, each action that names something the screen doesn't
+/// hold, each navigation or alert a leaving list asked for, and each run its budget ended; at error each failure, with
+/// the error's summary. Never an argument, a value or a word.
 @MainActor
 final class ActionRunner {
     /// Where an action list runs: its screen, the names in scope, whether a person started it, how deeply named lists
@@ -97,6 +102,24 @@ final class ActionRunner {
             case .cancelled: nil
             case .refused, .permissionDenied: .unavailable
             case .failed, .offline: .failed
+            }
+        }
+    }
+
+    /// Why the runner stopped waiting for work outside the app, as its `Deadline` throws it. Only the runner throws
+    /// it, so an `Ending` the work throws itself, from a time limit of its own, stays the work's failure and is never
+    /// taken for the runner's timeout.
+    enum StoppedWaiting: Error {
+        /// The runner's time limit passed.
+        case timedOut
+        /// The list was cancelled first.
+        case cancelled
+
+        /// Why the runner stopped, from why its `Deadline` did.
+        init(_ ending: Deadline.Ending) {
+            self = switch ending {
+            case .timedOut: .timedOut
+            case .cancelled: .cancelled
             }
         }
     }
@@ -333,13 +356,15 @@ final class ActionRunner {
         }
     }
 
-    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, the screen shows the
-    /// outcome's ``Outcome/notice``, the renderer's own words, when it has one.
+    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. `then` reads the result as sensitive as the
+    /// language's one rule makes it, so what it shows or passes on is redacted as the validator proved. With no
+    /// `catch`, the screen shows the outcome's ``Outcome/notice``, the renderer's own words, when it has one.
     private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
         guard isLive(origin) else { return }
         var inner = origin
         switch outcome {
-        case .succeeded(let result):
+        case .succeeded(let value):
+            guard let result = result(value, of: action.effect, from: origin) else { return }
             inner.roots.result = result
             await run(action.onSuccess, from: inner)
         case .failed(let kind, _):
@@ -357,5 +382,13 @@ final class ActionRunner {
             }
         }
         await run(action.onCompletion, from: origin)
+    }
+
+    /// What `then` reads as `result` once `effect` gave `value` (see `ScreenContext.result(_:of:locals:roots:)`); nil
+    /// once the runtime has gone.
+    private func result(_ value: Value, of effect: Action.Effect, from origin: Origin) -> ScreenContext.ActionResult? {
+        guard let runtime else { return nil }
+        let context = ScreenContext(runtime: runtime, session: origin.session)
+        return context.result(value, of: effect, locals: origin.locals, roots: origin.roots)
     }
 }

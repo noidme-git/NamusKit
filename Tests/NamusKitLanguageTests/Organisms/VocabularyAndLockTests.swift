@@ -109,6 +109,24 @@ import Testing
         #expect(vocabulary.capabilities["call.start"] == nil)
     }
 
+    /// A capability is given the renderer's standard time unless it states its own: a time of its own, or none for one
+    /// that waits on the person. A time of zero or less is kept out and reported, since every call would fail at once.
+    @Test func aCapabilityStatesItsOwnTimeoutOrTakesTheStandardOne() {
+        let vocabulary = TestVocabulary.vocabulary { registry in
+            registry.add(Capability("file.export", effects: [.storage], timeout: .after(.seconds(120))) { _ in .null })
+            registry.add(Capability("checkout.pay", effects: [.money], timeout: .never) { _ in .null })
+            registry.add(Capability("cache.trim", effects: [.storage], timeout: .after(.zero)) { _ in .null })
+            registry.add(Capability("cache.fill", effects: [.storage], timeout: .after(.seconds(-1))) { _ in .null })
+        }
+        #expect(vocabulary.capabilities["message.send"]?.timeout == .standard)
+        #expect(vocabulary.capabilities["file.export"]?.timeout == .after(.seconds(120)))
+        #expect(vocabulary.capabilities["checkout.pay"]?.timeout == .never)
+        #expect(vocabulary.capabilities["cache.trim"] == nil)
+        #expect(vocabulary.capabilities["cache.fill"] == nil)
+        let refused = vocabulary.problems.map { "\($0.code.number) \($0.pointer)" }.sorted()
+        #expect(refused == ["N0110 /capabilities/cache.fill/timeout", "N0110 /capabilities/cache.trim/timeout"])
+    }
+
     @Test func moneyAndCommunicationRunOneCallAtATimeUnlessToldOtherwise() {
         let capabilities = TestVocabulary.standard.capabilities
         #expect(capabilities["purchase.buy"]?.exclusivity == .exclusive)
@@ -120,38 +138,40 @@ import Testing
         #expect(overlapping.exclusivity == .concurrent)
     }
 
-    /// What a capability touches, and the sensitivity of its result by default.
+    /// What a capability touches.
     struct Touches: Sendable, CustomTestStringConvertible {
         let effects: Set<Capability.Effect>
         let permission: SystemPermission?
-        let sensitivity: Capability.ResultSensitivity
         var testDescription: String {
             "\(effects.map(\.rawValue).sorted().joined(separator: ", ")); \(permission?.rawValue ?? "no permission")"
         }
     }
 
-    /// A capability that reads a person's own sources gives a result that holds personal data unless its kit vouches
-    /// otherwise; any other follows its arguments.
+    /// A result whose registration doesn't say how sensitive it is holds personal data, whatever the capability
+    /// touches: the check fails closed. Only what the kit states, that the result follows its arguments or that it
+    /// vouches for it, lets the result go anywhere else.
     @Test(arguments: [
-        Touches(effects: [.location], permission: nil, sensitivity: .always),
-        Touches(effects: [.contacts], permission: nil, sensitivity: .always),
-        Touches(effects: [.camera, .storage], permission: nil, sensitivity: .always),
-        Touches(effects: [.microphone], permission: nil, sensitivity: .always),
-        Touches(effects: [.storage], permission: .location, sensitivity: .always),
-        Touches(effects: [.network], permission: .contacts, sensitivity: .always),
-        Touches(effects: [.storage], permission: nil, sensitivity: .followsArguments),
-        Touches(effects: [.network, .money], permission: .notifications, sensitivity: .followsArguments)
+        Touches(effects: [.location], permission: nil),
+        Touches(effects: [.contacts], permission: nil),
+        Touches(effects: [.camera, .storage], permission: nil),
+        Touches(effects: [.microphone], permission: nil),
+        Touches(effects: [.storage], permission: .location),
+        Touches(effects: [.network], permission: .contacts),
+        Touches(effects: [.storage], permission: nil),
+        Touches(effects: [.network, .money], permission: .notifications)
     ])
-    func aPersonsOwnSourcesGiveASensitiveResultUnlessToldOtherwise(touches: Touches) {
-        let capability = Capability(
+    func aResultIsSensitiveUnlessItsRegistrationSaysOtherwise(touches: Touches) {
+        let unstated = Capability(
             "place.read", result: .string, effects: touches.effects, permission: touches.permission
         ) { _ in .null }
-        #expect(capability.resultSensitivity == touches.sensitivity)
-        let vouched = Capability(
-            "place.read", result: .string, resultSensitivity: .never, effects: touches.effects,
-            permission: touches.permission
-        ) { _ in .null }
-        #expect(vouched.resultSensitivity == .never)
+        #expect(unstated.resultSensitivity == .always)
+        for stated in [Capability.ResultSensitivity.followsArguments, .never] {
+            let capability = Capability(
+                "place.read", result: .string, resultSensitivity: stated, effects: touches.effects,
+                permission: touches.permission
+            ) { _ in .null }
+            #expect(capability.resultSensitivity == stated)
+        }
     }
 }
 

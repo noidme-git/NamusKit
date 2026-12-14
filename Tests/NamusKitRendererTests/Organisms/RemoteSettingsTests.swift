@@ -132,7 +132,7 @@ struct RemoteSettingsTests {
         let sink = InMemoryLogSink()
         let signal = LogSignal()
         let backends = ScriptedBackends(answers: [:])
-        let settings = try #require(RemoteSettings(
+        let made = RemoteSettings(
             app: app,
             client: backends,
             store: nil,
@@ -140,8 +140,11 @@ struct RemoteSettingsTests {
             stopwatch: Stopwatch(clock),
             startDate: TestRun.startDate,
             limits: .standard,
-            log: TestRun.log(sink, signal: signal)
-        ) { _ in })
+            log: TestRun.log(sink, signal: signal),
+            randomUnit: { 0 },
+            apply: { _ in }
+        )
+        let settings = try #require(made)
         settings.start()
         // The first fetch failed: its warning is written as it ends, so the one sleep that follows is the wait to retry.
         await signal.wait(for: { $0.level == .warning }, in: sink)
@@ -153,13 +156,20 @@ struct RemoteSettingsTests {
         #expect(backends.requests.count == 1)
     }
 
-    /// A `refresh` of no time is held to the limits' minimum, and a client that fails at once is tried again after a
-    /// wait that doubles from 30 seconds up to that minimum: a bounded number of fetches, never a busy loop.
-    @Test func aFailingFetchIsTriedAgainAfterAGrowingWaitAndARefreshOfNoTimeIsHeldToTheMinimum() async throws {
-        let app = try await TestLoader.load(Self.project(refresh: "PT0S").contents, adapters: try TestRegistrations.adapters())
+    /// A `refresh` shorter than the limits' minimum, here a minute, is held to that minimum, and a client that fails
+    /// at once is tried again after a wait that doubles from 30 seconds up to it: a bounded number of fetches, never a
+    /// busy loop. Jitter takes up to half of each wait away by the random number the settings are given, 0 keeping all
+    /// of it and 1 taking half, so devices whose fetches failed together don't all fetch again together. (A `refresh`
+    /// of no time doesn't get this far: the validator refuses it.)
+    @Test(arguments: zip([0.0, 1.0], [[30, 60, 120, 240, 480, 900, 900, 900], [15, 30, 60, 120, 240, 450, 450, 450]]))
+    func aFailingFetchIsTriedAgainAfterAGrowingJitteredWaitAndAShortRefreshIsHeldToTheMinimum(
+        randomUnit: Double,
+        seconds: [Int]
+    ) async throws {
+        let app = try await TestLoader.load(Self.project(refresh: "PT1M").contents, adapters: try TestRegistrations.adapters())
         let clock = ManualClock()
         let stopwatch = Stopwatch(clock)
-        let settings = try #require(RemoteSettings(
+        let made = RemoteSettings(
             app: app,
             client: ScriptedBackends(answers: [:]),
             store: nil,
@@ -167,14 +177,17 @@ struct RemoteSettingsTests {
             stopwatch: stopwatch,
             startDate: TestRun.startDate,
             limits: .standard,
-            log: .disabled
-        ) { _ in })
+            log: .disabled,
+            randomUnit: { randomUnit },
+            apply: { _ in }
+        )
+        let settings = try #require(made)
         var waits: [Duration] = []
         for _ in 0..<8 {
             await settings.fetch()
             waits.append(settings.nextFetch - stopwatch.elapsed)
         }
-        #expect(waits == [30, 60, 120, 240, 480, 900, 900, 900].map { Duration.seconds($0) })
+        #expect(waits == seconds.map { Duration.seconds($0) })
     }
 
     /// A fetch cut short as the app stops showing is tried again as soon as it shows again, not a whole refresh later.

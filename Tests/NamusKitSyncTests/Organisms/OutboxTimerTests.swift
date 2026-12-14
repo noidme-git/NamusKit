@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitSync
 
@@ -66,7 +67,8 @@ struct OutboxTimerTests {
     @Test func jitterShortensTheWait() async throws {
         let clock = TestClock()
         let server = FakeTransport(outcomes: [.refused])
-        let policy = Outbox.Policy(backoff: Outbox.Backoff(initialDelay: .seconds(1), jitter: 0.5))
+        let backoff = Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(300), jitter: 0.5)
+        let policy = Outbox.Policy(backoff: backoff)
         let outbox = makeOutbox([server], policy: policy, clock: clock, randomUnit: { 1 })
         try await outbox.start()
         await outbox.add(item("1"))

@@ -3,6 +3,9 @@ import Foundation
 import Synchronization
 
 /// A Tor engine a test drives by hand: it records its calls, and its bootstrap, proxy and run end when the test says.
+///
+/// A call has its effect in the same step that records it, and a held start has its effect as it's released, so a
+/// test that waits for a call, then changes the engine, is never undone by the call it waited for.
 final class ScriptedTorEngine: TorEngine {
     /// A call the client made.
     enum Call: Equatable {
@@ -10,13 +13,33 @@ final class ScriptedTorEngine: TorEngine {
         case stop
     }
 
+    private typealias Waiter = CheckedContinuation<Void, Never>
+    /// A held start, resumed with the error it throws, if any.
+    private typealias HeldStart = CheckedContinuation<TorError?, Never>
+
     private struct State {
         var status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, proxy: nil)
         var calls: [Call] = []
         var startErrors: [TorError] = []
-        var heldStarts: [CheckedContinuation<Void, Never>] = []
+        var heldStarts: [HeldStart] = []
         var isHoldingStarts = false
-        var callWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+        var callWaiters: [(count: Int, continuation: Waiter)] = []
+
+        /// Records `call`, and takes the waiters it satisfies.
+        mutating func record(_ call: Call) -> [Waiter] {
+            calls.append(call)
+            let count = calls.count
+            let ready = callWaiters.filter { $0.count <= count }.map(\.continuation)
+            callWaiters.removeAll { $0.count <= count }
+            return ready
+        }
+
+        /// A start's effect: the next start error, or else the engine running at 0%. Returns the error.
+        mutating func applyStart() -> TorError? {
+            guard startErrors.isEmpty else { return startErrors.removeFirst() }
+            status = TorEngineStatus(isRunning: true, bootstrapPercent: 0, proxy: nil)
+            return nil
+        }
     }
 
     private let state = Mutex(State())
@@ -24,18 +47,18 @@ final class ScriptedTorEngine: TorEngine {
     // MARK: TorEngine
 
     func start(dataDirectory: URL, socksPort: UInt16) async throws(TorError) {
-        let isHeld = record(.start(dataDirectory: dataDirectory, socksPort: socksPort))
-        if isHeld {
-            await withCheckedContinuation { continuation in
-                state.withLock { $0.heldStarts.append(continuation) }
+        let call = Call.start(dataDirectory: dataDirectory, socksPort: socksPort)
+        let error = await withCheckedContinuation { (start: HeldStart) in
+            let (ready, isHeld, error) = state.withLock { state in
+                let ready = state.record(call)
+                guard !state.isHoldingStarts else {
+                    state.heldStarts.append(start)
+                    return (ready, true, nil as TorError?)
+                }
+                return (ready, false, state.applyStart())
             }
-        }
-        let error = state.withLock { state -> TorError? in
-            if !state.startErrors.isEmpty {
-                return state.startErrors.removeFirst()
-            }
-            state.status = TorEngineStatus(isRunning: true, bootstrapPercent: 0, proxy: nil)
-            return nil
+            ready.forEach { $0.resume() }
+            if !isHeld { start.resume(returning: error) }
         }
         if let error {
             throw error
@@ -47,8 +70,11 @@ final class ScriptedTorEngine: TorEngine {
     }
 
     func stop() async {
-        record(.stop)
-        state.withLock { $0.status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, proxy: nil) }
+        let ready = state.withLock { state in
+            state.status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, proxy: nil)
+            return state.record(.stop)
+        }
+        ready.forEach { $0.resume() }
     }
 
     // MARK: What the test reads
@@ -58,7 +84,8 @@ final class ScriptedTorEngine: TorEngine {
         state.withLock { $0.calls }
     }
 
-    /// Returns once the client has made at least `count` calls.
+    /// Returns once the client has made at least `count` calls. Each has had its effect on the engine by then, unless
+    /// it's a start still held.
     func waitForCalls(count: Int) async {
         await withCheckedContinuation { continuation in
             let isDone = state.withLock { state in
@@ -107,30 +134,19 @@ final class ScriptedTorEngine: TorEngine {
         state.withLock { $0.isHoldingStarts = true }
     }
 
-    /// Lets every held start return, and the next ones return at once.
+    /// Lets every held start return, each having its effect on the engine as it's released, in the order they came,
+    /// and the next ones return at once.
     func releaseStarts() {
-        let held = state.withLock { state in
+        let released = state.withLock { state in
             state.isHoldingStarts = false
-            defer { state.heldStarts = [] }
-            return state.heldStarts
-        }
-        held.forEach { $0.resume() }
-    }
-
-    /// Records `call`, wakes the waiters it satisfies, and returns whether a start is held.
-    @discardableResult
-    private func record(_ call: Call) -> Bool {
-        let (isHeld, ready) = state.withLock { state in
-            state.calls.append(call)
-            let count = state.calls.count
-            let ready = state.callWaiters.filter { $0.count <= count }.map(\.continuation)
-            state.callWaiters.removeAll { $0.count <= count }
-            if case .start = call {
-                return (state.isHoldingStarts, ready)
+            let held = state.heldStarts
+            state.heldStarts = []
+            var released: [(start: HeldStart, error: TorError?)] = []
+            for start in held {
+                released.append((start, state.applyStart()))
             }
-            return (false, ready)
+            return released
         }
-        ready.forEach { $0.resume() }
-        return isHeld
+        released.forEach { $0.start.resume(returning: $0.error) }
     }
 }

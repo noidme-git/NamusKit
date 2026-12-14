@@ -16,8 +16,17 @@ struct ScreenContext {
 
     /// The values an action's `then` and `catch` read, under `result` and `error`.
     struct ActionRoots: Sendable {
-        var result: Value?
+        var result: ActionResult?
         var error: Value?
+    }
+
+    /// What an action gave its `then` as `result`, with what drawing it and passing it on must know: the type the
+    /// action declares it as, whose fields marked sensitive are sensitive at any depth, and whether it's personal
+    /// data as a whole, as the language's one rule decides (see ``result(_:of:locals:roots:)``).
+    struct ActionResult: Sendable {
+        let value: Value
+        let type: ValueType?
+        let isSensitive: Bool
     }
 
     // MARK: Formulas
@@ -58,7 +67,7 @@ struct ScreenContext {
             case "index":
                 if let index = locals.index { scope = scope.binding(.index, to: .integer(index)) }
             case "result":
-                if let result = roots.result { scope = scope.binding(.result, to: result) }
+                if let result = roots.result { scope = scope.binding(.result, to: result.value) }
             case "error":
                 if let error = roots.error { scope = scope.binding(.error, to: error) }
             default:
@@ -194,10 +203,12 @@ struct ScreenContext {
         store(for: path)?.boundValue(of: path.key)
     }
 
-    /// Writes `value` at `path`, held to its declaration. Returns whether it was kept.
+    /// Writes `value` at `path`, held to its declaration.
+    ///
+    /// - Returns: Whether the write changed the state or found the value already there, or why it was refused.
     @discardableResult
-    func write(_ value: Value, at path: StatePath) -> Bool {
-        guard let store = store(for: path) else { return false }
-        return store.set(value, at: path.key).isSuccess
+    func write(_ value: Value, at path: StatePath) -> Result<StateWrite, StateRejection> {
+        guard let store = store(for: path) else { return .failure(.undeclared) }
+        return store.set(value, at: path.key)
     }
 }

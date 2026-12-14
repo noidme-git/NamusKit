@@ -26,6 +26,34 @@ public struct DataDefinition: Hashable, Sendable {
         case parameter(Identifier)
     }
 
+    /// What an endpoint says about whether its response holds personal data, as its `sensitive` key does.
+    public enum ResponseMark: Hashable, Sendable {
+        /// `"sensitive": false`: a response holds personal data only when its request sent some.
+        case plain
+        /// `"sensitive": true`: every response holds personal data, wherever it's read.
+        case sensitive
+        /// No `sensitive` key: `api.send`'s result is treated as personal data, and a source's value is as sensitive
+        /// as the source and its request make it.
+        case unstated
+
+        /// The mark the `sensitive` key states: `false`, `true`, or nil when there's no key.
+        init(sensitive: Bool?) {
+            self = switch sensitive {
+            case false?: .plain
+            case true?: .sensitive
+            case nil: .unstated
+            }
+        }
+    }
+
+    /// Where an endpoint's response is read.
+    enum ResponseReader: Hashable, Sendable {
+        /// As the `result` of `api.send`.
+        case send
+        /// As the value of a source that reads the endpoint.
+        case source
+    }
+
     /// A request the app may make to one of its backends.
     public struct Endpoint: Hashable, Sendable {
         /// The backend.
@@ -42,15 +70,31 @@ public struct DataDefinition: Hashable, Sendable {
         public let body: [Identifier: Identifier]
         /// The type of the response.
         public let response: ValueType
+        /// What the endpoint says about whether its response holds personal data, which decides where its response
+        /// may go.
+        public let responseMark: ResponseMark
         /// The most bytes the response may hold; nil for the standard limit.
         public let maximumResponseBytes: Int?
         /// Whether sending it twice does no more than once; nil for the method's own rule.
         public let isIdempotent: Bool?
-        /// How long the request may take; nil for the client's default.
+        /// How long the request may take, longer than no time, which the validator refuses; nil for the client's
+        /// default.
         public let timeout: Duration?
 
         /// Whether the request writes: any method but GET.
         public var isWrite: Bool { method != .get }
+
+        /// Whether a response is personal data where `reader` reads it, given whether its request sent a sensitive
+        /// value: the one rule for `api.send`'s result and a source's value. A response is personal data when the
+        /// endpoint says it is, or the request sent some. An endpoint that doesn't say gives `api.send` personal data
+        /// too, while a source states its own sensitivity, and its value is otherwise as its request made it.
+        func isResponseSensitive(sentSensitiveValue: Bool, readBy reader: ResponseReader) -> Bool {
+            switch responseMark {
+            case .sensitive: true
+            case .plain: sentSensitiveValue
+            case .unstated: reader == .send || sentSensitiveValue
+            }
+        }
     }
 
     /// A live connection to a backend.
@@ -85,7 +129,7 @@ public struct DataDefinition: Hashable, Sendable {
 
     /// How long a source's values are kept, and where.
     public struct Cache: Hashable, Sendable {
-        /// How long a value is fresh; nil for the default.
+        /// How long a value is fresh, longer than no time, which the validator refuses; nil for the default.
         public let maximumAge: Duration?
         /// Where values are kept; nil for memory.
         public let storage: Storage?
@@ -99,7 +143,9 @@ public struct DataDefinition: Hashable, Sendable {
         public let cache: Cache?
         /// How many items a page holds; nil when the source isn't paged.
         public let pageSize: Int?
-        /// Whether its values are personal data, and so sensitive.
+        /// Whether its values are personal data, and so sensitive, whatever a screen asks it with: when the source
+        /// says so, or its endpoint says its response is. A screen that asks it with a sensitive value reads a
+        /// sensitive value as well, whatever this says: `ValidatedApp.isSensitive(data:on:)` tells each screen's.
         public let isSensitive: Bool
     }
 

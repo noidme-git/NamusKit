@@ -60,6 +60,12 @@ public struct Node: Hashable, Sendable {
     var containedNodes: [Node] {
         children + slots.sorted { $0.key < $1.key }.map(\.value) + fallbackStorage
     }
+
+    /// The fragment a `Fragment` node inserts, when it names one as a literal; nil for any other node.
+    var insertedFragment: Identifier? {
+        guard type == .fragment, case .literal(.string(let name))? = properties["fragment"] else { return nil }
+        return Identifier(rawValue: name)
+    }
 }
 
 extension Node {

@@ -1,0 +1,251 @@
+import Testing
+@testable import NamusSyntax
+
+/// The tree a file reads into: one node for each production of chapter 5, holding its tokens in order.
+struct ParserTreeTests {
+    @Test func aScreenHoldsItsParametersAndMembers() {
+        #expect(shape(of: "screen Home() {\n  title: \"Home\"\n}\n")
+            == "file(screenDeclaration(parameters memberBlock(property(literalExpression))))")
+    }
+
+    @Test func aStateHoldsItsTypeWithARefinementAndItsInitialValue() {
+        #expect(shape(of: "screen Cart() {\n  state quantity: integer in 1...20 plain = 1\n}\n")
+            == "file(screenDeclaration(parameters memberBlock(stateMember(typeSpec(type refinement(signedNumber "
+            + "signedNumber)) literalExpression))))")
+    }
+
+    @Test func aLibraryFileHoldsRecordsEnumerationsAndFunctions() {
+        let text = """
+            type Product {
+              id: id plain
+              price: money? plain
+            }
+
+            enum Delivery {
+              case sent
+              case failed(reason: ErrorKind)
+            }
+
+            func discounted(price: money, off: decimal) -> money {
+              return money(price.amount * (1 - off), price.currency)
+            }
+
+            """
+        #expect(shape(of: text) == "file("
+            + "recordDeclaration(fieldBlock(field(typeSpec(type)) field(typeSpec(type)))) "
+            + "enumDeclaration(caseBlock(enumCase enumCase(payloadFields(field(typeSpec(type)))))) "
+            + "functionDeclaration(parameters(parameter(typeSpec(type)) parameter(typeSpec(type))) typeSpec(type) "
+            + "functionBlock(returnStatement(callExpression(nameExpression arguments("
+            + "argument(binaryExpression(memberExpression(nameExpression) "
+            + "parenthesizedExpression(binaryExpression(literalExpression nameExpression)))) "
+            + "argument(memberExpression(nameExpression))))))))")
+    }
+
+    @Test func aViewCallHoldsItsBlockAndAModifierOnTheNextLine() {
+        let text = "molecule Card() {\n  VStack {\n    Text(\"a\")\n      .padding(.small)\n  }\n}\n"
+        #expect(shape(of: text) == "file(componentDeclaration(parameters memberBlock(viewCall(callee callBlock("
+            + "viewCall(callee arguments(argument(literalExpression)) "
+            + "modifier(arguments(argument(implicitMemberExpression)))))))))")
+    }
+
+    @Test func aMatchHoldsItsArmsAndTheirPatterns() {
+        let text = """
+            molecule Status(delivery: Delivery plain) {
+              match delivery {
+                case .sent, .failed(reason) => Text("Sent")
+                case _ => {}
+              }
+            }
+
+            """
+        #expect(shape(of: text) == "file(componentDeclaration(parameters(parameter(typeSpec(type))) memberBlock("
+            + "matchStatement(nameExpression armBlock("
+            + "matchArm(pattern pattern(patternNames) "
+            + "armBody(viewCall(callee arguments(argument(literalExpression))))) "
+            + "matchArm(pattern armBody))))))")
+    }
+
+    @Test func anActionHoldsItsStatementsAndEffects() {
+        let text = """
+            screen Shop() {
+              action add() {
+                do {
+                  let receipt = try await shop.add(count: 1)
+                } catch {
+                  alert.show(failed)
+                }
+              }
+            }
+
+            """
+        #expect(shape(of: text) == "file(screenDeclaration(parameters memberBlock(actionMember(parameters block("
+            + "doStatement(block(letStatement(effectCall(callExpression(memberExpression(nameExpression) "
+            + "arguments(argument(literalExpression)))))) "
+            + "block(expressionStatement(callExpression(memberExpression(nameExpression) "
+            + "arguments(argument(nameExpression)))))))))))")
+    }
+
+    @Test func eachEffectWordOfARunStartsAnEffectCallInsideTheOneBefore() {
+        let text = "screen A() {\n  action go() {\n    let x = try await await f()\n  }\n}\n"
+        let tree = parsed(text)
+        #expect(shape(tree.root) == "file(screenDeclaration(parameters memberBlock(actionMember(parameters block("
+            + "letStatement(effectCall(effectCall(callExpression(nameExpression arguments)))))))))")
+        #expect(tree.errors.map { "\($0.code)" } == ["N1039"])
+    }
+
+    @Test func anElseIfIsAnIfInsideTheElse() {
+        let text = """
+            func sign(a: integer) -> integer {
+              if a > 0 {
+                return 1
+              } else if a < 0 {
+                return -1
+              } else {
+                return 0
+              }
+            }
+
+            """
+        #expect(shape(of: text) == "file(functionDeclaration(parameters(parameter(typeSpec(type))) typeSpec(type) "
+            + "functionBlock(ifStatement(binaryExpression(nameExpression literalExpression) "
+            + "block(returnStatement(literalExpression)) "
+            + "ifStatement(binaryExpression(nameExpression literalExpression) "
+            + "block(returnStatement(prefixExpression(literalExpression))) "
+            + "block(returnStatement(literalExpression)))))))")
+    }
+
+    @Test func theSpecsWholeFileExamplesReadWithNoError() throws {
+        let headings = ["5.3 Declarations", "5.6 Views", "5.10 Clauses, prompts, generated code and tests"]
+        let examples = try headings.flatMap { try Specification.examples(in: $0) }
+            .filter { Self.declarationWords.contains(String($0.prefix { $0.isLetter })) }
+        #expect(examples.count == 6)
+        for example in examples {
+            let path = example.hasPrefix("test") ? "Product.test.nms" : "Example.nms"
+            let tree = parsed(example + "\n", path: path)
+            #expect(tree.errors.isEmpty, "\(tree.errors.map(\.message)) in \(example)")
+            #expect(tree.printed == Array((example + "\n").utf8))
+        }
+    }
+
+    private static let declarationWords: Set<String> = [
+        "screen", "molecule", "organism", "template", "model", "type", "enum", "func", "prompt", "endpoint", "app",
+        "package", "test"
+    ]
+}
+
+/// What reading gives for a file with errors: the first error by detection point (4.6, 5.12), a whole tree all the
+/// same, and the value checks only when the file reads.
+struct ParserErrorTests {
+    @Test func aBrokenMemberLeavesTheNextOneRead() {
+        let tree = parsed("screen Shop() {\n  state count integer plain = 0\n  state other: integer plain = 1\n}\n")
+        #expect(tree.firstError.map(written) == "N1030@30..<37")
+        #expect(tree.errors.count == 1)
+        #expect(shape(tree.root) == "file(screenDeclaration(parameters memberBlock("
+            + "stateMember(typeSpec(type) literalExpression) stateMember(typeSpec(type) literalExpression))))")
+    }
+
+    @Test func theTokensOfABrokenMemberStandInAnErrorNode() {
+        let tree = parsed("screen Shop() {\n  state 5: integer plain = 0\n  state other: integer plain = 1\n}\n")
+        #expect(tree.firstError.map(written) == "N1030@24..<25")
+        #expect(shape(tree.root) == "file(screenDeclaration(parameters memberBlock(error "
+            + "stateMember(typeSpec(type) literalExpression))))")
+    }
+
+    @Test func aBracketStillOpenAtTheEndIsTheOnlyError() {
+        // 4.7: the parser also fails at the end of the file, but reaching the end of the tokens before the
+        // lexer's stop point is no syntax error.
+        let tree = parsed("screen Cart() {\n  state quantity: integer plain = 1\n")
+        #expect(tree.errors.map(written) == ["N1022@14..<15"])
+    }
+
+    @Test func valueChecksAreReportedOnlyForAFileThatReads() {
+        let reads = parsed("screen Shop() {\n  state big: integer plain = 9007199254740993\n}\n")
+        #expect(reads.errors.isEmpty)
+        #expect(reads.diagnostics.map(written) == ["N1021@45..<61"])
+        let broken = parsed("screen Shop() {\n  state big: integer plain = 9007199254740993\n  5\n}\n")
+        #expect(broken.diagnostics.map(\.code) == [.unexpectedToken])
+    }
+
+    @Test(arguments: [
+        // A declaration's start takes only its keywords, so a hard keyword there is N1030 (5.12, step 4).
+        ("screen A() {}\nfor B() {}\n", "N1030@14..<17"),
+        // Two declarations on one line.
+        ("screen A() {} screen B() {}\n", "N1036@14..<20"),
+        // `persist` needs `state` next; the place takes no Identifier.
+        ("screen A() {\n  persist for: integer\n}\n", "N1030@23..<26"),
+        // An entry's word takes a name next, so a hard keyword there is N1016.
+        ("screen A() {\n  title for\n}\n", "N1016@21..<24"),
+        // `body` needs `{` next; `foo` is the first token no row of the member table accepts.
+        ("screen A() {\n  body foo {\n  }\n}\n", "N1030@20..<23"),
+        // A function's statement never starts with a name.
+        ("func f() -> integer {\n  x = 1\n}\n", "N1030@24..<25"),
+        ("func f() -> integer {\n  await g()\n}\n", "N1030@24..<29"),
+        // A line that starts with `.` in a list of fields, which is neither a view nor a member block.
+        ("type T {\n  a: integer plain\n  .b\n}\n", "N1031@30..<31"),
+        // N1043 is found at the token after the callee; that a modifier follows on the next line doesn't change it.
+        ("molecule M() {\n  VStack {\n    ProgressView\n      .padding(.small)\n  }\n}\n", "N1043@30..<42"),
+        // `try` inside an expression.
+        ("screen A() {\n  action go() {\n    count = f(try g())\n  }\n}\n", "N1039@43..<46"),
+        // A conditional can't break after `?`, which ends a statement (4.7): the NEWLINE is what the parser
+        // can't accept, and the `}` after it is no token that step 1 looks at.
+        ("func f(a: bool) -> bool {\n  return a ? true : false ?\n}\n", "N1030@53..<54")
+    ])
+    func theFirstErrorIsTheOneTheStepsOf512Give(text: String, error: String) {
+        #expect(firstSyntaxError(text) == error)
+    }
+
+    @Test(arguments: [
+        // A17: a lowercase name after `.` ends a line, and step 1 of 5.12 looks at the line after it (the vectors
+        // N1038-line-after-a-lowercase-name, N1032-brace-after-a-lowercase-name and
+        // N1031-operator-after-a-lowercase-name).
+        ("molecule Card() {\n  VStack {\n    content.padding\n      .padding(.small)\n  }\n}\n", "N1038@55..<56"),
+        ("molecule Card() {\n  VStack {\n    content.padding\n    { }\n  }\n}\n", "N1032@53..<54"),
+        ("molecule Card() {\n  VStack {\n    content.padding\n      + 1\n  }\n}\n", "N1031@55..<56"),
+        // An operand expected at a line end (a conditional can't break after `?`, 4.7), before a line that
+        // starts with `+`.
+        ("func f(a: bool) -> integer {\n  return a ?\n    + 1\n}\n", "N1031@46..<47")
+    ])
+    func anErrorFoundByLookingThroughALineEndIsRecordedOnce(text: String, error: String) {
+        // The item that starts the next line finds the same error again; it is one mistake.
+        #expect(parsed(text).errors.map(written) == [error])
+    }
+
+    @Test func theDeepestNestingAFileMayHaveReadsOnAnyThread() {
+        // 64 brackets open at once is the most a file may have (4.13): one block and 63 parentheses here. A
+        // test runs on a secondary thread, whose stack is small.
+        let text = "func f() -> integer {\n  return " + String(repeating: "(", count: 63) + "1"
+            + String(repeating: ")", count: 63) + "\n}\n"
+        let tree = parsed(text)
+        #expect(tree.errors.isEmpty)
+        #expect(tree.printed == Array(text.utf8))
+    }
+
+    /// Files nested as deep as the parser reads on the calling thread: calls, and blocks.
+    static let nestedInPlace: [String] = {
+        let depth = Parser.nestingReadInPlace - 1
+        let calls = "func f() -> integer {\n  return " + String(repeating: "f(", count: depth) + "1"
+            + String(repeating: ")", count: depth) + "\n}\n"
+        let blocks = "screen A() {\n  action go() {\n" + String(repeating: "if x {\n", count: depth - 1) + "f()\n"
+            + String(repeating: "}\n", count: depth - 1) + "  }\n}\n"
+        return [calls, blocks]
+    }()
+
+    @Test(arguments: nestedInPlace)
+    func aFileNestedAsDeepAsTheCallingThreadTakesReads(text: String) {
+        let tree = parsed(text)
+        #expect(tree.errors.isEmpty)
+        #expect(tree.printed == Array(text.utf8))
+    }
+
+    @Test(arguments: [
+        "screen A() {\n  state: 5\n}\n",
+        "test \"taps\" {\n  tap Button \"Add\"\n  advance 5s\n  expect shows \"Added\", length <= 280\n}\n",
+        "screen A() {\n  on refresh { try await data.reload(items) }\n}\n",
+        "screen A(line: CartLine plain) {\n  action bump() {\n    line = line.with(quantity: 2)\n  }\n}\n",
+        "func f(xs: list<list<integer>>, m: map<string, list<integer>>?) -> integer {\n  return 0\n}\n"
+    ])
+    func aFileThatTheGrammarAcceptsReads(text: String) {
+        let path = text.hasPrefix("test") ? "A.test.nms" : "A.nms"
+        #expect(parsed(text, path: path).errors.map(written) == [])
+    }
+}

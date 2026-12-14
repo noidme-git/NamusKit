@@ -117,7 +117,8 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
         /// language keeps for itself is ``reservedName``.
         case duplicateName
         /// A registration takes a name the language keeps for itself: one of its own components, such as `ForEach`,
-        /// or a capability in the area of its own actions, such as `navigate.share`.
+        /// or a capability in the area of its own actions, such as `navigate.share`. The manifest's `capabilities`
+        /// keep to the same rule, so one of the language's own actions there, such as `state.set`, is one too.
         case reservedName
 
         // Types and properties (N04xx)

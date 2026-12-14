@@ -98,13 +98,13 @@ struct SourceListenerTests {
             source: "chat.timeline",
             definition: definition,
             valueType: .list(.named("MessageRow")),
+            isSensitive: false,
             arguments: {
                 query.evaluations += 1
                 return ["conversationID": .string(query.text)]
             },
             loader: loader,
-            types: run.runtime.types,
-            bounds: ContentBounds(Limits.standard),
+            decoder: ContentDecoder(app: run.runtime.app),
             pagedListLength: nil,
             delay: .milliseconds(300),
             stopwatch: run.runtime.configuration.stopwatch,
@@ -199,19 +199,6 @@ struct SourceListenerTests {
         await run.until { session.sources["timeline"]?.state.error == .failed }
         #expect(session.sources["timeline"]?.state.value == shown, "\(given.reason)")
         #expect(run.entries("renderer.data").contains { $0.level == .warning && $0.message.hasPrefix("Source timeline failed: the loader gave a value that doesn't fit") })
-    }
-
-    @Test func contentBoundsHoldAtTheBoundAndRefuseOnePast() {
-        let bounds = ContentBounds(stringLength: 3, listLength: 2)
-        #expect(bounds.admits(.string("abc")))
-        #expect(!bounds.admits(.string("abcd")))
-        #expect(bounds.admits(.string("a\u{301}b")))
-        #expect(!bounds.admits(.string("a\u{301}b\u{301}")))
-        #expect(bounds.admits(.list([.integer(1), .integer(2)])))
-        #expect(!bounds.admits(.list([.integer(1), .integer(2), .integer(3)])))
-        #expect(!bounds.admits(.record(["inner": .list([.string("abcd")])])))
-        #expect(bounds.admits(.list([.integer(1), .integer(2), .integer(3)]), outerListLength: 3))
-        #expect(!bounds.admits(.list([.list([.integer(1), .integer(2), .integer(3)])]), outerListLength: 3))
     }
 
     // MARK: Ending

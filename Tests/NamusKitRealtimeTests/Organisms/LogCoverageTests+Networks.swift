@@ -47,8 +47,8 @@ extension LogCoverageTests {
 
     @Test func aChangeWhileWaitingToRetryTriesAgainAtOnce() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.retryPolicy.initialDelay = .seconds(60)
-        configuration.retryPolicy.maximumDelay = .seconds(60)
+        configuration.retryPolicy.backoff.initialDelay = .seconds(60)
+        configuration.retryPolicy.backoff.maximumDelay = .seconds(60)
         let network = ScriptedNetworkMonitor(path: .homeWiFi)
         let harness = Harness(configuration: configuration, network: network)
         await harness.connection.start()

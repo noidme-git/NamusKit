@@ -1,10 +1,14 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitAPI
 
 struct RetryPolicyTests {
     /// A policy without jitter, so its waits are exact.
-    let exact = RetryPolicy(maximumAttempts: 6, initialDelay: .milliseconds(500), maximumDelay: .seconds(4), jitter: 0)
+    let exact = RetryPolicy(
+        maximumAttempts: 6,
+        backoff: Backoff(initialDelay: .milliseconds(500), maximumDelay: .seconds(4), jitter: 0)
+    )
 
     /// The device's time, far from any date the server's headers give, so a test shows which clock was read.
     let deviceNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -26,43 +30,26 @@ struct RetryPolicyTests {
             .map(milliseconds)
     }
 
-    // MARK: Backoff
+    // MARK: Waits
 
-    @Test func waitsGrowUpToTheLongest() {
-        let waits = (1...5).map { milliseconds(exact.backoff(beforeRetry: $0, randomUnit: 0)) }
+    /// The waits come from the policy's backoff, one failure for each attempt so far; how a backoff grows and how its
+    /// jitter works is NamusKitCore's, and tested there.
+    @Test func theWaitsComeFromTheBackoff() {
+        let waits = (1...5).map { wait(after: .timedOut, attempts: $0) }
         #expect(waits == [500, 1_000, 2_000, 4_000, 4_000])
     }
 
-    @Test func aHugeRetryCountStaysAtTheLongestWait() {
-        #expect(milliseconds(exact.backoff(beforeRetry: 10_000, randomUnit: 0)) == 4_000)
-    }
-
-    @Test func fullJitterWaitsFromNothingUpToTheBackoff() {
-        let policy = RetryPolicy(initialDelay: .seconds(1), jitter: 1)
-        #expect(milliseconds(policy.backoff(beforeRetry: 1, randomUnit: 0)) == 1_000)
-        #expect(milliseconds(policy.backoff(beforeRetry: 1, randomUnit: 0.25)) == 750)
-        #expect(milliseconds(policy.backoff(beforeRetry: 1, randomUnit: 0.999)) == 1)
-    }
-
-    @Test func halfJitterKeepsAtLeastHalfTheBackoff() {
-        let policy = RetryPolicy(initialDelay: .seconds(2), jitter: 0.5)
-        #expect(milliseconds(policy.backoff(beforeRetry: 1, randomUnit: 0)) == 2_000)
-        #expect(milliseconds(policy.backoff(beforeRetry: 1, randomUnit: 0.999_999)) == 1_000)
-    }
-
-    @Test func settingsOutOfRangeAreClamped() {
-        // A multiplier below 1 counts as 1, and jitter above 1 as 1.
-        let policy = RetryPolicy(initialDelay: .seconds(1), maximumDelay: .seconds(10), multiplier: 0.5, jitter: 3)
-        #expect(milliseconds(policy.backoff(beforeRetry: 3, randomUnit: 0)) == 1_000)
-        #expect(milliseconds(policy.backoff(beforeRetry: 3, randomUnit: 0.5)) == 500)
-        #expect(RetryPolicy(initialDelay: .seconds(-1)).backoff(beforeRetry: 1, randomUnit: 0) == .zero)
-        #expect(RetryPolicy(initialDelay: .zero).backoff(beforeRetry: 99, randomUnit: 0) == .zero)
+    @Test func theStandardPolicyWaitsHalfASecondThenASecondWithFullJitter() {
+        let backoff = RetryPolicy.standard.backoff
+        let expected = Backoff(initialDelay: .milliseconds(500), maximumDelay: .seconds(30), multiplier: 2, jitter: 1)
+        #expect(backoff == expected)
+        #expect(RetryPolicy.standard.maximumAttempts == 3)
     }
 
     // MARK: Attempts
 
     @Test func retriesStopAtTheMostAttempts() {
-        let policy = RetryPolicy(maximumAttempts: 3, jitter: 0)
+        let policy = RetryPolicy(maximumAttempts: 3, backoff: RetryPolicy.withoutJitter.backoff)
         #expect(wait(policy, after: Self.status(503), attempts: 2) == 1_000)
         #expect(wait(policy, after: Self.status(503), attempts: 3) == nil)
     }
@@ -92,7 +79,7 @@ struct RetryPolicyTests {
     static let lastingFailures: [APIError] = [
         status(400), status(401), status(403), status(404), status(409), status(501),
         .invalidURL, .encodingFailed(TestFailure()), .credentialUnavailable(TestFailure()),
-        .signingFailed(TestFailure()), .routeUnavailable, .decodingFailed(TestFailure()), .cancelled,
+        .signingFailed(TestFailure()), .routeUnavailable, .decodingFailed(TestFailure()), .responseTooLarge, .cancelled,
         .connectionFailed(URLError(.appTransportSecurityRequiresSecureConnection)),
         .connectionFailed(URLError(.serverCertificateUntrusted)), .connectionFailed(URLError(.dataNotAllowed))
     ]
@@ -118,7 +105,7 @@ struct RetryPolicyTests {
     }
 
     @Test func theRetryableStatusesCanBeChosen() {
-        let policy = RetryPolicy(jitter: 0, retryableStatusCodes: [409])
+        let policy = RetryPolicy(backoff: RetryPolicy.withoutJitter.backoff, retryableStatusCodes: [409])
         #expect(wait(policy, after: Self.status(409)) == 500)
         #expect(wait(policy, after: Self.status(503)) == nil)
     }
@@ -153,7 +140,7 @@ struct RetryPolicyTests {
     }
 
     @Test func aRetryAfterLongerThanTheLongestAllowedEndsTheRetries() {
-        let policy = RetryPolicy(jitter: 0, maximumRetryAfter: .seconds(60))
+        let policy = RetryPolicy(backoff: RetryPolicy.withoutJitter.backoff, maximumRetryAfter: .seconds(60))
         #expect(wait(policy, after: Self.status(429, retryAfter: "3600")) == nil)
         #expect(wait(policy, after: Self.status(429, retryAfter: "60")) == 60_000)
     }

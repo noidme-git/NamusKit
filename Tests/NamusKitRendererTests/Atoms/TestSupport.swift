@@ -80,6 +80,7 @@ enum TestRegistrations {
                 "note.save",
                 parameters: [ParameterDeclaration("text", .string)],
                 result: .integer,
+                resultSensitivity: .followsArguments,
                 effects: [.storage],
                 trigger: .anyEvent
             ) { invocation in
@@ -152,14 +153,14 @@ actor CapabilityRecorder {
     }
 
     private(set) var calls: [Call] = []
-    private var failing: Set<String> = []
+    private var failures: [String: any Error] = [:]
     private var holding: Set<String> = []
     private var held: [CheckedContinuation<Void, Never>] = []
     private var heldWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
     private var result: Value = .null
 
-    /// Makes calls of `name` throw.
-    func fail(_ name: String) { failing.insert(name) }
+    /// Makes calls of `name` throw `error`.
+    func fail(_ name: String, with error: any Error = RecordedFailure()) { failures[name] = error }
 
     /// Holds calls of `name` open until ``release()``.
     func hold(_ name: String) { holding.insert(name) }
@@ -194,7 +195,7 @@ actor CapabilityRecorder {
                 for waiter in ready { waiter.continuation.resume() }
             }
         }
-        if failing.contains(name) { throw RecordedFailure() }
+        if let error = failures[name] { throw error }
         return result
     }
 
@@ -458,6 +459,8 @@ struct TestRun {
             startDate: startDate,
             log: log(sink, signal: signal)
         )
+        // 0 keeps each whole wait, so a retry's wait reads the same on every run.
+        configuration.randomUnit = { 0 }
         configure(&configuration)
         let hosted = HostedApp(app: app, configuration: configuration)
         let runtime = hosted.runtime(for: app)

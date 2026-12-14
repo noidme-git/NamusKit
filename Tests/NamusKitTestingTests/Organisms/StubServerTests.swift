@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitAPI
+import NamusKitCore
 import NamusKitTesting
 import Testing
 
@@ -243,7 +244,9 @@ import Testing
         let client = APIClient(
             baseURL: server.baseURL,
             route: server.makeRoute(),
-            retryPolicy: RetryPolicy(jitter: 0),
+            retryPolicy: RetryPolicy(
+                backoff: Backoff(initialDelay: .milliseconds(500), maximumDelay: .seconds(30), jitter: 0)
+            ),
             timeout: nil,
             clock: clock
         )

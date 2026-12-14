@@ -31,6 +31,10 @@ final class AppRuntime {
     @ObservationIgnored let configuration: RendererConfiguration
     /// The records and enumerations values are checked against.
     @ObservationIgnored let types: TypeCatalog
+    /// Rebuilds every value that comes into the app from outside its formulas, as content of the type the app declared
+    /// for it: an endpoint's response, a data loader's values and a capability's result, so one set of rules holds
+    /// them all.
+    @ObservationIgnored let content: ContentDecoder
     /// The app's state.
     @ObservationIgnored let appState: StateStore
     /// The settings formulas read: the bundled defaults, with the accepted remote values in their place while they
@@ -87,6 +91,7 @@ final class AppRuntime {
         self.log = log
         let types = TypeCatalog(app)
         self.types = types
+        content = ContentDecoder(app: app, log: configuration.log)
         var initial: [Identifier: Value] = [:]
         for (key, declaration) in app.manifest.state { initial[key] = app.initialValue(of: declaration) }
         appState = StateStore(
@@ -127,15 +132,12 @@ final class AppRuntime {
                 stopwatch: configuration.stopwatch,
                 startDate: configuration.startDate,
                 limits: configuration.limits,
-                log: configuration.log
+                log: configuration.log,
+                randomUnit: configuration.randomUnit
             ) { [weak self] values in self?.applySettings(values) }
             remoteSettings?.restore()
         }
         for root in navigation.roots.values { prepare(root) }
-        for name in configuration.limits.capabilityTimeouts.keys.sorted()
-        where !app.manifest.capabilities.contains(name) {
-            log.warning("The limits give a timeout to \(public: name), which the app doesn't declare")
-        }
     }
 
     isolated deinit {
@@ -240,13 +242,13 @@ final class AppRuntime {
                 source: request.source,
                 definition: source,
                 valueType: valueType,
+                isSensitive: app.isSensitive(data: name, on: session.instance.screen),
                 arguments: { [weak self, weak session] in
                     guard let self, let session else { return nil }
                     return self.arguments(of: request, in: session)
                 },
                 loader: configuration.data,
-                types: types,
-                bounds: ContentBounds(app.limits),
+                decoder: content,
                 pagedListLength: app.isPaged(source) ? configuration.limits.rowsPerList : nil,
                 delay: configuration.limits.sourceArgumentsDelay,
                 stopwatch: configuration.stopwatch,

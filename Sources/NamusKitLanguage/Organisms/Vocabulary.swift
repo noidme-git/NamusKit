@@ -268,6 +268,13 @@ private struct Collector {
                 """
             )
         }
+        if case .after(let limit) = capability.timeout, limit <= .zero {
+            return problem(
+                .outOfRange,
+                pointer + ["timeout"],
+                "A capability's own timeout is longer than no time; one that waits on the person has none: never."
+            )
+        }
         guard checkParameters(capability.parameters, at: pointer) else { return }
         if let result = capability.result, !checkType(result, at: pointer + ["result"], allowsText: false) { return }
         capabilities[capability.name] = capability
@@ -295,7 +302,9 @@ private struct Collector {
               checkParameters(screen.parameters, at: pointer) else { return }
         nativeScreens[screen.id] = screen
     }
+}
 
+extension Collector {
     // MARK: Checks
 
     mutating func checkParameters(_ parameters: [ParameterDeclaration], at pointer: [String]) -> Bool {

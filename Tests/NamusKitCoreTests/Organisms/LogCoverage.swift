@@ -45,6 +45,8 @@ enum LogCoverage {
         "CoreError": "A value: the error the stores throw, and log as they throw it.",
         "Registry": "A value built at start-up: the code that reads its entries logs what it does with them.",
         "Stopwatch": "A value that reads and waits on a clock: the code that measures or waits with it logs why.",
+        "Deadline": "Scheduling that hands every decision back, as an error or a late end: its caller logs it.",
+        "Backoff": "A value: the code that waits by it logs each wait.",
         "SecretStore": "A seam: the stores that implement it log.",
         "KeyValueStore": "A seam: the stores that implement it log.",
         "FileStore": "A seam: the stores that implement it log.",

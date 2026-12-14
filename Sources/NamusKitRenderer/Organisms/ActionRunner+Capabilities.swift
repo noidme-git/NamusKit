@@ -31,14 +31,16 @@ extension ActionRunner {
         return nil
     }
 
-    /// Calls the registered capability `name` with `arguments`, after every check.
+    /// Calls the registered capability `name` with `arguments`, after every check. Its result reaches `then` rebuilt by
+    /// the runtime's `ContentDecoder` as content of its declared type, by every rule content from the network is held
+    /// to, since a kit's Swift built it from what it was given and what people sent; one that doesn't fit fails.
     func call(
         _ name: QualifiedName,
         arguments: [Identifier: ArgumentValue],
         from origin: Origin
     ) async -> Outcome {
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
-        guard let types = runtime?.types else { return .failed(.cancelled) }
+        guard let content = runtime?.content else { return .failed(.cancelled) }
         guard let capability = runtime?.app.vocabulary.capabilities[name] else { return refuse(name, .unregistered) }
         guard let values = checkedArguments(arguments, for: capability.parameters, from: origin) else {
             return refuse(name, .badArgument)
@@ -53,36 +55,59 @@ extension ActionRunner {
         if isExclusive {
             guard runningExclusive.insert(name).inserted else { return refuse(name, .busy) }
         }
-        let timeout = limits.timeout(for: name)
+        let timeout = limits.timeout(for: capability)
         let invocation = NamusKitLanguage.Capability.Invocation(arguments: values)
         do {
             let result = try await Deadline.run(
                 within: timeout,
                 on: stopwatch,
-                onLateEnd: Self.noteLateEnd(of: name, in: log)
-            ) { @MainActor [weak self] in
-                // The slot is held until the call really ends, in time or not, so a call that outlives its timeout
-                // still keeps a second one from running beside it.
-                defer { if isExclusive { self?.runningExclusive.remove(name) } }
-                return try await capability.perform(invocation)
-            }
-            let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: types) } ?? .null
-            guard let fitted else {
+                orThrow: StoppedWaiting.init,
+                onLateEnd: Self.noteLateEnd(of: name, in: log),
+                { @MainActor [weak self] in
+                    // The slot is held until the call really ends, in time or not, so a call that outlives its
+                    // timeout still keeps a second one from running beside it.
+                    defer { if isExclusive { self?.runningExclusive.remove(name) } }
+                    return try await capability.perform(invocation)
+                }
+            )
+            guard let fitted = fit(result, of: capability, by: content) else {
                 log.error("\(public: name) failed: its result doesn't fit its declared type")
                 return .failed(.failed)
             }
             log.info("\(public: name) succeeded")
             return .succeeded(fitted)
-        } catch is Deadline.Passed {
-            log.error("\(public: name) failed: it didn't end within \(timeout)")
+        } catch StoppedWaiting.timedOut {
+            // Only a call with a timeout can pass it.
+            log.error("\(public: name) failed: it didn't end within \(timeout ?? .zero)")
             return .failed(failure())
-        } catch is CancellationError {
+        } catch StoppedWaiting.cancelled, is CancellationError {
             log.info("\(public: name) was cancelled")
             return .failed(.cancelled)
         } catch {
             log.error("\(public: name) failed: \(error)")
             return .failed(failure())
         }
+    }
+
+    /// `result`, what `capability` returned, as `then` reads it: rebuilt by `content` as content of the capability's
+    /// declared result type, less the items of its lists that don't fit, which it notes at warning; null when the
+    /// capability declares none; nil when the result doesn't fit as a whole.
+    private func fit(
+        _ result: Value,
+        of capability: NamusKitLanguage.Capability,
+        by content: ContentDecoder
+    ) -> Value? {
+        guard let type = capability.result else { return .null }
+        guard let rebuilt = try? content.rebuild(result, as: type) else { return nil }
+        if rebuilt.droppedItems > 0 {
+            log.warning(
+                """
+                \(public: capability.name) dropped \(rebuilt.droppedItems) item(s) of its result that don't fit \
+                \(public: type)
+                """
+            )
+        }
+        return rebuilt.value
     }
 
     /// Notes in `log` how the capability `name` ended after its caller stopped waiting; its result is dropped. At
@@ -108,8 +133,8 @@ extension ActionRunner {
     ///
     /// Where a sensitive value may go isn't checked here: the validator proved it from the declared types, field by
     /// field, before the app could load. The renderer's own sensitivity errs towards sensitive (a row whose record
-    /// holds any sensitive field counts as sensitive whole) because it only decides how a value is drawn; refusing
-    /// with it would turn away a row's id the validator knows isn't personal.
+    /// holds a sensitive field at any depth counts as sensitive whole) because it only decides how a value is drawn
+    /// and passed on; refusing with it would turn away a row's id the validator knows isn't personal.
     func checkedArguments(
         _ arguments: [Identifier: ArgumentValue],
         for parameters: [ParameterDeclaration],

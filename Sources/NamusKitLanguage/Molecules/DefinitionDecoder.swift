@@ -255,35 +255,41 @@ extension DefinitionDecoder {
                 records.append(RecordType(name, fields: fields))
             }
         }
+        let endpoints = root.optionalObject("endpoints")?.identifierMap { endpoint in
+            DataDefinition.Endpoint(
+                backend: endpoint.identifier("backend"),
+                method: parse(
+                    endpoint.member("method"), "method", placeholder: .get, DataDefinition.Method.init(rawValue:)
+                ),
+                path: endpoint.member("path").elementValues.map { part($0) },
+                parameters: parameters(endpoint.optionalObject("params")),
+                query: Dictionary(
+                    uniqueKeysWithValues: (endpoint.optionalObject("query")?.sortedMembers ?? []).map {
+                        ($0.0, part($0.1))
+                    }
+                ),
+                body: endpoint.optionalObject("body")?.identifierMap { $0.identifier("param") } ?? [:],
+                response: valueType(endpoint.member("response")) ?? .string,
+                responseMark: DataDefinition.ResponseMark(sensitive: endpoint.optionalBool("sensitive")),
+                maximumResponseBytes: endpoint.optionalInteger("maxResponseBytes"),
+                isIdempotent: endpoint.optionalBool("isIdempotent"),
+                timeout: endpoint.optionalString("timeout").flatMap(DurationText.duration(from:))
+            )
+        } ?? [:]
         return DataDefinition(
             version: root.version,
             id: root.identifier("id"),
             records: records,
             enumerations: enumerations,
-            endpoints: root.optionalObject("endpoints")?.identifierMap { endpoint in
-                DataDefinition.Endpoint(
-                    backend: endpoint.identifier("backend"),
-                    method: parse(
-                        endpoint.member("method"), "method", placeholder: .get, DataDefinition.Method.init(rawValue:)
-                    ),
-                    path: endpoint.member("path").elementValues.map { part($0) },
-                    parameters: parameters(endpoint.optionalObject("params")),
-                    query: Dictionary(
-                        uniqueKeysWithValues: (endpoint.optionalObject("query")?.sortedMembers ?? []).map {
-                            ($0.0, part($0.1))
-                        }
-                    ),
-                    body: endpoint.optionalObject("body")?.identifierMap { $0.identifier("param") } ?? [:],
-                    response: valueType(endpoint.member("response")) ?? .string,
-                    maximumResponseBytes: endpoint.optionalInteger("maxResponseBytes"),
-                    isIdempotent: endpoint.optionalBool("isIdempotent"),
-                    timeout: endpoint.optionalString("timeout").flatMap(DurationText.duration(from:))
-                )
-            } ?? [:],
+            endpoints: endpoints,
             sources: root.optionalObject("sources")?.identifierMap { source in
                 let origin: DataDefinition.Origin
+                // A source whose endpoint says its every response is personal data is sensitive, whatever it's asked.
+                var readsSensitiveEndpoint = false
                 if let endpoint = source.optionalIdentifier("endpoint") {
                     origin = .endpoint(endpoint)
+                    readsSensitiveEndpoint = endpoints[endpoint]?
+                        .isResponseSensitive(sentSensitiveValue: false, readBy: .source) == true
                 } else if let provider = source.optionalString("provider").flatMap(QualifiedName.init(rawValue:)) {
                     origin = .provider(provider)
                 } else if let socket = source.optionalObject("socket") {
@@ -308,7 +314,7 @@ extension DefinitionDecoder {
                         )
                     },
                     pageSize: source.optionalInteger("pageSize"),
-                    isSensitive: source.bool("sensitive")
+                    isSensitive: source.bool("sensitive") || readsSensitiveEndpoint
                 )
             } ?? [:]
         )
