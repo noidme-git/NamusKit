@@ -2,10 +2,10 @@ screen Ask() {
   state asked: bool plain = false
 
   action ask() {
-    try await permission.request("camera")
-    try await permission.request("microphone")
-    try await permission.request("location")
-    try await permission.request("contacts")
+    await permission.request("camera")
+    await permission.request("microphone")
+    await permission.request("location")
+    await permission.request("contacts")
     asked = true
   }
 

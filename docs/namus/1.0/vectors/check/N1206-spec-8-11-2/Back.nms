@@ -1,5 +1,5 @@
 screen Back() {
   Button("Back") {
-    on tap { try await navigate.back() }
+    on tap { await navigate.back() }
   }
 }

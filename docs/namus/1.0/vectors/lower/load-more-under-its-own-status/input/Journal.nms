@@ -5,7 +5,7 @@ screen Journal() {
     Text("Journal")
     if entries.hasMore && !entries.isRefreshing {
       Button("Load more") {
-        on tap { try await data.loadMore(entries) }
+        on tap { await data.loadMore(entries) }
       }
     }
   }

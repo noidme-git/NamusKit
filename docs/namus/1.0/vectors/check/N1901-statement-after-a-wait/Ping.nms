@@ -7,7 +7,7 @@ screen Ping() {
   action ping() {
     if isOn {
       do {
-        try await data.reload(posts)
+        await data.reload(posts)
       } catch {
         failed = true
       }

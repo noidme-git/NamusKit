@@ -2,7 +2,7 @@ screen Reload() {
   source posts = feeds.posts()
 
   action reload() {
-    try await data.reload(post)
+    await data.reload(post)
   }
 
   Text("Reload")

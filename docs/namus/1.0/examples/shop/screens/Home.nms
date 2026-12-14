@@ -4,7 +4,7 @@ screen Home() {
 
   source products = shop.products()
 
-  on refresh { try await data.reload(products) }
+  on refresh { await data.reload(products) }
 
   match products {
     case .loading => ProgressView()
@@ -17,7 +17,7 @@ screen Home() {
       ) {
         slot actions {
           Button("Try Again", style: .secondary) {
-            on tap { try await data.reload(products) }
+            on tap { await data.reload(products) }
           }
         }
       }

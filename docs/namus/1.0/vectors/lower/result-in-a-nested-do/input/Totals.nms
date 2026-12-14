@@ -3,10 +3,10 @@ screen Totals() {
   state isBig: bool plain = false
 
   action send() {
-    let a = try await receipts.first()
+    let a = await receipts.first()
     do {
       total = a.count
-      try await receipts.second()
+      await receipts.second()
     } catch {
       total = a.count + 1
     } finally {

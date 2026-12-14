@@ -9,7 +9,7 @@ screen Ping() {
     if isOn {
       if isNear {
         do {
-          try await data.reload(posts)
+          await data.reload(posts)
         } catch {
           failed = true
         }

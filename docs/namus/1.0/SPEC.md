@@ -1398,9 +1398,11 @@ DoStatement : `do` Block[Action] `catch` Identifier? Block[Action] ( `finally` B
   and no index: `isAdding = true`, `app.cartCount = receipt.lineCount`. Any other left side is N1042, with
   the span of the whole left side.
 - An effect call stands alone. It is a whole statement, the whole value of a `let`, or the whole right side
-  of an assignment: name the result first (`let receipt = try await shop.addToCart(…)`), then use it. A token
+  of an assignment: name the result first (`let receipt = await shop.addToCart(…)`), then use it. A token
   after the effect call other than the end of the statement is N1039, and so is `try` or `await` inside an
-  expression, as in `f(try g())`.
+  expression, as in `f(await g())`.
+- `await` marks a call that finishes later (8.11.2). A `try` before `await` adds nothing: the compiler reads
+  `try await E` as `await E`, and the formatter removes the `try` (6.2). `try?` is chapter 10's (D32).
 - `catch` may name the error it catches: `catch error { … }`. The name is written exactly when the block
   reads it (8.4.5), so a block that does not read the error is `catch { … }`.
 - `else`, `catch` and `finally` follow the closing `}` on the same line. At the start of a line they are N1032.
@@ -1412,7 +1414,7 @@ Example:
 action addToCart() {
   isAdding = true
   do {
-    let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
+    let receipt = await shop.addToCart(productID: productID, quantity: quantity)
     app.cartCount = receipt.lineCount
   } catch {
     alert.show(addFailed)
@@ -1448,13 +1450,13 @@ screen Cart() {
   state total: money plain = money(0, "INR")
 
   action refresh() {
-    total = try await shop.total() ?? total
+    total = await shop.total() ?? total
   }
 }
 ```
 
-N1039 at line 5, column 13. Write `let fresh = try await shop.total()` on one line and `total = fresh` on
-the next.
+N1039 at line 5, column 13. Write `let fresh = await shop.total()` on one line and `total = fresh` on the
+next.
 
 ### 5.8 Functions and control flow
 
@@ -1933,7 +1935,7 @@ screen Home() {
 | N1036 | missingLineBreak | syntax | the token that starts the second item | Two members, statements, fields or cases on one line. Put each on its own line. |
 | N1037 | parenthesizedLambda | syntax | from `(` to `=>` | A lambda with one parameter has no parentheses: `x => e`. |
 | N1038 | strayModifier | syntax | the `.` | A modifier follows a component call. |
-| N1039 | effectNotAlone | syntax | the `try` or `await` | An effect call stands alone, and `try` and `await` start it. Name its result with `let`, then use it. |
+| N1039 | effectNotAlone | syntax | the `try` or `await` | An effect call stands alone, and `await` starts it. Name its result with `let`, then use it. |
 | N1040 | emptyArm | syntax | the token after `=>` | An arm needs a statement. Write `{}` for an arm that does nothing. |
 | N1041 | typeClose | syntax | the `>=` | In a type, write `> =` with a space. |
 | N1042 | assignmentTarget | syntax | the left side | Only a name, or names joined by `.`, can be assigned. |
@@ -1987,6 +1989,7 @@ The formatter changes only these. Each one is a second spelling of one meaning (
 7. A source's type is removed: `source x: loadable<T> = e` becomes `source x = e`. The type is the one its
    endpoint gives (8.8.6). The formatter knows no endpoint, so it removes a written type whether or not it is
    right; the compiler checks a type that is still written.
+8. A `try` directly before `await` is removed: `try await E` becomes `await E` (8.11.2). `try?` stays.
 
 The formatter never changes the order of declarations, statements, arguments, parameters, fields, cases,
 arms, elements, buttons or entries, the digits of a number, the parentheses an author wrote, a name, or
@@ -2351,7 +2354,7 @@ screen Product(productID: id plain) {
   action addToCart() {
     isAdding = true
     do {
-      let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
+      let receipt = await shop.addToCart(productID: productID, quantity: quantity)
       app.cartCount = receipt.lineCount
     } catch {
       alert.show(addFailed)
@@ -2378,9 +2381,9 @@ screen Product(productID: id plain) {
 ```
 
 What changed: the imports are sorted and a blank line follows them; the members are in group order (6.7);
-the source lost its type; `ScrollView()` lost its empty `()`; the modifier is on its own line; the long call
-broke at its argument list and kept its trailing comment; the `finally` block and the alert are on lines of
-their own.
+the source lost its type; `try` before `await` is gone; `ScrollView()` lost its empty `()`; the modifier is
+on its own line; the long call broke at its argument list and kept its trailing comment; the `finally` block
+and the alert are on lines of their own.
 
 ### 6.12 Format diagnostics
 
@@ -2769,7 +2772,7 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 | a `for` | its element name and its position name | in its `key` expression and its block |
 | a `match` arm | its payload name | in the arm's statements |
 | a lambda | its parameter | in its body |
-| an effect result | the name of `let n = try await …` | in the statements after it, to the end of its block |
+| an effect result | the name of `let n = await …` | in the statements after it, to the end of its block |
 | a `catch` | its name, if it has one | in the `catch` block |
 
 Where D35 applies, a result name or a `catch` name is still visible and resolves, and reading it is N1901
@@ -2883,11 +2886,11 @@ A name that a statement or a pattern gives only so that something can read it MU
 - the payload name of `.loaded` or `.failed` in a `match` arm;
 - the name of a `catch`;
 - the position name of a `for`;
-- the name of `let n = try await …`.
+- the name of `let n = await …`.
 
 A name that nothing in its scope reads is N1110, with the span of the name. Leave it out: `case .loaded =>`,
-`} catch {`, `for e in xs key k`, `try await E`. So each statement has one spelling, and every name a reader
-sees is used. The grammar requires the element name of a `for` and the parameter of a lambda, so this rule
+`} catch {`, `for e in xs key k`, `await E`. So each statement has one spelling, and every name a reader sees
+is used. The grammar requires the element name of a `for` and the parameter of a lambda, so this rule
 does not apply to them.
 
 Counter-example: a `catch` that names an error it does not read. `app.nms` is the corpus manifest with
@@ -2899,7 +2902,7 @@ screen Camera() {
 
   action ask() {
     do {
-      let granted = try await permission.request("camera")
+      let granted = await permission.request("camera")
       isAllowed = granted
     } catch error {
       isAllowed = false
@@ -3206,7 +3209,7 @@ The functions are the closed list of 0.1 §4, with `count` taking one argument a
   - anything else is N1107. That is a value, since no value can be called: `env.locale(1)`, or `p.title(1)`
     with `p` a parameter. It is also an endpoint without `backend`, which is not an effect:
     `Text(live.feed())` with `feed` a socket endpoint. As an action statement such a call is N1107 too, with
-    or without `try await`, and no N1206 follows.
+    or without `await`, and no N1206 follows.
 - A lambda is allowed only as the argument the table shows. In M1 it has one parameter, and its body does
   not read the parameter of an enclosing lambda (chapter 10).
 - As in 0.1 §4, a text function never gives words to show: `length` and the others read text and give a
@@ -4280,12 +4283,12 @@ capability in the vocabulary. An effect that **finishes later** may fail, and ha
 | a capability, `c.name(…)` | its parameters, labelled | yes | its declared result |
 
 - **Rule: effects only in actions.** An effect is called only as an action statement: on its own, as the
-  value of `let n = try await …`, or as the right side of an assignment it is the whole of. An effect
+  value of `let n = await …`, or as the right side of an assignment it is the whole of. An effect
   anywhere else, such as inside an expression or a view's argument, is N1205 at the callee. A call of a
   built-in function as a statement does nothing, and is N1107.
-- **Rule: `try await` says it waits.** An effect that finishes later is written `try await E`. One that
-  finishes at once, and an action call, are written without `try` and `await`. Either mistake is N1206 at the
-  callee. `try?` is chapter 10's.
+- **Rule: `await` says it waits.** An effect that finishes later is written `await E`. One that finishes at
+  once, and an action call, are written without `await`. Either mistake is N1206 at the callee, and so is
+  `try` without `await`. `try await E` is read as `await E` (6.2). `try?` is chapter 10's.
 - The capabilities a project uses MUST be in `needs`, and each needs the trigger 0.1 §8 gives it: the four
   built-in ones run only from a person's own action (N0501, N0504; 8.12).
 
@@ -4294,12 +4297,12 @@ Counter-example: waiting on an effect that finishes at once.
 ```
 screen Back() {
   Button("Back") {
-    on tap { try await navigate.back() }
+    on tap { await navigate.back() }
   }
 }
 ```
 
-N1206 at line 3, column 24.
+N1206 at line 3, column 20.
 
 #### 8.11.3 Statements
 
@@ -4308,7 +4311,7 @@ N1206 at line 3, column 24.
 | `x = e` | `x` is a state of the screen, or `app.x` a state of the manifest. A field of a state is chapter 10's; anything else is N1204. `e` is accepted as the state's type (N0401). |
 | a call | an effect of 8.11.2 or an action call |
 | `if c { … }` | `c` is a `bool` (N0401). See the rule below. |
-| `try await E`, `let n = try await E` | the shapes below |
+| `await E`, `let n = await E` | the shapes below |
 | `do { … } catch n { … } finally { … }` | the shapes below; the name `n` and `finally` are optional |
 | `else` after an `if`; `for`, `match`, `return`, and `let` of an expression | chapter 10's |
 
@@ -4329,11 +4332,11 @@ Between two actions of a list that do not wait, nothing but the list's own write
 **Rule: the shapes of an effect that finishes later.** An effect that finishes later is written in one of two
 shapes. Any other place is chapter 10's.
 
-1. **At the top level** of the block of an `action`, an `on` handler or an alert button: `try await E` or
-   `let n = try await E`. The statements after it, to the end of that block, run only if `E` succeeds. If
+1. **At the top level** of the block of an `action`, an `on` handler or an alert button: `await E` or
+   `let n = await E`. The statements after it, to the end of that block, run only if `E` succeeds. If
    it fails, the action ends and the runtime shows its own words (0.1 §8).
 2. **In a `do` block**: the block's statements before the first effect that finishes later; that effect,
-   `try await E` or `let n = try await E`; then statements in which every effect that finishes later is in a
+   `await E` or `let n = await E`; then statements in which every effect that finishes later is in a
    nested `do` with a `catch`. If `E` fails, the `catch` block runs, with its name, if it has one, bound to the
    error, whose `kind` is an `ErrorKind`. The `finally` block runs after either. A `do` block with no effect
    that finishes later is chapter 10's (D32), and so is an empty `catch` block (D42): 0.1 runs no empty list,
@@ -4399,10 +4402,10 @@ screen Ask() {
   state asked: bool plain = false
 
   action ask() {
-    try await permission.request("camera")
-    try await permission.request("microphone")
-    try await permission.request("location")
-    try await permission.request("contacts")
+    await permission.request("camera")
+    await permission.request("microphone")
+    await permission.request("location")
+    await permission.request("contacts")
     asked = true
   }
 
@@ -4564,14 +4567,14 @@ screen Share() {
   state note: string plain = ""
 
   on appear {
-    try await share.show(text: note)
+    await share.show(text: note)
   }
 
   Text(note)
 }
 ```
 
-N0504 in `Share.nms` at line 5, column 15.
+N0504 in `Share.nms` at line 5, column 11.
 
 ### 8.13 Static diagnostics
 
@@ -4588,13 +4591,13 @@ N0504 in `Share.nms` at line 5, column 15.
 | N1107 | wrongCallee | static | the callee | What is called does not fit here, such as a screen drawn as a view or a POST endpoint read as a source. |
 | N1108 | unknownModifier | static | the modifier's name | No such modifier. The message names the nearest. |
 | N1109 | exclusiveProperties | static | the first token of the second property or entry; for a property its endpoint does not take (8.8.5), its name | Two properties or entries exclude each other, or a property does nothing on this endpoint. Keep one, or remove it. |
-| N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `try await E`. |
+| N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `await E`. |
 | N1201 | interpolationNotText | static | the first `{` | Interpolation makes words, so it belongs in text. Choose between words with `if`, or pass the value. |
 | N1202 | missingCase | static | the `match` keyword | Not every case is matched, or a match over an open enumeration has no `case _`. Add an arm for each case the message lists, or `case _`. |
 | N1203 | unreachableCase | static | the pattern | An arm above already matches this case. Remove it. |
 | N1204 | notAssignable | static | the left side | Only state can be assigned. |
 | N1205 | effectOutsideAction | static | the callee | An effect runs only as an action statement. Move it into an action. |
-| N1206 | awaitMismatch | static | the callee | Write `try await` for an effect that finishes later, and only for one. |
+| N1206 | awaitMismatch | static | the callee | Write `await` for an effect that finishes later, and only for one. `try` alone marks nothing. |
 | N1207 | placeholderMismatch | static | the string literal | A translation has a placeholder at a position, or of a kind, that the text does not have; a `%` that starts no placeholder; or placeholders both with and without a position (8.7.3). Fix the translation in the catalog. |
 
 Every code in this table is an error.
@@ -4648,7 +4651,7 @@ A name in an expression lowers to a path of the 0.1 formula language (0.1 §4):
 | the element name `e` of a `for` | `e` |
 | the position name of a `for` | `index` |
 | a lambda's parameter | `it` |
-| the result name of `let n = try await …` | `result` |
+| the result name of `let n = await …` | `result` |
 | the name of `catch` | `error` |
 
 A field access `.f` or an index `[i]` that is not part of a row above is written after what it follows, by
@@ -4930,7 +4933,7 @@ Actions(B, cond):
         state's type)}, cond).
      b. If s is `if c { C }`, append the actions of Actions(C, And(cond, c)).
      c. If s is a call of an effect that finishes at once, append Act(Effect(s), cond).
-     d. If s is `try await E` or `let n = try await E`: let a be Effect(E). (Such a statement is at the top
+     d. If s is `await E` or `let n = await E`: let a be Effect(E). (Such a statement is at the top
         level of its block (8.11.3), so cond is none.) If statements follow s in B, set a.then to
         Actions(those statements, none). Append a, and return out.
      e. Otherwise s is `do { D } catch n { C } finally { F }`, with or without the name n and the finally
@@ -5110,7 +5113,7 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D29 | an `action` with parameters, and an action call with arguments | 5.4 | M2 | the first parameter or argument |
 | D30 | `else` in an action | 5.7 | M3 | the `else` |
 | D31 | `for`, `match`, `return`, and a `let` of an expression, in an action | 5.7, 5.8 | M3 | |
-| D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try`, or the `do` |
+| D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try` or `await` that starts the effect call, or the `do` |
 | D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M3 | the `if` |
 | D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M3 | the left side |
 | D35 | reading a result name after a later effect that finishes later at the top level of the same block, or after the effect of a `do` nested in its scope; reading the name of a `catch` in the `catch` block of a `do` nested in its block (8.11.3) | 5.7 | M3 | the name |
@@ -5238,8 +5241,8 @@ screen Notes() {
   state total: integer plain = 0
 
   action send() {
-    let a = try await receipts.first()
-    try await receipts.second()
+    let a = await receipts.first()
+    await receipts.second()
     total = a.count
   }
 

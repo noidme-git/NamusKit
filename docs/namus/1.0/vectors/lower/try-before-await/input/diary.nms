@@ -1,0 +1,10 @@
+type Receipt {
+  id: id plain
+}
+
+endpoint save(note: string sensitive) -> Receipt plain {
+  backend: .vault
+  method: .post
+  path: "notes"
+  body: ["note": note]
+}

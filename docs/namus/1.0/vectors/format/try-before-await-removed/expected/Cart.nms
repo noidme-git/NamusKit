@@ -1,0 +1,6 @@
+screen Cart() {
+  action add() {
+    await shop.add()
+    let n = await shop.count()
+  }
+}

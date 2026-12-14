@@ -6,7 +6,7 @@ screen Home() {
   state saved: bool plain = false
 
   action keep() {
-    try await account.save(note: draft)
+    await account.save(note: draft)
     saved = true
   }
 
@@ -37,7 +37,7 @@ screen Home() {
         on tap { clear() }
       }
       Button("Help") {
-        on tap { try await link.open(.help, topic: "notes") }
+        on tap { await link.open(.help, topic: "notes") }
       }
     }
   }

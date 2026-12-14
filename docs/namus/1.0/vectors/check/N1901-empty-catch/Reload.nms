@@ -3,7 +3,7 @@ screen Reload() {
 
   action reload() {
     do {
-      try await data.reload(posts)
+      await data.reload(posts)
     } catch {}
   }
 

@@ -6,7 +6,7 @@ screen Visit() {
     case .loading => ProgressView()
     case .empty =>
       Button("Refresh the news") {
-        on tap { try await data.reload(news) }
+        on tap { await data.reload(news) }
       }
     case .failed => Text("Couldn't load")
     case .loaded(r) => Text(r.note)

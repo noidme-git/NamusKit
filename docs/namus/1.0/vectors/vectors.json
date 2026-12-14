@@ -256,7 +256,7 @@
     "file": "Cart.nms",
     "span": {
      "start": 95,
-     "end": 98,
+     "end": 100,
      "line": 5,
      "column": 13
     }
@@ -534,8 +534,8 @@
     "code": "N1110",
     "file": "Camera.nms",
     "span": {
-     "start": 180,
-     "end": 185,
+     "start": 176,
+     "end": 181,
      "line": 8,
      "column": 13
     }
@@ -1132,10 +1132,10 @@
     "code": "N1206",
     "file": "Back.nms",
     "span": {
-     "start": 58,
-     "end": 71,
+     "start": 54,
+     "end": 67,
      "line": 3,
-     "column": 24
+     "column": 20
     }
    }
   },
@@ -1195,8 +1195,8 @@
     "code": "N0606",
     "file": "Ask.nms",
     "span": {
-     "start": 251,
-     "end": 256,
+     "start": 235,
+     "end": 240,
      "line": 9,
      "column": 5
     }
@@ -1237,10 +1237,10 @@
     "code": "N0504",
     "file": "Share.nms",
     "span": {
-     "start": 78,
-     "end": 88,
+     "start": 74,
+     "end": 84,
      "line": 5,
-     "column": 15
+     "column": 11
     }
    }
   },
@@ -1363,8 +1363,8 @@
     "code": "N1901",
     "file": "Notes.nms",
     "span": {
-     "start": 152,
-     "end": 153,
+     "start": 144,
+     "end": 145,
      "line": 7,
      "column": 13
     }
@@ -2599,10 +2599,10 @@
     "code": "N0501",
     "file": "Send.nms",
     "span": {
-     "start": 59,
-     "end": 69,
+     "start": 55,
+     "end": 65,
      "line": 3,
-     "column": 24
+     "column": 20
     }
    }
   },
@@ -2918,8 +2918,8 @@
     "code": "N1901",
     "file": "Reload.nms",
     "span": {
-     "start": 120,
-     "end": 125,
+     "start": 116,
+     "end": 121,
      "line": 7,
      "column": 7
     }
@@ -2940,8 +2940,8 @@
     "code": "N1901",
     "file": "Ping.nms",
     "span": {
-     "start": 279,
-     "end": 283,
+     "start": 275,
+     "end": 279,
      "line": 14,
      "column": 7
     }
@@ -3356,10 +3356,10 @@
     "code": "N0303",
     "file": "Reload.nms",
     "span": {
-     "start": 96,
-     "end": 100,
+     "start": 92,
+     "end": 96,
      "line": 5,
-     "column": 27
+     "column": 23
     },
     "candidates": [
      "posts"
@@ -3577,8 +3577,8 @@
     "code": "N1901",
     "file": "Ping.nms",
     "span": {
-     "start": 349,
-     "end": 353,
+     "start": 345,
+     "end": 349,
      "line": 17,
      "column": 7
     }
@@ -3599,8 +3599,8 @@
     "code": "N1901",
     "file": "Notes.nms",
     "span": {
-     "start": 228,
-     "end": 229,
+     "start": 220,
+     "end": 221,
      "line": 10,
      "column": 15
     }
@@ -4081,8 +4081,8 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 163,
-     "end": 169,
+     "start": 159,
+     "end": 165,
      "line": 8,
      "column": 7
     }
@@ -4499,8 +4499,8 @@
     "code": "N1901",
     "file": "Retry.nms",
     "span": {
-     "start": 294,
-     "end": 301,
+     "start": 286,
+     "end": 293,
      "line": 13,
      "column": 19
     }
@@ -5842,10 +5842,10 @@
     "code": "N0505",
     "file": "Visit.nms",
     "span": {
-     "start": 216,
-     "end": 227,
+     "start": 212,
+     "end": 223,
      "line": 9,
-     "column": 28
+     "column": 24
     }
    },
    "note": "The phase of `record` is sensitive, and a reload of another source tells its backend that phase. Only a reload of `record` itself is allowed there (8.6)."
@@ -5947,13 +5947,13 @@
     "code": "N1107",
     "file": "Offers.nms",
     "span": {
-     "start": 62,
-     "end": 75,
+     "start": 58,
+     "end": 71,
      "line": 3,
-     "column": 24
+     "column": 20
     }
    },
-   "note": "A bundled endpoint is not an effect, so its call is N1107 with or without `try await`, and no N1206 follows (8.5.6)."
+   "note": "A bundled endpoint is not an effect, so its call is N1107 with or without `await`, and no N1206 follows (8.5.6)."
   },
   {
    "id": "check-N0505-load-more-under-another-sensitive-value",
@@ -5969,10 +5969,10 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 218,
-     "end": 231,
+     "start": 214,
+     "end": 227,
      "line": 9,
-     "column": 28
+     "column": 24
     }
    },
    "note": "The condition reads the sensitive state `draft` beside the status of `entries`, so it is not made only from `entries`: the next page would tell its backend that `draft` is not empty (8.6)."
@@ -6130,6 +6130,28 @@
     }
    },
    "note": "The endpoint gives `list<string>`, so the source's type is `loadable<list<string>>`. A written type is checked; the formatter removes it (6.2)."
+  },
+  {
+   "id": "check-N1206-try-without-await",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N1206-try-without-await",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1206",
+    "file": "Back.nms",
+    "span": {
+     "start": 52,
+     "end": 65,
+     "line": 3,
+     "column": 18
+    }
+   },
+   "note": "`try` alone marks nothing: an effect that finishes at once is written bare, and one that finishes later with `await` (8.11.2)."
   },
   {
    "id": "format-spacing",
@@ -6467,6 +6489,19 @@
    "expect": {
     "outcome": "accepted",
     "formatted": "format/source-type-removed/expected/Feed.nms"
+   }
+  },
+  {
+   "id": "format-try-before-await-removed",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.2",
+   "input": "format/try-before-await-removed/input/Cart.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/try-before-await-removed/expected/Cart.nms"
    }
   },
   {
@@ -7021,6 +7056,24 @@
     }
    },
    "note": "The decision reaches the do in the called action: its endpoint's backend allows sensitive values, and its catch writes sensitive state (8.6, at any depth)."
+  },
+  {
+   "id": "lower-try-before-await",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "lower/try-before-await/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/diary.namus.json": "lower/try-before-await/data/diary.namus.json",
+     "screens/journal.namus.json": "lower/try-before-await/screens/journal.namus.json"
+    }
+   },
+   "note": "The compiler reads `try await E` as `await E`, so the bundle is the one of lower-decision-through-a-called-do, byte for byte (6.2, 9.10)."
   },
   {
    "id": "lower-source-that-sends-a-sensitive-value",

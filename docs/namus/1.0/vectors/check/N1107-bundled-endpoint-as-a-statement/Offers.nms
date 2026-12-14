@@ -1,5 +1,5 @@
 screen Offers() {
   Button("Reload") {
-    on tap { try await promos.offers() }
+    on tap { await promos.offers() }
   }
 }

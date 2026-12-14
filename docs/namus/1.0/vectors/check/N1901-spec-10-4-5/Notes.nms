@@ -2,8 +2,8 @@ screen Notes() {
   state total: integer plain = 0
 
   action send() {
-    let a = try await receipts.first()
-    try await receipts.second()
+    let a = await receipts.first()
+    await receipts.second()
     total = a.count
   }
 

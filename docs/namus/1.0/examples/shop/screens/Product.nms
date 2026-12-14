@@ -7,12 +7,12 @@ screen Product(productID: id plain) {
   state isAdding: bool plain = false
   state showsAdded: bool plain = false
 
-  on refresh { try await data.reload(product) }
+  on refresh { await data.reload(product) }
 
   action addToCart() {
     isAdding = true
     do {
-      let summary = try await shop.addToCart(productID: productID, quantity: quantity)
+      let summary = await shop.addToCart(productID: productID, quantity: quantity)
       app.cartCount = summary.lineCount
       showsAdded = true
     } catch {
@@ -39,7 +39,7 @@ screen Product(productID: id plain) {
       ) {
         slot actions {
           Button("Try Again", style: .secondary) {
-            on tap { try await data.reload(product) }
+            on tap { await data.reload(product) }
           }
         }
       }

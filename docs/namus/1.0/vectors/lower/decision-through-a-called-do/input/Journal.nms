@@ -3,7 +3,7 @@ screen Journal(note: string sensitive) {
 
   action save() {
     do {
-      try await diary.save(note: note)
+      await diary.save(note: note)
     } catch {
       failed = true
     }
