@@ -26,6 +26,34 @@ public struct DataDefinition: Hashable, Sendable {
         case parameter(Identifier)
     }
 
+    /// What an endpoint says about whether its response holds personal data, as its `sensitive` key does.
+    public enum ResponseMark: Hashable, Sendable {
+        /// `"sensitive": false`: a response holds personal data only when its request sent some.
+        case plain
+        /// `"sensitive": true`: every response holds personal data, wherever it's read.
+        case sensitive
+        /// No `sensitive` key: `api.send`'s result is treated as personal data, and a source's value is as sensitive
+        /// as the source and its request make it.
+        case unstated
+
+        /// The mark the `sensitive` key states: `false`, `true`, or nil when there's no key.
+        init(sensitive: Bool?) {
+            self = switch sensitive {
+            case false?: .plain
+            case true?: .sensitive
+            case nil: .unstated
+            }
+        }
+    }
+
+    /// Where an endpoint's response is read.
+    enum ResponseReader: Hashable, Sendable {
+        /// As the `result` of `api.send`.
+        case send
+        /// As the value of a source that reads the endpoint.
+        case source
+    }
+
     /// A request the app may make to one of its backends.
     public struct Endpoint: Hashable, Sendable {
         /// The backend.
@@ -42,11 +70,9 @@ public struct DataDefinition: Hashable, Sendable {
         public let body: [Identifier: Identifier]
         /// The type of the response.
         public let response: ValueType
-        /// Whether the response holds personal data, which decides where `result` may go:
-        /// ``Capability/ResultSensitivity-swift.enum/followsArguments`` for an endpoint that says it isn't sensitive,
-        /// so its response is sensitive only when the request sent a sensitive value, and
-        /// ``Capability/ResultSensitivity-swift.enum/always`` for one that says it is or doesn't say.
-        public let responseSensitivity: Capability.ResultSensitivity
+        /// What the endpoint says about whether its response holds personal data, which decides where its response
+        /// may go.
+        public let responseMark: ResponseMark
         /// The most bytes the response may hold; nil for the standard limit.
         public let maximumResponseBytes: Int?
         /// Whether sending it twice does no more than once; nil for the method's own rule.
@@ -57,6 +83,18 @@ public struct DataDefinition: Hashable, Sendable {
 
         /// Whether the request writes: any method but GET.
         public var isWrite: Bool { method != .get }
+
+        /// Whether a response is personal data where `reader` reads it, given whether its request sent a sensitive
+        /// value: the one rule for `api.send`'s result and a source's value. A response is personal data when the
+        /// endpoint says it is, or the request sent some. An endpoint that doesn't say gives `api.send` personal data
+        /// too, while a source states its own sensitivity, and its value is otherwise as its request made it.
+        func isResponseSensitive(sentSensitiveValue: Bool, readBy reader: ResponseReader) -> Bool {
+            switch responseMark {
+            case .sensitive: true
+            case .plain: sentSensitiveValue
+            case .unstated: reader == .send || sentSensitiveValue
+            }
+        }
     }
 
     /// A live connection to a backend.

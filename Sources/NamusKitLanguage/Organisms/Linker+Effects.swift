@@ -138,7 +138,7 @@ extension Linker {
             at: pointer.appending("with"),
             sink: "the backend \(endpoint.backend)"
         )
-        let isSensitive = endpoint.responseSensitivity.isSensitive(givenSensitiveArguments: !sensitive.isEmpty)
+        let isSensitive = endpoint.isResponseSensitive(sentSensitiveValue: !sensitive.isEmpty, readBy: .send)
         return TypedValue(table.checked(endpoint.response), isSensitive: isSensitive)
     }
 
