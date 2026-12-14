@@ -142,6 +142,26 @@ struct ComponentTokensTests {
         #expect(both.names(differingFrom: Theme.Components(chip: ChipTokens(spacing: 2))) == ["bubble"])
     }
 
+    /// Each component was named in four places, the overriding and the naming among them, and a component left out
+    /// of one was neither merged nor logged, with nothing to say so.
+    @Test("Every component's tokens are registered once, by their property's name, in the order they're declared")
+    func registry() {
+        let declared = Mirror(reflecting: Theme.Components()).children.compactMap(\.label)
+        #expect(declared.count > 0)
+        #expect(Theme.Components.registry.map(\.name) == declared)
+    }
+
+    @Test("A registered component merges its own tokens and no other's, and is named where they differ")
+    func registeredMerging() {
+        let theme = Theme.Components(chip: ChipTokens(spacing: 2), filterBar: FilterBarTokens(padding: 3))
+        let part = Theme.Components(chip: ChipTokens(shape: .roundedRectangle))
+        let merged = theme.overridden(by: part)
+        #expect(merged.chip == ChipTokens(spacing: 2, shape: .roundedRectangle))
+        #expect(merged.filterBar == FilterBarTokens(padding: 3))
+        #expect(merged.names(differingFrom: theme) == ["chip"])
+        #expect(merged.names(differingFrom: Theme.Components()) == ["chip", "filterBar"])
+    }
+
     // MARK: - From the environment
 
     @Test("The environment's resolved theme carries the theme's components with each part of the app's over them")
