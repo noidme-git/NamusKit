@@ -88,8 +88,9 @@ Every value a loader reports is checked at the door before a screen sees it: Nam
 rebuilds it from the source's declared type by the rules content from the network is held to, so a field nothing
 declares is dropped, and its text, numbers, moments, lengths of time, lists and nesting must stay within what content
 may hold. An item of a list that doesn't fit is dropped, noted in the log, and the rest show; a value that doesn't fit
-as a whole fails the source, which keeps what it showed. A reload and a load of more rows each end at the endpoint's `timeout`,
-or else the limits' `loadTimeout`.
+as a whole fails the source, which keeps what it showed. A capability's result passes the same door before its `then`
+reads it, and one that doesn't fit as a whole fails the call. A reload and a load of more rows each end at the
+endpoint's `timeout`, or else the limits' `loadTimeout`.
 
 The host starts the app when it appears and when the scene comes back to the foreground, and stops it when it
 disappears or the scene goes to the background: sources stop listening while it's hidden and start again when it

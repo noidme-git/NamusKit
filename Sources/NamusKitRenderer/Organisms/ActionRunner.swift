@@ -26,6 +26,10 @@ import NamusKitUI
 /// noted, as is one that comes after its list was cancelled. A person isn't hurried: a link's question, a permission's
 /// prompt and the share sheet wait, and so does a capability that waits on the person and states it has no timeout.
 ///
+/// A capability's result reaches `then` only as the runtime's `ContentDecoder` rebuilds it, as content of its declared
+/// type: a kit's Swift built it, often from what people sent, so it's held to every rule content from the network is,
+/// and one that doesn't fit as a whole fails the action.
+///
 /// A run its budget ends (see below) stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
 /// after, because a `finally` that ran could start the very lists the budget stopped. A definition mustn't count on its
 /// `finally` to undo state when a run takes a thousand actions; the log notes the run at warning.
@@ -56,8 +60,9 @@ import NamusKitUI
 /// capability that succeeded or was cancelled; at debug each second tap dropped, each list that ended because its
 /// screen went, each list whose own navigation took its screen away, and each capability that ended after its call
 /// was cancelled; at warning each refusal, by capability and reason, each capability that ended after its timeout,
-/// each action that names something the screen doesn't hold, each navigation or alert a leaving list asked for, and
-/// each run its budget ended; at error each failure, with the error's summary. Never an argument, a value or a word.
+/// the items of a capability's result dropped as not fitting, each action that names something the screen doesn't
+/// hold, each navigation or alert a leaving list asked for, and each run its budget ended; at error each failure, with
+/// the error's summary. Never an argument, a value or a word.
 @MainActor
 final class ActionRunner {
     /// Where an action list runs: its screen, the names in scope, whether a person started it, how deeply named lists

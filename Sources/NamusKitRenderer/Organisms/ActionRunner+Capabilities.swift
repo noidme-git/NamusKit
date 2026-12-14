@@ -31,14 +31,16 @@ extension ActionRunner {
         return nil
     }
 
-    /// Calls the registered capability `name` with `arguments`, after every check.
+    /// Calls the registered capability `name` with `arguments`, after every check. Its result reaches `then` rebuilt by
+    /// the runtime's `ContentDecoder` as content of its declared type, by every rule content from the network is held
+    /// to, since a kit's Swift built it from what it was given and what people sent; one that doesn't fit fails.
     func call(
         _ name: QualifiedName,
         arguments: [Identifier: ArgumentValue],
         from origin: Origin
     ) async -> Outcome {
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
-        guard let types = runtime?.types else { return .failed(.cancelled) }
+        guard let content = runtime?.content else { return .failed(.cancelled) }
         guard let capability = runtime?.app.vocabulary.capabilities[name] else { return refuse(name, .unregistered) }
         guard let values = checkedArguments(arguments, for: capability.parameters, from: origin) else {
             return refuse(name, .badArgument)
@@ -68,8 +70,7 @@ extension ActionRunner {
                     return try await capability.perform(invocation)
                 }
             )
-            let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: types) } ?? .null
-            guard let fitted else {
+            guard let fitted = fit(result, of: capability, by: content) else {
                 log.error("\(public: name) failed: its result doesn't fit its declared type")
                 return .failed(.failed)
             }
@@ -86,6 +87,27 @@ extension ActionRunner {
             log.error("\(public: name) failed: \(error)")
             return .failed(failure())
         }
+    }
+
+    /// `result`, what `capability` returned, as `then` reads it: rebuilt by `content` as content of the capability's
+    /// declared result type, less the items of its lists that don't fit, which it notes at warning; null when the
+    /// capability declares none; nil when the result doesn't fit as a whole.
+    private func fit(
+        _ result: Value,
+        of capability: NamusKitLanguage.Capability,
+        by content: ContentDecoder
+    ) -> Value? {
+        guard let type = capability.result else { return .null }
+        guard let rebuilt = try? content.rebuild(result, as: type) else { return nil }
+        if rebuilt.droppedItems > 0 {
+            log.warning(
+                """
+                \(public: capability.name) dropped \(rebuilt.droppedItems) item(s) of its result that don't fit \
+                \(public: type)
+                """
+            )
+        }
+        return rebuilt.value
     }
 
     /// Notes in `log` how the capability `name` ended after its caller stopped waiting; its result is dropped. At

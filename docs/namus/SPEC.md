@@ -117,9 +117,10 @@ data file declares, so the language itself holds no product's rules.
 
 **Content is rebuilt, never passed along.** Content read from an endpoint, a socket, a provider or a bundled file is
 rebuilt field by field from its declared type. There's no type for a node, a formula, an action, a string key, a
-screen or a URL to open, so no content can become one. A value a provider or the app's Swift built is rebuilt by the
-same rules, read as the JSON content would carry for it, so it fits exactly when that JSON would; only a moment and a
-length of time keep their fractions of a second, held to the same range.
+screen or a URL to open, so no content can become one. A value a kit's or the app's Swift built, a provider's, a data
+loader's or a capability's result, is rebuilt by the same rules, read as the JSON content would carry for it, so it
+fits exactly when that JSON would; only a moment and a length of time keep their fractions of a second, held to the
+same range.
 
 - **A record is all or nothing.** It keeps only its declared fields, counting the others as dropped. A required field
   that's missing or doesn't fit, or an optional field that's present but doesn't fit, makes the whole record unfit;
@@ -353,7 +354,7 @@ later, optional `then` (with `result`), `catch` (with `error.kind`) and `finally
 | `link.open` | `link`, `with` | yes |
 | `share.show` | `text`, or `link` and `with` | yes |
 | `permission.request` | `permission` | yes, `result` is whether it was granted |
-| any registered capability, by name | `with` | yes, `result` is its declared result |
+| any registered capability, by name | `with` | yes, `result` is its result rebuilt as content of its declared type (section 3); one that doesn't fit fails the action |
 
 The areas of these actions, `state`, `navigate`, `alert`, `data`, `theme`, `api`, `link`, `share` and `permission`,
 belong to the language: a capability registered under one, such as `state.clear`, is refused as a `reservedName`, so
