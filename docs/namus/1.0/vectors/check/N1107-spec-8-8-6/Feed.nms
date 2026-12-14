@@ -1,5 +1,5 @@
 screen Feed() {
-  source posts = posting.send(text: "hi")
+  source posts = reviews.rate(stars: 5)
 
   Text("Feed")
 }

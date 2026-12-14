@@ -1,0 +1,10 @@
+type Visit {
+  id: id plain
+}
+
+endpoint book(patient: string sensitive) -> Visit sensitive {
+  backend: .clinic
+  method: .post
+  path: "visits"
+  body: ["patient": patient]
+}

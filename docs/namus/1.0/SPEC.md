@@ -124,8 +124,8 @@ These are choices, not gaps.
   between functions, and between components, form no cycle.
 - A screen sets no colours, fonts, sizes or radii. The theme owns them.
 - Keywords are English words. In version 1.0, diagnostics are written in English.
-- Names are ASCII. Text for people (string literals) and comments may use any script, Indic scripts
-  included (4.5).
+- Names are ASCII. Text for people (string literals) and comments may use any script, right-to-left and
+  Indic scripts included (4.5).
 
 ### 1.6 Terms
 
@@ -467,7 +467,7 @@ screen Note() {
 }
 ```
 
-N1003 at line 2, column 11.
+N1003 at line 2, column 11. Write `// Draft`.
 
 ### 4.4 Normalization
 
@@ -489,13 +489,13 @@ screen Menu() {
 }
 ```
 
-N1004 at line 2, column 8. `namus fmt` rewrites the literal to `"café"`.
+N1004 at line 2, column 8. `namus fmt` rewrites the literal to `"café"`. Write `Text("café")`.
 
-### 4.5 Text in Indic scripts
+### 4.5 Text in any script
 
-- String literals and comments may hold text in any script. For Indic scripts this includes the letters,
-  the vowel signs, the virama, the nukta and the other combining marks. None of these is a default-ignorable
-  code point, so 4.3 does not touch them.
+- String literals and comments may hold text in any script, written raw in the order it is read. For Indic
+  scripts this includes the letters, the vowel signs, the virama, the nukta and the other combining marks.
+  None of these is a default-ignorable code point, so 4.3 does not touch them.
 - U+200C and U+200D change how letters join, for example to keep a half form in Devanagari. They are allowed
   raw in string literals. Comments refuse them (4.3): a comment never reaches a person's screen, so it gives
   up the joiners and in exchange holds no invisible character at all.
@@ -504,6 +504,12 @@ N1004 at line 2, column 8. `namus fmt` rewrites the literal to `"café"`.
   QA) becomes U+0915 U+093C, and likewise U+0959..U+095F. Bengali, Gurmukhi and Odia have letters of the same
   kind. In Tamil, a vowel sign typed in two parts, U+0BC6 U+0BBE, becomes U+0BCA. A keyboard that writes the
   other form gives N1004, and `namus fmt` fixes it.
+- Right-to-left text, such as Arabic or Hebrew, is written raw too. The direction marks U+200E
+  (LEFT-TO-RIGHT MARK), U+200F (RIGHT-TO-LEFT MARK) and U+061C (ARABIC LETTER MARK) are refused raw (4.2),
+  because nothing shows them, so a string that needs one writes it as an escape, such as `\u{200f}`. In a
+  text place (8.7.1) the value passes the text rule (4.11.6) where 0.1 §3 allows a mark, and the mark
+  reaches the catalog. In any other string, such as `verbatim(…)`, the value reaches the IR, which refuses
+  every mark: N0105 (11.7).
 - Names stay ASCII (4.9). Text for people goes in string literals.
 - Columns and widths count Unicode scalar values (3.6). A conjunct written with three code points counts as
   three columns.
@@ -563,7 +569,7 @@ screen Title() {
 }
 ```
 
-N1011 at line 2, column 17.
+N1011 at line 2, column 17. Write one closed string: `title: "Shop Home"`.
 
 ### 4.7 Line ends, brackets and the NEWLINE token
 
@@ -614,6 +620,7 @@ screen Cart() {
 ```
 
 N1022 at line 1, column 15. The parser also fails at the end of the file; the lexical error comes first (4.6).
+Write the closing `}` on the line after the state.
 
 ### 4.8 Comments
 
@@ -674,12 +681,13 @@ version can widen the set of name characters (G1); it could never narrow it.
 Counter-examples:
 
 ```
-screen Shop() {
-  state कीमत: money plain = money(0.00, "INR")
+screen Fare() {
+  state preço: money plain = money(0.00, "BRL")
 }
 ```
 
-N1005 at line 2, column 9.
+N1005 at line 2, column 12: an accented letter is not ASCII either. Write
+`state price: money plain = money(0.00, "BRL")`.
 
 ```
 screen Shop() {
@@ -687,7 +695,7 @@ screen Shop() {
 }
 ```
 
-N1019 at line 2, column 13.
+N1019 at line 2, column 13. Write `state unitPrice: integer plain = 1`.
 
 ### 4.10 Keywords
 
@@ -859,7 +867,7 @@ screen Help() {
 }
 ```
 
-N1013 at line 2, column 13.
+N1013 at line 2, column 13. Write `Text("Use \{} for a set")`.
 
 #### 4.11.5 Block string literals
 
@@ -947,7 +955,7 @@ screen Flag(country: string plain) {
 }
 ```
 
-N1006 at line 2, column 8.
+N1006 at line 2, column 8. Write `Text("{country}")`: a selector goes inside the value it follows.
 
 Note: the 0.1 format's clean-text rule (section 2) refuses control characters, line feed included, in the
 strings of a definition file. Chapter 11 says how version 1.0 carries a literal whose value holds one.
@@ -957,8 +965,8 @@ strings of a definition file. Chapter 11 says how version 1.0 carries a literal 
 There is no money token and no date token. A money value and a date value are written as calls of built-in
 functions with literal arguments:
 
-- `money(499.00, "INR")`: an amount, as a decimal or integer literal, and an ISO 4217 currency code, as a
-  string literal of three capital letters.
+- `money(12.50, "EUR")`: an amount, as a decimal or integer literal, and an ISO 4217 currency code, as a
+  string literal of three capital letters. `money(1200, "JPY")` writes the amount as an integer literal.
 - `date("2026-12-11T09:30:00Z")`: a date and time with an offset, in the form RFC 3339 defines.
 
 The syntactic grammar reads both as ordinary calls (5.9). Chapter 8 says when such a call is a constant and
@@ -1340,7 +1348,7 @@ screen Tags() {
 }
 ```
 
-N1041 at line 2, column 26.
+N1041 at line 2, column 26. Write `state tags: list<string> plain = []`.
 
 ### 5.6 Views
 
@@ -1390,7 +1398,7 @@ component PriceBlock(price: money plain, original: money? plain) {
   HStack(alignment: .firstTextBaseline, spacing: .small) {
     PriceText(price, emphasis: .prominent)
     if original != null {
-      OriginalPriceText(original, caption: "MRP")
+      OriginalPriceText(original, caption: "Was")
     }
   }
   .a11y(combine: true)
@@ -1407,12 +1415,12 @@ component Loading() {
 }
 ```
 
-N1043 at line 3, column 5.
+N1043 at line 3, column 5. Write `ProgressView()`.
 
 Counter-example: a modifier after an `if`, not after a component call.
 
 ```
-component Note(text: string plain) {
+component Caption(text: string plain) {
   VStack {
     if text != "" {
       Text(text)
@@ -1422,7 +1430,7 @@ component Note(text: string plain) {
 }
 ```
 
-N1038 at line 6, column 5.
+N1038 at line 6, column 5. Write `.padding(.small)` after `Text(text)`, inside the `if`.
 
 Counter-example: an action called where a view goes.
 
@@ -1529,13 +1537,13 @@ screen Counter() {
 }
 ```
 
-N1032 at line 8, column 5.
+N1032 at line 8, column 5. Write `} else {` on one line.
 
 Counter-example: an effect call inside a larger expression.
 
 ```
 screen Cart() {
-  state total: money plain = money(0, "INR")
+  state total: money plain = money(0, "EUR")
 
   action refresh() {
     total = await shop.total() ?? total
@@ -1776,7 +1784,7 @@ Statement[Test] :
 - A clause states a contract on its declaration, whoever wrote the body (chapter 10). `uses` lists what the
   body may draw or call. `may` lists the effects it may run; there is no wildcard. `must` and `never` state
   checks. `needs` lists the capabilities of a manifest. `limits` bounds a run-time prompt.
-- A phrase is a check word followed by its operands: `contain Button`, `shows "MRP"`, `length <= 280`. The
+- A phrase is a check word followed by its operands: `contain Button`, `shows "Was"`, `length <= 280`. The
   grammar accepts any word and any operands. Chapter 10 lists the check words and the operands each takes
   (G4).
 - An example gives inputs with `given` and checks with `expect`. Examples run (chapter 10).
@@ -1792,8 +1800,8 @@ component PriceBlock(price: money plain, original: money? plain) {
   never contain Button
 
   example "discounted" {
-    given price: money(499.00, "INR"), original: money(799.00, "INR")
-    expect shows "MRP", shows Badge
+    given price: money(12.50, "EUR"), original: money(20.00, "EUR")
+    expect shows "Was", shows Badge
   }
 
   says """
@@ -1848,7 +1856,7 @@ Example: an app manifest, `app.nms`. Its property and entry names come from the 
 ```
 app Shop {
   edition: 1
-  locales: ["en", "hi", "ta", "te"]
+  locales: ["en", "ar", "de", "ja"]
 
   needs camera
 
@@ -1982,7 +1990,7 @@ screen Brace()
 }
 ```
 
-N1032 at line 2, column 1.
+N1032 at line 2, column 1. Write `screen Brace() {` on one line.
 
 Counter-example: an arm in braces.
 
@@ -1995,7 +2003,7 @@ component Status(delivery: Delivery plain) {
 }
 ```
 
-N1049 at line 3, column 19.
+N1049 at line 3, column 19. Write `case .sent => Text("Sent")`.
 
 Counter-example: a root view in a `body` block.
 
@@ -2419,7 +2427,7 @@ screen Product(productID: id plain) {
   ScrollView() {
     Text(product.title,role:.title).lineLimit(2)
     Text(format.price(product.price), role: .headline)
-    Text("Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.", role: .caption) // promise
+    Text("Free delivery on all orders this week. Order within the hour for delivery tomorrow.", role: .caption) // promise
   }
   state quantity: integer in 1...20 plain = 1
   title: "Product"
@@ -2476,7 +2484,7 @@ screen Product(productID: id plain) {
       .lineLimit(2)
     Text(format.price(product.price), role: .headline)
     Text(
-      "Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.",
+      "Free delivery on all orders this week. Order within the hour for delivery tomorrow.",
       role: .caption,
     ) // promise
   }
@@ -2826,7 +2834,7 @@ type Product {
 }
 ```
 
-N0318 at line 5, column 6.
+N0318 at line 5, column 6. Write one `type Product` that holds both fields.
 
 **Rule: one file per id.** Each screen, component and library file writes one file of the bundle, named by its
 id (9.1), and a declaration file with own types writes a data file too, with the id of its screen or component
@@ -2853,7 +2861,7 @@ screen ABc() {
 }
 ```
 
-N0318 in `more/ABc.nms` at line 1, column 8.
+N0318 in `more/ABc.nms` at line 1, column 8. Rename one of the two, so the names differ by more than case.
 
 **Rule: names the language keeps.** The roots `app`, `settings` and `env`, the effect areas (8.4.1), and the
 first name of every capability in the vocabulary are kept. A library file whose base name is one of them is
@@ -2868,7 +2876,7 @@ type Post {
 }
 ```
 
-N0319 at line 1, column 1.
+N0319 at line 1, column 1. Name the file for what it holds, such as `posts.nms`.
 
 ### 8.4 Names and scopes
 
@@ -2921,7 +2929,8 @@ screen Help(problem: Problem plain) {
 }
 ```
 
-N0312 in `Help.nms` at line 1, column 22. `Problem` is an own type of `SignIn.nms`.
+N0312 in `Help.nms` at line 1, column 22. `Problem` is an own type of `SignIn.nms`. Declare `enum Problem` in
+a library file, such as `account.nms`, so both screens can name it.
 
 **Names known by their place.** These are not names in a scope:
 
@@ -3020,6 +3029,7 @@ screen Counter() {
 ```
 
 N0407 at line 5, column 13. Its candidates are `count`, `env`, `app` and `settings`, in that order (7.10).
+Write `count = count + 1`.
 
 #### 8.4.4 Rule: no name hides another
 
@@ -3184,7 +3194,7 @@ screen Shirt() {
 }
 ```
 
-N0312 at line 2, column 15.
+N0312 at line 2, column 15. Declare `enum Sizes`, with a case `small`, in a library file (8.8.4).
 
 #### 8.5.3 Refinements
 
@@ -3228,7 +3238,7 @@ screen Pages() {
 }
 ```
 
-N0110 at line 2, column 23.
+N0110 at line 2, column 23. Write `in 1...5`.
 
 Counter-example: an assignment past the bound.
 
@@ -3244,7 +3254,7 @@ screen Order() {
 }
 ```
 
-N0417 at line 5, column 16.
+N0417 at line 5, column 16. Write a value from 1 to 20, such as `quantity = 20`.
 
 #### 8.5.4 Values and literals
 
@@ -3284,7 +3294,7 @@ screen Counter() {
 }
 ```
 
-N0401 at line 2, column 32.
+N0401 at line 2, column 32. Write `state count: integer plain = 1`.
 
 **Rule: an id literal is an id.** A string literal stands as an `id` only when its value is an id of 0.1 §3:
 1 to 128 Unicode scalars, none of them white space, which is a scalar with the property `White_Space` in
@@ -3308,7 +3318,7 @@ screen Pick() {
 }
 ```
 
-N0401 at line 2, column 28.
+N0401 at line 2, column 28. For an id not known yet, write `state picked: id? plain = null`.
 
 #### 8.5.5 Operators
 
@@ -3471,12 +3481,12 @@ block, and 9.6 puts a view's condition on each node, so the check of 8.12 proves
 Counter-example: an optional parameter shown as text.
 
 ```
-screen Greeting(name: string? plain) {
+screen Greeting(name: string? sensitive) {
   Text(name)
 }
 ```
 
-N0406 at line 2, column 8.
+N0406 at line 2, column 8. Write `if name != null { Text(name) }`.
 
 ### 8.6 Marks
 
@@ -3508,7 +3518,7 @@ type Contact {
 }
 ```
 
-N0901 at line 2, column 9.
+N0901 at line 2, column 9. Write `name: string sensitive`.
 
 **What a mark means.**
 
@@ -3523,6 +3533,42 @@ N0901 at line 2, column 9.
 Everything else about sensitivity is as 0.1 §4 and §15 define it: which values are sensitive, how operators,
 functions and selections carry it, the rule for rows a sensitive value chose, and the table of where a
 sensitive value may flow. A value that flows where that table refuses it is N0505 (8.12).
+
+Example: personal data on its safe path. A sensitive parameter is shown, written to sensitive state, and sent
+to a backend that takes sensitive values. `app.nms` is the corpus manifest with `needs api.send`, and a
+second backend after `api`: `backend clinic`, with `allowsSensitive: true`, the `baseURL`
+`"https://clinic.example.com/v1/"` and `route: .private`. `clinic.nms`:
+
+```
+type Visit {
+  id: id plain
+}
+
+endpoint book(patient: string sensitive) -> Visit sensitive {
+  backend: .clinic
+  method: .post
+  path: "visits"
+  body: ["patient": patient]
+}
+```
+
+`Booking.nms`:
+
+```
+screen Booking(patient: string sensitive) {
+  state booked: string sensitive = ""
+
+  action confirm() {
+    booked = patient
+    await clinic.book(patient: patient)
+  }
+
+  VStack {
+    Text(patient)
+    Button("Book") { on tap { confirm() } }
+  }
+}
+```
 
 **Rule: every value of a sensitive source is sensitive.** A source `x` gives its result, the payload of
 `.loaded`, and four **status values**: its phase, which a `match` over `x` matches; its error, the payload of
@@ -3611,7 +3657,7 @@ screen Health() {
 }
 ```
 
-N0505 at line 7, column 7.
+N0505 at line 7, column 7. Write `state flagged: bool sensitive = false`.
 
 Counter-example: a tap that a sensitive condition draws.
 
@@ -3625,7 +3671,7 @@ screen Clinic(visit: string sensitive) {
 }
 ```
 
-N0505 at line 5, column 36.
+N0505 at line 5, column 36. Write `state visits: integer sensitive = 0`.
 
 Counter-example: a tap in a component that a sensitive condition draws. `Step.nms`:
 
@@ -3654,7 +3700,7 @@ screen Intake(visit: string sensitive) {
 ```
 
 N0505 in `Intake.nms` at line 3, column 5. The screen `Step` learns that the visit was given, and its
-parameter is `plain`.
+parameter is `plain`. Write `screen Step(number: integer sensitive)`.
 
 Counter-example: an arm that tells whether a sensitive result is empty. `clinic.nms`:
 
@@ -3687,7 +3733,8 @@ screen Visit() {
 }
 ```
 
-N0505 in `Visit.nms` at line 8, column 43. The plain state `isNew` learns that the record is empty.
+N0505 in `Visit.nms` at line 8, column 43. The plain state `isNew` learns that the record is empty. Write
+`state isNew: bool sensitive = false`.
 
 Counter-example: a status value of a sensitive source written to plain state. `diary.nms`:
 
@@ -3715,8 +3762,8 @@ screen Journal() {
 }
 ```
 
-N0505 in `Journal.nms` at line 6, column 16. The plain state `hasOlder` learns whether the sensitive list
-has another page.
+N0505 in `Journal.nms` at line 6, column 16. The plain state `hasOlder` learns whether the sensitive list has
+another page. Write `state hasOlder: bool sensitive = false`.
 
 Counter-example: a tap that a sensitive value disables.
 
@@ -3730,7 +3777,7 @@ screen Pharmacy(prescription: string sensitive) {
 ```
 
 N0505 at line 4, column 37. The tap runs only when a prescription was given, so the plain state `orders`
-learns that it was.
+learns that it was. Write `state orders: integer sensitive = 0`.
 
 **Marks and the IR.** Some marks have no place in the IR: the marks on parameters, and `sensitive` on the
 result of an endpoint that an action calls. Nor do the rule for decisions and the sensitive status values
@@ -3820,7 +3867,8 @@ screen Recipe() {
 }
 ```
 
-N1208 in `Recipe.nms` at line 2, column 13.
+N1208 in `Recipe.nms` at line 2, column 13. Write `Text("Vegan")` in the screen, or give `Tag` an enumeration
+parameter and choose its words in its root view.
 
 #### 8.7.2 Interpolation
 
@@ -3859,16 +3907,16 @@ N0401 at line 4, column 17. Write the words for each case, as 8.7.1 shows: `Text
 Counter-example: an interpolation in a value that is not text.
 
 ```
-screen Greeting() {
-  state name: string plain = ""
+screen Welcome() {
+  state mode: string plain = ""
 
-  if name == "Hi {name}" {
-    Text(name)
+  if mode == "Hi {mode}" {
+    Text(mode)
   }
 }
 ```
 
-N1201 at line 4, column 18.
+N1201 at line 4, column 18. Write a string with no interpolation, such as `if mode == "guest" {`.
 
 #### 8.7.3 Keys and the catalog
 
@@ -4043,7 +4091,8 @@ screen Token() {
 }
 ```
 
-N0116 at line 2, column 8.
+N0116 at line 2, column 8. Write no secret in the source: a backend's `credential` names one that the host
+supplies (8.8.1).
 
 ### 8.8 Declarations
 
@@ -4115,7 +4164,7 @@ app Corpus {
 }
 ```
 
-N1101 at line 1, column 5.
+N1101 at line 1, column 5. Write `edition: 1` in the manifest.
 
 **Rule: one navigation.** A manifest has exactly one of a `root` property and `tab` entries. Both are N1109,
 with the span of the first token of whichever comes second: the name `root`, or the word `tab` of the first
@@ -4132,7 +4181,7 @@ Counter-example: `app.nms`.
 ```
 app Corpus {
   edition: 1
-  locales: ["hi"]
+  locales: ["fr"]
   root: Home()
   sourceLocale: "en"
   stringTable: "Corpus"
@@ -4140,7 +4189,7 @@ app Corpus {
 }
 ```
 
-N0109 at line 3, column 12.
+N0109 at line 3, column 12. Write `locales: ["en", "fr"]`.
 
 **Members.** `needs` lists the capabilities the project uses, by their 0.1 names, such as `api.send`,
 `link.open`, `share.show`, `permission.request` or a registered capability's name. A name given twice is
@@ -4192,7 +4241,7 @@ screen Blank() {
 }
 ```
 
-N0403 at line 1, column 8.
+N0403 at line 1, column 8. Give it a root view, such as `Text("{count}")`.
 
 #### 8.8.3 Components
 
@@ -4226,7 +4275,7 @@ Counter-example: `kinds.nms`.
 enum Kind {}
 ```
 
-N0110 at line 1, column 6.
+N0110 at line 1, column 6. Give it at least one case, such as `case general`.
 
 #### 8.8.5 Endpoints
 
@@ -4294,13 +4343,14 @@ with the span of its expression. By the table of 8.6, the result of a request th
 sensitive whatever its mark. This rule makes the mark say so, so every source whose values are sensitive is
 a marked one, and the IR carries it.
 
-Counter-example: two files. `posting.nms`:
+Counter-example: two files. `reviews.nms`:
 
 ```
-endpoint send(text: string plain) -> integer plain {
+endpoint rate(stars: integer plain) -> integer plain {
   backend: .api
   method: .post
-  path: "posts"
+  path: "ratings"
+  body: ["stars": stars]
 }
 ```
 
@@ -4308,13 +4358,14 @@ endpoint send(text: string plain) -> integer plain {
 
 ```
 screen Feed() {
-  source posts = posting.send(text: "hi")
+  source posts = reviews.rate(stars: 5)
 
   Text("Feed")
 }
 ```
 
-N1107 in `Feed.nms` at line 2, column 18.
+N1107 in `Feed.nms` at line 2, column 18. A source reads; a `post` endpoint is called from an action. Write
+`await reviews.rate(stars: 5)` in an action.
 
 Counter-example: a source that sends sensitive state and reads a plain result. `app.nms` is the corpus
 manifest with a second backend after `api`: `backend vault`, with `allowsSensitive: true`, the `baseURL`
@@ -4341,8 +4392,8 @@ screen Check() {
 }
 ```
 
-N0505 in `Check.nms` at line 3, column 47. The list of conditions tells what the symptom is, so the result
-of the endpoint must be marked `sensitive`.
+N0505 in `Check.nms` at line 3, column 47. The list of conditions tells what the symptom is, so the result of
+the endpoint must be marked `sensitive`. Write `-> list<string> sensitive`.
 
 ### 8.9 Calls, arguments and modifiers
 
@@ -4374,7 +4425,7 @@ screen Loop() {
 }
 ```
 
-N1107 at line 2, column 3.
+N1107 at line 2, column 3. Show a screen with `navigate.push(…)` from an action (8.11.2), or draw a component.
 
 #### 8.9.2 Rule: arguments match parameters
 
@@ -4458,7 +4509,7 @@ screen Hello() {
 }
 ```
 
-N1105 at line 2, column 22.
+N1105 at line 2, column 22. Write `Text("Hello", role: .title)`.
 
 #### 8.9.3 Modifiers
 
@@ -4504,7 +4555,7 @@ screen Pad() {
 }
 ```
 
-N1104 at line 4, column 6.
+N1104 at line 4, column 6. Keep one: `.padding(.large)`.
 
 Counter-example: a sort priority out of bounds.
 
@@ -4515,7 +4566,7 @@ screen Heading() {
 }
 ```
 
-N0110 at line 3, column 41.
+N0110 at line 3, column 41. Write a `sortPriority` from -100 to 100.
 
 ### 8.10 Views
 
@@ -4537,6 +4588,17 @@ N0110 at line 3, column 41.
   fills or handlers on a component call are chapter 10's.
 - An action or an effect where a view goes, as in `Button("Save") { save() }`, is N1053 or N1052 (5.6):
   it runs from an `on` handler.
+
+Counter-example: an atom that gets no name for VoiceOver. `RatingSymbol` takes its name from its `a11y`
+modifier only (12.3).
+
+```
+screen Stars() {
+  RatingSymbol(fill: 1)
+}
+```
+
+N0608 at line 2, column 3. Write `RatingSymbol(fill: 1).a11y(label: "One star")`.
 
 #### 8.10.2 One view
 
@@ -4608,7 +4670,7 @@ screen Shirt(size: Size plain) {
 }
 ```
 
-N1202 in `Shirt.nms` at line 2, column 3. The message names `.large`.
+N1202 in `Shirt.nms` at line 2, column 3. The message names `.large`. Add `case .large => Text("Large")`.
 
 ### 8.11 Actions
 
@@ -4662,7 +4724,7 @@ screen Back() {
 }
 ```
 
-N1206 at line 2, column 35.
+N1206 at line 2, column 35. Write `navigate.back()` without `await`.
 
 #### 8.11.3 Statements
 
@@ -4740,7 +4802,7 @@ screen Counter(start: integer plain) {
 }
 ```
 
-N1204 at line 3, column 5.
+N1204 at line 3, column 5. Only state can be assigned: keep the value in a `state` and write that.
 
 Counter-example: a handler that does nothing.
 
@@ -4752,7 +4814,7 @@ screen Later() {
 }
 ```
 
-N0403 at line 3, column 12.
+N0403 at line 3, column 12. Leave the handler out, or give it a statement.
 
 Counter-example: a statement after four effects in a row. `app.nms` is the corpus manifest with
 `needs permission.request` added, and `Ask.nms` is:
@@ -4773,8 +4835,9 @@ screen Ask() {
 }
 ```
 
-N0606 in `Ask.nms` at line 9, column 5. The assignment lowers into the `then` list of the fourth request,
-at depth 5.
+N0606 in `Ask.nms` at line 9, column 5. The assignment lowers into the `then` list of the fourth request, at
+depth 5. Write the last two requests and `asked = true` in an action of their own, and call it after the
+second request: a called action's list starts at depth 1.
 
 ### 8.12 The rules of the IR
 
@@ -4916,24 +4979,25 @@ screen Notes() {
 }
 ```
 
-N0505 at line 6, column 12.
+N0505 at line 6, column 12. Write `state copy: string sensitive = ""`.
 
 Counter-example: a capability from an event that is not a person's action. `app.nms` is the corpus
 manifest with `needs share.show` added, and `Share.nms` is:
 
 ```
 screen Share() {
-  state note: string plain = ""
+  state headline: string plain = ""
 
   on appear {
-    await share.show(text: note)
+    await share.show(text: headline)
   }
 
-  Text(note)
+  Text(headline)
 }
 ```
 
-N0504 in `Share.nms` at line 5, column 11.
+N0504 in `Share.nms` at line 5, column 11. Run it from a person's action:
+`Button("Share") { on tap { await share.show(text: headline) } }`.
 
 ### 8.13 Static diagnostics
 
@@ -5099,9 +5163,10 @@ Literal(e, T):
      element type of T.
 ```
 
-So `money(499.00, "INR")` lowers to `{"amount": "499.00", "currency": "INR"}`, as 0.1 §3 writes money; `5m`
-to `"PT5M"`; and `90s` to `"PT1M30S"`. The longest duration literal, 35,999,999 seconds (4.11.3), lowers to
-`"PT9999H59M59S"`, which 0.1 reads.
+So `money(12.50, "EUR")` lowers to `{"amount": "12.50", "currency": "EUR"}` and `money(1200, "JPY")` to
+`{"amount": "1200", "currency": "JPY"}`, as 0.1 §3 writes money; `5m` to `"PT5M"`; and `90s` to
+`"PT1M30S"`. The longest duration literal, 35,999,999 seconds (4.11.3), lowers to `"PT9999H59M59S"`,
+which 0.1 reads.
 
 ### 9.5 Declarations
 
@@ -5551,7 +5616,7 @@ screen Light() {
 }
 ```
 
-N1901 at line 7, column 7.
+N1901 at line 7, column 7. Write `isOn = !isOn`.
 
 A refinement on a parameter:
 
@@ -5561,7 +5626,7 @@ screen Page(number: integer in 1...99 plain) {
 }
 ```
 
-N1901 at line 1, column 29.
+N1901 at line 1, column 29. Write `number: integer plain`.
 
 Two views where one goes:
 
@@ -5572,7 +5637,7 @@ screen Two() {
 }
 ```
 
-N1901 at line 3, column 3.
+N1901 at line 3, column 3. Put them in one container, such as a `VStack`.
 
 A function, in `math.nms`:
 
@@ -5582,7 +5647,7 @@ func double(x: integer) -> integer {
 }
 ```
 
-N1901 at line 1, column 1.
+N1901 at line 1, column 1. Write the formula where its value is needed.
 
 A result read after a later effect. `app.nms` is the corpus manifest with `needs api.send` added, and
 `receipts.nms` is:
@@ -5621,8 +5686,8 @@ screen Notes() {
 }
 ```
 
-N1901 in `Notes.nms` at line 7, column 13. After `receipts.second()` the IR's `result` is the second
-receipt, so `a` can no longer be lowered (D35).
+N1901 in `Notes.nms` at line 7, column 13. After `receipts.second()` the IR's `result` is the second receipt,
+so `a` can no longer be lowered (D35). Write `total = a.count` before `await receipts.second()`.
 
 ## 11. The IR
 
@@ -5786,7 +5851,20 @@ relies on rules 1 to 7. A conforming runtime MUST follow them all.
 - In this revision a string literal whose value holds U+0009, U+000A or U+000D is chapter 10's (D40), in
   every place, text included. IR 1.0 will carry them.
 - Any other character the clean-text rule refuses, such as a bidi control written as an escape (4.11.4),
-  reaches the IR and is refused there: N0105, with the span of the literal (8.12).
+  reaches the IR and is refused there: N0105, with the span of the literal (8.12). A literal in a text place
+  lowers into the catalog (9.7), so a direction mark that the text rule allows reaches people there (4.5).
+
+Counter-example: a direction mark in a string that is not words. `verbatim(s)` lowers to `{"verbatim": …}`,
+which holds the value of `s` in the screen's file (9.7).
+
+```
+screen Brand() {
+  Text(verbatim("\u{200f}Acme"))
+}
+```
+
+N0105 at line 2, column 17. Write `Text("\u{200f}Acme")`: the words go through the catalog, where the mark
+is allowed.
 
 ### 11.8 Source positions
 

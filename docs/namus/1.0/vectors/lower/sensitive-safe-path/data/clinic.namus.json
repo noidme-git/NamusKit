@@ -1,0 +1,1 @@
+{"endpoints":{"book":{"backend":"clinic","body":{"patient":{"param":"patient"}},"method":"POST","params":{"patient":"string"},"path":["visits"],"response":"Visit"}},"id":"clinic","kind":"data","namus":"0.1","types":{"Visit":{"id":"id"}}}

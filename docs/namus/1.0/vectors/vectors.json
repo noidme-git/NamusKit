@@ -106,12 +106,12 @@
    "expect": {
     "outcome": "refused",
     "code": "N1005",
-    "file": "Shop.nms",
+    "file": "Fare.nms",
     "span": {
-     "start": 24,
-     "end": 27,
+     "start": 27,
+     "end": 29,
      "line": 2,
-     "column": 9
+     "column": 12
     }
    }
   },
@@ -211,10 +211,10 @@
    "expect": {
     "outcome": "refused",
     "code": "N1038",
-    "file": "Note.nms",
+    "file": "Caption.nms",
     "span": {
-     "start": 95,
-     "end": 96,
+     "start": 98,
+     "end": 99,
      "line": 6,
      "column": 5
     }
@@ -765,8 +765,8 @@
     "code": "N0406",
     "file": "Greeting.nms",
     "span": {
-     "start": 46,
-     "end": 50,
+     "start": 50,
+     "end": 54,
      "line": 2,
      "column": 8
     }
@@ -994,10 +994,10 @@
    "expect": {
     "outcome": "refused",
     "code": "N1201",
-    "file": "Greeting.nms",
+    "file": "Welcome.nms",
     "span": {
-     "start": 70,
-     "end": 71,
+     "start": 69,
+     "end": 70,
      "line": 4,
      "column": 18
     }
@@ -1259,6 +1259,28 @@
    }
   },
   {
+   "id": "check-N0608-spec-8-10-1",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.10.1",
+   "input": "check/N0608-spec-8-10-1",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0608",
+    "file": "Stars.nms",
+    "span": {
+     "start": 19,
+     "end": 31,
+     "line": 2,
+     "column": 3
+    }
+   },
+   "note": "RatingSymbol takes its name for VoiceOver from its a11y modifier only (12.3), and this call has none."
+  },
+  {
    "id": "check-N1202-spec-8-10-5",
    "kind": "check",
    "classes": [
@@ -1398,10 +1420,31 @@
     "code": "N0504",
     "file": "Share.nms",
     "span": {
-     "start": 74,
-     "end": 84,
+     "start": 78,
+     "end": 88,
      "line": 5,
      "column": 11
+    }
+   }
+  },
+  {
+   "id": "check-N0105-spec-11-7",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "11.7",
+   "input": "check/N0105-spec-11-7",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0105",
+    "file": "Brand.nms",
+    "span": {
+     "start": 33,
+     "end": 47,
+     "line": 2,
+     "column": 17
     }
    }
   },
@@ -2766,28 +2809,6 @@
      "column": 36
     }
    }
-  },
-  {
-   "id": "check-N0608-missing-accessible-name",
-   "kind": "check",
-   "classes": [
-    "compiler"
-   ],
-   "rule": "8.10.1",
-   "input": "check/N0608-missing-accessible-name",
-   "corpus": true,
-   "expect": {
-    "outcome": "refused",
-    "code": "N0608",
-    "file": "Stars.nms",
-    "span": {
-     "start": 19,
-     "end": 31,
-     "line": 2,
-     "column": 3
-    }
-   },
-   "note": "RatingSymbol takes its name for VoiceOver from its a11y modifier only (12.3), and this call has none."
   },
   {
    "id": "check-N0702-missing-translation",
@@ -7735,6 +7756,24 @@
     }
    },
    "note": "N0702 is a warning in a debug build, and Catalog writes the format string as the translation, so the bundle passes a runtime's release check (7.3, 9.7, step 3). A release build refuses the project."
+  },
+  {
+   "id": "lower-sensitive-safe-path",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/sensitive-safe-path/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/clinic.namus.json": "lower/sensitive-safe-path/data/clinic.namus.json",
+     "screens/booking.namus.json": "lower/sensitive-safe-path/screens/booking.namus.json"
+    }
+   },
+   "note": "The example of 8.6: a sensitive parameter is shown, written to sensitive state, and sent to a backend with `allowsSensitive`, which the table of 0.1 §15 allows."
   },
   {
    "id": "lower-names-beside-effect-areas",

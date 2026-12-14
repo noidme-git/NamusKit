@@ -1,5 +1,5 @@
 screen Cart() {
-  state total: money plain = money(0, "INR")
+  state total: money plain = money(0, "EUR")
 
   action refresh() {
     total = await shop.total() ?? total

@@ -1,0 +1,13 @@
+screen Booking(patient: string sensitive) {
+  state booked: string sensitive = ""
+
+  action confirm() {
+    booked = patient
+    await clinic.book(patient: patient)
+  }
+
+  VStack {
+    Text(patient)
+    Button("Book") { on tap { confirm() } }
+  }
+}
