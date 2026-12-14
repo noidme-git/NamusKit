@@ -19,6 +19,8 @@ extension DiagnosticCode {
     static let invalidFormat = Self(.invalidFormat)
     /// N0110: a value, a count or a length outside its bounds.
     static let outOfRange = Self(.outOfRange)
+    /// N0118: a formula longer, larger or deeper than its limits.
+    static let formulaTooComplex = Self(.formulaTooComplex)
     /// N0119: a built-in type with the wrong number of type arguments.
     static let invalidType = Self(.invalidType)
     /// N0201: the project has no manifest.
@@ -61,6 +63,10 @@ extension DiagnosticCode {
     static let typeMismatch = Self(.typeMismatch)
     /// N0402: a property or a label the callee doesn't have.
     static let unknownProperty = Self(.unknownProperty)
+    /// N0403: a required property or parameter that is missing.
+    static let missingProperty = Self(.missingProperty)
+    /// N0405: a binding that names no state.
+    static let bindingNotWritable = Self(.bindingNotWritable)
     /// N0406: an optional value used where it isn't proven present.
     static let optionalNotProven = Self(.optionalNotProven)
     /// N0407: a name nothing declares.
@@ -77,6 +83,8 @@ extension DiagnosticCode {
     static let parameterMismatch = Self(.parameterMismatch)
     /// N0415: a value that isn't a constant where a constant goes.
     static let constantRequired = Self(.constantRequired)
+    /// N0416: a value where a parameter takes a binding.
+    static let bindingRequired = Self(.bindingRequired)
     /// N0417: a value outside a state's bounds.
     static let valueOutOfRange = Self(.valueOutOfRange)
 }
@@ -100,6 +108,10 @@ extension DiagnosticCode {
 extension DiagnosticCode {
     /// N1103: a name that hides another one visible where it is declared.
     static let shadowedName = Self(1103, "shadowedName")
+    /// N1104: a property, a modifier or a label given twice.
+    static let givenTwice = Self(1104, "givenTwice")
+    /// N1105: an argument out of the order of the parameters.
+    static let argumentOrder = Self(1105, "argumentOrder")
     /// N1107: what is called doesn't fit where it is called.
     static let wrongCallee = Self(1107, "wrongCallee")
     /// N1108: a modifier the language doesn't have.

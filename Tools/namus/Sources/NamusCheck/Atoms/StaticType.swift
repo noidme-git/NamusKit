@@ -43,6 +43,8 @@ public indirect enum StaticType: Hashable, Sendable {
     case builtInEnumeration(BuiltInEnumeration)
     /// The entries of one word of the manifest, each a case: its tabs, its backends or its links (8.5.1).
     case entries(EntryWord)
+    /// The error a `catch` names, with its `kind` (8.11.3).
+    case error
 
     /// The type without `?`.
     public var unwrapped: StaticType {

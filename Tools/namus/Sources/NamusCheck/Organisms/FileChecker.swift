@@ -1,0 +1,204 @@
+import NamusSyntax
+
+/// Checks the bodies of one file's declarations (spec 8.4, 8.5): binds each name to what it names in the scopes of
+/// 8.4.1, reports a name nothing declares as 8.4.3 says, and types each expression. One function per rule, in the
+/// extensions by what they check: expressions, calls, statements and views, and declarations' members.
+struct FileChecker {
+    /// The tallest expression the check walks. A formula has at most 128 syntax nodes and nests at most 16 deep
+    /// (11.10), so no expression of a valid project comes near this height; one that passes it is past a formula's
+    /// limits whatever it holds, and is reported so (8.12) at its outermost node, without being walked.
+    static let tallestExpression = 512
+
+    /// What every body reads.
+    let context: CheckContext
+    /// The file.
+    let tree: SyntaxTree
+    /// What the check finds.
+    var findings: Findings
+    /// What the check found out, for lowering.
+    var model: CheckedModel
+    /// The height of each node of the file.
+    let heights: NodeHeights
+    /// The names of the declaration being checked (8.4.1): its parameters and its `state`, `source`, `action` and
+    /// `alert` members, or in the manifest its states.
+    var declaration: [String: Symbol] = [:]
+    /// The kind of the declaration being checked.
+    var declarationKind: DeclarationKind?
+    /// Where the names that something reads are declared, by offset in this file, for 8.4.5.
+    var reads: Set<Int> = []
+    /// The bounds of each refined state of the declaration being checked (8.5.3).
+    var stateBounds: [String: Bounds] = [:]
+
+    /// A check of `tree`, which adds to `findings` and `model`.
+    init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {
+        self.context = context
+        self.tree = tree
+        self.findings = findings
+        self.model = model
+        heights = NodeHeights(tree)
+    }
+
+    /// Checks every declaration of the file.
+    mutating func checkFile() {
+        for node in tree.root.declarations {
+            checkDeclaration(node)
+        }
+    }
+
+    // MARK: - Names
+
+    /// What `name` names where `scope` is, from the innermost scope outwards (8.4.2), or nil when nothing does.
+    mutating func lookup(_ name: String, in scope: LocalScope) -> Symbol? {
+        guard let symbol = scope.lookup(name) ?? declaration[name] else { return nil }
+        if let span = symbol.declaredAt { reads.insert(span.start) }
+        return symbol
+    }
+
+    /// What `name` names in the scopes of the language, the vocabulary and the project (8.4.1), if anything.
+    func global(_ name: String) -> Meaning? {
+        let scope = context.scope
+        let vocabulary = context.vocabulary
+        if let root = Root(rawValue: name) { return .namespace(.root(root.rawValue)) }
+        if let area = EffectArea(rawValue: name) { return .namespace(.effectArea(area.rawValue)) }
+        if vocabulary.capabilityFirstNames.contains(name) { return .namespace(.capability(name)) }
+        if scope.libraries[name] != nil { return .namespace(.library(name)) }
+        if let declared = scope.types[name] {
+            switch declared.kind {
+            case .screen: return .typeName(.screen(name))
+            case .component: return .typeName(.component(name))
+            default: return .typeName(.field(name))
+            }
+        }
+        if vocabulary.atoms.contains(where: { $0.name == name }) { return .typeName(.atom(name)) }
+        if vocabulary.nativeScreens.contains(where: { $0.id == name }) { return .typeName(.screen(name)) }
+        if context.types.typeNames.contains(name) { return .typeName(.field(name)) }
+        return nil
+    }
+
+    /// The names whose values are visible where `scope` is (8.4.3): the parameters, states and sources, the local
+    /// names, and the roots.
+    func visibleValues(in scope: LocalScope) -> [String] {
+        let members = declaration.values.filter { symbol in
+            switch symbol.resolution {
+            case .parameter, .state, .appState, .source: true
+            default: false
+            }
+        }
+        return members.map(\.name) + scope.names + Root.allCases.map(\.rawValue)
+    }
+
+    /// Adds `symbols` to a new innermost frame of `scope`: N1103 for one that hides a name visible there (8.4.4),
+    /// and N0318 for one whose name an earlier one of the frame has.
+    mutating func introducing(_ symbols: [Symbol], into scope: LocalScope) -> LocalScope {
+        var seen: Set<String> = []
+        for symbol in symbols {
+            guard let span = symbol.declaredAt else { continue }
+            if !seen.insert(symbol.name).inserted {
+                report(.duplicateName, at: span, rule: "8.4.4", found: symbol.name,
+                       "The scope has `\(symbol.name)` already.")
+            } else if let hidden = hidden(symbol.name, in: scope) {
+                report(.shadowedName, at: span, rule: "8.4.4", found: symbol.name,
+                       "`\(symbol.name)` hides \(hidden), which is visible here. Choose another name.")
+            }
+        }
+        return scope.adding(symbols)
+    }
+
+    /// What `name` would hide where `scope` is, said for a message, or nil.
+    func hidden(_ name: String, in scope: LocalScope) -> String? {
+        if scope.lookup(name) != nil || declaration[name] != nil { return "a name of an enclosing scope" }
+        switch global(name) {
+        case .namespace(.root)?: return "the root `\(name)`"
+        case .namespace(.effectArea)?: return "the effect area `\(name)`"
+        case .namespace(.capability)?: return "a capability's first name"
+        case .namespace(.library)?: return "the library file `\(name)`"
+        default: return nil
+        }
+    }
+
+    /// N1110 for each name of `symbols` that 8.4.5 says must be read and that nothing read.
+    mutating func reportUnread(_ symbols: [Symbol]) {
+        for symbol in symbols where symbol.mustBeRead {
+            guard let span = symbol.declaredAt, !reads.contains(span.start) else { continue }
+            report(.unreadName, at: span, rule: "8.4.5", found: symbol.name,
+                   "Nothing reads `\(symbol.name)`. Leave the name out.")
+        }
+    }
+
+    // MARK: - Reporting
+
+    /// Reports `code` at `span` of this file.
+    mutating func report(
+        _ code: DiagnosticCode, at span: SourceSpan, rule: String, found: String? = nil, candidates: [String] = [],
+        step: Step = .source, _ message: String
+    ) {
+        findings.report(Diagnostic(code, file: tree.source.path, at: .span(span), rule: rule, found: found,
+                                   candidates: candidates, message: message), at: step)
+    }
+
+    /// Reports a name nothing declares: `code` at `span`, with the candidates among `names` (7.5).
+    mutating func reportUnknown(
+        _ code: DiagnosticCode, _ name: String, at span: SourceSpan, rule: String = "8.4.3", among names: [String],
+        _ what: String
+    ) {
+        let candidates = Candidates(for: name, among: names)
+        report(code, at: span, rule: rule, found: name, candidates: candidates.names,
+               "Nothing is named `\(name)` \(what). " + (candidates.ending ?? ""))
+    }
+
+    /// Reports N1901 for `construct` at `span`.
+    mutating func reportLater(_ construct: String, at span: SourceSpan) {
+        findings.report(LaterConstructs.diagnostic(tree, span, construct))
+    }
+
+    /// The span of `token`.
+    func span(_ token: Token) -> SourceSpan { tree.span(token) }
+
+    /// The text of `token`.
+    func text(_ token: Token) -> String { tree.text(token) }
+}
+
+/// What an expression gives (spec 8.5): a value, or a name that is no value, which a path or a call continues.
+enum Meaning: Sendable {
+    /// A value.
+    case value(Typed)
+    /// A root, an effect area, a capability's first name or a library file.
+    case namespace(Resolution)
+    /// A TypeName: a screen, a component, an atom, or a record or enumeration type.
+    case typeName(Resolution)
+}
+
+/// A value's type, and what the rules of 8.5 need to know about it.
+struct Typed: Sendable {
+    /// Which literal a value is, for the literals that adapt (8.5.4).
+    enum Literal: Sendable {
+        case integer
+        case decimal
+        /// A string literal with no interpolation, and its value.
+        case string(String)
+        /// A list literal.
+        case list
+    }
+
+    /// The type; nil for `null`, which any optional type accepts.
+    var type: StaticType?
+    /// Whether it is a constant (8.5.7).
+    var isConstant = false
+    /// The literal it is, if it is one that adapts.
+    var literal: Literal?
+    /// The name or path it reads, such as `name` or `order.note`, for narrowing (8.5.8).
+    var path: String?
+    /// Whether it is a source's value, which has the fields of a source (8.4.2).
+    var isSource = false
+
+    /// A value of `type`.
+    init(_ type: StaticType?, constant: Bool = false, literal: Literal? = nil, path: String? = nil) {
+        self.type = type
+        isConstant = constant
+        self.literal = literal
+        self.path = path
+    }
+
+    /// `null`.
+    static let null = Typed(nil, constant: true)
+}

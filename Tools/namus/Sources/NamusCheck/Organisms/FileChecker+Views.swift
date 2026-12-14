@@ -1,0 +1,243 @@
+import NamusSyntax
+
+// Views (spec 8.9, 8.10): each call's callee and arguments, its block's slots and handlers, its modifiers, and the
+// names `for` and `match` give.
+
+extension FileChecker {
+    /// The names a `for` element can't have in this revision (D28).
+    static let laterElementNames: Set<String> = ["data", "error", "index", "it", "params", "result", "screen"]
+
+    /// The parameters of each modifier of 8.9.3.
+    static let modifierParameters: [String: [CallParameter]] = {
+        func positional(_ name: String, _ type: StaticType, constant: Bool = false) -> CallParameter {
+            CallParameter(name: name, type: type, isPositional: true, isRequired: true,
+                          input: constant ? .constant : .value)
+        }
+        func labelled(_ name: String, _ type: StaticType, constant: Bool = false) -> CallParameter {
+            CallParameter(name: name, type: type, isPositional: false, isRequired: false,
+                          input: constant ? .constant : .value)
+        }
+        return [
+            "a11y": [labelled("label", .text), labelled("hint", .text), labelled("value", .text),
+                     labelled("hidden", .bool), labelled("isHeader", .bool), labelled("combine", .bool),
+                     labelled("sortPriority", .integer, constant: true)],
+            "disabled": [positional("value", .bool)],
+            "frame": [labelled("width", .builtInEnumeration(.sizing), constant: true),
+                      labelled("height", .builtInEnumeration(.sizing), constant: true),
+                      labelled("alignment", .builtInEnumeration(.frameAlignment), constant: true)],
+            "id": [positional("value", .string, constant: true)],
+            "legibilityScrim": [positional("edge", .builtInEnumeration(.scrimEdge), constant: true)],
+            "padding": [positional("spacing", .builtInEnumeration(.spacing), constant: true),
+                        labelled("edges", .list(.builtInEnumeration(.paddingEdge)), constant: true)],
+            "privacySensitive": [positional("value", .bool, constant: true)],
+            "skeleton": [positional("value", .bool)],
+            "surface": [positional("role", .builtInEnumeration(.surfaceRole))]
+        ]
+    }()
+
+    /// Checks the views of a block, a region or an arm in `scope`.
+    mutating func viewBlock(_ block: SyntaxNode?, in scope: LocalScope) {
+        for statement in block?.nodes ?? [] {
+            view(statement, in: scope)
+        }
+    }
+
+    /// Checks one view statement.
+    mutating func view(_ node: SyntaxNode, in scope: LocalScope) {
+        switch node.kind {
+        case .viewCall:
+            viewCall(node, in: scope)
+        case .ifStatement:
+            guard let condition = node.nodes.first else { return }
+            _ = place(condition, as: .bool, in: scope)
+            let blocks = node.nodes.filter { $0.kind == .block }
+            viewBlock(blocks.first, in: scope.proving(tests(condition)))
+            for branch in node.nodes.dropFirst() where branch.kind == .ifStatement { view(branch, in: scope) }
+            if blocks.count > 1 { viewBlock(blocks[1], in: scope) }
+        case .forStatement:
+            forView(node, in: scope)
+        case .matchStatement:
+            matchView(node, in: scope)
+        case .slotPlacement:
+            reportLater("a slot placement", at: node.span)
+        default:
+            for child in node.nodes { _ = value(child, in: scope) }
+        }
+    }
+
+    /// A call of an atom or a component in a view (8.9.1).
+    mutating func viewCall(_ node: SyntaxNode, in scope: LocalScope) {
+        guard let calleeNode = node.node(.callee) else { return }
+        let names = calleeNode.ownTokens.filter { $0.kind == .name }
+        guard let last = names.last else { return }
+        let closing = node.node(.arguments)?.ownTokens.last.map(span) ?? span(last)
+        guard names.count == 1 else {
+            reportLater("a qualified component name", at: calleeNode.span)
+            return
+        }
+        let name = text(last)
+        if let atom = context.vocabulary.atoms.first(where: { $0.name == name }) {
+            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .atom(name)
+            checkArguments(node.node(.arguments), of: Self.parameters(of: atom), forAtomOrComponent: true,
+                           closing: closing, in: scope)
+            callBlock(node.node(.callBlock), of: atom, in: scope)
+        } else if let declared = context.scope.types[name], declared.kind == .component {
+            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .component(name)
+            let parameters = (context.signatures.parameters[name] ?? []).map(Self.labelled)
+            checkArguments(node.node(.arguments), of: parameters, forAtomOrComponent: true, closing: closing,
+                           in: scope)
+            if let block = node.node(.callBlock), let open = block.tokens.first {
+                reportLater("a block on a call of a component", at: span(open))
+            }
+        } else if context.scope.types[name]?.kind == .screen
+                    || context.vocabulary.nativeScreens.contains(where: { $0.id == name }) {
+            report(.wrongCallee, at: calleeNode.span, rule: "8.9.1", "A screen isn't drawn inside another view: "
+                   + "open it with `navigate.push(\(name)())`.")
+            return
+        } else {
+            let components = context.scope.types.values.filter { $0.kind == .component }.map(\.name)
+            reportUnknown(.unknownComponent, name, at: span(last), among: context.vocabulary.atoms.map(\.name)
+                          + components, "among the atoms and components")
+            return
+        }
+        for modifier in node.nodes where modifier.kind == .modifier {
+            self.modifier(modifier, in: scope)
+        }
+    }
+
+    /// The parameters of an atom (8.9.2): its one unlabelled property first, then the others.
+    static func parameters(of atom: Vocabulary.Atom) -> [CallParameter] {
+        let unlabelled = atom.unlabelled.map {
+            [CallParameter(name: $0.name, type: $0.type, isPositional: true, isRequired: $0.isRequired,
+                           input: $0.input)]
+        } ?? []
+        return unlabelled + atom.labelled.map {
+            CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired, input: $0.input)
+        }
+    }
+
+    /// The block of an atom's call: its children, slot fills and `on` handlers.
+    private mutating func callBlock(_ block: SyntaxNode?, of atom: Vocabulary.Atom, in scope: LocalScope) {
+        for item in block?.nodes ?? [] {
+            switch item.kind {
+            case .slotFill:
+                guard let name = item.ownTokens.first(where: { $0.kind == .name && text($0) != "slot" }) else { break }
+                guard atom.slots.contains(text(name)) else {
+                    reportUnknown(.unknownSlot, text(name), at: span(name), among: atom.slots,
+                                  "among the slots of `\(atom.name)`")
+                    break
+                }
+                if let payload = item.node(.payloadNames), let open = payload.tokens.first {
+                    reportLater("a slot fill with payload names", at: span(open))
+                }
+                viewBlock(item.node(.block), in: scope)
+            case .onHandler:
+                handler(item, events: atom.events.map(\.name), of: "`\(atom.name)`", in: scope)
+            default:
+                view(item, in: scope)
+            }
+        }
+    }
+
+    /// An `on` handler of one of `events`: an action block (8.10).
+    mutating func handler(_ node: SyntaxNode, events: [String], of owner: String, in scope: LocalScope) {
+        guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "on" }) else { return }
+        guard events.contains(text(name)) else {
+            reportUnknown(.unknownEvent, text(name), at: span(name), among: events, "among the events of \(owner)")
+            return
+        }
+        if let payload = node.node(.payloadNames), let open = payload.tokens.first {
+            reportLater("an `on` handler with payload names", at: span(open))
+            return
+        }
+        actionBlock(node.node(.block), in: scope)
+    }
+
+    /// A modifier (8.9.3): its name, and its arguments matched to its parameters.
+    private mutating func modifier(_ node: SyntaxNode, in scope: LocalScope) {
+        guard let name = node.ownTokens.first(where: { $0.kind == .name }) else { return }
+        let modifier = text(name)
+        if modifier == "componentTokens" {
+            reportLater("`componentTokens`", at: span(name))
+            return
+        }
+        if modifier == "fallback" {
+            for argument in node.node(.arguments)?.nodes ?? [] where argument.kind == .argument {
+                if let call = argument.nodes.first { _ = value(call, in: scope) }
+            }
+            return
+        }
+        guard let parameters = Self.modifierParameters[modifier] else {
+            reportUnknown(.unknownModifier, modifier, at: span(name), rule: "8.9.3", among: PropertyTables.modifiers,
+                          "among the modifiers")
+            return
+        }
+        checkArguments(node.node(.arguments), of: parameters, forAtomOrComponent: false,
+                       closing: node.node(.arguments)?.ownTokens.last.map(span) ?? span(name), in: scope)
+    }
+
+    /// `for x, i in xs key k { … }` in a view: the element and position names, and the key (8.10).
+    private mutating func forView(_ node: SyntaxNode, in scope: LocalScope) {
+        let words: Set<String> = ["for", "in", "key"]
+        let own = node.ownTokens.filter { $0.kind == .name && !words.contains(text($0)) }
+        let expressions = node.nodes.filter { $0.kind != .block }
+        guard let element = own.first, let list = expressions.first else { return }
+        for name in own where Self.laterElementNames.contains(text(name)) {
+            reportLater("a `for` name the runtime keeps", at: span(name))
+            return
+        }
+        var elementType: StaticType?
+        if let typed = value(list, in: scope), let type = present(typed, at: list, in: scope) {
+            guard case .list(let inner) = type else {
+                _ = mismatch(list, "a list")
+                return
+            }
+            elementType = inner
+        }
+        var symbols = [Symbol(text(element), .local(text(element)), type: elementType, at: span(element),
+                              path: text(element))]
+        if own.count > 1 {
+            symbols.append(Symbol(text(own[1]), .local(text(own[1])), type: .integer, at: span(own[1]),
+                                  mustBeRead: true))
+        }
+        let inner = introducing(symbols, into: scope)
+        if expressions.count > 1 { _ = value(expressions[1], in: inner) }
+        viewBlock(node.node(.block), in: inner)
+        reportUnread(symbols)
+    }
+
+    /// `match` in a view: over a source's phases, or over a value of an enumeration (8.10.5).
+    private mutating func matchView(_ node: SyntaxNode, in scope: LocalScope) {
+        guard let subject = node.nodes.first, let typed = value(subject, in: scope) else { return }
+        let phases: [String: StaticType?]
+        switch typed.type {
+        case .loadable(let element)?:
+            phases = ["loading": nil, "empty": nil, "loaded": element, "failed": .builtInEnumeration(.errorKind)]
+        case .enumeration(let name)?:
+            phases = Dictionary(uniqueKeysWithValues: (context.signatures.cases[name] ?? []).map { ($0, nil) })
+        case .builtInEnumeration(let enumeration)?:
+            phases = Dictionary(uniqueKeysWithValues: enumeration.cases.map { ($0, nil) })
+        default:
+            _ = mismatch(subject, "a source or a value of an enumeration")
+            return
+        }
+        for arm in node.node(.armBlock)?.nodes ?? [] where arm.kind == .matchArm {
+            var symbols: [Symbol] = []
+            for pattern in arm.nodes where pattern.kind == .pattern {
+                guard let name = pattern.ownTokens.first(where: { $0.kind == .name }) else { continue }
+                guard let payload = phases[text(name)] else {
+                    reportUnknown(.unknownName, text(name), at: span(name), among: Array(phases.keys),
+                                  "among the cases here")
+                    continue
+                }
+                for bound in pattern.node(.patternNames)?.ownTokens.filter({ $0.kind == .name }) ?? [] {
+                    symbols.append(Symbol(text(bound), .local(text(bound)), type: payload ?? nil, at: span(bound),
+                                          mustBeRead: true))
+                }
+            }
+            let inner = introducing(symbols, into: scope)
+            viewBlock(arm.node(.armBody), in: inner)
+            reportUnread(symbols)
+        }
+    }
+}

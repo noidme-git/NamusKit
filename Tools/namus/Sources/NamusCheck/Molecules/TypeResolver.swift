@@ -2,9 +2,25 @@ import NamusSyntax
 
 /// What a written type names (spec 8.5.2): a built-in type, a record or an enumeration of the project or of the
 /// vocabulary, `list<T>`, or `T?`. A name that names no type is N0312, with the candidates of 8.4.3 unless
-/// something else declares it; a built-in type with the wrong number of type arguments is N0119. The types of
-/// chapter 10 (D20 to D22, D45) are N1901, and give no type.
+/// something else declares it; a built-in type with the wrong number of type arguments is N0119; `loadable<T>`
+/// anywhere but as the type of a source is N0401 (8.5.1). The types of chapter 10 (D20 to D22, D45) are N1901, and
+/// give no type.
+///
+/// No rule applies inside a construct of chapter 10, and a `loadable<T>` inside another type is never a source's
+/// type, so the resolver looks into a type's arguments at most twice, however deeply they nest.
 struct TypeResolver: Sendable {
+    /// A NamedType as written.
+    private struct Written {
+        /// The type node.
+        let node: SyntaxNode
+        /// The last word: the name of the type.
+        let word: Token
+        /// The name.
+        let name: String
+        /// Its type arguments.
+        let arguments: [SyntaxNode]
+    }
+
     /// A name of 4.10.5 that is a type in M1: a type of its own, or one that takes the type of its elements.
     private enum BuiltIn {
         case simple(StaticType)
@@ -27,11 +43,36 @@ struct TypeResolver: Sendable {
     /// The host's vocabulary.
     let vocabulary: Vocabulary
 
+    /// The type of the type spec `node` (5.5), with its mark kept in `model`. A refinement is allowed only where
+    /// `allowsRefinement` says, on a `state` (8.5.3); anywhere else it is D23, and so is `max` on a list. The type
+    /// may be `loadable<T>` only where `allowsLoadable` says, on a `source`.
+    func resolveSpec(
+        _ node: SyntaxNode, in tree: SyntaxTree, allowsRefinement: Bool = false, allowsLoadable: Bool = false,
+        into findings: inout Findings, model: inout CheckedModel
+    ) -> StaticType? {
+        let id = CheckedModel.NodeID(node, in: tree)
+        switch node.ownTokens.last.map(tree.text) {
+        case "plain": model.marks[id] = .plain
+        case "sensitive": model.marks[id] = .sensitive
+        default: break
+        }
+        guard let expression = node.nodes.first else { return nil }
+        let type = resolve(expression, in: tree, allowsLoadable: allowsLoadable, into: &findings)
+        if let refinement = node.node(.refinement), let word = refinement.tokens.first,
+           !allowsRefinement || (type?.unwrapped.isList == true && tree.text(word) == "max") {
+            findings.report(LaterConstructs.diagnostic(tree, refinement.span, "a refinement anywhere but on a state"))
+        }
+        if let type { model.types[id] = type }
+        return type
+    }
+
     /// The type of `node`, a type spec's ``SyntaxKind/type``, ``SyntaxKind/bindingType`` or
     /// ``SyntaxKind/functionType`` node, or nil when it names none; what is wrong is reported into `findings`.
-    func resolve(_ node: SyntaxNode, in tree: SyntaxTree, into findings: inout Findings) -> StaticType? {
+    func resolve(
+        _ node: SyntaxNode, in tree: SyntaxTree, allowsLoadable: Bool = false, into findings: inout Findings
+    ) -> StaticType? {
         switch node.kind {
-        case .type: return named(node, in: tree, into: &findings)
+        case .type: return named(node, in: tree, allowsLoadable: allowsLoadable, into: &findings)
         case .bindingType, .functionType:
             findings.report(LaterConstructs.diagnostic(
                 tree, node.span, node.kind == .bindingType ? "`binding` in a declared type" : "a function type"))
@@ -41,55 +82,83 @@ struct TypeResolver: Sendable {
     }
 
     /// The type a NamedType names.
-    private func named(_ node: SyntaxNode, in tree: SyntaxTree, into findings: inout Findings) -> StaticType? {
+    private func named(
+        _ node: SyntaxNode, in tree: SyntaxTree, allowsLoadable: Bool, into findings: inout Findings
+    ) -> StaticType? {
         let words = node.ownTokens.filter { $0.kind == .name }
         guard let word = words.last, let first = words.first else { return nil }
         let name = tree.text(word)
         let arguments = node.node(.typeArguments)?.nodes.filter { $0.kind == .type } ?? []
-        let isOptional = node.ownTokens.last.map { $0.kind == .punctuator(.questionMark) } ?? false
         if words.count > 1 || Self.laterBuiltIns.contains(name) || (Self.builtIns[name] == nil && !arguments.isEmpty) {
             findings.report(LaterConstructs.diagnostic(tree, tree.span(first), words.count > 1
                 ? "a qualified type name" : Self.laterBuiltIns.contains(name) ? "the type `\(name)`"
                 : "type arguments on a declared type"))
             return nil
         }
-        guard let base = base(name, at: word, arguments: arguments, of: node, in: tree, into: &findings) else {
-            return nil
-        }
-        return isOptional ? .optional(base) : base
+        let written = Written(node: node, word: word, name: name, arguments: arguments)
+        guard let base = base(written, allowsLoadable: allowsLoadable, in: tree, into: &findings) else { return nil }
+        return Self.isOptional(node, in: tree) ? .optional(base) : base
     }
 
-    /// The type `name` names, with its type arguments, before any `?`.
+    /// The type a NamedType names, with its type arguments, before any `?`.
     private func base(
-        _ name: String, at word: Token, arguments: [SyntaxNode], of node: SyntaxNode, in tree: SyntaxTree,
-        into findings: inout Findings
+        _ written: Written, allowsLoadable: Bool, in tree: SyntaxTree, into findings: inout Findings
     ) -> StaticType? {
-        if let builtIn = Self.builtIns[name] {
-            let expected = if case .simple = builtIn { 0 } else { 1 }
-            guard arguments.count == expected else {
+        let name = written.name
+        guard let builtIn = Self.builtIns[name] else { return declared(written, in: tree, into: &findings) }
+        let expected = if case .simple = builtIn { 0 } else { 1 }
+        guard written.arguments.count == expected else {
+            findings.report(Diagnostic(
+                .invalidType, file: tree.source.path, at: .span(tree.span(written.word)), rule: "8.5.2", found: name,
+                message: expected == 0 ? "`\(name)` takes no type arguments." : "`\(name)` takes one type "
+                    + "argument, the type of its elements: `\(name)<string>`."
+            ))
+            return nil
+        }
+        switch builtIn {
+        case .simple(let type):
+            return type
+        case .list:
+            let element = written.arguments[0]
+            if Self.isOptional(element, in: tree) || Self.isList(element, in: tree) {
+                findings.report(LaterConstructs.diagnostic(tree, written.node.span,
+                                                           "a list of lists or of optional values"))
+                return nil
+            }
+            return resolve(element, in: tree, into: &findings).map(StaticType.list)
+        case .loadable:
+            guard allowsLoadable else {
                 findings.report(Diagnostic(
-                    .invalidType, file: tree.source.path, at: .span(tree.span(word)), rule: "8.5.2", found: name,
-                    message: expected == 0 ? "`\(name)` takes no type arguments." : "`\(name)` takes one type "
-                        + "argument, the type of its elements: `\(name)<string>`."
+                    .typeMismatch, file: tree.source.path, at: .span(written.node.span), rule: "8.5.1", found: name,
+                    message: "`loadable<T>` is only the type of a source: the phase of its value."
                 ))
                 return nil
             }
-            if case .simple(let type) = builtIn { return type }
-            guard let element = resolve(arguments[0], in: tree, into: &findings) else { return nil }
-            guard case .list = builtIn else { return .loadable(element) }
-            if element.isOptional || element.isList {
-                findings.report(LaterConstructs.diagnostic(tree, node.span, "a list of lists or of optional values"))
-                return nil
-            }
-            return .list(element)
+            return resolve(written.arguments[0], in: tree, into: &findings).map(StaticType.loadable)
         }
+    }
+
+    /// The record or enumeration a name of the project or of the vocabulary names; N0312 when it names none.
+    private func declared(_ written: Written, in tree: SyntaxTree, into findings: inout Findings) -> StaticType? {
+        let name = written.name
         if let declared = scope.types[name], declared.kind == .record || declared.kind == .enumeration {
             return declared.kind == .record ? .record(name) : .enumeration(name)
         }
         if vocabulary.records.contains(where: { $0.name == name }) { return .record(name) }
         if vocabulary.enumerations.contains(where: { $0.name == name }) { return .enumeration(name) }
-        findings.report(unknown(name, at: word, in: tree))
+        findings.report(unknown(name, at: written.word, in: tree))
         return nil
+    }
+
+    /// Whether the type node `node` ends in `?`.
+    private static func isOptional(_ node: SyntaxNode, in tree: SyntaxTree) -> Bool {
+        node.kind == .type && node.ownTokens.last.map { $0.kind == .punctuator(.questionMark) } == true
+    }
+
+    /// Whether the type node `node` is written `list<…>`.
+    private static func isList(_ node: SyntaxNode, in tree: SyntaxTree) -> Bool {
+        let words = node.ownTokens.filter { $0.kind == .name }
+        return node.kind == .type && words.count == 1 && words.first.map(tree.text) == "list"
     }
 
     /// N0312 about `name`: with no candidates when something else declares it (7.5), and with the types otherwise.

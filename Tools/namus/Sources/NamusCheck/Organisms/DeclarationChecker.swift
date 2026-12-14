@@ -1,63 +1,45 @@
 import NamusSyntax
 
-/// Checks each declaration of a project (steps 2 and 3 of 8.1): what each written type names (8.5.2), and the
-/// model lowering reads. A file with a reading error isn't checked: it reports that error alone (2.3).
+/// Checks each declaration of a project (steps 2 and 3 of 8.1): first the signatures every body reads, then each
+/// body, file by file, binding every name (8.4) and typing every expression (8.5). A file with a reading error is
+/// read for its names, but not checked: it reports that error alone (2.3).
 struct DeclarationChecker {
+    /// What every body reads.
+    let context: CheckContext
+    /// What the check found out, for lowering.
+    private(set) var model: CheckedModel
+
+    /// Reads the signatures of `project`'s declarations.
+    init(
+        _ project: ReadProject, scope: ProjectScope, vocabulary: Vocabulary, into findings: inout Findings
+    ) {
+        var model = CheckedModel()
+        let types = TypeResolver(scope: scope, vocabulary: vocabulary)
+        let signatures = SignatureReading(scope: scope, vocabulary: vocabulary, types: types)
+            .read(project, into: &findings, model: &model)
+        context = CheckContext(scope: scope, vocabulary: vocabulary, types: types, signatures: signatures)
+        self.model = model
+    }
+
+    /// Checks the body of every declaration of `project`'s readable files.
+    mutating func check(_ project: ReadProject, into findings: inout Findings) {
+        for tree in project.sources where tree.firstError == nil {
+            var checker = FileChecker(context: context, tree: tree, findings: findings, model: model)
+            checker.checkFile()
+            findings = checker.findings
+            model = checker.model
+        }
+    }
+}
+
+/// What the check of every body reads: the project's declarations, the vocabulary and the signatures.
+struct CheckContext: Sendable {
     /// The project's declarations.
     let scope: ProjectScope
     /// The host's vocabulary.
     let vocabulary: Vocabulary
     /// What written types name.
     let types: TypeResolver
-    /// What the check found out, for lowering.
-    private(set) var model = CheckedModel()
-
-    init(scope: ProjectScope, vocabulary: Vocabulary) {
-        self.scope = scope
-        self.vocabulary = vocabulary
-        types = TypeResolver(scope: scope, vocabulary: vocabulary)
-    }
-
-    /// Checks every declaration of `project`'s readable files.
-    mutating func check(_ project: ReadProject, into findings: inout Findings) {
-        for tree in project.sources where tree.firstError == nil {
-            for declaration in tree.root.declarations {
-                check(declaration, in: tree, into: &findings)
-            }
-        }
-    }
-
-    /// Checks one declaration.
-    private mutating func check(_ declaration: SyntaxNode, in tree: SyntaxTree, into findings: inout Findings) {
-        for parameter in declaration.node(.parameters)?.nodes ?? [] where parameter.kind == .parameter {
-            typeSpec(parameter.node(.typeSpec), in: tree, into: &findings)
-        }
-        if declaration.kind == .endpointDeclaration {
-            typeSpec(declaration.node(.typeSpec), in: tree, into: &findings)
-        }
-        for field in declaration.node(.fieldBlock)?.nodes ?? [] where field.kind == .field {
-            typeSpec(field.node(.typeSpec), in: tree, into: &findings)
-        }
-        for member in declaration.node(.memberBlock)?.nodes ?? []
-        where [.stateMember, .sourceMember, .derivedMember].contains(member.kind) {
-            typeSpec(member.node(.typeSpec), in: tree, into: &findings)
-        }
-    }
-
-    /// Resolves the type of a type spec and keeps it, with its mark, in the model.
-    @discardableResult
-    private mutating func typeSpec(
-        _ node: SyntaxNode?, in tree: SyntaxTree, into findings: inout Findings
-    ) -> StaticType? {
-        guard let node, let expression = node.nodes.first else { return nil }
-        let id = CheckedModel.NodeID(node, in: tree)
-        switch node.ownTokens.last.map(tree.text) {
-        case "plain": model.marks[id] = .plain
-        case "sensitive": model.marks[id] = .sensitive
-        default: break
-        }
-        guard let type = types.resolve(expression, in: tree, into: &findings) else { return nil }
-        model.types[id] = type
-        return type
-    }
+    /// The signatures of the declarations.
+    let signatures: Signatures
 }

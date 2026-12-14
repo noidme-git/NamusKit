@@ -21,4 +21,6 @@ package struct CheckedModel: Sendable {
     package internal(set) var types: [NodeID: StaticType] = [:]
     /// The mark of each type spec that has one.
     package internal(set) var marks: [NodeID: Mark] = [:]
+    /// What each name and path the check bound resolves to (8.4).
+    package internal(set) var resolutions: [NodeID: Resolution] = [:]
 }

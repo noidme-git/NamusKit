@@ -1,0 +1,35 @@
+/// The scopes that enclose a place inside a declaration's body (spec 8.4.1), innermost last, and the names and
+/// paths proven present there (8.5.8). A value: each block gets its own copy, so leaving a block leaves its names.
+struct LocalScope: Sendable {
+    /// The frames, outermost first: a `for`, a `match` arm, a lambda, a `let` result or a `catch` each add one.
+    private(set) var frames: [[String: Symbol]] = []
+    /// The names and paths proven present here, such as `name` or `order.note`.
+    var proven: Set<String> = []
+    /// Whether the place is an action, where effects may be called as statements (8.11.2).
+    var isAction = false
+
+    /// The innermost symbol named `name`, if a frame holds one.
+    func lookup(_ name: String) -> Symbol? {
+        for frame in frames.reversed() {
+            if let symbol = frame[name] { return symbol }
+        }
+        return nil
+    }
+
+    /// Every name the frames hold.
+    var names: [String] { frames.flatMap(\.keys) }
+
+    /// The scope with a new innermost frame that holds `symbols`.
+    func adding(_ symbols: [Symbol]) -> LocalScope {
+        var scope = self
+        scope.frames.append(Dictionary(symbols.map { ($0.name, $0) }) { first, _ in first })
+        return scope
+    }
+
+    /// The scope with `paths` proven present too.
+    func proving(_ paths: Set<String>) -> LocalScope {
+        var scope = self
+        scope.proven.formUnion(paths)
+        return scope
+    }
+}

@@ -13,15 +13,23 @@ import NamusSyntax
 /// ```
 public enum Checker {
     /// Checks the project whose folder holds `files`, built for the host whose vocabulary is `vocabulary`.
+    ///
+    /// The check walks each file's tree as deep as its brackets nest, so it runs on a thread with a large stack, as
+    /// the parser does for a file that nests deeply; the calling thread waits for it.
     public static func check(_ files: [ProjectFile], with vocabulary: Vocabulary) -> CheckedProject {
+        LargeStack.run { checking(files, with: vocabulary) }
+    }
+
+    /// The steps of 8.1 up to lowering, on the calling thread.
+    private static func checking(_ files: [ProjectFile], with vocabulary: Vocabulary) -> CheckedProject {
         var findings = Findings()
         let project = ProjectReading.read(files, into: &findings)
         ValueChecks.check(project, into: &findings)
         StructureChecks.check(project, into: &findings)
         LaterConstructs.check(project, into: &findings)
         let scope = Declarations.collect(project, vocabulary: vocabulary, into: &findings)
-        var declarations = DeclarationChecker(scope: scope, vocabulary: vocabulary)
+        var declarations = DeclarationChecker(project, scope: scope, vocabulary: vocabulary, into: &findings)
         declarations.check(project, into: &findings)
-        return CheckedProject(diagnostics: findings.counted)
+        return CheckedProject(diagnostics: findings.counted, sources: project.sources, model: declarations.model)
     }
 }

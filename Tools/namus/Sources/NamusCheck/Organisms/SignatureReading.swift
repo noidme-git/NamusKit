@@ -1,0 +1,188 @@
+import NamusSyntax
+
+/// Reads the signatures of a project's declarations (spec 8.4.1, 8.5.2) before any body is checked: the types of
+/// parameters, fields, endpoints and the manifest's states, each resolved once, with what is wrong reported. The
+/// parts of a signature that chapter 10 defines later are N1901, and hold no names.
+struct SignatureReading {
+    /// The project's declarations.
+    let scope: ProjectScope
+    /// The host's vocabulary.
+    let vocabulary: Vocabulary
+    /// What written types name.
+    let types: TypeResolver
+
+    /// Reads the signatures of `project`.
+    func read(
+        _ project: ReadProject, into findings: inout Findings, model: inout CheckedModel
+    ) -> Signatures {
+        var signatures = Signatures()
+        for enumeration in vocabulary.enumerations { signatures.cases[enumeration.name] = enumeration.cases }
+        for record in vocabulary.records {
+            signatures.fields[record.name] = record.fields.map {
+                Symbol($0.name, .field($0.name), type: $0.type, at: nil)
+            }
+        }
+        for declared in scope.types.values.sorted(by: { $0.name < $1.name }) {
+            let readable = declared.tree.firstError == nil
+            switch declared.kind {
+            case .screen, .component:
+                signatures.parameters[declared.name] = parameters(of: declared, readable, &findings, &model)
+            case .record:
+                signatures.fields[declared.name] = fields(of: declared, readable, &findings, &model)
+            case .enumeration:
+                signatures.cases[declared.name] = cases(of: declared, readable, &findings)
+            default:
+                break
+            }
+        }
+        for library in scope.libraries.values {
+            signatures.endpoints[library.base] = endpoints(of: library, &findings, &model)
+        }
+        if let app = scope.app { manifest(app, into: &signatures, &findings, &model) }
+        resources(project, into: &signatures)
+        return signatures
+    }
+
+    /// The parameters of a screen or a component.
+    private func parameters(
+        of declared: Declared, _ readable: Bool, _ findings: inout Findings, _ model: inout CheckedModel
+    ) -> [Symbol] {
+        let tree = declared.tree
+        if let typeParameters = declared.node.node(.typeParameters), readable, let open = typeParameters.tokens.first {
+            findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "type parameters"))
+        }
+        var symbols: [Symbol] = []
+        for parameter in declared.node.node(.parameters)?.nodes ?? [] {
+            guard let name = parameter.ownTokens.first else { continue }
+            guard parameter.kind == .parameter else {
+                if readable { findings.report(LaterConstructs.diagnostic(tree, parameter.span, "slot parameters")) }
+                continue
+            }
+            var type = readable ? typeSpec(parameter.node(.typeSpec), in: tree, &findings, &model) : nil
+            if readable, let equals = parameter.ownTokens.first(where: { $0.kind == .punctuator(.equals) }) {
+                findings.report(LaterConstructs.diagnostic(tree, tree.span(equals), "a parameter's default value"))
+            }
+            if readable, declared.kind == .component, type == .text, let spec = parameter.node(.typeSpec)?.nodes.first {
+                findings.report(LaterConstructs.diagnostic(tree, spec.span, "a component parameter of type `text`"))
+                type = nil
+            }
+            symbols.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name)))
+        }
+        if readable { reportDuplicates(symbols, in: tree, &findings) }
+        return symbols
+    }
+
+    /// The fields of a record.
+    private func fields(
+        of declared: Declared, _ readable: Bool, _ findings: inout Findings, _ model: inout CheckedModel
+    ) -> [Symbol] {
+        let tree = declared.tree
+        if let typeParameters = declared.node.node(.typeParameters), readable, let open = typeParameters.tokens.first {
+            findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "type parameters"))
+        }
+        let fields = declared.node.node(.fieldBlock)?.nodes.filter { $0.kind == .field } ?? []
+        let symbols = fields.compactMap { field -> Symbol? in
+            guard let name = field.ownTokens.first else { return nil }
+            let type = readable ? typeSpec(field.node(.typeSpec), in: tree, &findings, &model) : nil
+            return Symbol(tree.text(name), .field(tree.text(name)), type: type, at: tree.span(name))
+        }
+        if readable { reportDuplicates(symbols, in: tree, &findings) }
+        return symbols
+    }
+
+    /// The cases of an enumeration. A case with a payload is D9.
+    private func cases(of declared: Declared, _ readable: Bool, _ findings: inout Findings) -> [String] {
+        let tree = declared.tree
+        if let typeParameters = declared.node.node(.typeParameters), readable, let open = typeParameters.tokens.first {
+            findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "type parameters"))
+        }
+        let cases = declared.node.node(.caseBlock)?.nodes.filter { $0.kind == .enumCase } ?? []
+        return cases.compactMap { enumCase in
+            if readable, let payload = enumCase.node(.payloadFields), let open = payload.tokens.first {
+                findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "a case with a payload"))
+            }
+            return enumCase.ownTokens.dropFirst().first.map(tree.text)
+        }
+    }
+
+    /// The endpoints of a library file.
+    private func endpoints(
+        of library: LibraryFile, _ findings: inout Findings, _ model: inout CheckedModel
+    ) -> [String: EndpointSignature] {
+        let tree = library.tree
+        let readable = tree.firstError == nil
+        var endpoints: [String: EndpointSignature] = [:]
+        for declared in library.members.values where declared.kind == .endpoint {
+            var parameters: [Symbol] = []
+            for parameter in declared.node.node(.parameters)?.nodes ?? [] where parameter.kind == .parameter {
+                guard let name = parameter.ownTokens.first else { continue }
+                let type = readable ? typeSpec(parameter.node(.typeSpec), in: tree, &findings, &model) : nil
+                parameters.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name)))
+            }
+            if readable { reportDuplicates(parameters, in: tree, &findings) }
+            let result = readable ? typeSpec(declared.node.node(.typeSpec), in: tree, &findings, &model) : nil
+            let properties = declared.node.node(.propertyBlock)?.nodes ?? []
+            let hasBackend = properties.contains { $0.kind == .property && $0.tokens.first.map(tree.text) == "backend" }
+            endpoints[declared.name] = EndpointSignature(parameters: parameters, result: result, hasBackend: hasBackend)
+        }
+        return endpoints
+    }
+
+    /// The manifest's states and entries.
+    private func manifest(
+        _ app: Declared, into signatures: inout Signatures, _ findings: inout Findings, _ model: inout CheckedModel
+    ) {
+        let tree = app.tree
+        let readable = tree.firstError == nil
+        for member in app.node.node(.memberBlock)?.nodes ?? [] {
+            switch member.kind {
+            case .stateMember:
+                let words: Set<String> = ["persist", "state"]
+                guard let name = member.ownTokens.first(where: { $0.kind == .name && !words.contains(tree.text($0)) })
+                else { continue }
+                let type = readable ? typeSpec(member.node(.typeSpec), in: tree, &findings, &model) : nil
+                signatures.appStates.append(Symbol(tree.text(name), .appState(tree.text(name)), type: type,
+                                                   at: tree.span(name)))
+            case .entry:
+                let own = member.ownTokens
+                guard own.count >= 2, let word = EntryWord(rawValue: tree.text(own[0])) else { continue }
+                signatures.entries[word, default: []].append(tree.text(own[1]))
+            default:
+                break
+            }
+        }
+        if readable { reportDuplicates(signatures.appStates, in: tree, &findings) }
+    }
+
+    /// The theme files and the settings file's values.
+    private func resources(_ project: ReadProject, into signatures: inout Signatures) {
+        signatures.themes = project.resources.compactMap { file in
+            guard file.path.hasPrefix("themes/"), file.path.hasSuffix(".namus.json") else { return nil }
+            return String(file.path.dropFirst("themes/".count).dropLast(".namus.json".count))
+        }
+        let layout = ProjectLayout(manifest: project.manifest)
+        if case .named(let name) = layout.settings,
+           let file = project.resources.first(where: { $0.path == name + ".namus.json" }) {
+            signatures.settings = SettingsValues.read(file.bytes)
+        }
+    }
+
+    /// Resolves the type of a type spec once, and keeps it and its mark in the model.
+    private func typeSpec(
+        _ node: SyntaxNode?, in tree: SyntaxTree, _ findings: inout Findings, _ model: inout CheckedModel
+    ) -> StaticType? {
+        guard let node else { return nil }
+        return types.resolveSpec(node, in: tree, into: &findings, model: &model)
+    }
+
+    /// N0318 for each symbol whose name an earlier one of the same scope has (8.4.4).
+    func reportDuplicates(_ symbols: [Symbol], in tree: SyntaxTree, _ findings: inout Findings) {
+        var seen: Set<String> = []
+        for symbol in symbols {
+            if !seen.insert(symbol.name).inserted, let span = symbol.declaredAt {
+                findings.report(Diagnostic(.duplicateName, file: tree.source.path, at: .span(span), rule: "8.4.4",
+                                           found: symbol.name, message: "The scope has `\(symbol.name)` already."))
+            }
+        }
+    }
+}

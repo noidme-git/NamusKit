@@ -1,0 +1,66 @@
+import NamusSyntax
+import Testing
+@testable import NamusCheck
+
+/// Names (spec 8.4): what each name binds to, what a name nothing declares reports, and what the model keeps.
+struct ResolverTests {
+    @Test func aNameNothingDeclaresIsN0407WithTheVisibleNamesAsCandidates() throws {
+        let files = withCorpus([
+            "Tally.nms": "screen Tally() {\n  state count: integer plain = 0\n\n  body {\n    if cuont > 0 {\n"
+                + "      Text(\"Some\")\n    }\n  }\n}\n"
+        ])
+        let found = try #require(checked(files).firstError)
+        #expect(written(found) == "N0407 Tally.nms 5:8")
+        #expect(found.candidates.first == "count")
+        #expect(found.message.hasSuffix("The nearest name is count."))
+    }
+
+    @Test func aLambdaParameterThatHidesAStateIsN1103() {
+        let files = withCorpus([
+            "Picks.nms": "screen Picks(items: list<string> plain) {\n  state chosen: string plain = \"\"\n\n  body {\n"
+                + "    if any(items, chosen => chosen == \"a\") {\n      Text(\"Some\")\n    }\n  }\n}\n"
+        ])
+        #expect(firstError(files) == "N1103 Picks.nms 5:19")
+    }
+
+    @Test func aQualifiedNameIsBoundPartByPartAndItsLastPartHasTheCandidates() throws {
+        let files = withCorpus([
+            "Feed.nms": "screen Feed() {\n  source items: loadable<list<string>> = feeds.psts()\n\n  body {\n"
+                + "    Text(\"Feed\")\n  }\n}\n",
+            "feeds.nms": feeds
+        ])
+        let found = try #require(checked(files).firstError)
+        #expect(written(found) == "N0304 Feed.nms 2:48")
+        #expect(found.candidates == ["posts"])
+    }
+
+    @Test func theModelKeepsWhatANameResolvesToAndItsType() throws {
+        let files = withCorpus([
+            "Tally.nms": "screen Tally() {\n  state count: integer plain = 0\n\n  body {\n    if count > 0 {\n"
+                + "      Text(\"Some\")\n    }\n  }\n}\n"
+        ])
+        let project = checked(files)
+        #expect(project.firstError == nil)
+        let tree = try #require(project.sources.first { $0.source.path == "Tally.nms" })
+        let name = try #require(firstNode(in: tree) { $0.kind == .nameExpression && $0.text == "count" })
+        let id = CheckedModel.NodeID(name, in: tree)
+        #expect(project.model.resolutions[id] == .state("count"))
+        #expect(project.model.types[id] == .integer)
+        let spec = try #require(firstNode(in: tree) { $0.kind == .typeSpec })
+        #expect(project.model.marks[CheckedModel.NodeID(spec, in: tree)] == .plain)
+        #expect(project.model.types[CheckedModel.NodeID(spec, in: tree)] == .integer)
+    }
+}
+
+/// A library file with one endpoint, `posts`, of the corpus's backend.
+let feeds = "endpoint posts() -> list<string> plain {\n  backend: .api\n  method: .get\n  path: \"posts\"\n}\n"
+
+/// The first node of `tree`, in source order, that `matches`.
+func firstNode(in tree: SyntaxTree, where matches: (SyntaxNode) -> Bool) -> SyntaxNode? {
+    var pending = [tree.root]
+    while let node = pending.popLast() {
+        if matches(node) { return node }
+        pending.append(contentsOf: node.nodes.reversed())
+    }
+    return nil
+}
