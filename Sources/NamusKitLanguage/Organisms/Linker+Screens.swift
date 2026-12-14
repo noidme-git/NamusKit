@@ -34,11 +34,18 @@ extension Linker {
 
         checkDeclarations(of: screen, file: file)
         let dataContext = context(of: screen, includesData: false)
+        var sensitive: Set<Identifier> = []
         for name in screen.data.keys.sorted() {
             guard let request = screen.data[name] else { continue }
             let pointer = JSONPointer.root.appending("data").appending(name.rawValue)
-            checkDataRequest(request, in: dataContext, file: file, at: pointer)
+            let record = Self.sourceRecord(screen: screen.id, name: name)
+            // The response to a request that sent a sensitive value is sensitive, whatever its source says.
+            if checkDataRequest(request, in: dataContext, file: file, at: pointer) {
+                table.records[record]?["value"]?.isSensitive = true
+            }
+            if table.records[record]?["value"]?.isSensitive == true { sensitive.insert(name) }
         }
+        sensitiveData[screen.id] = sensitive
         let scope = NodeScope(owner: .screen(screen.id), screen: screen, file: file, formulas: context(of: screen))
         checkTitleAndSearch(of: screen, in: scope)
         checkAlerts(of: screen, in: scope)
@@ -183,14 +190,18 @@ extension Linker {
         }
     }
 
+    /// Checks a screen's request of a source: a source that exists, arguments that fit its parameters, and, when it
+    /// sends a sensitive value, a source that keeps nothing on disk, since what it gives back is as sensitive.
+    ///
+    /// - Returns: Whether the request sends a sensitive value.
     private mutating func checkDataRequest(
         _ request: ScreenDefinition.DataRequest,
         in context: FormulaContext,
         file: String,
         at pointer: JSONPointer
-    ) {
+    ) -> Bool {
         guard let (source, dataFile) = source(named: request.source) else {
-            return report(
+            report(
                 .unknownSource,
                 file: file,
                 at: pointer.appending("source"),
@@ -198,9 +209,10 @@ extension Linker {
                 naming: request.source.rawValue,
                 among: sourceNames
             )
+            return false
         }
         let parameters = parameters(of: source, in: dataFile.value)
-        checkArguments(
+        let sensitive = checkArguments(
             request.arguments,
             against: parameters,
             in: context,
@@ -208,6 +220,19 @@ extension Linker {
             at: pointer.appending("with"),
             sink: "the source \(request.source)"
         )
+        // A source sensitive on its own is refused a disk cache where it's defined.
+        if !sensitive.isEmpty, !source.isSensitive, source.cache?.storage == .disk {
+            report(
+                .sensitivePersisted,
+                file: file,
+                at: pointer.appending("with"),
+                """
+                This request sends a sensitive value, so what \(request.source) gives back is sensitive, and the \
+                source keeps its values on disk. Keep its cache in memory, or send a value that isn't personal data.
+                """
+            )
+        }
+        return !sensitive.isEmpty
     }
 
     /// Checks arguments against parameters: every argument names one, every required one is given, each value fits,

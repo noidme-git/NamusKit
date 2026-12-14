@@ -85,7 +85,8 @@ extension ActionRunner {
                 return
             }
             values[name] = fitted
-            if case .formula(let formula)? = arguments[name], context.isSensitive(formula, locals: origin.locals) {
+            if case .formula(let formula)? = arguments[name],
+               context.isSensitive(formula, locals: origin.locals, roots: origin.roots) {
                 sensitive.insert(name)
             }
         }

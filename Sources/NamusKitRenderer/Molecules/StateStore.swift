@@ -224,11 +224,6 @@ final class StateStore {
         log.info("Forgot the kept app state: \(forgotten) value(s) back to their initial ones")
     }
 
-    /// Whether the state at `key` is declared sensitive.
-    func isSensitive(_ key: Identifier) -> Bool {
-        declarations[key]?.isSensitive ?? false
-    }
-
     /// `value` fitted to `declaration`, or why it doesn't fit.
     static func check(
         _ value: Value,

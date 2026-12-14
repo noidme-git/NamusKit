@@ -16,8 +16,17 @@ struct ScreenContext {
 
     /// The values an action's `then` and `catch` read, under `result` and `error`.
     struct ActionRoots: Sendable {
-        var result: Value?
+        var result: ActionResult?
         var error: Value?
+    }
+
+    /// What an action gave its `then` as `result`, with what drawing it and passing it on must know: the type the
+    /// action declares it as, whose fields marked sensitive are sensitive at any depth, and whether it's personal
+    /// data as a whole, as the language's one rule decides (see ``result(_:of:locals:roots:)``).
+    struct ActionResult: Sendable {
+        let value: Value
+        let type: ValueType?
+        let isSensitive: Bool
     }
 
     // MARK: Formulas
@@ -58,7 +67,7 @@ struct ScreenContext {
             case "index":
                 if let index = locals.index { scope = scope.binding(.index, to: .integer(index)) }
             case "result":
-                if let result = roots.result { scope = scope.binding(.result, to: result) }
+                if let result = roots.result { scope = scope.binding(.result, to: result.value) }
             case "error":
                 if let error = roots.error { scope = scope.binding(.error, to: error) }
             default:

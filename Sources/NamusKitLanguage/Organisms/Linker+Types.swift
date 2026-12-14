@@ -76,6 +76,9 @@ extension Linker {
     /// The record of the error a `catch` reads.
     static let errorRecord = "#error"
 
+    /// The record of what a screen reads as `data.<name>`: its phase, its value and its error.
+    static func sourceRecord(screen: Identifier, name: Identifier) -> String { "#source.\(screen).\(name)" }
+
     /// The anonymous records of the scopes every screen shares: app state, settings, the environment, an error.
     mutating func buildScopeTypes() {
         table.records["#app"] = stateFields(manifest.value.state)
@@ -102,7 +105,7 @@ extension Linker {
             table.records["#screen.\(id)"] = stateFields(screen.value.state)
             var data: [String: TypeTable.Field] = [:]
             for (name, request) in screen.value.data {
-                let record = "#source.\(id).\(name)"
+                let record = Self.sourceRecord(screen: id, name: name)
                 let source = self.source(named: request.source)
                 let valueType = source.flatMap { valueType(of: $0.source, in: $0.file.value) }
                 table.records[record] = [

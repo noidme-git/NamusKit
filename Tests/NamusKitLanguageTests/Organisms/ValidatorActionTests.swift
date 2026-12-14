@@ -8,8 +8,13 @@ import Testing
 /// Actions, capabilities and triggers, and where sensitive values may go. What remote settings may decide is in
 /// `ValidatorRemoteSettingsTests.swift`.
 @Suite struct ValidatorActionTests {
-    /// A project with a backend, an endpoint that writes and one that reads, and a link.
-    func project(allowsSensitive: Bool = false, capabilities: [String] = ["api.send"]) -> TestProject {
+    /// A project with a backend, an endpoint that writes and one that reads, and a link. `saveStatement` is written
+    /// after the writing endpoint's response, such as `, "sensitive": false`.
+    func project(
+        allowsSensitive: Bool = false,
+        capabilities: [String] = ["api.send"],
+        saveStatement: String = ""
+    ) -> TestProject {
         let declared = capabilities.map { "\"\($0)\"" }.joined(separator: ", ")
         return TestProject.minimal
             .manifest(
@@ -27,7 +32,7 @@ import Testing
                   "types": { "Receipt": { "count": "integer" } },
                   "endpoints": {
                     "save": { "backend": "api", "method": "POST", "path": ["notes"], "params": { "text": "string" },
-                              "body": { "text": { "param": "text" } }, "response": "Receipt" },
+                              "body": { "text": { "param": "text" } }, "response": "Receipt"\#(saveStatement) },
                     "list": { "backend": "api", "method": "GET", "path": ["notes"], "response": "list<Receipt>" }
                   },
                   "sources": { "notes": { "endpoint": "list" } }
@@ -128,15 +133,26 @@ import Testing
         )
     }
 
+    /// A send that writes its response's count, and whether it failed offline, into state that isn't sensitive.
+    static let sendAndKeep = #"""
+        [ { "do": "api.send", "endpoint": "notes.save", "with": { "text": "hello" },
+            "then": [ { "do": "state.set", "path": "screen.count", "value": { "=": "result.count" } } ],
+            "catch": [ { "do": "state.set", "path": "screen.failed", "value": { "=": "error.kind == 'offline'" } } ] } ]
+        """#
+
+    static let countAndFailure =
+        #""state": { "count": { "type": "integer", "initial": 0 }, "failed": { "type": "bool", "initial": false } },"#
+
     @Test func thenReadsTheResultAndCatchReadsTheError() throws {
-        let actions = #"""
-            [ { "do": "api.send", "endpoint": "notes.save", "with": { "text": "hello" },
-                "then": [ { "do": "state.set", "path": "screen.count", "value": { "=": "result.count" } } ],
-                "catch": [ { "do": "state.set", "path": "screen.failed", "value": { "=": "error.kind == 'offline'" } } ] } ]
-            """#
-        let state =
-            #""state": { "count": { "type": "integer", "initial": 0 }, "failed": { "type": "bool", "initial": false } },"#
-        try project().home(extra: state, body: button(actions)).validate()
+        let plain = project(saveStatement: #", "sensitive": false"#)
+        try plain.home(extra: Self.countAndFailure, body: button(Self.sendAndKeep)).validate()
+    }
+
+    /// An endpoint that doesn't say its response holds only what was sent gives a response treated as personal data,
+    /// even to a request that sent nothing personal: the check fails closed.
+    @Test func aResponseWhoseEndpointDoesntSayItsPlainIsSensitive() {
+        let unstated = project().home(extra: Self.countAndFailure, body: button(Self.sendAndKeep))
+        #expect(unstated.errors() == [.sensitiveFlow])
     }
 
     @Test func anEffectThatFinishesAtOnceHasNoThen() {
@@ -297,6 +313,37 @@ import Testing
             )
             .home(extra: extra, body: body)
         try project.validate()
+    }
+}
+
+/// The names the language keeps for its own actions, in a manifest's `capabilities`.
+extension ValidatorActionTests {
+    /// The names the language keeps for itself: each action of its own that isn't a capability, and a name in each of
+    /// the areas of its actions that it doesn't use, such as `state.other`.
+    static let reservedNames: [String] = Action.builtInNames.subtracting(Capability.builtInNames.map(\.rawValue))
+        .sorted() + Action.builtInAreas.sorted().map { "\($0).other" }
+
+    /// The language's own capabilities, the only names it keeps that a manifest declares.
+    static let languageCapabilities: [String] = Capability.builtInNames.map(\.rawValue).sorted()
+
+    /// A manifest declares only capabilities: a name the language keeps for its own actions is reserved there, as it
+    /// is to a kit, so the fix is never to register it.
+    @Test(arguments: reservedNames)
+    func aManifestDeclaresNoNameTheLanguageKeeps(_ name: String) throws {
+        let diagnostics = project(capabilities: ["api.send", name]).home(body: button(save(#""hello""#))).diagnostics()
+        let errors = diagnostics.filter { $0.severity == .error }
+        #expect(errors.map(\.code) == [.reservedName])
+        let error = try #require(errors.first)
+        #expect(error.pointer.description == "/capabilities/1")
+        #expect(!error.message.contains("Register it"))
+    }
+
+    /// A manifest declares the language's own capabilities as it does any other.
+    @Test(arguments: languageCapabilities)
+    func aManifestDeclaresTheLanguagesOwnCapabilities(_ name: String) {
+        let declared = name == "api.send" ? [name] : ["api.send", name]
+        let project = project(capabilities: declared).home(body: button(save(#""hello""#)))
+        #expect(project.errors().isEmpty)
     }
 }
 

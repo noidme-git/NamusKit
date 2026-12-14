@@ -152,7 +152,4 @@ public enum SystemPermission: String, Hashable, Sendable, CaseIterable {
     case contacts
     /// Bluetooth.
     case bluetooth
-
-    /// The permissions to a person's own sources, whose readings hold personal data.
-    static let readsPersonalData: Set<SystemPermission> = [.location, .camera, .microphone, .contacts]
 }
