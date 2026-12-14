@@ -2831,7 +2831,7 @@ CaseName without its `.`; for a name given by a string, the string literal.
 | a screen, where 8.9.1 takes one | N0301 unknownScreen | the screens of the project and the native screens of the vocabulary |
 | a type, and a TypeName in any other place | N0312 unknownType | the names of 4.10.5 other than `map` and `result`, and the records and enumerations of the project and of the vocabulary |
 | the first name of a `source` value `l.e(…)` | N0304 unknownEndpoint | the library files |
-| the first name of an effect call `x.e(…)` | N0407 | the effect areas, the first name of each capability, and the library files |
+| the first name of any other callee of two or more names, `x.e(…)`: an effect call, or a call in an expression (8.5.6) | N0407 | the effect areas, the first name of each capability, and the library files |
 | a call statement `a()` | N0308 unknownActionList | the actions of the declaration |
 | a function: a callee of one name in an expression | N0408 unknownFunction | the functions of 8.5.6 |
 | a name after `.` | the code of 8.4.2 | the names 8.4.2 lists for what comes before the `.` |
@@ -3010,21 +3010,26 @@ In M1 a refinement is allowed only on a `state`:
 | `max n` | `string` or `id` | `maxLength` |
 
 A refinement anywhere else is chapter 10's (D23). A state of an optional type, such as `integer?`, takes the
-refinement of its type without `?`, and `null` is inside every bound. Each bound is a value of the state's
-type, so `in 1.5...3` on an `integer` is N0401 at `1.5`. The other rules are those that 0.1 §6 gives
-`range` and `maxLength`, so step 5 finds them (8.12):
+refinement of its type without `?`, and `null` is inside every bound. On a state of a type the table gives
+`in`, each bound is a value of that type, with the span of its SignedNumber (5.5), from its `-` if it has
+one: on an `integer`, `in 1.5...3` is N0401 at `1.5`, and `in -1.5...3` is N0401 at `-`. On a type the table
+does not give `in`, the bounds are not read as values, and the refinement is N0109 as the table below says:
+`state s: string in 1...5 plain = ""` is N0109 at `in`, not N0401 at `1`. The other rules are those that
+0.1 §6 and 11.10 give `range` and `maxLength`, so step 5 finds them (8.12):
 
 | What is wrong | Code | Span |
 |---|---|---|
-| a refinement on a state of a type the table does not give it, such as `max 20` on an `integer`; `max` on a `list` is D23 | N0109 | the refinement, from `in` or `max` to its last token |
+| a refinement on a state of a type the table does not give it, such as `in 1...5` on a `string` or `max 20` on an `integer`; `max` on a `list` is D23 | N0109 | the refinement, from `in` or `max` to its last token |
 | `in a...b` with `a` more than `b` | N0110 | the refinement |
-| `max n` with `n` less than 1 or more than 65,536 | N0110 | `n` |
+| `max n` with `n` less than 1, or more than 65,536 on a `string` or 128 on an `id` | N0110 | `n` |
 | an initial value outside the bounds | N0417 | the initial value |
 | a constant that an assignment writes to the state, outside the bounds, such as `quantity = 50` for a state `in 1...20` | N0417 | the constant |
 
-- The length of a string is its number of Unicode scalar values. A `string` or `id` state with no `max`
-  holds at most 4,096 of them (0.1 §6), the most a string literal holds (4.13), so no constant breaks that
-  bound.
+- A refinement that is N0109 or N0110 holds no value: no N0417 follows from it.
+- The length of a string is its number of Unicode scalar values. A `string` state with no `max` holds at
+  most 4,096 of them (0.1 §6), the most a string literal holds (4.13), so no constant breaks that bound. An
+  `id` holds at most 128 (0.1 §3), and a string literal stands as an `id` only when it is one (8.5.4), so no
+  constant breaks that bound either.
 - A value that is not a constant is held to the bounds when it is written, at run time, as 0.1 §6 defines.
 
 Counter-example: bounds in the wrong order.
@@ -3079,7 +3084,7 @@ expected. A value that is not accepted is N0401.
 |---|---|---|
 | IntegerLiteral | `integer` | `number`, `decimal` |
 | DecimalLiteral | `decimal` | `number` |
-| a string literal with no interpolation | `string` | `id` |
+| a string literal with no interpolation | `string` | `id`, when its value is an id (below) |
 | `true`, `false` | `bool` | |
 | `null` | | any `T?` |
 | DurationLiteral | `duration` | |
@@ -3102,6 +3107,27 @@ screen Counter() {
 ```
 
 N0401 at line 2, column 32.
+
+**Rule: an id literal is an id.** A string literal stands as an `id` only when its value is an id of 0.1 §3:
+1 to 128 Unicode scalars, none of them white space, which is a scalar with the property `White_Space` in
+Unicode 16.0.0 (4.1). Any other string literal where an `id` or an `id?` is expected, such as `""`, `"p 1"`
+or one of 129 scalars, is N0401, with the span of the literal, as an error of step 3 of 8.1. The rule holds
+in every place a literal adapts: an initial value, an argument, an assigned value, an element of a list
+literal, and an operand of `==`. The IR holds its literals to the same rule (11.10).
+
+Counter-example: an empty id.
+
+```
+screen Pick() {
+  state picked: id plain = ""
+
+  body {
+    Text("Pick")
+  }
+}
+```
+
+N0401 at line 2, column 28.
 
 #### 8.5.5 Operators
 
@@ -3178,6 +3204,11 @@ The functions are the closed list of 0.1 §4, with `count` taking one argument a
 - A callee is an implicit member, or names joined by `.`, the last of which may be a TypeName: `count`,
   `navigate.push`, `Product`. A call of anything else, such as `items[0](1)` or `count(xs)(2)`, is N1107,
   with the span of the callee: no value can be called.
+- A callee of two or more names is resolved name by name, as 8.4.2 resolves a path. An unknown name gives
+  the code that 8.4.3 gives its place, which for the first name is the row of a callee, and nothing more is
+  reported for the call. A callee that names a value, such as `env.locale(1)`, or `p.title(1)` with `p` a
+  parameter, is N1107, with the span of the callee from its first name to its last. One that names an
+  effect where 8.11.2 does not allow one is N1205.
 - A lambda is allowed only as the argument the table shows. In M1 it has one parameter, and its body does
   not read the parameter of an enclosing lambda (chapter 10).
 - As in 0.1 §4, a text function never gives words to show: `length` and the others read text and give a
@@ -3289,13 +3320,14 @@ so tells that value to where it writes or sends. So a sensitive decision makes t
 decides sensitive.
 
 - A **decision** is the condition of an action `if`; the condition of a view `if`, which decides its block
-  and its `else` block; and the value a `match` over an enumeration matches, which decides each of its arms.
-  A decision is sensitive when its condition or value is (0.1 §4).
-- A `match` over a source decides by the source's phase, which 0.1 never makes sensitive, so it is not a
-  decision here. This is a known gap (11.4): the phase of a source whose result is sensitive tells whether
-  that result is empty or failed, and a statement in an arm can carry that one bit where the table below
-  refuses it, though `if isEmpty(rows)` on the same rows is refused. The rows of a `for` follow 0.1's own
-  rule for rows a sensitive value chose (0.1 §4).
+  and its `else` block; the value a `match` over an enumeration matches, which decides each of its arms;
+  and the phase of the source that a `match` over a source matches, which decides each of its arms. A
+  condition or a value is sensitive as 0.1 §4 says. A phase is sensitive when its source is (8.8.6): it
+  tells whether a sensitive result is there, empty or failed, as `if isEmpty(rows)` on the same rows would.
+  A reload or the next page of that same source is still allowed under it (the table below), so an arm can
+  offer to try again without a backend that takes sensitive values. 0.1 never makes a phase sensitive, so
+  only the compiler applies this (11.4).
+- The rows of a `for` follow 0.1's own rule for rows a sensitive value chose (0.1 §4).
 - A sensitive decision decides:
   - in an action `if`: each statement of its block;
   - in a view: each handler and each binding of each node drawn in its block or arm, at any depth, and
@@ -3307,8 +3339,8 @@ decides sensitive.
 - **At any depth.** An `if`, a `do` or a `let` is not a row of the table below. Wherever a decision decides
   one, through any of the ways above and at any depth, it decides what that statement holds: the
   statements of its blocks, a `do`'s `catch` and `finally` included, and the effect a `let` waits for.
-- A statement or binding that a sensitive decision decides is allowed only as the table says. Anything else
-  is N0505. Each decision that decides it gives it a span:
+- A statement or binding that a sensitive decision decides is allowed only as the table says for that
+  decision. Anything else is N0505. Each decision that decides it gives it a span:
   - when the decision is in the declaration that holds the statement or binding, the span of its left side,
     its binding reference or its callee;
   - otherwise the statement or binding is in a component that the decision's block or arm draws, and the
@@ -3322,14 +3354,15 @@ decides sensitive.
   component decides it and the block of a sensitive `if` of a screen draws the component; and so it does
   when the blocks of sensitive `if` statements of two screens draw the component. Two calls of the
   component in one screen, each in the block of a sensitive `if`, give it two, one at each call. The
-  related locations of each N0505 are the condition or value of every decision that gives it its span
-  and, when the span is a component call, the statement's left side, binding reference or callee.
+  related locations of each N0505 are the condition, the value or the matched source of every decision
+  that gives it its span and, when the span is a component call, the statement's left side, binding
+  reference or callee.
 
 | Decided | Allowed when |
 |---|---|
 | `x = e`, `state.reset(x)`, a binding `$x` | `x` is sensitive state |
 | a call of an endpoint | its backend has `allowsSensitive` |
-| `data.reload(s)`, `data.loadMore(s)` | `s` reads static content, or an endpoint or a socket whose backend has `allowsSensitive` |
+| `data.reload(s)`, `data.loadMore(s)` | `s` reads static content, or an endpoint or a socket whose backend has `allowsSensitive`; or the decision is the phase of `s` itself, since the request goes back to where the result came from |
 | a capability, `navigate.push`, `navigate.present` | each argument goes to a parameter marked sensitive: by its registration for a capability (0.1 §13), by its mark for a screen |
 | `link.open` | never: a link leaves the device |
 | `share.show`, `alert.show`, `permission.request`, `theme.choose`, `navigate.back`, `navigate.dismiss`, `navigate.tab`, a call of an action | always; the statements of the action, or of the alert's buttons, are decided in turn |
@@ -3410,6 +3443,43 @@ screen Intake(visit: string sensitive) {
 N0505 in `Intake.nms` at line 4, column 7. The screen `Step` learns that the visit was given, and its
 parameter is `plain`.
 
+Counter-example: an arm that tells whether a sensitive result is empty. `clinic.nms`:
+
+```
+type Record {
+  note: string sensitive
+}
+
+endpoint record() -> Record sensitive {
+  backend: .api
+  method: .get
+  path: "record"
+}
+```
+
+`Visit.nms`:
+
+```
+screen Visit() {
+  source record: loadable<Record> = clinic.record()
+  state isNew: bool plain = false
+
+  body {
+    match record {
+      case .loading => ProgressView()
+      case .empty =>
+        Button("Start a record") {
+          on tap { isNew = true }
+        }
+      case .failed => Text("Couldn't load")
+      case .loaded(r) => Text(r.note)
+    }
+  }
+}
+```
+
+N0505 in `Visit.nms` at line 10, column 20. The plain state `isNew` learns that the record is empty.
+
 **Marks and the IR.** Some marks have no place in the IR: the marks on parameters, and `sensitive` on the
 result of an endpoint that an action calls. Nor has the rule for decisions. The compiler checks them, and
 the IR does not carry them. A runtime applies the rules of 0.1 to the declarations the IR does carry, and
@@ -3431,10 +3501,19 @@ A value in a text place is one of these:
 | `verbatim(s)`, with `s` a string literal | text shown as it is, never translated, such as a brand | untranslated words |
 | an expression of type `string` or `id` that does not give a constant string | a value from content or state, shown as it is | a formula |
 
-An expression **gives a constant string** when it is a string literal, a `? :` whose two branches give
-constant strings, or a `??` whose two operands do. Such an expression in a text place, other than a string
-literal on its own, is N0404: no translation reaches it. Choose between words with `if` in the view instead.
-A value of another type in a text place is N0401.
+An expression **gives a constant string** when it can give only the values of string literals written in it:
+
+- a string literal;
+- a `? :` whose two branches each give a constant string or are `null`, not both `null`;
+- a `??` whose two operands each give a constant string or are `null`, not both `null`.
+
+Such an expression in a text place, other than a string literal on its own, is N0404, with the span of the
+expression: no translation reaches it. Choose between words with `if` in the view instead. So
+`isOn ? "On" : null` and `(isOn ? "On" : null) ?? "Off"` are N0404 there too. Where the value may be
+`null`, N0406 (8.5.8) has the same span, and N0404, the lower code, is reported first (2.3). A `??` whose
+left operand is not optional is N0401 at that operand (8.5.5), and an error stops at its expression, so
+`Text("a" ?? "b")` gives N0401 at `"a"` and no N0404. The IR holds a formula to the same rule (11.10). A
+value of another type in a text place is N0401.
 
 Counter-example:
 
@@ -3687,11 +3766,34 @@ N1101 at line 1, column 5.
 with the span of the first token of whichever comes second: the name `root`, or the word `tab` of the first
 `tab` entry. Neither is N0403, with the span of the app's name.
 
+**Rule: the source locale is listed.** `locales` holds the value of `sourceLocale`: the catalog keeps the
+source's text under that locale (9.7), and the app shows only the locales it lists. A `locales` that does
+not hold it is N0109, with the span of the `locales` list literal, as an error of step 3 of 8.1. The IR
+has no such rule, so only the compiler applies it. Since `sourceLocale` is in `locales`, step 5 checks its
+form there (8.12).
+
+Counter-example: `app.nms`.
+
+```
+app Corpus {
+  edition: 1
+  locales: ["hi"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+}
+```
+
+N0109 at line 3, column 12.
+
 **Members.** `needs` lists the capabilities the project uses, by their 0.1 names, such as `api.send`,
 `link.open`, `share.show`, `permission.request` or a registered capability's name. A name given twice is
 N0109, with the span of the second: the list lowers to `capabilities`, whose elements differ (11.10), and the
-rule is the same in the source and in the IR (7.7). A `state` holds app state; `persist state` keeps it
-between runs (0.1 §6).
+rule is the same in the source and in the IR (7.7). Each part of a name is an Identifier (5.10), so it
+already has the form of a part of 0.1 §2's qualified name, and `needs Camera` is N1030 at `Camera`. A name
+of more than four parts is N0109, and more than 128 names is N0110, both found at step 5 (8.12). A `state`
+holds app state; `persist state` keeps it between runs (0.1 §6).
 
 **Entries.**
 
@@ -3719,9 +3821,9 @@ map, as `params` does.
   second handler of one event).
 - An `alert` holds the properties `title` (text, required), `message` (text, no) and `style` (`AlertStyle`,
   no; `.alert` when left out), then one or more buttons. A button has a title, an optional `role` and an
-  optional block of action statements (8.11). An alert with no button is N0403, with the span of its name:
-  lowering would leave out its `buttons` (9.1), which 0.1 requires. More than four buttons is N0110, a
-  count of 8.12.
+  optional block of action statements (8.11). An alert with no button is N0403, with the span of its name,
+  as an error of step 3 of 8.1: lowering would leave out its `buttons` (9.1), which 0.1 requires.
+  More than four buttons is N0110, a count that step 5 finds (8.12).
 - `body` is required: a screen without one is N0403 at its name. `body` and `bottom` each hold one view
   (8.10.2). Each view statement of `toolbar` is a `ToolbarItem(placement: …) { … }` call holding one view;
   any other is N1107.
@@ -3777,16 +3879,18 @@ An endpoint says where data comes from. Its parameters and its result type have 
 | `static` | a string literal `n`: the bundled content file `data/n.json` | |
 | `method` | `Method` | with `backend`, yes; otherwise not allowed |
 | `path` | a string literal of `/`-separated segments; an interpolation is a whole segment and names a parameter | with `backend` or `socket`, yes; otherwise not allowed |
-| `query` | a map literal from string literals to string literals, or to an interpolation that names a parameter | no |
+| `query` | a map literal from string literals to string literals, or to an interpolation that names a parameter | no; only with `backend` |
 | `body` | a map literal from string literals to parameter names | no; only with `backend` |
-| `cache` | `Cache(…)` (8.5.1) | no |
-| `pageSize` | constant `integer`, from 1 to 500 | no |
-| `maxResponseBytes` | constant `integer`, from 1,024 to 8,388,608: the 8 MB of 0.1 §16, with 1 MB = 1,048,576 bytes | no |
-| `isIdempotent` | `bool` literal | no |
-| `timeout` | constant `duration`, more than 0s | no |
+| `cache` | `Cache(…)` (8.5.1) | no; only on a source endpoint |
+| `pageSize` | constant `integer`, from 1 to 500 | no; only on a source endpoint |
+| `maxResponseBytes` | constant `integer`, from 1,024 to 8,388,608: the 8 MB of 0.1 §16, with 1 MB = 1,048,576 bytes | no; only with `backend` |
+| `isIdempotent` | `bool` literal | no; only with `backend` |
+| `timeout` | constant `duration`, more than 0s | no; only with `backend` |
 
 - Two of `backend`, `provider`, `socket` and `static` are N1109, with the span of the second one's name. A
-  property not allowed with the one given is N1109 too, at its name.
+  property that its row does not allow on the endpoint is N1109 too, at its name: lowering has no place for
+  it (9.5.4), so it would do nothing (P2). So `cache` on a `.post` endpoint and `query` on a `static` one
+  are N1109.
 - An endpoint with `.get`, a `provider`, a `socket` or `static` is a **source endpoint**: a `source` may
   read it. An endpoint with `backend` and any method is called from an action (8.11.2); a provider, socket
   or static endpoint is not.
@@ -4007,7 +4111,8 @@ N0110 at line 4, column 43.
   one from the property the vocabulary names for it, from the `label` of its `a11y` modifier, or by
   `hidden: true` in that modifier (0.1 §7). A property or a `label` whose value is the empty string literal
   `""`, alone or as `verbatim("")`, gives no name. A call that gets no name is N0608, with the span of its
-  callee, as an error of step 3 of 8.1.
+  callee, as an error of step 3 of 8.1. `verbatim("")` is never valid itself: `verbatim(s)` holds 1 to 200
+  characters, so it is N0110 at step 5 (8.12), wherever no N0608 is reported first.
 - A call of a component draws its root view with the arguments given (0.1 §6, fragments). A block, slot
   fills or handlers on a component call are chapter 10's.
 
@@ -4271,9 +4376,9 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | Codes | Span |
 |---|---|
 | N0103 | the first token of the innermost source construct that gave an object or a list inside 48 others; of several, the first in the order of 7.4 |
-| N0104 | the name of the declaration whose file is too large; for the catalog, the manifest's `stringTable` value |
+| N0104 | the name of the declaration whose file is too large; for a library file, its first token; for the catalog, the manifest's `stringTable` value |
 | N0105, N0109, N0110, N0111 | the literal or expression that gave the value; for a count, as below |
-| N0118 | the expression; for a condition that lowering built from enclosing `if` statements (9.6), the condition of the innermost one |
+| N0118 | the expression; for a condition that lowering built from the enclosing `if` statements and `match` arms (9.6), the part the innermost of them adds: the condition of an `if`, or the patterns of an arm, from the first to the last |
 | N0203 | the app's name |
 | N0301 to N0316 | the name |
 | N0317 | the argument of the second `id` modifier |
@@ -4304,30 +4409,38 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
     past the bound, with the items in the order of 7.4, such as the word `tab` of a seventh tab;
   - for too few other items: the name of the declaration or entry that holds them, such as the app's name
     for a manifest with one tab;
-  - for an item given twice: the second one, or the literal when the items come from one.
+  - for an item given twice: the second one; or, when the items come from one list or map literal, that
+    literal, as for a locale given twice in `locales`.
 - An error in a resource file is reported in that file, with a pointer. N0116 is found at this step only
   there (8.7.4).
 - An N01 or N02 error in a file the compiler wrote is a defect of the compiler, not of the project, except
   the codes of the two tables of this section.
 
 **The bounds a source can break.** A bound that no source can break, such as the form of a derived key or of
-an id that must name a file, is not listed. A row that names a section has its bound stated there. Three kinds
-of bound are found at step 3 of 8.1, not at this step: those on the parameters and the values of an endpoint
-(8.8.5), on the fields and cases of 8.8.4, and on a name given twice in `needs` (8.8.1). The span of each
-diagnostic is as the list above gives it, or, for a code with a row in the first table, as that row gives it.
-A **host** is two or more labels joined by `.`, each of 1 to 63 small letters, digits and `-`, with no `-`
-first or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not only `.`.
+an id that must name a file, is not listed. A row that names a section has its bound stated there. Some
+bounds are found at step 3 of 8.1, not at this step:
+
+- those on the parameters and the values of an endpoint (8.8.5), and on the fields and cases of 8.8.4;
+- a name given twice in `needs`, and a `locales` that does not hold `sourceLocale` (8.8.1);
+- an alert with no button (8.8.2);
+- a string literal that stands as an `id` (8.5.4).
+
+The span of each diagnostic is as the list above gives it, or, for a code with a row in the first table, as
+that row gives it. In this table and the forms it states, a **letter** is an ASCII letter, `A` to `Z` or `a`
+to `z`; a **small letter** is `a` to `z`; a **capital** is `A` to `Z`; and a **digit** is `0` to `9`. A
+**host** is two or more labels joined by `.`, each of 1 to 63 small letters, digits and `-`, with no `-` first
+or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not only `.`.
 
 | What the source writes | Bound | Code |
 |---|---|---|
-| `locales` | 1 to 64 locales, none twice | N0110; N0109 for one twice |
+| `locales` | 1 to 64 locales, none twice, `sourceLocale` among them (8.8.1) | N0110; N0109 for one twice or for no `sourceLocale` |
 | a locale | 2 or 3 small letters; then, optionally, `-` and a script of a capital and 3 small letters; then, optionally, `-` and a region of 2 capitals: `en`, `hi-IN`, `zh-Hant-TW` | N0109 |
 | `stringTable` | a capital letter, then at most 31 letters and digits | N0109 |
 | `themeChoices` | at most 8, none twice | N0110; N0109 |
 | `tab` entries | 2 to 6 | N0110 |
 | a tab's `systemImage` | 1 to 6 runs of small letters and digits, joined by `.` | N0109 |
 | the manifest's `state` members | at most 128 | N0110 |
-| `needs` | at most 128 names, each of 1 to 4 parts; none twice (8.8.1) | N0110; N0109 |
+| `needs` | at most 128 names; each a qualified name of 0.1 §2, of 1 to 4 parts; none twice (8.8.1) | N0110; N0109 for a name of more than 4 parts or one twice |
 | `backend` entries | at most 16 | N0110 |
 | a backend's `baseURL` | at most 512 characters: `https://`, a host, optionally `:` and 1 to 5 digits, then any number of `/` and URL text, then `/` | N0110; N0109 |
 | a backend's `credential` | an identifier (0.1 §2) | N0109 |
@@ -4335,9 +4448,9 @@ first or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-
 | `imageHosts` | at most 16 hosts, none twice | N0110; N0109 |
 | `link` entries, `deepLink` entries | at most 64 of each | N0110 |
 | a link's `params` | at most 4 keys, each an identifier | N0110; N0109 |
-| a link's `url` | at most 512 characters: `https://`, a host, then any number of `/` and URL text or an interpolation, then an optional `/` | N0110; N0109 |
+| a link's `url` | at most 512 characters: `https://`, a host, then any number of parts, each a `/` and then either URL text or one interpolation that fills the whole part, then an optional `/`; so `/item-{id}` is N0109 | N0110; N0109 |
 | a deep link's pattern | at most 200 characters: a small letter and at most 31 small letters, digits, `+`, `.` and `-`; then `://`; then letters, digits, `/`, `.`, `_`, `-` and interpolations | N0110; N0109 |
-| in one library file: the endpoints with a `backend`, the source endpoints a `source` reads, and the `type` and `enum` declarations | at most 64 of each | N0110 |
+| in one library file: the endpoints with a `backend`; the source endpoints a `source` reads; the `type` and `enum` declarations together, since both lower into one `types` map | at most 64; 64; 64 | N0110 |
 | the endpoints with a `backend` in the project | at most 256 | N0110 |
 | the fields of a `type`, the cases of an `enum` | 8.8.4 | N0110 |
 | an endpoint's `path` | 1 to 8 segments (8.8.5); a fixed one is URL text of at most 64 characters | N0110; N0109 |
@@ -4349,9 +4462,10 @@ first or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-
 | the screens of the project | at most 300 | N0110 |
 | the parameters of a screen, a component or an endpoint | at most 16 | N0110 |
 | in one screen: `state` members; `source` members; `alert` members; `action` members; view statements of `toolbar` | at most 64; 16; 16; 32; 6 | N0110 |
-| an alert's buttons | 8.8.2 | N0403; N0110 |
+| an alert's buttons | at most 4 (8.8.2) | N0110 |
 | a state's refinement and the values written to the state | 8.5.3 | N0109; N0110; N0417 |
-| in one atom call: its arguments; its `on` handlers; the slots it fills, `content` included | at most 32; 8; 8 | N0110 |
+| a string literal that stands as an `id` | 8.5.4 | N0401 |
+| in one atom call: its arguments; its `on` handlers; the slots it fills (below) | at most 32; 8; 8 | N0110 |
 | the arguments of a capability call | at most 16 | N0110 |
 | the children of a node | at most 200 | N0110 |
 | the interpolations of a text | at most 8 | N0110 |
@@ -4367,6 +4481,12 @@ first or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-
 | a file of the bundle | at most 524,288 bytes; the catalog, at most 2,097,152 | N0104 |
 | the bundle | at most 500 files and 4,194,304 bytes | N0203 |
 | objects and lists inside one another, in a file | at most 48 deep, the outermost included | N0103 |
+
+**The slots of an atom call.** An atom call fills one slot for each `slot` fill in its block, and the
+`content` slot when the view statements of its block fill it (8.10.1). When the atom takes children, those
+statements are its children and fill no slot. The construct that gives `content` is the first of those
+statements: when `content` is the first slot past the bound, in the order of 7.4, the span is that
+statement's first token.
 
 Counter-example: a sensitive value written to plain state.
 
@@ -4420,7 +4540,7 @@ N0504 in `Share.nms` at line 5, column 15.
 | N1106 | stringKeyCollision | static | the second literal | Two texts derive one key. Change one of the texts. |
 | N1107 | wrongCallee | static | the callee | What is called does not fit here, such as a screen drawn as a view or a POST endpoint read as a source. |
 | N1108 | unknownModifier | static | the modifier's name | No such modifier. The message names the nearest. |
-| N1109 | exclusiveProperties | static | the first token of the second property or entry | Two properties or entries exclude each other. Keep one. |
+| N1109 | exclusiveProperties | static | the first token of the second property or entry; for a property its endpoint does not take (8.8.5), its name | Two properties or entries exclude each other, or a property does nothing on this endpoint. Keep one, or remove it. |
 | N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `try await E`. |
 | N1201 | interpolationNotText | static | the first `{` | Interpolation makes words, so it belongs in text. Choose between words with `if`, or pass the value. |
 | N1202 | missingCase | static | the `match` keyword | Not every case is matched, or a match over an open enumeration has no `case _`. Add an arm for each case the message lists, or `case _`. |
@@ -4899,6 +5019,10 @@ The grammar of chapter 5 covers all of version 1.0. This revision defines the me
 - A static rule that compares two constructs, such as N1104 for a modifier given twice, ignores a
   construct of 10.2. So two `.componentTokens(…)` on one call are two N1901, and no N1104. A static rule
   that bounds a count counts it (8.8.4).
+- An action whose parameters are a construct (D29) is declared as usual, so a call of it with no
+  arguments, such as `add()` for `action add(k: integer plain)`, is not a construct. Holding a call's
+  arguments to the parameters compares the call with a construct, so by the rule above it gives no
+  diagnostic: the call is accepted, and the project has the N1901 at `k`.
 - N1901 counts as an error of step 3 of 8.1.
 - The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
   row into chapters 8 and 9.
@@ -4958,7 +5082,8 @@ revision accepts. From 1.0 on, 2.5 applies.
 
 ### 10.3 What the later revisions define
 
-These topics belong to this chapter until a revision defines them. Each is refused by the rows named.
+These topics belong to this chapter until a revision defines them. Each is refused by the rows named, and
+each row of 10.2 is in exactly one topic.
 
 - **Modules and packages** (D1 to D3, M4): what the string of an `import` names, visibility, the package
   manifest and its `needs`, and what a package may declare.
@@ -4970,8 +5095,15 @@ These topics belong to this chapter until a revision defines them. Each is refus
   as `render`, `tap` and `advance`.
 - **Functions and generic code** (D5, D8, D18 to D24, D36 to D38, M2): functions, type parameters and their
   constraint words, lambdas, building records, and maps.
-- **State and actions that last** (D6, D10, D12, D13, D17, D28 to D35, D42, D43, M3): models, `derived`,
-  state per component, actions with parameters and block statements, deadlines, cancellation, and IR 1.0.
+- **Types and values** (D9, D39, M2; D40, D45, M3): enumeration cases with a payload, a duration in an
+  expression that is not a constant, and, with IR 1.0, a string value that holds a tab or a line break and
+  a list of lists or of optional values.
+- **Views and components** (D11, D25 to D27, D41, M2): the events a component reports, more than one view
+  where one goes, slot fills with payload names, a block or a handler on a call of a component, and named
+  accessibility actions.
+- **State and actions that last** (D6, D10, D12, D13, D17, D28, D30 to D35, D42, D43, M3; D29, M2): models,
+  `derived`, state per component, actions with parameters and block statements, deadlines, cancellation,
+  and IR 1.0.
 - **Component tokens** (D44, M2): how a vocabulary registers the token groups of a component, what a key of
   `componentTokens` names, and which tokens a screen may set while the theme owns colours, fonts, sizes and
   radii (1.5).
@@ -5165,13 +5297,11 @@ Rules for these checks:
   also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value differs from the
   one it computes, and MUST NOT use a recorded value in place of its own.
 - **What only the compiler checks.** A rule that reads what the IR does not carry, such as the marks on
-  parameters and the rule for decisions (8.6), binds the compiler alone. A bundle whose declarations were
-  changed consistently, such as `sensitive` removed from both a source and the state it fills, passes these
-  checks; only the signature and the lock stop it.
-- **A known gap.** Neither the compiler nor a runtime treats the phase of a source as sensitive (8.6). So a
-  statement in an arm of a `match` over a source whose result is sensitive can carry whether that result is
-  empty or failed to a place that takes only plain values. A later revision that closes the gap will refuse
-  some projects that this revision accepts (10.1).
+  parameters and the rule for decisions (8.6), binds the compiler alone. So does the sensitive phase of a
+  source whose result is sensitive (8.6): 0.1 never makes a phase sensitive, so a runtime accepts what such
+  a phase decides, such as a slot of a `DataPhase` node that writes plain state. A bundle whose declarations
+  were changed consistently, such as `sensitive` removed from both a source and the state it fills, passes
+  these checks; only the signature and the lock stop it.
 - **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
   screen the binary did not register is refused (N0311, N0502, N0314, N0301).
 - **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).
@@ -5269,17 +5399,18 @@ formula so:
    included, and is checked first. A syntax node is each literal, each name other than a function's, each
    `.name`, each index, each call, each prefix operator, each binary operator and each conditional; a pair
    of parentheses is not one, so `screen.count + 1` has four. The whole formula is at depth 1, and each
-   formula in parentheses, each argument of a call, each index, each branch of a conditional and the
-   operand of each prefix operator is one level deeper than what holds it. A formula of more than 512
-   characters, of more than 128 syntax nodes, or with a part at depth 17 is N0118.
+   parenthesised formula (parentheses that only group, not those of a call), each argument of a call, each
+   index, each branch of a conditional and the operand of each prefix operator is one level deeper than what
+   holds it. So in `abs(abs(x))`, `x` is at depth 3. A formula of more than 512 characters, of more than 128
+   syntax nodes, or with a part at depth 17 is N0118.
 
 **Action lists** nest so: the list of a screen's `on` event, of a node's `on` event, of a named action and
 of an alert button's `do` is at depth 1. The `then`, `catch` and `finally` lists of an action are one level
 deeper than the list that holds the action, and `run` starts its named list at depth 1. A list at depth 5
 or more is N0606 (0.1 §16).
 
-**Durations.** An endpoint's `timeout` and a cache's `maxAge` are more than zero: a duration of zero, such
-as `PT0S`, is N0110, since no limit is zero (P5).
+**Durations.** An endpoint's `timeout`, a cache's `maxAge` and the `refresh` of a settings file's `remote`
+are more than zero: a duration of zero, such as `PT0S`, is N0110, since no limit is zero (P5).
 
 **Limits.** Each limit of 0.1 §16 that a bundle can break at load has one code:
 
@@ -5292,8 +5423,13 @@ as `PT0S`, is N0110, since no limit is zero (P5).
 | fragment nesting | N0604, and N0603 for a cycle |
 | a formula: its length, syntax nodes and depth | N0118 |
 | actions nested in `then`, `catch` and `finally` | N0606 |
-| state: a string longer than its bound, in an `initial` value or a literal a `state.set` writes | N0417 (0.1 §6) |
+| a declared bound: a state's `initial` value, or a literal a `state.set` writes, outside the state's `range` or longer than its `maxLength`; a setting's `default` outside its `range`, not one of its `choices`, or longer than its `maxLength` | N0417 (0.1 §6, §10) |
 | every other count and length: children of a node, a literal string, state keys, a declared `maxLength`, actions in a list, screens, backends, image hosts, endpoints, links and deep links | N0110 |
+
+N0417 is only for a bound that a state or a setting declares. A literal string holds at most 4,096
+characters wherever it is, so a longer one is N0110 at step 3 of 11.4, as a literal, and no N0417 follows,
+whatever its state declares. `null`, the `initial` value of a state of an optional type, is inside every
+bound. A `range` or a `maxLength` that is N0109 or N0110 (below) holds no value, so no N0417 follows from it.
 
 The other limits apply at run time: a response, the items of a page, remote settings and a content string
 are checked when they arrive, and the steps of a formula bound one evaluation, which is unavailable when it
@@ -5309,10 +5445,13 @@ a key or a token names is chapter 10's (D44).
 | Rule | Code |
 |---|---|
 | A string value of a definition file that is not a name, with a piece for which LooksLikeCredential returns true, as 8.7.4 defines them | N0116 |
-| A number, a count of items or the length of a string, outside the bounds its shape or 0.1 §16 gives it. For one: an `a11y.sortPriority` outside -100 to 100; a backend's `writeBudget` whose `burst` is not from 1 to 1,000, or whose `refillPerSecond` is not more than 0 and at most 100; a `padding.edges` list with no element or more than 6; a map of component tokens with more than 32 keys, or a key with more than 64 tokens; a record with no field or more than 64; an enumeration with no case or more than 64; `navigation.tabs` with fewer than 2 tabs or more than 6; and a `timeout` or a `maxAge` of zero. A bound that 0.1 §14 gives a code of its own keeps it, as the table of limits above says: N0103, N0104, N0118, N0203, N0417, N0604, N0605 and N0606 | N0110 |
+| A number, a count of items or the length of a string, outside the bounds its shape or 0.1 §16 gives it. For one: an `a11y.sortPriority` outside -100 to 100; a backend's `writeBudget` whose `burst` is not from 1 to 1,000, or whose `refillPerSecond` is not more than 0 and at most 100; a `padding.edges` list with no element or more than 6; a map of component tokens with more than 32 keys, or a key with more than 64 tokens; a record with no field or more than 64; an enumeration with no case or more than 64; `navigation.tabs` with fewer than 2 tabs or more than 6; a `timeout`, a `maxAge` or a `remote.refresh` of zero; a `range` whose first number is more than its second, on a state or a setting; and a `maxLength` of more than 128 on a state of type `id` or `id?`, the most an id holds (0.1 §3). A bound that 0.1 §14 gives a code of its own keeps it, as the table of limits above says: N0103, N0104, N0118, N0203, N0417, N0604, N0605 and N0606 | N0110 |
 | A list whose shape requires its elements to differ, with an element twice, such as a `padding.edges` list that holds an edge twice, or `capabilities` that holds a capability twice. A list that also breaks its count is N0110. The `enum` list of an enumeration type is the one exception: see the next row | N0109 |
-| A string, or a key of a map, that does not have the form the pattern of its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier | N0109 |
 | An enumeration type of a data file (0.1 §9) whose `enum` list holds a case twice, with a pointer to the second. The list declares the cases, and a name declared twice is N0318 (8.4.4, 8.8.4), so this is a rule of names, at step 5, and not N0109 | N0318 |
+| A string, or a key of a map, that does not have the form the pattern of its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier. A string that breaks both its form and its length is N0110 only, as in 8.12: a `baseURL` of more than 512 characters that starts with `http://` is N0110 | N0109 |
+| A `range` on a state whose type, without `?`, is not `integer`, `number` or `decimal`, or on a setting whose type is not `integer` or `number`; a `maxLength` on a state whose type, without `?`, is not `string` or `id`; and `choices` or a `maxLength` on a setting whose type is not `string` | N0109 |
+| A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space` (8.5.4). Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, or an element of a literal list | N0401 |
+| A formula in a text place (0.1 §7) that gives a constant string, as 8.7.1 defines it for literals, conditionals and `??`, such as `screen.isOn ? 'On' : null`. Where the place requires a value and the formula may give `null`, N0406 has the same pointer, and N0404, the lower code, comes first (7.4) | N0404 |
 
 The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list
 reads after an action inside it has run. Rule 6 of 11.6 states it.
