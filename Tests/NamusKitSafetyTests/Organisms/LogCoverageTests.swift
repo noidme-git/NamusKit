@@ -154,7 +154,7 @@ extension LogCoverageTests {
     @Test func anSOSLogsFailuresRetriesAndWhatThePersonCancels() async throws {
         let sos = makeSOS(SOS.Policy(alerts: AlertPolicy(
             locationUpdateInterval: nil,
-            retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(1), jitter: 0, maximumAttempts: 2)
+            retry: .exactly(from: .seconds(1), maximumAttempts: 2)
         )))
         #expect(throws: SafetyError.noRecipients) { try sos.start(alerting: []) }
         try sos.start(alerting: [.sam])

@@ -72,7 +72,9 @@ extension CheckInTimerTests {
     @Test func theRetrysJitterComesFromTheSourceTheTimerIsGiven() async throws {
         let server = FakeEscalationScheduler()
         server.fail(times: 1)
-        let retry = SafetyAlert.RetryPolicy(initialDelay: .seconds(4), jitter: 0.5)
+        let retry = SafetyAlert.RetryPolicy(
+            backoff: Backoff(initialDelay: .seconds(4), maximumDelay: .seconds(60), jitter: 0.5)
+        )
         let timer = makeTimer(
             policy: AlertPolicy(locationUpdateInterval: nil, retry: retry),
             escalations: server,

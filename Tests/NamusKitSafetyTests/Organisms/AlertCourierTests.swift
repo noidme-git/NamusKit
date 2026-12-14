@@ -100,7 +100,7 @@ struct AlertCourierTests {
     }
 
     @Test func aNewIncidentsFirstAlertDoesntWaitOutTheRetryAheadOfIt() async {
-        let courier = makeCourier(retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(60), jitter: 0))
+        let courier = makeCourier(retry: .exactly(from: .seconds(60)))
         sender.fail(.sam, times: 1)
         courier.send(alert(.allClear, incident: UUID()), to: [.sam])
         await clock.waitForSleepers(count: 1)
@@ -129,7 +129,7 @@ struct AlertCourierTests {
     }
 
     @Test func anAlertGivenUpOnMakesWayForANewIncidentBehindIt() async {
-        let courier = makeCourier(retry: SafetyAlert.RetryPolicy(jitter: 0, maximumAttempts: 1))
+        let courier = makeCourier(retry: .exactly(from: .seconds(2), maximumAttempts: 1))
         sender.hold()
         let earlier = UUID()
         courier.send(alert(.sos, incident: earlier), to: [.sam])
@@ -146,7 +146,7 @@ struct AlertCourierTests {
     }
 
     @Test func givingUpStopsTheLineUntilItsTriedAgain() async {
-        let courier = makeCourier(retry: SafetyAlert.RetryPolicy(jitter: 0, maximumAttempts: 1))
+        let courier = makeCourier(retry: .exactly(from: .seconds(2), maximumAttempts: 1))
         var statuses: [Incident.DeliveryStatus] = []
         courier.onReport = { statuses.append($0.status) }
         sender.failAlways(.sam)
@@ -165,7 +165,7 @@ struct AlertCourierTests {
     }
 
     @Test func tryingAgainNowWakesALineWaitingToBeTriedAgain() async {
-        let courier = makeCourier(retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(60), jitter: 0))
+        let courier = makeCourier(retry: .exactly(from: .seconds(60)))
         sender.fail(.sam, times: 1)
         courier.send(alert(.sos), to: [.sam])
         await clock.waitForSleepers(count: 1)
@@ -175,7 +175,8 @@ struct AlertCourierTests {
     }
 
     @Test func aSenderThatFailsAtOnceWaitsASecondBetweenTriesEvenWithNoDelay() async {
-        let courier = makeCourier(retry: SafetyAlert.RetryPolicy(initialDelay: .zero, maximumDelay: .zero, jitter: 0))
+        let noWait = Backoff(initialDelay: .zero, maximumDelay: .zero, jitter: 0)
+        let courier = makeCourier(retry: SafetyAlert.RetryPolicy(backoff: noWait))
         sender.failAlways(.sam)
         courier.send(alert(.sos), to: [.sam])
         await clock.waitForSleepers(count: 1)
@@ -189,7 +190,8 @@ struct AlertCourierTests {
     }
 
     @Test func eachWaitTakesItsJitterFromTheRandomSource() async {
-        let courier = makeCourier(retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(8)), randomUnit: { 1 })
+        let retry = SafetyAlert.RetryPolicy(backoff: Backoff(initialDelay: .seconds(8), maximumDelay: .seconds(60)))
+        let courier = makeCourier(retry: retry, randomUnit: { 1 })
         var statuses: [Incident.DeliveryStatus] = []
         courier.onReport = { statuses.append($0.status) }
         sender.fail(.sam, times: 1)
