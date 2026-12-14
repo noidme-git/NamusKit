@@ -7,7 +7,12 @@ import Testing
 
 /// How a project's screens fit together: what reaches each screen, and how many nodes a screen holds with its
 /// fragments inserted, counted without ever overflowing.
-@Suite struct ValidatorGraphTests {
+///
+/// Each test has a minute: a walk that comes back exponential is a failure named after its test. The walks are
+/// synchronous, so the limit can't stop one; Swift Testing records it against the test, and the run's own timeout ends
+/// the process.
+@Suite(.timeLimit(.minutes(1)))
+struct ValidatorGraphTests {
     // MARK: Reaching screens
 
     /// The minimal project with a screen `item` only a deep link reaches.
