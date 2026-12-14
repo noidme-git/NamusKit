@@ -8,12 +8,12 @@ let package = Package(
     name: "namus",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
-        .executable(name: "namus", targets: ["namus"]),
+        .executable(name: "namus", targets: ["namus"])
     ],
     targets: [
         .target(name: "NamusSyntax"),
         .executableTarget(name: "namus", dependencies: ["NamusSyntax"]),
-        .testTarget(name: "NamusSyntaxTests", dependencies: ["NamusSyntax"]),
+        .testTarget(name: "NamusSyntaxTests", dependencies: ["NamusSyntax"])
     ],
     swiftLanguageModes: [.v6]
 )

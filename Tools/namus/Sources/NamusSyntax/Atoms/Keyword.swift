@@ -1,0 +1,117 @@
+// swiftlint:disable identifier_name
+// The cases are the language's own words, and some, such as `do`, `if`, `in` and `on`, are two letters long.
+
+/// Every word the grammar gives a meaning to (spec 4.10), in one table.
+///
+/// The surface syntax may change: a change to a keyword is a change to this table, and to nothing else that names
+/// the word. The raw value is the word as written. A word is a ``Token/Kind-swift.enum/name`` token wherever it
+/// stands; the parser matches a contextual keyword by its spelling, only in the positions ``positions`` lists, and
+/// takes it as an ordinary identifier anywhere else (4.10.2).
+public enum Keyword: String, CaseIterable, Sendable {
+    // Hard keywords (4.10.1): never a name.
+    case `await`, `case`, `catch`, `do`, `else`, `false`, finally, `for`, `if`, `in`, `let`, match, null, `return`
+    case `true`, `try`
+    // At the start of a declaration (4.10.2).
+    case app, endpoint, `enum`, `func`, `import`, model, molecule, organism, prompt, `public`, screen, template, test
+    case type
+    // At the start of a member.
+    case action, alert, asks, body, bottom, derived, event, example, gen, instructions, limits, may, must, needs
+    case never, on, persist, preview, says, source, state, toolbar, uses
+    // In a parameter list, and in the block of a view call.
+    case slot
+    // In an alert.
+    case button, role
+    // In an example or a test.
+    case expect, given
+    // In a `for` head.
+    case key
+    // In a type, where they never name a type.
+    case binding, max, plain, sensitive
+    // Built-in type names, recognised in a type (4.10.5).
+    case bool, date, decimal, duration, id, image, integer, list, loadable, map, money, number, result, string, text
+    // Constraint words, recognised after `:` in a type parameter (4.10.5).
+    case equatable, keyable, numeric, ordered
+    // The two reserved words the grammar uses, each in one named position (4.10.3).
+    case package, with
+
+    /// Where a word is a keyword.
+    public enum Position: Hashable, Sendable, CaseIterable {
+        /// Everywhere: a hard keyword is never a name.
+        case everywhere
+        /// At the start of a declaration.
+        case declarationStart
+        /// At the start of a member.
+        case memberStart
+        /// In a parameter list.
+        case parameterList
+        /// In the block of a view call: an atom or a component.
+        case viewCallBlock
+        /// In an alert.
+        case alert
+        /// In an example or a test.
+        case exampleOrTest
+        /// In a `for` head.
+        case forHead
+        /// In a type, where the word never names a type.
+        case type
+        /// In a type, as the name of a built-in type.
+        case builtInType
+        /// After `:` in a type parameter, as a constraint.
+        case constraint
+        /// At the start of a package manifest (`package`).
+        case packageManifest
+        /// After `.`, in a record update (`with`).
+        case recordUpdate
+    }
+
+    /// The positions where the word is a keyword.
+    public var positions: Set<Position> {
+        switch self {
+        case .await, .case, .catch, .do, .else, .false, .finally, .for, .if, .in, .let, .match, .null, .return, .true,
+             .try:
+            [.everywhere]
+        case .app, .endpoint, .enum, .func, .import, .model, .molecule, .organism, .prompt, .public, .screen,
+             .template, .test, .type:
+            [.declarationStart]
+        case .on: [.memberStart, .viewCallBlock]
+        case .action, .alert, .asks, .body, .bottom, .derived, .event, .example, .gen, .instructions, .limits, .may,
+             .must, .needs, .never, .persist, .preview, .says, .source, .state, .toolbar, .uses:
+            [.memberStart]
+        case .slot: [.parameterList, .viewCallBlock]
+        case .button, .role: [.alert]
+        case .expect, .given: [.exampleOrTest]
+        case .key: [.forHead]
+        case .binding, .max, .plain, .sensitive: [.type]
+        case .bool, .date, .decimal, .duration, .id, .image, .integer, .list, .loadable, .map, .money, .number,
+             .result, .string, .text:
+            [.builtInType]
+        case .equatable, .keyable, .numeric, .ordered: [.constraint]
+        case .package: [.packageManifest]
+        case .with: [.recordUpdate]
+        }
+    }
+
+    /// Whether the word is a hard keyword, never a name (4.10.1).
+    public var isHard: Bool { positions.contains(.everywhere) }
+
+    /// Whether a line can end after this hard keyword when it isn't a member, as `.in` is: the hard keywords other
+    /// than `false`, `null`, `return` and `true` always need more on the line, so a line end after them is no
+    /// statement end (4.7).
+    var needsMore: Bool {
+        switch self {
+        case .await, .case, .catch, .do, .else, .finally, .for, .if, .in, .let, .match, .try: true
+        default: false
+        }
+    }
+
+    /// The reserved words (4.10.3): never a name, kept for later versions. The grammar uses two of them, ``package``
+    /// and ``with``, each in one named position.
+    public static let reservedWords: Set<String> = [
+        "async", "break", "class", "const", "continue", "default", "defer", "eval", "exec", "export", "extension",
+        "guard", "impl", "internal", "loop", "macro", "module", "new", "package", "private", "protocol", "self",
+        "static", "struct", "super", "switch", "this", "throw", "trait", "unsafe", "var", "where", "while", "with",
+        "yield"
+    ]
+}
+
+// swiftlint:enable identifier_name

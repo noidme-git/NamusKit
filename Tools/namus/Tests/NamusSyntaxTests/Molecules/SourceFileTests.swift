@@ -32,8 +32,8 @@ struct SourceFileTests {
     @Test func columnsCountScalarsNotBytes() {
         // U+0915 U+093C is one letter written with two scalars of three bytes each; U+20B9 is one of three bytes.
         let file = SourceFile(path: "A.nms", text: "x = \"\u{915}\u{93C} \u{20B9}\" y")
-        let y = file.span(17..<18)
-        #expect((y.line, y.column) == (1, 12))
+        let last = file.span(17..<18)
+        #expect((last.line, last.column) == (1, 12))
     }
 
     @Test func aTabIsOneColumn() {
@@ -67,7 +67,7 @@ struct UTF8DecodingTests {
         ([0xC3, 0xA9], 0xE9, 2),
         ([0xE0, 0xA4, 0x95], 0x915, 3),
         ([0xF0, 0x9F, 0x8F, 0xB4], 0x1F3F4, 4),
-        ([0xF4, 0x8F, 0xBF, 0xBF], 0x10FFFF, 4),
+        ([0xF4, 0x8F, 0xBF, 0xBF], 0x10FFFF, 4)
     ] as [([UInt8], UInt32, Int)])
     func wellFormedSequencesDecode(bytes: [UInt8], scalar: UInt32, length: Int) {
         #expect(UTF8Decoding.step(in: bytes, at: 0) == .init(scalar: scalar, length: length))
@@ -81,7 +81,7 @@ struct UTF8DecodingTests {
         ([0xF4, 0x90, 0x80, 0x80], 1),  // above U+10FFFF
         ([0xF5], 1),                    // no scalar starts with F5
         ([0xE2, 0x82], 2),              // a three-byte sequence cut short by the end
-        ([0xF0, 0x9F, 0x8F, 0x41], 3),  // a four-byte sequence broken by "A"
+        ([0xF0, 0x9F, 0x8F, 0x41], 3)  // a four-byte sequence broken by "A"
     ] as [([UInt8], Int)])
     func illFormedSequencesTakeTheirMaximalSubpart(bytes: [UInt8], length: Int) {
         #expect(UTF8Decoding.step(in: bytes, at: 0) == .init(scalar: nil, length: length))
