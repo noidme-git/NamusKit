@@ -298,8 +298,8 @@ screen Photo(photoID: id plain) {
 
 **6. Moving between screens.** `navigate.push(Photo(photoID: photo.id))` opens a screen,
 `navigate.present(Filters(), style: .sheet)` shows one as a sheet, and `navigate.back()` and
-`navigate.dismiss()` close them (8.11.2). In version 1.0 a screen gives no value back: screens that share a
-value keep it in app state, `app.x` (1.7, 8.8.1).
+`navigate.dismiss()` close them (8.11.2). A screen gives no value back yet (1.7): screens that share a value
+keep it in app state, `app.x` (8.8.1).
 
 **7. Personal data.** Mark a value `sensitive` when it is, or may be, personal data, such as a name, a
 message or a health record. The compiler then keeps it out of plain state, links, and backends that do not
@@ -340,7 +340,8 @@ grammar accepts, and says what a compiler of this revision does with it. Later r
 from chapter 10 into chapters 8 and 9.
 
 **What M1 cannot write yet.** Each row names something that chapter 10 keeps for a later milestone, and how
-to write the same thing in M1 meanwhile. This table is informative.
+to write the same thing in M1 meanwhile. This table is informative. 1.7 lists three more needs, which no row
+of chapter 10 names, each with its milestone.
 
 | To write | In M1, write instead | Comes in |
 |---|---|---|
@@ -411,16 +412,18 @@ These are choices, not gaps.
 - Names are ASCII. Text for people (string literals) and comments may use any script, right-to-left and
   Indic scripts included (4.5).
 
-**Limits of version 1.0.** These three are limits of this version, not choices: a later version may lift
-any of them. 10.3 lists them beside what the later revisions define.
+**Planned for later milestones.** These three are limits of this revision, not choices. Each is planned in
+a topic of 10.3, with the milestone given here. Until then, write what the item says.
 
-- No construct runs when a value changes. A state changes only by an action or a binding, so the action
-  that changes it does what follows; a control that changes a state through a binding reports an event when
-  its vocabulary gives it one (8.10.1). A source asks again when its arguments change (11.6, rule 8).
-- A screen gives no value back to the screen that showed it. A value two screens share is app state, `app.x`
-  (8.8.1), which each of them reads and writes.
-- A state starts from a constant (8.5.7). A state that starts from a parameter, from `env.now` or from
-  loaded data is set by an action: in `on appear`, or in the handler of the control that starts the work.
+- No construct runs when a value changes yet (M3). A state changes only by an action or a binding, so the
+  action that changes it does what follows; a control that changes a state through a binding reports an
+  event when its vocabulary gives it one (8.10.1). A source asks again when its arguments change (11.6,
+  rule 8).
+- A screen gives no value back yet to the screen that showed it (M3). A value two screens share is app
+  state, `app.x` (8.8.1), which each of them reads and writes.
+- A state starts from a constant (8.5.7) until M2. A state that starts from a parameter, from `env.now` or
+  from loaded data is set by an action: in `on appear`, or in the handler of the control that starts the
+  work.
 
 ### 1.8 How to read this document
 
@@ -3707,10 +3710,11 @@ constant (0.1 §7); and the argument of `permission.request` (8.11.2). Anything 
 writes each of them as a literal, the part of a screen that exists before anything runs, and a compiler
 computes no expression at build time.
 
-So a state cannot start from a parameter, from `env.now` or from loaded data. To start it from a parameter
-or from `env.now`, set it when the screen first appears, and keep a second state that says it is set, so the
-person's changes stay when the screen appears again. To start it from loaded data, set it in the handler of
-the control that starts the edit, in the `.loaded` arm of the source's `match`, where the value has a name.
+So a state cannot yet start from a parameter, from `env.now` or from loaded data (1.7). To start it from a
+parameter or from `env.now`, set it when the screen first appears, and keep a second state that says it is
+set, so the person's changes stay when the screen appears again. To start it from loaded data, set it in the
+handler of the control that starts the edit, in the `.loaded` arm of the source's `match`, where the value
+has a name.
 
 Example: a state that starts from a parameter.
 
@@ -5847,7 +5851,9 @@ revision accepts. From 1.0 on, 2.5 applies.
 ### 10.3 What the later revisions define
 
 These topics belong to this chapter until a revision defines them. Each is refused by the rows named, and
-each row of 10.2 is in exactly one topic.
+each row of 10.2 is in exactly one topic. A topic may also name a need that no row of 10.2 refuses, because
+no construct writes it yet, or because a rule of chapter 8 refuses it until then. 1.7 lists these needs, and
+what to write meanwhile.
 
 **Order.** The topics are listed in the order the reference implementation builds them (1.5). M2 makes a
 component as able as a screen: the composable core comes first, before the contracts, examples and tests
@@ -5856,9 +5862,11 @@ that M3 brings. Until then, 1.5 says what to write in M1 instead.
 - **The composable core** (D10 to D12, D17, D19, D20, D24 to D27, D29 to D31, D33, D34, D41, M2): a
   component's content and slots, with slot fills that name a payload; the events a component reports, and
   handlers that name an event's payload; bindings; a component's own state, sources, actions and alerts;
-  derived values; text parameters; more than one view where one goes; actions with parameters; every block
-  statement of an action: `else`, `for`, `match`, `return`, a `let` of an expression, assigning a field of a
-  state, and an `if` whose block writes what its condition reads; and named accessibility actions.
+  derived values; text parameters; a state that starts from a parameter or another value that is not a
+  constant, which a component's own state needs (N0415 until then, 8.5.7); more than one view where one
+  goes; actions with parameters; every block statement of an action: `else`, `for`, `match`, `return`, a
+  `let` of an expression, assigning a field of a state, and an `if` whose block writes what its condition
+  reads; and named accessibility actions.
 - **Functions and generic code** (D5, D8, D18, D21 to D23, D36 to D38, M2): functions, type parameters and
   their constraint words, default values, function types, the types `map` and `result`, refinements other
   than a state's, lambdas, building records, and map and list literals in formulas.
@@ -5870,7 +5878,9 @@ that M3 brings. Until then, 1.5 says what to write in M1 instead.
   radii (1.7).
 - **Models, previews and effects that wait** (D6, D13, D28, D32, D35, D42, D43, M3): models, previews,
   the `for` names that the IR keeps for itself, every shape of an effect that finishes later, `try?`,
-  deadlines and cancellation.
+  deadlines and cancellation; and two needs that no construct writes yet, a construct that runs when a value
+  changes and a value that a screen gives back, since each runs or finishes later and needs that
+  cancellation.
 - **Contracts, examples and tests** (D4, D14, D15, M3): what `uses`, `may`, `must` and `never` allow, the
   check words of a phrase and the operands each takes; how an example runs on the drawn screen; and the
   steps of a test, such as `render`, `tap` and `advance`.
@@ -5879,10 +5889,6 @@ that M3 brings. Until then, 1.5 says what to write in M1 instead.
 - **Prompts and generated code** (D7, D16, M4): run-time prompts with their `instructions`, `asks` and
   `limits`; `says`; and `gen` regions: what a GenHash covers, how the drafting tool writes it, and the
   record that holds it.
-
-**Not planned yet.** Three needs have no construct and no row of 10.2, and no milestone plans them yet: a
-construct that runs when a value changes, a value that a screen gives back, and a state that starts from a
-value that is not a constant. 1.7 says what to write in version 1.0 instead.
 
 Two 0.1 forms have no 1.0 source and are not coming back: the `concealed` modifier is N1108 (write `if`),
 and `count` with a predicate is N0409 (write `count(filter(xs, x => p))`).
