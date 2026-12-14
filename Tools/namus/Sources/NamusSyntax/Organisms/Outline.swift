@@ -82,7 +82,7 @@ extension SyntaxTree {
         return "\"" + value.parts.map { part in
             switch part {
             case .text(let text): Self.escaped(text)
-            case .interpolation(let path): "{" + path + "}"
+            case .interpolation(let path, _): "{" + path + "}"
             }
         }.joined() + "\""
     }

@@ -1,0 +1,110 @@
+import NamusKitLanguage
+import NamusSyntax
+
+// The codes the check reports, each defined once here (spec 7.7, 7.8). A code of the 0.1 format (groups N01 to N08)
+// keeps the number and the name 0.1 §14 gives it, read from the 0.1 format's own kit, so the two can never differ.
+
+extension DiagnosticCode {
+    /// The code 0.1 §14 gives `code`: its number and its name.
+    init(_ code: NamusKitLanguage.Diagnostic.Code) {
+        self.init(Int(code.number.dropFirst()) ?? 0, code.rawValue)
+    }
+}
+
+// MARK: - The 0.1 format (0.1 §14)
+
+extension DiagnosticCode {
+    /// N0109: a value that doesn't have its form, or a list that holds one value twice.
+    static let invalidFormat = Self(.invalidFormat)
+    /// N0110: a value, a count or a length outside its bounds.
+    static let outOfRange = Self(.outOfRange)
+    /// N0119: a built-in type with the wrong number of type arguments.
+    static let invalidType = Self(.invalidType)
+    /// N0201: the project has no manifest.
+    static let missingManifest = Self(.missingManifest)
+    /// N0202: a file a project never holds.
+    static let unexpectedFile = Self(.unexpectedFile)
+    /// N0301: a screen nothing declares.
+    static let unknownScreen = Self(.unknownScreen)
+    /// N0303: a source the screen doesn't have.
+    static let unknownSource = Self(.unknownSource)
+    /// N0304: an endpoint, or a library file, nothing declares.
+    static let unknownEndpoint = Self(.unknownEndpoint)
+    /// N0305: a backend the manifest doesn't have.
+    static let unknownBackend = Self(.unknownBackend)
+    /// N0306: a link the manifest doesn't have.
+    static let unknownLink = Self(.unknownLink)
+    /// N0307: an alert the screen doesn't have.
+    static let unknownAlert = Self(.unknownAlert)
+    /// N0308: an action the declaration doesn't have.
+    static let unknownActionList = Self(.unknownActionList)
+    /// N0309: a theme with no theme file.
+    static let unknownTheme = Self(.unknownTheme)
+    /// N0311: a component nothing declares.
+    static let unknownComponent = Self(.unknownComponent)
+    /// N0312: a type nothing declares.
+    static let unknownType = Self(.unknownType)
+    /// N0313: a state the manifest doesn't have.
+    static let unknownState = Self(.unknownState)
+    /// N0314: a data provider the vocabulary doesn't have.
+    static let unknownProvider = Self(.unknownProvider)
+    /// N0315: a settings file the project doesn't have.
+    static let unknownSettings = Self(.unknownSettings)
+    /// N0316: a tab the manifest doesn't have.
+    static let unknownTab = Self(.unknownTab)
+    /// N0318: one name declared twice.
+    static let duplicateName = Self(.duplicateName)
+    /// N0319: a name the language keeps.
+    static let reservedName = Self(.reservedName)
+    /// N0401: a value not accepted where it stands.
+    static let typeMismatch = Self(.typeMismatch)
+    /// N0402: a property or a label the callee doesn't have.
+    static let unknownProperty = Self(.unknownProperty)
+    /// N0406: an optional value used where it isn't proven present.
+    static let optionalNotProven = Self(.optionalNotProven)
+    /// N0407: a name nothing declares.
+    static let unknownName = Self(.unknownName)
+    /// N0408: a function the language doesn't have.
+    static let unknownFunction = Self(.unknownFunction)
+    /// N0409: too many or too few arguments.
+    static let wrongArgumentCount = Self(.wrongArgumentCount)
+    /// N0410: a slot the atom doesn't have.
+    static let unknownSlot = Self(.unknownSlot)
+    /// N0411: an event the atom or the screen doesn't report.
+    static let unknownEvent = Self(.unknownEvent)
+    /// N0414: a label the callee doesn't have.
+    static let parameterMismatch = Self(.parameterMismatch)
+    /// N0415: a value that isn't a constant where a constant goes.
+    static let constantRequired = Self(.constantRequired)
+    /// N0417: a value outside a state's bounds.
+    static let valueOutOfRange = Self(.valueOutOfRange)
+}
+
+// MARK: - Structure checks (spec 5.12)
+
+extension DiagnosticCode {
+    /// N1045: the file's declarations don't fit its kind.
+    static let fileKind = Self(1045, "fileKind")
+    /// N1046: the file's name doesn't fit its declaration, isn't a valid name, or differs from another file's name
+    /// only in case.
+    static let fileName = Self(1046, "fileName")
+    /// N1047: two imports with the same path or the same name.
+    static let duplicateImport = Self(1047, "duplicateImport")
+    /// N1048: a member the declaration doesn't take, more of one than it takes, or `public` where it can't stand.
+    static let notAllowedHere = Self(1048, "notAllowedHere")
+}
+
+// MARK: - Static rules (spec 8.13)
+
+extension DiagnosticCode {
+    /// N1103: a name that hides another one visible where it is declared.
+    static let shadowedName = Self(1103, "shadowedName")
+    /// N1107: what is called doesn't fit where it is called.
+    static let wrongCallee = Self(1107, "wrongCallee")
+    /// N1108: a modifier the language doesn't have.
+    static let unknownModifier = Self(1108, "unknownModifier")
+    /// N1110: a name nothing reads.
+    static let unreadName = Self(1110, "unreadName")
+    /// N1205: an effect outside an action statement.
+    static let effectOutsideAction = Self(1205, "effectOutsideAction")
+}

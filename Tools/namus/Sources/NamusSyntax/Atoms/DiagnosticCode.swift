@@ -15,7 +15,7 @@ public struct DiagnosticCode: Hashable, Sendable, CustomStringConvertible {
         return "N" + String(repeating: "0", count: max(0, 4 - digits.count)) + digits
     }
 
-    init(_ number: Int, _ name: String) {
+    package init(_ number: Int, _ name: String) {
         self.number = number
         self.name = name
     }

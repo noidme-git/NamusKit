@@ -5,7 +5,7 @@ extension Diagnostic {
     /// Locations: a whole file first, then pointers in document order, then spans by their start. In document order
     /// the reference tokens compare from the left, array indexes as numbers and member names in code point order,
     /// and a pointer that is a prefix of another comes first, so `/children/2` comes before `/children/10`.
-    func precedes(_ other: Diagnostic) -> Bool {
+    package func precedes(_ other: Diagnostic) -> Bool {
         if file != other.file { return Self.precedesInCodePointOrder(file, other.file) }
         let byLocation = Self.order(location, other.location)
         if byLocation != 0 { return byLocation < 0 }
@@ -14,7 +14,7 @@ extension Diagnostic {
     }
 
     /// Whether `lhs` comes before `rhs` by their Unicode scalars' values.
-    static func precedesInCodePointOrder(_ lhs: String, _ rhs: String) -> Bool {
+    package static func precedesInCodePointOrder(_ lhs: String, _ rhs: String) -> Bool {
         lhs.unicodeScalars.lexicographicallyPrecedes(rhs.unicodeScalars)
     }
 
