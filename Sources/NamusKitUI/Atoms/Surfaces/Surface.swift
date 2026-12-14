@@ -46,8 +46,9 @@ extension View {
     ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``, ``IconButton``,
     ///   ``ImagePlaceholder``, ``InlineNotice``, ``PriceBreakdown``, ``QuantityStepper``, ``RangeSlider``,
     ///   ``ReactionPicker``, ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``,
-    ///   ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
-    ///   `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
+    ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``,
+    ///   ``TypingIndicator``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards,
+    ///   panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

@@ -70,8 +70,11 @@ struct PaymentMethodRowTests {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { detail in
             PaymentMethodRow(Text(verbatim: "UPI"), detail: detail)
         }
+        // The words beside the logo, as ListRow's own digits test draws them: a row's title that meets its leading
+        // edge is ListRow's to keep room for.
+        let logo = try ComponentDirection.probeImage(ComponentDirection.red)
         try ComponentScripts.expectNativeDigits(
-            PaymentMethodRow(String(sample.label), fee: Self.fee),
+            PaymentMethodRow(String(sample.label), logo: logo, fee: Self.fee),
             sample: sample,
             textSize: textSize,
             width: ComponentScripts.narrowWidth

@@ -95,8 +95,13 @@ struct PriceBreakdownTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        // A short value, as FactRow's own test draws it: how a row splits its width between a label and a longer
+        // value is FactRow's.
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
-            PriceBreakdown(lines: [Fact(id: "fee", label: label, value: .shown(label))], total: Self.total)
+            PriceBreakdown(
+                lines: [Fact(id: "fee", label: label, value: .shown(Text(verbatim: sample.label)))],
+                total: Self.total
+            )
         }
         try ComponentScripts.expectNativeDigits(
             PriceBreakdown(lines: [], total: Self.total, savings: Self.savings),

@@ -93,8 +93,13 @@ struct FactListTests {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             FactList(title, facts: Self.facts(1))
         }
+        // A short value, as FactRow's own test draws it: how a row splits its width between a label and a longer
+        // value is FactRow's.
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
-            FactList(Text(verbatim: "Specs"), facts: [Fact(id: "one", label: label, value: .shown(label))])
+            FactList(
+                Text(verbatim: "Specs"),
+                facts: [Fact(id: "one", label: label, value: .shown(Text(verbatim: sample.label)))]
+            )
         }
     }
 
