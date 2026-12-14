@@ -6868,6 +6868,28 @@
    "note": "`share.padding` is not a built-in effect, so A17 gives N1038 and not N1052 (A25)."
   },
   {
+   "id": "parse-N1038-capability-call-in-a-view",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1038-capability-call-in-a-view",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1038",
+    "file": "Visit.nms",
+    "span": {
+     "start": 59,
+     "end": 60,
+     "line": 3,
+     "column": 13
+    }
+   },
+   "note": "The parser reads no vocabulary, so a capability's effect where a view goes is A17's case: N1038, whose message says to write the call in an `on` handler (5.12, A25)."
+  },
+  {
    "id": "parse-N1052-effect-without-arguments",
    "kind": "parse",
    "classes": [

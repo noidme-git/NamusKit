@@ -2214,7 +2214,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | A22 | In a view, is `on` or `slot` a slot placement? | Followed by an Identifier, it starts a handler or a slot fill, which only the block of a view call (an atom or a component) takes. Followed by anything else, it is a slot placement. |
 | A23 | Is `.private` a reserved word? | Not after the `.` of an implicit member or a pattern: there every lowercase name is a case name (5.9). Only a member access, `x.name`, refuses keywords and reserved words. |
 | A24 | Is `{` after `=>` a block? | Only as the empty arm `{}`. Any other token after that `{` is N1049. |
-| A25 | Is `navigate.back()` in a view an effect? | An effect runs only in an action (8.11.2). In A17's place, when the callee's first name and the lowercase Identifier after its `.` are the two names of a built-in effect of 8.11.2, such as `navigate.back` or `share.show`, the code is N1052 and not N1038, with the span from the first name to the lowercase Identifier. It is detected where A17 detects N1038, and A17's rules for a NEWLINE and for a keyword after the `.` apply to it too. |
+| A25 | Is `navigate.back()` in a view an effect? | An effect runs only in an action (8.11.2). In A17's place, when the callee's first name and the lowercase Identifier after its `.` are the two names of a built-in effect of 8.11.2, such as `navigate.back` or `share.show`, the code is N1052 and not N1038, with the span from the first name to the lowercase Identifier. It is detected where A17 detects N1038, and A17's rules for a NEWLINE and for a keyword after the `.` apply to it too. A capability's effect or an endpoint call in that place is N1038: the parser reads no vocabulary and no other file, so N1038's message says where such a call goes (5.12). |
 
 ### 5.12 Syntax diagnostics
 
@@ -2297,7 +2297,7 @@ screen Home() {
 | N1035 | misplacedComment | syntax | the comment | A comment where it cannot be kept (6.8). Move it to its own line. |
 | N1036 | missingLineBreak | syntax | the token that starts the second item | Two members, statements, fields or cases on one line. Put each on its own line. |
 | N1037 | parenthesizedLambda | syntax | from `(` to `=>` | A lambda with one parameter has no parentheses: `x => e`. The fix removes them. |
-| N1038 | strayModifier | syntax | the `.` | A modifier follows a component call. |
+| N1038 | strayModifier | syntax | the `.` | A modifier follows a component call. In A17's place the message also says that a call `x.e(…)` there may be an effect or an endpoint call, which runs from an event: write it in an `on` handler, such as `on tap { … }`. |
 | N1039 | effectNotAlone | syntax | the `try` or `await` | An effect call stands alone, and `await` starts it. Name its result with `let`, then use it. |
 | N1040 | emptyArm | syntax | the token after `=>` | An arm needs a statement. Write `{}` for an arm that does nothing. |
 | N1041 | typeClose | syntax | the `>=` | In a type, write `> =` with a space. |
