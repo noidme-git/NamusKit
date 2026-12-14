@@ -3420,12 +3420,40 @@
     "code": "N1030",
     "file": "Tap.nms",
     "span": {
-     "start": 17,
-     "end": 19,
-     "line": 2,
-     "column": 3
+     "start": 30,
+     "end": 32,
+     "line": 3,
+     "column": 5
     }
-   }
+   },
+   "note": "`bottom` is a [View] block but not the block of a view call, so `on` followed by a name there is N1030 at the `on` (5.11, A22). Among a screen's members, `on tap {}` is an OnHandler instead."
+  },
+  {
+   "id": "check-N0411-tap-on-a-screen",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.2",
+   "input": "check/N0411-tap-on-a-screen",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0411",
+    "file": "Tap.nms",
+    "span": {
+     "start": 20,
+     "end": 23,
+     "line": 2,
+     "column": 6
+    },
+    "candidates": [
+     "appear",
+     "disappear",
+     "refresh"
+    ]
+   },
+   "note": "Among a screen's members, `on tap {}` parses as an OnHandler (5.11). A screen reports only `appear`, `disappear` and `refresh`, so the event is unknown (8.4.3)."
   },
   {
    "id": "parse-N1030-binding-without-a-type",

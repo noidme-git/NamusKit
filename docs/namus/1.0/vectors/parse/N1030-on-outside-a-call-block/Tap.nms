@@ -1,3 +1,5 @@
 screen Tap() {
-  on tap {}
+  bottom {
+    on tap {}
+  }
 }
