@@ -3503,7 +3503,7 @@ screen Visit() {
 
 N0505 in `Visit.nms` at line 10, column 20. The plain state `isNew` learns that the record is empty.
 
-Counter-example: a status value of a sensitive source written to plain state. `journal.nms`:
+Counter-example: a status value of a sensitive source written to plain state. `diary.nms`:
 
 ```
 endpoint entries() -> list<string> sensitive {
@@ -3518,7 +3518,7 @@ endpoint entries() -> list<string> sensitive {
 
 ```
 screen Journal() {
-  source entries: loadable<list<string>> = journal.entries()
+  source entries: loadable<list<string>> = diary.entries()
   state hasOlder: bool plain = false
 
   action check() {
@@ -3975,7 +3975,15 @@ An endpoint says where data comes from. Its parameters and its result type have 
 - The value is a call of a source endpoint (8.8.5) with labelled arguments (8.9.2). A call of any other kind
   is N1107.
 - `T` is the endpoint's result type, without its mark (N0401 otherwise).
-- The type carries no mark (8.6, N0902). A source is sensitive when its endpoint's result is.
+- The type carries no mark (8.6, N0902).
+- A source is **sensitive** when its endpoint's result is marked `sensitive`, and only then. Lowering writes
+  that mark into the source (9.5.4).
+
+**Rule: a source that sends a sensitive value reads a sensitive result.** When an argument of the call is
+sensitive, the endpoint's result MUST be marked `sensitive`. Otherwise each sensitive argument is N0505,
+with the span of its expression. By the table of 8.6, the result of a request that sent a sensitive value is
+sensitive whatever its mark. This rule makes the mark say so, so every source whose values are sensitive is
+a marked one, and the IR carries it.
 
 Counter-example: two files. `posting.nms`:
 
@@ -4000,6 +4008,36 @@ screen Feed() {
 ```
 
 N1107 in `Feed.nms` at line 2, column 37.
+
+Counter-example: a source that sends sensitive state and reads a plain result. `app.nms` is the corpus
+manifest with a second backend after `api`: `backend vault`, with `allowsSensitive: true`, the `baseURL`
+`"https://vault.example.com/v1/"` and `route: .direct`.
+
+`health.nms`:
+
+```
+endpoint conditions(symptom: string sensitive) -> list<string> plain {
+  backend: .vault
+  method: .get
+  path: "conditions/{symptom}"
+}
+```
+
+`Check.nms`:
+
+```
+screen Check() {
+  state symptom: string sensitive = ""
+  source matches: loadable<list<string>> = health.conditions(symptom: symptom)
+
+  body {
+    Text("Check")
+  }
+}
+```
+
+N0505 in `Check.nms` at line 3, column 71. The list of conditions tells what the symptom is, so the result
+of the endpoint must be marked `sensitive`.
 
 ### 8.9 Calls, arguments and modifiers
 
@@ -4443,7 +4481,7 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | N0105, N0109, N0110, N0111 | the literal or expression that gave the value; for a count, as below |
 | N0118 | the expression; for a condition that lowering built from the enclosing `if` statements and `match` arms (9.6), the part the innermost of them adds: the condition of an `if`, or the patterns of an arm, from the first to the last |
 | N0203 | the app's name |
-| N0301 to N0316 | the name |
+| N0301 to N0316 | the name; for a missing `bundled` file, the string literal (8.8.5) |
 | N0317 | the argument of the second `id` modifier |
 | N0401 to N0417 | the expression or argument |
 | N0501, N0504 | the callee of the effect call |
@@ -5527,7 +5565,7 @@ a key or a token names is chapter 10's (D44).
 | An enumeration type of a data file (0.1 §9) whose `enum` list holds a case twice, with a pointer to the second. The list declares the cases, and a name declared twice is N0318 (8.4.4, 8.8.4), so this is a rule of names, at step 5, and not N0109 | N0318 |
 | A string, or a key of a map, that does not have the form the pattern of its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier. A string that breaks both its form and its length is N0110 only, as in 8.12: a `baseURL` of more than 512 characters that starts with `http://` is N0110 | N0109 |
 | A `range` on a state whose type, without `?`, is not `integer`, `number` or `decimal`, or on a setting whose type is not `integer` or `number`; a `maxLength` on a state whose type, without `?`, is not `string` or `id`; and `choices` or a `maxLength` on a setting whose type is not `string` | N0109 |
-| A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space`, counted as 8.5.4 counts them. Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, an element of a literal list, or a string literal inside a formula whose type is `id` as rule 2 of 8.7.4 reads a literal's type, from its operator or its place: an operand of `==` or `!=` whose other operand is an `id` or an `id?`, as in `screen.picked == 'p 1'`, a branch of `? :` or the right operand of `??` whose whole is one, or the value of `contains(xs, v)` when `xs` is a `list<id>`. This is what the source literals of 8.5.4 lower to | N0401 |
+| A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space`, counted as 8.5.4 counts them. Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, an element of a literal list, or a string literal inside a formula whose type is `id` as item 2 of the list of names in 8.7.4 reads a literal's type, from its operator or its place: an operand of `==` or `!=` whose other operand is an `id` or an `id?`, as in `screen.picked == 'p 1'`, a branch of `? :` or the right operand of `??` whose whole is one, or the value of `contains(xs, v)` when `xs` is a `list<id>`. This is what the source literals of 8.5.4 lower to | N0401 |
 | A formula in a text place (0.1 §7) that gives a constant string, as 8.7.1 defines it for literals, conditionals and `??`, such as `screen.isOn ? 'On' : null`. Where the place requires a value and the formula may give `null`, N0406 has the same pointer, and N0404, the lower code, comes first (7.4) | N0404 |
 
 The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list

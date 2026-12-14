@@ -1,0 +1,1 @@
+{"body":{"props":{"text":{"string":"check.t9d60841e0a78"}},"type":"Text"},"data":{"matches":{"source":"health.conditions","with":{"symptom":{"=":"screen.symptom"}}}},"id":"check","kind":"screen","namus":"0.1","state":{"symptom":{"initial":"","sensitive":true,"type":"string"}}}

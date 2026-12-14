@@ -796,8 +796,8 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 152,
-     "end": 167,
+     "start": 150,
+     "end": 165,
      "line": 6,
      "column": 16
     }
@@ -968,6 +968,27 @@
      "end": 64,
      "line": 2,
      "column": 37
+    }
+   }
+  },
+  {
+   "id": "check-N0505-spec-8-8-6",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.6",
+   "input": "check/N0505-spec-8-8-6",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Check.nms",
+    "span": {
+     "start": 126,
+     "end": 133,
+     "line": 3,
+     "column": 71
     }
    }
   },
@@ -5884,7 +5905,7 @@
     "file": "Live.nms",
     "span": {
      "start": 34,
-     "end": 43,
+     "end": 46,
      "line": 3,
      "column": 10
     }
@@ -5927,8 +5948,8 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 263,
-     "end": 276,
+     "start": 261,
+     "end": 274,
      "line": 10,
      "column": 30
     }
@@ -6878,6 +6899,24 @@
     }
    },
    "note": "The decision reaches the do in the called action: its endpoint's backend allows sensitive values, and its catch writes sensitive state (8.6, at any depth)."
+  },
+  {
+   "id": "lower-source-that-sends-a-sensitive-value",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.6",
+   "input": "lower/source-that-sends-a-sensitive-value/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/health.namus.json": "lower/source-that-sends-a-sensitive-value/data/health.namus.json",
+     "screens/check.namus.json": "lower/source-that-sends-a-sensitive-value/screens/check.namus.json"
+    }
+   },
+   "note": "The source sends sensitive state, and its endpoint's result is marked `sensitive`, so the IR marks the source (8.8.6). With a `plain` result, the argument is N0505 (check-N0505-spec-8-8-6)."
   },
   {
    "id": "lower-block-string-initial-value",
@@ -9046,7 +9085,7 @@
    "expect": {
     "outcome": "accepted",
     "files": {
-     "data/journal.namus.json": "lower/load-more-under-its-own-status/data/journal.namus.json",
+     "data/diary.namus.json": "lower/load-more-under-its-own-status/data/diary.namus.json",
      "screens/journal.namus.json": "lower/load-more-under-its-own-status/screens/journal.namus.json"
     }
    },

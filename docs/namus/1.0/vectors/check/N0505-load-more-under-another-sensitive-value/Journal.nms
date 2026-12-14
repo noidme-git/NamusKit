@@ -1,5 +1,5 @@
 screen Journal() {
-  source entries: loadable<list<string>> = journal.entries()
+  source entries: loadable<list<string>> = diary.entries()
   state draft: string sensitive = ""
 
   body {

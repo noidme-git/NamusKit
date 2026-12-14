@@ -1,0 +1,1 @@
+{"endpoints":{"conditions":{"backend":"vault","method":"GET","params":{"symptom":"string"},"path":["conditions",{"param":"symptom"}],"response":"list<string>"}},"id":"health","kind":"data","namus":"0.1","sources":{"conditions":{"endpoint":"conditions","sensitive":true}}}
