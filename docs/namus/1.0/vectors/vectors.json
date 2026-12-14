@@ -6429,6 +6429,50 @@
    "note": "Own types are TypeNames of the project, so two files cannot each declare their own `Problem` (8.3). The second in the order of 7.4 is in `SignIn.nms`."
   },
   {
+   "id": "check-N0318-own-types-beside-a-library-file",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.3",
+   "input": "check/N0318-own-types-beside-a-library-file",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0318",
+    "file": "help/FAQ.nms",
+    "span": {
+     "start": 77,
+     "end": 82,
+     "line": 7,
+     "column": 6
+    }
+   },
+   "note": "`faq.nms` writes data/faq.namus.json, and the own types of `screen FAQ` write data/fAQ.namus.json (9.5.4): one file where case is ignored. `help/FAQ.nms` comes second in the order of 7.4, so the error is at the name of its first own type."
+  },
+  {
+   "id": "check-N0318-two-library-files-with-one-id",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.3",
+   "input": "check/N0318-two-library-files-with-one-id",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0318",
+    "file": "shop/catalog.nms",
+    "span": {
+     "start": 0,
+     "end": 4,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "Both files have the id `catalog` and would write data/catalog.namus.json; a file's folder plays no part (9.1). The second in the order of 7.4 is `shop/catalog.nms`, at its first token."
+  },
+  {
    "id": "check-N1208-choice-of-two-literals",
    "kind": "check",
    "classes": [
