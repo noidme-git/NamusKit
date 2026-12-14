@@ -148,22 +148,22 @@ extension FileChecker {
     }
 
     /// N0110 at the map literal `node` when it has more than `keys` keys, and the code `check` gives each key that
-    /// breaks its bound or its form, at the key.
-    private mutating func mapBounds(
-        _ node: SyntaxNode, keys: Int, rule what: String, _ check: (String) -> DiagnosticCode?
+    /// breaks its bound or its form, at the key; found by `step`.
+    mutating func mapBounds(
+        _ node: SyntaxNode, keys: Int, rule what: String, step: Step = .source, _ check: (String) -> DiagnosticCode?
     ) {
         let entries = node.nodes.filter { $0.kind == .mapEntry }
         if entries.count > keys {
-            report(.outOfRange, at: node.span, rule: "8.12", "\(what.prefix(1).uppercased() + what.dropFirst()) "
-                   + "has at most \(keys) keys.")
+            let holder = what.prefix(1).uppercased() + what.dropFirst()
+            report(.outOfRange, at: node.span, rule: "8.12", step: step, "\(holder) has at most \(keys) keys.")
             return
         }
         for entry in entries {
             guard let key = entry.nodes.first, let written = plainString(key), let code = check(written) else {
                 continue
             }
-            report(code, at: key.span, rule: "8.12", found: written, "This key of \(what) breaks the bound or the "
-                   + "form 8.12 gives it.")
+            report(code, at: key.span, rule: "8.12", found: written, step: step, "This key of \(what) breaks the "
+                   + "bound or the form 8.12 gives it.")
         }
     }
 

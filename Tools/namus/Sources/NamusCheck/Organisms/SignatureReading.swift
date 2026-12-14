@@ -136,8 +136,7 @@ struct SignatureReading {
             }
             let result = readable ? typeSpec(declared.node.node(.typeSpec), in: tree, &findings, &model) : nil
             let properties = declared.node.node(.propertyBlock)?.nodes.filter { $0.kind == .property } ?? []
-            let names = properties.compactMap { $0.tokens.first.map(tree.text) }
-            let kind = names.lazy.compactMap(EndpointKind.init(rawValue:)).first
+            let kind = declared.node.endpointKind(in: tree)
             let method = properties.first { $0.tokens.first.map(tree.text) == "method" }?.nodes.last
                 .flatMap { $0.kind == .implicitMemberExpression ? $0.ownTokens.last.map(tree.text) : nil }
             endpoints[declared.name] = EndpointSignature(parameters: parameters, result: result, kind: kind,

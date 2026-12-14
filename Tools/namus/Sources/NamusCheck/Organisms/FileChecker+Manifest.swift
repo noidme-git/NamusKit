@@ -21,9 +21,11 @@ extension FileChecker {
             }
         }
         let entries = members.filter { $0.kind == .entry }
+        let needs = members.filter { MemberTable.kind(of: $0, in: tree) == .needs }
         entriesOnce(entries)
-        needsOnce(members.filter { $0.kind == .clause })
+        needsOnce(needs)
         sourceLocaleListed(given)
+        manifestBounds(given, entries: entries, needs: needs)
         guard let name = node.declaredName(in: tree) else { return }
         requireProperties(PropertyTables.manifest.required, of: given, at: span(name), rule: "8.8.1",
                           what: "the manifest")
@@ -77,7 +79,7 @@ extension FileChecker {
     /// `capabilities`, whose elements differ (11.10).
     private mutating func needsOnce(_ clauses: [SyntaxNode]) {
         var seen: Set<String> = []
-        for clause in clauses where clause.ownTokens.first.map(text) == "needs" {
+        for clause in clauses {
             for name in clause.nodes where name.kind == .qualifiedName {
                 let written = name.tokens.filter { $0.kind == .name }.map(text).joined(separator: ".")
                 if !seen.insert(written).inserted {

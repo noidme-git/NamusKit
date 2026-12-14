@@ -20,6 +20,13 @@ extension SyntaxNode {
         return own.dropFirst().first
     }
 
+    /// Where an endpoint's data comes from (8.8.5): the first property of its block that ``EndpointKind`` names,
+    /// or nil when it gives none.
+    func endpointKind(in tree: SyntaxTree) -> EndpointKind? {
+        let properties = node(.propertyBlock)?.nodes.filter { $0.kind == .property } ?? []
+        return properties.lazy.compactMap { $0.tokens.first.map(tree.text).flatMap(EndpointKind.init) }.first
+    }
+
     /// The `public` before a declaration's head word, when it has one.
     func publicWord(in tree: SyntaxTree) -> Token? {
         ownTokens.first.flatMap { tree.text($0) == "public" ? $0 : nil }
