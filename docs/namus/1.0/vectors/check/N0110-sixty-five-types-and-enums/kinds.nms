@@ -1,0 +1,319 @@
+type T1 {
+  v: integer plain
+}
+
+type T2 {
+  v: integer plain
+}
+
+type T3 {
+  v: integer plain
+}
+
+type T4 {
+  v: integer plain
+}
+
+type T5 {
+  v: integer plain
+}
+
+type T6 {
+  v: integer plain
+}
+
+type T7 {
+  v: integer plain
+}
+
+type T8 {
+  v: integer plain
+}
+
+type T9 {
+  v: integer plain
+}
+
+type T10 {
+  v: integer plain
+}
+
+type T11 {
+  v: integer plain
+}
+
+type T12 {
+  v: integer plain
+}
+
+type T13 {
+  v: integer plain
+}
+
+type T14 {
+  v: integer plain
+}
+
+type T15 {
+  v: integer plain
+}
+
+type T16 {
+  v: integer plain
+}
+
+type T17 {
+  v: integer plain
+}
+
+type T18 {
+  v: integer plain
+}
+
+type T19 {
+  v: integer plain
+}
+
+type T20 {
+  v: integer plain
+}
+
+type T21 {
+  v: integer plain
+}
+
+type T22 {
+  v: integer plain
+}
+
+type T23 {
+  v: integer plain
+}
+
+type T24 {
+  v: integer plain
+}
+
+type T25 {
+  v: integer plain
+}
+
+type T26 {
+  v: integer plain
+}
+
+type T27 {
+  v: integer plain
+}
+
+type T28 {
+  v: integer plain
+}
+
+type T29 {
+  v: integer plain
+}
+
+type T30 {
+  v: integer plain
+}
+
+type T31 {
+  v: integer plain
+}
+
+type T32 {
+  v: integer plain
+}
+
+type T33 {
+  v: integer plain
+}
+
+type T34 {
+  v: integer plain
+}
+
+type T35 {
+  v: integer plain
+}
+
+type T36 {
+  v: integer plain
+}
+
+type T37 {
+  v: integer plain
+}
+
+type T38 {
+  v: integer plain
+}
+
+type T39 {
+  v: integer plain
+}
+
+type T40 {
+  v: integer plain
+}
+
+enum E1 {
+  case a
+}
+
+enum E2 {
+  case a
+}
+
+enum E3 {
+  case a
+}
+
+enum E4 {
+  case a
+}
+
+enum E5 {
+  case a
+}
+
+enum E6 {
+  case a
+}
+
+enum E7 {
+  case a
+}
+
+enum E8 {
+  case a
+}
+
+enum E9 {
+  case a
+}
+
+enum E10 {
+  case a
+}
+
+enum E11 {
+  case a
+}
+
+enum E12 {
+  case a
+}
+
+enum E13 {
+  case a
+}
+
+enum E14 {
+  case a
+}
+
+enum E15 {
+  case a
+}
+
+enum E16 {
+  case a
+}
+
+enum E17 {
+  case a
+}
+
+enum E18 {
+  case a
+}
+
+enum E19 {
+  case a
+}
+
+enum E20 {
+  case a
+}
+
+enum E21 {
+  case a
+}
+
+enum E22 {
+  case a
+}
+
+enum E23 {
+  case a
+}
+
+enum E24 {
+  case a
+}
+
+enum E25 {
+  case a
+}
+
+enum E26 {
+  case a
+}
+
+enum E27 {
+  case a
+}
+
+enum E28 {
+  case a
+}
+
+enum E29 {
+  case a
+}
+
+enum E30 {
+  case a
+}
+
+enum E31 {
+  case a
+}
+
+enum E32 {
+  case a
+}
+
+enum E33 {
+  case a
+}
+
+enum E34 {
+  case a
+}
+
+enum E35 {
+  case a
+}
+
+enum E36 {
+  case a
+}
+
+enum E37 {
+  case a
+}
+
+enum E38 {
+  case a
+}
+
+enum E39 {
+  case a
+}
+
+enum E40 {
+  case a
+}

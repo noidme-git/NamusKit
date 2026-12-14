@@ -1,0 +1,4 @@
+endpoint offers() -> list<string> plain {
+  bundled: "offers"
+  query: ["page": "1"]
+}

@@ -1,0 +1,7 @@
+screen Open() {
+  body {
+    Button("Open") {
+      on tap { navigate.push(Item(itemID: "p 1")) }
+    }
+  }
+}

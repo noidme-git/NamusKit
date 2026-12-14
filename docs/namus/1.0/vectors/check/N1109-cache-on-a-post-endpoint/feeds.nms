@@ -1,0 +1,6 @@
+endpoint send() -> integer plain {
+  backend: .api
+  method: .post
+  path: "posts"
+  cache: Cache()
+}

@@ -615,6 +615,27 @@
    }
   },
   {
+   "id": "check-N0401-spec-8-5-4-2",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "check/N0401-spec-8-5-4-2",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Pick.nms",
+    "span": {
+     "start": 43,
+     "end": 45,
+     "line": 2,
+     "column": 28
+    }
+   }
+  },
+  {
    "id": "check-N0415-spec-8-5-7",
    "kind": "check",
    "classes": [
@@ -741,6 +762,48 @@
    }
   },
   {
+   "id": "check-N0505-spec-8-6-4",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-spec-8-6-4",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Visit.nms",
+    "span": {
+     "start": 245,
+     "end": 250,
+     "line": 10,
+     "column": 20
+    }
+   }
+  },
+  {
+   "id": "check-N0505-spec-8-6-5",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-spec-8-6-5",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Journal.nms",
+    "span": {
+     "start": 152,
+     "end": 167,
+     "line": 6,
+     "column": 16
+    }
+   }
+  },
+  {
    "id": "check-N0404-spec-8-7-1",
    "kind": "check",
    "classes": [
@@ -821,6 +884,27 @@
      "end": 10,
      "line": 1,
      "column": 5
+    }
+   }
+  },
+  {
+   "id": "check-N0109-spec-8-8-1",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.1",
+   "input": "check/N0109-spec-8-8-1",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 37,
+     "end": 43,
+     "line": 3,
+     "column": 12
     }
    }
   },
@@ -5134,6 +5218,790 @@
    "note": "The construct of D8 is the type parameters alone, so the record's name is checked as usual, and a read of `T` is N1901 at the name (10.1)."
   },
   {
+   "id": "check-N0401-id-of-129-scalars",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "check/N0401-id-of-129-scalars",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Pick.nms",
+    "span": {
+     "start": 43,
+     "end": 174,
+     "line": 2,
+     "column": 28
+    }
+   },
+   "note": "An id holds 1 to 128 Unicode scalars (0.1 §3). A literal that is not an id does not adapt to `id`, at step 3 (8.5.4)."
+  },
+  {
+   "id": "check-N0401-id-with-a-space",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "check/N0401-id-with-a-space",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Pick.nms",
+    "span": {
+     "start": 43,
+     "end": 48,
+     "line": 2,
+     "column": 28
+    }
+   },
+   "note": "An id holds no white space (0.1 §3). A literal that is not an id does not adapt to `id`, at step 3 (8.5.4)."
+  },
+  {
+   "id": "check-N0401-id-argument",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "check/N0401-id-argument",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Open.nms",
+    "span": {
+     "start": 88,
+     "end": 93,
+     "line": 4,
+     "column": 43
+    }
+   },
+   "note": "The rule holds in every place a literal adapts, an argument included (8.5.4)."
+  },
+  {
+   "id": "check-N0109-range-on-a-string",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0109-range-on-a-string",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "Bounds.nms",
+    "span": {
+     "start": 36,
+     "end": 44,
+     "line": 2,
+     "column": 19
+    }
+   },
+   "note": "The table gives `in` to numbers alone, so the bounds are not read as values: N0109 at `in`, and no N0401 at `1` (8.5.3)."
+  },
+  {
+   "id": "check-N0401-negative-decimal-bound-on-an-integer",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0401-negative-decimal-bound-on-an-integer",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Bounds.nms",
+    "span": {
+     "start": 44,
+     "end": 48,
+     "line": 2,
+     "column": 27
+    }
+   },
+   "note": "A bound's span is its SignedNumber, from its `-` (8.5.3)."
+  },
+  {
+   "id": "check-N0110-id-max-129",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0110-id-max-129",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Bounds.nms",
+    "span": {
+     "start": 41,
+     "end": 44,
+     "line": 2,
+     "column": 24
+    }
+   },
+   "note": "An id holds at most 128 scalars, so `max n` on an `id` is from 1 to 128 (8.5.3)."
+  },
+  {
+   "id": "check-N0403-alert-with-no-button-before-a-later-file",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.2",
+   "input": "check/N0403-alert-with-no-button-before-a-later-file",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0403",
+    "file": "Ask.nms",
+    "span": {
+     "start": 23,
+     "end": 27,
+     "line": 2,
+     "column": 9
+    }
+   },
+   "others": [
+    {
+     "code": "N0407",
+     "file": "Count.nms",
+     "span": {
+      "start": 77,
+      "end": 82,
+      "line": 5,
+      "column": 18
+     }
+    }
+   ],
+   "note": "Both are errors of step 3, so the first is in Ask.nms (7.4). Were the alert found at step 5, the N0407 in Count.nms would come first (8.1)."
+  },
+  {
+   "id": "check-N0110-sixty-five-types-and-enums",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0110-sixty-five-types-and-enums",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "kinds.nms",
+    "span": {
+     "start": 1854,
+     "end": 1858,
+     "line": 257,
+     "column": 1
+    }
+   },
+   "note": "40 records and 40 enumerations: both lower into one `types` map of at most 64, so the 65th declaration, the enumeration E25, is past the bound."
+  },
+  {
+   "id": "check-N0109-capability-of-five-parts",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0109-capability-of-five-parts",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 130,
+     "end": 139,
+     "line": 9,
+     "column": 9
+    }
+   },
+   "note": "A qualified name of 0.1 §2 has 1 to 4 parts. The name is also unregistered, and N0109, the lower code at the same span, comes first."
+  },
+  {
+   "id": "parse-N1030-capability-with-a-capital",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "8.8.1",
+   "input": "parse/N1030-capability-with-a-capital",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "app.nms",
+    "span": {
+     "start": 130,
+     "end": 136,
+     "line": 9,
+     "column": 9
+    }
+   },
+   "note": "Each part of a name in `needs` is an Identifier (5.10)."
+  },
+  {
+   "id": "check-N0109-locale-twice",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0109-locale-twice",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 37,
+     "end": 49,
+     "line": 3,
+     "column": 12
+    }
+   },
+   "note": "The locales come from one list literal, so the span is the whole literal."
+  },
+  {
+   "id": "check-N0109-host-not-ascii",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0109-host-not-ascii",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 151,
+     "end": 181,
+     "line": 10,
+     "column": 14
+    }
+   },
+   "note": "A host's letters are ASCII small letters (8.12)."
+  },
+  {
+   "id": "check-N0109-link-url-part",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0109-link-url-part",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 177,
+     "end": 216,
+     "line": 11,
+     "column": 10
+    }
+   },
+   "note": "An interpolation fills a whole part of a link's url."
+  },
+  {
+   "id": "check-N0110-empty-verbatim",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.10.1",
+   "input": "check/N0110-empty-verbatim",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Brand.nms",
+    "span": {
+     "start": 44,
+     "end": 46,
+     "line": 3,
+     "column": 19
+    }
+   },
+   "note": "`verbatim(s)` holds 1 to 200 characters, and Text needs no name for VoiceOver, so no N0608 comes first."
+  },
+  {
+   "id": "check-N0118-match-arm-patterns",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0118-match-arm-patterns",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118",
+    "file": "Track.nms",
+    "span": {
+     "start": 90,
+     "end": 271,
+     "line": 5,
+     "column": 14
+    }
+   },
+   "note": "The first arm's condition is the `||` of 32 tests, which has more than 128 syntax nodes. The part the innermost arm adds is its patterns, so the span runs from the first pattern to the last."
+  },
+  {
+   "id": "check-N1109-cache-on-a-post-endpoint",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N1109-cache-on-a-post-endpoint",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1109",
+    "file": "feeds.nms",
+    "span": {
+     "start": 85,
+     "end": 90,
+     "line": 5,
+     "column": 3
+    }
+   },
+   "note": "Only a source endpoint lowers a `cache` (9.5.4), so on a POST endpoint it would do nothing."
+  },
+  {
+   "id": "check-N1109-query-on-a-bundled-endpoint",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N1109-query-on-a-bundled-endpoint",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1109",
+    "file": "offers.nms",
+    "span": {
+     "start": 64,
+     "end": 69,
+     "line": 3,
+     "column": 3
+    }
+   },
+   "note": "Only an endpoint with `backend` lowers a `query` (9.5.4). The project has no data/offers.json, and no source reads the endpoint, so nothing asks for the file."
+  },
+  {
+   "id": "check-N0401-coalesce-of-two-strings",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N0401-coalesce-of-two-strings",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Pair.nms",
+    "span": {
+     "start": 34,
+     "end": 37,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "The left operand of `??` is not optional (8.5.5), and an error stops at its expression: no N0404."
+  },
+  {
+   "id": "check-N0404-optional-constant",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N0404-optional-constant",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0404",
+    "file": "Switch.nms",
+    "span": {
+     "start": 70,
+     "end": 88,
+     "line": 5,
+     "column": 10
+    }
+   },
+   "others": [
+    {
+     "code": "N0406",
+     "file": "Switch.nms",
+     "span": {
+      "start": 70,
+      "end": 88,
+      "line": 5,
+      "column": 10
+     }
+    }
+   ],
+   "note": "The value may be null, so N0406 has the same span, and N0404, the lower code, comes first."
+  },
+  {
+   "id": "check-N0404-coalesce-of-an-optional-constant",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N0404-coalesce-of-an-optional-constant",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0404",
+    "file": "Switch.nms",
+    "span": {
+     "start": 70,
+     "end": 99,
+     "line": 5,
+     "column": 10
+    }
+   },
+   "note": "Each operand gives a constant string or is null, so the whole gives a constant string."
+  },
+  {
+   "id": "check-N1107-value-called",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.6",
+   "input": "check/N1107-value-called",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1107",
+    "file": "Locale.nms",
+    "span": {
+     "start": 36,
+     "end": 46,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "`env.locale` resolves to a value, and no value can be called."
+  },
+  {
+   "id": "check-N0407-unknown-callee-in-an-expression",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.3",
+   "input": "check/N0407-unknown-callee-in-an-expression",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Locale.nms",
+    "span": {
+     "start": 36,
+     "end": 39,
+     "line": 3,
+     "column": 10
+    },
+    "candidates": [
+     "link",
+     "alert",
+     "data",
+     "theme",
+     "share",
+     "state",
+     "navigate",
+     "permission"
+    ]
+   },
+   "note": "The first name of a callee of two names takes the callee's row of 8.4.3, whose candidates are the effect areas, and not the values of the last row."
+  },
+  {
+   "id": "check-N1901-action-parameter-called-without-arguments",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "10.1",
+   "input": "check/N1901-action-parameter-called-without-arguments",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Adder.nms",
+    "span": {
+     "start": 95,
+     "end": 111,
+     "line": 8,
+     "column": 14
+    }
+   },
+   "others": [
+    {
+     "code": "N1901",
+     "file": "Adder.nms",
+     "span": {
+      "start": 127,
+      "end": 128,
+      "line": 9,
+      "column": 13
+     }
+    }
+   ],
+   "note": "The action is declared as usual, so `add()` is not a construct, and holding its arguments to the parameters ignores the construct: the call gives no diagnostic (10.1)."
+  },
+  {
+   "id": "check-N0110-zero-refresh",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "11.10",
+   "input": "check/N0110-zero-refresh",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "settings.namus.json",
+    "pointer": "/remote/refresh"
+   },
+   "note": "No limit is zero (P5): the remote settings refresh after more than zero seconds (11.10)."
+  },
+  {
+   "id": "check-N0505-reload-of-another-source-under-a-phase",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-reload-of-another-source-under-a-phase",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Visit.nms",
+    "span": {
+     "start": 277,
+     "end": 288,
+     "line": 10,
+     "column": 30
+    }
+   },
+   "note": "The phase of `record` is sensitive, and a reload of another source tells its backend that phase. Only a reload of `record` itself is allowed there (8.6)."
+  },
+  {
+   "id": "check-N0109-bundled-name-with-its-extension",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0109-bundled-name-with-its-extension",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "promos.nms",
+    "span": {
+     "start": 53,
+     "end": 66,
+     "line": 2,
+     "column": 12
+    }
+   },
+   "note": "The source names the file without `.json`, which lowering adds (9.5.4). The form is a value of an endpoint, so step 3 finds it, whether or not a source reads the endpoint (8.8.5)."
+  },
+  {
+   "id": "check-N0303-bundled-file-missing",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N0303-bundled-file-missing",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0303",
+    "file": "promos.nms",
+    "span": {
+     "start": 53,
+     "end": 61,
+     "line": 2,
+     "column": 12
+    }
+   },
+   "note": "A source reads the endpoint, so step 5 looks for data/offers.json, and the project has none (11.10)."
+  },
+  {
+   "id": "check-N0801-bundled-content-of-another-type",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N0801-bundled-content-of-another-type",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0801",
+    "file": "data/offers.json",
+    "pointer": ""
+   },
+   "note": "The content is a list of numbers where the result type is `list<string>`, so the list drops both items. The error is in the resource file, at its root (11.10)."
+  },
+  {
+   "id": "check-N1107-socket-endpoint-in-an-expression",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.6",
+   "input": "check/N1107-socket-endpoint-in-an-expression",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1107",
+    "file": "Live.nms",
+    "span": {
+     "start": 34,
+     "end": 43,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "An endpoint without `backend` is neither an effect (8.11.2) nor a value: only a `source` reads it (8.8.6)."
+  },
+  {
+   "id": "check-N1107-bundled-endpoint-as-a-statement",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.6",
+   "input": "check/N1107-bundled-endpoint-as-a-statement",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1107",
+    "file": "Offers.nms",
+    "span": {
+     "start": 75,
+     "end": 88,
+     "line": 4,
+     "column": 26
+    }
+   },
+   "note": "A bundled endpoint is not an effect, so its call is N1107 with or without `try await`, and no N1206 follows (8.5.6)."
+  },
+  {
+   "id": "check-N0505-load-more-under-another-sensitive-value",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-load-more-under-another-sensitive-value",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Journal.nms",
+    "span": {
+     "start": 263,
+     "end": 276,
+     "line": 10,
+     "column": 30
+    }
+   },
+   "note": "The condition reads the sensitive state `draft` beside the status of `entries`, so it is not made only from `entries`: the next page would tell its backend that `draft` is not empty (8.6)."
+  },
+  {
+   "id": "check-N0401-id-beside-not-equal",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "check/N0401-id-beside-not-equal",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Pick.nms",
+    "span": {
+     "start": 75,
+     "end": 80,
+     "line": 5,
+     "column": 18
+    }
+   },
+   "note": "The literal is an operand of `!=` beside an `id`, so it adapts to `id`, and it is not one."
+  },
+  {
+   "id": "check-N0401-id-in-a-conditional-branch",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "check/N0401-id-in-a-conditional-branch",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Pick.nms",
+    "span": {
+     "start": 120,
+     "end": 125,
+     "line": 6,
+     "column": 21
+    }
+   },
+   "note": "Each branch of `? :` is a value in the place that holds it, here an `id` state (8.5.5), so the literal adapts to `id`, and it is not one."
+  },
+  {
+   "id": "check-N0401-id-of-129-non-ascii-scalars",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "check/N0401-id-of-129-non-ascii-scalars",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Pick.nms",
+    "span": {
+     "start": 43,
+     "end": 428,
+     "line": 2,
+     "column": 28
+    }
+   },
+   "note": "129 Unicode scalars that draw as 128 characters: the last two, U+0078 U+0301, draw as one. An id counts scalars, so this is one too many (8.5.4)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -6502,7 +7370,7 @@
        },
        {
         "op": "replace",
-        "path": "/body/slots/loaded/children/2/props/title/string",
+        "path": "/bottomBar/children/1/props/title/string",
         "value": "checkoutSummaryView.ta63deadb8b91"
        }
       ]
@@ -7527,6 +8395,968 @@
     "outcome": "accepted"
    },
    "note": "An index may follow a call or a formula in parentheses (11.10, rule 1)."
+  },
+  {
+   "id": "lower-id-of-128-scalars",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "lower/id-of-128-scalars/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/pick.namus.json": "lower/id-of-128-scalars/screens/pick.namus.json"
+    }
+   },
+   "note": "An id holds 1 to 128 Unicode scalars, so a literal of 128 stands as an id (8.5.4)."
+  },
+  {
+   "id": "check-N0401-runtime-empty-id",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/picked",
+        "value": {
+         "type": "id",
+         "initial": ""
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401"
+   },
+   "note": "An id holds 1 to 128 Unicode scalars, none of them white space (11.10, 8.5.4)."
+  },
+  {
+   "id": "check-N0110-runtime-id-max-length",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/picked",
+        "value": {
+         "type": "id",
+         "initial": "p1",
+         "maxLength": 129
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "An id holds at most 128 scalars, so its maxLength is at most 128 (11.10)."
+  },
+  {
+   "id": "check-N0110-runtime-reversed-range",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/page",
+        "value": {
+         "type": "integer?",
+         "initial": null,
+         "range": [
+          5,
+          1
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "A range whose first number is more than its second holds no value (11.10)."
+  },
+  {
+   "id": "check-N0109-runtime-max-length-on-an-integer",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/count",
+        "value": {
+         "type": "integer",
+         "initial": 0,
+         "maxLength": 5
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109"
+   },
+   "note": "maxLength is for a string or an id (11.10)."
+  },
+  {
+   "id": "check-N0109-runtime-range-on-a-string",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/label",
+        "value": {
+         "type": "string",
+         "initial": "",
+         "range": [
+          1,
+          5
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109"
+   },
+   "note": "range is for an integer, a number or a decimal (11.10)."
+  },
+  {
+   "id": "check-runtime-null-inside-a-range",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/page",
+        "value": {
+         "type": "integer?",
+         "initial": null,
+         "range": [
+          1,
+          5
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "null is inside every bound (11.10)."
+  },
+  {
+   "id": "check-N0417-runtime-initial-out-of-range",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/page",
+        "value": {
+         "type": "integer",
+         "initial": 9,
+         "range": [
+          1,
+          5
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0417"
+   },
+   "note": "An initial value outside the declared range (11.10, 0.1 §6)."
+  },
+  {
+   "id": "check-N0417-runtime-initial-past-max-length",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/memo",
+        "value": {
+         "type": "string",
+         "initial": "abcdef",
+         "maxLength": 3
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0417"
+   },
+   "note": "An initial value longer than the declared maxLength (11.10, 0.1 §6)."
+  },
+  {
+   "id": "check-N0110-runtime-long-string-initial",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/memo",
+        "value": {
+         "type": "string",
+         "initial": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "A literal string holds at most 4,096 characters, so this one breaks its shape at step 3 of 11.4, and no N0417 follows (11.10)."
+  },
+  {
+   "id": "check-N0110-runtime-long-malformed-base-url",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "app.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/backends/api/baseURL",
+        "value": "http://api.example.com/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "The baseURL breaks both its length and its form, so it is N0110 only (11.10)."
+  },
+  {
+   "id": "check-N0417-runtime-setting-default-out-of-range",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "settings.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/values/limit",
+        "value": {
+         "type": "integer",
+         "default": 30,
+         "range": [
+          1,
+          20
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0417"
+   },
+   "note": "A setting's default outside its declared range (11.10)."
+  },
+  {
+   "id": "check-N0109-runtime-range-on-a-bool-setting",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "settings.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/values/flag",
+        "value": {
+         "type": "bool",
+         "default": true,
+         "range": [
+          1,
+          2
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109"
+   },
+   "note": "range is for an integer or a number setting (11.10)."
+  },
+  {
+   "id": "check-N0110-runtime-zero-refresh",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "settings.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/remote/refresh",
+        "value": "PT0S"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "No limit is zero (P5): the remote settings refresh after more than zero seconds (11.10)."
+  },
+  {
+   "id": "check-N0404-runtime-optional-constant",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/body/slots/loaded/children/0/props/title",
+        "value": {
+         "=": "screen.saved ? 'On' : null"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0404"
+   },
+   "note": "The formula gives a constant string, and may give null: N0404 and N0406 have the same pointer, and N0404, the lower code, comes first (11.10)."
+  },
+  {
+   "id": "check-runtime-formula-15-nested-calls",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "fragments/card.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/body/props/text/args/0/=",
+        "value": "abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(params.count)))))))))))))))"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "Each argument of a call is one level deeper, and a call's own parentheses do not group, so the path is at depth 16 (11.10, rule 3)."
+  },
+  {
+   "id": "check-N0118-runtime-formula-16-nested-calls",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "fragments/card.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/body/props/text/args/0/=",
+        "value": "abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(params.count))))))))))))))))"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118"
+   },
+   "note": "Sixteen nested calls put the path at depth 17 (11.10, rule 3)."
+  },
+  {
+   "id": "check-runtime-sensitive-phase-is-not-checked",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.4",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/body/slots/loaded/children/-",
+        "value": {
+         "type": "Button",
+         "props": {
+          "title": {
+           "string": "home.t83b12c2216ef"
+          }
+         },
+         "on": {
+          "tap": [
+           {
+            "do": "run",
+            "actions": "clear"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "0.1 never makes a phase sensitive, so a runtime accepts a loaded slot that writes plain state. The compiler refuses the source that would lower to it (8.6, 11.4)."
+  },
+  {
+   "id": "lower-reload-under-its-own-phase",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/reload-under-its-own-phase/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/clinic.namus.json": "lower/reload-under-its-own-phase/data/clinic.namus.json",
+     "screens/visit.namus.json": "lower/reload-under-its-own-phase/screens/visit.namus.json"
+    }
+   },
+   "note": "The phase of `record` is sensitive, and its backend takes no sensitive value, yet the failed arm may reload `record`: the request goes back to where the result came from (8.6)."
+  },
+  {
+   "id": "lower-bundled-source",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.5.4",
+   "input": "lower/bundled-source/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/offers.json": "lower/bundled-source/data/offers.json",
+     "data/promos.namus.json": "lower/bundled-source/data/promos.namus.json",
+     "screens/offers.namus.json": "lower/bundled-source/screens/offers.namus.json"
+    }
+   },
+   "note": "`bundled: \"offers\"` lowers to the IR's `static` source, with the file name `offers.json`, and the content file is copied as it is (8.8.5, 9.1, 9.5.4)."
+  },
+  {
+   "id": "lower-unread-bundled-endpoint",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "lower/unread-bundled-endpoint/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/promos.namus.json": "lower/unread-bundled-endpoint/data/promos.namus.json"
+    }
+   },
+   "note": "No `source` reads `offers`, so the endpoint is not lowered and its file is not looked for: the project has no `data/offers.json`, and that is no error (8.8.5, 9.5.4). An empty map is left out (9.1)."
+  },
+  {
+   "id": "lower-load-more-under-its-own-status",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/load-more-under-its-own-status/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/journal.namus.json": "lower/load-more-under-its-own-status/data/journal.namus.json",
+     "screens/journal.namus.json": "lower/load-more-under-its-own-status/screens/journal.namus.json"
+    }
+   },
+   "note": "`hasMore` and `isRefreshing` of the sensitive source are sensitive, and its backend takes no sensitive value, yet the block may ask for its next page: the decision is made only from its status values (8.6)."
+  },
+  {
+   "id": "lower-id-of-128-non-ascii-scalars",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.4",
+   "input": "lower/id-of-128-non-ascii-scalars/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/pick.namus.json": "lower/id-of-128-non-ascii-scalars/screens/pick.namus.json"
+    }
+   },
+   "note": "128 Unicode scalars, which are 384 bytes in UTF-8 and 192 code units in UTF-16. An id counts scalars, so this one stands as an id (8.5.4)."
+  },
+  {
+   "id": "check-runtime-id-of-128-non-ascii-scalars",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/picked",
+        "value": {
+         "type": "id",
+         "initial": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "128 Unicode scalars, 384 bytes in UTF-8 and 192 code units in UTF-16: an id counts scalars (11.10, 8.5.4)."
+  },
+  {
+   "id": "check-N0401-runtime-id-of-129-non-ascii-scalars",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/picked",
+        "value": {
+         "type": "id",
+         "initial": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀éx́"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401"
+   },
+   "note": "129 Unicode scalars that draw as 128 characters: an id counts scalars (11.10, 8.5.4)."
+  },
+  {
+   "id": "check-N0401-runtime-id-literal-in-a-formula",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/picked",
+        "value": {
+         "type": "id",
+         "initial": "p1"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/bottomBar/children/2/if",
+        "value": {
+         "=": "screen.picked == 'p 1'"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401"
+   },
+   "note": "The literal is an operand of `==` beside an `id`, so its type is `id`, and it is not one (11.10)."
+  },
+  {
+   "id": "check-runtime-status-values-of-a-sensitive-source-are-plain",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/more",
+        "value": {
+         "type": "bool",
+         "initial": false
+        }
+       },
+       {
+        "op": "add",
+        "path": "/actions/clear/-",
+        "value": {
+         "do": "state.set",
+         "path": "screen.more",
+         "value": {
+          "=": "data.profile.hasMore || data.profile.isRefreshing || data.profile.phase == 'failed' || data.profile.error != null"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "In the IR only `value` of a sensitive source is sensitive, so plain state may hold what its hasMore, isRefreshing, phase and error say. The compiler refuses a source that would lower to this (8.6, 11.10)."
+  },
+  {
+   "id": "check-runtime-static-content",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/account.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/types/Line",
+        "value": {
+         "name": "string"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/sources/lines",
+        "value": {
+         "static": "lines.json",
+         "staticType": "list<Line>"
+        }
+       }
+      ]
+     },
+     {
+      "file": "data/lines.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "",
+        "value": [
+         {
+          "name": "Help",
+          "number": "1800"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "The content fits `list<Line>`. The field `number`, which `Line` does not declare, is dropped as from any content, and is no error (11.10)."
+  },
+  {
+   "id": "check-N0303-runtime-static-file-missing",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/account.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/types/Line",
+        "value": {
+         "name": "string"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/sources/lines",
+        "value": {
+         "static": "lines.json",
+         "staticType": "list<Line>"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0303"
+   },
+   "note": "The source names data/lines.json, and the bundle has no such file (11.10)."
+  },
+  {
+   "id": "check-N0801-runtime-static-content-of-another-type",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/account.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/types/Line",
+        "value": {
+         "name": "string"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/sources/lines",
+        "value": {
+         "static": "lines.json",
+         "staticType": "list<Line>"
+        }
+       }
+      ]
+     },
+     {
+      "file": "data/lines.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "",
+        "value": [
+         {
+          "number": "1800"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0801"
+   },
+   "note": "The one item has no `name`, which `Line` requires, so the list drops it (11.10)."
   }
  ]
 }

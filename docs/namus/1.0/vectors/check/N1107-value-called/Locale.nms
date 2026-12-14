@@ -1,0 +1,5 @@
+screen Locale() {
+  body {
+    Text(env.locale(1))
+  }
+}
