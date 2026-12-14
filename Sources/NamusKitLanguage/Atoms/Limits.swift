@@ -1,92 +1,168 @@
 /// The bounds every project is held to, one table shared by the tools that check a project and the apps that run
 /// one, so what passes on the Mac passes on the phone.
 ///
-/// The ``standard`` values are a starting point to be tuned with measurements. The kit's tests hold every bound at its
-/// value and one past it, and fail when a bound is added without such a case. Tighter limits suit tests; looser ones
-/// are an app's choice, and its risk. The grammar, like the published JSON Schema, states the standard values of the
-/// bounds it can: an app's tighter limits are checked again after it, looser ones don't loosen it.
+/// The ``standard`` values are this version of the language's ceilings, a starting point to be tuned with
+/// measurements. An app, a tool or a test may lower any bound on a copy, as tests do to reach a bound with a small
+/// case, but never raise one: setting a bound past its ceiling stops the program, as a programming error, so no build
+/// can loosen the bounds a phone relies on. The kit's tests hold every bound at its value and one past it, and fail
+/// when a bound is added without such a case. The grammar, like the published JSON Schema, states the standard values
+/// of the bounds it can, and an app's lower ones are checked again after it.
 public struct Limits: Hashable, Sendable {
-    /// The limits a project is held to unless an app chooses others.
+    /// The limits a project is held to unless an app lowers some: the most each bound may be.
     public static let standard = Limits()
 
     /// The most bytes one file holds: 512 KB.
-    public var fileBytes = 512 * 1024
+    public var fileBytes = 512 * 1024 {
+        didSet { Self.hold(fileBytes, under: \.fileBytes) }
+    }
     /// The most bytes all of a project's files hold together: 4 MB.
-    public var projectBytes = 4 * 1024 * 1024
+    public var projectBytes = 4 * 1024 * 1024 {
+        didSet { Self.hold(projectBytes, under: \.projectBytes) }
+    }
     /// The most files a project has.
-    public var files = 500
+    public var files = 500 {
+        didSet { Self.hold(files, under: \.files) }
+    }
     /// How deeply arrays and objects nest in one file. Wire's parser allows 128; definitions are held tighter.
-    public var jsonDepth = 48
+    public var jsonDepth = 48 {
+        didSet { Self.hold(jsonDepth, under: \.jsonDepth) }
+    }
     /// The most nodes in one screen, counted after fragments are inserted.
-    public var nodesPerScreen = 2_000
+    public var nodesPerScreen = 2_000 {
+        didSet { Self.hold(nodesPerScreen, under: \.nodesPerScreen) }
+    }
     /// The most nodes in the whole app.
-    public var nodesPerApp = 50_000
+    public var nodesPerApp = 50_000 {
+        didSet { Self.hold(nodesPerApp, under: \.nodesPerApp) }
+    }
     /// The most children one container has; longer lists come from `ForEach`.
-    public var children = 200
+    public var children = 200 {
+        didSet { Self.hold(children, under: \.children) }
+    }
     /// How deeply fragments insert fragments.
-    public var fragmentDepth = 8
+    public var fragmentDepth = 8 {
+        didSet { Self.hold(fragmentDepth, under: \.fragmentDepth) }
+    }
     /// The most characters in one formula.
-    public var formulaLength = 512
+    public var formulaLength = 512 {
+        didSet { Self.hold(formulaLength, under: \.formulaLength) }
+    }
     /// The most syntax nodes in one formula.
-    public var formulaNodes = 128
+    public var formulaNodes = 128 {
+        didSet { Self.hold(formulaNodes, under: \.formulaNodes) }
+    }
     /// How deeply one formula nests.
-    public var formulaDepth = 16
+    public var formulaDepth = 16 {
+        didSet { Self.hold(formulaDepth, under: \.formulaDepth) }
+    }
     /// The most steps one evaluation takes. A step is a syntax node evaluated, every time a list function's
     /// predicate or term is, an element `contains` or `take` visits or copies, a list element or record field an
     /// equality compares, or 64 Unicode scalars of text a text function walks, so the budget bounds what a formula
     /// costs, nested lists included.
-    public var formulaSteps = 10_000
+    public var formulaSteps = 10_000 {
+        didSet { Self.hold(formulaSteps, under: \.formulaSteps) }
+    }
     /// The most characters in a literal string in a definition. The grammar holds every project to the standard
     /// value.
-    public var literalLength = 4_096
+    public var literalLength = 4_096 {
+        didSet { Self.hold(literalLength, under: \.literalLength) }
+    }
     /// The most state keys in one screen.
-    public var screenState = 64
+    public var screenState = 64 {
+        didSet { Self.hold(screenState, under: \.screenState) }
+    }
     /// The most state keys in the app.
-    public var appState = 128
+    public var appState = 128 {
+        didSet { Self.hold(appState, under: \.appState) }
+    }
     /// The most characters a string in state holds unless its declaration says otherwise. The validator holds the
     /// text a definition writes into state to it, and the app what it sets at run time.
-    public var stateStringLength = 4_096
+    public var stateStringLength = 4_096 {
+        didSet { Self.hold(stateStringLength, under: \.stateStringLength) }
+    }
     /// The most characters a string in state may be declared to hold. The grammar holds every project to the
     /// standard value.
-    public var declaredStringLength = 65_536
+    public var declaredStringLength = 65_536 {
+        didSet { Self.hold(declaredStringLength, under: \.declaredStringLength) }
+    }
     /// The most actions in one list.
-    public var actionsPerList = 32
+    public var actionsPerList = 32 {
+        didSet { Self.hold(actionsPerList, under: \.actionsPerList) }
+    }
     /// How deeply actions nest through `then`, `catch` and `finally`.
-    public var actionDepth = 4
+    public var actionDepth = 4 {
+        didSet { Self.hold(actionDepth, under: \.actionDepth) }
+    }
     /// The most screens.
-    public var screens = 300
+    public var screens = 300 {
+        didSet { Self.hold(screens, under: \.screens) }
+    }
     /// The most backends.
-    public var backends = 16
+    public var backends = 16 {
+        didSet { Self.hold(backends, under: \.backends) }
+    }
     /// The most endpoints, across every data file.
-    public var endpoints = 256
+    public var endpoints = 256 {
+        didSet { Self.hold(endpoints, under: \.endpoints) }
+    }
     /// The most image hosts.
-    public var imageHosts = 16
+    public var imageHosts = 16 {
+        didSet { Self.hold(imageHosts, under: \.imageHosts) }
+    }
     /// The most links.
-    public var links = 64
+    public var links = 64 {
+        didSet { Self.hold(links, under: \.links) }
+    }
     /// The most deep links.
-    public var deepLinks = 64
+    public var deepLinks = 64 {
+        didSet { Self.hold(deepLinks, under: \.deepLinks) }
+    }
     /// The most bytes a response holds unless its endpoint declares more: 1 MB.
-    public var responseBytes = 1024 * 1024
+    public var responseBytes = 1024 * 1024 {
+        didSet { Self.hold(responseBytes, under: \.responseBytes) }
+    }
     /// The most bytes an endpoint may declare: 8 MB.
-    public var declaredResponseBytes = 8 * 1024 * 1024
+    public var declaredResponseBytes = 8 * 1024 * 1024 {
+        didSet { Self.hold(declaredResponseBytes, under: \.declaredResponseBytes) }
+    }
     /// The most items one page of a source holds.
-    public var itemsPerPage = 10_000
+    public var itemsPerPage = 10_000 {
+        didSet { Self.hold(itemsPerPage, under: \.itemsPerPage) }
+    }
     /// The most bytes a remote settings payload holds: 64 KB.
-    public var remoteSettingsBytes = 64 * 1024
+    public var remoteSettingsBytes = 64 * 1024 {
+        didSet { Self.hold(remoteSettingsBytes, under: \.remoteSettingsBytes) }
+    }
     /// The most keys a remote settings payload holds.
-    public var remoteSettingsKeys = 256
+    public var remoteSettingsKeys = 256 {
+        didSet { Self.hold(remoteSettingsKeys, under: \.remoteSettingsKeys) }
+    }
     /// The longest a remote settings payload may stay valid, from the time it's checked to its expiry: 30 days. A
     /// payload signed to expire later is refused, so one that leaks is good for a bounded time by a true clock. A
     /// clock set back can make an expired payload valid again; only the last sequence the app keeps refuses that
     /// (see ``SettingsVerifier``).
-    public var remoteSettingsLifetime: Duration = .seconds(30 * 24 * 60 * 60)
+    public var remoteSettingsLifetime: Duration = .seconds(30 * 24 * 60 * 60) {
+        didSet { Self.hold(remoteSettingsLifetime, under: \.remoteSettingsLifetime) }
+    }
     /// The most characters in a string of content.
-    public var contentStringLength = 4_096
+    public var contentStringLength = 4_096 {
+        didSet { Self.hold(contentStringLength, under: \.contentStringLength) }
+    }
     /// The most bytes the project's String Catalog holds: 2 MB, for every language's words.
-    public var stringCatalogBytes = 2 * 1024 * 1024
+    public var stringCatalogBytes = 2 * 1024 * 1024 {
+        didSet { Self.hold(stringCatalogBytes, under: \.stringCatalogBytes) }
+    }
     /// The most characters in an identifier from content, such as a product's or a message's.
-    public var contentIdentifierLength = 128
+    public var contentIdentifierLength = 128 {
+        didSet { Self.hold(contentIdentifierLength, under: \.contentIdentifierLength) }
+    }
 
-    /// The standard limits; change single bounds on a copy.
+    /// The standard limits; lower single bounds on a copy.
     public init() {}
+
+    /// Stops the program when `value`, just set on `bound`, is past the bound's ceiling, its standard value.
+    private static func hold<Bound: Comparable>(_ value: Bound, under bound: KeyPath<Limits, Bound>) {
+        let ceiling = standard[keyPath: bound]
+        precondition(value <= ceiling, "\(bound) is at most \(ceiling): a limit can be lowered, never raised")
+    }
 }

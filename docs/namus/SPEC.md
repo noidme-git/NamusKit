@@ -599,7 +599,7 @@ Every input is untrusted: files, content, providers' values and remote payloads.
 
 ## 16. Limits
 
-| Limit | Default |
+| Limit | At most |
 |---|---|
 | A file | 512 KB (a String Catalog: 2 MB) |
 | A project | 500 files, 4 MB |
@@ -621,9 +621,10 @@ Every input is untrusted: files, content, providers' values and remote payloads.
 | Remote settings | 64 KB, 256 keys, valid for at most 30 days |
 | A content string | 4,096 characters; a content `id`, 128 |
 
-Every bound above is a `Limits` value an app may tighten; the kit's tests hold each at its value and one past it. The
-grammar's own counts, such as the properties a node holds or the cases of an enumeration, are in the published JSON
-Schemas in `schema/`.
+Every bound above is a `Limits` value an app may tighten and never loosen: each is the most this version of the
+language allows, so no app accepts more than the table says, and setting a `Limits` value past one stops the program.
+The kit's tests hold each at its value and one past it. The grammar's own counts, such as the properties a node holds
+or the cases of an enumeration, are in the published JSON Schemas in `schema/`.
 
 ## 17. Versions and migrations
 

@@ -178,9 +178,7 @@ import Testing
     }
 
     @Test func fragmentsNestAtMostTheirLimit() throws {
-        var limits = Limits.standard
-        limits.nodesPerScreen = .max
-        limits.nodesPerApp = .max // the largest limits still count without overflowing
+        let limits = Limits.standard // the largest limits there are
         try Self.nested(levels: limits.fragmentDepth).validate(limits: limits)
         #expect(Self.nested(levels: limits.fragmentDepth + 1).diagnostics(limits: limits).map(\.code).contains(.fragmentTooDeep))
     }
