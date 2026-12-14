@@ -1,0 +1,1 @@
+{"endpoints":{"books":{"backend":"api","method":"GET","path":["books"],"response":"list<Book>"}},"id":"library","kind":"data","namus":"0.1","sources":{"books":{"endpoint":"books"}},"types":{"Book":{"id":"id","title":"string"}}}

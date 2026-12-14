@@ -1,0 +1,1 @@
+{"endpoints":{"like":{"backend":"api","method":"POST","params":{"photoID":"id"},"path":["photos",{"param":"photoID"},"like"],"response":"Likes"}},"id":"photos","kind":"data","namus":"0.1","types":{"Likes":{"count":"integer"}}}

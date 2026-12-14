@@ -30,14 +30,301 @@ A **compiler** checks a project and writes an **IR bundle**: the format of Namus
 describes. A **runtime** on the device loads the bundle, verifies it again, and draws the screens with the
 host app's native components. A **formatter** prints every source file in one canonical layout.
 
-### 1.2 What this document is for
+New to Namus? Start with the short tour (1.3).
+
+### 1.2 Terms
+
+| Term | Meaning |
+|---|---|
+| project | the files a compiler checks together: a manifest and the source files it covers |
+| app | a project whose manifest is `app.nms` |
+| package | a project whose manifest is `package.nms`, used by other projects |
+| manifest | the source file that describes a project: for an app, `app.nms`, with its name, edition, locales, first screen, backends and the capabilities it needs (8.8.1) |
+| source file | a file with the extension `.nms` |
+| declaration file | a source file that holds one screen or one component, with its own types (5.2) |
+| library file | a source file of `type`, `enum` and `endpoint` declarations, which every file of the project can name (5.2, 8.3) |
+| declaration | a top-level construct of a source file: a screen, component, model, record type, enumeration, function, prompt, endpoint, manifest or test |
+| member | a construct directly inside a declaration's braces, such as a property, a state, an action or a clause |
+| statement | a construct inside a block of a view, an action, a function or a test |
+| expression | a pure computation of a value |
+| screen | a declaration headed `screen`: one page of an app, with its state, sources, actions, alerts and root view (8.8.2) |
+| component | a declaration headed `component`: a view that screens and other components call by name; its level is computed (8.8.3) |
+| root view | the view statements among the members of a screen or a component: what it draws (5.4) |
+| view | what draws: a call of an atom or a component, or an `if`, `for` or `match` that chooses such calls (8.10) |
+| modifier | `.name(…)` after a view call, which changes how that view is drawn, such as `.padding(.small)` (8.9.3) |
+| own type | a record or an enumeration declared after the screen or component of a declaration file, and seen only in that file (5.2, 8.4.1) |
+| record | a type with named fields, declared with `type` (8.8.4) |
+| enumeration | a type with a fixed list of cases, declared with `enum` (8.8.4) |
+| state | a value that a screen or the app keeps, declared with `state`, which actions and bindings change (5.4, 8.11.3) |
+| atom | a component drawn by the host's native code and registered with the runtime |
+| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; record and enumeration types; and the cases it adds to `SurfaceRole` and `Permission` (8.1, 8.5.1) |
+| action | a named block of statements that runs when something happens; the only place an effect occurs |
+| effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
+| event | something that happens to a view or a screen, such as `tap` or `appear`, which an `on` handler handles (8.8.2, 8.10.1) |
+| endpoint | a declaration that says where data comes from: a request to a backend, a data provider or bundled content (8.8.5) |
+| mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
+| edition | the integer in a manifest that says which edition of the language its files are written in (2.5) |
+| IR | the intermediate representation: the JSON files of the 0.1 format that a compiler writes and a runtime loads (chapter 11) |
+| IR bundle | the files a compiler writes and a runtime loads |
+| capability | an effect the host registers, such as adding an event to a calendar (0.1 §13, 8.11.2) |
+| slot | a named place in an atom or a component where the caller puts views (5.6) |
+| binding | a reference to a state that the callee may write, written `$x` (5.9) |
+| fragment | the IR form of a component (0.1 §6, 9.5.3) |
+| words | text for people: a string literal in a text place, translated through the String Catalog (8.7) |
+| catalog | the String Catalog `<stringTable>.xcstrings`, which holds the words of each locale (8.7.3) |
+| theme | a resource file of the 0.1 format, `themes/<id>.namus.json`, that sets the colours, fonts and sizes the screens use (0.1 §1, §7) |
+| data source | a screen's `source` member: values it loads, in one of four phases (8.8.6). "Source" alone, as in "source file", means the `.nms` text |
+| host | the app that embeds the runtime and registers atoms, capabilities and backends |
+
+### 1.3 A short tour
+
+This section is informative. It shows the language in seven short steps, with code from several kinds of
+app, and names the sections that hold the rules. The atoms it calls, such as `Text`, `Button` and
+`Stepper`, are those of the vocabulary of the vectors (12.3); an app calls the atoms its host registers.
+The vector `lower-smallest-app` holds the files of step 1, and `lower-tour` those of steps 2 to 5, each
+with the IR it lowers to (12.1.4).
+
+**1. A first app.** The smallest app is three files (8.8.1). The manifest, `app.nms`, names the app and its
+first screen:
+
+```
+app Hello {
+  edition: 1
+  root: Home()
+  sourceLocale: "en"
+  theme: "plain"
+}
+```
+
+The screen, `Home.nms`, draws one view, its root view (8.10.2):
+
+```
+screen Home() {
+  Text("Hello")
+}
+```
+
+The third file is the theme, `themes/plain.namus.json`, which sets every colour, font and size (1.7). A
+string literal in a view is words: the compiler gives it a key in the catalog, which holds its translation
+for each locale (8.7).
+
+**2. State and an action.** A habit tracker counts glasses of water. `Water.nms`:
+
+```
+screen Water() {
+  title: "Water"
+
+  state glasses: integer plain = 0
+
+  action drink() {
+    glasses = glasses + 1
+  }
+
+  VStack(spacing: .medium) {
+    Text("{glasses} glasses today", role: .title)
+    Button("Drink a glass") { on tap { drink() } }
+    Stepper("Glasses", value: $glasses, minimum: 0)
+  }
+  .padding(.medium)
+}
+```
+
+- A `state` keeps a value while the screen is shown. It writes its type and its mark: `plain`, since a count
+  of glasses is not personal data (8.6). It starts from a constant (8.5.7).
+- An `action` changes state. It runs from a handler such as `on tap { … }`: an action called where a view
+  goes is an error (5.6). In an action, `if` has no `else` yet (1.5).
+- `{glasses}` puts a value into the words (8.7.2). The catalog gives each locale its plural forms (8.7.3).
+- `$glasses` is a binding: the stepper changes the state itself (5.9).
+- Sizes come from the theme: `.padding(.medium)` takes one of its spacings, and `.frame(width: .fill)` fills
+  the space the view is given. Neither takes a number (8.9.3).
+- `namus fmt` prints the members in a fixed order: properties, then state, then actions, then the root view
+  (6.7).
+
+**3. A component.** A fitness app shows a figure and what it measures, on more than one screen. A type that
+several files use goes in a library file (5.2). `activity.nms`:
+
+```
+enum Measure {
+  case steps
+  case minutes
+}
+```
+
+`Figure.nms`:
+
+```
+component Figure(value: integer plain, measure: Measure plain) {
+  VStack(alignment: .leading) {
+    Text("{value}", role: .headline)
+    match measure {
+      case .steps => Text("steps", role: .caption)
+      case .minutes => Text("minutes", role: .caption)
+    }
+  }
+}
+```
+
+`Today.nms`:
+
+```
+screen Today() {
+  HStack(spacing: .large) {
+    Figure(value: 8000, measure: .steps)
+    Figure(value: 45, measure: .minutes)
+  }
+}
+```
+
+- A screen calls a component by its name, from any file of the project (8.4.1, 8.8.3). `import` comes in a
+  later milestone (D1).
+- A `match` over an enumeration has an arm for each case, or a `case _` (8.10.5). A case has no words of its
+  own, so the arms choose them (8.7.2).
+- A parameter of a component takes a value, not words: a string literal passed to a `string` parameter would
+  never be translated (8.7.1). An enumeration, such as `measure`, lets the component choose its words.
+
+**4. Data from a server.** A reading app lists books. A library file declares a record, with `type`, and an
+endpoint. `library.nms`:
+
+```
+type Book {
+  id: id plain
+  title: string plain
+}
+
+endpoint books() -> list<Book> plain {
+  backend: .api
+  method: .get
+  path: "books"
+}
+```
+
+`Books.nms`:
+
+```
+screen Books() {
+  title: "Books"
+
+  source books = library.books()
+
+  on refresh { await data.reload(books) }
+
+  match books {
+    case .loading => ProgressView()
+    case .empty => EmptyState("No books yet")
+    case .failed => Text("Couldn't load the books")
+    case .loaded(shelf) =>
+      List {
+        for book in shelf key book.id {
+          ListRow(book.title)
+        }
+      }
+  }
+}
+```
+
+- Each field of a record has a type and a mark (8.8.4), and no default value (5.3). An endpoint says where
+  data comes from: here a `get` request to the backend `api`, an entry of the manifest (8.8.1, 8.8.5).
+- A `source` reads an endpoint. Its phase is `.loading`, `.empty`, `.failed` or `.loaded`, and a `match` over
+  it has an arm for each phase (8.10.5). Each arm holds one view (8.10.2). When a value its arguments read
+  changes, the source asks again (11.6, rule 8).
+- In a view, `for` needs `key`, which tells the rows apart (8.10.4). A value from content, such as
+  `book.title`, is shown as it is (8.7.1).
+- `on refresh` handles the screen's refresh event (8.8.2). `data.reload` finishes later, so it is written
+  with `await` (8.11.2).
+
+**5. An action that waits.** A photo app lets a person like a photo. Its manifest adds `needs api.send`,
+since an action sends a request (8.8.1). `photos.nms`:
+
+```
+type Likes {
+  count: integer plain
+}
+
+endpoint like(photoID: id plain) -> Likes plain {
+  backend: .api
+  method: .post
+  path: "photos/{photoID}/like"
+}
+```
+
+`Photo.nms`:
+
+```
+screen Photo(photoID: id plain) {
+  state likes: integer plain = 0
+  state isSending: bool plain = false
+
+  action like() {
+    isSending = true
+    do {
+      let total = await photos.like(photoID: photoID)
+      likes = total.count
+    } catch {
+      alert.show(likeFailed)
+    } finally {
+      isSending = false
+    }
+  }
+
+  alert likeFailed {
+    title: "Couldn't like the photo"
+    message: "Check your connection and try again."
+    button "OK"
+  }
+
+  VStack(spacing: .small) {
+    if likes > 0 {
+      Text("{likes} likes")
+    } else {
+      Text("No likes yet")
+    }
+    Button("Like") { on tap { like() } }
+      .disabled(isSending)
+  }
+}
+```
+
+- `await` marks an effect that finishes later, such as a request (8.11.2). Outside a `do`, the statements
+  after it run only if it succeeds; if it fails, the action ends and the runtime shows its own words
+  (8.11.3).
+- In a `do`, a failure runs the `catch` block, and `finally` runs after either. `let total = await …` names
+  the result for the statements after it. `catch e { … }` names the error, and `e.kind` is its `ErrorKind`,
+  such as `.offline` (8.5.1). A second request in the same `do` needs a `do` and a `catch` of its own
+  (8.11.3).
+- `alert.show(likeFailed)` shows an alert of the screen. It finishes at once, so it takes no `await`
+  (8.11.2). An alert has a `title`, an optional `message`, and its buttons. A button's block holds action
+  statements, with no `on tap` (8.8.2).
+- In a view, `if` takes `else` and `else if` (8.10.3).
+
+**6. Moving between screens.** `navigate.push(Photo(photoID: photo.id))` opens a screen,
+`navigate.present(Filters(), style: .sheet)` shows one as a sheet, and `navigate.back()` and
+`navigate.dismiss()` close them (8.11.2). A screen gives no value back: screens that share a value keep it in
+app state, `app.x` (1.7, 8.8.1).
+
+**7. Personal data.** Mark a value `sensitive` when it is, or may be, personal data, such as a name, a
+message or a health record. The compiler then keeps it out of plain state, links, and backends that do not
+take sensitive values (8.6). The example in 8.6 shows such a value on its safe path.
+
+**Other everyday forms.**
+
+| To | Write | Rules |
+|---|---|---|
+| combine conditions | `a && b`, `a \|\| b`, `!a` | 8.5.5 |
+| show a value that may be missing | `if note != null { Text(note) }` | 8.5.8 |
+| give a view a name for VoiceOver | `.a11y(label: "Close")`, with `hint`, `value`, `hidden`, `isHeader`, `combine` and `sortPriority` beside it | 8.9.3, 8.10.1 |
+| put views in a slot of an atom | `slot actions { … }` in the call's block, beside its `on` handlers | 5.6, 8.10.1 |
+| add a button to the toolbar | `toolbar { … }` with a `ToolbarItem(placement: .primaryAction) { … }` for each item; the placements are the cases of `ToolbarPlacement` | 8.5.1, 8.8.2 |
+| style an atom | a property the atom takes, such as `Button("Save", style: .primary)`; the modifiers are a fixed list | 8.9.3, 12.3 |
+| share a type between files | a library file of `type`, `enum` and `endpoint` declarations | 5.2, 8.3 |
+
+### 1.4 What this document is for
 
 This document defines the language precisely enough that a person who reads only this document can build a
 conforming compiler, formatter or runtime. Two conforming implementations agree on every input: they accept
 and refuse the same files, report the same first error at the same place, print the same canonical format
 and write the same IR.
 
-### 1.3 Scope
+### 1.5 Scope
 
 This revision of the draft defines:
 
@@ -88,7 +375,7 @@ is informative.
 
 Run-time behaviour is the behaviour the 0.1 format defines, with the changes chapter 11 states.
 
-### 1.4 Design principles
+### 1.6 Design principles
 
 These principles decide every case this document does not foresee. Such a case is a defect in this
 document: report it, and until it is fixed, follow the principles.
@@ -105,7 +392,7 @@ document: report it, and until it is fixed, follow the principles.
 | P8 | **The device verifies again.** The runtime checks every bundle before it uses it. It recomputes every fact the compiler derived, and takes only the author's declarations as given (11.4). | Compiler defects becoming device defects. |
 | P9 | **No product's rules.** The language holds no idea that only some kinds of app need. Such an idea, such as a chat bubble, a stock level or a delivery state, is a type, a case or a role that a vocabulary registers (G9), as in 0.1 §3. | Whether a built-in type, case or role may belong to one kind of app. |
 
-### 1.5 What the language does not do
+### 1.7 What the language does not do
 
 These are choices, not gaps.
 
@@ -127,38 +414,7 @@ These are choices, not gaps.
 - Names are ASCII. Text for people (string literals) and comments may use any script, right-to-left and
   Indic scripts included (4.5).
 
-### 1.6 Terms
-
-| Term | Meaning |
-|---|---|
-| project | the files a compiler checks together: a manifest and the source files it covers |
-| app | a project whose manifest is `app.nms` |
-| package | a project whose manifest is `package.nms`, used by other projects |
-| source file | a file with the extension `.nms` |
-| declaration | a top-level construct of a source file: a screen, component, model, record type, enumeration, function, prompt, endpoint, manifest or test |
-| member | a construct directly inside a declaration's braces, such as a property, a state, an action or a clause |
-| statement | a construct inside a block of a view, an action, a function or a test |
-| expression | a pure computation of a value |
-| component | a declaration headed `component`: a view that screens and other components call by name; its level is computed (8.8.3) |
-| root view | the view statements among the members of a screen or a component: what it draws (5.4) |
-| own type | a record or an enumeration declared after the screen or component of a declaration file, and seen only in that file (5.2, 8.4.1) |
-| atom | a component drawn by the host's native code and registered with the runtime |
-| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; record and enumeration types; and the cases it adds to `SurfaceRole` and `Permission` (8.1, 8.5.1) |
-| action | a named block of statements that runs when something happens; the only place an effect occurs |
-| effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
-| mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
-| edition | the integer in a manifest that says which edition of the language its files are written in (2.5) |
-| IR | the intermediate representation: the JSON files of the 0.1 format that a compiler writes and a runtime loads (chapter 11) |
-| IR bundle | the files a compiler writes and a runtime loads |
-| capability | an effect the host registers, such as adding an event to a calendar (0.1 §13, 8.11.2) |
-| slot | a named place in an atom or a component where the caller puts views (5.6) |
-| binding | a reference to a state that the callee may write, written `$x` (5.9) |
-| fragment | the IR form of a component (0.1 §6, 9.5.3) |
-| words | text for people: a string literal in a text place, translated through the String Catalog (8.7) |
-| data source | a screen's `source` member: values it loads, in one of four phases (8.8.6). "Source" alone, as in "source file", means the `.nms` text |
-| host | the app that embeds the runtime and registers atoms, capabilities and backends |
-
-### 1.7 How to read this document
+### 1.8 How to read this document
 
 2.2 says which text is normative. An **example** shows a valid input. A **counter-example** shows the
 smallest invalid input for a rule, with the diagnostic it must give; every counter-example is also a
@@ -177,7 +433,7 @@ and only when, they appear in all capitals, as shown here.
 
 ### 2.2 Normative text
 
-Everything in chapters 2 to 12 is normative except examples, counter-examples, notes (1.7) and the
+Everything in chapters 2 to 12 is normative except examples, counter-examples, notes (1.8) and the
 sections marked informative. A rule given as a grammar production, an algorithm or a table binds as much
 as a sentence with MUST.
 
@@ -1388,7 +1644,7 @@ Modifier : NEWLINE? `.` Identifier Arguments
 - A modifier follows a view call, or another modifier of the same call, on the same line or on the next
   one. A line that starts with `.` anywhere else is N1038 in a `[View]` block or a member block, and N1031
   elsewhere (5.12).
-- A component sets no colours, fonts, sizes or radii (1.5). The vocabulary has no modifier for them, so
+- A component sets no colours, fonts, sizes or radii (1.7). The vocabulary has no modifier for them, so
   writing one is an unknown name (P2).
 
 Example: a component with a root view, a condition and a modifier.
@@ -2737,7 +2993,7 @@ count for the first-error rule of 2.3 are those of steps 1 to 3 when any file ha
 otherwise. The first diagnostic of a refused project is the first error of the first file, in the order of
 7.4, that has an error that counts.
 
-**The vocabulary** (1.6) is an input of the check. It holds what the host registered, as 0.1 §13 lists:
+**The vocabulary** (1.2) is an input of the check. It holds what the host registered, as 0.1 §13 lists:
 atoms with their properties, slots and events; capabilities; data providers; native screens; record and
 enumeration types. For each atom it also says which one property, if any, is written without a label (8.9.2),
 and it lists the roles it adds to `SurfaceRole` and the permissions it adds to `Permission` (8.5.1). An atom
@@ -4121,7 +4377,7 @@ property that the table gives a value for when it is left out takes that value, 
 were written there, with the span of the app's name: an app whose name has more than 32 characters is not a
 `stringTable` (8.12), so it writes one. `edition` and `sourceLocale` have no default: a default edition
 would change what old files mean (2.5), and a default locale would guess the author's language. `theme` has
-none either: the theme sets every colour, font and size (1.5), and IR 0.1 requires one. The catalog file may
+none either: the theme sets every colour, font and size (1.7), and IR 0.1 requires one. The catalog file may
 be left out (8.7.3). So the smallest app is three files.
 
 Example: the smallest app. `app.nms`:
@@ -4543,7 +4799,7 @@ key and value it lowers to (9.6):
 - A modifier that is not in the table is N1108, with the table's names as candidates, `componentTokens`
   included.
 - The arguments follow the argument rule (8.9.2).
-- The vocabulary adds no modifier, and no modifier sets a colour, a font, a size or a radius (1.5).
+- The vocabulary adds no modifier, and no modifier sets a colour, a font, a size or a radius (1.7).
 
 Counter-example:
 
@@ -5501,7 +5757,7 @@ The grammar of chapter 5 covers all of version 1.0. This revision defines the me
   arguments to the parameters compares the call with a construct, so by the rule above it gives no
   diagnostic: the call is accepted, and the project has the N1901 at `k`.
 - N1901 counts as an error of step 3 of 8.1.
-- The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
+- The milestones M2, M3 and M4 are those of the reference implementation (1.5). A later revision moves each
   row into chapters 8 and 9.
 
 Note: this document is a draft. Until version 1.0 is final, a later revision may refuse a project that this
@@ -5562,9 +5818,9 @@ revision accepts. From 1.0 on, 2.5 applies.
 These topics belong to this chapter until a revision defines them. Each is refused by the rows named, and
 each row of 10.2 is in exactly one topic.
 
-**Order.** The topics are listed in the order the reference implementation builds them (1.3). M2 makes a
+**Order.** The topics are listed in the order the reference implementation builds them (1.5). M2 makes a
 component as able as a screen: the composable core comes first, before the contracts, examples and tests
-that M3 brings. Until then, 1.3 says what to write in M1 instead.
+that M3 brings. Until then, 1.5 says what to write in M1 instead.
 
 - **The composable core** (D10 to D12, D17, D19, D20, D24 to D27, D29 to D31, D33, D34, D41, M2): a
   component's content and slots, with slot fills that name a payload; the events a component reports, and
@@ -5580,7 +5836,7 @@ that M3 brings. Until then, 1.3 says what to write in M1 instead.
   a list of lists or of optional values.
 - **Component tokens** (D44, M2): how a vocabulary registers the token groups of a component, what a key of
   `componentTokens` names, and which tokens a screen may set while the theme owns colours, fonts, sizes and
-  radii (1.5).
+  radii (1.7).
 - **Models, previews and effects that wait** (D6, D13, D28, D32, D35, D42, D43, M3): models, previews,
   the `for` names that the IR keeps for itself, every shape of an effect that finishes later, `try?`,
   deadlines and cancellation.

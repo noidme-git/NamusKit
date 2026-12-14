@@ -7776,6 +7776,30 @@
    "note": "The example of 8.6: a sensitive parameter is shown, written to sensitive state, and sent to a backend with `allowsSensitive`, which the table of 0.1 §15 allows."
   },
   {
+   "id": "lower-tour",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "1.3",
+   "input": "lower/tour/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/activity.namus.json": "lower/tour/data/activity.namus.json",
+     "data/library.namus.json": "lower/tour/data/library.namus.json",
+     "data/photos.namus.json": "lower/tour/data/photos.namus.json",
+     "fragments/figure.namus.json": "lower/tour/fragments/figure.namus.json",
+     "screens/books.namus.json": "lower/tour/screens/books.namus.json",
+     "screens/photo.namus.json": "lower/tour/screens/photo.namus.json",
+     "screens/today.namus.json": "lower/tour/screens/today.namus.json",
+     "screens/water.namus.json": "lower/tour/screens/water.namus.json"
+    }
+   },
+   "note": "The files of steps 2 to 5 of the tour (1.3), with the corpus manifest and `needs api.send`."
+  },
+  {
    "id": "lower-names-beside-effect-areas",
    "kind": "lower",
    "classes": [

@@ -7,6 +7,10 @@ the IR of 1.0.
 **Status: draft.** Nothing here is normative until version 1.0 is final. Any part may change before then.
 The format that ships today is Namus 0.1, defined in [../SPEC.md](../SPEC.md).
 
+**New to Namus?** Start with the short tour, [SPEC.md section 1.3](SPEC.md#13-a-short-tour): a first app,
+state and an action, a component, data from a server and an action that waits, each from a different kind
+of app.
+
 ## What is here
 
 | Path | What it is |
