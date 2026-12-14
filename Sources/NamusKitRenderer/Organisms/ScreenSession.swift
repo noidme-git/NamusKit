@@ -71,30 +71,14 @@ struct PendingLink: Identifiable {
 /// capabilities, but it never navigates or asks the person anything, and its screen's session doesn't cancel it
 /// when the session stops.
 ///
-/// It counts the actions the run takes, across every list nested in it, so one budget bounds the whole run however
-/// its lists fan out.
+/// What the run may still spend, its actions and its time, is its ``RunBudget``'s to count.
 @MainActor
 final class RunningList {
     /// Whether the list runs as its screen leaves.
     var isLeaving: Bool
-    /// How many actions the run has taken, its nested lists' too.
-    private(set) var actionsTaken = 0
-    /// Whether the run took every action its budget allows, and so ended.
-    private(set) var isSpent = false
 
     init(isLeaving: Bool = false) {
         self.isLeaving = isLeaving
-    }
-
-    /// Takes one action from a budget of `budget`. Returns false, taking none, once the run has taken them all: the
-    /// first such call marks the run spent.
-    func takeAction(within budget: Int) -> Bool {
-        guard actionsTaken < budget else {
-            isSpent = true
-            return false
-        }
-        actionsTaken += 1
-        return true
     }
 }
 
