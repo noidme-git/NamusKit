@@ -1,0 +1,4 @@
+screen Gallery(isPicked: bool plain) {
+  Text("Gallery")
+    .surface(isPicked ? .card : .tile)
+}

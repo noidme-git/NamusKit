@@ -3435,7 +3435,8 @@ and cases to no other built-in enumeration (G9). A permission it adds is one tha
 asks for (0.1 §13). An added case is a case like the others: an implicit member where its enumeration is
 expected, and a candidate where a case is misspelled (8.4.3). IR 0.1 carries only the roles and the
 permissions that 8.12 lists, so an added case it does not carry is N0111, with the span of the implicit
-member, wherever the member is written, a branch of `? :` included. This is an error of step 3 of 8.1.
+member from its `.`, wherever the member is written, a branch of `? :` included. This is an error of step 3
+of 8.1.
 
 #### 8.5.2 Type expressions
 
@@ -6419,9 +6420,13 @@ corpus has one locale, so the compiler writes every text the source gives, and n
 
 ### 12.3 The vocabulary of the vectors
 
-Every vector, the shop example included, is built against this vocabulary. It adds no role to `SurfaceRole`
-and no permission to `Permission` (8.5.1). It registers no capability, no data provider, no native screen and
-no record type. Each property is optional unless marked required. "Constant" is as 8.5.7 says.
+Every vector, the shop example included, is built against this vocabulary. It adds the role `tile` to
+`SurfaceRole`, and the permission `calendar` to `Permission`, which its one capability asks for (8.5.1).
+IR 0.1 carries neither, so a project that writes either is N0111. The capability is `calendar.add`: its
+parameters are `title: string`, which takes sensitive values, and `start: date`, which does not; it gives no
+result, runs only from a person's action, and asks for the permission `calendar`. The vocabulary registers no
+data provider, no native screen and no record type. Each property is optional unless marked required.
+"Constant" is as 8.5.7 says.
 
 | Atom | Written without a label | Other properties | Slots, children and events | Needs a name for VoiceOver |
 |---|---|---|---|---|

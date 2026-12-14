@@ -2784,8 +2784,8 @@
      "field",
      "menu",
      "sheet",
-     "background",
-     "overlayOnMedia"
+     "tile",
+     "background"
     ]
    }
   },
@@ -3520,14 +3520,14 @@
      "navigate",
      "alert",
      "data",
+     "calendar",
      "link",
      "state",
      "share",
-     "theme",
-     "permission"
+     "theme"
     ]
    },
-   "note": "The vocabulary of 12.3 registers no capability, and the project has no library file."
+   "note": "The candidates are the effect areas and `calendar`, the first name of the one capability of 12.3; the project has no library file."
   },
   {
    "id": "check-N0303-unknown-source",
@@ -5980,11 +5980,11 @@
      "theme",
      "share",
      "state",
-     "navigate",
-     "permission"
+     "calendar",
+     "navigate"
     ]
    },
-   "note": "The first name of a callee of two names takes the callee's row of 8.4.3, whose candidates are the effect areas, and not the values of the last row."
+   "note": "The first name of a callee of two names takes the callee's row of 8.4.3, whose candidates are the effect areas and the first name of each capability, and not the values of the last row."
   },
   {
    "id": "check-N1901-action-parameter-called-without-arguments",
@@ -6602,17 +6602,17 @@
      "column": 15
     },
     "candidates": [
+     "tile",
      "field",
      "floatingControl",
      "menu",
      "background",
      "bar",
      "chip",
-     "overlayOnMedia",
-     "card"
+     "overlayOnMedia"
     ]
    },
-   "note": "`SurfaceRole` holds no product's roles (P9). A vocabulary may add this one, which IR 0.1 carries (8.12); the vocabulary of 12.3 adds no role."
+   "note": "`SurfaceRole` holds no product's roles (P9). A vocabulary may add this one, which IR 0.1 carries (8.12); the vocabulary of 12.3 adds only `tile`."
   },
   {
    "id": "check-N0407-unknown-permission",
@@ -6638,11 +6638,12 @@
      "contacts",
      "location",
      "bluetooth",
+     "calendar",
      "microphone",
      "notifications"
     ]
    },
-   "note": "A vocabulary may add a permission (8.5.1); the vocabulary of 12.3 adds none, so the candidates are the six built in."
+   "note": "A vocabulary may add a permission (8.5.1); the vocabulary of 12.3 adds `calendar`, so the candidates are the six built in and `calendar`."
   },
   {
    "id": "check-N0401-permission-as-a-string",
@@ -6687,6 +6688,72 @@
     }
    },
    "note": "IR 0.1 names the permission and takes no formula there, so the argument is a constant (8.11.2)."
+  },
+  {
+   "id": "check-N0111-added-role-ir-0-1-does-not-carry",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0111-added-role-ir-0-1-does-not-carry",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0111",
+    "file": "Gallery.nms",
+    "span": {
+     "start": 50,
+     "end": 55,
+     "line": 3,
+     "column": 14
+    }
+   },
+   "note": "The vocabulary of 12.3 adds the role `tile`, so it is a case of `SurfaceRole`, but IR 0.1 carries only the roles 8.12 lists (8.5.1)."
+  },
+  {
+   "id": "check-N0111-added-role-in-a-branch",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0111-added-role-in-a-branch",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0111",
+    "file": "Gallery.nms",
+    "span": {
+     "start": 89,
+     "end": 94,
+     "line": 3,
+     "column": 33
+    }
+   },
+   "note": "The rule holds wherever the case is written, a branch of `? :` included, though the branch lowers to a formula and not to a value of its own (8.5.1)."
+  },
+  {
+   "id": "check-N0111-added-permission-ir-0-1-does-not-carry",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0111-added-permission-ir-0-1-does-not-carry",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0111",
+    "file": "Plan.nms",
+    "span": {
+     "start": 62,
+     "end": 71,
+     "line": 3,
+     "column": 30
+    }
+   },
+   "note": "`calendar.add` of 12.3 asks for `calendar`, a permission the vocabulary adds, which IR 0.1 does not carry (8.5.1, 8.12)."
   },
   {
    "id": "check-N0407-unknown-field-of-an-error",
