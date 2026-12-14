@@ -131,7 +131,8 @@ enum WordsFormatter {
 
     /// Reads the width and the precision a specifier names at `index`, each a run of digits and the precision after a
     /// point, and leaves `index` after them. Returns false when either is larger than `maximum`, so a format can't
-    /// make the formatter allocate a field of any size it names.
+    /// make the formatter allocate a field of any size it names. Each digit is checked against `maximum` before it's
+    /// added, so no run of digits overflows, whatever `maximum` is, `Int.max` included.
     private static func readWidthAndPrecision(
         in scalars: [Unicode.Scalar],
         at index: inout Int,
@@ -142,8 +143,9 @@ enum WordsFormatter {
             if scalars[index] == "." {
                 number = 0
             } else {
-                number = number * 10 + Int(scalars[index].value - 48)
-                guard number <= maximum else { return false }
+                let digit = Int(scalars[index].value - 48)
+                guard digit <= maximum, number <= (maximum - digit) / 10 else { return false }
+                number = number * 10 + digit
             }
             index += 1
         }
