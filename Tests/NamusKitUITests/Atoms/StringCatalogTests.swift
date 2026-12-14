@@ -66,7 +66,8 @@ struct StringCatalogTests {
         "This code has changed since you verified it. Compare it again.",
         // Choosing, facts, prices, ratings, swatches and filters.
         "%@ fee", "Show all", "Price details", "Total", "You save %@", "Hides the price details",
-        "Shows the price details", "Write a review", "%lld stars", "Show %lld more"
+        "Shows the price details", "Write a review", "%lld stars", "Show %lld more", "Filters", "Clear all",
+        "%lld applied"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

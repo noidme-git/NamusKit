@@ -261,6 +261,7 @@ it's made of and what uses it.
 - ``PriceBreakdownTokens``
 - ``RatingBreakdownTokens``
 - ``SwatchPickerTokens``
+- ``FilterBarTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -446,6 +447,7 @@ it's made of and what uses it.
 - ``SwatchPicker``
 - ``SwatchPicker/Option``
 - ``FilterToken``
+- ``FilterBar``
 - ``LoadedImage``
 - ``ActionBar``
 - ``BarAction``

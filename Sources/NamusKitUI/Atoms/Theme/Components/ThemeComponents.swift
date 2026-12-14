@@ -181,6 +181,8 @@ extension Theme {
         public var ratingBreakdown: RatingBreakdownTokens
         /// How swatch pickers look: ``SwatchPicker``.
         public var swatchPicker: SwatchPickerTokens
+        /// How filter bars look: ``FilterBar``.
+        public var filterBar: FilterBarTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -260,6 +262,7 @@ extension Theme {
         ///   - priceBreakdown: How price breakdowns look.
         ///   - ratingBreakdown: How rating breakdowns look.
         ///   - swatchPicker: How swatch pickers look.
+        ///   - filterBar: How filter bars look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -335,7 +338,8 @@ extension Theme {
             factList: FactListTokens = FactListTokens(),
             priceBreakdown: PriceBreakdownTokens = PriceBreakdownTokens(),
             ratingBreakdown: RatingBreakdownTokens = RatingBreakdownTokens(),
-            swatchPicker: SwatchPickerTokens = SwatchPickerTokens()
+            swatchPicker: SwatchPickerTokens = SwatchPickerTokens(),
+            filterBar: FilterBarTokens = FilterBarTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -412,6 +416,7 @@ extension Theme {
             self.priceBreakdown = priceBreakdown
             self.ratingBreakdown = ratingBreakdown
             self.swatchPicker = swatchPicker
+            self.filterBar = filterBar
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -491,7 +496,8 @@ extension Theme {
                 factList: factList.overridden(by: overrides.factList),
                 priceBreakdown: priceBreakdown.overridden(by: overrides.priceBreakdown),
                 ratingBreakdown: ratingBreakdown.overridden(by: overrides.ratingBreakdown),
-                swatchPicker: swatchPicker.overridden(by: overrides.swatchPicker)
+                swatchPicker: swatchPicker.overridden(by: overrides.swatchPicker),
+                filterBar: filterBar.overridden(by: overrides.filterBar)
             )
         }
 
@@ -578,7 +584,8 @@ extension Theme {
                 ("factList", factList != other.factList),
                 ("priceBreakdown", priceBreakdown != other.priceBreakdown),
                 ("ratingBreakdown", ratingBreakdown != other.ratingBreakdown),
-                ("swatchPicker", swatchPicker != other.swatchPicker)
+                ("swatchPicker", swatchPicker != other.swatchPicker),
+                ("filterBar", filterBar != other.filterBar)
             ]
             .filter { $0.1 }
             .map { $0.0 }

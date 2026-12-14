@@ -494,6 +494,83 @@
         }
       }
     },
+    "%lld applied" : {
+      "comment" : "VoiceOver's value for the button that opens the filters: how many filters apply, such as 3.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld applied"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld applied"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld लागू"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld लागू"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பயன்படுத்தப்பட்டது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பயன்படுத்தப்பட்டன"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వర్తించబడింది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వర్తించబడ్డాయి"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld characters left" : {
       "comment" : "What VoiceOver reads for a text field's counter: how many more characters it takes, such as 38 characters left. The one form is for a single character.",
       "localizations" : {
@@ -2675,6 +2752,35 @@
         }
       }
     },
+    "Clear all" : {
+      "comment" : "The button after the filters applied to results that removes every one of them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear all"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सभी हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைத்தையும் அழி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్నీ తీసివేయి"
+          }
+        }
+      }
+    },
     "Clear text" : {
       "comment" : "The spoken name of the X button that empties a search field.",
       "localizations" : {
@@ -3570,6 +3676,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ నింపు"
+          }
+        }
+      }
+    },
+    "Filters" : {
+      "comment" : "The name of the button above results that opens the filters people narrow them by.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filters"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़िल्टर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வடிகட்டிகள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫిల్టర్‌లు"
           }
         }
       }

@@ -107,6 +107,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.price-breakdown` | ``PriceBreakdown`` | `shown`, `changed` and `disappeared` at debug, with how many lines; `detailsToggled`, with whether the lines show; never a label or an amount |
 | `ui.rating-breakdown` | ``RatingBreakdown`` | `writeTapped`; each bar writes its own taps under `ui.histogram-row` |
 | `ui.swatch-picker` | ``SwatchPicker`` | `chosen`, with the swatch's index, and `showAll`; `selection` at debug, with the index or `none`, and `unavailableChosen` at debug, with the index of a choice that's out of stock; never a name |
+| `ui.filter-bar` | ``FilterBar`` | `filtersOpened`, `tokenRemoved`, with the token's index, and `clearedAll`, with how many applied; `appliedCount` at debug, as the bar shows and as it changes; never a facet, an option or a title |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles
