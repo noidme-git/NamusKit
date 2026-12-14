@@ -1849,7 +1849,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | A14 | Can an expression go on after `>` or `?` at the end of a line? | No: both end a statement (4.7). Break after an operator that cannot end one, such as `&&`, `\|\|` or `:`. |
 | A15 | Where does an arm end? | At the `NEWLINE` before the next `case` or the closing `}`. |
 | A16 | Is `else` on a new line part of the `if` above? | No, and it is N1032. `else`, `catch` and `finally` follow `}` on the same line. |
-| A17 | Is `content.padding(…)` a slot with a modifier? | In a view, a name followed by `.` starts a qualified component call, whose last name is a TypeName. So in a view, a lowercase Identifier after a `.` and followed by any token but `.` is N1038, with the span of the `.` before it, detected at the token after it: `padding` in `content.padding(.small)`, and in `content.padding` at the end of a line. When the next line starts with a token that step 1 of 5.12 looks at, such as `.`, step 1 comes first: N1038 at that token. A hard keyword or a reserved word after the `.` is found at the word, before the token after it: N1016 or N1015 (5.12, step 4), as in `content.for(.small)`. A modifier follows only a component call. |
+| A17 | Is `content.padding(…)` a slot with a modifier? | In a view, a name followed by `.` starts a qualified component call, whose last name is a TypeName. So in a view, a lowercase Identifier after a `.` and followed by any token but `.` is N1038, with the span of the `.` before it, detected at the token after it: `padding` in `content.padding(.small)`, and in `content.padding` at the end of a line. When that token is a NEWLINE and the next line starts with a token that step 1 of 5.12 looks at, step 1 comes first and gives its code at that token: N1038 for a `.`, N1032 for `{`, `else`, `catch` or `finally`, and N1031 for a binary operator, `?` or `:`. A hard keyword or a reserved word after the `.` is found at the word, before the token after it: N1016 or N1015 (5.12, step 4), as in `content.for(.small)`. A modifier follows only a component call. |
 | A18 | Is a contextual keyword in an expression a keyword? | No. In an expression every word that is not a hard keyword or a reserved word is an Identifier. |
 | A19 | Is `name(…)` at the start of a view statement a function call? | No: it is a slot placement. Functions are called only inside expressions. |
 | A20 | Does `-` at the start of a line negate something? | No statement starts with `-`: N1031. |
@@ -2945,8 +2945,9 @@ is N0403. A field the table marks constant takes a constant (8.5.7).
 
 A value outside the bounds of `WriteBudget` is N0110, which step 5 finds (8.12, 11.10).
 
-**Built-in enumerations** are written only as implicit members (5.9), so their names never need to be
-written.
+**Built-in enumerations** are written only as implicit members (5.9). Like the names of the built-in
+records, their names are in no scope (8.4.1), so a project may declare a type with the same name, and
+neither kind is a type that a source can write (8.5.2).
 
 | Enumeration | Cases | Used by |
 |---|---|---|
@@ -2976,9 +2977,12 @@ named by the entry. So `.home` names a tab where a tab is expected (8.11.2).
 In M1 a type is a built-in type, a record or enumeration of the project or of the vocabulary, `list<T>`, or
 `T?`, written as 5.5 allows. A name that names no type is N0312. When the name is declared as something
 else, such as a screen, a component, an atom or the app, the diagnostic has no candidates, since something
-declares the name (7.5), and its message says what the name is. A built-in type with the wrong number of
-type arguments, such as `list` or `integer<string>`, is N0119. Type parameters, qualified type names, function
-types, `binding` and the types `map` and `result` are chapter 10's.
+declares the name (7.5), and its message says what the name is. The built-in records and enumerations of
+8.5.1, such as `WriteBudget` and `Spacing`, are not types in M1: their names are in no scope, so nothing
+declares them where a type is written. So `state gap: Spacing plain = .small` is N0312 at `Spacing`, with
+the candidates of 8.4.3, which do not include it. A built-in type with the wrong number of type arguments,
+such as `list` or `integer<string>`, is N0119. Type parameters, qualified type names, function types,
+`binding` and the types `map` and `result` are chapter 10's.
 
 Counter-example: a type nothing declares.
 
@@ -3239,13 +3243,21 @@ decides sensitive.
   one, through any of the ways above and at any depth, it decides what that statement holds: the
   statements of its blocks, a `do`'s `catch` and `finally` included, and the effect a `let` waits for.
 - A statement or binding that a sensitive decision decides is allowed only as the table says. Anything else
-  is N0505, with the span of its left side, its binding reference or its callee, and with the condition or
-  value of the decision as a related location: of the innermost one, when several decide it.
-- When the statement or binding is inside a component that the decision's block or arm draws, the span is
-  instead the callee of the component call that stands in that block or arm, and the statement's left
-  side, binding reference or callee is a second related location. When components nest, so that the block
-  draws `A` and `A` draws `B`, which holds the statement, the span is the call of `A`. A decision in a
-  component's own root view is in that component, so the statements it decides there keep their own spans.
+  is N0505. Each decision that decides it gives it a span:
+  - when the decision is in the declaration that holds the statement or binding, the span of its left side,
+    its binding reference or its callee;
+  - otherwise the statement or binding is in a component that the decision's block or arm draws, and the
+    span is that of the callee of the component call that stands in the block or arm. When components
+    nest, so that the block draws `A` and `A` draws `B`, which holds the statement, the span is the call of
+    `A`. A decision in a component's own root view is in that component's declaration, so the statements
+    it decides there keep their own spans.
+- **One N0505 for each span.** A statement or binding gives one N0505 for each span its decisions give it.
+  So decisions in one declaration give one N0505, and decisions in two declarations give two, one in each
+  file. That holds whether one decision is inside the other, as when a screen's sensitive condition draws
+  a component with a sensitive condition of its own, or not, as when two screens' sensitive conditions
+  draw the same component. The related locations of each N0505 are the condition or value of every
+  decision that gives it its span and, when the span is a component call, the statement's left side,
+  binding reference or callee.
 
 | Decided | Allowed when |
 |---|---|
@@ -3473,8 +3485,9 @@ at each `/` in a URL place.
   one text run, its whole value, except in a link's `url` and a deep link's pattern, where each `{name}`
   stands where the source had an interpolation.
 - A **URL place** is a backend's `baseURL`, a link's `url`, a deep link's pattern or an endpoint's `path`,
-  in the source and in the IR. The segments of a URL's path are names, so each is read on its own.
-  Anywhere else a `/` belongs to its run, as base64 writes it.
+  in the source and in the IR, and in the IR a socket's `path` too. Each segment of a URL's path is a word
+  or an id of its own, so each is read on its own. Anywhere else a `/` belongs to its run, as base64 writes
+  it.
 
 **In the source.** Every string literal is read, in a text place or not. So is a literal in one of the few
 places that take a name as a string literal, such as a backend's `credential`, so that a secret pasted
@@ -3490,23 +3503,35 @@ definition file the test reads every string value except a name. A string value,
 **name** when it is:
 
 1. in a place where 0.1 takes a name of 0.1 §2 (an identifier, a qualified name, a component type, a type
-   name, a string key or a state path) or a type (0.1 §3), such as a file's `id`, a node's `type`, the
-   `string` of words, a `bind`, the `path` of `state.set`, a backend's `credential`, or a reference to a
-   screen, a source or an endpoint;
-2. a value of an enumeration, written as a literal or as a string literal in a formula: the case's name;
+   name, a string key or a state path), a type (0.1 §3), a locale, or the name of a file of the bundle.
+   Such places are a file's `id`, a node's `type`, the `string` of words, a `bind`, the `path` of
+   `state.set`, a reference to a screen, a source or an endpoint, `strings.locales`, `strings.table` and
+   a source's `static`. A backend's `credential` is the one exception: 0.1 takes an identifier there, but
+   it is read, because a secret is most likely pasted there, and the source test reads the same string;
+2. a value of an enumeration, or a word of a closed list of 0.1, such as a `kind`, a `method` or a
+   `placement`: the case's name or the word. A string is a value of an enumeration when its type is one.
+   As a value written as it is, its type is that of its place, such as a `surface`, a property that the
+   vocabulary types as an enumeration, or the `initial` of a state of an enumeration type. As a string
+   literal in a formula, its type is the one the typing of 0.1 §4 gives it, from its operator or from the
+   type its place takes: so it is a case's name as an operand of `==` or `!=` whose other operand has an
+   enumeration type, as a branch of `? :` or the right operand of `??` when the whole has an enumeration
+   type, and as the value of `contains(xs, v)` when `xs` is a list of an enumeration type;
 3. the text of a formula outside its string literals. The value of a string literal in a formula is one
    piece, unless 2 makes it a name;
 4. the settings file's `signedBy`, a public key.
 
-The keys of JSON objects are names too. A string value with a piece for which LooksLikeCredential returns
-true is N0116, with a pointer to the value. Telling a case's name from text needs the types, so a runtime
-makes this test with the checks of step 5 of 11.4.
+The keys of JSON objects are names too. Every other string value is read: for one, a value of type
+`string` or `id` of a property, a state or a setting, such as an atom's `systemImage`; a string in the
+value of a component token (11.10); a host of `images.hosts`; a tab's `systemImage`; a fixed value of a
+`query`; and the URL places. A string value with a piece for which LooksLikeCredential returns true is
+N0116, with a pointer to the value. Telling a case's name from text needs the types, so a runtime makes
+this test with the checks of step 5 of 11.4.
 
-Note: the source test reads more than the IR test: a backend's `credential`, for one, is read only in the
-source. Each string value that lowering writes and that is not a name is made of pieces the source test
-read; or is a number, a duration or a date, which holds no small letter; or is a fixed word of 0.1, such
-as a `kind`. So for a project that passes step 3, step 5 finds N0116 only in a resource file, which the
-compiler copies as it is (9.1), and reports it there, with a pointer (8.12).
+Note: the source test reads more than the IR test: a literal that lowers to a name, such as the id of a
+theme, is read only in the source. Each string value that lowering writes and that is not a name is made
+of pieces the source test read; or is a number, a duration or a date, which holds no small letter. So for a
+project that passes step 3, step 5 finds N0116 only in a resource file, which the compiler copies as it is
+(9.1), and reports it there, with a pointer (8.12).
 
 ```
 LooksLikeCredential(s):
@@ -3625,7 +3650,9 @@ map, as `params` does.
   second handler of one event).
 - An `alert` holds the properties `title` (text, required), `message` (text, no) and `style` (`AlertStyle`,
   no; `.alert` when left out), then one or more buttons. A button has a title, an optional `role` and an
-  optional block of action statements (8.11).
+  optional block of action statements (8.11). An alert with no button is N0403, with the span of its name:
+  lowering would leave out its `buttons` (9.1), which 0.1 requires. More than four buttons is a count of
+  8.12.
 - `body` is required: a screen without one is N0403 at its name. `body` and `bottom` each hold one view
   (8.10.2). Each view statement of `toolbar` is a `ToolbarItem(placement: …) { … }` call holding one view;
   any other is N1107.
@@ -3649,13 +3676,17 @@ they form no cycle, is checked as 0.1 checks fragments (N0603, N0604).
 
 #### 8.8.4 Records and enumerations
 
-- A record's fields have marks (8.6) and are told apart by name (N0318). A field's type is any M1 type other
-  than `loadable` and `text` (N0401).
-- An enumeration's cases are told apart by name (N0318). A case with a payload is chapter 10's.
+- A record's fields have marks (8.6) and are told apart by name: a field given twice is N0318, with the span
+  of the second one's name. A field's type is any M1 type other than `loadable` and `text` (N0401).
+- An enumeration's cases are told apart by name: a case given twice is N0318, with the span of the second
+  one's name. The IR has the same rule, with the same code (11.10). A case with a payload is chapter 10's.
 
 **Rule: fields and cases.** A record has 1 to 64 fields, and an enumeration has 1 to 64 cases, as the 0.1
 shapes bound them (11.10). A record or an enumeration with fewer or more is N0110, with the span of its
-name, as an error of step 3 of 8.1.
+name, as an error of step 3 of 8.1. Every field and case written counts, a case with a payload (D9)
+included, and the rule applies to a record or an enumeration with type parameters (D8) too. So an
+enumeration whose one case is `case done(code: integer)` has one case, and its first error is the N1901
+of D9, at the case's `(`.
 
 Counter-example: `kinds.nms`.
 
@@ -4070,13 +4101,18 @@ shapes. Any other place is chapter 10's.
    that finishes later is chapter 10's (D32), and so is an empty `catch` block (D42): 0.1 runs no empty list,
    so the runtime would show its own words for a failure the source seems to handle.
 
-`n` has the effect's result type. IR 0.1 has one name for a result and one for an error (9.2), and each
-`then` and `catch` list reads those of the action it belongs to (9.8, 11.6 rule 6). So in M1 an expression
-MUST NOT read a result name after a later effect that finishes later at the top level of the same block,
-nor inside a `do` nested in the name's scope; and it MUST NOT read the name of a `catch` inside a `do`
-nested in that `catch` block (D35). An effect in a nested `do` is not later for the statements after that
-`do`, or after the `if` that holds it: they lower into the same list as the name, which still reads the
-same result.
+`n` has the effect's result type. IR 0.1 has one name for a result and one for an error (9.2): a read of
+`n` lowers to `result`, and a read of the name of a `catch` lowers to `error`. An action gives its result
+only to its own `then` list, and its error only to its own `catch` list (9.8, 11.6 rule 6). So in M1 an
+expression MUST NOT read a result name where `result` is another effect's: after a later effect that
+finishes later at the top level of the same block, or, at any depth, in the statements after the effect of
+a `do` nested in the name's scope, which lower into that effect's `then`. And it MUST NOT read the name of
+a `catch`, at any depth, in the `catch` block of a `do` nested in that `catch` block. Each such read is D35.
+Elsewhere in a nested `do` the name reads the value it names: a result name before the nested effect and in
+the nested `catch` and `finally` blocks, and a catch name before the nested effect, after it and in the
+nested `finally` block. An effect in a nested `do` is not later for the statements after that `do`, or
+after the `if` that holds it: they lower into the same list as the name, which still reads the same
+result.
 
 Counter-example: assigning to a parameter.
 
@@ -4105,7 +4141,7 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 
 | Codes | Span |
 |---|---|
-| N0105, N0109, N0110, N0111 | the literal or expression that gave the value |
+| N0105, N0109, N0110, N0111 | the literal or expression that gave the value; for a count, as below |
 | N0118 | the expression; for a condition that lowering built from enclosing `if` statements (9.6), the condition of the innermost one |
 | N0301 to N0316 | the name |
 | N0317 | the argument of the second `id` modifier |
@@ -4125,6 +4161,15 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | N0702, N0703 | the string literal |
 | any other code | the innermost source construct that gave the IR value at the rule's pointer |
 
+- **Counts.** Most counts are bounded only by the shapes of the IR (11.1, 11.10) and the limits of 0.1
+  §16: for one, 2 to 6 tabs, at most 4 buttons in an alert, at most 6 toolbar items, 1 to 8 segments in a
+  path, at most 32 actions in a list, and at most 8 arguments of words, one for each interpolation. A
+  source that breaks one is N0110 at this step. When the items come from one literal, such as the segments
+  of a path or the interpolations of a text, the span is that literal's. Otherwise, for too many items,
+  it is the first token of the innermost source construct that gave the first item past the bound, such
+  as the word `tab` of a seventh tab; and for too few, the name of the declaration that holds the items,
+  such as the app's name for a manifest with one tab. A rule with a code of its own, such as N0605 for the
+  nodes of a screen, keeps its code and its row.
 - An error in a resource file is reported in that file, with a pointer. N0116 is found at this step only
   there (8.7.4).
 - An N01 or N02 error in a file the compiler wrote is a defect of the compiler, not of the project, except
@@ -4630,10 +4675,17 @@ The grammar of chapter 5 covers all of version 1.0. This revision defines the me
 - A compiler of this revision MUST report N1901 for each construct of 10.2, and MUST NOT give such a
   construct a meaning of its own (2.3).
 - A name that resolves to a declaration of 10.2 is N1901 at the name.
-- No other static rule is applied inside such a construct. Lexical and syntax errors inside it are still
-  reported, since the file must parse.
-- A rule that compares two constructs, such as N1104 for a modifier given twice, does not count a construct
-  of 10.2. So two `.componentTokens(…)` on one call are two N1901, and no N1104.
+- No other static rule is applied inside such a construct, with two exceptions: the value checks of 4.1
+  (N1004, N1006, N1008, N1021), which a compiler applies to each token as it reads it, and the credential
+  test of 8.7.4 (N0116), since a secret in the source is a secret whether or not its construct has a
+  meaning yet. Lexical and syntax errors inside it are still reported, since the file must parse. So in
+  `tell("Bearer abcdefghijklmnop")`, a call of an action with an argument (D29), N0116 and N1901 have the
+  same span, and N0116 comes first (2.3).
+- The construct of D25 starts at the statement that gives the second node, and runs to the end of its
+  place. The statements before it are not inside it, and are checked as usual.
+- A rule that compares two constructs, such as N1104 for a modifier given twice, ignores a construct of
+  10.2. So two `.componentTokens(…)` on one call are two N1901, and no N1104. A rule that bounds a count
+  counts it (8.8.4).
 - N1901 counts as an error of step 3 of 8.1.
 - The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
   row into chapters 8 and 9.
@@ -4679,7 +4731,7 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try`, or the `do` |
 | D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M3 | the `if` |
 | D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M3 | the left side |
-| D35 | reading a result name after a later effect that finishes later at the top level of the same block, or inside a `do` nested in its scope; reading the name of a `catch` inside a `do` nested in its block (8.11.3) | 5.7 | M3 | the name |
+| D35 | reading a result name after a later effect that finishes later at the top level of the same block, or after the effect of a `do` nested in its scope; reading the name of a `catch` in the `catch` block of a `do` nested in its block (8.11.3) | 5.7 | M3 | the name |
 | D36 | a lambda with two parameters, and a lambda that reads the parameter of an enclosing lambda | 5.9 | M2 | the lambda, or the name read |
 | D37 | building a record of the project in an expression, and `.with(…)` | 5.9 | M2 | the TypeName, or the `with` |
 | D38 | a map literal outside a property whose table gives a map, and a list literal that is not a constant | 5.9 | M2 | the `[` |
@@ -4825,8 +4877,10 @@ receipt, so `a` can no longer be lowered (D35).
   This chapter does not repeat it. A rule this chapter adds binds a conforming runtime, and the bundles a
   conforming compiler writes.
 - A compiler of this revision writes IR version `0.1`, so a runtime that implements 0.1 loads its bundles.
-- The JSON Schemas published with the 0.1 format are informative. Where a schema and a document differ, the
-  document wins.
+- The 0.1 document describes each file in words, and leaves its exact shape to the JSON Schemas published
+  with it (0.1 §1, §16): the keys each object holds and which of them are required, the shape and the form
+  of each value, and every count. For these the schemas are normative. Where the 0.1 document states a rule
+  that a schema states otherwise, the document wins. The schemas give no codes; 0.1 §14 and 11.10 do.
 - The constructs of chapter 10 need IR version 1.0, which a later revision defines. It is not a superset of
   0.1: some 0.1 forms, such as the `DataPhase` node, have no source of their own in 1.0. A bundle of 0.1 is
   brought to 1.0 by a migration (11.2).
@@ -4875,7 +4929,8 @@ for the bundle. A failure refuses the whole bundle: nothing of it is used.
    of a runtime takes bytes, a file path or a network address as a bundle.
 2. **The lock.** Every file is hashed and compared with the lock before any file is parsed (0.1 §12):
    N0205, N0206, N0207, N0208.
-3. **Reading.** Each file is read as strict JSON with closed shapes (0.1 §2): the N01 codes, but N0116.
+3. **Reading.** Each file is read as strict JSON and checked against its closed shape (0.1 §2, 11.1,
+   11.10): the N01 codes, but N0116.
 4. **Versions.** 11.2: N0112, N0113, N0209.
 5. **The project.** Every rule of 0.1 §3 to §16, with the vocabulary of the running binary and the limits of
    0.1 §16: references (N03), types and properties (N04), capabilities and privacy (N05), navigation and
@@ -4929,9 +4984,11 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
    except by the writes of those actions. A runtime that reads a clock or the network for `env` reads them
    between such runs, not inside one. Lowering relies on this for each block it splits into actions (9.8).
 6. **A list keeps its result and error.** In a `then` list, `result` is the result of the action the list
-   belongs to, and in a `catch` list, `error` is that action's error, for the whole list, whatever actions
-   run inside it. An action inside the list that has its own `then` or `catch` gives its result or error to
-   those lists only.
+   belongs to, and in a `catch` list, `error` is that action's error. Each holds for the whole list, at any
+   depth, except where an action inside it gives its own: an action gives its result only to its own
+   `then` list, and its error only to its own `catch` list. So that action's `catch` and `finally` lists
+   read the `result` of the list around it, and its `then` and `finally` lists read the `error` of the list
+   around it.
 
 ### 11.7 Text the IR can carry
 
@@ -4980,20 +5037,25 @@ to a backend with `allowsSensitive`.
 
 ### 11.10 Rules the 0.1 document leaves unstated
 
-The 0.1 format names these rules without a test, or lists these keys without their bounds. A compiler
-applies them at step 5 (8.12), and a runtime at load (11.4), as this table states them.
+The 0.1 document names some rules without a test, leaves some keys and bounds to its schemas (11.1), and
+gives no code for a shape. This section states what this revision relies on. A compiler applies these
+rules at step 5 (8.12). A runtime applies them at load (11.4): those of N0109 and N0110 with the other
+shape rules, at its step 3, and those of N0116 and N0318 at its step 5.
+
+**Component tokens.** Two keys that the 0.1 document does not name are keys of the shapes: a screen's
+optional `componentTokens` and a theme's optional `components`. So neither is an unknown key (N0106). Each
+of them, and the `componentTokens` modifier of a node (0.1 §7), is a map of at most 32 entries from an
+identifier (0.1 §2) to a map of at most 64 tokens, each from an identifier to a literal of 0.1 §2: `null`,
+`true` or `false`, a number, a string of at most 4,096 characters, or a list of at most 64 literals. What
+a key or a token names is chapter 10's (D44).
 
 | Rule | Code |
 |---|---|
 | A string value of a definition file that is not a name, with a piece for which LooksLikeCredential returns true, as 8.7.4 defines them | N0116 |
-| An `a11y.sortPriority` outside -100 to 100 | N0110 |
-| A `padding.edges` list with no element or more than 6 | N0110 |
-| A `padding.edges` list of 1 to 6 elements that holds an edge twice | N0109 |
-| A backend's `writeBudget` whose `burst` is not from 1 to 1,000, or whose `refillPerSecond` is not more than 0 and at most 100 | N0110 |
-| A screen's `componentTokens`, a node's `componentTokens` modifier, or a theme's `components`, with more than 32 keys, or with a key that holds more than 64 tokens | N0110 |
-| A key of a screen's `componentTokens`, of a node's `componentTokens` modifier or of a theme's `components`, or the name of a token in one, that is not an identifier (0.1 §2) | N0109 |
-| A record type with no field or more than 64, or an enumeration with no case or more than 64 | N0110 |
-| An enumeration that holds a case twice | N0109 |
+| A number, or a count of items, outside the bounds its shape or 0.1 §16 gives it. For one: an `a11y.sortPriority` outside -100 to 100; a backend's `writeBudget` whose `burst` is not from 1 to 1,000, or whose `refillPerSecond` is not more than 0 and at most 100; a `padding.edges` list with no element or more than 6; a map of component tokens with more than 32 keys, or a key with more than 64 tokens; a record with no field or more than 64; an enumeration with no case or more than 64; and `navigation.tabs` with fewer than 2 tabs or more than 6 | N0110 |
+| A list whose shape requires its elements to differ, with an element twice, such as a `padding.edges` list that holds an edge twice, or `capabilities` that holds a capability twice. A list that also breaks its count is N0110. The `enum` list of an enumeration type is the one exception: see the next row | N0109 |
+| A key of a map that does not have the form its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier | N0109 |
+| An enumeration type of a data file (0.1 §9) whose `enum` list holds a case twice, with a pointer to the second. A case is a name (8.8.4), so this is a rule of names, at step 5, and not N0109 | N0318 |
 
 The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list
 reads after an action inside it has run. Rule 6 of 11.6 states it.
