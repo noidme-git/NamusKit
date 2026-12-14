@@ -130,12 +130,15 @@ extension FileChecker {
         return Typed(type, constant: Self.isNegatedLiteral(node), literal: typed.literal)
     }
 
-    /// `c ? a : b`: a `bool`, then two values that unify (8.5.5); the first branch sees what `c` proves.
+    /// `c ? a : b`: a `bool`, then two values that unify (8.5.5); the first branch sees what `c` proves, so a name it
+    /// proves present is a `T` there (8.5.8, rule 2).
     mutating func conditional(_ node: SyntaxNode, expecting expected: StaticType?, in scope: LocalScope) -> Typed? {
         let parts = node.nodes
+        let proving = scope.proving(tests(parts.first ?? node))
         guard parts.count == 3, place(parts[0], as: .bool, in: scope) != nil,
-              let first = value(parts[1], expecting: expected, in: scope.proving(tests(parts[0]))),
+              let branch = value(parts[1], expecting: expected, in: proving),
               let second = value(parts[2], expecting: expected, in: scope) else { return nil }
+        let first = Self.narrowed(branch, in: proving)
         let lhs = second.type.map { Self.adapted(first, to: $0.unwrapped) } ?? first
         let rhs = first.type.map { Self.adapted(second, to: $0.unwrapped) } ?? second
         switch (lhs.type, rhs.type) {
@@ -150,6 +153,16 @@ extension FileChecker {
                    + "types.")
             return nil
         }
+    }
+
+    /// `typed` as a `T` when it is a `T?` that `scope` proves present (8.5.8), and as it is otherwise.
+    static func narrowed(_ typed: Typed, in scope: LocalScope) -> Typed {
+        guard case .optional(let wrapped)? = typed.type, let path = typed.path, scope.proven.contains(path) else {
+            return typed
+        }
+        var narrowed = typed
+        narrowed.type = wrapped
+        return narrowed
     }
 
     /// `xs[i]`: a list, then an `integer` (8.5.5).

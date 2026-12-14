@@ -10,20 +10,36 @@ struct CheckVectorTests {
         "8.5.3", "8.5.4", "8.5.5", "8.5.6", "8.5.7", "8.5.8", "8.9.1", "8.9.2"
     ]
 
+    /// Why a folder of the draft on main lost a file: its files were written on a file system that ignores letter
+    /// case, where a library file and a screen whose names differ only in case are one file (5.2's note).
+    private static let caseCollision = "Its folder holds a library file and a screen whose names differ only in "
+        + "letter case, and one of them was lost when the corpus was written on a file system that ignores case, "
+        + "so its first error is N1046 (5.2). A revision of the draft names the library otherwise."
+
     /// Vectors that the draft on main gets wrong, and why. They are run, but not held to their expectation.
     static let knownWrong: [String: String] = [
         "check-N1107-socket-endpoint-in-an-expression":
-            "Its folder holds only `live.nms`, which declares `screen Live`, so its first error is N1046. The "
-            + "vector was meant to hold `Live.nms` and a library file with a socket endpoint; a revision of the "
-            + "draft fixes its files."
+            "Its folder holds only `live.nms`, which declares `screen Live`. " + caseCollision,
+        "check-N0505-spec-8-6-5": "Its folder holds only `journal.nms`, which declares `screen Journal`. " + caseCollision,
+        "check-N0505-load-more-under-another-sensitive-value":
+            "Its folder holds only `journal.nms`, which declares `screen Journal`. " + caseCollision
+    ]
+
+    /// Lower vectors whose project the draft on main gets wrong, and why.
+    static let knownWrongProjects: [String: String] = [
+        "lower-load-more-under-its-own-status":
+            "Its folder holds only `journal.nms`, which declares `screen Journal`. " + caseCollision
     ]
 
     static let implementedVectors = CheckVectors.compiler.filter {
         implemented.contains($0.rule) && knownWrong[$0.id] == nil
     }
 
+    static let acceptedProjects = CheckVectors.accepted.filter { knownWrongProjects[$0.id] == nil }
+
     @Test func theManifestReads() throws {
         #expect(try CheckVectors.load().count > 200)
+        #expect(try CheckVectors.loadAccepted().count > 30)
     }
 
     @Test(arguments: implementedVectors)
@@ -31,14 +47,26 @@ struct CheckVectorTests {
         #expect(vector.outcome() == vector.expected)
     }
 
-    /// Every vector of the group, by section: how many give their first diagnostic. Printed for the report; the
-    /// sections the checker implements are held by the test above.
+    /// Every project the corpus lowers is valid, so the check accepts it (12.1.4): no rule refuses a valid project.
+    @Test(arguments: acceptedProjects)
+    func theProjectOfALowerVectorIsAccepted(_ project: AcceptedProject) {
+        #expect(project.outcome() == "accepted")
+    }
+
+    /// Every vector of the group, by section: how many give their first diagnostic, and what each other one gives.
+    /// Printed for the report; the sections the checker implements are held by the test above.
     @Test func theWholeGroupBySection() {
         var counts: [String: (passed: Int, total: Int)] = [:]
+        var misses: [String] = []
         for vector in CheckVectors.compiler where knownWrongReason(vector) == nil {
-            let passed = vector.outcome() == vector.expected
+            let outcome = vector.outcome()
+            let passed = outcome == vector.expected
             counts[vector.rule, default: (0, 0)].total += 1
-            if passed { counts[vector.rule, default: (0, 0)].passed += 1 }
+            if passed {
+                counts[vector.rule, default: (0, 0)].passed += 1
+            } else {
+                misses.append("  \(vector.rule) \(vector.id): \(outcome); expected \(vector.expected)")
+            }
         }
         let sections = counts.keys.sorted { $0.split(separator: ".").lexicographicallyPrecedes(
             $1.split(separator: "."), by: { (Int($0) ?? 0) < (Int($1) ?? 0) }) }
@@ -49,6 +77,8 @@ struct CheckVectorTests {
             let count = counts[section] ?? (0, 0)
             print("  \(section): \(count.passed) of \(count.total)")
         }
+        print("Vectors that give another outcome:")
+        for miss in misses { print(miss) }
         #expect(total > 0)
     }
 

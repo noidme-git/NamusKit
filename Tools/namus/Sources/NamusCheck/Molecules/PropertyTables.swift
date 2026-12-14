@@ -8,16 +8,29 @@ enum PropertyTables {
         case typed(StaticType, constant: Bool)
         /// A string literal.
         case stringLiteral
+        /// A string literal whose interpolations each name a parameter: a link's `url`, which names the keys of its
+        /// `params`, or an endpoint's `path` (8.8.1, 8.8.5).
+        case url
         /// A list of string literals.
         case stringLiterals
         /// A call, with no arguments, of a screen with no parameters.
         case screenCall
         /// A screen's name, written without arguments.
         case screenName
-        /// A map literal, which only such a property takes.
-        case map
+        /// A map literal from string literals to values of a kind, which only such a property takes (8.8.1).
+        case map(MapValue)
         /// A built-in record (8.5.1), its fields labelled.
         case record(BuiltInRecord)
+    }
+
+    /// What the values of a property's map literal are; its keys are string literals (8.8.1, 8.8.5).
+    enum MapValue: Hashable, Sendable {
+        /// A `LinkParameter` case: a link's `params`.
+        case linkParameter
+        /// A string literal, or an interpolation that names a parameter: an endpoint's `query`.
+        case queryValue
+        /// The name of a parameter: an endpoint's `body`.
+        case parameterName
     }
 
     /// The properties of the manifest (8.8.1).
@@ -40,7 +53,7 @@ enum PropertyTables {
             "allowsSensitive": .typed(.bool, constant: true)
         ],
         "link": [
-            "url": .stringLiteral, "params": .map,
+            "url": .url, "params": .map(.linkParameter),
             "opens": .typed(.builtInEnumeration(.linkDestination), constant: true)
         ],
         "deepLink": ["screen": .screenName, "confirm": .typed(.text, constant: false)]
@@ -63,8 +76,9 @@ enum PropertyTables {
     static let endpoint: [String: Value] = [
         "backend": .typed(.entries(.backend), constant: true), "provider": .stringLiteral,
         "socket": .typed(.entries(.backend), constant: true), "bundled": .stringLiteral,
-        "method": .typed(.builtInEnumeration(.method), constant: true), "path": .stringLiteral, "query": .map,
-        "body": .map, "cache": .record(.cache), "pageSize": .typed(.integer, constant: true),
+        "method": .typed(.builtInEnumeration(.method), constant: true), "path": .url,
+        "query": .map(.queryValue), "body": .map(.parameterName), "cache": .record(.cache),
+        "pageSize": .typed(.integer, constant: true),
         "maxResponseBytes": .typed(.integer, constant: true), "isIdempotent": .typed(.bool, constant: true),
         "timeout": .typed(.duration, constant: true)
     ]

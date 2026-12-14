@@ -222,11 +222,25 @@ extension FileChecker {
         }
     }
 
-    /// A manifest's entry: the properties of its word's table.
+    /// A manifest's entry: the properties of its word's table. A link's `url` sees the keys of its `params` (8.8.1).
     private mutating func entry(_ node: SyntaxNode, in scope: LocalScope) {
         guard let word = node.ownTokens.first, let table = PropertyTables.entries[text(word)] else { return }
-        for property in node.node(.propertyBlock)?.nodes ?? [] where property.kind == .property {
-            self.property(property, table: table, what: "a `\(text(word))` entry", in: scope)
+        let properties = node.node(.propertyBlock)?.nodes.filter { $0.kind == .property } ?? []
+        let inner = text(word) == EntryWord.link.rawValue ? scope.adding(linkParameters(properties)) : scope
+        for property in properties {
+            self.property(property, table: table, what: "a `\(text(word))` entry", in: inner)
+        }
+    }
+
+    /// The parameters a link's `params` gives it (8.8.1): one for each key, an `id` or a `string` as its case says.
+    private func linkParameters(_ properties: [SyntaxNode]) -> [Symbol] {
+        guard let params = properties.last(where: { $0.ownTokens.first.map(text) == "params" })?.nodes.last,
+              params.kind == .mapLiteral else { return [] }
+        return params.nodes.compactMap { entry in
+            guard entry.kind == .mapEntry, let key = entry.nodes.first.flatMap(stringToken),
+                  let name = tree.value(ofString: key)?.plainText else { return nil }
+            let type: StaticType = entry.nodes.last?.tokens.last.map(text) == "id" ? .id : .string
+            return Symbol(name, .parameter(name), type: type, at: span(key))
         }
     }
 
@@ -269,19 +283,93 @@ extension FileChecker {
             _ = accept(typed, at: value, as: type, in: scope)
         case .stringLiteral:
             _ = place(value, as: .string, in: scope)
+        case .url:
+            url(value, in: scope)
         case .stringLiterals:
             _ = place(value, as: .list(.string), in: scope)
         case .screenCall:
             screenCall(value, in: scope)
         case .screenName:
             screenName(value)
-        case .map:
-            for entry in value.nodes where entry.kind == .mapEntry {
-                for part in entry.nodes { _ = self.value(part, in: scope) }
-            }
+        case .map(let values):
+            map(value, of: values, in: scope)
         case .record(let record):
             builtInRecord(value, record, in: scope)
         }
+    }
+
+    /// A map literal (8.8.1, 8.8.5): each key a string literal, each value as the table says.
+    private mutating func map(_ node: SyntaxNode, of values: PropertyTables.MapValue, in scope: LocalScope) {
+        guard node.kind == .mapLiteral else {
+            _ = mismatch(node, "a map literal")
+            return
+        }
+        for entry in node.nodes where entry.kind == .mapEntry && entry.nodes.count == 2 {
+            let (key, value) = (entry.nodes[0], entry.nodes[1])
+            guard stringToken(key) != nil else {
+                _ = mismatch(key, "a string literal")
+                continue
+            }
+            switch values {
+            case .linkParameter:
+                _ = place(value, as: .builtInEnumeration(.linkParameter), in: scope)
+            case .queryValue:
+                queryValue(value, in: scope)
+            case .parameterName:
+                guard value.kind == .nameExpression, let token = value.tokens.first else {
+                    _ = mismatch(value, "the name of a parameter")
+                    continue
+                }
+                if parameterName(text(token), at: span(token), in: scope) {
+                    model.resolutions[CheckedModel.NodeID(value, in: tree)] = .parameter(text(token))
+                }
+            }
+        }
+    }
+
+    /// The string literal token `node` is, if it is one.
+    func stringToken(_ node: SyntaxNode) -> Token? {
+        guard node.kind == .literalExpression, let token = node.tokens.first,
+              token.kind == .stringLiteral || token.kind == .blockStringLiteral else { return nil }
+        return token
+    }
+
+    /// A value of an endpoint's `query` (8.8.5): a fixed string, or one interpolation that names a parameter.
+    private mutating func queryValue(_ node: SyntaxNode, in scope: LocalScope) {
+        guard let token = stringToken(node), let value = tree.value(ofString: token) else {
+            _ = mismatch(node, "a string literal")
+            return
+        }
+        guard value.plainText == nil else { return }
+        guard value.parts.count == 1, case .interpolation(let path, let range) = value.parts[0] else {
+            report(.invalidFormat, at: span(token), rule: "8.8.5", "A query value is a fixed string, or one "
+                   + "interpolation that names a parameter, such as `\"{page}\"`.")
+            return
+        }
+        parameterName(path, at: tree.source.span(range), in: scope)
+    }
+
+    /// A link's `url` or an endpoint's `path` (8.8.1, 8.8.5): a string literal whose interpolations each name a
+    /// parameter.
+    private mutating func url(_ node: SyntaxNode, in scope: LocalScope) {
+        guard let token = stringToken(node), let value = tree.value(ofString: token) else {
+            _ = mismatch(node, "a string literal")
+            return
+        }
+        for case .interpolation(let path, let range) in value.parts {
+            parameterName(path, at: tree.source.span(range), in: scope)
+        }
+    }
+
+    /// Whether `name`, in a link's `url` or an endpoint's `path`, `query` or `body`, names a parameter, which `scope`
+    /// holds (8.8.1, 8.8.5): N0407 with the parameters as candidates when it doesn't.
+    @discardableResult
+    mutating func parameterName(_ name: String, at span: SourceSpan, in scope: LocalScope) -> Bool {
+        guard let symbol = lookup(name, in: scope), case .parameter = symbol.resolution else {
+            reportUnknown(.unknownName, name, at: span, among: scope.names, "among the parameters")
+            return false
+        }
+        return true
     }
 
     /// A call of a built-in record, its fields labelled (8.5.1).

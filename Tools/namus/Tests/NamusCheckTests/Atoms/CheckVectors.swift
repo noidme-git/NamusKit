@@ -26,6 +26,21 @@ struct CheckVector: Sendable, CustomTestStringConvertible {
     }
 }
 
+/// The project of a `lower` vector (spec 12.1.4): one a compiler accepts, and lowers.
+struct AcceptedProject: Sendable, CustomTestStringConvertible {
+    /// The vector's name.
+    let id: String
+    /// The project's files.
+    let files: [ProjectFile]
+
+    var testDescription: String { id }
+
+    /// What the checker gives for the project: `accepted`, or its first diagnostic.
+    func outcome() -> String {
+        Checker.check(files, with: .conformance).firstError.map { written($0, withCandidates: false) } ?? "accepted"
+    }
+}
+
 /// The compiler's check vectors of the 1.0 draft, read from the repository.
 enum CheckVectors {
     /// The `vectors` folder: this file is `Tools/namus/Tests/NamusCheckTests/Atoms/CheckVectors.swift`.
@@ -42,6 +57,10 @@ enum CheckVectors {
     /// ``CheckVectorTests`` reports.
     static let compiler: [CheckVector] = (try? load()) ?? []
 
+    /// The project of every `lower` vector (spec 12.1.4), which a compiler accepts; none when the manifest can't be
+    /// read.
+    static let accepted: [AcceptedProject] = (try? loadAccepted()) ?? []
+
     private struct Manifest: Decodable {
         let vectors: [Entry]
     }
@@ -54,6 +73,28 @@ enum CheckVectors {
         let input: String
         let corpus: Bool?
         let expect: Expect
+    }
+
+    private struct LowerManifest: Decodable {
+        let vectors: [LowerEntry]
+    }
+
+    private struct LowerEntry: Decodable {
+        let id: String
+        let kind: String
+        let input: String
+        let corpus: Bool?
+    }
+
+    /// Reads the project of every `lower` vector: its input's files, and the corpus's that the input doesn't replace.
+    static func loadAccepted() throws -> [AcceptedProject] {
+        let data = try Data(contentsOf: folder.appending(path: "vectors.json"))
+        let entries = try JSONDecoder().decode(LowerManifest.self, from: data).vectors
+        return try entries.filter { $0.kind == "lower" }.map { entry in
+            var files = entry.corpus == true ? corpus : [:]
+            files.merge(try Self.files(in: folder.appending(path: entry.input))) { $1 }
+            return AcceptedProject(id: entry.id, files: files.map { ProjectFile(path: $0.key, bytes: $0.value) })
+        }
     }
 
     private struct Expect: Decodable {
