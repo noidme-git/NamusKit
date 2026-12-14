@@ -59,13 +59,15 @@ extension ActionRunner {
             let result = try await Deadline.run(
                 within: timeout,
                 on: stopwatch,
-                onLateEnd: Self.noteLateEnd(of: name, in: log)
-            ) { @MainActor [weak self] in
-                // The slot is held until the call really ends, in time or not, so a call that outlives its timeout
-                // still keeps a second one from running beside it.
-                defer { if isExclusive { self?.runningExclusive.remove(name) } }
-                return try await capability.perform(invocation)
-            }
+                orThrow: { $0 },
+                onLateEnd: Self.noteLateEnd(of: name, in: log),
+                { @MainActor [weak self] in
+                    // The slot is held until the call really ends, in time or not, so a call that outlives its
+                    // timeout still keeps a second one from running beside it.
+                    defer { if isExclusive { self?.runningExclusive.remove(name) } }
+                    return try await capability.perform(invocation)
+                }
+            )
             let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: types) } ?? .null
             guard let fitted else {
                 log.error("\(public: name) failed: its result doesn't fit its declared type")
@@ -73,11 +75,11 @@ extension ActionRunner {
             }
             log.info("\(public: name) succeeded")
             return .succeeded(fitted)
-        } catch is Deadline.Passed {
+        } catch Deadline.Ending.timedOut {
             // Only a call with a timeout can pass it.
             log.error("\(public: name) failed: it didn't end within \(timeout ?? .zero)")
             return .failed(failure())
-        } catch is CancellationError {
+        } catch Deadline.Ending.cancelled, is CancellationError {
             log.info("\(public: name) was cancelled")
             return .failed(.cancelled)
         } catch {

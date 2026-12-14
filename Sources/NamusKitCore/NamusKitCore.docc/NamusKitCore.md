@@ -23,7 +23,9 @@ app's defaults or the disk.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
 - **Time.** ``Stopwatch`` reads an injected clock as the time since it started, so code can keep, compare and wait
   for moments as plain durations, whatever the clock's `Instant` type, and tests can move the clock by hand. Every
-  kit keeps the clock it's given as a stopwatch, even one it only waits on.
+  kit keeps the clock it's given as a stopwatch, even one it only waits on. ``Deadline`` holds work to a time limit
+  on that clock: the caller stops waiting when the limit passes or its task is cancelled, and tells the two apart,
+  without waiting for work that ignores its cancellation.
 
 ## Getting started
 
@@ -152,6 +154,7 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 ### Time
 
 - ``Stopwatch``
+- ``Deadline``
 
 ### Composing an app
 

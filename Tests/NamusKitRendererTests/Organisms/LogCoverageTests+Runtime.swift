@@ -15,9 +15,9 @@ import Testing
 /// endpoints and the requests `APIBackendClient` sends.
 ///
 /// More types that don't log, and why:
-/// - `Deadline`, `ContentBounds`, `ValueJSON` and `BackendRequest`'s composition from an endpoint are pure: the
-///   runner, the source listener and the remote settings that call them log what they decide, a capability that ends
-///   after its timeout or after its call was cancelled included.
+/// - `ContentBounds`, `ValueJSON` and `BackendRequest`'s composition from an endpoint are pure, and so is NamusKitCore's
+///   `Deadline`, which the runner and the remote settings hold work to: the code that calls them logs what they
+///   decide, a capability that ends after its timeout or after its call was cancelled included.
 /// - `ScreenSession` and `SourceCell` hold a screen's state and tasks; the runtime logs each session made, let go and
 ///   ended, and the runner each list it refuses to start.
 /// - `BackendRequest`, `ShareItem` and the seams (`BackendClient`, `PermissionRequester`, `SharePresenter`) are

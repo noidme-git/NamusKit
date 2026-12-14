@@ -139,7 +139,12 @@ final class RemoteSettings {
         log.debug("Fetching the remote settings")
         let client = client
         do {
-            let envelope = try await Deadline.run(within: timeout, on: stopwatch) { try await client.send(request) }
+            let envelope = try await Deadline.run(
+                within: timeout,
+                on: stopwatch,
+                orThrow: { $0 },
+                { try await client.send(request) }
+            )
             failures = 0
             nextFetch = stopwatch.elapsed + interval
             // The endpoint's own limit, which may be below the size the verifier holds every payload to.
