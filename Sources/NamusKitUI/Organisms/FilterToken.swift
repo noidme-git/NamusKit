@@ -23,7 +23,7 @@ import SwiftUI
 /// that isn't removing what it names.
 ///
 /// - Made of: a ``Chip`` with an ``IconButton`` as its accessory.
-/// - Used by: an app's bar of applied filters, above its results.
+/// - Used by: ``FilterBar``, and an app's own lists of applied filters.
 public struct FilterToken: View {
     private let title: Text
     private let id: String?

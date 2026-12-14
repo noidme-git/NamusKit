@@ -41,13 +41,13 @@ extension View {
     ///
     /// - Made of: the material, fill, edge and height the theme gives the role.
     /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AvatarStack``, ``Banner``,
-    ///   ``CardSurfaceButtonStyle``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``CompletenessCard``,
-    ///   ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``,
-    ///   ``GatedContent``, ``HistogramRow``, ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``,
-    ///   ``QuantityStepper``, ``RangeSlider``, ``ReactionPicker``, ``SearchField``, ``SecurityCodeCard``,
-    ///   ``ShutterButton``, ``SuggestionChips``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``,
-    ///   ``TransferOverlay``, ``TypingIndicator``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and
-    ///   an app's own cards, panels and bars.
+    ///   ``CardSurfaceButtonStyle``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``,
+    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FactList``, ``FilterBar``,
+    ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``, ``IconButton``,
+    ///   ``ImagePlaceholder``, ``InlineNotice``, ``PriceBreakdown``, ``QuantityStepper``, ``RangeSlider``,
+    ///   ``ReactionPicker``, ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``,
+    ///   ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
+    ///   `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

@@ -31,7 +31,7 @@ import SwiftUI
 /// It only draws, and writes nothing to the log; the picker around it writes the choice.
 ///
 /// - Made of: the theme's square-control shape, with a ring, an edge and a strike in the palette's colours.
-/// - Used by: an app's colour and pattern pickers.
+/// - Used by: ``SwatchPicker``, and an app's own colour and pattern marks.
 public struct Swatch<Face: View>: View {
     private let face: Face
     private let isSelected: Bool

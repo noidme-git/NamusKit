@@ -27,7 +27,7 @@ import SwiftUI
 /// selected trait.
 ///
 /// - Made of: an ``Icon`` of its state's symbol, in the accent's or the palette's outline colour.
-/// - Used by: ``SelectionMarkToggleStyle``, `selectableRow(isSelecting:isSelected:)`, ``AddressCard``,
+/// - Used by: ``SelectionMarkToggleStyle``, `selectableRow(isSelecting:isSelected:)`, ``AddressCard``, ``ChoiceGroup``,
 ///   ``PollOptionRow``, ``ThemePicker``'s samples, and an app's rows that people choose.
 public struct SelectionMark: View {
     /// Whether a mark is for one choice or several.
