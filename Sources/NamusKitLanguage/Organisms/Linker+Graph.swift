@@ -221,7 +221,7 @@ extension Linker {
     /// a project can only ever be too large, never crash the count.
     mutating func countNodes() {
         let largest = max(limits.nodesPerScreen, limits.nodesPerApp)
-        let counts = NodeCount(ceiling: largest == .max ? .max : largest + 1)
+        let counts = NodeCount(ceiling: largest + 1)
         // Each fragment's total, after the totals of the fragments it inserts; one on a cycle counts none.
         var totals: [Identifier: Int] = [:]
         func total(ofFragment id: Identifier) -> Int { totals[id] ?? 0 }
