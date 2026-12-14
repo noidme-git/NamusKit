@@ -565,8 +565,8 @@
     "code": "N1110",
     "file": "Camera.nms",
     "span": {
-     "start": 176,
-     "end": 181,
+     "start": 175,
+     "end": 180,
      "line": 8,
      "column": 13
     }
@@ -1268,8 +1268,8 @@
     "code": "N0606",
     "file": "Ask.nms",
     "span": {
-     "start": 235,
-     "end": 240,
+     "start": 231,
+     "end": 236,
      "line": 9,
      "column": 5
     }
@@ -6435,6 +6435,80 @@
    "note": "`SurfaceRole` holds no product's roles (P9). A vocabulary may add this one, which IR 0.1 carries (8.12); the vocabulary of 12.3 adds no role."
   },
   {
+   "id": "check-N0407-unknown-permission",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0407-unknown-permission",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Photos.nms",
+    "span": {
+     "start": 65,
+     "end": 71,
+     "line": 3,
+     "column": 31
+    },
+    "candidates": [
+     "camera",
+     "contacts",
+     "location",
+     "bluetooth",
+     "microphone",
+     "notifications"
+    ]
+   },
+   "note": "A vocabulary may add a permission (8.5.1); the vocabulary of 12.3 adds none, so the candidates are the six built in."
+  },
+  {
+   "id": "check-N0401-permission-as-a-string",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N0401-permission-as-a-string",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Scan.nms",
+    "span": {
+     "start": 62,
+     "end": 70,
+     "line": 3,
+     "column": 30
+    }
+   },
+   "note": "A permission is a `Permission` case, `.camera`; the string is the spelling of 0.1 (8.11.2)."
+  },
+  {
+   "id": "check-N0415-permission-chosen-by-a-condition",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N0415-permission-chosen-by-a-condition",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0415",
+    "file": "Call.nms",
+    "span": {
+     "start": 81,
+     "end": 112,
+     "line": 3,
+     "column": 30
+    }
+   },
+   "note": "IR 0.1 names the permission and takes no formula there, so the argument is a constant (8.11.2)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -9595,6 +9669,23 @@
     }
    },
    "note": "The value of `disabled` is a decision over the call it modifies, and it is made only from the status values of `entries`, so the tap may still ask for the next page of `entries` itself (8.6)."
+  },
+  {
+   "id": "lower-permission-request",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.8",
+   "input": "lower/permission-request/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/scan.namus.json": "lower/permission-request/screens/scan.namus.json"
+    }
+   },
+   "note": "`.camera`, a case of `Permission`, lowers to the permission's name (9.8)."
   },
   {
    "id": "lower-literal-that-reaches-no-text",

@@ -1,0 +1,7 @@
+screen Scan() {
+  action ask() {
+    await permission.request("camera")
+  }
+
+  Button("Allow") { on tap { ask() } }
+}

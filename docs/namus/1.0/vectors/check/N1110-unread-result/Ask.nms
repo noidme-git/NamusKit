@@ -1,6 +1,6 @@
 screen Ask() {
   action ask() {
-    let granted = await permission.request("camera")
+    let granted = await permission.request(.camera)
   }
 
   Text("Ask")

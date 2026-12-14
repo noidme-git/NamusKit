@@ -101,7 +101,7 @@ These are choices, not gaps.
 | root view | the view statements among the members of a screen or a component: what it draws (5.4) |
 | own type | a record or an enumeration declared after the screen or component of a declaration file, and seen only in that file (5.2, 8.4.1) |
 | atom | a component drawn by the host's native code and registered with the runtime |
-| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; record and enumeration types; and the cases it adds to `SurfaceRole` (8.1, 8.5.1) |
+| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; record and enumeration types; and the cases it adds to `SurfaceRole` and `Permission` (8.1, 8.5.1) |
 | action | a named block of statements that runs when something happens; the only place an effect occurs |
 | effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
 | mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
@@ -2634,7 +2634,7 @@ otherwise. The first diagnostic of a refused project is the first error of the f
 **The vocabulary** (1.6) is an input of the check. It holds what the host registered, as 0.1 §13 lists:
 atoms with their properties, slots and events; capabilities; data providers; native screens; record and
 enumeration types. For each atom it also says which one property, if any, is written without a label (8.9.2),
-and it lists the roles it adds to `SurfaceRole` (8.5.1).
+and it lists the roles it adds to `SurfaceRole` and the permissions it adds to `Permission` (8.5.1).
 How a compiler obtains the vocabulary is outside this document. It MUST be the vocabulary of the host the
 bundle is built for.
 
@@ -2943,7 +2943,7 @@ screen Camera() {
 
   action ask() {
     do {
-      let granted = await permission.request("camera")
+      let granted = await permission.request(.camera)
       isAllowed = granted
     } catch error {
       isAllowed = false
@@ -3003,6 +3003,7 @@ neither kind is a type that a source can write (8.5.2).
 | `LinkParameter` | `id`, `string` | a link's `params` |
 | `Method` | `get`, `post`, `put`, `patch`, `delete` | an endpoint's `method` |
 | `PaddingEdge` | `top`, `bottom`, `leading`, `trailing`, `horizontal`, `vertical` | the `edges` of the `padding` modifier |
+| `Permission` | `notifications`, `location`, `camera`, `microphone`, `contacts`, `bluetooth`, and the permissions the vocabulary adds | `permission.request` |
 | `PresentStyle` | `sheet`, `fullScreen` | `navigate.present` |
 | `Route` | `direct`, `private`, `switchable` | a backend's `route`, with the meaning 0.1 gives each; `private` never falls back to a direct route |
 | `ScrimEdge` | `top`, `bottom` | the `legibilityScrim` modifier |
@@ -3016,11 +3017,12 @@ neither kind is a type that a source can write (8.5.2).
 The entries of the manifest also form enumerations: one case for each `tab`, each `backend` and each `link`,
 named by the entry. So `.home` names a tab where a tab is expected (8.11.2).
 
-**Cases a vocabulary adds.** A vocabulary MAY add roles to `SurfaceRole`, and cases to no other built-in
-enumeration (G9). An added role is a case like the others: an implicit member where a `SurfaceRole` is
-expected, and a candidate where a role is misspelled (8.4.3). IR 0.1 carries only the roles that 8.12
-lists, so an added role it does not carry is N0111, with the span of the implicit member, wherever the
-member is written, a branch of `? :` included. This is an error of step 3 of 8.1.
+**Cases a vocabulary adds.** A vocabulary MAY add roles to `SurfaceRole` and permissions to `Permission`,
+and cases to no other built-in enumeration (G9). A permission it adds is one that a capability it registers
+asks for (0.1 §13). An added case is a case like the others: an implicit member where its enumeration is
+expected, and a candidate where a case is misspelled (8.4.3). IR 0.1 carries only the roles and the
+permissions that 8.12 lists, so an added case it does not carry is N0111, with the span of the implicit
+member, wherever the member is written, a branch of `? :` included. This is an error of step 3 of 8.1.
 
 #### 8.5.2 Type expressions
 
@@ -4361,7 +4363,7 @@ capability in the vocabulary. An effect that **finishes later** may fail, and ha
 | `lib.e(…)`, an endpoint with a `backend` | its parameters | yes | the endpoint's result |
 | `link.open(l, …)` | a link, as an implicit member; then the link's parameters, labelled | yes | none |
 | `share.show(text: …)`, `share.show(link: l, …)` | a `string`; or a link and its parameters | yes | none |
-| `permission.request(p)` | a string literal: a permission's name | yes | `bool`: whether it was granted |
+| `permission.request(p)` | a `Permission` case, as an implicit member such as `.camera` | yes | `bool`: whether it was granted |
 | a capability, `c.name(…)` | its parameters, labelled | yes | its declared result |
 
 - **Rule: effects only in actions.** An effect is called only as an action statement: on its own, as the
@@ -4373,6 +4375,9 @@ capability in the vocabulary. An effect that **finishes later** may fail, and ha
   `try` without `await`. `try await E` is read as `await E` (6.2). `try?` is chapter 10's.
 - The capabilities a project uses MUST be in `needs`, and each needs the trigger 0.1 §8 gives it: the four
   built-in ones run only from a person's own action (N0501, N0504; 8.12).
+- **A permission is named.** The argument of `permission.request` takes a constant (8.5.7), since IR 0.1
+  names the permission and takes no formula there (9.8). So a `? :` of two cases there is N0415, and a
+  string literal, the spelling of 0.1, is N0401.
 
 Counter-example: waiting on an effect that finishes at once.
 
@@ -4482,10 +4487,10 @@ screen Ask() {
   state asked: bool plain = false
 
   action ask() {
-    await permission.request("camera")
-    await permission.request("microphone")
-    await permission.request("location")
-    await permission.request("contacts")
+    await permission.request(.camera)
+    await permission.request(.microphone)
+    await permission.request(.location)
+    await permission.request(.contacts)
     asked = true
   }
 
@@ -4556,7 +4561,7 @@ bounds are found at step 3 of 8.1, not at this step:
 - a name given twice in `needs`, and a `locales` that does not hold `sourceLocale` (8.8.1);
 - an alert with no button (8.8.2);
 - a string literal where an `id` or an `id?` is expected (8.5.4);
-- a `SurfaceRole` case that IR 0.1 does not carry (8.5.1).
+- a `SurfaceRole` or `Permission` case that IR 0.1 does not carry (8.5.1).
 
 The span of each diagnostic is as the list above gives it, or, for a code with a row in the first table, as
 that row gives it. In this table and the forms it states, a **letter** is an ASCII letter, `A` to `Z` or `a`
@@ -4606,7 +4611,7 @@ or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not
 | a constant list literal | at most 64 elements | N0110 |
 | the `id`, `padding` and `a11y` modifiers | 8.9.3 | N0109; N0110 |
 | a `SurfaceRole` case | one that IR 0.1 carries: one of the nine of 8.5.1, `outgoingBubble` or `incomingBubble` | N0111 |
-| `permission.request(p)` | `p` is `notifications`, `location`, `camera`, `microphone`, `contacts` or `bluetooth` | N0111 |
+| a `Permission` case | one that IR 0.1 carries: `notifications`, `location`, `camera`, `microphone`, `contacts` or `bluetooth` | N0111 |
 | the actions of one list | at most 32 | N0110 |
 | lists inside lists | 8.11.3 | N0606 |
 | an expression that lowers to a formula | 11.10 | N0118 |
@@ -5053,7 +5058,7 @@ reads as `error`.
 | `link.open(.l, args)` | `{"do": "link.open", "link": "l", "with": {label: Value(arg)}}` |
 | `share.show(text: t)` | `{"do": "share.show", "text": Value(t)}` |
 | `share.show(link: .l, args)` | `{"do": "share.show", "link": "l", "with": {label: Value(arg)}}` |
-| `permission.request("p")` | `{"do": "permission.request", "permission": "p"}` |
+| `permission.request(.p)` | `{"do": "permission.request", "permission": "p"}` |
 | `c.name(args)`, a capability | `{"do": "c.name", "with": {label: Value(arg)}}` |
 
 `with` is left out when there are no arguments.
@@ -5747,8 +5752,8 @@ corpus has one locale, so the compiler writes every text the source gives, and n
 ### 12.3 The vocabulary of the vectors
 
 Every vector, the shop example included, is built against this vocabulary. It adds no role to `SurfaceRole`
-(8.5.1). It registers no capability, no data provider, no native screen and no record type. Each property is
-optional unless marked required. "Constant" is as 8.5.7 says.
+and no permission to `Permission` (8.5.1). It registers no capability, no data provider, no native screen and
+no record type. Each property is optional unless marked required. "Constant" is as 8.5.7 says.
 
 | Atom | Written without a label | Other properties | Slots, children and events | Needs a name for VoiceOver |
 |---|---|---|---|---|
