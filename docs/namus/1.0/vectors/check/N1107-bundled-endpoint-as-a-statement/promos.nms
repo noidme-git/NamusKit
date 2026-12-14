@@ -1,0 +1,3 @@
+endpoint offers() -> list<string> plain {
+  bundled: "offers"
+}

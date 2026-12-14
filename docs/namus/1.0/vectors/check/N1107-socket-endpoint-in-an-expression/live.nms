@@ -1,0 +1,5 @@
+screen Live() {
+  body {
+    Text(live.feed())
+  }
+}

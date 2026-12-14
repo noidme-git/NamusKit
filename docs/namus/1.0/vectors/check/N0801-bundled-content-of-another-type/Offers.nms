@@ -1,0 +1,12 @@
+screen Offers() {
+  source deals: loadable<list<string>> = promos.offers()
+
+  body {
+    match deals {
+      case .loading => ProgressView()
+      case .empty => Text("No offers")
+      case .failed => Text("Couldn't load")
+      case .loaded(xs) => Badge(count: count(xs))
+    }
+  }
+}
