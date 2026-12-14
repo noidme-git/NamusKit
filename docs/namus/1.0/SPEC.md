@@ -3112,8 +3112,13 @@ N0401 at line 2, column 32.
 1 to 128 Unicode scalars, none of them white space, which is a scalar with the property `White_Space` in
 Unicode 16.0.0 (4.1). Any other string literal where an `id` or an `id?` is expected, such as `""`, `"p 1"`
 or one of 129 scalars, is N0401, with the span of the literal, as an error of step 3 of 8.1. The rule holds
-in every place a literal adapts: an initial value, an argument, an assigned value, an element of a list
-literal, and an operand of `==`. The IR holds its literals to the same rule (11.10).
+in every place where a literal adapts to `id`, by the table above and by 8.5.5: an initial value, a property
+value or an argument; the value an assignment writes; an element of a list literal; a branch of `? :` and
+the right operand of `??`; an operand of `==` or `!=` whose other operand is an `id` or an `id?`; and the
+value of `contains(xs, v)` when `xs` is a `list<id>`. Each Unicode scalar counts one, whatever its length
+in UTF-8 or UTF-16, and each scalar of a sequence that draws as one character counts: U+00E9 is one,
+U+1F600 is one, and U+0078 U+0301, drawn as one accented `x`, is two. The IR holds its literals to the same
+rule, those inside a formula included (11.10).
 
 Counter-example: an empty id.
 
@@ -3206,9 +3211,14 @@ The functions are the closed list of 0.1 §4, with `count` taking one argument a
   with the span of the callee: no value can be called.
 - A callee of two or more names is resolved name by name, as 8.4.2 resolves a path. An unknown name gives
   the code that 8.4.3 gives its place, which for the first name is the row of a callee, and nothing more is
-  reported for the call. A callee that names a value, such as `env.locale(1)`, or `p.title(1)` with `p` a
-  parameter, is N1107, with the span of the callee from its first name to its last. One that names an
-  effect where 8.11.2 does not allow one is N1205.
+  reported for the call. The value of a `source` is then checked as 8.8.6 says. Anywhere else, in an
+  expression or as an action statement, what the callee names decides, with the span of the callee from its
+  first name to its last:
+  - an effect (8.11.2) is allowed where 8.11.2 allows one, and is N1205 anywhere else;
+  - anything else is N1107. That is a value, since no value can be called: `env.locale(1)`, or `p.title(1)`
+    with `p` a parameter. It is also an endpoint without `backend`, which is not an effect:
+    `Text(live.feed())` with `feed` a socket endpoint. As an action statement such a call is N1107 too, with
+    or without `try await`, and no N1206 follows.
 - A lambda is allowed only as the argument the table shows. In M1 it has one parameter, and its body does
   not read the parameter of an enclosing lambda (chapter 10).
 - As in 0.1 §4, a text function never gives words to show: `length` and the others read text and give a
@@ -3315,6 +3325,16 @@ Everything else about sensitivity is as 0.1 §4 and §15 define it: which values
 functions and selections carry it, the rule for rows a sensitive value chose, and the table of where a
 sensitive value may flow. A value that flows where that table refuses it is N0505 (8.12).
 
+**Rule: every value of a sensitive source is sensitive.** A source `x` gives its result, the payload of
+`.loaded`, and four **status values**: its phase, which a `match` over `x` matches; its error kind, the
+payload of `.failed`; `x.hasMore`; and `x.isRefreshing` (8.4.2). When the source is sensitive (8.8.6), all
+five are. A status value tells something of the sensitive result: whether it is there, empty or failed, why
+it failed, whether more of it follows, or whether it is being fetched again, as `isEmpty(rows)` on the same
+rows would. The IR makes only the result sensitive (11.10), so the compiler holds the status values to the
+rules of a sensitive value itself, as errors of step 3 of 8.1: one that flows where the table of 0.1 §15
+refuses a sensitive value is N0505, with the span of the expression whose value flows, and a decision that
+reads one is sensitive (below). A runtime does not apply this (11.4).
+
 **Rule: a decision carries its sensitivity.** A write or an effect that runs only when a sensitive value says
 so tells that value to where it writes or sends. So a sensitive decision makes the writes and effects it
 decides sensitive.
@@ -3322,11 +3342,14 @@ decides sensitive.
 - A **decision** is the condition of an action `if`; the condition of a view `if`, which decides its block
   and its `else` block; the value a `match` over an enumeration matches, which decides each of its arms;
   and the phase of the source that a `match` over a source matches, which decides each of its arms. A
-  condition or a value is sensitive as 0.1 §4 says. A phase is sensitive when its source is (8.8.6): it
-  tells whether a sensitive result is there, empty or failed, as `if isEmpty(rows)` on the same rows would.
-  A reload or the next page of that same source is still allowed under it (the table below), so an arm can
-  offer to try again without a backend that takes sensitive values. 0.1 never makes a phase sensitive, so
-  only the compiler applies this (11.4).
+  condition or a value is sensitive as 0.1 §4 and the rule above say, and so is the phase of a sensitive
+  source.
+- A decision is **made only from** a source `s` when it would be plain if the status values of `s` were
+  plain. So the phase of `s` is one, and so are `s.hasMore && !s.isRefreshing` and a test of the error kind
+  of `s`, with plain values beside them or not. A decision that reads the result of `s`, or another
+  sensitive value, is not. Under a decision made only from `s`, a reload or the next page of `s` itself is
+  allowed (the table below): the request goes back to where the result came from, so an arm or a block can
+  offer to try again or to load more without a backend that takes sensitive values.
 - The rows of a `for` follow 0.1's own rule for rows a sensitive value chose (0.1 §4).
 - A sensitive decision decides:
   - in an action `if`: each statement of its block;
@@ -3362,7 +3385,7 @@ decides sensitive.
 |---|---|
 | `x = e`, `state.reset(x)`, a binding `$x` | `x` is sensitive state |
 | a call of an endpoint | its backend has `allowsSensitive` |
-| `data.reload(s)`, `data.loadMore(s)` | `s` reads static content, or an endpoint or a socket whose backend has `allowsSensitive`; or the decision is the phase of `s` itself, since the request goes back to where the result came from |
+| `data.reload(s)`, `data.loadMore(s)` | `s` reads bundled content (8.8.5), or an endpoint or a socket whose backend has `allowsSensitive`; or the decision is made only from `s` |
 | a capability, `navigate.push`, `navigate.present` | each argument goes to a parameter marked sensitive: by its registration for a capability (0.1 §13), by its mark for a screen |
 | `link.open` | never: a link leaves the device |
 | `share.show`, `alert.show`, `permission.request`, `theme.choose`, `navigate.back`, `navigate.dismiss`, `navigate.tab`, a call of an action | always; the statements of the action, or of the alert's buttons, are decided in turn |
@@ -3480,10 +3503,43 @@ screen Visit() {
 
 N0505 in `Visit.nms` at line 10, column 20. The plain state `isNew` learns that the record is empty.
 
+Counter-example: a status value of a sensitive source written to plain state. `journal.nms`:
+
+```
+endpoint entries() -> list<string> sensitive {
+  backend: .api
+  method: .get
+  path: "entries"
+  pageSize: 20
+}
+```
+
+`Journal.nms`:
+
+```
+screen Journal() {
+  source entries: loadable<list<string>> = journal.entries()
+  state hasOlder: bool plain = false
+
+  action check() {
+    hasOlder = entries.hasMore
+  }
+
+  body {
+    Button("Check") {
+      on tap { check() }
+    }
+  }
+}
+```
+
+N0505 in `Journal.nms` at line 6, column 16. The plain state `hasOlder` learns whether the sensitive list
+has another page.
+
 **Marks and the IR.** Some marks have no place in the IR: the marks on parameters, and `sensitive` on the
-result of an endpoint that an action calls. Nor has the rule for decisions. The compiler checks them, and
-the IR does not carry them. A runtime applies the rules of 0.1 to the declarations the IR does carry, and
-takes those declarations as the author's (11.4).
+result of an endpoint that an action calls. Nor do the rule for decisions and the sensitive status values
+of a source. The compiler checks them, and the IR does not carry them. A runtime applies the rules of 0.1
+to the declarations the IR does carry, and takes those declarations as the author's (11.4).
 
 ### 8.7 Text and words
 
@@ -3873,10 +3929,10 @@ An endpoint says where data comes from. Its parameters and its result type have 
 
 | Property | Value | Required |
 |---|---|---|
-| `backend` | a backend entry, as an implicit member such as `.api` | exactly one of `backend`, `provider`, `socket` and `static` |
+| `backend` | a backend entry, as an implicit member such as `.api` | exactly one of `backend`, `provider`, `socket` and `bundled` |
 | `provider` | a string literal: the name of a data provider in the vocabulary | |
 | `socket` | a backend entry, as an implicit member | |
-| `static` | a string literal `n`: the bundled content file `data/n.json` | |
+| `bundled` | a string literal `n`: the bundled content file `data/n.json` | |
 | `method` | `Method` | with `backend`, yes; otherwise not allowed |
 | `path` | a string literal of `/`-separated segments; an interpolation is a whole segment and names a parameter | with `backend` or `socket`, yes; otherwise not allowed |
 | `query` | a map literal from string literals to string literals, or to an interpolation that names a parameter | no; only with `backend` |
@@ -3887,13 +3943,20 @@ An endpoint says where data comes from. Its parameters and its result type have 
 | `isIdempotent` | `bool` literal | no; only with `backend` |
 | `timeout` | constant `duration`, more than 0s | no; only with `backend` |
 
-- Two of `backend`, `provider`, `socket` and `static` are N1109, with the span of the second one's name. A
+- Two of `backend`, `provider`, `socket` and `bundled` are N1109, with the span of the second one's name. A
   property that its row does not allow on the endpoint is N1109 too, at its name: lowering has no place for
-  it (9.5.4), so it would do nothing (P2). So `cache` on a `.post` endpoint and `query` on a `static` one
+  it (9.5.4), so it would do nothing (P2). So `cache` on a `.post` endpoint and `query` on a `bundled` one
   are N1109.
-- An endpoint with `.get`, a `provider`, a `socket` or `static` is a **source endpoint**: a `source` may
+- An endpoint with `.get`, a `provider`, a `socket` or `bundled` is a **source endpoint**: a `source` may
   read it. An endpoint with `backend` and any method is called from an action (8.11.2); a provider, socket
-  or static endpoint is not.
+  or bundled endpoint is not.
+- **Bundled content.** `bundled: "offers"` reads the resource file `data/offers.json` of the project (8.3),
+  which lowering copies into the bundle as it is (9.1). The name is written without `.json`; its form is in
+  8.12. The IR calls such a source `static` (9.5.4); the property is named `bundled` because `static` is a
+  reserved word (4.10.3). When a `source` reads the endpoint, step 5 of 8.1 holds the file to the rules of
+  static content (11.10): a project without the file is N0303, with the span of the string literal, and an
+  error in the file itself is reported in that file, with a pointer (8.12). An endpoint that no `source`
+  reads is not lowered (9.5.4), so its file is not looked for.
 - In `path`, `query` and `body`, a name that is not a parameter is N0407, with the parameters as candidates.
 - The segments of a path are the parts between its `/` characters, so `""` is one empty segment, and
   `"posts/"` ends with an empty one. A segment that is empty, `.` or `..`, or that mixes an interpolation
@@ -3901,7 +3964,7 @@ An endpoint says where data comes from. Its parameters and its result type have 
 - **Rule: values within bounds.** The parameters and the values of an endpoint are held to the bounds of 8.12,
   with the codes and spans it gives, as errors of step 3 of 8.1, whether or not they are lowered: a
   `cache` and a `pageSize` are lowered only into the source of an endpoint that a `source` reads, and a
-  provider, socket or static endpoint only when one reads it (9.5.4). So a `pageSize`, a
+  provider, socket or bundled endpoint only when one reads it (9.5.4). So a `pageSize`, a
   `maxResponseBytes`, a `timeout` or a cache's `maxAge` outside the bounds above is N0110, with the span of
   the value: no limit is zero (P5). The IR has the same rules (11.10).
 
@@ -4423,7 +4486,7 @@ bounds are found at step 3 of 8.1, not at this step:
 - those on the parameters and the values of an endpoint (8.8.5), and on the fields and cases of 8.8.4;
 - a name given twice in `needs`, and a `locales` that does not hold `sourceLocale` (8.8.1);
 - an alert with no button (8.8.2);
-- a string literal that stands as an `id` (8.5.4).
+- a string literal where an `id` or an `id?` is expected (8.5.4).
 
 The span of each diagnostic is as the list above gives it, or, for a code with a row in the first table, as
 that row gives it. In this table and the forms it states, a **letter** is an ASCII letter, `A` to `Z` or `a`
@@ -4458,13 +4521,13 @@ or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not
 | an endpoint's `query` | at most 16 keys, each URL text of at most 64 characters; a fixed value of at most 256 characters | N0110; N0109 |
 | an endpoint's `body` | at most 32 keys, each an identifier | N0110; N0109 |
 | `pageSize`, `maxResponseBytes`, `timeout`, a cache's `maxAge` | 8.8.5 | N0110 |
-| an endpoint's `static` | a small letter, then at most 47 letters, digits and `-` | N0109 |
+| an endpoint's `bundled` | a small letter, then at most 47 letters, digits and `-`; so `"offers.json"` is N0109 | N0109 |
 | the screens of the project | at most 300 | N0110 |
 | the parameters of a screen, a component or an endpoint | at most 16 | N0110 |
 | in one screen: `state` members; `source` members; `alert` members; `action` members; view statements of `toolbar` | at most 64; 16; 16; 32; 6 | N0110 |
 | an alert's buttons | at most 4 (8.8.2) | N0110 |
 | a state's refinement and the values written to the state | 8.5.3 | N0109; N0110; N0417 |
-| a string literal that stands as an `id` | 8.5.4 | N0401 |
+| a string literal where an `id` or an `id?` is expected | 8.5.4 | N0401 |
 | in one atom call: its arguments; its `on` handlers; the slots it fills (below) | at most 32; 8; 8 | N0110 |
 | the arguments of a capability call | at most 16 | N0110 |
 | the children of a node | at most 200 | N0110 |
@@ -4782,7 +4845,7 @@ A source endpoint's source holds one of these, then `cache`, `pageSize` and `sen
 | `backend` with `.get` | `endpoint`: the endpoint's name |
 | `provider` | `provider`: the provider's name |
 | `socket` | `socket`: `{"backend": …, "path": the path as a list of strings, "message": TypeText of the result type}` |
-| `static` | `static`: the file name, and `staticType`: TypeText of the result type |
+| `bundled: "n"` | `static`: the name of the file in `data`, `n.json`; and `staticType`: TypeText of the result type |
 
 `cache` is written when the endpoint has one: an object with one key per argument of `Cache(…)`, `maxAge` as
 Literal gives a duration and `storage` the case's name, so `Cache()` gives `{}`. `sensitive` is `true` when
@@ -5282,9 +5345,9 @@ for the bundle. A failure refuses the whole bundle: nothing of it is used.
 4. **Versions.** 11.2: N0112, N0113, N0209.
 5. **The project.** Every rule of 0.1 §3 to §16, with the vocabulary of the running binary and the limits of
    0.1 §16: references (N03), types and properties (N04), capabilities and privacy (N05), navigation and
-   structure (N06), and words (N07). The credential test of 8.7.4 (N0116) is made here, because it needs
-   the types this step computes, and so are the counts across files, such as the screens of the bundle or
-   its endpoints (11.10), because they need every file read.
+   structure (N06), words (N07), and static content (N08, 11.10). The credential test of 8.7.4 (N0116) is
+   made here, because it needs the types this step computes, and so are the counts across files, such as
+   the screens of the bundle or its endpoints (11.10), because they need every file read.
 
 Rules for these checks:
 
@@ -5297,11 +5360,12 @@ Rules for these checks:
   also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value differs from the
   one it computes, and MUST NOT use a recorded value in place of its own.
 - **What only the compiler checks.** A rule that reads what the IR does not carry, such as the marks on
-  parameters and the rule for decisions (8.6), binds the compiler alone. So does the sensitive phase of a
-  source whose result is sensitive (8.6): 0.1 never makes a phase sensitive, so a runtime accepts what such
-  a phase decides, such as a slot of a `DataPhase` node that writes plain state. A bundle whose declarations
-  were changed consistently, such as `sensitive` removed from both a source and the state it fills, passes
-  these checks; only the signature and the lock stop it.
+  parameters and the rule for decisions (8.6), binds the compiler alone. So do the sensitive status values
+  of a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and
+  where they flow, such as a slot of a `DataPhase` node that writes plain state, or a `state.set` that
+  writes `data.x.hasMore` into plain state. A bundle whose declarations were changed consistently, such as
+  `sensitive` removed from both a source and the state it fills, passes these checks; only the signature
+  and the lock stop it.
 - **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
   screen the binary did not register is refused (N0311, N0502, N0314, N0301).
 - **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).
@@ -5412,6 +5476,19 @@ or more is N0606 (0.1 §16).
 **Durations.** An endpoint's `timeout`, a cache's `maxAge` and the `refresh` of a settings file's `remote`
 are more than zero: a duration of zero, such as `PT0S`, is N0110, since no limit is zero (P5).
 
+**Sources.** A formula reads a source `x` of a screen as `data.x`, with `phase`, `value`, `error`,
+`isRefreshing` and `hasMore` (0.1 §4). When the source is `sensitive`, `value` is sensitive and the other
+four are plain: a runtime holds only `value` to the rules of a sensitive value. The compiler holds the other
+four to more (8.6).
+
+**Static content.** A source's `static` names a file in the bundle's `data` folder (0.1 §9). Step 3 of 11.4
+reads that file as it reads every file: strict JSON (N0101) of at most 524,288 bytes (N0104). The other
+checks need the types, so a runtime makes them at step 5. A bundle without the file is N0303, with a pointer
+to `static`. The file's value is rebuilt from the source's `staticType` as 0.1 §3 rebuilds content. A value
+that does not fit the type, or a list that drops an item because it does not fit, is N0801, reported in that
+file with the pointer `""`. A field that the type's record does not declare is dropped, as from any content,
+and is no error.
+
 **Limits.** Each limit of 0.1 §16 that a bundle can break at load has one code:
 
 | Limit of 0.1 §16 | Code |
@@ -5450,7 +5527,7 @@ a key or a token names is chapter 10's (D44).
 | An enumeration type of a data file (0.1 §9) whose `enum` list holds a case twice, with a pointer to the second. The list declares the cases, and a name declared twice is N0318 (8.4.4, 8.8.4), so this is a rule of names, at step 5, and not N0109 | N0318 |
 | A string, or a key of a map, that does not have the form the pattern of its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier. A string that breaks both its form and its length is N0110 only, as in 8.12: a `baseURL` of more than 512 characters that starts with `http://` is N0110 | N0109 |
 | A `range` on a state whose type, without `?`, is not `integer`, `number` or `decimal`, or on a setting whose type is not `integer` or `number`; a `maxLength` on a state whose type, without `?`, is not `string` or `id`; and `choices` or a `maxLength` on a setting whose type is not `string` | N0109 |
-| A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space` (8.5.4). Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, or an element of a literal list | N0401 |
+| A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space`, counted as 8.5.4 counts them. Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, an element of a literal list, or a string literal inside a formula whose type is `id` as rule 2 of 8.7.4 reads a literal's type, from its operator or its place: an operand of `==` or `!=` whose other operand is an `id` or an `id?`, as in `screen.picked == 'p 1'`, a branch of `? :` or the right operand of `??` whose whole is one, or the value of `contains(xs, v)` when `xs` is a `list<id>`. This is what the source literals of 8.5.4 lower to | N0401 |
 | A formula in a text place (0.1 §7) that gives a constant string, as 8.7.1 defines it for literals, conditionals and `??`, such as `screen.isOn ? 'On' : null`. Where the place requires a value and the formula may give `null`, N0406 has the same pointer, and N0404, the lower code, comes first (7.4) | N0404 |
 
 The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list
