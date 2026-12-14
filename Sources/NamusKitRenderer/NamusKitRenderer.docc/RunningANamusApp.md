@@ -163,8 +163,9 @@ names the host the link really reaches, as NamusKitUI's `LinkDestination` reads 
 internationalised look-alike can't pass for a trusted name, and an IPv4 address written in shorthand as its dotted
 quad.
 
-These run-time rules (the budget, the timeouts, when `change` runs and when a source is asked again) are this
-renderer's: NamusKitLanguage's specification doesn't state them yet.
+NamusKitLanguage's specification states these run-time rules (the budget, the timeouts, when `change` runs and when
+a source is asked again) for every renderer, in
+[section 19, Running an app](https://github.com/noidme-git/NamusKit/blob/main/docs/namus/SPEC.md#19-running-an-app).
 
 ### Remote settings
 
