@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 extension LocalFileSystem: FileWriting {
@@ -7,14 +8,45 @@ extension LocalFileSystem: FileWriting {
         let path: String
     }
 
-    /// Writes `bytes` over the file at `path` and cuts it to their length. The file stays the same file: its
-    /// permissions and the links to it are kept, and a link is written through to what it names.
+    /// Replaces the file at `path` with `bytes` all at once, so a reader sees the old text or the new, never part of
+    /// one. The new text is written to a file of its own beside the file, which then takes its place; a failed write
+    /// leaves the file as it was and removes the file beside it. A link is followed to the file it names, and the
+    /// link stays. The file keeps its permissions.
+    ///
+    /// The file beside it is named after it with a leading `.`, so a folder walk skips it if the tool is stopped
+    /// before it takes the file's place.
     func write(_ bytes: [UInt8], to path: String) throws {
-        guard kind(of: path) == .file, let handle = FileHandle(forWritingAtPath: path) else {
-            throw Unwritable(path: path)
+        guard let resolved = realpath(path, nil) else { throw Unwritable(path: path) }
+        let target = String(cString: resolved)
+        free(resolved)
+        var info = stat()
+        guard stat(target, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw Unwritable(path: path) }
+        let folder = (target as NSString).deletingLastPathComponent
+        let name = (target as NSString).lastPathComponent
+        var template = Array("\(folder)/.\(name).namus-XXXXXX".utf8CString)
+        let replacement = template.withUnsafeMutableBufferPointer { mkstemp($0.baseAddress!) }
+        guard replacement >= 0 else { throw Unwritable(path: path) }
+        let temporary = template.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+        var isInPlace = false
+        defer {
+            close(replacement)
+            if !isInPlace { unlink(temporary) }
         }
-        defer { try? handle.close() }
-        try handle.write(contentsOf: bytes)
-        try handle.truncate(atOffset: UInt64(bytes.count))
+        guard Self.writeAll(bytes, to: replacement), fchmod(replacement, info.st_mode & 0o7777) == 0,
+              fsync(replacement) == 0, rename(temporary, target) == 0
+        else { throw Unwritable(path: path) }
+        isInPlace = true
+    }
+
+    /// Writes all of `bytes` to the file `descriptor` is open on; false when the disk refuses.
+    private static func writeAll(_ bytes: [UInt8], to descriptor: Int32) -> Bool {
+        var written = 0
+        while written < bytes.count {
+            let count = bytes[written...].withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
+            if count < 0, errno == EINTR { continue }
+            guard count > 0 else { return false }
+            written += count
+        }
+        return true
     }
 }
