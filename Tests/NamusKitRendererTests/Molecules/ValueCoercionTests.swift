@@ -222,11 +222,35 @@ struct WordsFormatterTests {
                 unbounded,
                 arguments: [.integer(1)],
                 locale: english,
-                maximumLength: 100,
+                maximumLength: .max,
                 maximumWidth: .max
             )
             #expect(words == nil)
         }
+    }
+
+    /// The words' length bounds a width or a precision too, whatever the width limit, so an app that raises that limit
+    /// can't have a field built that the words could never hold. A field as wide as the words may be long is formatted;
+    /// one past it, or a precision past it, is refused before any text is, even `%g`'s, which may print fewer digits.
+    @Test(arguments: [
+        ("%100d", Value.integer(1), true),
+        ("%101d", .integer(1), false),
+        ("%.100g", .number(0.5), true),
+        ("%.101g", .number(0.5), false)
+    ])
+    func aWidthOrPrecisionPastTheWordsLengthIsRefusedWhateverTheWidthLimit(
+        _ format: String,
+        _ argument: Value,
+        isFormatted: Bool
+    ) {
+        let words = WordsFormatter.format(
+            format,
+            arguments: [argument],
+            locale: english,
+            maximumLength: 100,
+            maximumWidth: .max
+        )
+        #expect((words != nil) == isFormatted)
     }
 
     /// The whole numbers each specifier takes, from C's types: `%d` an `int`'s, `%lld` and the other 64-bit ones a

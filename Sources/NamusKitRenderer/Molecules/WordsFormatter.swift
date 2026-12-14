@@ -16,8 +16,9 @@ import NamusKitLanguage
 /// `q`, `j`, `z`, `t`), as in `%lld`. An unsigned specifier (`%u`, `%o`, `%x`, `%X`) takes only the numbers from 0
 /// that its signed twin holds: Foundation prints a negative number, and with a locale a `%u` past `Int32.max`, as a
 /// wrong large one. `h` and `hh` are refused, as they print a number in 16 or 8 bits (70,000 as 4,464), and so is `L`,
-/// which reads a long double. A field width or a precision past the limit the renderer is given is refused before
-/// anything is formatted, so a format can't make the formatter allocate a field of any size it names.
+/// which reads a long double. A field width or a precision past the limit the renderer is given, or past the longest
+/// the words may be, is refused before anything is formatted, so a format can't make the formatter allocate a field of
+/// any size it names, however high an app sets that limit.
 ///
 /// A plural variable (`%#@count@`) takes a whole number, which the catalog's plural rules choose the form by: its
 /// inner format reads a whole number (`%lld`), so a fraction is refused rather than read as the wrong bits. `%c` is
@@ -39,7 +40,9 @@ enum WordsFormatter {
     /// The words: `format` with `arguments` placed, formatted for `locale`; nil when the format or an argument is
     /// refused, or the result is longer than `maximumLength` characters.
     ///
-    /// - Parameter maximumWidth: The widest field, and the most digits after the point, a specifier may ask for.
+    /// - Parameter maximumWidth: The widest field, and the most digits after the point, a specifier may ask for. The
+    ///   words' length bounds both too, whatever this is: a field wider than the words may be could never be shown,
+    ///   and no specifier needs a precision that long, so neither is built only to be refused.
     static func format(
         _ format: String,
         arguments: [Value],
@@ -47,7 +50,8 @@ enum WordsFormatter {
         maximumLength: Int,
         maximumWidth: Int
     ) -> String? {
-        guard let kinds = specifiers(in: format, maximumWidth: maximumWidth) else { return nil }
+        let widest = min(maximumWidth, maximumLength)
+        guard let kinds = specifiers(in: format, maximumWidth: widest) else { return nil }
         guard kinds.keys.allSatisfy({ $0 <= arguments.count }) else { return nil }
         var placed: [any CVarArg] = []
         let highest = kinds.keys.max() ?? 0

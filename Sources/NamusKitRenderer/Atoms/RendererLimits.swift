@@ -45,7 +45,8 @@ public struct RendererLimits: Hashable, Sendable {
     /// content placed in a sentence can't grow it without end.
     public var wordsLength = 8_192
     /// The widest field and the most digits after the point a format in the app's words may ask for, such as the
-    /// `12` of `%12d`. A format asking for more is refused before anything is placed.
+    /// `12` of `%12d`. A format asking for more is refused before anything is placed, and so is one asking for more
+    /// than ``wordsLength``, however high this is set.
     public var formatWidth = 64
     /// How long a write to app state declared `persist` waits before it's saved: the first write starts the wait, and
     /// every write within it is saved with it, so kept state is saved at most once per this time, however fast a person
