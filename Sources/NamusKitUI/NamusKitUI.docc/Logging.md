@@ -119,6 +119,8 @@ it gives. The app, or the view that owns the action, writes the change. None of 
 ``MatchHighlightText`` never writes the text it highlights.
 
 ``AvatarStack`` and ``ReceiptRow`` only show the faces, statuses, names and dates they're given, and write nothing.
+``PaymentMethodRow`` writes nothing either: the ``ChoiceGroup`` around it writes the choice and the rows shown
+disabled, and never a method's name, its fee or its reason.
 
 The conversation's shapes, marks and text write nothing either: ``BubbleShape``, ``DeliveryMark``, ``DurationText``,
 ``WaveformBars``, ``TypingDots``, ``CaptionLabelStyle``, ``DistanceText``, ``CodeGroupsText`` and `watermark(_:)`.

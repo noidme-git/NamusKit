@@ -59,6 +59,35 @@
         }
       }
     },
+    "%@ fee" : {
+      "comment" : "Beside a way to pay, what choosing it adds to the price: ₹40 fee.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fee"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ शुल्क"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ கட்டணம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ రుసుము"
+          }
+        }
+      }
+    },
     "%@ is available" : {
       "comment" : "What VoiceOver says once a button that had to wait can be tapped, naming it: Resend code is available.",
       "localizations" : {

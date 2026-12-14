@@ -63,7 +63,9 @@ struct StringCatalogTests {
         "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
         "Recording video", "Video recording stopped", "Appearance", "Units", "%lld rows", "%@, highlighted",
         "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",
-        "This code has changed since you verified it. Compare it again."
+        "This code has changed since you verified it. Compare it again.",
+        // Choosing, facts, prices, ratings, swatches and filters.
+        "%@ fee"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

@@ -171,6 +171,8 @@ extension Theme {
         public var securityCodeCard: SecurityCodeCardTokens
         /// How choice groups look: ``ChoiceGroup``.
         public var choiceGroup: ChoiceGroupTokens
+        /// How payment methods' rows look: ``PaymentMethodRow``.
+        public var paymentMethodRow: PaymentMethodRowTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -245,6 +247,7 @@ extension Theme {
         ///   - dataTable: How data tables look.
         ///   - securityCodeCard: How security code cards look.
         ///   - choiceGroup: How choice groups look.
+        ///   - paymentMethodRow: How payment methods' rows look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -315,7 +318,8 @@ extension Theme {
             themePicker: ThemePickerTokens = ThemePickerTokens(),
             dataTable: DataTableTokens = DataTableTokens(),
             securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens(),
-            choiceGroup: ChoiceGroupTokens = ChoiceGroupTokens()
+            choiceGroup: ChoiceGroupTokens = ChoiceGroupTokens(),
+            paymentMethodRow: PaymentMethodRowTokens = PaymentMethodRowTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -387,6 +391,7 @@ extension Theme {
             self.dataTable = dataTable
             self.securityCodeCard = securityCodeCard
             self.choiceGroup = choiceGroup
+            self.paymentMethodRow = paymentMethodRow
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -461,7 +466,8 @@ extension Theme {
                 themePicker: themePicker.overridden(by: overrides.themePicker),
                 dataTable: dataTable.overridden(by: overrides.dataTable),
                 securityCodeCard: securityCodeCard.overridden(by: overrides.securityCodeCard),
-                choiceGroup: choiceGroup.overridden(by: overrides.choiceGroup)
+                choiceGroup: choiceGroup.overridden(by: overrides.choiceGroup),
+                paymentMethodRow: paymentMethodRow.overridden(by: overrides.paymentMethodRow)
             )
         }
 
@@ -543,7 +549,8 @@ extension Theme {
                 ("themePicker", themePicker != other.themePicker),
                 ("dataTable", dataTable != other.dataTable),
                 ("securityCodeCard", securityCodeCard != other.securityCodeCard),
-                ("choiceGroup", choiceGroup != other.choiceGroup)
+                ("choiceGroup", choiceGroup != other.choiceGroup),
+                ("paymentMethodRow", paymentMethodRow != other.paymentMethodRow)
             ]
             .filter { $0.1 }
             .map { $0.0 }
