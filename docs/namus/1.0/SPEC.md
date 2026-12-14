@@ -72,6 +72,19 @@ to write the same thing in M1 meanwhile. This table is informative.
 | a function | the expression itself, with the built-in functions (8.5.6) | M2 (D5) |
 | contracts, examples and tests | nothing yet | M3 (D4, D14, D15) |
 
+**Limits that come from IR 0.1.** Some rules hold only because IR 0.1, the format this revision lowers to
+(11.1), cannot carry the construct. A later revision lifts each one when the IR it lowers to can. This table
+is informative.
+
+| To write | Why IR 0.1 cannot carry it | In M1, write instead | Comes in |
+|---|---|---|---|
+| a `for` element named `data`, `error`, `index`, `it`, `params`, `result` or `screen` | a formula reads these names as its roots (0.1 §4) | another name: `for found in results key found.id` | M3 (D28) |
+| inside a nested `for`, the position of an enclosing one | IR 0.1 names every position `index` (9.6) | draw the inner list in a component that takes the outer position as a parameter | M3 (D28) |
+| a result name read after a later effect that waits | a `then` list has one `result`, that of its own action (11.6, rule 6) | write the value into a state before the next effect, and read the state | M3 (D35) |
+| a line break or a tab in a string | 0.1 §2 refuses control characters in every string of a definition file (11.7) | one `Text` per line, in a `VStack` | M3 (D40) |
+| a list of lists, or of optional values | a type of the 0.1 schemas has no such list (11.1) | a list of records, each with a list field | M3 (D45) |
+| more than four effects that wait, one after another, in one block | each next step goes in the `then` list of the one before, and lists nest at most 4 deep (0.1 §16) | an action for the rest: a call starts its list at depth 1 (8.11.3) | a later IR version |
+
 Run-time behaviour is the behaviour the 0.1 format defines, with the changes chapter 11 states.
 
 ### 1.4 Design principles
@@ -96,6 +109,14 @@ document: report it, and until it is fixed, follow the principles.
 These are choices, not gaps.
 
 - No source construct defines an atom, a capability or a backend (P3). A file uses what the host registered.
+- Version 1.0 has no construct that runs when a value changes. A state changes only by an action or a
+  binding, so the action that changes it does what follows; a control that changes a state through a binding
+  reports an event when its vocabulary gives it one (8.10.1). A source asks again when its arguments change
+  (11.6, rule 8).
+- A screen gives no value back to the screen that showed it. A value two screens share is app state, `app.x`
+  (8.8.1), which each of them reads and writes.
+- A state starts from a constant (8.5.7). A state that starts from a parameter, from `env.now` or from
+  loaded data is set by an action: in `on appear`, or in the handler of the control that starts the work.
 - No code arrives after the bundle is built. There is no way to evaluate text as code, and a runtime holds
   no compiler.
 - Version 1.0 has no loop without a bound and no recursion. A `for` runs over a finite collection. The calls
@@ -3381,8 +3402,12 @@ A place that takes a constant: the initial value of a `state`, the value of a pr
 N0415. IR 0.1 writes each of them as a literal, the part of a screen that exists before anything runs, and a
 compiler computes no expression at build time.
 
-So a state cannot start from a parameter. To start it from one, set it when the screen first appears, and
-keep a second state that says it is set, so the person's changes stay when the screen appears again:
+So a state cannot start from a parameter, from `env.now` or from loaded data. To start it from a parameter
+or from `env.now`, set it when the screen first appears, and keep a second state that says it is set, so the
+person's changes stay when the screen appears again. To start it from loaded data, set it in the handler of
+the control that starts the edit, in the `.loaded` arm of the source's `match`, where the value has a name.
+
+Example: a state that starts from a parameter.
 
 ```
 screen Quantity(start: integer plain) {
