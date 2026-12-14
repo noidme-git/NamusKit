@@ -52,8 +52,20 @@ extension SyntaxReader {
         } else if !isMemberKeyword(position), isIdentifier(second) || isKind(.stringLiteral, at: second) {
             entry()
         } else {
-            unexpected(at: second, expected: "a member: `:` and a value, a block or a name after "
-                + described(position), identifierOK: !isMemberKeyword(position))
+            unexpected(at: second, expected: expectedAfter(position), identifierOK: !isMemberKeyword(position))
+        }
+    }
+
+    /// What a member that starts with the Identifier at `index` expects next, when the token after it fits no row.
+    private func expectedAfter(_ index: Int) -> String {
+        let word = described(index)
+        if !isMemberKeyword(index) { return "`:` and a value after \(word)" }
+        return switch keyword(index).flatMap(memberKeywordNext) {
+        case .name?: "a name after \(word)"
+        case .string?, .text?: "a string after \(word)"
+        case .brace?: "`{` after \(word)"
+        case .hash?: "a generated-code hash after \(word)"
+        case nil: "`state` after \(word)"
         }
     }
 

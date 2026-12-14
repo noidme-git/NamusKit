@@ -12,8 +12,9 @@
 /// lexed.stop?.offset         // 24: a parser reads only the tokens before `unit_price`
 /// ```
 public enum Lexer {
-    /// The most bytes a source file holds (4.13).
-    static let maximumFileBytes = 65_536
+    /// The most bytes a source file holds (4.13). A tool that reads files needs only this many and one more: the lexer
+    /// reports a larger file from its first byte past the limit (N1002).
+    public static let maximumFileBytes = 65_536
     /// The most brackets open at once (4.13).
     static let maximumOpenBrackets = 64
     /// The most characters in a name (4.13).
