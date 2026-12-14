@@ -69,6 +69,7 @@ struct DeadlineTests {
         let ending: Deadline.Ending
     }
 
+    /// The work ends only once the timer is asleep, so the timer gone after can only be the call's doing.
     @Test func workThatEndsInTimeGivesItsResultLeavesNoTimerAndNoLateEnd() async throws {
         let clock = ManualClock()
         let lateEnds = Mutex(0)
@@ -77,7 +78,11 @@ struct DeadlineTests {
             on: Stopwatch(clock),
             orThrow: WorkError.init,
             onLateEnd: { _, _ in lateEnds.withLock { $0 += 1 } },
-            { () async throws(WorkError) in 7 }
+            { () async throws(WorkError) -> Int in
+                var sleeps = clock.sleeps.makeAsyncIterator()
+                _ = await sleeps.next()
+                return 7
+            }
         )
         #expect(value == 7)
         #expect(clock.waitingSleepCount == 0)
@@ -125,12 +130,14 @@ struct DeadlineTests {
         #expect(work.wasCancelled)
     }
 
-    /// With a limit or with none, the same way.
+    /// With a limit or with none, the same way. With a limit, the caller is cancelled only once the timer is asleep, so
+    /// the timer gone after can only be the call's doing.
     @Test(arguments: [Duration.seconds(10), nil])
     func cancellingTheCallerStopsTheWaitAtOnceCancelsTheWorkAndHandsOverItsLateEndAsCancelled(
         within limit: Duration?
     ) async throws {
         let clock = ManualClock()
+        var sleeps = clock.sleeps.makeAsyncIterator()
         let work = HeldWork()
         let (lateEnds, lateEnd) = AsyncStream<LateEnd>.makeStream()
         let caller = Task {
@@ -143,6 +150,7 @@ struct DeadlineTests {
             )
         }
         await work.waitUntilStarted()
+        if let limit { #expect(await sleeps.next()?.offset == limit) }
         caller.cancel()
         await #expect(throws: WorkError.cancelled) { try await caller.value }
         #expect(clock.waitingSleepCount == 0)
