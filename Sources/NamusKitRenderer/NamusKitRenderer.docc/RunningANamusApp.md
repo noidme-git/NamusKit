@@ -143,8 +143,9 @@ has no timeout: its call then ends only as the work ends or as its list is cance
 A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
 `actionsPerRun` actions, and yields to the screen as it goes. A run its budget ends stops where it is, as a cancelled
 one does: no `then`, `catch` or `finally` runs after, so a definition mustn't count on its `finally` to undo state in
-a run that long. A control's `change` list runs only from a person's edit, never from a `state.set`, so two fields
-can't feed each other.
+a run that long. A control's `change` list runs only from a person's edit that changed the state it's bound to, never
+from a `state.set`, so two fields can't feed each other, and never for an edit that set the value already held, as
+a picker's when the person picks the option already chosen.
 
 The renderer provides these capabilities itself, each through a seam in the configuration, and refuses each as
 unavailable when the seam is missing:
