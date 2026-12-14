@@ -11,10 +11,17 @@
 /// tree.firstError?.code   // N1030, unexpectedToken: `:` was expected before `integer`
 /// ```
 public enum Parser {
+    /// The most brackets open at once that a file may have for the parser to read it on the calling thread. A file
+    /// that nests deeper is read on a thread with a large stack (``LargeStack``), since the parser's depth grows
+    /// with the nesting.
+    static let nestingReadInPlace = 16
+
     /// Reads `source` into a tree.
     public static func parse(_ source: SourceFile) -> SyntaxTree {
-        var reader = SyntaxReader(Lexer.lex(source))
-        let tree = reader.read()
+        let reader = SyntaxReader(Lexer.lex(source))
+        let tree = reader.deepestNesting <= nestingReadInPlace
+            ? reader.reading()
+            : LargeStack.run { reader.reading() }
         guard tree.lexed.stop == nil, tree.syntaxErrors.isEmpty else { return tree }
         return tree.adding(CommentPlacement.misplacedComments(in: tree))
     }

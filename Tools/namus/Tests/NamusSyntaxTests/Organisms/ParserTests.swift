@@ -186,6 +186,33 @@ struct ParserErrorTests {
         #expect(firstSyntaxError(text) == error)
     }
 
+    @Test func theDeepestNestingAFileMayHaveReadsOnAnyThread() {
+        // 64 brackets open at once is the most a file may have (4.13): one block and 63 parentheses here. A
+        // test runs on a secondary thread, whose stack is small.
+        let text = "func f() -> integer {\n  return " + String(repeating: "(", count: 63) + "1"
+            + String(repeating: ")", count: 63) + "\n}\n"
+        let tree = parsed(text)
+        #expect(tree.errors.isEmpty)
+        #expect(tree.printed == Array(text.utf8))
+    }
+
+    /// Files nested as deep as the parser reads on the calling thread: calls, and blocks.
+    static let nestedInPlace: [String] = {
+        let depth = Parser.nestingReadInPlace - 1
+        let calls = "func f() -> integer {\n  return " + String(repeating: "f(", count: depth) + "1"
+            + String(repeating: ")", count: depth) + "\n}\n"
+        let blocks = "screen A() {\n  action go() {\n" + String(repeating: "if x {\n", count: depth - 1) + "f()\n"
+            + String(repeating: "}\n", count: depth - 1) + "  }\n}\n"
+        return [calls, blocks]
+    }()
+
+    @Test(arguments: nestedInPlace)
+    func aFileNestedAsDeepAsTheCallingThreadTakesReads(text: String) {
+        let tree = parsed(text)
+        #expect(tree.errors.isEmpty)
+        #expect(tree.printed == Array(text.utf8))
+    }
+
     @Test(arguments: [
         "screen A() {\n  state: 5\n}\n",
         "test \"taps\" {\n  tap Button \"Add\"\n  advance 5s\n  expect shows \"Added\", length <= 280\n}\n",

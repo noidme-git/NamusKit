@@ -136,6 +136,15 @@ struct SyntaxReader {
         return (keyword?.isHard == true ? .hardKeyword : .identifier, keyword)
     }
 
+    /// The most brackets open at once anywhere in the tokens.
+    var deepestNesting: Int { depth.max() ?? 0 }
+
+    /// The tree of the whole file, read by a copy of this reader.
+    func reading() -> SyntaxTree {
+        var reader = self
+        return reader.read()
+    }
+
     /// Reads the whole file, and gives the tree.
     mutating func read() -> SyntaxTree {
         file()
