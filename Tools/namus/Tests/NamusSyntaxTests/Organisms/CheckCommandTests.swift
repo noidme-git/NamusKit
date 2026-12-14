@@ -61,6 +61,15 @@ struct CheckCommandTests {
             == CommandResult(output: "{\n  \"diagnostics\": []\n}\n", errorOutput: "", status: 0))
     }
 
+    @Test func aFileWithASyntaxErrorReportsItsFirstErrorOnly() {
+        // A file being typed: an open `{` and an unfinished line. The unclosed bracket is found at the end of the
+        // file but points at the bracket, so the order of a list (7.4) would put it before the error found first.
+        let files = MemoryFileSystem(["A.nms": "screen A() {\n  state x integer\n"])
+        let result = CheckCommand(fileSystem: files).run(paths: ["A.nms"], json: false)
+        #expect(result.output == "A.nms:2:11: error N1030 unexpectedToken: Expected `:`, found `integer`.\n")
+        #expect(result.status == 1)
+    }
+
     @Test func aFileGivenByItsPathIsReportedByThatPath() {
         let files = MemoryFileSystem(["shop/screens/Home.nms": "screen Home() {\n  state 5: integer plain = 0\n}\n"])
         let result = CheckCommand(fileSystem: files).run(paths: ["shop/screens/Home.nms"], json: false)

@@ -104,11 +104,15 @@ public struct SyntaxTree: Sendable {
     /// The error a compiler and a formatter report first for the file (2.3, 4.6), or nil when it has none.
     public var firstError: Diagnostic? { errors.first }
 
-    /// What a compiler reports for the file from reading it: its lexical and syntax errors when it has any, and
-    /// otherwise its value checks (4.1), which a formatter doesn't report.
+    /// What a compiler reports for the file from reading it: its first error (``firstError``) alone when it has a
+    /// lexical or syntax error, and otherwise its value checks (4.1), which a formatter doesn't report.
+    ///
+    /// The first error alone, because a list of diagnostics is ordered by span (7.4), which isn't the order errors
+    /// are found in: an unclosed bracket is found at the end of the file but points at the bracket, so it would come
+    /// before a syntax error found earlier, which 2.3 says comes first. After a syntax error a compiler may stop
+    /// reporting for the file (2.3), as this does.
     public var diagnostics: [Diagnostic] {
-        let errors = errors
-        return errors.isEmpty ? lexed.valueChecks : errors
+        firstError.map { [$0] } ?? lexed.valueChecks
     }
 
     /// The bytes the tree prints: each token's ignored text and then the token, in the order the tree holds them.
