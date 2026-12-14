@@ -1,0 +1,7 @@
+type Box {
+  size: integer plain
+}
+
+type Box<T> {
+  value: T plain
+}

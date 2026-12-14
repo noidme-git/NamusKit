@@ -1,0 +1,71 @@
+screen Full() {
+  state s1: integer plain = 0
+  state s2: integer plain = 0
+  state s3: integer plain = 0
+  state s4: integer plain = 0
+  state s5: integer plain = 0
+  state s6: integer plain = 0
+  state s7: integer plain = 0
+  state s8: integer plain = 0
+  state s9: integer plain = 0
+  state s10: integer plain = 0
+  state s11: integer plain = 0
+  state s12: integer plain = 0
+  state s13: integer plain = 0
+  state s14: integer plain = 0
+  state s15: integer plain = 0
+  state s16: integer plain = 0
+  state s17: integer plain = 0
+  state s18: integer plain = 0
+  state s19: integer plain = 0
+  state s20: integer plain = 0
+  state s21: integer plain = 0
+  state s22: integer plain = 0
+  state s23: integer plain = 0
+  state s24: integer plain = 0
+  state s25: integer plain = 0
+  state s26: integer plain = 0
+  state s27: integer plain = 0
+  state s28: integer plain = 0
+  state s29: integer plain = 0
+  state s30: integer plain = 0
+  state s31: integer plain = 0
+  state s32: integer plain = 0
+  state s33: integer plain = 0
+  state s34: integer plain = 0
+  state s35: integer plain = 0
+  state s36: integer plain = 0
+  state s37: integer plain = 0
+  state s38: integer plain = 0
+  state s39: integer plain = 0
+  state s40: integer plain = 0
+  state s41: integer plain = 0
+  state s42: integer plain = 0
+  state s43: integer plain = 0
+  state s44: integer plain = 0
+  state s45: integer plain = 0
+  state s46: integer plain = 0
+  state s47: integer plain = 0
+  state s48: integer plain = 0
+  state s49: integer plain = 0
+  state s50: integer plain = 0
+  state s51: integer plain = 0
+  state s52: integer plain = 0
+  state s53: integer plain = 0
+  state s54: integer plain = 0
+  state s55: integer plain = 0
+  state s56: integer plain = 0
+  state s57: integer plain = 0
+  state s58: integer plain = 0
+  state s59: integer plain = 0
+  state s60: integer plain = 0
+  state s61: integer plain = 0
+  state s62: integer plain = 0
+  state s63: integer plain = 0
+  state s64: integer plain = 0
+  state s65: integer plain = 0
+
+  body {
+    Text("Full")
+  }
+}

@@ -552,6 +552,48 @@
    }
   },
   {
+   "id": "check-N0110-spec-8-5-3",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0110-spec-8-5-3",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Pages.nms",
+    "span": {
+     "start": 39,
+     "end": 47,
+     "line": 2,
+     "column": 23
+    }
+   }
+  },
+  {
+   "id": "check-N0417-spec-8-5-3",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0417-spec-8-5-3",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0417",
+    "file": "Order.nms",
+    "span": {
+     "start": 97,
+     "end": 99,
+     "line": 5,
+     "column": 16
+    }
+   }
+  },
+  {
    "id": "check-N0401-spec-8-5-4",
    "kind": "check",
    "classes": [
@@ -988,6 +1030,48 @@
      "start": 62,
      "end": 67,
      "line": 3,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "check-N0403-spec-8-11-3",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N0403-spec-8-11-3",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0403",
+    "file": "Later.nms",
+    "span": {
+     "start": 61,
+     "end": 62,
+     "line": 4,
+     "column": 14
+    }
+   }
+  },
+  {
+   "id": "check-N0606-spec-8-11-3",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N0606-spec-8-11-3",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0606",
+    "file": "Ask.nms",
+    "span": {
+     "start": 251,
+     "end": 256,
+     "line": 9,
      "column": 5
     }
    }
@@ -4408,6 +4492,648 @@
    "note": "The value is an identifier, as 0.1 takes there, and a token: a secret pasted where a name goes."
   },
   {
+   "id": "check-N1107-call-of-a-call",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.6",
+   "input": "check/N1107-call-of-a-call",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1107",
+    "file": "Calls.nms",
+    "span": {
+     "start": 66,
+     "end": 75,
+     "line": 3,
+     "column": 18
+    }
+   },
+   "note": "The file parses (5.9), and a callee is names joined by `.` or an implicit member: a value cannot be called."
+  },
+  {
+   "id": "check-N1901-list-literal-in-a-formula",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "10.2",
+   "input": "check/N1901-list-literal-in-a-formula",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Tagged.nms",
+    "span": {
+     "start": 60,
+     "end": 61,
+     "line": 3,
+     "column": 17
+    }
+   },
+   "note": "D38: the list is a constant, but the call that holds it is not, so the list would be part of a formula, and a formula has no list."
+  },
+  {
+   "id": "check-N0401-coalesce-after-a-value",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.5",
+   "input": "check/N0401-coalesce-after-a-value",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Count.nms",
+    "span": {
+     "start": 63,
+     "end": 68,
+     "line": 3,
+     "column": 18
+    }
+   },
+   "note": "The left operand of `??` is not optional, so its fallback could never be used."
+  },
+  {
+   "id": "check-N0407-error-stops-at-its-expression",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.5",
+   "input": "check/N0407-error-stops-at-its-expression",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Count.nms",
+    "span": {
+     "start": 64,
+     "end": 69,
+     "line": 3,
+     "column": 18
+    },
+    "candidates": [
+     "count",
+     "env",
+     "app",
+     "settings"
+    ]
+   },
+   "note": "`cuont` has no type, so the `??` around it reports nothing: no N0401 follows."
+  },
+  {
+   "id": "check-N0403-empty-action",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.3",
+   "input": "check/N0403-empty-action",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0403",
+    "file": "Reset.nms",
+    "span": {
+     "start": 34,
+     "end": 35,
+     "line": 2,
+     "column": 18
+    }
+   }
+  },
+  {
+   "id": "check-N0110-max-zero",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0110-max-zero",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Bounds.nms",
+    "span": {
+     "start": 43,
+     "end": 44,
+     "line": 2,
+     "column": 26
+    }
+   },
+   "note": "`max n` is from 1 to 65,536."
+  },
+  {
+   "id": "check-N0417-initial-out-of-range",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0417-initial-out-of-range",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0417",
+    "file": "Bounds.nms",
+    "span": {
+     "start": 62,
+     "end": 64,
+     "line": 2,
+     "column": 45
+    }
+   },
+   "note": "The initial value is outside the range."
+  },
+  {
+   "id": "check-N0109-refinement-on-an-integer",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0109-refinement-on-an-integer",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "Bounds.nms",
+    "span": {
+     "start": 41,
+     "end": 47,
+     "line": 2,
+     "column": 24
+    }
+   },
+   "note": "`max` is for a `string` or an `id`: 0.1 gives `maxLength` to text alone."
+  },
+  {
+   "id": "check-N0401-decimal-bound-on-an-integer",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.3",
+   "input": "check/N0401-decimal-bound-on-an-integer",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Bounds.nms",
+    "span": {
+     "start": 44,
+     "end": 47,
+     "line": 2,
+     "column": 27
+    }
+   },
+   "note": "Each bound is a value of the state's type."
+  },
+  {
+   "id": "check-N0110-page-size",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N0110-page-size",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "feeds.nms",
+    "span": {
+     "start": 100,
+     "end": 103,
+     "line": 5,
+     "column": 13
+    }
+   },
+   "note": "No source reads the endpoint, and its values are checked all the same, at step 3 (8.8.5)."
+  },
+  {
+   "id": "check-N0110-max-response-bytes",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N0110-max-response-bytes",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "feeds.nms",
+    "span": {
+     "start": 108,
+     "end": 112,
+     "line": 5,
+     "column": 21
+    }
+   },
+   "note": "No source reads the endpoint, and its values are checked all the same, at step 3 (8.8.5)."
+  },
+  {
+   "id": "check-N0110-zero-timeout",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N0110-zero-timeout",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "feeds.nms",
+    "span": {
+     "start": 99,
+     "end": 101,
+     "line": 5,
+     "column": 12
+    }
+   },
+   "note": "No source reads the endpoint, and its values are checked all the same, at step 3 (8.8.5)."
+  },
+  {
+   "id": "check-N0110-zero-cache-age",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N0110-zero-cache-age",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "feeds.nms",
+    "span": {
+     "start": 111,
+     "end": 113,
+     "line": 5,
+     "column": 24
+    }
+   },
+   "note": "No source reads the endpoint, and its values are checked all the same, at step 3 (8.8.5)."
+  },
+  {
+   "id": "check-N0109-empty-path",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.5",
+   "input": "check/N0109-empty-path",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "feeds.nms",
+    "span": {
+     "start": 80,
+     "end": 82,
+     "line": 4,
+     "column": 9
+    }
+   },
+   "note": "`\"\"` is one segment, and it is empty."
+  },
+  {
+   "id": "check-N0110-seventeen-image-hosts",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0110-seventeen-image-hosts",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "app.nms",
+    "span": {
+     "start": 40,
+     "end": 427,
+     "line": 3,
+     "column": 15
+    }
+   },
+   "note": "The hosts come from one list literal, so the span is the whole literal."
+  },
+  {
+   "id": "check-N0109-locale-form",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0109-locale-form",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 44,
+     "end": 51,
+     "line": 3,
+     "column": 19
+    }
+   }
+  },
+  {
+   "id": "check-N0109-tab-system-image",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0109-tab-system-image",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 155,
+     "end": 162,
+     "line": 10,
+     "column": 18
+    }
+   },
+   "note": "A system image name has no capital letter."
+  },
+  {
+   "id": "check-N0110-seventeen-parameters",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0110-seventeen-parameters",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Wide.nms",
+    "span": {
+     "start": 323,
+     "end": 326,
+     "line": 1,
+     "column": 324
+    }
+   },
+   "note": "Too many parameters: the span is the first token of the seventeenth."
+  },
+  {
+   "id": "check-N0110-sixty-five-states",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0110-sixty-five-states",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Full.nms",
+    "span": {
+     "start": 1993,
+     "end": 1998,
+     "line": 66,
+     "column": 3
+    }
+   },
+   "note": "Too many state members: the span is the word `state` of the sixty-fifth."
+  },
+  {
+   "id": "check-N0110-long-verbatim",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0110-long-verbatim",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "Brand.nms",
+    "span": {
+     "start": 44,
+     "end": 247,
+     "line": 3,
+     "column": 19
+    }
+   },
+   "note": "`verbatim(s)` holds 1 to 200 characters, and this one holds 201."
+  },
+  {
+   "id": "check-N1901-list-of-lists",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "10.2",
+   "input": "check/N1901-list-of-lists",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1901",
+    "file": "Grid.nms",
+    "span": {
+     "start": 19,
+     "end": 38,
+     "line": 1,
+     "column": 20
+    }
+   },
+   "note": "D45: the types of the 0.1 schemas have no list of lists."
+  },
+  {
+   "id": "check-N0118-formula-nodes",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "11.10",
+   "input": "check/N0118-formula-nodes",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118",
+    "file": "Sum.nms",
+    "span": {
+     "start": 98,
+     "end": 359,
+     "line": 6,
+     "column": 8
+    }
+   },
+   "note": "`screen.count + 1 + … > 0 && screen.isOn` has 129 syntax nodes: 2 for the path, 2 for each `+ 1`, 2 for `> 0`, and 3 for `&& screen.isOn`."
+  },
+  {
+   "id": "check-N0118-formula-depth",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "11.10",
+   "input": "check/N0118-formula-depth",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118",
+    "file": "Deep.nms",
+    "span": {
+     "start": 76,
+     "end": 161,
+     "line": 5,
+     "column": 18
+    }
+   },
+   "note": "Each argument of a call is one level deeper, so `screen.count` is at depth 17. Parentheses in the source would not count: lowering leaves out those the levels do not need (9.3)."
+  },
+  {
+   "id": "check-N0118-formula-length",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "11.10",
+   "input": "check/N0118-formula-length",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118",
+    "file": "Long.nms",
+    "span": {
+     "start": 49,
+     "end": 555,
+     "line": 3,
+     "column": 8
+    }
+   },
+   "note": "The source expression has 506 characters, and the formula it lowers to, `params.tag == '…'`, has 513: the limit applies to the formula."
+  },
+  {
+   "id": "check-N0110-three-hundred-and-one-screens",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0110-three-hundred-and-one-screens",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "S300.nms",
+    "span": {
+     "start": 0,
+     "end": 6,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "With the corpus's Home, the project has 301 screens. In the order of 7.4, the 301st is S300."
+  },
+  {
+   "id": "check-N0110-257-endpoints",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.12",
+   "input": "check/N0110-257-endpoints",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110",
+    "file": "e5.nms",
+    "span": {
+     "start": 0,
+     "end": 8,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "A library file holds at most 64 endpoints, and the project at most 256. The 257th, in the order of 7.4, is the one in e5.nms."
+  },
+  {
+   "id": "check-N0109-capability-twice",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.1",
+   "input": "check/N0109-capability-twice",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 140,
+     "end": 148,
+     "line": 9,
+     "column": 19
+    }
+   },
+   "note": "The list lowers to `capabilities`, whose elements differ, so the code is the IR's, found at step 3."
+  },
+  {
+   "id": "check-N0318-name-before-type-parameters",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "10.1",
+   "input": "check/N0318-name-before-type-parameters",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0318",
+    "file": "boxes.nms",
+    "span": {
+     "start": 41,
+     "end": 44,
+     "line": 5,
+     "column": 6
+    }
+   },
+   "others": [
+    {
+     "code": "N1901",
+     "file": "boxes.nms",
+     "span": {
+      "start": 44,
+      "end": 45,
+      "line": 5,
+      "column": 9
+     }
+    },
+    {
+     "code": "N1901",
+     "file": "boxes.nms",
+     "span": {
+      "start": 59,
+      "end": 60,
+      "line": 6,
+      "column": 10
+     }
+    }
+   ],
+   "note": "The construct of D8 is the type parameters alone, so the record's name is checked as usual, and a read of `T` is N1901 at the name (10.1)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -4814,6 +5540,20 @@
    "expect": {
     "outcome": "accepted",
     "outline": "parse/associativity/outline.txt"
+   }
+  },
+  {
+   "id": "parse-coalesce-and-postfix",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.9",
+   "input": "parse/coalesce-and-postfix/pick.nms",
+   "expect": {
+    "outcome": "accepted",
+    "outline": "parse/coalesce-and-postfix/outline.txt"
    }
   },
   {
@@ -6242,6 +6982,551 @@
     "outcome": "accepted"
    },
    "note": "A case's name is a name (8.7.4, rule 2): an element of a list state's initial value, and a string literal that 0.1 typing makes a case: a branch of `? :` whose place takes an enumeration, the right operand of `??`, and the value `contains` looks for."
+  },
+  {
+   "id": "lower-postfix-and-grouping",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.3",
+   "input": "lower/postfix-and-grouping/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/pick.namus.json": "lower/postfix-and-grouping/screens/pick.namus.json"
+    }
+   },
+   "note": "A field access and an index follow a call or parentheses as they follow a name. The 0.1 formula groups `-` and `??` to the left (11.10), and the source groups `??` to the right (5.9), so `p ?? q ?? 0` keeps the parentheses that 0.1 needs."
+  },
+  {
+   "id": "check-runtime-formula-of-512-characters",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/actions/keep/0/with/note",
+        "value": {
+         "=": "screen.saved ? screen.draft : 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "A formula of 512 characters, the most 0.1 §16 allows."
+  },
+  {
+   "id": "check-N0118-runtime-formula-of-513-characters",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/actions/keep/0/with/note",
+        "value": {
+         "=": "screen.saved ? screen.draft : 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118"
+   },
+   "note": "A formula's length has the code of a formula's limits, N0118, and not N0110 (11.10)."
+  },
+  {
+   "id": "check-runtime-formula-of-128-nodes",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "fragments/card.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/body/props/text/args/0/=",
+        "value": "params.count + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "2 syntax nodes for the path and 2 for each `+ 1`: 128, the most 0.1 §16 allows."
+  },
+  {
+   "id": "check-N0118-runtime-formula-of-129-nodes",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "fragments/card.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/body/props/text/args/0/=",
+        "value": "abs(params.count) + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118"
+   },
+   "note": "The call is one syntax node more, and a function's name is not one: 129 (11.10)."
+  },
+  {
+   "id": "check-runtime-formula-16-deep",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "fragments/card.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/body/props/text/args/0/=",
+        "value": "(((((((((((((((params.count)))))))))))))))"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "Fifteen pairs of parentheses put the path at depth 16, the most 0.1 §16 allows. Parentheses are not syntax nodes."
+  },
+  {
+   "id": "check-N0118-runtime-formula-17-deep",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "fragments/card.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/body/props/text/args/0/=",
+        "value": "((((((((((((((((params.count))))))))))))))))"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0118"
+   },
+   "note": "Sixteen pairs of parentheses put the path at depth 17."
+  },
+  {
+   "id": "check-runtime-actions-4-deep",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/actions/keep",
+        "value": [
+         {
+          "do": "api.send",
+          "endpoint": "account.save",
+          "with": {
+           "note": {
+            "=": "screen.draft"
+           }
+          },
+          "then": [
+           {
+            "do": "api.send",
+            "endpoint": "account.save",
+            "with": {
+             "note": {
+              "=": "screen.draft"
+             }
+            },
+            "then": [
+             {
+              "do": "api.send",
+              "endpoint": "account.save",
+              "with": {
+               "note": {
+                "=": "screen.draft"
+               }
+              },
+              "then": [
+               {
+                "do": "state.set",
+                "path": "screen.saved",
+                "value": true
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "The named list is at depth 1, and each `then` list one deeper: the last is at depth 4."
+  },
+  {
+   "id": "check-N0606-runtime-actions-5-deep",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/actions/keep",
+        "value": [
+         {
+          "do": "api.send",
+          "endpoint": "account.save",
+          "with": {
+           "note": {
+            "=": "screen.draft"
+           }
+          },
+          "then": [
+           {
+            "do": "api.send",
+            "endpoint": "account.save",
+            "with": {
+             "note": {
+              "=": "screen.draft"
+             }
+            },
+            "then": [
+             {
+              "do": "api.send",
+              "endpoint": "account.save",
+              "with": {
+               "note": {
+                "=": "screen.draft"
+               }
+              },
+              "then": [
+               {
+                "do": "api.send",
+                "endpoint": "account.save",
+                "with": {
+                 "note": {
+                  "=": "screen.draft"
+                 }
+                },
+                "then": [
+                 {
+                  "do": "state.set",
+                  "path": "screen.saved",
+                  "value": true
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0606"
+   },
+   "note": "The last `then` list is at depth 5 (11.10)."
+  },
+  {
+   "id": "check-N0110-runtime-zero-timeout",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/account.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/endpoints/settings/timeout",
+        "value": "PT0S"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "No limit is zero (P5): a timeout is more than zero."
+  },
+  {
+   "id": "check-N0110-runtime-zero-cache-age",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/account.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/sources/profile/cache",
+        "value": {
+         "maxAge": "PT0S",
+         "storage": "memory"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0110"
+   },
+   "note": "No limit is zero (P5): a cache's maxAge is more than zero."
+  },
+  {
+   "id": "check-N0109-runtime-capability-twice",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "app.namus.json",
+      "ops": [
+       {
+        "op": "replace",
+        "path": "/capabilities",
+        "value": [
+         "api.send",
+         "link.open",
+         "link.open"
+        ]
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109"
+   },
+   "note": "The elements of `capabilities` differ (11.10), as a source's `needs` does (8.8.1)."
+  },
+  {
+   "id": "check-runtime-case-name-beside-an-optional",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "8.7.4",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/account.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/types/Stage",
+        "value": {
+         "enum": [
+          "quantityOfItemsInBasketForCheckout2",
+          "done"
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/maybe",
+        "value": {
+         "initial": null,
+         "type": "Stage?"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/actions/clear/-",
+        "value": {
+         "do": "state.set",
+         "path": "screen.saved",
+         "value": {
+          "=": "screen.maybe == 'quantityOfItemsInBasketForCheckout2'"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "Beside an operand of an optional enumeration type, a string literal of `==` is a case's name (8.7.4, rule 2), so the test does not read it, though it looks like a token."
+  },
+  {
+   "id": "check-runtime-postfix-after-any-primary",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.10",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/home.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/state/names",
+        "value": {
+         "initial": [
+          "a",
+          "b"
+         ],
+         "type": "list<string>"
+        }
+       },
+       {
+        "op": "add",
+        "path": "/actions/clear/-",
+        "value": {
+         "do": "state.set",
+         "path": "screen.draft",
+         "value": {
+          "=": "take(screen.names, 2)[0]"
+         }
+        }
+       },
+       {
+        "op": "add",
+        "path": "/actions/clear/-",
+        "value": {
+         "do": "state.set",
+         "path": "screen.draft",
+         "value": {
+          "=": "(screen.saved ? screen.names : screen.names)[1]"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "An index may follow a call or a formula in parentheses (11.10, rule 1)."
   }
  ]
 }

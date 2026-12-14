@@ -1,0 +1,5 @@
+screen Count(count: integer? plain) {
+  body {
+    Badge(count: cuont ?? 0)
+  }
+}
