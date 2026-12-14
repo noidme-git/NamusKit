@@ -146,6 +146,7 @@ extension FileChecker {
 
     /// The block of an atom's call: its children, slot fills and `on` handlers.
     private mutating func callBlock(_ block: SyntaxNode?, of atom: Vocabulary.Atom, in scope: LocalScope) {
+        var events: Set<String> = []
         for item in block?.nodes ?? [] {
             switch item.kind {
             case .slotFill:
@@ -160,19 +161,27 @@ extension FileChecker {
                 }
                 viewBlock(item.node(.block), in: scope)
             case .onHandler:
-                handler(item, events: atom.events.map(\.name), of: "`\(atom.name)`", in: scope)
+                handler(item, events: atom.events.map(\.name), of: "`\(atom.name)`", seen: &events, in: scope)
             default:
                 view(item, in: scope)
             }
         }
     }
 
-    /// An `on` handler of one of `events`: an action block (8.10).
-    mutating func handler(_ node: SyntaxNode, events: [String], of owner: String, in scope: LocalScope) {
+    /// An `on` handler of one of `events`: an action block (8.10). A second handler of an event that `seen` holds
+    /// is N1104 at its event's name (8.8.2).
+    mutating func handler(
+        _ node: SyntaxNode, events: [String], of owner: String, seen: inout Set<String>, in scope: LocalScope
+    ) {
         guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "on" }) else { return }
         guard events.contains(text(name)) else {
             reportUnknown(.unknownEvent, text(name), at: span(name), among: events, "among the events of \(owner)")
             return
+        }
+        if !seen.insert(text(name)).inserted {
+            report(.givenTwice, at: span(name), rule: "8.8.2", found: text(name),
+                   "\(owner.prefix(1).uppercased() + owner.dropFirst()) has a handler of `\(text(name))` already. "
+                   + "Join the two.")
         }
         if let payload = node.node(.payloadNames), let open = payload.tokens.first {
             reportLater("an `on` handler with payload names", at: span(open))

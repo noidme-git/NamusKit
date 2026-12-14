@@ -31,4 +31,9 @@ struct Findings: Sendable {
     var counted: [Diagnostic] {
         hasSourceError ? source : source + intermediateRepresentation
     }
+
+    /// The diagnostics of step 5 that count: none when steps 1 to 3 found an error.
+    var countedOfStep5: [Diagnostic] {
+        hasSourceError ? [] : intermediateRepresentation
+    }
 }

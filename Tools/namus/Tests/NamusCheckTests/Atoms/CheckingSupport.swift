@@ -31,3 +31,26 @@ func withCorpus(_ files: [String: String]) -> [String: String] {
     project.merge(files) { $1 }
     return project
 }
+
+/// Where the `occurrence`th `needle` starts in `text`, written `line:column` as ``written(_:)`` writes a span, for
+/// ASCII text; `nowhere` when `text` holds fewer.
+func position(of needle: String, _ occurrence: Int = 1, in text: String) -> String {
+    var line = 1
+    var column = 1
+    var found = 0
+    var rest = Substring(text)
+    while !rest.isEmpty {
+        if rest.hasPrefix(needle) {
+            found += 1
+            if found == occurrence { return "\(line):\(column)" }
+        }
+        if rest.first == "\n" {
+            line += 1
+            column = 1
+        } else {
+            column += 1
+        }
+        rest = rest.dropFirst()
+    }
+    return "nowhere"
+}

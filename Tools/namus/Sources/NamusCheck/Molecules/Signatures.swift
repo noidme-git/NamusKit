@@ -29,15 +29,30 @@ struct Symbol: Sendable {
     }
 }
 
-/// An endpoint's signature (8.8.5): its parameters, its result, and whether it has a `backend`, which makes a call
-/// of it an effect (8.11.2).
+/// An endpoint's signature (8.8.5): its parameters, its result, and where its data comes from, which makes a call
+/// of it an effect (8.11.2) or the value of a source (8.8.6).
 struct EndpointSignature: Sendable {
     /// Its parameters, in order.
     let parameters: [Symbol]
     /// Its result type.
     let result: StaticType?
-    /// Whether it has a `backend` property.
-    let hasBackend: Bool
+    /// Where its data comes from: the first of the four properties it gives, or nil when it gives none.
+    let kind: EndpointKind?
+    /// The case of its `method`, such as `get`, when it gives one.
+    let method: String?
+
+    /// Whether it has a `backend` property, which makes a call of it an effect (8.11.2).
+    var hasBackend: Bool { kind == .backend }
+
+    /// Whether a `source` may read it (8.8.5): one with `backend` and `.get`, a provider, a socket or bundled
+    /// content.
+    var isSourceEndpoint: Bool {
+        switch kind {
+        case .backend?: method == "get"
+        case nil: false
+        default: true
+        }
+    }
 }
 
 /// What the declarations of a project give the bodies that use them: each screen's and component's parameters,

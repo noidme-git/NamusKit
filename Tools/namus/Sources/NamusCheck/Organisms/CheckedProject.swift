@@ -10,9 +10,12 @@ public struct CheckedProject: Sendable {
     /// What the check found out about the sources' nodes: types, resolved names and marks. Lowering (chapter 9)
     /// reads it when the project has no error of steps 1 to 3, and never checks again.
     package let model: CheckedModel
+    /// The diagnostics that step 5 of 8.1 found, the rules of the IR: none when steps 1 to 3 found an error.
+    package let ofStep5: Set<Diagnostic>
 
-    init(diagnostics: [Diagnostic], sources: [SyntaxTree], model: CheckedModel) {
+    init(diagnostics: [Diagnostic], ofStep5: [Diagnostic], sources: [SyntaxTree], model: CheckedModel) {
         self.diagnostics = diagnostics.sorted { $0.precedes($1) }
+        self.ofStep5 = Set(ofStep5)
         self.sources = sources
         self.model = model
     }

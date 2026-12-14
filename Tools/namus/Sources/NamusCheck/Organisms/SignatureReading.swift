@@ -80,6 +80,7 @@ struct SignatureReading {
             findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "type parameters"))
         }
         let fields = declared.node.node(.fieldBlock)?.nodes.filter { $0.kind == .field } ?? []
+        if readable { reportCount(fields.count, of: declared, "fields", &findings) }
         let symbols = fields.compactMap { field -> Symbol? in
             guard let name = field.ownTokens.first else { return nil }
             let type = readable ? typeSpec(field.node(.typeSpec), in: tree, &findings, &model) : nil
@@ -96,6 +97,7 @@ struct SignatureReading {
             findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "type parameters"))
         }
         let cases = declared.node.node(.caseBlock)?.nodes.filter { $0.kind == .enumCase } ?? []
+        if readable { reportCount(cases.count, of: declared, "cases", &findings) }
         let names = cases.compactMap { enumCase -> Symbol? in
             if readable, let payload = enumCase.node(.payloadFields), let open = payload.tokens.first {
                 findings.report(LaterConstructs.diagnostic(tree, tree.span(open), "a case with a payload"))
@@ -105,6 +107,17 @@ struct SignatureReading {
         }
         if readable { reportDuplicates(names, in: tree, &findings) }
         return names.map(\.name)
+    }
+
+    /// The rule of fields and cases (8.8.4): a record has 1 to 64 fields and an enumeration 1 to 64 cases, as the
+    /// 0.1 shapes bound them; every one written counts, a case with a payload included. Outside, N0110 at the name.
+    private func reportCount(_ count: Int, of declared: Declared, _ what: String, _ findings: inout Findings) {
+        let bounds = 1...64
+        guard !bounds.contains(count), let name = declared.node.declaredName(in: declared.tree) else { return }
+        let tree = declared.tree
+        findings.report(Diagnostic(.outOfRange, file: tree.source.path, at: .span(tree.span(name)), rule: "8.8.4",
+                                   found: tree.text(name), message: "`\(tree.text(name))` has \(count) \(what); it "
+                                       + "has 1 to 64."))
     }
 
     /// The endpoints of a library file.
@@ -122,9 +135,13 @@ struct SignatureReading {
                 parameters.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name)))
             }
             let result = readable ? typeSpec(declared.node.node(.typeSpec), in: tree, &findings, &model) : nil
-            let properties = declared.node.node(.propertyBlock)?.nodes ?? []
-            let hasBackend = properties.contains { $0.kind == .property && $0.tokens.first.map(tree.text) == "backend" }
-            endpoints[declared.name] = EndpointSignature(parameters: parameters, result: result, hasBackend: hasBackend)
+            let properties = declared.node.node(.propertyBlock)?.nodes.filter { $0.kind == .property } ?? []
+            let names = properties.compactMap { $0.tokens.first.map(tree.text) }
+            let kind = names.lazy.compactMap(EndpointKind.init(rawValue:)).first
+            let method = properties.first { $0.tokens.first.map(tree.text) == "method" }?.nodes.last
+                .flatMap { $0.kind == .implicitMemberExpression ? $0.ownTokens.last.map(tree.text) : nil }
+            endpoints[declared.name] = EndpointSignature(parameters: parameters, result: result, kind: kind,
+                                                         method: method)
         }
         return endpoints
     }

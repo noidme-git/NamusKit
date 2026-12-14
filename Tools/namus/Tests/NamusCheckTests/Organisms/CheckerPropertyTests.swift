@@ -6,14 +6,11 @@ import Testing
 /// Properties of checking any project: the check always ends, within a fixed budget of cases and time, on runs of
 /// tokens put where a project's files take them, on the projects of the check vectors broken by small edits, and on
 /// chains as long as a file may hold. Its diagnostics are the same on every run, each reported once, each in a file
-/// of the project with a span inside that file; a file with a reading error reports that error alone (2.3); and an
-/// error of step 5 never stands beside an error of steps 1 to 3 (8.1).
+/// of the project with a span inside that file; a file with a reading error reports that error alone (2.3); an
+/// error of step 5 never stands beside an error of steps 1 to 3 (8.1); and step 5 reports only codes of the IR.
 @Suite(.timeLimit(.minutes(1)))
 struct CheckerPropertyTests {
     // MARK: - The properties
-
-    /// The codes the check reports at step 5 of 8.1, and at no other step.
-    private static let step5Codes: Set<String> = ["N0109", "N0110", "N0118", "N0417"]
 
     /// What is wrong with the check of `files`, or nil when every property holds.
     static func violation(_ files: [ProjectFile]) -> String? {
@@ -38,9 +35,12 @@ struct CheckerPropertyTests {
                 return "\(name) stands beside its file's reading error"
             }
         }
-        let errors = Set(checked.diagnostics.filter { $0.severity == .error }.map(\.code.description))
-        if !errors.isDisjoint(with: step5Codes), !errors.isSubset(of: step5Codes) {
-            return "an error of step 5 stands beside one of steps 1 to 3: \(errors.sorted())"
+        let errors = checked.diagnostics.filter { $0.severity == .error }
+        if !checked.ofStep5.isEmpty, errors.contains(where: { !checked.ofStep5.contains($0) }) {
+            return "an error of step 5 stands beside one of steps 1 to 3: \(errors.map(\.code.description).sorted())"
+        }
+        if let other = checked.ofStep5.first(where: { $0.code.number >= 900 }) {
+            return "\(other.code), a code of the source, is reported at step 5, whose rules are the IR's (8.12)"
         }
         return nil
     }

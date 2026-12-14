@@ -30,6 +30,7 @@ public enum Checker {
         let scope = Declarations.collect(project, vocabulary: vocabulary, into: &findings)
         var declarations = DeclarationChecker(project, scope: scope, vocabulary: vocabulary, into: &findings)
         declarations.check(project, into: &findings)
-        return CheckedProject(diagnostics: findings.counted, sources: project.sources, model: declarations.model)
+        return CheckedProject(diagnostics: findings.counted, ofStep5: findings.countedOfStep5, sources: project.sources,
+                              model: declarations.model)
     }
 }
