@@ -10,14 +10,14 @@ import NamusKitLanguage
 /// last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`, however short a `refresh` the
 /// definition gives. A fetch that fails is tried again after a wait that starts at 30 seconds and doubles with each
 /// failure in a row, up to that refresh, through NamusKitCore's `Backoff`; up to half of each wait is taken away at
-/// random, so the devices of an app whose fetches failed together don't all fetch again together. A fetch cut short as
-/// the app stopped showing is tried again as soon as it shows. One that's refused as a whole (longer than its endpoint
-/// allows, badly signed, for another app, expired, or older than the last accepted) changes nothing; the values in
-/// force stay. The newest accepted payload is kept, as
-/// it came, in the store the app keeps state in, under a key of its own that a data wipe leaves alone: read back at
-/// the next run, it's checked again and used until it expires, and its sequence keeps an older payload, replayed or
-/// left on disk, from rolling a setting back. Once a payload's expiry passes, every setting goes back to its bundled
-/// default until a newer one arrives.
+/// random, so the devices of an app whose fetches failed together don't all fetch again together. A client that stops
+/// reading a payload longer than its endpoint allows, as ``APIBackendClient`` does, fails the fetch that way. A fetch
+/// cut short as the app stopped showing is tried again as soon as it shows. One that's refused as a whole (longer than
+/// its endpoint allows, badly signed, for another app, expired, or older than the last accepted) changes nothing; the
+/// values in force stay. The newest accepted payload is kept, as it came, in the store the app keeps state in, under a
+/// key of its own that a data wipe leaves alone: read back at the next run, it's checked again and used until it
+/// expires, and its sequence keeps an older payload, replayed or left on disk, from rolling a setting back. Once a
+/// payload's expiry passes, every setting goes back to its bundled default until a newer one arrives.
 ///
 /// It writes under "renderer.settings": at debug each fetch, and a kept payload that expired; at notice the settings
 /// applied, by count, and their expiry; at warning a fetch or a payload that failed, with the error's summary and when

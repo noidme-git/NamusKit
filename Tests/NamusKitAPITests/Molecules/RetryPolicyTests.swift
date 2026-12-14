@@ -79,7 +79,7 @@ struct RetryPolicyTests {
     static let lastingFailures: [APIError] = [
         status(400), status(401), status(403), status(404), status(409), status(501),
         .invalidURL, .encodingFailed(TestFailure()), .credentialUnavailable(TestFailure()),
-        .signingFailed(TestFailure()), .routeUnavailable, .decodingFailed(TestFailure()), .cancelled,
+        .signingFailed(TestFailure()), .routeUnavailable, .decodingFailed(TestFailure()), .responseTooLarge, .cancelled,
         .connectionFailed(URLError(.appTransportSecurityRequiresSecureConnection)),
         .connectionFailed(URLError(.serverCertificateUntrusted)), .connectionFailed(URLError(.dataNotAllowed))
     ]

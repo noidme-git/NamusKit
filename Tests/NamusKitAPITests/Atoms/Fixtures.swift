@@ -62,6 +62,7 @@ enum ErrorKind: Equatable, Sendable {
     case timedOut
     case unacceptableStatus(Int)
     case decodingFailed
+    case responseTooLarge
     case cancelled
 }
 
@@ -77,6 +78,7 @@ extension APIError {
         case .timedOut: .timedOut
         case .unacceptableStatus(let response, _): .unacceptableStatus(response.statusCode)
         case .decodingFailed: .decodingFailed
+        case .responseTooLarge: .responseTooLarge
         case .cancelled: .cancelled
         }
     }

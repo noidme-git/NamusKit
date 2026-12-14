@@ -69,6 +69,14 @@ public struct Endpoint<Response: Sendable>: Sendable {
     /// How this endpoint is retried; `nil` uses the client's policy.
     public var retryPolicy: RetryPolicy?
 
+    /// The most bytes the answer's body may hold; `nil`, the default, reads a body of any length.
+    ///
+    /// The client stops reading a body once it's longer than this, so a large or endless answer never fills memory. A
+    /// 2xx answer then fails with ``APIError/responseTooLarge``, which isn't retried. Any other answer fails by its
+    /// status as usual, its body cut to this length, so the status still decides whether the request is sent again. A
+    /// negative limit counts as 0.
+    public var maximumResponseBytes: Int?
+
     /// Reads a 2xx answer's body as the response.
     let decode: @Sendable (Data, HTTPURLResponse) throws -> Response
 
@@ -99,6 +107,7 @@ public struct Endpoint<Response: Sendable>: Sendable {
         self.isWrite = !method.isSafe
         self.timeout = nil
         self.retryPolicy = nil
+        self.maximumResponseBytes = nil
         self.decode = decode
     }
 }

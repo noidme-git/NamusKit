@@ -7,7 +7,8 @@ import Synchronization
 /// For every request the client builds the ``Endpoint``'s request under ``baseURL``. For each attempt it takes a write
 /// from the ``WriteBudget`` when the endpoint is a write, asks the ``NetworkRoute`` for a session, passes the request
 /// through the ``Middleware``, and sends it. When an attempt fails, the ``RetryPolicy`` decides whether to send it
-/// again and how long to wait first. A 2xx answer is decoded as the endpoint's response.
+/// again and how long to wait first. A 2xx answer is decoded as the endpoint's response. An endpoint with a
+/// ``Endpoint/maximumResponseBytes`` has its answer's body read no further than that.
 ///
 /// When an answer redirects a request to another origin, only the header fields that describe the content asked for
 /// go with it: `Accept`, `Accept-Encoding`, `Accept-Language`, `Content-Encoding`, `Content-Language`,
@@ -135,7 +136,13 @@ public final class APIClient: Sendable {
     ) async throws(APIError) -> Response {
         let budget = endpoint.isWrite ? writeBudget : nil
         let timeout = endpoint.timeout ?? self.timeout
-        let (body, response) = try await exchange(request, budget: budget, priority: priority, timeout: timeout)
+        let (body, response) = try await exchange(
+            request,
+            budget: budget,
+            priority: priority,
+            timeout: timeout,
+            readingAtMost: endpoint.maximumResponseBytes
+        )
         guard (200...299).contains(response.statusCode) else {
             let failure = APIError.unacceptableStatus(response, body: body)
             if response.statusCode == 429, let budget {
@@ -182,12 +189,14 @@ public final class APIClient: Sendable {
     /// The attempt takes a write from the budget first, so the route is asked only once the request can go. Then,
     /// within `timeout`, the route gives a session and the middleware passes the request on to the session. Every
     /// request the middleware sends after the first, such as one sent again with a renewed credential, takes a write
-    /// of its own, and a write whose request never left the device is given back.
+    /// of its own, and a write whose request never left the device is given back. Each answer's body is read up to
+    /// `limit` bytes, when there's one.
     private func exchange(
         _ request: URLRequest,
         budget: WriteBudget?,
         priority: WriteBudget.Priority,
-        timeout: Duration?
+        timeout: Duration?,
+        readingAtMost limit: Int?
     ) async throws(APIError) -> (Data, HTTPURLResponse) {
         guard !Task.isCancelled else { throw .cancelled }
         try await Self.takeWrite(from: budget, priority: priority)
@@ -200,7 +209,7 @@ public final class APIClient: Sendable {
                     try await Self.takeWrite(from: budget, priority: priority)
                 }
                 do throws(APIError) {
-                    return try await Self.transfer(request, on: session, guardedBy: redirectGuard)
+                    return try await Self.transfer(request, on: session, guardedBy: redirectGuard, readingAtMost: limit)
                 } catch {
                     if error.requestWasNeverSent {
                         await budget?.refund()
@@ -243,25 +252,6 @@ public final class APIClient: Sendable {
                 try await step.intercept(request, next: next)
             }
         }
-    }
-
-    /// Sends `request` on `session` and gives back its answer, whatever the status, following redirects as
-    /// `redirectGuard` allows.
-    private static func transfer(
-        _ request: URLRequest,
-        on session: URLSession,
-        guardedBy redirectGuard: RedirectGuard
-    ) async throws(APIError) -> (Data, HTTPURLResponse) {
-        let answer: (Data, URLResponse)
-        do {
-            answer = try await session.data(for: request, delegate: redirectGuard)
-        } catch {
-            throw APIError(transferError: error)
-        }
-        guard let response = answer.1 as? HTTPURLResponse else {
-            throw .connectionFailed(URLError(.badServerResponse))
-        }
-        return (answer.0, response)
     }
 
     /// The result of `operation`, unless `timeout` passes first: the operation is then cancelled, and the call fails
@@ -309,6 +299,72 @@ public final class APIClient: Sendable {
         }
     }
 
+}
+
+// MARK: Reading answers
+
+extension APIClient {
+    /// Sends `request` on `session` and gives back its answer, whatever the status, following redirects as
+    /// `redirectGuard` allows.
+    ///
+    /// With a `limit`, it stops reading the body once it's longer than that: a 2xx answer then fails with
+    /// ``APIError/responseTooLarge``, and any other comes back with its body cut to `limit`, so that the middleware
+    /// and the retry policy still act on its status.
+    private static func transfer(
+        _ request: URLRequest,
+        on session: URLSession,
+        guardedBy redirectGuard: RedirectGuard,
+        readingAtMost limit: Int?
+    ) async throws(APIError) -> (Data, HTTPURLResponse) {
+        guard let limit else {
+            let answer: (Data, URLResponse)
+            do {
+                answer = try await session.data(for: request, delegate: redirectGuard)
+            } catch {
+                throw APIError(transferError: error)
+            }
+            guard let response = answer.1 as? HTTPURLResponse else {
+                throw .connectionFailed(URLError(.badServerResponse))
+            }
+            return (answer.0, response)
+        }
+        let answer: (URLSession.AsyncBytes, URLResponse)
+        do {
+            answer = try await session.bytes(for: request, delegate: redirectGuard)
+        } catch {
+            throw APIError(transferError: error)
+        }
+        guard let response = answer.1 as? HTTPURLResponse else {
+            answer.0.task.cancel()
+            throw .connectionFailed(URLError(.badServerResponse))
+        }
+        let (body, isCut) = try await read(answer.0, upTo: max(0, limit))
+        if isCut, (200...299).contains(response.statusCode) {
+            throw .responseTooLarge
+        }
+        return (body, response)
+    }
+
+    /// The body `bytes` bring, up to `limit` bytes, and whether there was more. Once there is, the transfer is
+    /// cancelled: the download stops, and nothing past `limit` is kept.
+    private static func read(
+        _ bytes: URLSession.AsyncBytes,
+        upTo limit: Int
+    ) async throws(APIError) -> (body: Data, isCut: Bool) {
+        var body: [UInt8] = []
+        do {
+            for try await byte in bytes {
+                guard body.count < limit else {
+                    bytes.task.cancel()
+                    return (Data(body), true)
+                }
+                body.append(byte)
+            }
+        } catch {
+            throw APIError(transferError: error)
+        }
+        return (Data(body), false)
+    }
 }
 
 /// Counts the requests one attempt hands to the session, across the tasks the attempt runs on.
