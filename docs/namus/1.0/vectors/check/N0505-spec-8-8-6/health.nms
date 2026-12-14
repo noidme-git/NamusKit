@@ -1,5 +1,0 @@
-endpoint conditions(symptom: string sensitive) -> list<string> plain {
-  backend: .vault
-  method: .get
-  path: "conditions/{symptom}"
-}

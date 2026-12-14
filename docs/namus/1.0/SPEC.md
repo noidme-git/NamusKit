@@ -3226,10 +3226,10 @@ Resolve(name, place):
 
 A path `a.b` resolves `a`, then `b` inside what `a` names. In a callee of two or more names, `a` is first
 matched against the names known by their place (8.4.1): an effect area, the first name of a capability, or a
-library file. Only when it is none of these is `a` resolved in the scopes, as Resolve does. So `env.locale(1)`,
-and `p.title(1)` with `p` a parameter, name values and are N1107 (8.5.6). A first name that neither finds
-gives the code and the candidates of its row of 8.4.3: N0304 for a `source` value, and N0407 for any other
-callee.
+library file. Only when it is none of these is `a` resolved in the scopes, as Resolve does. So
+`env.locale(1)`, and `p.title(1)` with `p` a parameter, name values and are N1107 (8.5.6). A first name that
+neither finds gives the code and the candidates of its row of 8.4.3: N0304 for a `source` value, and N0407
+for any other callee.
 
 | `a` names | `b` names | If there is none |
 |---|---|---|
@@ -4632,33 +4632,36 @@ screen Feed() {
 N1107 in `Feed.nms` at line 2, column 18. A source reads; a `post` endpoint is called from an action. Write
 `await reviews.rate(stars: 5)` in an action.
 
-Counter-example: a source that sends sensitive state and reads a plain result. `app.nms` is the corpus
+Counter-example: a source that sends a sensitive value and reads a plain result. `app.nms` is the corpus
 manifest with a second backend after `api`: `backend vault`, with `allowsSensitive: true`, the `baseURL`
 `"https://vault.example.com/v1/"` and `route: .direct`.
 
-`health.nms`:
+`notes.nms`:
 
 ```
-endpoint conditions(symptom: string sensitive) -> list<string> plain {
+endpoint tags(noteID: id sensitive) -> list<string> plain {
   backend: .vault
   method: .get
-  path: "conditions/{symptom}"
+  path: "notes/{noteID}/tags"
 }
 ```
 
-`Check.nms`:
+`Note.nms`:
 
 ```
-screen Check() {
-  state symptom: string sensitive = ""
-  source matches = health.conditions(symptom: symptom)
+screen Note(noteID: id sensitive) {
+  source tags = notes.tags(noteID: noteID)
 
-  Text("Check")
+  Text("Note")
 }
 ```
 
-N0505 in `Check.nms` at line 3, column 47. The list of conditions tells what the symptom is, so the result of
-the endpoint must be marked `sensitive`. Write `-> list<string> sensitive`.
+N0505 in `Note.nms` at line 2, column 36. The tags answer a request that sent the sensitive id, so they are
+sensitive (8.6), and the mark says so. Write `-> list<string> sensitive`.
+
+Note: an argument that an endpoint's `path` or `query` holds travels in the request's URL. So a sensitive one
+may reach the logs of the backend, and of the servers in front of it, as well as the code that answers the
+request. A backend's `allowsSensitive: true` accepts that too.
 
 ### 8.9 Calls, arguments and modifiers
 

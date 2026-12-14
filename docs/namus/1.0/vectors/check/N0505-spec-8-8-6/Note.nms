@@ -1,0 +1,5 @@
+screen Note(noteID: id sensitive) {
+  source tags = notes.tags(noteID: noteID)
+
+  Text("Note")
+}

@@ -1141,12 +1141,12 @@
    "expect": {
     "outcome": "refused",
     "code": "N0505",
-    "file": "Check.nms",
+    "file": "Note.nms",
     "span": {
-     "start": 102,
-     "end": 109,
-     "line": 3,
-     "column": 47
+     "start": 71,
+     "end": 77,
+     "line": 2,
+     "column": 36
     }
    }
   },
@@ -7886,11 +7886,11 @@
    "expect": {
     "outcome": "accepted",
     "files": {
-     "data/health.namus.json": "lower/source-that-sends-a-sensitive-value/data/health.namus.json",
-     "screens/check.namus.json": "lower/source-that-sends-a-sensitive-value/screens/check.namus.json"
+     "data/notes.namus.json": "lower/source-that-sends-a-sensitive-value/data/notes.namus.json",
+     "screens/note.namus.json": "lower/source-that-sends-a-sensitive-value/screens/note.namus.json"
     }
    },
-   "note": "The source sends sensitive state, and its endpoint's result is marked `sensitive`, so the IR marks the source (8.8.6). With a `plain` result, the argument is N0505 (check-N0505-spec-8-8-6)."
+   "note": "The source sends a sensitive parameter, and its endpoint's result is marked `sensitive`, so the IR marks the source (8.8.6). With a `plain` result, the argument is N0505 (check-N0505-spec-8-8-6)."
   },
   {
    "id": "lower-own-types",
