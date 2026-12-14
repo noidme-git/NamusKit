@@ -13,8 +13,8 @@ import NamusKitLanguage
 /// policy, and an endpoint's own `timeout` replaces the client's for each attempt. A request to a backend with no
 /// client fails with ``RendererError/noBackendClient(_:)``.
 ///
-/// `APIClient` reads a whole body before it returns, so a body longer than the request's `maximumResponseBytes` is
-/// read in full and then refused by the renderer, not cut short as it arrives.
+/// The client reads a body no further than the request's `maximumResponseBytes`, so a body that large never fills
+/// memory: a longer one fails the request with `APIError.responseTooLarge`.
 ///
 /// ```swift
 /// let shop = APIClient(
@@ -45,10 +45,11 @@ public struct APIBackendClient: BackendClient {
         self.log = log
     }
 
-    /// Sends `request` through its backend's client, and returns the response's body as it came, whatever its length.
+    /// Sends `request` through its backend's client, and returns the response's body as it came, no longer than the
+    /// request's `maximumResponseBytes`.
     ///
     /// - Throws: ``RendererError/noBackendClient(_:)`` when no client sends to the request's backend, and otherwise
-    ///   the client's `APIError`.
+    ///   the client's `APIError`, such as `responseTooLarge` for a longer body.
     public func send(_ request: BackendRequest) async throws -> Data {
         guard let client = clients[request.backend] else {
             log.error("Couldn't send \(public: request.endpoint): no client sends to \(public: request.backend)")
@@ -63,6 +64,7 @@ public struct APIBackendClient: BackendClient {
         endpoint.isWrite = request.isWrite
         endpoint.isIdempotent = request.isIdempotent
         endpoint.timeout = request.timeout
+        endpoint.maximumResponseBytes = request.maximumResponseBytes
         log.debug("Sending \(public: request.endpoint) to \(public: request.backend)")
         return try await client.send(endpoint)
     }

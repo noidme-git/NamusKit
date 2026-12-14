@@ -1,0 +1,14 @@
+screen Pick() {
+  state picked: id plain = "p1"
+  state isOn: bool plain = false
+
+  action pick() {
+    picked = isOn ? "p 1" : "p2"
+  }
+
+  body {
+    Button("Pick") {
+      on tap { pick() }
+    }
+  }
+}

@@ -10,7 +10,8 @@ import Testing
 // swiftlint:disable line_length
 
 /// The nodes that repeat and the controls that write: a `ForEach`'s rows told apart by key, with the ones it drops
-/// counted; bindings that read the state as it is now; and a `change` list that follows only a write the state kept.
+/// counted; bindings that read the state as it is now; and a `change` list that follows only a write that changed
+/// the state.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct RowsAndBindingsTests {
@@ -178,6 +179,19 @@ struct RowsAndBindingsTests {
         #expect(session.store.value(of: "name") == .string("Al"))
         #expect(session.runningEvents.count == 1)
         await run.until { session.store.value(of: "changes") == .integer(1) }
+    }
+
+    /// A control can set the value its state already holds, as a picker does when the person picks the option already
+    /// chosen, or a stepped slider dragged within one step: the write is kept, but nothing changed, so no `change`
+    /// list runs. A list starts as the write returns, so none running then means none started.
+    @Test func aWriteOfTheValueTheStateHoldsRunsNoChange() async throws {
+        let (run, session) = try await start()
+        let field = try node(2, run, session)
+        let binding = try #require(field.properties.binding("text", as: String.self))
+        binding.wrappedValue = ""
+        #expect(session.store.value(of: "name") == .string(""))
+        #expect(session.runningEvents.isEmpty)
+        #expect(session.store.value(of: "changes") == .integer(0))
     }
 
     @Test func aRefusedWriteRedrawsWhatReadsTheBinding() async throws {

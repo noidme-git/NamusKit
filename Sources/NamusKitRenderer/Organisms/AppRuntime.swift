@@ -127,15 +127,12 @@ final class AppRuntime {
                 stopwatch: configuration.stopwatch,
                 startDate: configuration.startDate,
                 limits: configuration.limits,
-                log: configuration.log
+                log: configuration.log,
+                randomUnit: configuration.randomUnit
             ) { [weak self] values in self?.applySettings(values) }
             remoteSettings?.restore()
         }
         for root in navigation.roots.values { prepare(root) }
-        for name in configuration.limits.capabilityTimeouts.keys.sorted()
-        where !app.manifest.capabilities.contains(name) {
-            log.warning("The limits give a timeout to \(public: name), which the app doesn't declare")
-        }
     }
 
     isolated deinit {

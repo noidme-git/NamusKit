@@ -1,0 +1,15 @@
+screen Journal() {
+  source entries: loadable<list<string>> = journal.entries()
+  state draft: string sensitive = ""
+
+  body {
+    VStack {
+      Text("Journal")
+      if entries.hasMore && draft != "" {
+        Button("Load more") {
+          on tap { try await data.loadMore(entries) }
+        }
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@ import SwiftUI
 /// The standard controls: text, buttons, toggles, steppers, text fields, pickers, progress and gauges.
 ///
 /// A control that writes state writes through its binding, which holds each write to the state's declaration; its
-/// `change` event runs after a write is kept.
+/// `change` event runs after a write that changed the state.
 struct ControlComponentView: View {
     let component: StandardComponent
     let node: ResolvedNode

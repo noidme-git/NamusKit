@@ -1,0 +1,9 @@
+screen Ask() {
+  alert gone {
+    title: "Gone"
+  }
+
+  body {
+    Text("Ask")
+  }
+}

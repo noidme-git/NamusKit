@@ -1,0 +1,11 @@
+type SignedSettings {
+  payload: string plain
+  signature: string plain
+}
+
+endpoint settings() -> SignedSettings plain {
+  backend: .api
+  method: .get
+  path: "settings"
+  maxResponseBytes: 65536
+}

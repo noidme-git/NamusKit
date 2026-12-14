@@ -206,6 +206,10 @@ struct EndpointTests {
         #expect(Endpoint<Void>(path: "items").method == .get)
     }
 
+    @Test func anEndpointReadsABodyOfAnyLengthByDefault() {
+        #expect(Endpoint<Data>(path: "items").maximumResponseBytes == nil)
+    }
+
     @Test func beingAWriteStartsFromTheMethod() {
         #expect(Endpoint<Void>(method: .post, path: "items").isWrite)
         #expect(Endpoint<Void>(method: .delete, path: "items/1").isWrite)

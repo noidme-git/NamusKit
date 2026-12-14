@@ -1,4 +1,5 @@
 import NamusKitAPI
+import NamusKitCore
 
 extension WebSocketConnection {
     /// How a connection retries, checks its socket, queues messages and moves between networks.
@@ -12,10 +13,10 @@ extension WebSocketConnection {
         ///   and closes. A socket that drops before it has been open for ``stableConnectionTime`` counts as one more
         ///   failed attempt; one that stayed up that long starts the count again. At `Int.max`, the connection never
         ///   gives up.
-        /// - The waits grow from ``NamusKitAPI/RetryPolicy/initialDelay`` by ``NamusKitAPI/RetryPolicy/multiplier``
-        ///   up to ``NamusKitAPI/RetryPolicy/maximumDelay``, made partly random by ``NamusKitAPI/RetryPolicy/jitter``.
-        ///   After a server closes with 1012 (Service Restart) or 1013 (Try Again Later), the wait is fully random,
-        ///   so that the clients of a restarting server don't all come back together.
+        /// - The waits come from ``NamusKitAPI/RetryPolicy/backoff``, NamusKitCore's `Backoff`: they grow from its
+        ///   first wait up to its longest, made partly random by its jitter. After a server closes with 1012 (Service
+        ///   Restart) or 1013 (Try Again Later), the wait is fully random, so that the clients of a restarting server
+        ///   don't all come back together.
         /// - A handshake refused with a status outside ``NamusKitAPI/RetryPolicy/retryableStatusCodes`` closes the
         ///   connection. A `Retry-After` header sets the shortest wait, up to
         ///   ``NamusKitAPI/RetryPolicy/maximumRetryAfter``: a server asking for longer is tried again after that
@@ -116,10 +117,7 @@ extension WebSocketConnection {
         public init(
             retryPolicy: RetryPolicy = RetryPolicy(
                 maximumAttempts: .max,
-                initialDelay: .seconds(1),
-                maximumDelay: .seconds(30),
-                multiplier: 2,
-                jitter: 0.5,
+                backoff: Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(30), multiplier: 2, jitter: 0.5),
                 maximumRetryAfter: .seconds(300),
                 retryableStatusCodes: Self.retryableHandshakeStatusCodes
             ),

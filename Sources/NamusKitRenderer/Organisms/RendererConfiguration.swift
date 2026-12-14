@@ -58,6 +58,9 @@ public struct RendererConfiguration: Sendable {
     public var startDate: Date
     /// Where the renderer writes, under "renderer" and its parts, and where NamusKitUI's views write, under "ui".
     public var log: Log
+    /// A random number from 0 up to 1 each time the run needs one, as for the jitter of a retry of the remote settings;
+    /// the system's. The renderer's tests give a fixed one.
+    var randomUnit: @Sendable () -> Double = { Double.random(in: 0..<1) }
 
     /// A configuration.
     ///

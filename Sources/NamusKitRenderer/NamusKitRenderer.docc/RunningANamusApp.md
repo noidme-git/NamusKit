@@ -132,27 +132,30 @@ refuses the call as `notUserAction`, since the person declined nothing, and in a
 the call is cancelled. A person who declines the prompt refuses the call as `permissionDenied` too, by their own
 choice, so with no `catch` nothing is shown. A system that couldn't ask fails it.
 
-Work outside the app has a timeout on the app's clock: a capability the limits' `capabilityTimeout`, or its own in
-`capabilityTimeouts`; a reload, a load of more rows and a fetch of the remote settings the limits' `loadTimeout`; and
-any of them that reads an endpoint declaring a `timeout`, that one. Once it passes, the call fails, its `catch` runs,
-and its node is free again. A capability that runs one call at a time keeps its slot until the call really ends, so a
-second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and noted. So is one
-that comes after its list was cancelled, as when the person left the screen, though no timeout passed. A timeout the
-limits give to a capability the app doesn't declare, a misspelt name for example, is noted as the app starts.
+Work outside the app has a timeout on the app's clock: a capability the one its registration states, or the limits'
+`capabilityTimeout` when it states none; a reload, a load of more rows and a fetch of the remote settings the limits'
+`loadTimeout`; and any of them that reads an endpoint declaring a `timeout`, that one. Once it passes, the call fails,
+its `catch` runs, and its node is free again. A capability that runs one call at a time keeps its slot until the call
+really ends, so a second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and
+noted. So is one that comes after its list was cancelled, as when the person left the screen, though no timeout
+passed. A capability that waits on the person, such as a purchase whose system sheet they're reading, may state it
+has no timeout: its call then ends only as the work ends or as its list is cancelled.
 
 A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
 `actionsPerRun` actions, and yields to the screen as it goes. A run its budget ends stops where it is, as a cancelled
 one does: no `then`, `catch` or `finally` runs after, so a definition mustn't count on its `finally` to undo state in
-a run that long. A control's `change` list runs only from a person's edit, never from a `state.set`, so two fields
-can't feed each other.
+a run that long. A control's `change` list runs only from a person's edit that changed the state it's bound to, never
+from a `state.set`, so two fields can't feed each other, and never for an edit that set the value already held, as
+a picker's when the person picks the option already chosen.
 
 The renderer provides these capabilities itself, each through a seam in the configuration, and refuses each as
 unavailable when the seam is missing:
 
 - `api.send` sends the request an endpoint declares through your ``BackendClient``, and reads its response as the
   endpoint's type for `then`; ``APIBackendClient`` sends it through NamusKitAPI's `APIClient`, one for each backend.
-  A response longer than the endpoint's `maxResponseBytes`, or else the app's limit, is refused; a client that can
-  stop reading at that size should, since `APIClient` reads a whole body first;
+  A response longer than the endpoint's `maxResponseBytes`, or else the app's limit, is refused. ``APIBackendClient``
+  has `APIClient` stop reading at that size, so a body that large never fills memory; a client of your own should
+  too, where its transport can;
 - `share.show` offers words or a link of the manifest, as a ``ShareItem``, through your ``SharePresenter``;
 - `permission.request` asks for a permission through your ``PermissionRequester``.
 
@@ -162,19 +165,22 @@ names the host the link really reaches, as NamusKitUI's `LinkDestination` reads 
 internationalised look-alike can't pass for a trusted name, and an IPv4 address written in shorthand as its dotted
 quad.
 
-These run-time rules (the budget, the timeouts, when `change` runs and when a source is asked again) are this
-renderer's: NamusKitLanguage's specification doesn't state them yet.
+NamusKitLanguage's specification states these run-time rules (the budget, the timeouts, when `change` runs and when
+a source is asked again) for every renderer, in
+[section 19, Running an app](https://github.com/noidme-git/NamusKit/blob/main/docs/namus/SPEC.md#19-running-an-app).
 
 ### Remote settings
 
 When the app's settings let values change remotely and the configuration has a ``BackendClient``, the run fetches the
 signed payload from the endpoint the settings name as the app shows, and again each time their `refresh` has passed
 since the last fetch ended, but never sooner than the limits' `minimumSettingsRefresh`. A fetch that fails is tried
-again after 30 seconds, and after a wait that doubles with each failure in a row, up to that refresh; one cut short
-as the app stops showing is tried again when it shows. A payload longer than its endpoint's `maxResponseBytes` is
-refused, and NamusKitLanguage's verifier checks every other; an accepted one replaces the bundled defaults until it
-expires, and is kept, under a key of its own that a data wipe leaves, so the next run applies it at once and refuses
-an older one.
+again after 30 seconds, and after a wait that doubles with each failure in a row, up to that refresh, through
+NamusKitCore's `Backoff`: up to half of each wait is taken away at random, so the devices of an app whose fetches
+failed together don't all fetch again together. One cut short as the app stops showing is tried again when it shows.
+A payload longer than its endpoint's `maxResponseBytes` is refused, or fails the fetch when the client stops reading
+it, as ``APIBackendClient`` does; NamusKitLanguage's verifier checks every other. An accepted one replaces the bundled
+defaults until it expires, and is kept, under a key of its own that a data wipe leaves, so the next run applies it at
+once and refuses an older one.
 
 ### Words and themes
 

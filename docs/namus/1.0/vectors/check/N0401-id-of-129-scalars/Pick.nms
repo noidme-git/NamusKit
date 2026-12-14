@@ -1,0 +1,7 @@
+screen Pick() {
+  state picked: id plain = "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+
+  body {
+    Text("Pick")
+  }
+}

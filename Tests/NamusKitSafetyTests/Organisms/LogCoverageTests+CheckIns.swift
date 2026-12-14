@@ -376,6 +376,6 @@ extension AlertPolicy {
     /// One try for each alert and each call to the escalation scheduler, and no location updates.
     static let oneTry = AlertPolicy(
         locationUpdateInterval: nil,
-        retry: SafetyAlert.RetryPolicy(jitter: 0, maximumAttempts: 1)
+        retry: .exactly(from: .seconds(2), maximumAttempts: 1)
     )
 }

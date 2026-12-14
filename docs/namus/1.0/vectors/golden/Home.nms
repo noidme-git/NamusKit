@@ -25,17 +25,22 @@ screen Home() {
           Button("Use my name") {
             on tap { draft = p.name }
           }
-          Button("Save") {
-            on tap { keep() }
-          }
-          Button("Clear") {
-            on tap { clear() }
-          }
-          Button("Help") {
-            on tap { try await link.open(.help, topic: "notes") }
-          }
           Card(count: 1)
         }
+    }
+  }
+
+  bottom {
+    HStack {
+      Button("Save") {
+        on tap { keep() }
+      }
+      Button("Clear") {
+        on tap { clear() }
+      }
+      Button("Help") {
+        on tap { try await link.open(.help, topic: "notes") }
+      }
     }
   }
 }

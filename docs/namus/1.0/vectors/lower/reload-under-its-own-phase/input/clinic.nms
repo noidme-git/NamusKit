@@ -1,0 +1,9 @@
+type Record {
+  note: string sensitive
+}
+
+endpoint record() -> Record sensitive {
+  backend: .api
+  method: .get
+  path: "record"
+}

@@ -1,0 +1,17 @@
+screen Adder() {
+  state total: integer plain = 0
+
+  action go() {
+    add()
+  }
+
+  action add(k: integer plain) {
+    total = k
+  }
+
+  body {
+    Button("Go") {
+      on tap { go() }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 extension WebSocketConnection.Configuration {
     /// The wait before the next attempt, or `nil` when the connection should close instead.
@@ -13,9 +14,9 @@ extension WebSocketConnection.Configuration {
         }
         var policy = retryPolicy
         if case .closedByServer(let code, _) = error, Self.backOffCloseCodes.contains(code) {
-            policy.jitter = 1
+            policy.backoff.jitter = 1
         }
-        let backoff = policy.reconnectDelay(afterFailures: failures, randomUnit: randomUnit)
+        let backoff = policy.backoff.delay(afterFailures: failures, randomUnit: randomUnit)
         guard let asked = serverRequestedWait(after: error) else {
             return backoff
         }
