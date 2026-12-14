@@ -25,7 +25,8 @@ app's defaults or the disk.
   for moments as plain durations, whatever the clock's `Instant` type, and tests can move the clock by hand. Every
   kit keeps the clock it's given as a stopwatch, even one it only waits on. ``Deadline`` holds work to a time limit
   on that clock: the caller stops waiting when the limit passes or its task is cancelled, and tells the two apart,
-  without waiting for work that ignores its cancellation.
+  without waiting for work that ignores its cancellation. ``Backoff`` says how long to wait before trying something
+  again: waits that grow up to a longest one, each made partly random from a number the caller passes.
 
 ## Getting started
 
@@ -155,6 +156,7 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 
 - ``Stopwatch``
 - ``Deadline``
+- ``Backoff``
 
 ### Composing an app
 
