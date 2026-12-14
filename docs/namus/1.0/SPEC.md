@@ -4518,9 +4518,9 @@ nest, and that they form no cycle, is checked as 0.1 checks fragments (N0603, N0
 
 **Level.** A component's level is computed, never written. A component whose root view calls no component
 has level 1. Any other component has one more than the highest level of the components called anywhere in
-its root view. Calls form no cycle (N0603), so every component has a level. A compiler SHOULD show each
-component's level where it lists a project's components. The level is not a diagnostic, no rule reads it,
-and it does not reach the IR.
+its root view. Calls form no cycle (N0603), so every component has a level. The level is not a diagnostic,
+no rule reads it, and it does not reach the IR. This document defines no output that lists a project's
+components, so how a tool shows the level is outside it.
 
 #### 8.8.4 Records and enumerations
 
