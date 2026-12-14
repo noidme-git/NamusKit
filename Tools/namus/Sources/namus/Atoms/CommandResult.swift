@@ -23,4 +23,13 @@ struct CommandResult: Hashable, Sendable {
         CommandResult(output: "", errorOutput: "namus: \(CharacterClasses.shownOnOneLine(message))\n" + more,
                       status: usageError)
     }
+
+    /// A run that reported `diagnostics`: as text (spec 7.9), or as JSON (7.10), with status 1 when any is an error.
+    static func reporting(_ diagnostics: [Diagnostic], json: Bool) -> CommandResult {
+        CommandResult(
+            output: json ? Diagnostic.json(of: diagnostics) : Diagnostic.text(of: diagnostics),
+            errorOutput: "",
+            status: diagnostics.contains { $0.severity == .error } ? errorsFound : success
+        )
+    }
 }

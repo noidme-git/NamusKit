@@ -1,0 +1,129 @@
+import Testing
+@testable import namus
+
+/// `namus fmt`: every source file under the paths given put in the canonical format, or with `--check` reported when
+/// it isn't (spec 6.1, 6.12), with an exit status that says whether anything was reported.
+struct FormatCommandTests {
+    @Test func theShopExampleIsInTheCanonicalFormat() {
+        let folder = Specification.folder.appending(path: "examples/shop").path
+        let result = FormatCommand(fileSystem: LocalFileSystem()).run(paths: [folder], check: true, json: false)
+        #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
+    }
+
+    @Test func aFileNotInTheFormatIsWrittenInIt() {
+        let files = MemoryFileSystem([
+            "shop/A.nms": "screen A( ) {\n  title :\"A\"\n}\n",
+            "shop/screens/B.nms": "screen B() {\r\n  title: \"B\"\r\n}",
+            "shop/notes.txt": "screen C( ) {}"
+        ])
+        let result = FormatCommand(fileSystem: files).run(paths: ["shop"], check: false, json: false)
+        #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
+        #expect(files.text(of: "shop/A.nms") == "screen A() {\n  title: \"A\"\n}\n")
+        #expect(files.text(of: "shop/screens/B.nms") == "screen B() {\n  title: \"B\"\n}\n")
+        #expect(files.text(of: "shop/notes.txt") == "screen C( ) {}")
+    }
+
+    @Test func aFileInTheFormatIsNotWritten() {
+        let canonical = ReadOnlyFiles(files: MemoryFileSystem(["A.nms": "screen A() {\n  title: \"A\"\n}\n"]))
+        #expect(FormatCommand(fileSystem: canonical).run(paths: ["A.nms"], check: false, json: false)
+            == CommandResult(output: "", errorOutput: "", status: 0))
+        let written = ReadOnlyFiles(files: MemoryFileSystem(["A.nms": "screen A( ) {\n  title: \"A\"\n}\n"]))
+        #expect(FormatCommand(fileSystem: written).run(paths: ["A.nms"], check: false, json: false)
+            == CommandResult(output: "", errorOutput: "namus: can't write A.nms\n", status: 2))
+    }
+
+    @Test func checkReportsTheFirstLineThatDiffersAndWritesNothing() {
+        let written = "screen A() {\n  title: \"A\"\n    body {\n  }\n}\n"
+        let files = MemoryFileSystem(["shop/A.nms": written])
+        let result = FormatCommand(fileSystem: files).run(paths: ["shop"], check: true, json: false)
+        #expect(result == CommandResult(
+            output: "A.nms:3:1: error N1050 notFormatted: The file is not in the canonical format. Run `namus fmt`.\n",
+            errorOutput: "", status: 1))
+        #expect(files.text(of: "shop/A.nms") == written)
+    }
+
+    @Test func checkWritesN1050AsJSON() {
+        let files = MemoryFileSystem(["A.nms": "screen A() {\n  title :\"A\"\n}\n"])
+        let result = FormatCommand(fileSystem: files).run(paths: ["A.nms"], check: true, json: true)
+        #expect(result.output == """
+            {
+              "diagnostics": [
+                {
+                  "code": "N1050",
+                  "name": "notFormatted",
+                  "severity": "error",
+                  "file": "A.nms",
+                  "span": { "start": 13, "end": 25, "line": 2, "column": 1 },
+                  "rule": "6.1",
+                  "message": "The file is not in the canonical format. Run `namus fmt`."
+                }
+              ]
+            }
+
+            """)
+        #expect(result.status == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func aFileWithAnErrorIsReportedAndLeftAsItIs(check: Bool) {
+        let written = "screen A( ) {\n  state x integer\n}\n"
+        let files = MemoryFileSystem(["A.nms": written])
+        let result = FormatCommand(fileSystem: files).run(paths: ["A.nms"], check: check, json: false)
+        #expect(result == CommandResult(
+            output: "A.nms:2:11: error N1030 unexpectedToken: Expected `:`, found `integer`.\n", errorOutput: "",
+            status: 1))
+        #expect(files.text(of: "A.nms") == written)
+    }
+
+    @Test func aPathTheCommandCantReadStopsTheRunBeforeAnythingIsWritten() {
+        let files = MemoryFileSystem(["A.nms": "screen A( ) {}\n"])
+        let result = FormatCommand(fileSystem: files).run(paths: ["A.nms", "Missing.nms"], check: false, json: false)
+        #expect(result == CommandResult(output: "", errorOutput: "namus: no such file or folder: Missing.nms\n",
+                                        status: 2))
+        #expect(files.text(of: "A.nms") == "screen A( ) {}\n")
+    }
+
+    // MARK: - The command line
+
+    @Test func fmtTakesCheckAndJSONInAnyOrder() {
+        #expect(Invocation.reading(["fmt", "shop"]) == .success(.format(paths: ["shop"], check: false, json: false)))
+        #expect(Invocation.reading(["fmt", "--json", "shop", "--check", "A.nms"])
+            == .success(.format(paths: ["shop", "A.nms"], check: true, json: true)))
+        #expect(Invocation.reading(["fmt", "--", "--check"])
+            == .success(.format(paths: ["--check"], check: false, json: false)))
+        #expect(Invocation.usage.contains("namus fmt [--check] [--json] <folder or file>..."))
+    }
+
+    @Test(arguments: [
+        (["fmt"], "`fmt` needs a folder or a file"),
+        (["fmt", "--write", "shop"], "unknown option: --write"),
+        (["check", "--check", "shop"], "unknown option: --check")
+    ])
+    func aFmtCommandLineTheToolCantReadSaysWhy(arguments: [String], message: String) {
+        #expect(Invocation.reading(arguments) == .failure(UsageError(message: message)))
+    }
+
+    @Test func theToolRunsFmtAndGivesItsStatus() {
+        let files = MemoryFileSystem([
+            "good/A.nms": "type A {\n  id: id plain\n}\n",
+            "bad/B.nms": "type B {\n id: id plain\n}\n"
+        ])
+        #expect(Tool.run(["fmt", "--check", "good"], fileSystem: files).status == 0)
+        #expect(Tool.run(["fmt", "--check", "good", "bad"], fileSystem: files).status == 1)
+        #expect(Tool.run(["fmt", "bad"], fileSystem: files).status == 0)
+        #expect(Tool.run(["fmt", "--check", "bad"], fileSystem: files).status == 0)
+    }
+}
+
+/// Files a command can read but never write, so a test sees that nothing was written.
+private struct ReadOnlyFiles: FileSystem, FileWriting {
+    /// A write the files refuse.
+    struct Refused: Error {}
+
+    let files: MemoryFileSystem
+
+    func kind(of path: String) -> FileKind? { files.kind(of: path) }
+    func entries(ofFolder path: String) throws -> [String] { try files.entries(ofFolder: path) }
+    func bytes(of path: String, upTo limit: Int) throws -> [UInt8] { try files.bytes(of: path, upTo: limit) }
+    func write(_ bytes: [UInt8], to path: String) throws { throw Refused() }
+}
