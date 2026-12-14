@@ -50,14 +50,14 @@ extension ActionRunner {
     }
 
     /// Runs `permission.request`: asks the person for `permission`, when it isn't granted already. Succeeds once it's
-    /// granted; fails with `permissionDenied` when it isn't, whether the person declines now or it was refused before
-    /// any prompt.
+    /// granted, with `true` for `then` to read as `result`, the `bool` the language gives it; fails with
+    /// `permissionDenied` when it isn't, whether the person declines now or it was refused before any prompt.
     func requestPermission(_ permission: SystemPermission, from origin: Origin) async -> Outcome {
         let name: QualifiedName = "permission.request"
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
         if let ended = await ask(for: permission, by: name, from: origin) { return ended }
         log.info("permission.request succeeded")
-        return .succeeded(.null)
+        return .succeeded(.bool(true))
     }
 
     // MARK: Sharing

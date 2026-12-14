@@ -159,10 +159,10 @@ unavailable when the seam is missing:
 - `permission.request` asks for a permission through your ``PermissionRequester``.
 
 `link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (``RouteLinkOpener`` goes
-through NamusKitApp's `AppModel`), or, once the person confirms, outside it through SwiftUI's `openURL`. The question
-names the host the link really reaches, as NamusKitUI's `LinkDestination` reads it: in its ASCII form, so an
-internationalised look-alike can't pass for a trusted name, and an IPv4 address written in shorthand as its dotted
-quad.
+through NamusKitApp's `AppModel`), refused as unavailable when you gave none, or, once the person confirms, outside it
+through SwiftUI's `openURL`. The question names the host the link really reaches, as NamusKitUI's `LinkDestination`
+reads it: in its ASCII form, so an internationalised look-alike can't pass for a trusted name, and an IPv4 address
+written in shorthand as its dotted quad.
 
 NamusKitLanguage's specification states these run-time rules (the budget, the timeouts, when `change` runs and when
 a source is asked again) for every renderer, in

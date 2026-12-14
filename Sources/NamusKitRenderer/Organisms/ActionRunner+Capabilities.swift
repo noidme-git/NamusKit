@@ -136,8 +136,10 @@ extension ActionRunner {
     }
 
     /// Opens the manifest's link `name`: inside the app through its route table, or, once the person confirms, outside
-    /// it. The person is told the host the link really reaches, as NamusKitUI's `LinkDestination` reads it; a link it
-    /// reads no destination in is refused as a bad argument.
+    /// it. A link into the app is refused as unavailable when the app gave no ``InAppLinkOpener``, as the renderer's
+    /// other capabilities are without their seams, before its arguments are checked. The person is told the host the
+    /// link really reaches, as NamusKitUI's `LinkDestination` reads it; a link it reads no destination in is refused as
+    /// a bad argument.
     func openLink(
         _ name: Identifier,
         arguments: [Identifier: ArgumentValue],
@@ -146,40 +148,52 @@ extension ActionRunner {
         let capability: QualifiedName = "link.open"
         if let refusal = check(capability, from: origin) { return refuse(capability, refusal) }
         guard let app = runtime?.app else { return .failed(.cancelled) }
-        guard let link = app.manifest.links[name],
-              let url = url(ofLink: name, arguments: arguments, from: origin),
+        guard let link = app.manifest.links[name] else { return refuse(capability, .badArgument) }
+        let opener = runtime?.configuration.inAppLinks
+        if link.destination == .inApp, opener == nil { return refuse(capability, .unavailable) }
+        guard let url = url(ofLink: name, arguments: arguments, from: origin),
               let destination = LinkDestination(url: url) else {
             return refuse(capability, .badArgument)
         }
         switch link.destination {
         case .inApp:
-            guard let opener = runtime?.configuration.inAppLinks, await opener.open(url) else {
+            guard let opener, await opener.open(url) else {
                 log.error("link.open failed: no route opened the link \(public: name)")
                 return .failed(.failed)
             }
             log.info("link.open succeeded")
             return .succeeded(.null)
         case .browser:
-            // Only a list on a screen still on a stack can ask the person; a leaving one would park the question where
-            // no one sees it, and the list would wait for good.
-            guard let session = origin.session, origin.mayInteract, !Task.isCancelled else {
-                log.info("link.open was cancelled: its screen has gone")
-                return .failed(.cancelled)
-            }
-            session.answerPendingLink(false)
-            let opens = await withCheckedContinuation { continuation in
-                session.pendingLink = PendingLink(destination: destination, answer: continuation)
-            }
-            guard opens else {
-                log.info("link.open was cancelled")
-                return .failed(.cancelled)
-            }
-            guard let openOutside = runtime?.openOutside, await openOutside(url) else {
-                log.error("link.open failed: the system didn't open the link \(public: name)")
-                return .failed(.failed)
-            }
-            log.info("link.open succeeded")
-            return .succeeded(.null)
+            return await openInBrowser(url, named: name, reaching: destination, from: origin)
         }
+    }
+
+    /// Opens the manifest's link `name`, at `url`, outside the app once the person confirms it reaches `destination`.
+    private func openInBrowser(
+        _ url: URL,
+        named name: Identifier,
+        reaching destination: LinkDestination,
+        from origin: Origin
+    ) async -> Outcome {
+        // Only a list on a screen still on a stack can ask the person; a leaving one would park the question where no
+        // one sees it, and the list would wait for good.
+        guard let session = origin.session, origin.mayInteract, !Task.isCancelled else {
+            log.info("link.open was cancelled: its screen has gone")
+            return .failed(.cancelled)
+        }
+        session.answerPendingLink(false)
+        let opens = await withCheckedContinuation { continuation in
+            session.pendingLink = PendingLink(destination: destination, answer: continuation)
+        }
+        guard opens else {
+            log.info("link.open was cancelled")
+            return .failed(.cancelled)
+        }
+        guard let openOutside = runtime?.openOutside, await openOutside(url) else {
+            log.error("link.open failed: the system didn't open the link \(public: name)")
+            return .failed(.failed)
+        }
+        log.info("link.open succeeded")
+        return .succeeded(.null)
     }
 }
