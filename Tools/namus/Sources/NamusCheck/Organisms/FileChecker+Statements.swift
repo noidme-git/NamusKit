@@ -1,254 +1,252 @@
+import NamusKitLanguage
 import NamusSyntax
 
-// Action statements (spec 8.11): each name bound and each value typed; an effect stands only as a statement.
+// Action statements (spec 8.11): each name bound and each value typed; an effect stands only as a statement, written
+// `try await` exactly when it finishes later (8.11.2); and the rules of 8.11.3 on blocks: what an assignment may
+// write, no empty block, the shapes of an effect that finishes later, a block that runs whole, which effect's value a
+// name reads, and how deep lists nest.
 
 extension FileChecker {
-    /// Checks a block of action statements in `scope`; a `let` result's name is visible to the end of the block.
+    /// Checks the block of an `action`, an `on` handler or an alert button (8.11.1), whose list is at depth 1.
     mutating func actionBlock(_ block: SyntaxNode?, in scope: LocalScope) {
-        guard let block else { return }
+        guard let block, holdsStatements(block) else { return }
         var scope = scope
         scope.isAction = true
-        var introduced: [Symbol] = []
-        for statement in block.nodes {
-            if let symbol = actionStatement(statement, in: scope) {
-                scope = introducing([symbol], into: scope)
-                introduced.append(symbol)
-            }
-        }
-        reportUnread(introduced)
+        statements(block.nodes, at: .top, opensList: false, in: scope)
     }
 
-    /// Checks one action statement; gives the name a `let` introduces.
-    private mutating func actionStatement(_ node: SyntaxNode, in scope: LocalScope) -> Symbol? {
+    /// N0403 at the `{` of a block of an `action`, an `on` handler, an alert button, an action `if` or a `finally`
+    /// that holds no statement (8.11.3): it does nothing, and lowering would leave out its list (9.1). Whether the
+    /// block holds one.
+    private mutating func holdsStatements(_ block: SyntaxNode) -> Bool {
+        guard block.nodes.isEmpty else { return true }
+        report(.missingProperty, at: block.ownTokens.first.map(span) ?? block.span, rule: "8.11.3",
+               "This block holds no statement, so it does nothing. Write what it does, or leave it out.")
+        return false
+    }
+
+    /// What checking one statement found.
+    private struct CheckedStatement {
+        /// The result name a `let` introduces.
+        var introduced: Symbol?
+        /// Whether the statement is an effect that finishes later whose `then` the statements after it lower into.
+        var opensThen = false
+    }
+
+    /// Checks the statements of one block, in order (8.11.3). A `let` result's name is visible to the end of the
+    /// block. Where the place allows one, an effect that finishes later puts the statements after it into its
+    /// `then`, a list one level deeper, where the result names before it read another effect's value. In an action
+    /// `if`'s block, a statement after one that waits is D43 at its first token. `opensList` says the first
+    /// statement opens a list.
+    private mutating func statements(
+        _ nodes: [SyntaxNode], at place: ActionPlace, opensList: Bool, in scope: LocalScope
+    ) {
+        var place = place
+        var scope = scope
+        var opensList = opensList
+        var introduced: [Symbol] = []
+        var waited = false
+        for node in nodes {
+            if opensList { listDepth(node, at: place) }
+            opensList = false
+            if waited {
+                if let first = node.tokens.first {
+                    reportLater("a statement after one that waits, in the block of an action `if`", at: span(first))
+                }
+                readNames(in: node, in: scope)
+                continue
+            }
+            let checked = actionStatement(node, at: place, in: scope)
+            if checked.opensThen {
+                place.depth += 1
+                opensList = true
+                scope.effectNames.passEffect()
+            }
+            if let symbol = checked.introduced {
+                scope = introducingResult(symbol, into: scope)
+                introduced.append(symbol)
+            }
+            waited = place.isCondition && waits(node)
+        }
+        reportUnread(introduced, readIn: nodes)
+    }
+
+    /// `scope` with the result name `symbol` added (8.11.3).
+    private mutating func introducingResult(_ symbol: Symbol, into scope: LocalScope) -> LocalScope {
+        var scope = introducing([symbol], into: scope)
+        if let declared = symbol.declaredAt { scope.effectNames.addResult(at: declared.start) }
+        return scope
+    }
+
+    /// N0606 at the first token of `node`, the first statement of a list nested one level deeper than IR lists go
+    /// (8.11.3, 11.10), found at step 5. A list inside it is too deep with it, and is not reported again.
+    private mutating func listDepth(_ node: SyntaxNode, at place: ActionPlace) {
+        let deepest = Limits.standard.actionDepth
+        guard place.depth == deepest + 1, let first = node.tokens.first else { return }
+        report(.actionsTooDeep, at: span(first), rule: "8.11.3", step: .intermediateRepresentation,
+               "This lowers into a list nested \(place.depth) deep, and lists nest at most \(deepest) deep. Call "
+               + "an action for the rest.")
+    }
+
+    /// Checks one action statement.
+    private mutating func actionStatement(
+        _ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope
+    ) -> CheckedStatement {
         switch node.kind {
         case .expressionStatement:
-            expressionStatement(node, in: scope)
+            guard Self.isAssignment(node) else {
+                let opensThen = node.nodes.first.map { callStatement($0, at: place, in: scope) } ?? false
+                return CheckedStatement(opensThen: opensThen)
+            }
+            assignment(node, in: scope)
         case .effectCall:
-            _ = effect(node, in: scope)
+            return CheckedStatement(opensThen: effectStatement(node, at: place, in: scope)?.opensThen ?? false)
         case .letStatement:
-            return letStatement(node, in: scope)
+            return letStatement(node, at: place, in: scope)
         case .doStatement:
-            doStatement(node, in: scope)
+            doStatement(node, at: place, in: scope)
         case .ifStatement:
-            actionIf(node, in: scope)
+            actionIf(node, at: place, in: scope)
         case .forStatement, .matchStatement, .returnStatement:
             if let word = node.tokens.first {
                 reportLater("`\(text(word))` in an action", at: span(word))
             }
+            readNames(in: node, in: scope)
         default:
             break
         }
-        return nil
+        return CheckedStatement()
     }
 
-    /// An assignment `x = e`, or a call statement `a()`.
-    private mutating func expressionStatement(_ node: SyntaxNode, in scope: LocalScope) {
+    /// `let n = try await E`: a result name, which must be read (8.4.5), of the effect's result type. A `let` of an
+    /// expression is D31.
+    private mutating func letStatement(
+        _ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope
+    ) -> CheckedStatement {
+        guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "let" }),
+              let value = node.nodes.last else { return CheckedStatement() }
+        guard value.kind == .effectCall else {
+            if let word = node.tokens.first { reportLater("a `let` of an expression in an action", at: span(word)) }
+            readNames(in: value, in: scope)
+            return CheckedStatement()
+        }
+        let effect = effectStatement(value, at: place, in: scope)
+        let symbol = Symbol(text(name), .local(text(name)), type: effect?.result, at: span(name), mustBeRead: true)
+        return CheckedStatement(introduced: symbol, opensThen: effect?.opensThen ?? false)
+    }
+
+    // MARK: - Assignments
+
+    /// An assignment `x = e` (8.11.3): `x` a state, and `e` accepted as its type. An effect that finishes later is
+    /// written in the shapes of 8.11.3, and an assignment is none of them: D32 at its `try`.
+    private mutating func assignment(_ node: SyntaxNode, in scope: LocalScope) {
         let parts = node.nodes
-        guard let target = parts.first else { return }
-        guard node.ownTokens.contains(where: { $0.kind == .punctuator(.equals) }), parts.count == 2 else {
-            if target.kind == .callExpression { callStatement(target, in: scope) }
+        guard parts.count == 2, let names = Self.names(of: parts[0]) else { return }
+        let symbol: Symbol?
+        switch written(names, at: parts[0], in: scope) {
+        case .state(let state):
+            symbol = state
+            model.resolutions[CheckedModel.NodeID(parts[0], in: tree)] = state.resolution
+        case .field:
+            readNames(in: node, in: scope)
+            return
+        case .none:
+            symbol = nil
+        }
+        let value = parts[1]
+        if value.kind == .effectCall {
+            assignedEffect(value, in: scope)
             return
         }
-        guard let names = Self.names(of: target), let symbol = written(names, at: target, in: scope) else { return }
-        model.resolutions[CheckedModel.NodeID(target, in: tree)] = symbol.resolution
-        let value = parts[1]
-        let type = value.kind == .effectCall ? effect(value, in: scope) : nil
-        guard value.kind != .effectCall else { _ = type; return }
-        guard let stateType = symbol.type, let typed = place(value, as: stateType, in: scope) else { return }
+        if value.kind == .callExpression, runs(value) != nil, let calleeNode = value.nodes.first {
+            assignedCall(value, at: calleeNode, in: scope)
+            return
+        }
+        guard let symbol, let stateType = symbol.type else {
+            _ = self.value(value, in: scope)
+            return
+        }
+        guard let typed = place(value, as: stateType, in: scope) else { return }
         boundsOfAssignment(typed, at: value, to: symbol)
     }
 
-    /// What the left side `names` of an assignment names (8.4.2): a name, or `app.` and a state of the manifest. A
-    /// field of a state is D34.
-    private mutating func written(_ names: [Token], at target: SyntaxNode, in scope: LocalScope) -> Symbol? {
+    /// What the left side of an assignment names.
+    private enum Target {
+        /// A state.
+        case state(Symbol)
+        /// A field of a state: D34, whose construct is the whole assignment.
+        case field
+        /// Nothing that can be assigned, reported.
+        case none
+    }
+
+    /// What the left side `names` of an assignment names (8.4.2): a state, or `app.` and a state of the manifest.
+    /// Anything else is N1204 at the left side, and a field of a state D34.
+    private mutating func written(_ names: [Token], at target: SyntaxNode, in scope: LocalScope) -> Target {
         let first = text(names[0])
-        if names.count == 2, first == Root.app.rawValue, lookup(first, in: scope) == nil {
+        let symbol: Symbol
+        var stateNames = 1
+        if names.count > 1, first == Root.app.rawValue, lookup(first, in: scope) == nil {
             let field = text(names[1])
             guard memberMeaning(of: .namespace(.root(first)), field, at: span(names[1]), baseSpan: span(names[0]),
-                                in: scope) != nil else { return nil }
-            return context.signatures.appStates.first { $0.name == field }
+                                in: scope) != nil else { return .none }
+            guard let state = context.signatures.appStates.first(where: { $0.name == field }) else {
+                reportNotAssignable(target, "`app.\(field)` is no state of the manifest")
+                return .none
+            }
+            symbol = state
+            stateNames = 2
+        } else {
+            guard let found = lookup(first, in: scope) else {
+                _ = nameMeaning(first, at: span(names[0]), in: scope)
+                return .none
+            }
+            symbol = found
         }
-        guard names.count == 1 else {
+        switch symbol.resolution {
+        case .state, .appState:
+            break
+        default:
+            reportNotAssignable(target, "`\(first)` is no state")
+            return .none
+        }
+        guard names.count == stateNames else {
             reportLater("assigning a field of a state", at: target.span)
-            return nil
+            return .field
         }
-        guard let symbol = lookup(first, in: scope) else {
-            _ = nameMeaning(first, at: span(names[0]), in: scope)
-            return nil
-        }
-        return symbol
+        return .state(symbol)
     }
 
-    /// A call statement: an action, or an effect that finishes at once (8.11.2); anything else is N1107.
-    private mutating func callStatement(_ node: SyntaxNode, in scope: LocalScope) {
-        guard let calleeNode = node.nodes.first else { return }
-        let arguments = node.node(.arguments)
-        switch callee(calleeNode, at: .statement, in: scope) {
-        case .action?:
-            if let first = arguments?.nodes.first(where: { $0.kind == .argument }) {
-                reportLater("an action call with arguments", at: first.span)
-            }
-        case .effect(let name)?:
-            effectArguments(name, arguments, at: calleeNode, in: scope)
-        case .endpoint(let library, let name)?:
-            endpointCall(library, name, arguments, at: calleeNode, in: scope)
-        case .function?, .value?, .typeName?:
-            report(.wrongCallee, at: calleeNode.span, rule: "8.4.1", "This isn't an action or an effect: a function "
-                   + "as a statement does nothing, and a value can't be run.")
-        case nil:
-            break
-        }
+    /// N1204 at the left side `target` of an assignment, which names no state (8.11.3); `why` says what it names.
+    private mutating func reportNotAssignable(_ target: SyntaxNode, _ why: String) {
+        report(.notAssignable, at: target.span, rule: "8.11.3", "Only a state can be assigned, and \(why).")
     }
 
-    /// An effect call `try await E` (8.11.2): its arguments checked, and its result.
-    mutating func effect(_ node: SyntaxNode, in scope: LocalScope) -> StaticType? {
-        guard let call = node.nodes.first(where: { $0.kind == .callExpression }), let calleeNode = call.nodes.first
-        else { return nil }
-        let arguments = call.node(.arguments)
-        switch callee(calleeNode, at: .statement, in: scope) {
-        case .effect(let name)?:
-            return effectArguments(name, arguments, at: calleeNode, in: scope)
-        case .endpoint(let library, let name)?:
-            return endpointCall(library, name, arguments, at: calleeNode, in: scope)
-        case .action?:
-            return nil
-        case .function?, .value?, .typeName?:
-            report(.wrongCallee, at: calleeNode.span, rule: "8.5.6", "This isn't an effect, and can't be run.")
-            return nil
-        case nil:
-            return nil
-        }
-    }
-
-    /// A call of an endpoint: an effect when it has a `backend`, and N1107 otherwise (8.5.6).
-    @discardableResult
-    private mutating func endpointCall(
-        _ library: String, _ name: String, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
-    ) -> StaticType? {
-        guard let endpoint = context.signatures.endpoints[library]?[name] else { return nil }
-        guard endpoint.hasBackend else {
-            report(.wrongCallee, at: callee.span, rule: "8.5.6", "An endpoint without a `backend` isn't an effect.")
-            return nil
-        }
-        checkArguments(arguments, of: endpoint.parameters.map(Self.labelled), forAtomOrComponent: false,
-                       closing: arguments?.ownTokens.last.map(span) ?? callee.span, in: scope)
-        return endpoint.result
-    }
-
-    /// The arguments of the effect `name` (8.11.2), and its result.
-    @discardableResult
-    private mutating func effectArguments(
-        _ name: String, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
-    ) -> StaticType? {
-        let parts = name.split(separator: ".").map(String.init)
-        let values = arguments?.nodes.filter { $0.kind == .argument } ?? []
-        guard let area = EffectArea(rawValue: parts[0]), let effect = Effects.byArea[area]?[parts[1]] else {
-            let capability = context.vocabulary.capabilities.first { $0.name == name }
-            let parameters = capability?.parameters.map {
-                CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
-                              input: $0.input)
-            } ?? []
-            checkArguments(arguments, of: parameters, forAtomOrComponent: false,
-                           closing: arguments?.ownTokens.last.map(span) ?? callee.span, in: scope)
-            return capability?.result
-        }
-        let first = values.first?.nodes.first
-        switch effect.arguments {
-        case .screenCall:
-            if let first { screenCall(first, in: scope) }
-            for argument in values.dropFirst() {
-                if let node = argument.nodes.first { place(node, as: .builtInEnumeration(.presentStyle), in: scope) }
-            }
-        case .tab: if let first { place(first, as: .entries(.tab), in: scope) }
-        case .link: if let first { place(first, as: .entries(.link), in: scope) }
-        case .state, .alert, .source:
-            if let first { memberArgument(first, effect.arguments, in: scope) }
-        case .share:
-            for argument in values { _ = argument.nodes.first.map { value($0, in: scope) } }
-        case .themeID, .permission:
-            if let first { place(first, as: .string, in: scope) }
-        case .none:
-            break
-        }
-        return effect.result
-    }
-
-    /// The argument of `state.reset`, `alert.show`, `data.reload` or `data.loadMore`: a member of the declaration.
-    private mutating func memberArgument(_ node: SyntaxNode, _ kind: Effects.Arguments, in scope: LocalScope) {
-        guard node.kind == .nameExpression, let token = node.tokens.first else {
-            _ = value(node, in: scope)
+    /// `x = try await E` (8.11.3): `try await` held to the effect as 8.11.2 says, and an effect that finishes later
+    /// D32 at the `try`, since an assignment is none of its shapes.
+    private mutating func assignedEffect(_ node: SyntaxNode, in scope: LocalScope) {
+        guard let word = node.ownTokens.first else { return }
+        guard !Self.isOptionalTry(node), let call = node.node(.callExpression), let calleeNode = call.nodes.first,
+              let run = statementCallee(calleeNode, in: scope), !finishesLater(run) else {
+            reportLater(Self.isOptionalTry(node) ? "`try?`"
+                        : "an effect that finishes later outside the shapes of 8.11.3", at: span(word))
+            readNames(in: node, in: scope)
             return
         }
-        let name = text(token)
-        let members = declaration.values.filter { symbol in
-            switch (kind, symbol.resolution) {
-            case (.state, .state), (.alert, .alert), (.source, .source): true
-            default: false
-            }
-        }
-        if members.contains(where: { $0.name == name }) {
-            _ = lookup(name, in: scope)
-            return
-        }
-        let code: DiagnosticCode = kind == .alert ? .unknownAlert : kind == .source ? .unknownSource : .unknownState
-        let what = kind == .alert ? "among the screen's alerts" : kind == .source ? "among the screen's sources"
-            : "among the states here"
-        reportUnknown(code, name, at: span(token), among: members.map(\.name), what)
+        reportAwaitMismatch(at: calleeNode, finishesLater: false)
+        runArguments(run, call.node(.arguments), at: calleeNode, in: scope)
     }
 
-    /// `let n = try await E`: a result name, which must be read (8.4.5); `let` of an expression is D31.
-    private mutating func letStatement(_ node: SyntaxNode, in scope: LocalScope) -> Symbol? {
-        guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "let" }),
-              let value = node.nodes.last else { return nil }
-        guard value.kind == .effectCall else {
-            if let word = node.tokens.first { reportLater("a `let` of an expression in an action", at: span(word)) }
-            return nil
+    /// `x = E` (8.11.2), where `E` runs an action or an effect: one that finishes later without `try await` is
+    /// N1206, and one that finishes at once gives no value, which no state accepts (N0401).
+    private mutating func assignedCall(_ call: SyntaxNode, at callee: SyntaxNode, in scope: LocalScope) {
+        guard let run = statementCallee(callee, in: scope) else { return }
+        if finishesLater(run) {
+            reportAwaitMismatch(at: callee, finishesLater: true)
+        } else {
+            report(.typeMismatch, at: call.span, rule: "8.11.3", "This gives no value to assign.")
         }
-        let type = effect(value, in: scope)
-        return Symbol(text(name), .local(text(name)), type: type, at: span(name), mustBeRead: true)
-    }
-
-    /// `do`, `catch` and `finally` (8.11.3): the `catch` name must be read (8.4.5).
-    private mutating func doStatement(_ node: SyntaxNode, in scope: LocalScope) {
-        let blocks = node.nodes.filter { $0.kind == .block }
-        var unproven = scope
-        unproven.proven = []
-        actionBlock(blocks.first, in: scope)
-        let own = node.ownTokens
-        guard let catchIndex = own.firstIndex(where: { text($0) == "catch" }) else {
-            if blocks.count > 1 { actionBlock(blocks[1], in: unproven) }
-            return
-        }
-        var catchScope = unproven
-        var caught: [Symbol] = []
-        if let name = Self.tokenAfter(own[catchIndex], in: node), name.kind == .name {
-            let symbol = Symbol(text(name), .local(text(name)), type: .error, at: span(name),
-                                mustBeRead: true)
-            caught = [symbol]
-            catchScope = introducing(caught, into: catchScope)
-        }
-        if blocks.count > 1 { actionBlock(blocks[1], in: catchScope) }
-        reportUnread(caught)
-        if blocks.count > 2 { actionBlock(blocks[2], in: unproven) }
-    }
-
-    /// The token that comes right after `token` among the children of `node`, or nil when a node or nothing does.
-    private static func tokenAfter(_ token: Token, in node: SyntaxNode) -> Token? {
-        let children = node.children
-        guard let index = children.firstIndex(where: {
-            if case .token(let child) = $0 { child.range == token.range } else { false }
-        }), children.indices.contains(index + 1), case .token(let next) = children[index + 1] else { return nil }
-        return next
-    }
-
-    /// An action's `if`: its block sees what the condition proves; `else` is D30.
-    private mutating func actionIf(_ node: SyntaxNode, in scope: LocalScope) {
-        guard let condition = node.nodes.first else { return }
-        _ = place(condition, as: .bool, in: scope)
-        actionBlock(node.node(.block), in: scope.proving(tests(condition)))
-        if let elseWord = node.ownTokens.first(where: { text($0) == "else" }) {
-            reportLater("`else` in an action", at: span(elseWord))
-        }
+        runArguments(run, call.node(.arguments), at: callee, in: scope)
     }
 
     /// N0417 at a constant an assignment writes to a state, outside its bounds (8.5.3), found at step 5.
@@ -263,8 +261,102 @@ extension FileChecker {
                "The state holds values \(bounds.written); this is outside them.")
     }
 
-    /// A parameter of a declaration, matched by its label.
-    static func labelled(_ symbol: Symbol) -> CallParameter {
-        CallParameter(name: symbol.name, type: symbol.type, isPositional: false, isRequired: true, input: .value)
+    // MARK: - do, catch and finally
+
+    /// `do`, `catch` and `finally` (8.11.3). The `do` block's statements before its effect lower into the `do`'s
+    /// list; those after it into the effect's `then`, where the result names outside read another effect's value;
+    /// and the `catch` and `finally` blocks into lists one level deeper too, where in the `catch` block the `catch`
+    /// names outside read another effect's error. A `do` with no effect that finishes later is D32 at the `do`, an
+    /// empty `catch` block D42 at the `catch`, and an empty `finally` block N0403 at its `{`.
+    private mutating func doStatement(_ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope) {
+        let blocks = node.nodes.filter { $0.kind == .block }
+        guard let body = blocks.first?.nodes, let word = node.ownTokens.first else { return }
+        guard let effect = doEffect(in: body) else {
+            reportLater("a `do` with no effect that finishes later", at: span(word))
+            readNames(in: node, in: scope)
+            return
+        }
+        let inDo = ActionPlace(allowsLaterEffect: false, depth: place.depth)
+        statements(Array(body[..<effect]), at: inDo, opensList: false, in: scope)
+        let checked = actionStatement(body[effect], at: ActionPlace(allowsLaterEffect: true, depth: place.depth),
+                                      in: scope)
+        var then = scope
+        then.effectNames.passEffect()
+        if let symbol = checked.introduced { then = introducingResult(symbol, into: then) }
+        let after = Array(body[(effect + 1)...])
+        statements(after, at: place.nested, opensList: true, in: then)
+        reportUnread(checked.introduced.map { [$0] } ?? [], readIn: after)
+        var unproven = scope
+        unproven.proven = []
+        if blocks.count > 1, let catchWord = node.ownTokens.first(where: { text($0) == "catch" }) {
+            catchBlock(blocks[1], after: catchWord, of: node, at: place.nested, in: unproven)
+        }
+        if blocks.count > 2, holdsStatements(blocks[2]) {
+            statements(blocks[2].nodes, at: place.nested, opensList: true, in: unproven)
+        }
+    }
+
+    /// The `catch` block `block` after the word `catchWord` of the `do` statement `node`: its name, if it has one,
+    /// is the error, and must be read (8.4.5). An empty one is D42 at the `catch`, its name with it.
+    private mutating func catchBlock(
+        _ block: SyntaxNode, after catchWord: Token, of node: SyntaxNode, at place: ActionPlace, in scope: LocalScope
+    ) {
+        guard !block.nodes.isEmpty else {
+            reportLater("an empty `catch` block", at: span(catchWord))
+            return
+        }
+        var scope = scope
+        scope.effectNames.enterCatch()
+        var caught: [Symbol] = []
+        if let name = Self.tokenAfter(catchWord, in: node), name.kind == .name {
+            let symbol = Symbol(text(name), .local(text(name)), type: .error, at: span(name), mustBeRead: true)
+            caught = [symbol]
+            scope = introducing(caught, into: scope)
+            scope.effectNames.addCatch(at: span(name).start)
+        }
+        statements(block.nodes, at: place, opensList: true, in: scope)
+        reportUnread(caught, readIn: block.nodes)
+    }
+
+    /// The token that comes right after `token` among the children of `node`, or nil when a node or nothing does.
+    private static func tokenAfter(_ token: Token, in node: SyntaxNode) -> Token? {
+        let children = node.children
+        guard let index = children.firstIndex(where: {
+            if case .token(let child) = $0 { child.range == token.range } else { false }
+        }), children.indices.contains(index + 1), case .token(let next) = children[index + 1] else { return nil }
+        return next
+    }
+
+    // MARK: - if
+
+    /// An action's `if` (8.11.3): its condition a `bool`, and its block, which sees what the condition proves and
+    /// runs whole. A block that writes, by an action before its last, a state its condition reads is D33 at the
+    /// `if`; an empty one is N0403 at its `{`; and `else` is D30.
+    private mutating func actionIf(_ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope) {
+        guard let condition = node.nodes.first, let word = node.ownTokens.first else { return }
+        let block = node.node(.block)
+        if let elseWord = node.ownTokens.first(where: { text($0) == "else" }) {
+            reportLater("`else` in an action", at: span(elseWord))
+            for branch in node.nodes.dropFirst(2) { readNames(in: branch, in: scope) }
+        }
+        if let block, writesItsCondition(condition, block) {
+            reportLater("an action `if` whose block writes, before its last action, a state its condition reads",
+                        at: span(word))
+            readNames(in: condition, in: scope)
+            readNames(in: block, in: scope)
+            return
+        }
+        _ = self.place(condition, as: .bool, in: scope)
+        guard let block, holdsStatements(block) else { return }
+        statements(block.nodes, at: place.condition, opensList: false, in: scope.proving(tests(condition)))
+    }
+
+    /// Whether an action `if`'s block writes, by an action it lowers to before its last, a state its condition reads
+    /// (D33): directly, or through the actions it runs and their `then`, `catch` and `finally`. Lowering repeats the
+    /// condition on each action (9.8), so a later one would read the new value.
+    private func writesItsCondition(_ condition: SyntaxNode, _ block: SyntaxNode) -> Bool {
+        let read = statesRead(by: condition)
+        guard !read.isEmpty else { return false }
+        return loweredActions(of: block.nodes).dropLast().contains { !$0.writes.isDisjoint(with: read) }
     }
 }

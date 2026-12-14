@@ -1,0 +1,172 @@
+import NamusSyntax
+
+// Effects (spec 8.11.2): what a call statement runs, `try await` written exactly on an effect that finishes later,
+// and each effect's arguments and result.
+
+extension FileChecker {
+    /// A call statement (8.11.2): an action, or an effect that finishes at once. One that finishes later without
+    /// `try await` is N1206 at the callee. Whether the statements after it lower into its `then`.
+    mutating func callStatement(_ call: SyntaxNode, at place: ActionPlace, in scope: LocalScope) -> Bool {
+        guard call.kind == .callExpression, let calleeNode = call.nodes.first,
+              let run = statementCallee(calleeNode, in: scope) else { return false }
+        let later = finishesLater(run)
+        if later { reportAwaitMismatch(at: calleeNode, finishesLater: true) }
+        runArguments(run, call.node(.arguments), at: calleeNode, in: scope)
+        return later && place.allowsLaterEffect
+    }
+
+    /// What checking an effect call found.
+    struct CheckedEffect {
+        /// The effect's result, if it has one.
+        var result: StaticType?
+        /// Whether the statements after it lower into its `then`.
+        var opensThen: Bool
+    }
+
+    /// An effect call written with `try` or `await` (8.11.2, 8.11.3). `try?` is D32 at the `try`. `try await` on an
+    /// effect that finishes at once, or anything but `try await` on one that finishes later, is N1206 at the callee.
+    /// An effect that finishes later where the place takes none is outside the shapes of 8.11.3: D32 at its first
+    /// word. Nil when the effect is a construct of chapter 10, or its callee runs nothing.
+    mutating func effectStatement(
+        _ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope
+    ) -> CheckedEffect? {
+        guard let word = node.ownTokens.first else { return nil }
+        if Self.isOptionalTry(node) {
+            reportLater("`try?`", at: span(word))
+            readNames(in: node, in: scope)
+            return nil
+        }
+        guard let call = node.node(.callExpression), let calleeNode = call.nodes.first,
+              let run = statementCallee(calleeNode, in: scope) else { return nil }
+        let later = finishesLater(run)
+        let written = node.ownTokens.map(text)
+        if written != ["try", "await"] || !later {
+            reportAwaitMismatch(at: calleeNode, finishesLater: later)
+        } else if !place.allowsLaterEffect {
+            reportLater("an effect that finishes later outside the shapes of 8.11.3", at: span(word))
+            readNames(in: node, in: scope)
+            return nil
+        }
+        let result = runArguments(run, call.node(.arguments), at: calleeNode, in: scope)
+        return CheckedEffect(result: result, opensThen: later && place.allowsLaterEffect)
+    }
+
+    /// N1206 at `callee`: an effect that finishes later is written `try await`, and only such an effect (8.11.2).
+    mutating func reportAwaitMismatch(at callee: SyntaxNode, finishesLater: Bool) {
+        report(.awaitMismatch, at: callee.span, rule: "8.11.2", finishesLater
+               ? "This effect finishes later: write `try await` before it."
+               : "This finishes at once: write it without `try` and `await`.")
+    }
+
+    /// What the callee of an action statement runs (8.11.2), with a name nothing declares reported as 8.4.3 says.
+    /// An endpoint without a `backend`, a function, a value and a TypeName are N1107 at the callee.
+    mutating func statementCallee(_ calleeNode: SyntaxNode, in scope: LocalScope) -> CallRun? {
+        switch callee(calleeNode, at: .statement, in: scope) {
+        case .action(let name)?:
+            return .action(name)
+        case .effect(let name)?:
+            return .effect(name)
+        case .endpoint(let library, let name)?:
+            guard context.signatures.endpoints[library]?[name]?.hasBackend == true else {
+                report(.wrongCallee, at: calleeNode.span, rule: "8.5.6", "An endpoint without a `backend` isn't an "
+                       + "effect.")
+                return nil
+            }
+            return .endpoint(library: library, name: name)
+        case .function?, .value?, .typeName?:
+            report(.wrongCallee, at: calleeNode.span, rule: "8.4.1", "This isn't an action or an effect: a function "
+                   + "as a statement does nothing, and a value can't be run.")
+            return nil
+        case nil:
+            return nil
+        }
+    }
+
+    /// The arguments of a call of `run` (8.11.2), checked, and its result. An action call with arguments is D29.
+    @discardableResult
+    mutating func runArguments(
+        _ run: CallRun, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
+    ) -> StaticType? {
+        switch run {
+        case .action:
+            if let first = arguments?.nodes.first(where: { $0.kind == .argument }) {
+                reportLater("an action call with arguments", at: first.span)
+            }
+            return nil
+        case .effect(let name):
+            return effectArguments(name, arguments, at: callee, in: scope)
+        case .endpoint(let library, let name):
+            guard let endpoint = context.signatures.endpoints[library]?[name] else { return nil }
+            checkArguments(arguments, of: endpoint.parameters.map(Self.labelled), forAtomOrComponent: false,
+                           closing: arguments?.ownTokens.last.map(span) ?? callee.span, in: scope)
+            return endpoint.result
+        }
+    }
+
+    /// The arguments of the built-in effect or capability `name` (8.11.2), and its result.
+    mutating func effectArguments(
+        _ name: String, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
+    ) -> StaticType? {
+        let parts = name.split(separator: ".").map(String.init)
+        let values = arguments?.nodes.filter { $0.kind == .argument } ?? []
+        guard let area = EffectArea(rawValue: parts[0]), let effect = Effects.byArea[area]?[parts[1]] else {
+            let capability = context.vocabulary.capabilities.first { $0.name == name }
+            let parameters = capability?.parameters.map {
+                CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
+                              input: $0.input)
+            } ?? []
+            checkArguments(arguments, of: parameters, forAtomOrComponent: false,
+                           closing: arguments?.ownTokens.last.map(span) ?? callee.span, in: scope)
+            return capability?.result
+        }
+        builtInArguments(effect.arguments, values.compactMap(\.nodes.first), in: scope)
+        return effect.result
+    }
+
+    /// The argument values `values` of a built-in effect that takes `arguments` (8.11.2).
+    private mutating func builtInArguments(
+        _ arguments: Effects.Arguments, _ values: [SyntaxNode], in scope: LocalScope
+    ) {
+        guard let first = values.first else { return }
+        switch arguments {
+        case .screenCall:
+            screenCall(first, in: scope)
+            for value in values.dropFirst() { place(value, as: .builtInEnumeration(.presentStyle), in: scope) }
+        case .tab: place(first, as: .entries(.tab), in: scope)
+        case .link: place(first, as: .entries(.link), in: scope)
+        case .state, .alert, .source: memberArgument(first, arguments, in: scope)
+        case .share:
+            for value in values { _ = self.value(value, in: scope) }
+        case .themeID, .permission: place(first, as: .string, in: scope)
+        case .none: break
+        }
+    }
+
+    /// The argument of `state.reset`, `alert.show`, `data.reload` or `data.loadMore`: a member of the declaration.
+    private mutating func memberArgument(_ node: SyntaxNode, _ kind: Effects.Arguments, in scope: LocalScope) {
+        guard node.kind == .nameExpression, let token = node.tokens.first else {
+            _ = value(node, in: scope)
+            return
+        }
+        let name = text(token)
+        let members = declaration.values.filter { symbol in
+            switch (kind, symbol.resolution) {
+            case (.state, .state), (.alert, .alert), (.source, .source): true
+            default: false
+            }
+        }
+        if members.contains(where: { $0.name == name }) {
+            _ = lookup(name, in: scope)
+            return
+        }
+        let code: DiagnosticCode = kind == .alert ? .unknownAlert : kind == .source ? .unknownSource : .unknownState
+        let what = kind == .alert ? "among the screen's alerts" : kind == .source ? "among the screen's sources"
+            : "among the states here"
+        reportUnknown(code, name, at: span(token), among: members.map(\.name), what)
+    }
+
+    /// A parameter of a declaration, matched by its label.
+    static func labelled(_ symbol: Symbol) -> CallParameter {
+        CallParameter(name: symbol.name, type: symbol.type, isPositional: false, isRequired: true, input: .value)
+    }
+}

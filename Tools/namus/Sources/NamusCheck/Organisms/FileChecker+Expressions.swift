@@ -179,6 +179,12 @@ extension FileChecker {
     /// What the name `name`, written at `span`, means where `scope` is; reports a name nothing declares (8.4.3).
     mutating func nameMeaning(_ name: String, at span: SourceSpan, in scope: LocalScope) -> Meaning? {
         if let symbol = lookup(name, in: scope) {
+            if let declared = symbol.declaredAt, scope.effectNames.isStale(declared.start) {
+                reportLater(scope.effectNames.isCatchName(declared.start)
+                            ? "reading a `catch` name in the `catch` block of a nested `do`"
+                            : "reading a result name where `result` is another effect's", at: span)
+                return nil
+            }
             return .value(Typed(symbol.type, path: name)).withSource(symbol)
         }
         if let global = global(name) { return global }

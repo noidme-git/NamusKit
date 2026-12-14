@@ -356,6 +356,6 @@ extension FileChecker {
         if expressions.count > 1 { _ = value(expressions[1], in: inner) }
         viewBlock(node.node(.block), in: inner)
         oneView(in: node.node(.block))
-        reportUnread(symbols)
+        reportUnread(symbols, readIn: node.nodes)
     }
 }

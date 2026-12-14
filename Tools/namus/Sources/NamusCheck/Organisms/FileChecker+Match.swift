@@ -38,7 +38,7 @@ extension FileChecker {
             }
             let inner = introducing(symbols, into: scope)
             viewBlock(arm.node(.armBody), in: inner)
-            reportUnread(symbols)
+            reportUnread(symbols, readIn: arm.nodes)
             if isSource, let body = arm.node(.armBody), !Self.isEmptyArm(body),
                let arrow = arm.ownTokens.first(where: { $0.kind == .punctuator(.fatArrow) }) {
                 oneView(body.nodes, opening: span(arrow))

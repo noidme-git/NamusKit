@@ -7,6 +7,8 @@ struct LocalScope: Sendable {
     var proven: Set<String> = []
     /// Whether the place is an action, where effects may be called as statements (8.11.2).
     var isAction = false
+    /// The result and `catch` names visible here, and which of them read another effect's value (8.11.3).
+    var effectNames = EffectNames()
 
     /// The innermost symbol named `name`, if a frame holds one.
     func lookup(_ name: String) -> Symbol? {

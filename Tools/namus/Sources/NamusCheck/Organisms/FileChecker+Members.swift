@@ -29,6 +29,7 @@ extension FileChecker {
         declaration = [:]
         declarationKind = kind
         stateBounds = [:]
+        actionFacts = [:]
         switch kind {
         case .screen, .component: body(of: node, kind)
         case .app: manifest(node)
@@ -52,6 +53,10 @@ extension FileChecker {
         let members = self.members(of: node, kind)
         declare((context.signatures.parameters[text(nameToken)] ?? [])
             + members.compactMap { memberSymbol($0.node, $0.kind) })
+        actionFacts = actionFacts(of: members.filter { $0.kind == .action }.compactMap { member in
+            member.node.ownTokens.first { $0.kind == .name && !Self.memberWords.contains(text($0)) }
+                .map { (name: text($0), block: member.node.node(.block)) }
+        })
         let scope = LocalScope()
         _ = properties(members.filter { $0.kind == .property }.map(\.node), table: PropertyTables.screen,
                        what: "a screen", in: scope)

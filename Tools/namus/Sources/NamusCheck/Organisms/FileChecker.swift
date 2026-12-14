@@ -28,6 +28,8 @@ struct FileChecker {
     var reads: Set<Int> = []
     /// The bounds of each refined state of the declaration being checked (8.5.3).
     var stateBounds: [String: Bounds] = [:]
+    /// What each action of the declaration being checked does, through the actions it runs (8.11.3).
+    var actionFacts: [String: ActionFacts] = [:]
 
     /// A check of `tree`, which adds to `findings` and `model`.
     init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {
@@ -116,10 +118,15 @@ struct FileChecker {
         }
     }
 
-    /// N1110 for each name of `symbols` that 8.4.5 says must be read and that nothing read.
-    mutating func reportUnread(_ symbols: [Symbol]) {
+    /// N1110 for each name of `symbols` that 8.4.5 says must be read and that nothing read. A name that an expression
+    /// of `region`, its scope, reads is read, though an error stopped the check of that expression before the name.
+    mutating func reportUnread(_ symbols: [Symbol], readIn region: [SyntaxNode]) {
+        var mentioned: Set<String>?
         for symbol in symbols where symbol.mustBeRead {
             guard let span = symbol.declaredAt, !reads.contains(span.start) else { continue }
+            let names = mentioned ?? Set(region.flatMap { pathsRead(in: $0) })
+            mentioned = names
+            guard !names.contains(symbol.name) else { continue }
             report(.unreadName, at: span, rule: "8.4.5", found: symbol.name,
                    "Nothing reads `\(symbol.name)`. Leave the name out.")
         }
