@@ -97,4 +97,61 @@ struct NormalizationTests {
             return Normalization.nfc(once) == once && Normalization.isNFC(Self.text(once))
         }
     }
+
+    // MARK: - Canonical order
+
+    @Test(.timeLimit(.minutes(1)))
+    func aLongRunOfMarksInDescendingClassOrderIsOrderedInTime() {
+        // Every mark of class 220 goes before every mark of class 230. Moving each one past its neighbours takes
+        // time that grows with the square of the run: minutes for this one.
+        let count = 40_000
+        let marks = Array(repeating: UInt32(0x300), count: count) + Array(repeating: UInt32(0x316), count: count)
+        let ordered = Array(repeating: UInt32(0x316), count: count) + Array(repeating: UInt32(0x300), count: count)
+        #expect(Normalization.nfc([0x30] + marks) == [0x30] + ordered)
+    }
+
+    /// Marks with their combining classes, from the Unicode Character Database. None decomposes, and none composes
+    /// with a digit. Two have the class 230 and two the class 220, so the order of marks of one class shows.
+    private static let markClasses: [UInt32: Int] = [
+        0x300: 230, 0x301: 230, 0x316: 220, 0x591: 220, 0x327: 202, 0x334: 1, 0x345: 240, 0x35C: 233, 0x35D: 234,
+        0x5B0: 10, 0xF71: 129, 0xF72: 130, 0xF74: 132, 0x302A: 218
+    ]
+
+    /// Digits, each followed by a run of up to 60 of the ``markClasses`` marks.
+    private static func digitsWithMarks(using random: inout SeededRandom) -> [UInt32] {
+        let marks = markClasses.keys.sorted()
+        return (0..<Int.random(in: 1...4, using: &random)).flatMap { _ in
+            [UInt32.random(in: 0x30...0x39, using: &random)]
+                + (0..<Int.random(in: 0...60, using: &random)).map { _ in marks.randomElement(using: &random) ?? 0x300 }
+        }
+    }
+
+    /// Canonical order as UAX #15 defines it: after each starter, its marks of the lowest class first, then those
+    /// of the next class, the marks of each class in the order they came.
+    private static func canonicallyOrdered(_ scalars: [UInt32]) -> [UInt32] {
+        var ordered: [UInt32] = []
+        var run: [UInt32] = []
+        func endRun() {
+            for value in Set(run.compactMap { markClasses[$0] }).sorted() {
+                ordered += run.filter { markClasses[$0] == value }
+            }
+            run = []
+        }
+        for scalar in scalars {
+            if markClasses[scalar] != nil {
+                run.append(scalar)
+            } else {
+                endRun()
+                ordered.append(scalar)
+            }
+        }
+        endRun()
+        return ordered
+    }
+
+    @Test func eachRunOfMarksIsPutInClassOrderWithTheMarksOfAClassInTheirOrder() {
+        checkProperty(cases: 2_000, seed: 23, generate: Self.digitsWithMarks) { scalars in
+            Normalization.nfc(scalars) == Self.canonicallyOrdered(scalars)
+        }
+    }
 }

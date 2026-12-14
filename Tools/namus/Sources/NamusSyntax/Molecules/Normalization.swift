@@ -31,17 +31,26 @@ enum Normalization {
         return result
     }
 
-    /// Each run of non-starters sorted by combining class, keeping the order of equal classes.
+    /// Each run of non-starters sorted by combining class, keeping the order of equal classes. Each run is sorted on
+    /// its own, by class and then by place in the run, so a run of n marks takes n log n steps in any order: a file
+    /// at the size limit can hold a run of tens of thousands.
     private static func canonicallyOrdered(_ scalars: [UInt32]) -> [UInt32] {
         var result = scalars
-        for index in result.indices.dropFirst() {
-            let value = combiningClass(of: result[index])
-            guard value != 0 else { continue }
-            var position = index
-            while position > 0, combiningClass(of: result[position - 1]) > value {
-                result.swapAt(position - 1, position)
-                position -= 1
+        var start = 0
+        while start < result.count {
+            guard combiningClass(of: result[start]) != 0 else {
+                start += 1
+                continue
             }
+            var end = start + 1
+            while end < result.count, combiningClass(of: result[end]) != 0 { end += 1 }
+            if end - start > 1 {
+                let run = result[start..<end].enumerated()
+                    .map { (mark: $0.element, value: combiningClass(of: $0.element), place: $0.offset) }
+                    .sorted { ($0.value, $0.place) < ($1.value, $1.place) }
+                result.replaceSubrange(start..<end, with: run.map(\.mark))
+            }
+            start = end
         }
         return result
     }
