@@ -116,6 +116,11 @@ struct TokenReader {
         }
         trivia.append(Trivia(kind: kind, range: start..<end))
         offset = end
+        let text = String(decoding: bytes[start..<end], as: UTF8.self)
+        if !Normalization.isNFC(text) {
+            check(.notNormalized, start..<end, rule: "4.4", found: text, message: "The comment is not in "
+                + "Normalization Form C. Run `namus fmt`, which rewrites it in NFC.")
+        }
     }
 
     // MARK: - Tokens
@@ -247,8 +252,17 @@ struct TokenReader {
             ? StringLiteralReading.readBlockString(in: bytes, at: start)
             : StringLiteralReading.readString(in: bytes, at: start)
         switch outcome {
-        case .literal(let end, _):
+        case .literal(let end, let value):
             emit(isBlock ? .blockStringLiteral : .stringLiteral, start..<end)
+            let isNormalized = value.parts.allSatisfy { part in
+                if case .text(let text) = part { Normalization.isNFC(text) } else { true }
+            }
+            if !isNormalized {
+                let written = String(decoding: bytes[start..<end], as: UTF8.self)
+                check(.notNormalized, start..<end, rule: "4.4", found: written,
+                      message: "The string's text is not in Normalization Form C. Run `namus fmt`, which rewrites it "
+                        + "in NFC.")
+            }
         case .problem(let problem):
             halt(problem.code, problem.range, stopPoint: start, detectionPoint: problem.detectionPoint,
                  rule: problem.rule, message: problem.message)
