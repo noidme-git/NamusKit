@@ -350,7 +350,9 @@ later, optional `then` (with `result`), `catch` (with `error.kind`) and `finally
 
 The areas of these actions, `state`, `navigate`, `alert`, `data`, `theme`, `api`, `link`, `share` and `permission`,
 belong to the language: a capability registered under one, such as `state.clear`, is refused as a `reservedName`, so
-a misspelt action is reported as one, with the actions there are, and never runs a kit's capability instead.
+a misspelt action is reported as one, with the actions there are, and never runs a kit's capability instead. The
+manifest's `capabilities` keep to the same rule: there, any of these actions but the four capabilities below, such
+as `state.set` or `run`, and any other name in their areas is a `reservedName` too.
 
 `api.send`, `link.open`, `share.show`, `permission.request` and every registered capability are **capabilities**:
 the manifest declares each one used, and each runs only from an event its trigger allows. The built-in four always

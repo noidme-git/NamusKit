@@ -316,4 +316,35 @@ import Testing
     }
 }
 
+/// The names the language keeps for its own actions, in a manifest's `capabilities`.
+extension ValidatorActionTests {
+    /// The names the language keeps for itself: each action of its own that isn't a capability, and a name in each of
+    /// the areas of its actions that it doesn't use, such as `state.other`.
+    static let reservedNames: [String] = Action.builtInNames.subtracting(Capability.builtInNames.map(\.rawValue))
+        .sorted() + Action.builtInAreas.sorted().map { "\($0).other" }
+
+    /// The language's own capabilities, the only names it keeps that a manifest declares.
+    static let languageCapabilities: [String] = Capability.builtInNames.map(\.rawValue).sorted()
+
+    /// A manifest declares only capabilities: a name the language keeps for its own actions is reserved there, as it
+    /// is to a kit, so the fix is never to register it.
+    @Test(arguments: reservedNames)
+    func aManifestDeclaresNoNameTheLanguageKeeps(_ name: String) throws {
+        let diagnostics = project(capabilities: ["api.send", name]).home(body: button(save(#""hello""#))).diagnostics()
+        let errors = diagnostics.filter { $0.severity == .error }
+        #expect(errors.map(\.code) == [.reservedName])
+        let error = try #require(errors.first)
+        #expect(error.pointer.description == "/capabilities/1")
+        #expect(!error.message.contains("Register it"))
+    }
+
+    /// A manifest declares the language's own capabilities as it does any other.
+    @Test(arguments: languageCapabilities)
+    func aManifestDeclaresTheLanguagesOwnCapabilities(_ name: String) {
+        let declared = name == "api.send" ? [name] : ["api.send", name]
+        let project = project(capabilities: declared).home(body: button(save(#""hello""#)))
+        #expect(project.errors().isEmpty)
+    }
+}
+
 // swiftlint:enable line_length
