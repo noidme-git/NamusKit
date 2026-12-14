@@ -37,11 +37,13 @@ struct TypeCatalog: Sendable {
 /// only its declared fields.
 ///
 /// What text, an identifier, a currency code and an image's address may hold, and how a literal writes a decimal, a
-/// moment or a length of time, it takes from NamusKitLanguage's `ContentRules`, so text fits here exactly when it
-/// would as content. A computed number, moment or length of time is as the formulas computed it: a decimal keeps the
-/// digits arithmetic gave it, and a moment or a length of time may lie past what content can write. That's not a door
-/// for values from outside the formulas: an endpoint's response, a loader's values and a capability's result are
-/// rebuilt as content by the runtime's `ContentDecoder` before any formula reads them.
+/// moment or a length of time, it takes from NamusKitLanguage's `ContentRules`. How long text may be isn't held here
+/// but where it's kept: state holds it to its declared `maxLength`, or the standard length when it declares none, and
+/// words to the length the words formatter allows. A computed number, moment or length of time is as the formulas
+/// computed it: a decimal keeps the digits arithmetic gave it, and a moment or a length of time may lie past what
+/// content can write. That's not a door for values from outside the formulas: an endpoint's response, a loader's
+/// values and a capability's result are rebuilt as content by the runtime's `ContentDecoder` before any formula reads
+/// them.
 enum ValueCoercion {
     /// `value` as a value of `type`, or nil when it doesn't fit.
     static func coerce(_ value: Value, to type: ValueType, in types: TypeCatalog) -> Value? {
