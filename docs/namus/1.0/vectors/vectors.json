@@ -6630,7 +6630,7 @@
      "column": 60
     }
    },
-   "note": "A screen's `title` is a text place (8.7.1), so `heading` reaches one, and the words given to it would show untranslated. Choose them in `Page`, with an enumeration parameter."
+   "note": "A screen's `title` is a text place (8.7.1), so `heading` reaches one, and the words given to it would show untranslated. A title cannot choose between words (N0404), so write one screen for each title."
   },
   {
    "id": "check-N1208-screen-parameter-through-a-component",

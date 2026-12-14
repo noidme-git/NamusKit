@@ -415,13 +415,13 @@ These are choices, not gaps.
 **Planned for later milestones.** These three are limits of this revision, not choices. Each is planned in
 a topic of 10.3, with the milestone given here. Until then, write what the item says.
 
-- No construct runs when a value changes yet (M3). A state changes only by an action or a binding, so the
+- Until M3, no construct runs when a value changes. A state changes only by an action or a binding, so the
   action that changes it does what follows; a control that changes a state through a binding reports an
   event when its vocabulary gives it one (8.10.1). A source asks again when its arguments change (11.6,
   rule 8).
-- A screen gives no value back yet to the screen that showed it (M3). A value two screens share is app
+- Until M3, a screen gives no value back to the screen that showed it. A value two screens share is app
   state, `app.x` (8.8.1), which each of them reads and writes.
-- A state starts from a constant (8.5.7) until M2. A state that starts from a parameter, from `env.now` or
+- Until M2, a state starts from a constant (8.5.7). A state that starts from a parameter, from `env.now` or
   from loaded data is set by an action: in `on appear`, or in the handler of the control that starts the
   work.
 
@@ -4064,13 +4064,13 @@ screen Pharmacy(prescription: string sensitive) {
 N0505 at line 4, column 37. The tap runs only when a prescription was given, so the plain state `orders`
 learns that it was. Write `state orders: integer sensitive = 0`.
 
-**Marks and the IR.** The marks on a `state` and on a record field go to the IR as their `sensitive` key.
-The mark on an endpoint's result goes to the endpoint's `sensitive` key, `true` or `false`, and when the
-result is marked `sensitive`, a source that reads it is marked too (9.5.4). So a runtime holds what
-`api.send` gives, and a source, to the meaning the table above gives the mark (0.1 §4, §9). The marks on
-parameters have no place in the IR, nor do the rule for decisions and the sensitive status values of a
-source. The compiler checks them, and the IR does not carry them. A runtime applies the rules of 0.1 to the
-declarations the IR does carry, and takes those declarations as the author's (11.4).
+**Marks and the IR.** A `state` or a record field marked `sensitive` has `"sensitive": true` in the IR,
+and one marked `plain` has no such key (9.5). An endpoint's `sensitive` key is `true` or `false`, by the
+mark on its result, and a source that reads a result marked `sensitive` is marked too (9.5.4). So a runtime
+holds what `api.send` gives, and a source, to the meaning the table above gives the mark (0.1 §4, §9). The
+marks on parameters have no place in the IR, nor do the rule for decisions and the sensitive status values
+of a source. The compiler checks them, and the IR does not carry them. A runtime applies the rules of 0.1
+to the declarations the IR does carry, and takes those declarations as the author's (11.4).
 
 ### 8.7 Text and words
 
@@ -4088,7 +4088,8 @@ A value in a text place is one of these:
 | `verbatim(s)`, with `s` a string literal | text shown as it is, never translated, such as a brand | untranslated words |
 | an expression of type `string` or `id` that does not give a constant string | a value from content or state, shown as it is | a formula |
 
-An expression **gives a constant string** when it can give only the values of string literals written in it:
+An expression **gives a constant string** when its words can come only from string literals written in it.
+It is one of these, with a parenthesised expression read as the expression inside:
 
 - a string literal;
 - a `? :` whose two branches each give a constant string or are `null`, not both `null`;
@@ -4151,8 +4152,9 @@ translated, so the component or the screen would show those words as they are, i
 string literal with an interpolation is N1201 there instead (8.7.2), since a parameter is not a text place.
 Choose the words in the component or the screen that receives them, with an enumeration parameter, or pass
 the value they are built from, such as a name from content; a component may take words once it can take a
-`text` parameter (D24). 0.1 §6 lets a fragment or a screen show a value given to it, so only the compiler
-applies this rule (11.4).
+`text` parameter (D24). A screen's `title` cannot choose between words (N0404), so a screen whose callers
+chose its title becomes one screen for each title. 0.1 §6 lets a fragment or a screen show a value given to
+it, so only the compiler applies this rule (11.4).
 
 Counter-example: words passed to a component. `Tag.nms`:
 
@@ -5560,8 +5562,8 @@ interpolation; `params`: one key per parameter, TypeText of its type; `query` an
 interpolation or parameter name written `{"param": p}`; `response`: TypeText of the result type;
 `sensitive`: `true` when the result is marked `sensitive` and `false` when it is marked `plain` (8.6); and
 `maxResponseBytes`, `isIdempotent` and `timeout` (as Literal gives a duration) as given. Every result has a
-mark (N0901), so `sensitive` is always written: a runtime never meets an endpoint of this document without
-it, which 0.1 §9 reads as a result that is always sensitive.
+mark (N0901), so `sensitive` is always written; 0.1 §9 treats an endpoint without it as returning personal
+data to `api.send`.
 
 A source endpoint's source holds one of these, then `cache`, `pageSize` and `sensitive`:
 
