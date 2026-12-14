@@ -255,6 +255,7 @@ it's made of and what uses it.
 - ``ThemePickerTokens``
 - ``DataTableTokens``
 - ``SecurityCodeCardTokens``
+- ``ChoiceGroupTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -432,6 +433,7 @@ it's made of and what uses it.
 
 - ``PriceLabel``
 - ``ChipGroup``
+- ``ChoiceGroup``
 - ``FilterToken``
 - ``LoadedImage``
 - ``ActionBar``

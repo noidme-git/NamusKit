@@ -169,6 +169,8 @@ extension Theme {
         public var dataTable: DataTableTokens
         /// How security code cards look: ``SecurityCodeCard``.
         public var securityCodeCard: SecurityCodeCardTokens
+        /// How choice groups look: ``ChoiceGroup``.
+        public var choiceGroup: ChoiceGroupTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -242,6 +244,7 @@ extension Theme {
         ///   - themePicker: How theme pickers look.
         ///   - dataTable: How data tables look.
         ///   - securityCodeCard: How security code cards look.
+        ///   - choiceGroup: How choice groups look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -311,7 +314,8 @@ extension Theme {
             shutterButton: ShutterButtonTokens = ShutterButtonTokens(),
             themePicker: ThemePickerTokens = ThemePickerTokens(),
             dataTable: DataTableTokens = DataTableTokens(),
-            securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens()
+            securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens(),
+            choiceGroup: ChoiceGroupTokens = ChoiceGroupTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -382,6 +386,7 @@ extension Theme {
             self.themePicker = themePicker
             self.dataTable = dataTable
             self.securityCodeCard = securityCodeCard
+            self.choiceGroup = choiceGroup
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -455,7 +460,8 @@ extension Theme {
                 shutterButton: shutterButton.overridden(by: overrides.shutterButton),
                 themePicker: themePicker.overridden(by: overrides.themePicker),
                 dataTable: dataTable.overridden(by: overrides.dataTable),
-                securityCodeCard: securityCodeCard.overridden(by: overrides.securityCodeCard)
+                securityCodeCard: securityCodeCard.overridden(by: overrides.securityCodeCard),
+                choiceGroup: choiceGroup.overridden(by: overrides.choiceGroup)
             )
         }
 
@@ -536,7 +542,8 @@ extension Theme {
                 ("shutterButton", shutterButton != other.shutterButton),
                 ("themePicker", themePicker != other.themePicker),
                 ("dataTable", dataTable != other.dataTable),
-                ("securityCodeCard", securityCodeCard != other.securityCodeCard)
+                ("securityCodeCard", securityCodeCard != other.securityCodeCard),
+                ("choiceGroup", choiceGroup != other.choiceGroup)
             ]
             .filter { $0.1 }
             .map { $0.0 }
