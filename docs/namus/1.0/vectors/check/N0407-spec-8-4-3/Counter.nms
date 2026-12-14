@@ -1,0 +1,11 @@
+screen Counter() {
+  state count: integer plain = 0
+
+  action add() {
+    count = cuont + 1
+  }
+
+  body {
+    Text("{count}")
+  }
+}

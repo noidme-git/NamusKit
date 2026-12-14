@@ -1,0 +1,5 @@
+screen S069() {
+  body {
+    Text(verbatim("S"))
+  }
+}

@@ -1,0 +1,7 @@
+screen Pages() {
+  state page: integer in 5...1 plain = 5
+
+  body {
+    Text("{page}")
+  }
+}

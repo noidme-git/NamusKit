@@ -1,0 +1,15 @@
+endpoint products() -> list<string> plain {
+  backend: .api
+  method: .get
+  path: "products"
+  cache: Cache(maxAge: 300s, storage: .memory)
+  timeout: 3600s
+}
+
+endpoint offers() -> list<string> plain {
+  backend: .api
+  method: .get
+  path: "offers"
+  cache: Cache(maxAge: 90s, storage: .memory)
+  timeout: 0m
+}

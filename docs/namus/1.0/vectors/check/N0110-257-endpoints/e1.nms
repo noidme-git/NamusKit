@@ -1,0 +1,383 @@
+endpoint p001() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p002() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p003() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p004() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p005() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p006() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p007() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p008() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p009() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p010() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p011() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p012() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p013() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p014() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p015() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p016() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p017() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p018() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p019() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p020() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p021() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p022() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p023() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p024() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p025() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p026() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p027() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p028() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p029() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p030() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p031() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p032() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p033() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p034() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p035() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p036() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p037() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p038() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p039() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p040() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p041() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p042() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p043() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p044() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p045() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p046() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p047() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p048() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p049() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p050() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p051() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p052() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p053() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p054() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p055() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p056() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p057() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p058() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p059() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p060() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p061() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p062() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p063() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}
+
+endpoint p064() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}

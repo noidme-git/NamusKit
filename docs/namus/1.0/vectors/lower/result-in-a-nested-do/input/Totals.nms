@@ -1,0 +1,20 @@
+screen Totals() {
+  state total: integer plain = 0
+  state isBig: bool plain = false
+
+  action send() {
+    let a = try await receipts.first()
+    do {
+      total = a.count
+      try await receipts.second()
+    } catch {
+      total = a.count + 1
+    } finally {
+      isBig = a.count > 9
+    }
+  }
+
+  body {
+    Text("{total}")
+  }
+}

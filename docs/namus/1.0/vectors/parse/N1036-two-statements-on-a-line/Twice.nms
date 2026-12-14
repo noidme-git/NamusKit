@@ -1,0 +1,7 @@
+screen Twice() {
+  state count: integer plain = 0
+
+  action set() {
+    count = 1 count = 2
+  }
+}

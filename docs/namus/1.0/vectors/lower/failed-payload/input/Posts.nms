@@ -1,0 +1,16 @@
+screen Posts() {
+  source posts: loadable<list<string>> = feeds.posts()
+
+  body {
+    VStack {
+      match posts {
+        case .loading => ProgressView()
+        case .failed(kind) =>
+          if kind == .offline {
+            Text("Offline")
+          }
+        case _ => {}
+      }
+    }
+  }
+}

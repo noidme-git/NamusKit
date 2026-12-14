@@ -1,0 +1,9 @@
+screen Counter() {
+  state total: integer plain = 0
+
+  body {
+    Button("Add") {
+      on tap { total() }
+    }
+  }
+}

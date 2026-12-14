@@ -1,0 +1,5 @@
+screen Hello() {
+  body {
+    Text(role: .title, "Hello")
+  }
+}

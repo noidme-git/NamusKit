@@ -1,0 +1,26 @@
+screen Recover() {
+  state offline: bool plain = false
+  state refused: bool plain = false
+  state cancelled: bool plain = false
+  state failed: bool plain = false
+
+  action send() {
+    do {
+      try await receipts.first()
+    } catch problem {
+      do {
+        offline = problem.kind == .offline
+        try await receipts.second()
+        refused = problem.kind == .refused
+      } catch {
+        failed = true
+      } finally {
+        cancelled = problem.kind == .cancelled
+      }
+    }
+  }
+
+  body {
+    Text("Recover")
+  }
+}

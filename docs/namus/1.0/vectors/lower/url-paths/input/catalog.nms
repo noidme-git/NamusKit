@@ -1,0 +1,9 @@
+type Item {
+  id: id plain
+}
+
+endpoint item(itemID: id plain) -> Item plain {
+  backend: .api
+  method: .get
+  path: "v2/CustomerAccounts/PaymentMethods2/{itemID}"
+}

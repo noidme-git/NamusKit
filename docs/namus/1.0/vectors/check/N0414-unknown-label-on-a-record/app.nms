@@ -1,0 +1,14 @@
+app Corpus {
+  edition: 1
+  locales: ["en"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    route: .direct
+    writeBudget: WriteBudget(burst: 20, rate: 2)
+  }
+}

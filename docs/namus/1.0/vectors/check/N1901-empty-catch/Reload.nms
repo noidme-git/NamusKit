@@ -1,0 +1,13 @@
+screen Reload() {
+  source posts: loadable<list<string>> = feeds.posts()
+
+  action reload() {
+    do {
+      try await data.reload(posts)
+    } catch {}
+  }
+
+  body {
+    Text("Reload")
+  }
+}

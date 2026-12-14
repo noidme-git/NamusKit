@@ -1,0 +1,11 @@
+screen Pair() {
+  body {
+    Text("Pair")
+  }
+}
+
+screen Other() {
+  body {
+    Text("Other")
+  }
+}

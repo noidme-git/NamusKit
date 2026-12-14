@@ -1,0 +1,11 @@
+screen Noop() {
+  state count: integer plain = 0
+
+  action add() {
+    abs(count)
+  }
+
+  body {
+    Text("{count}")
+  }
+}

@@ -1,0 +1,5 @@
+endpoint p257() -> integer plain {
+  backend: .api
+  method: .post
+  path: "p"
+}

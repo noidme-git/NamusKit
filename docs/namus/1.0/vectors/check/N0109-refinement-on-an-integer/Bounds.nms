@@ -1,0 +1,7 @@
+screen Bounds() {
+  state count: integer max 20 plain = 0
+
+  body {
+    Text("Bounds")
+  }
+}

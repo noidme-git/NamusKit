@@ -1,0 +1,7 @@
+screen Deep() {
+  state count: integer plain = 0
+
+  body {
+    Badge(count: abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(count)))))))))))))))))
+  }
+}

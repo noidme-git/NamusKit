@@ -1,0 +1,17 @@
+screen Ask() {
+  state asked: bool plain = false
+
+  action ask() {
+    try await permission.request("camera")
+    try await permission.request("microphone")
+    try await permission.request("location")
+    try await permission.request("contacts")
+    asked = true
+  }
+
+  body {
+    Button("Ask") {
+      on tap { ask() }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+screen Heading() {
+  body {
+    Text("Shop")
+      .a11y(isHeader: true, sortPriority: 101)
+  }
+}

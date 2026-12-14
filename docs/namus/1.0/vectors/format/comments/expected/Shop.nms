@@ -1,0 +1,12 @@
+// Shop screens.
+// Second line.
+
+screen Shop() {
+  // the shop
+  // The title.
+  title: "Shop"
+
+  body {
+    Text("Shop") // the name
+  }
+}

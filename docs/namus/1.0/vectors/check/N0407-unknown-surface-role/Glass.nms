@@ -1,0 +1,6 @@
+screen Glass() {
+  body {
+    Text("Glass")
+      .surface(.glass)
+  }
+}

@@ -1,0 +1,7 @@
+screen One(visit: string sensitive) {
+  body {
+    if visit != "" {
+      Next()
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "namus": "0.1",
+  "kind": "theme",
+  "id": "brand",
+  "family": "glass",
+  "brand": {
+    "accent": "#6B4FD8",
+    "success": "#1E8E4F",
+    "tintsSurfaces": false,
+    "typography": { "design": "rounded" }
+  }
+}

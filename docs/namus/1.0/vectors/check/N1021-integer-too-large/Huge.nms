@@ -1,0 +1,7 @@
+screen Huge() {
+  state count: integer plain = 9007199254740993
+
+  body {
+    Text("{count}")
+  }
+}

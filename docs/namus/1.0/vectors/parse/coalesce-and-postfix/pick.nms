@@ -1,0 +1,19 @@
+func pick(a: integer?, b: integer?, c: integer) -> integer {
+  return a ?? b ?? c
+}
+
+func head(xs: list<Item>, fallback: Item) -> string {
+  return (first(xs) ?? fallback).title
+}
+
+func second(names: list<string>) -> string {
+  return take(names, 2)[0]
+}
+
+func twice(xs: list<integer>) -> integer {
+  return count(xs)(2)
+}
+
+func diff(x: integer, y: integer, z: integer) -> integer {
+  return x - (y - z)
+}

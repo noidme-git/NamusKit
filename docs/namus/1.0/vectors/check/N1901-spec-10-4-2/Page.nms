@@ -1,0 +1,5 @@
+screen Page(number: integer in 1...99 plain) {
+  body {
+    Text("{number}")
+  }
+}

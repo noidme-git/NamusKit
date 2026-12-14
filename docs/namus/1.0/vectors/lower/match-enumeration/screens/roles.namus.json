@@ -1,0 +1,1 @@
+{"body":{"children":[{"if":{"=":"params.role == 'title'"},"props":{"text":{"string":"roles.t7e8cd2056da7"}},"type":"Text"},{"if":{"=":"params.role == 'headline' || params.role == 'body'"},"props":{"text":{"string":"roles.t6ccaa6415b5e"}},"type":"Text"}],"type":"VStack"},"id":"roles","kind":"screen","namus":"0.1","params":{"role":"TextRole"}}

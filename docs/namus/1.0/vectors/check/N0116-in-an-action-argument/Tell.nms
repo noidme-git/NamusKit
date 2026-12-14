@@ -1,0 +1,13 @@
+screen Tell() {
+  state told: bool plain = false
+
+  action tell() {
+    told = true
+  }
+
+  body {
+    Button("Tell") {
+      on tap { tell("Bearer abcdefghijklmnop") }
+    }
+  }
+}

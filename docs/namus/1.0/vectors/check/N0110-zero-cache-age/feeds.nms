@@ -1,0 +1,6 @@
+endpoint posts() -> list<string> plain {
+  backend: .api
+  method: .get
+  path: "posts"
+  cache: Cache(maxAge: 0s)
+}

@@ -1,0 +1,3 @@
+screen Shop() {
+  state unit_price: integer plain = 1
+}

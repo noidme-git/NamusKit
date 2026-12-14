@@ -1,0 +1,10 @@
+screen Gate() {
+  state isOn: bool plain = false
+
+  body {
+    if isOn
+    # {
+      Text("On")
+    }
+  }
+}

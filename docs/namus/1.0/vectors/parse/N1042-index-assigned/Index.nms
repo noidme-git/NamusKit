@@ -1,0 +1,5 @@
+screen Index(items: list<integer> plain) {
+  action reset() {
+    items[0] = 1
+  }
+}

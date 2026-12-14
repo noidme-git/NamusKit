@@ -1,0 +1,7 @@
+screen Long() {
+  state quantityXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX: integer plain = 0
+
+  body {
+    Text(verbatim("Long"))
+  }
+}

@@ -1,0 +1,7 @@
+screen Value() {
+  state count: integer plain = 0
+
+  action add() {
+    count + 1
+  }
+}

@@ -1,0 +1,10 @@
+screen Flags() {
+  state isOn: bool plain = false
+
+  action toggle() {
+    if isOn {} else {
+      isOn = true
+    }
+    do {} catch {}
+  }
+}

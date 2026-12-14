@@ -1,0 +1,13 @@
+screen Order() {
+  state quantity: integer in 1...20 plain = 1
+
+  action fill() {
+    quantity = 50
+  }
+
+  body {
+    Button("Fill") {
+      on tap { fill() }
+    }
+  }
+}
