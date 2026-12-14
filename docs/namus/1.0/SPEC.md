@@ -2383,7 +2383,7 @@ Tokens on one line have one space between them, except:
 |---|---|
 | after `(` and `[`, and before `)`, `]` and `,` | `f(a, b)`, `[1, 2]` |
 | before the `(` of Arguments, Parameters, PayloadNames, PatternNames and a case's fields, and before the `[` of an index | `Text("Hi")`, `screen Home()`, `case failed(reason: ErrorKind)`, `lines[0]` |
-| before and after a `.` that accesses a member: a PostfixOperation, a qualified name or a modifier | `p.title`, `p.with(price: x)`, `shop.Product`, `.lineLimit(2)` |
+| before and after a `.` that accesses a member: a PostfixOperation, a qualified name or a modifier | `p.title`, `p.with(price: x)`, `shop.Product`, `.padding(.small)` |
 | after a `.` that starts an implicit member, a pattern or a button's role; such a `.` has one space before it | `role: .title`, `case .a, .b`, `button "Cancel" role .cancel` |
 | before `:`, except in a conditional | `title: "Home"`, `T: ordered`, `["a": 1]` |
 | inside `<` and `>` and before `<` | `list<Product>`, `first<T: ordered>(items: list<T>)` |
@@ -2689,7 +2689,7 @@ import shop "acme/shop"
 import format "acme/format"
 screen Product(productID: id plain) {
   ScrollView() {
-    Text(product.title,role:.title).lineLimit(2)
+    Text(product.title,role:.title).padding(.small)
     Text(format.price(product.price), role: .headline)
     Text("Free delivery on all orders this week. Order within the hour for delivery tomorrow.", role: .caption) // promise
   }
@@ -2745,7 +2745,7 @@ screen Product(productID: id plain) {
 
   ScrollView {
     Text(product.title, role: .title)
-      .lineLimit(2)
+      .padding(.small)
     Text(format.price(product.price), role: .headline)
     Text(
       "Free delivery on all orders this week. Order within the hour for delivery tomorrow.",
