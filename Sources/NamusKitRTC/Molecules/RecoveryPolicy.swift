@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// How a call gets its connection back, and when, without throwing away a path that's about to work.
 ///
 /// Two rules keep a connection's pairs:
@@ -54,14 +56,16 @@ public struct RecoveryPolicy: Sendable, Hashable {
     }
 
     /// How long the `attempt`th recovery (1 for the first) waits before the next: ``initialRetryDelay``, then half as
-    /// long again each time, up to ``maximumRetryDelay``.
+    /// long again each time, up to ``maximumRetryDelay``, or the first wait when that's shorter. Only the call's two
+    /// devices wait, so the waits have no jitter.
     public func retryDelay(afterAttempt attempt: Int) -> Duration {
-        var delay = initialRetryDelay
-        for _ in 1..<max(attempt, 1) {
-            delay += delay / 2
-            if delay >= maximumRetryDelay { break }
-        }
-        return min(delay, max(maximumRetryDelay, initialRetryDelay))
+        let backoff = Backoff(
+            initialDelay: initialRetryDelay,
+            maximumDelay: max(maximumRetryDelay, initialRetryDelay),
+            multiplier: 1.5,
+            jitter: 0
+        )
+        return backoff.delay(afterFailures: attempt, randomUnit: 0)
     }
 }
 
