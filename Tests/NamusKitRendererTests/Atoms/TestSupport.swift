@@ -348,23 +348,13 @@ enum TestLoader {
         var files = contents
         files[Lockfile.fileName] = nil
         files[Lockfile.fileName] = Lockfile().contents(for: files)
-        let root = FileManager.default.temporaryDirectory.appending(path: "renderer-tests-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let folder = root.appending(path: AppLoader.defaultFolder)
-        for (path, data) in files {
-            let url = folder.appending(path: path)
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try data.write(to: url)
-        }
-        let bundle = try #require(Bundle(url: root))
+        let written = try TestBundle(files)
+        defer { written.remove() }
         let vocabulary = Vocabulary(
             registry: TestRegistrations.registry(adapters: adapters, recorder: recorder, adding: extra)
         )
         let loader = AppLoader(vocabulary: vocabulary, configuration: .debug, clock: ManualClock())
-        return try await loader.load(from: bundle)
+        return try await loader.load(from: written.bundle)
     }
 }
 
