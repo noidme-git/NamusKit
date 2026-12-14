@@ -3219,8 +3219,12 @@ Resolve(name, place):
      7.5.
 ```
 
-A path `a.b` resolves `a`, then `b` inside what `a` names. In a callee of two or more names, `a` is not
-resolved in the scopes: it is an effect area, the first name of a capability or a library file (8.4.1).
+A path `a.b` resolves `a`, then `b` inside what `a` names. In a callee of two or more names, `a` is first
+matched against the names known by their place (8.4.1): an effect area, the first name of a capability, or a
+library file. Only when it is none of these is `a` resolved in the scopes, as Resolve does. So `env.locale(1)`,
+and `p.title(1)` with `p` a parameter, name values and are N1107 (8.5.6). A first name that neither finds
+gives the code and the candidates of its row of 8.4.3: N0304 for a `source` value, and N0407 for any other
+callee.
 
 | `a` names | `b` names | If there is none |
 |---|---|---|

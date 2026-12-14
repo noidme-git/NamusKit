@@ -5933,6 +5933,28 @@
    "note": "`env.locale` resolves to a value, and no value can be called."
   },
   {
+   "id": "check-N1107-field-of-a-parameter-called",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.6",
+   "input": "check/N1107-field-of-a-parameter-called",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1107",
+    "file": "Shelf.nms",
+    "span": {
+     "start": 37,
+     "end": 44,
+     "line": 2,
+     "column": 8
+    }
+   },
+   "note": "`p` is no name known by its place, so it resolves in the scopes, to the parameter, and `p.title` is a field of the record: a value, which no call can call (8.4.2, 8.5.6)."
+  },
+  {
    "id": "check-N0407-unknown-callee-in-an-expression",
    "kind": "check",
    "classes": [
