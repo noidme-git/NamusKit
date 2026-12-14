@@ -1865,8 +1865,8 @@ Example: a `match` in a view.
 ```
 match product {
   case .loading => ProgressView()
-  case .empty => EmptyState(title: "Nothing here")
-  case .failed => EmptyState(title: "Couldn't load")
+  case .empty => EmptyState("Nothing here")
+  case .failed => EmptyState("Couldn't load")
   case .loaded(p) =>
     ScrollView {
       Text(p.title, role: .title)
@@ -2121,6 +2121,8 @@ Example: an app manifest, `app.nms`. Its property and entry names come from the 
 app Shop {
   edition: 1
   locales: ["en", "ar", "de", "ja"]
+  sourceLocale: "en"
+  theme: "plain"
 
   needs camera
 
@@ -2135,6 +2137,7 @@ app Shop {
 
   backend shop {
     baseURL: "https://api.example.com/v1/"
+    route: .direct
   }
 }
 ```
