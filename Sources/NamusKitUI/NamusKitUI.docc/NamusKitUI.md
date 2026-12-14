@@ -258,6 +258,7 @@ it's made of and what uses it.
 - ``ChoiceGroupTokens``
 - ``PaymentMethodRowTokens``
 - ``FactListTokens``
+- ``PriceBreakdownTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -435,6 +436,7 @@ it's made of and what uses it.
 ### Organisms: prices, choosing and actions
 
 - ``PriceLabel``
+- ``PriceBreakdown``
 - ``ChipGroup``
 - ``ChoiceGroup``
 - ``PaymentMethodRow``

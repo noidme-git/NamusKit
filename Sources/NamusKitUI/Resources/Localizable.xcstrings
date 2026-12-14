@@ -3613,6 +3613,35 @@
         }
       }
     },
+    "Hides the price details" : {
+      "comment" : "VoiceOver's hint for the button above an order's price lines while they show.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides the price details"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कीमत का विवरण छिपाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விலை விவரங்களை மறைக்கும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధర వివరాలను దాచుతుంది"
+          }
+        }
+      }
+    },
     "Highlight" : {
       "comment" : "The name of a button under a profile card: likes it with more weight, such as a super like.",
       "localizations" : {
@@ -5072,6 +5101,35 @@
         }
       }
     },
+    "Price details" : {
+      "comment" : "The button above an order's price lines, such as its fees and taxes, that hides or shows them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price details"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कीमत का विवरण"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விலை விவரங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధర వివరాలు"
+          }
+        }
+      }
+    },
     "Protected" : {
       "comment" : "VoiceOver's name for the lock beside a message's time: the message is protected, such as one that can be seen only once or can't be forwarded.",
       "localizations" : {
@@ -5971,6 +6029,35 @@
         }
       }
     },
+    "Shows the price details" : {
+      "comment" : "VoiceOver's hint for the button above an order's price lines while they're hidden.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the price details"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कीमत का विवरण दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விலை விவரங்களைக் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధర వివరాలను చూపిస్తుంది"
+          }
+        }
+      }
+    },
     "Shows what was checked" : {
       "comment" : "VoiceOver's hint on a verification badge people can tap: it explains what was verified, and how.",
       "localizations" : {
@@ -6663,6 +6750,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "చాలా ఎక్కువ ప్రయత్నాలు"
+          }
+        }
+      }
+    },
+    "Total" : {
+      "comment" : "The label of what an order costs in all, under the lines of its price.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कुल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மொத்தம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మొత్తం"
           }
         }
       }
@@ -7378,6 +7494,35 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "You save %@" : {
+      "comment" : "Under an order's total, what the person saves on it: You save ₹200.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You save %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आप %@ बचाते हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நீங்கள் %@ சேமிக்கிறீர்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీరు %@ ఆదా చేస్తారు"
           }
         }
       }

@@ -175,6 +175,8 @@ extension Theme {
         public var paymentMethodRow: PaymentMethodRowTokens
         /// How fact lists look: ``FactList``.
         public var factList: FactListTokens
+        /// How price breakdowns look: ``PriceBreakdown``.
+        public var priceBreakdown: PriceBreakdownTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -251,6 +253,7 @@ extension Theme {
         ///   - choiceGroup: How choice groups look.
         ///   - paymentMethodRow: How payment methods' rows look.
         ///   - factList: How fact lists look.
+        ///   - priceBreakdown: How price breakdowns look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -323,7 +326,8 @@ extension Theme {
             securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens(),
             choiceGroup: ChoiceGroupTokens = ChoiceGroupTokens(),
             paymentMethodRow: PaymentMethodRowTokens = PaymentMethodRowTokens(),
-            factList: FactListTokens = FactListTokens()
+            factList: FactListTokens = FactListTokens(),
+            priceBreakdown: PriceBreakdownTokens = PriceBreakdownTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -397,6 +401,7 @@ extension Theme {
             self.choiceGroup = choiceGroup
             self.paymentMethodRow = paymentMethodRow
             self.factList = factList
+            self.priceBreakdown = priceBreakdown
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -473,7 +478,8 @@ extension Theme {
                 securityCodeCard: securityCodeCard.overridden(by: overrides.securityCodeCard),
                 choiceGroup: choiceGroup.overridden(by: overrides.choiceGroup),
                 paymentMethodRow: paymentMethodRow.overridden(by: overrides.paymentMethodRow),
-                factList: factList.overridden(by: overrides.factList)
+                factList: factList.overridden(by: overrides.factList),
+                priceBreakdown: priceBreakdown.overridden(by: overrides.priceBreakdown)
             )
         }
 
@@ -557,7 +563,8 @@ extension Theme {
                 ("securityCodeCard", securityCodeCard != other.securityCodeCard),
                 ("choiceGroup", choiceGroup != other.choiceGroup),
                 ("paymentMethodRow", paymentMethodRow != other.paymentMethodRow),
-                ("factList", factList != other.factList)
+                ("factList", factList != other.factList),
+                ("priceBreakdown", priceBreakdown != other.priceBreakdown)
             ]
             .filter { $0.1 }
             .map { $0.0 }
