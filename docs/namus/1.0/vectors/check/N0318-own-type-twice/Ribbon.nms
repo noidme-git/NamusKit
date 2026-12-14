@@ -1,4 +1,4 @@
-component Badge() {
+component Ribbon() {
   Text("New")
 }
 
