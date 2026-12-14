@@ -41,8 +41,8 @@ New to Namus? Start with the short tour (1.3).
 | package | a project whose manifest is `package.nms`, used by other projects |
 | manifest | the source file that describes a project: for an app, `app.nms`, with its name, edition, locales, first screen, backends and the capabilities it needs (8.8.1) |
 | source file | a file with the extension `.nms` |
-| declaration file | a source file that holds one screen or one component, with its own types (5.2) |
-| library file | a source file of `type`, `enum` and `endpoint` declarations, which every file of the project can name (5.2, 8.3) |
+| declaration file | a source file that holds one screen, one component or one prompt, with a screen's or a component's own types (5.2) |
+| library file | a source file of `type`, `enum`, `func`, `model` and `endpoint` declarations, which every file of the project can name (5.2, 8.3) |
 | declaration | a top-level construct of a source file: a screen, component, model, record type, enumeration, function, prompt, endpoint, manifest or test |
 | member | a construct directly inside a declaration's braces, such as a property, a state, an action or a clause |
 | statement | a construct inside a block of a view, an action, a function or a test |
