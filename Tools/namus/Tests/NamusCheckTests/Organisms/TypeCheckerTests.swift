@@ -24,8 +24,8 @@ struct TypeCheckerTests {
 
     @Test func aTestProvesAnOptionalPresentInItsBlock() {
         let files = withCorpus([
-            "Greeting.nms": "screen Greeting(name: string? plain) {\n  body {\n    if name != null {\n"
-                + "      Text(name)\n    }\n    Text(name ?? \"friend\")\n  }\n}\n"
+            "Greeting.nms": "screen Greeting(name: string? plain) {\n  body {\n    VStack {\n      if name != null {\n"
+                + "        Text(name)\n      }\n      Text(name ?? \"friend\")\n    }\n  }\n}\n"
         ])
         #expect(firstError(files) == nil)
     }

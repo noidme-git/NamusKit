@@ -71,6 +71,9 @@ extension FileChecker {
             report(.missingProperty, at: span(nameToken), rule: "8.8.2", found: "body",
                    "A screen has a `body`, which holds its view. Add `body { … }`.")
         }
+        if kind == .component {
+            oneView(members.filter { $0.kind == .view }.map(\.node), opening: span(nameToken))
+        }
     }
 
     /// The members of a screen or a component that this revision defines, with their kinds; each other one is
@@ -107,7 +110,9 @@ extension FileChecker {
             }
             actionBlock(member.node(.block), in: scope)
         case .alert: alert(member, in: scope)
-        case .body, .bottom: viewBlock(member.node(.block), in: scope)
+        case .body, .bottom:
+            viewBlock(member.node(.block), in: scope)
+            oneView(in: member.node(.block))
         case .toolbar: toolbarBlock(member.node(.block), in: scope)
         case .view: view(member, in: scope)
         default: break

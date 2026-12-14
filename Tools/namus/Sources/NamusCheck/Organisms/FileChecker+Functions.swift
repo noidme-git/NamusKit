@@ -78,8 +78,12 @@ extension FileChecker {
             return Typed(.date, constant: isDate)
         default:
             guard let typed = value(arguments[0], in: scope) else { return nil }
-            guard case .string? = typed.literal else {
+            guard case .string(let words)? = typed.literal else {
                 return mismatch(arguments[0], "a string literal with no interpolation")
+            }
+            if !(1...200).contains(words.unicodeScalars.count) {
+                report(.outOfRange, at: arguments[0].span, rule: "8.10.1", step: .intermediateRepresentation,
+                       "`verbatim(s)` holds 1 to 200 characters.")
             }
             return Typed(.text, constant: true)
         }

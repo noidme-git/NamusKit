@@ -42,13 +42,16 @@ extension FileChecker {
         }
     }
 
-    /// Checks the views of a `toolbar` region: each a `ToolbarItem`, whose block holds one view (8.5.1).
+    /// Checks the views of a `toolbar` region (8.8.2): each a `ToolbarItem`, whose block holds one view (8.5.1,
+    /// 8.10.2). Any other statement is N1107, at its callee or its first token.
     mutating func toolbarBlock(_ block: SyntaxNode?, in scope: LocalScope) {
         for statement in block?.nodes ?? [] {
             let callee = statement.node(.callee)?.ownTokens.filter { $0.kind == .name }
             guard statement.kind == .viewCall, let callee, callee.count == 1, let name = callee.first,
                   text(name) == BuiltInRecord.toolbarItem.rawValue else {
-                view(statement, in: scope)
+                let place = statement.node(.callee)?.span ?? statement.tokens.first.map(span) ?? statement.span
+                report(.wrongCallee, at: place, rule: "8.8.2", "Each view of `toolbar` is a "
+                       + "`ToolbarItem(placement: …) { … }`, which holds the view.")
                 continue
             }
             let fields = (PropertyTables.records[.toolbarItem] ?? []).map {
@@ -59,6 +62,7 @@ extension FileChecker {
             checkArguments(arguments, of: fields, forAtomOrComponent: false,
                            closing: arguments?.ownTokens.last.map(span) ?? span(name), in: scope)
             for item in statement.node(.callBlock)?.nodes ?? [] { view(item, in: scope) }
+            oneView(in: statement.node(.callBlock))
         }
     }
 
@@ -109,6 +113,7 @@ extension FileChecker {
             checkArguments(node.node(.arguments), of: Self.parameters(of: atom), forAtomOrComponent: true,
                            closing: closing, in: scope)
             callBlock(node.node(.callBlock), of: atom, in: scope)
+            accessibleName(of: node, atom, at: calleeNode.span)
         } else if let declared = context.scope.types[name], declared.kind == .component {
             model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .component(name)
             let parameters = (context.signatures.parameters[name] ?? []).map(Self.labelled)
@@ -142,28 +147,80 @@ extension FileChecker {
         }
     }
 
-    /// The block of an atom's call: its children, slot fills and `on` handlers.
+    /// The block of an atom's call (8.10.1): its slot fills and `on` handlers, and its view statements, which are
+    /// its children when the atom takes children, and otherwise fill its `content` slot with one view. An atom with
+    /// neither is N0412 at the first statement.
     private mutating func callBlock(_ block: SyntaxNode?, of atom: Vocabulary.Atom, in scope: LocalScope) {
         var events: Set<String> = []
+        var content: [SyntaxNode] = []
         for item in block?.nodes ?? [] {
             switch item.kind {
             case .slotFill:
-                guard let name = item.ownTokens.first(where: { $0.kind == .name && text($0) != "slot" }) else { break }
-                guard atom.slots.contains(text(name)) else {
-                    reportUnknown(.unknownSlot, text(name), at: span(name), among: atom.slots,
-                                  "among the slots of `\(atom.name)`")
-                    break
-                }
-                if let payload = item.node(.payloadNames), let open = payload.tokens.first {
-                    reportLater("a slot fill with payload names", at: span(open))
-                }
-                viewBlock(item.node(.block), in: scope)
+                slotFill(item, of: atom, in: scope)
             case .onHandler:
                 handler(item, events: atom.events.map(\.name), of: "`\(atom.name)`", seen: &events, in: scope)
             default:
                 view(item, in: scope)
+                content.append(item)
             }
         }
+        guard let first = content.first, !atom.takesChildren, let open = block?.tokens.first else { return }
+        guard atom.slots.contains("content") else {
+            report(.childrenNotAllowed, at: first.spanWithoutLineEnd(in: tree), rule: "8.10.1", "`\(atom.name)` "
+                   + "takes neither children nor content, so its block holds no view.")
+            return
+        }
+        oneView(content, opening: span(open))
+    }
+
+    /// A slot fill `slot name { … }` of an atom's call (8.10.1): a slot the atom has (N0410), holding one view. One
+    /// with payload names is D26.
+    private mutating func slotFill(_ item: SyntaxNode, of atom: Vocabulary.Atom, in scope: LocalScope) {
+        guard let name = item.ownTokens.first(where: { $0.kind == .name && text($0) != "slot" }) else { return }
+        guard atom.slots.contains(text(name)) else {
+            reportUnknown(.unknownSlot, text(name), at: span(name), among: atom.slots,
+                          "among the slots of `\(atom.name)`")
+            return
+        }
+        if let payload = item.node(.payloadNames), let open = payload.tokens.first {
+            reportLater("a slot fill with payload names", at: span(open))
+            return
+        }
+        viewBlock(item.node(.block), in: scope)
+        oneView(in: item.node(.block))
+    }
+
+    /// The rule of a name for VoiceOver (8.10.1): a call of an atom that needs one gets it from the property the
+    /// vocabulary names, from the `label` of its `a11y` modifier, or from `hidden: true` there. A value that is
+    /// `""` or `verbatim("")` gives none. A call that gets none is N0608 at its callee, an error of step 3.
+    private mutating func accessibleName(of call: SyntaxNode, _ atom: Vocabulary.Atom, at callee: SourceSpan) {
+        guard case .needed(let property) = atom.accessibleName else { return }
+        func argument(_ label: String, of arguments: SyntaxNode?, positional: Bool = false) -> SyntaxNode? {
+            arguments?.nodes.first { argument in
+                argument.kind == .argument && (argument.ownTokens.first.map(text) == label
+                    || (positional && argument.ownTokens.isEmpty))
+            }?.nodes.first
+        }
+        if let property, let value = argument(property, of: call.node(.arguments),
+                                                positional: atom.unlabelled?.name == property),
+           !isEmptyText(value) { return }
+        for modifier in call.nodes where modifier.kind == .modifier
+            && modifier.ownTokens.first(where: { $0.kind == .name }).map(text) == "a11y" {
+            let arguments = modifier.node(.arguments)
+            if let label = argument("label", of: arguments), !isEmptyText(label) { return }
+            if let hidden = argument("hidden", of: arguments), hidden.text == "true" { return }
+        }
+        report(.missingAccessibleName, at: callee, rule: "8.10.1", "`\(atom.name)` needs a name for VoiceOver: "
+               + (property.map { "give `\($0)`, or " } ?? "") + "add `.a11y(label: …)`, or `.a11y(hidden: true)`.")
+    }
+
+    /// Whether `node` is the empty string literal, alone or as `verbatim("")`, which gives no name.
+    private func isEmptyText(_ node: SyntaxNode) -> Bool {
+        if plainString(node) == "" { return true }
+        guard node.kind == .callExpression, node.nodes.first?.text == "verbatim",
+              let argument = node.node(.arguments)?.nodes.first(where: { $0.kind == .argument })?.nodes.first
+        else { return false }
+        return plainString(argument) == ""
     }
 
     /// An `on` handler of one of `events`: an action block (8.10). A second handler of an event that `seen` holds
@@ -298,41 +355,7 @@ extension FileChecker {
         let inner = introducing(symbols, into: scope)
         if expressions.count > 1 { _ = value(expressions[1], in: inner) }
         viewBlock(node.node(.block), in: inner)
+        oneView(in: node.node(.block))
         reportUnread(symbols)
-    }
-
-    /// `match` in a view: over a source's phases, or over a value of an enumeration (8.10.5).
-    private mutating func matchView(_ node: SyntaxNode, in scope: LocalScope) {
-        guard let subject = node.nodes.first, let typed = value(subject, in: scope) else { return }
-        let phases: [String: StaticType?]
-        switch typed.type {
-        case .loadable(let element)?:
-            phases = ["loading": nil, "empty": nil, "loaded": element, "failed": .builtInEnumeration(.errorKind)]
-        case .enumeration(let name)?:
-            phases = Dictionary((context.signatures.cases[name] ?? []).map { ($0, nil) }) { first, _ in first }
-        case .builtInEnumeration(let enumeration)?:
-            phases = Dictionary(enumeration.cases.map { ($0, nil) }) { first, _ in first }
-        default:
-            _ = mismatch(subject, "a source or a value of an enumeration")
-            return
-        }
-        for arm in node.node(.armBlock)?.nodes ?? [] where arm.kind == .matchArm {
-            var symbols: [Symbol] = []
-            for pattern in arm.nodes where pattern.kind == .pattern {
-                guard let name = pattern.ownTokens.first(where: { $0.kind == .name }) else { continue }
-                guard let payload = phases[text(name)] else {
-                    reportUnknown(.unknownName, text(name), at: span(name), among: Array(phases.keys),
-                                  "among the cases here")
-                    continue
-                }
-                for bound in pattern.node(.patternNames)?.ownTokens.filter({ $0.kind == .name }) ?? [] {
-                    symbols.append(Symbol(text(bound), .local(text(bound)), type: payload ?? nil, at: span(bound),
-                                          mustBeRead: true))
-                }
-            }
-            let inner = introducing(symbols, into: scope)
-            viewBlock(arm.node(.armBody), in: inner)
-            reportUnread(symbols)
-        }
     }
 }

@@ -15,10 +15,18 @@ extension DiagnosticCode {
 // MARK: - The 0.1 format (0.1 §14)
 
 extension DiagnosticCode {
+    /// N0103: objects and lists nested too deeply in a file of the bundle.
+    static let tooDeep = Self(.tooDeep)
+    /// N0104: a file of the bundle larger than its limit.
+    static let fileTooLarge = Self(.fileTooLarge)
     /// N0109: a value that doesn't have its form, or a list that holds one value twice.
     static let invalidFormat = Self(.invalidFormat)
     /// N0110: a value, a count or a length outside its bounds.
     static let outOfRange = Self(.outOfRange)
+    /// N0111: a value that is none of those allowed there.
+    static let notOneOf = Self(.notOneOf)
+    /// N0116: a string that looks like a credential.
+    static let looksLikeSecret = Self(.looksLikeSecret)
     /// N0118: a formula longer, larger or deeper than its limits.
     static let formulaTooComplex = Self(.formulaTooComplex)
     /// N0119: a built-in type with the wrong number of type arguments.
@@ -27,6 +35,8 @@ extension DiagnosticCode {
     static let missingManifest = Self(.missingManifest)
     /// N0202: a file a project never holds.
     static let unexpectedFile = Self(.unexpectedFile)
+    /// N0203: a bundle with more files or bytes than its limits.
+    static let projectTooLarge = Self(.projectTooLarge)
     /// N0301: a screen nothing declares.
     static let unknownScreen = Self(.unknownScreen)
     /// N0303: a source the screen doesn't have.
@@ -65,6 +75,8 @@ extension DiagnosticCode {
     static let unknownProperty = Self(.unknownProperty)
     /// N0403: a required property or parameter that is missing.
     static let missingProperty = Self(.missingProperty)
+    /// N0404: a text place that holds a value that gives only constant strings.
+    static let textNeedsWords = Self(.textNeedsWords)
     /// N0405: a binding that names no state.
     static let bindingNotWritable = Self(.bindingNotWritable)
     /// N0406: an optional value used where it isn't proven present.
@@ -79,6 +91,8 @@ extension DiagnosticCode {
     static let unknownSlot = Self(.unknownSlot)
     /// N0411: an event the atom or the screen doesn't report.
     static let unknownEvent = Self(.unknownEvent)
+    /// N0412: view statements in the block of an atom that takes neither children nor content.
+    static let childrenNotAllowed = Self(.childrenNotAllowed)
     /// N0414: a label the callee doesn't have.
     static let parameterMismatch = Self(.parameterMismatch)
     /// N0415: a value that isn't a constant where a constant goes.
@@ -87,6 +101,30 @@ extension DiagnosticCode {
     static let bindingRequired = Self(.bindingRequired)
     /// N0417: a value outside a state's bounds.
     static let valueOutOfRange = Self(.valueOutOfRange)
+    /// N0501: a capability the manifest doesn't need.
+    static let capabilityNotDeclared = Self(.capabilityNotDeclared)
+    /// N0502: a capability the vocabulary doesn't register.
+    static let capabilityNotRegistered = Self(.capabilityNotRegistered)
+    /// N0504: a capability that needs the person's action, run from an event that isn't one.
+    static let userActionRequired = Self(.userActionRequired)
+    /// N0505: a sensitive value that flows where it may not.
+    static let sensitiveFlow = Self(.sensitiveFlow)
+    /// N0507: state both sensitive and kept between runs.
+    static let sensitivePersisted = Self(.sensitivePersisted)
+    /// N0605: a screen or an app with more nodes than its limits.
+    static let tooManyNodes = Self(.tooManyNodes)
+    /// N0606: actions nested too deeply, or a list of actions too long.
+    static let actionsTooDeep = Self(.actionsTooDeep)
+    /// N0607: a deep link's pattern that doesn't cover its screen's parameters.
+    static let deepLinkParameters = Self(.deepLinkParameters)
+    /// N0608: a control with no name for VoiceOver.
+    static let missingAccessibleName = Self(.missingAccessibleName)
+    /// N0702: a key with no translation for a locale the manifest lists.
+    static let missingLocalization = Self(.missingLocalization)
+    /// N0703: a translation that leaves out a position of its text.
+    static let argumentCountMismatch = Self(.argumentCountMismatch)
+    /// N0801: bundled content that doesn't fit its type.
+    static let contentMismatch = Self(.contentMismatch)
 }
 
 // MARK: - Structure checks (spec 5.12)
