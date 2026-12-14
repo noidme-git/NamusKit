@@ -796,8 +796,8 @@
     "code": "N0505",
     "file": "Visit.nms",
     "span": {
-     "start": 226,
-     "end": 231,
+     "start": 208,
+     "end": 213,
      "line": 9,
      "column": 18
     }
@@ -817,8 +817,8 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 150,
-     "end": 165,
+     "start": 126,
+     "end": 141,
      "line": 6,
      "column": 16
     }
@@ -985,10 +985,10 @@
     "code": "N1107",
     "file": "Feed.nms",
     "span": {
-     "start": 52,
-     "end": 64,
+     "start": 33,
+     "end": 45,
      "line": 2,
-     "column": 37
+     "column": 18
     }
    }
   },
@@ -1006,10 +1006,10 @@
     "code": "N0505",
     "file": "Check.nms",
     "span": {
-     "start": 126,
-     "end": 133,
+     "start": 102,
+     "end": 109,
      "line": 3,
-     "column": 71
+     "column": 47
     }
    }
   },
@@ -2918,8 +2918,8 @@
     "code": "N1901",
     "file": "Reload.nms",
     "span": {
-     "start": 144,
-     "end": 149,
+     "start": 120,
+     "end": 125,
      "line": 7,
      "column": 7
     }
@@ -2940,8 +2940,8 @@
     "code": "N1901",
     "file": "Ping.nms",
     "span": {
-     "start": 303,
-     "end": 307,
+     "start": 279,
+     "end": 283,
      "line": 14,
      "column": 7
     }
@@ -2962,8 +2962,8 @@
     "code": "N1110",
     "file": "Items.nms",
     "span": {
-     "start": 174,
-     "end": 178,
+     "start": 150,
+     "end": 154,
      "line": 7,
      "column": 18
     }
@@ -3300,10 +3300,10 @@
     "code": "N0304",
     "file": "Feed.nms",
     "span": {
-     "start": 57,
-     "end": 61,
+     "start": 33,
+     "end": 37,
      "line": 2,
-     "column": 42
+     "column": 18
     },
     "candidates": [
      "feeds"
@@ -3356,8 +3356,8 @@
     "code": "N0303",
     "file": "Reload.nms",
     "span": {
-     "start": 120,
-     "end": 124,
+     "start": 96,
+     "end": 100,
      "line": 5,
      "column": 27
     },
@@ -3577,8 +3577,8 @@
     "code": "N1901",
     "file": "Ping.nms",
     "span": {
-     "start": 373,
-     "end": 377,
+     "start": 349,
+     "end": 353,
      "line": 17,
      "column": 7
     }
@@ -5842,8 +5842,8 @@
     "code": "N0505",
     "file": "Visit.nms",
     "span": {
-     "start": 258,
-     "end": 269,
+     "start": 216,
+     "end": 227,
      "line": 9,
      "column": 28
     }
@@ -5969,8 +5969,8 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 242,
-     "end": 255,
+     "start": 218,
+     "end": 231,
      "line": 9,
      "column": 28
     }
@@ -6108,6 +6108,28 @@
     }
    },
    "note": "`bottom` stays a region; only the root view is written bare (5.4)."
+  },
+  {
+   "id": "check-N0401-written-source-type",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.6",
+   "input": "check/N0401-written-source-type",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Feed.nms",
+    "span": {
+     "start": 32,
+     "end": 48,
+     "line": 2,
+     "column": 17
+    }
+   },
+   "note": "The endpoint gives `list<string>`, so the source's type is `loadable<list<string>>`. A written type is checked; the formatter removes it (6.2)."
   },
   {
    "id": "format-spacing",
@@ -6432,6 +6454,19 @@
    "expect": {
     "outcome": "accepted",
     "formatted": "format/unicode-16/expected/Accent.nms"
+   }
+  },
+  {
+   "id": "format-source-type-removed",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.2",
+   "input": "format/source-type-removed/input/Feed.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/source-type-removed/expected/Feed.nms"
    }
   },
   {

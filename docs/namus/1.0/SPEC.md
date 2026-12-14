@@ -1174,7 +1174,7 @@ PropertyValue :
 PropertyBlock : `{` LinesOf(Property)? `}`
 StateMember : `persist`? `state` Identifier `:` TypeSpec `=` Expression
 DerivedMember : `derived` Identifier `:` TypeSpec `=` Expression
-SourceMember : `source` Identifier `:` TypeSpec `=` Expression
+SourceMember : `source` Identifier ( `:` TypeSpec )? `=` Expression
 EventMember : `event` Identifier Parameters
 ActionMember : `action` Identifier Parameters Block[Action]
 OnHandler : `on` Identifier PayloadNames? Block[Action]
@@ -1963,7 +1963,7 @@ Parse(x) is the syntax tree of x together with its comments (6.8) and the blank 
 | FP1 | Idempotent | fmt(fmt(x)) equals fmt(x), byte for byte. |
 | FP2 | Meaning kept | The syntax tree of fmt(x), without comments, blank lines and positions, equals that of x after the changes listed in 6.2. If x compiles, fmt(x) compiles to the same IR, byte for byte, apart from any source positions the IR records. |
 | FP3 | One printer | fmt(x) equals Print(Parse(x)). The output depends on Parse(x) only, never on any other spacing of x: two files with equal Parse results print the same bytes. |
-| FP4 | Nothing lost | Every comment of x is in fmt(x) once, attached to the same item (6.8), with the same text apart from white space at its end and NFC (4.4). Every literal keeps its value apart from NFC. Every name keeps its spelling. |
+| FP4 | Nothing lost | Every comment of x is in fmt(x) once, attached to the same item (6.8), with the same text apart from white space at its end and NFC (4.4). Every literal keeps its value apart from NFC, and every name keeps its spelling, except in what 6.2 removes. What 6.2 removes holds no comment: a comment there would stand inside an item, which is N1035 (6.8). |
 
 - These rules define fmt(x) exactly. Two conforming formatters write the same bytes for every x.
 - A file that is not in the canonical format is not an error to the compiler: the compiler accepts every
@@ -1984,6 +1984,9 @@ The formatter changes only these. Each one is a second spelling of one meaning (
    (6.6) and of imports (6.10).
 5. How a literal is written: escapes, NFC and the unit of a duration (6.9).
 6. The line terminators, which become LF (4.1).
+7. A source's type is removed: `source x: loadable<T> = e` becomes `source x = e`. The type is the one its
+   endpoint gives (8.8.6). The formatter knows no endpoint, so it removes a written type whether or not it is
+   right; the compiler checks a type that is still written.
 
 The formatter never changes the order of declarations, statements, arguments, parameters, fields, cases,
 arms, elements, buttons or entries, the digits of a number, the parentheses an author wrote, a name, or
@@ -2314,7 +2317,7 @@ screen Product(productID: id plain) {
   }
   state quantity: integer in 1...20 plain = 1
   title: "Product"
-  source product: Product = shop.product(id: productID)
+  source product: loadable<Product> = shop.product(id: productID)
   action addToCart() {
     isAdding = true
     do {
@@ -2341,7 +2344,7 @@ import shop "acme/shop"
 screen Product(productID: id plain) {
   title: "Product"
 
-  source product: Product = shop.product(id: productID)
+  source product = shop.product(id: productID)
   state quantity: integer in 1...20 plain = 1
   state isAdding: bool plain = false
 
@@ -2375,8 +2378,9 @@ screen Product(productID: id plain) {
 ```
 
 What changed: the imports are sorted and a blank line follows them; the members are in group order (6.7);
-`ScrollView()` lost its empty `()`; the modifier is on its own line; the long call broke at its argument
-list and kept its trailing comment; the `finally` block and the alert are on lines of their own.
+the source lost its type; `ScrollView()` lost its empty `()`; the modifier is on its own line; the long call
+broke at its argument list and kept its trailing comment; the `finally` block and the alert are on lines of
+their own.
 
 ### 6.12 Format diagnostics
 
@@ -2920,7 +2924,7 @@ The built-in types are those of 0.1 §3, with two more that only the language us
 | `list<T>` | a list of `T` | anywhere a type goes; a list of lists or of optional values is chapter 10's (D45) |
 | `T?` | a `T`, or nothing (`null`) | anywhere a type goes, for any `T` that is not optional |
 | `text` | words for a person to read | only as the type of a property of the vocabulary or of a table of this chapter |
-| `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded(T)` or `.failed(ErrorKind)` | only as the type of a `source` |
+| `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded(T)` or `.failed(ErrorKind)` | only as the type of a `source`, which the source need not write (8.8.6) |
 
 `ErrorKind` is the enumeration of the error kinds a 0.1 runtime gives `error.kind`: `refused`, `cancelled`,
 `failed`, `offline` and `permissionDenied`. Like every built-in enumeration it is open (G8), so a later
@@ -3456,7 +3460,7 @@ endpoint record() -> Record sensitive {
 
 ```
 screen Visit() {
-  source record: loadable<Record> = clinic.record()
+  source record = clinic.record()
   state isNew: bool plain = false
 
   match record {
@@ -3488,7 +3492,7 @@ endpoint entries() -> list<string> sensitive {
 
 ```
 screen Journal() {
-  source entries: loadable<list<string>> = diary.entries()
+  source entries = diary.entries()
   state hasOlder: bool plain = false
 
   action check() {
@@ -3937,12 +3941,13 @@ An endpoint says where data comes from. Its parameters and its result type have 
 
 #### 8.8.6 Sources
 
-`source x: loadable<T> = lib.e(args)` gives the screen a source named `x`.
+`source x = lib.e(args)` gives the screen a source named `x`. Its type is `loadable<T>`, with `T` the
+endpoint's result type without its mark.
 
 - The value is a call of a source endpoint (8.8.5) with labelled arguments (8.9.2). A call of any other kind
   is N1107.
-- `T` is the endpoint's result type, without its mark (N0401 otherwise).
-- The type carries no mark (8.6, N0902).
+- The type may be written: `source x: loadable<T> = lib.e(args)`. A written type MUST be that type: another
+  is N0401, with the span of the type. It carries no mark (8.6, N0902). The formatter removes it (6.2).
 - A source is **sensitive** when its endpoint's result is marked `sensitive`, and only then. Lowering writes
   that mark into the source (9.5.4).
 
@@ -3966,13 +3971,13 @@ endpoint send(text: string plain) -> integer plain {
 
 ```
 screen Feed() {
-  source posts: loadable<integer> = posting.send(text: "hi")
+  source posts = posting.send(text: "hi")
 
   Text("Feed")
 }
 ```
 
-N1107 in `Feed.nms` at line 2, column 37.
+N1107 in `Feed.nms` at line 2, column 18.
 
 Counter-example: a source that sends sensitive state and reads a plain result. `app.nms` is the corpus
 manifest with a second backend after `api`: `backend vault`, with `allowsSensitive: true`, the `baseURL`
@@ -3993,13 +3998,13 @@ endpoint conditions(symptom: string sensitive) -> list<string> plain {
 ```
 screen Check() {
   state symptom: string sensitive = ""
-  source matches: loadable<list<string>> = health.conditions(symptom: symptom)
+  source matches = health.conditions(symptom: symptom)
 
   Text("Check")
 }
 ```
 
-N0505 in `Check.nms` at line 3, column 71. The list of conditions tells what the symptom is, so the result
+N0505 in `Check.nms` at line 3, column 47. The list of conditions tells what the symptom is, so the result
 of the endpoint must be marked `sensitive`.
 
 ### 8.9 Calls, arguments and modifiers

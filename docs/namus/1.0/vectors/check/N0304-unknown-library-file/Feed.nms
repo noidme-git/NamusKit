@@ -1,5 +1,5 @@
 screen Feed() {
-  source posts: loadable<list<string>> = feed.posts()
+  source posts = feed.posts()
 
   Text("Feed")
 }

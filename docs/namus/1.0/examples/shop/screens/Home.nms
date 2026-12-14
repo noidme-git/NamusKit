@@ -2,7 +2,7 @@ screen Home() {
   title: "Shop"
   titleDisplay: .large
 
-  source products: loadable<list<ProductRow>> = shop.products()
+  source products = shop.products()
 
   on refresh { try await data.reload(products) }
 

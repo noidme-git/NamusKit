@@ -1,5 +1,5 @@
 screen Journal() {
-  source entries: loadable<list<string>> = diary.entries()
+  source entries = diary.entries()
   state hasOlder: bool plain = false
 
   action check() {

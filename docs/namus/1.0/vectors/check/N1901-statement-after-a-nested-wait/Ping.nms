@@ -1,5 +1,5 @@
 screen Ping() {
-  source posts: loadable<list<string>> = feeds.posts()
+  source posts = feeds.posts()
   state isOn: bool plain = true
   state isNear: bool plain = true
   state sent: integer plain = 0

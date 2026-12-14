@@ -1,5 +1,5 @@
 screen Offers() {
-  source deals: loadable<list<string>> = promos.offers()
+  source deals = promos.offers()
 
   match deals {
     case .loading => ProgressView()

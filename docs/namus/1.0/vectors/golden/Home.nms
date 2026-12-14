@@ -1,7 +1,7 @@
 screen Home() {
   title: "Notes"
 
-  source profile: loadable<Profile> = account.profile()
+  source profile = account.profile()
   state draft: string sensitive = ""
   state saved: bool plain = false
 

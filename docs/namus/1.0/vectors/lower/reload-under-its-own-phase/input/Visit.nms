@@ -1,5 +1,5 @@
 screen Visit() {
-  source record: loadable<Record> = clinic.record()
+  source record = clinic.record()
 
   match record {
     case .loading => ProgressView()

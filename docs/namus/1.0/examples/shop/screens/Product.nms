@@ -2,7 +2,7 @@ screen Product(productID: id plain) {
   title: "Product"
   titleDisplay: .inline
 
-  source product: loadable<ProductDetail> = shop.product(id: productID)
+  source product = shop.product(id: productID)
   state quantity: integer in 1...20 plain = 1
   state isAdding: bool plain = false
   state showsAdded: bool plain = false
