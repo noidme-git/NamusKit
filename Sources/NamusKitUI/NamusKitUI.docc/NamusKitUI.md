@@ -257,6 +257,7 @@ it's made of and what uses it.
 - ``SecurityCodeCardTokens``
 - ``ChoiceGroupTokens``
 - ``PaymentMethodRowTokens``
+- ``FactListTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -426,6 +427,7 @@ it's made of and what uses it.
 - ``EmptyState``
 - ``TagList``
 - ``FactRow``
+- ``FactList``
 - ``Countdown``
 - ``StepProgress``
 - ``StatusTimeline``

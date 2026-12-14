@@ -5884,6 +5884,35 @@
         }
       }
     },
+    "Show all" : {
+      "comment" : "The button above a list of facts, such as specifications, that shows the ones hidden at first.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सभी दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைத்தையும் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్నీ చూపించు"
+          }
+        }
+      }
+    },
     "Show password" : {
       "comment" : "The spoken name of the eye button in a password field that shows the password as it's typed.",
       "localizations" : {

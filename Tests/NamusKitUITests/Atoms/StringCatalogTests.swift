@@ -65,7 +65,7 @@ struct StringCatalogTests {
         "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",
         "This code has changed since you verified it. Compare it again.",
         // Choosing, facts, prices, ratings, swatches and filters.
-        "%@ fee"
+        "%@ fee", "Show all"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
