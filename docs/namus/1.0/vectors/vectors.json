@@ -3407,6 +3407,28 @@
    "note": "A property block is neither a [View] block nor a member block."
   },
   {
+   "id": "parse-N1030-body-block-in-an-endpoint",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1030-body-block-in-an-endpoint",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "notes.nms",
+    "span": {
+     "start": 115,
+     "end": 116,
+     "line": 5,
+     "column": 8
+    }
+   },
+   "note": "The member-start table, with its row for `body {` (N1051), applies only in a member block. A line of an endpoint's property block is a Property, so after `body` the parser expects `:`. Write `body: [\"note\": note]`."
+  },
+  {
    "id": "parse-N1030-on-outside-a-call-block",
    "kind": "parse",
    "classes": [

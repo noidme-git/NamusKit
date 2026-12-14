@@ -2148,7 +2148,9 @@ common part, such as an expression statement, the parser reads that part once an
 
 Note: an implementation can check the claim with a test generated from the grammar.
 
-**The start of a member.** The first row that matches applies.
+**The start of a member.** The table applies to the lines of a MemberBlock, and the first row that matches
+applies. A line of a PropertyBlock, the block of an endpoint or an entry, is always a Property, so no row
+applies there: `body {` in an endpoint is N1030 at the `{`, where a `:` was expected.
 
 | First token | Second token | Member |
 |---|---|---|
