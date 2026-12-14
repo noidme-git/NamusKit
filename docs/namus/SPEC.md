@@ -224,7 +224,10 @@ sensitive record field, a parameter that receives one, the response to a request
 declaration doesn't say otherwise. A result takes the sensitivity its declaration states, and one that states none
 is sensitive: what `api.send` gives is sensitive unless its endpoint says `"sensitive": false`, and a capability's
 result unless its registration says it follows its arguments (sensitive when one of them was) or is never sensitive.
-A source is sensitive when it says so or its endpoint says `"sensitive": true`.
+A source is sensitive when it says so or its endpoint says `"sensitive": true`, and on a screen that asks it with a
+sensitive value, since what it gives back is the response to that request. An endpoint that doesn't say makes
+`api.send`'s result sensitive, but not a source that reads it: the source is as sensitive as it says and as its
+request sent.
 Every operator and function carries the flag, and a selection is as sensitive as what made it: `count`, `any`, `all`,
 `contains`, `sum`, `first` and `last` are sensitive when the list, the predicate, the term or the count is, and so is
 the list `filter` or `take` gives, since which elements it holds can tell what chose them.
@@ -394,11 +397,13 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
 - An **endpoint** names a backend, a method, a path of fixed segments and whole `{"param": …}` segments, a fixed
   `query`, a `body` built from parameters, the `response` type and limits. There are no headers: credentials come
   from the app's Swift. `"sensitive": false` says the response holds personal data only when the request sent some;
-  an endpoint that doesn't say is treated as returning personal data, and `"sensitive": true` makes a source that
-  reads it sensitive too (section 4).
+  `"sensitive": true` says it always does, and makes a source that reads it sensitive too. An endpoint that doesn't
+  say is treated as returning personal data to `api.send`; a source that reads it is as sensitive as it says and as
+  its request sent (section 4).
 - A **source** reads with one of: a `GET` `endpoint` of the same file, a registered `provider`, a `socket` on a
   backend, or `static` content bundled beside the data file with its `staticType`. A source may be `sensitive`; a
-  sensitive source is never cached on disk. `pageSize` is for sources that page.
+  sensitive source is never cached on disk, and nor is what a source gives back to a screen that asks it with a
+  sensitive value: a source cached on disk refuses such a request. `pageSize` is for sources that page.
 - A screen uses a source as `data.<name>` with `{"source": "<data file>.<source>", "with": {…}}`.
 - An endpoint's `timeout` and a cache's `maxAge` are longer than no time: one of no time, such as `PT0S`, is refused
   as `outOfRange`. A limit of no time has always passed, so a call to that endpoint would fail as it starts while its
@@ -587,7 +592,8 @@ Every input is untrusted: files, content, providers' values and remote payloads.
   (the marks stay) and hidden text (section 3), so a name from a server can't reorder what's drawn beside it or carry
   text nothing shows.
 - **Sensitive values** (section 4) may flow only where the table below allows. Anywhere else is a `sensitiveFlow`
-  error, as is sensitive state that persists or a sensitive source cached on disk.
+  error. Sensitive state that persists, a sensitive source cached on disk, and a source cached on disk that a screen
+  asks with a sensitive value are `sensitivePersisted` errors.
 
   | A sensitive value… | into | |
   |---|---|---|

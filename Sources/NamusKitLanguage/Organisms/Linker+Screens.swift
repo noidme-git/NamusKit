@@ -34,14 +34,18 @@ extension Linker {
 
         checkDeclarations(of: screen, file: file)
         let dataContext = context(of: screen, includesData: false)
+        var sensitive: Set<Identifier> = []
         for name in screen.data.keys.sorted() {
             guard let request = screen.data[name] else { continue }
             let pointer = JSONPointer.root.appending("data").appending(name.rawValue)
+            let record = Self.sourceRecord(screen: screen.id, name: name)
             // The response to a request that sent a sensitive value is sensitive, whatever its source says.
             if checkDataRequest(request, in: dataContext, file: file, at: pointer) {
-                table.records[Self.sourceRecord(screen: screen.id, name: name)]?["value"]?.isSensitive = true
+                table.records[record]?["value"]?.isSensitive = true
             }
+            if table.records[record]?["value"]?.isSensitive == true { sensitive.insert(name) }
         }
+        sensitiveData[screen.id] = sensitive
         let scope = NodeScope(owner: .screen(screen.id), screen: screen, file: file, formulas: context(of: screen))
         checkTitleAndSearch(of: screen, in: scope)
         checkAlerts(of: screen, in: scope)
@@ -186,7 +190,8 @@ extension Linker {
         }
     }
 
-    /// Checks a screen's request of a source: a source that exists, and arguments that fit its parameters.
+    /// Checks a screen's request of a source: a source that exists, arguments that fit its parameters, and, when it
+    /// sends a sensitive value, a source that keeps nothing on disk, since what it gives back is as sensitive.
     ///
     /// - Returns: Whether the request sends a sensitive value.
     private mutating func checkDataRequest(
@@ -215,6 +220,18 @@ extension Linker {
             at: pointer.appending("with"),
             sink: "the source \(request.source)"
         )
+        // A source sensitive on its own is refused a disk cache where it's defined.
+        if !sensitive.isEmpty, !source.isSensitive, source.cache?.storage == .disk {
+            report(
+                .sensitivePersisted,
+                file: file,
+                at: pointer.appending("with"),
+                """
+                This request sends a sensitive value, so what \(request.source) gives back is sensitive, and the \
+                source keeps its values on disk. Keep its cache in memory, or send a value that isn't personal data.
+                """
+            )
+        }
         return !sensitive.isEmpty
     }
 

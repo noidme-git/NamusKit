@@ -52,12 +52,13 @@ extension ScreenContext {
         }
     }
 
-    /// Whether the screen's source `name` is sensitive, or, for its value's `field`, whether that field is; with no
-    /// field, whether any field of its records is.
+    /// Whether the screen's source `name` is sensitive, as the validator proved for this screen: its declaration
+    /// says so, or the screen asks for it with a sensitive value. Otherwise, for its value's `field`, whether that
+    /// field is; with no field, whether any field of its records is.
     private func isSensitive(source name: Identifier, field: String?) -> Bool {
-        guard let request = session?.definition?.data[name], let source = runtime.app.source(named: request.source)
-        else { return false }
-        if source.isSensitive { return true }
+        guard let session, let request = session.definition?.data[name],
+              let source = runtime.app.source(named: request.source) else { return false }
+        if runtime.app.isSensitive(data: name, on: session.instance.screen) { return true }
         let valueType = runtime.app.valueType(of: source, in: request.source.namespace)
         guard let record = record(of: valueType) else { return false }
         if let field { return record.field(named: field)?.isSensitive ?? false }

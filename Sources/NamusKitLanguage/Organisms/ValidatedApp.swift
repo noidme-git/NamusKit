@@ -31,6 +31,8 @@ public struct ValidatedApp: Sendable {
     public let limits: Limits
     /// The bundled content of static sources, as read and checked, by its file name in `data/`.
     let bundledContent: [String: Value]
+    /// The data of each screen whose value is sensitive as a whole, by the screen's identifier.
+    let sensitiveData: [Identifier: Set<Identifier>]
 
     init(
         manifest: AppManifest,
@@ -45,7 +47,8 @@ public struct ValidatedApp: Sendable {
         records: [String: RecordType],
         enumerations: [String: EnumerationType],
         limits: Limits,
-        bundledContent: [String: Value]
+        bundledContent: [String: Value],
+        sensitiveData: [Identifier: Set<Identifier>]
     ) {
         self.manifest = manifest
         self.screens = screens
@@ -60,6 +63,7 @@ public struct ValidatedApp: Sendable {
         self.enumerations = enumerations
         self.limits = limits
         self.bundledContent = bundledContent
+        self.sensitiveData = sensitiveData
     }
 
     /// The data source a screen names, such as `shop.product`: the source `product` of the data file `shop`.
@@ -72,6 +76,14 @@ public struct ValidatedApp: Sendable {
     public func endpoint(named name: QualifiedName) -> DataDefinition.Endpoint? {
         guard name.parts.count == 2 else { return nil }
         return dataFiles[name.namespace]?.endpoints[name.member]
+    }
+
+    /// Whether the value the screen `screen` reads as `data.<name>` is personal data as a whole, as the validator
+    /// proved: its source says so, its endpoint says its every response is, or the screen asks for it with a
+    /// sensitive value, so what comes back is as sensitive as what was sent. A field its record marks sensitive is
+    /// sensitive whatever this says. False for a name the screen doesn't read.
+    public func isSensitive(data name: Identifier, on screen: Identifier) -> Bool {
+        sensitiveData[screen]?.contains(name) ?? false
     }
 
     /// The content of a static source, as bundled with the app and checked against its type; nil for a source that

@@ -143,9 +143,9 @@ public struct DataDefinition: Hashable, Sendable {
         public let cache: Cache?
         /// How many items a page holds; nil when the source isn't paged.
         public let pageSize: Int?
-        /// Whether its values are personal data, and so sensitive: when the source says so, or its endpoint says its
-        /// response is. A value read with a request that sent a sensitive value is sensitive as well, whatever this
-        /// says.
+        /// Whether its values are personal data, and so sensitive, whatever a screen asks it with: when the source
+        /// says so, or its endpoint says its response is. A screen that asks it with a sensitive value reads a
+        /// sensitive value as well, whatever this says: `ValidatedApp.isSensitive(data:on:)` tells each screen's.
         public let isSensitive: Bool
     }
 

@@ -98,6 +98,7 @@ struct SourceListenerTests {
             source: "chat.timeline",
             definition: definition,
             valueType: .list(.named("MessageRow")),
+            isSensitive: false,
             arguments: {
                 query.evaluations += 1
                 return ["conversationID": .string(query.text)]

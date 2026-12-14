@@ -36,6 +36,7 @@ final class SourceListener {
     private let source: QualifiedName
     private let definition: DataDefinition.Source
     private let valueType: ValueType
+    private let isSensitive: Bool
     private let arguments: @MainActor () -> [Identifier: Value]?
     private let loader: any DataSourceLoader
     private let decoder: ContentDecoder
@@ -56,6 +57,7 @@ final class SourceListener {
     /// A listener for the screen's source `name`: `source`, defined by `definition`, giving values of `valueType`.
     ///
     /// - Parameters:
+    ///   - isSensitive: Whether what the source gives back is personal data on this screen, as the validator proved.
     ///   - arguments: The source's arguments, computed in the screen's scope; nil when one has no value. Observed, so
     ///     a change of what it reads asks again.
     ///   - decoder: Rebuilds each value the loader reports by the app's types and content rules.
@@ -69,6 +71,7 @@ final class SourceListener {
         source: QualifiedName,
         definition: DataDefinition.Source,
         valueType: ValueType,
+        isSensitive: Bool,
         arguments: @escaping @MainActor () -> [Identifier: Value]?,
         loader: any DataSourceLoader,
         decoder: ContentDecoder,
@@ -83,6 +86,7 @@ final class SourceListener {
         self.source = source
         self.definition = definition
         self.valueType = valueType
+        self.isSensitive = isSensitive
         self.arguments = arguments
         self.loader = loader
         self.decoder = decoder
@@ -148,7 +152,8 @@ final class SourceListener {
             source: source,
             definition: definition,
             valueType: valueType,
-            arguments: values
+            arguments: values,
+            isSensitive: isSensitive
         )
         guard request != cell.request || stream == nil else { return values }
         if let held = cell.request, held != request {

@@ -242,6 +242,7 @@ final class AppRuntime {
                 source: request.source,
                 definition: source,
                 valueType: valueType,
+                isSensitive: app.isSensitive(data: name, on: session.instance.screen),
                 arguments: { [weak self, weak session] in
                     guard let self, let session else { return nil }
                     return self.arguments(of: request, in: session)
