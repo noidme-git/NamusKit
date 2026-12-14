@@ -5,9 +5,7 @@ screen Tell() {
     told = true
   }
 
-  body {
-    Button("Tell") {
-      on tap { tell(9007199254740993) }
-    }
+  Button("Tell") {
+    on tap { tell(9007199254740993) }
   }
 }

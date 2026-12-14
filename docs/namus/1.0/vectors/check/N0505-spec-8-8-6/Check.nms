@@ -2,7 +2,5 @@ screen Check() {
   state symptom: string sensitive = ""
   source matches: loadable<list<string>> = health.conditions(symptom: symptom)
 
-  body {
-    Text("Check")
-  }
+  Text("Check")
 }

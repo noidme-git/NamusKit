@@ -18,7 +18,5 @@ screen Ping() {
     }
   }
 
-  body {
-    Text("{sent}")
-  }
+  Text("{sent}")
 }

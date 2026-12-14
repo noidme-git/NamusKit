@@ -5,9 +5,7 @@ screen Counter() {
     count = count + 1
   }
 
-  body {
-    Button("Add") {
-      on tap { ad() }
-    }
+  Button("Add") {
+    on tap { ad() }
   }
 }

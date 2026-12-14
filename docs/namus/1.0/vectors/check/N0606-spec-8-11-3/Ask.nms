@@ -9,9 +9,7 @@ screen Ask() {
     asked = true
   }
 
-  body {
-    Button("Ask") {
-      on tap { ask() }
-    }
+  Button("Ask") {
+    on tap { ask() }
   }
 }

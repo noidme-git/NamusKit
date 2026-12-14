@@ -1,7 +1,5 @@
 screen Hash() {
   gen @md5 {
-    body {
-      Text("Hash")
-    }
+    Text("Hash")
   }
 }

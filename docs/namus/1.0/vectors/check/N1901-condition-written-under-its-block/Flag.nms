@@ -9,7 +9,5 @@ screen Flag() {
     }
   }
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }

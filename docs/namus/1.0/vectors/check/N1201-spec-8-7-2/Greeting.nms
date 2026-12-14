@@ -1,9 +1,7 @@
 screen Greeting() {
   state name: string plain = ""
 
-  body {
-    if name == "Hi {name}" {
-      Text(name)
-    }
+  if name == "Hi {name}" {
+    Text(name)
   }
 }

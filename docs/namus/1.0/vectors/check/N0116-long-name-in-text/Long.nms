@@ -1,5 +1,3 @@
 screen Long() {
-  body {
-    Text("screen.quantityOfItemsInBasketForCheckout2")
-  }
+  Text("screen.quantityOfItemsInBasketForCheckout2")
 }

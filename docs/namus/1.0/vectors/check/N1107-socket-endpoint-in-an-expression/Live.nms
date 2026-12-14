@@ -1,5 +1,3 @@
 screen Live() {
-  body {
-    Text(streams.feed())
-  }
+  Text(streams.feed())
 }

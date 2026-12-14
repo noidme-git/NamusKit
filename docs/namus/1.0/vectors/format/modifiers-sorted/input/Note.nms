@@ -1,5 +1,3 @@
 screen Note() {
-  body {
-    Text("Note").padding(.small).a11y(isHeader: true)
-  }
+  Text("Note").padding(.small).a11y(isHeader: true)
 }

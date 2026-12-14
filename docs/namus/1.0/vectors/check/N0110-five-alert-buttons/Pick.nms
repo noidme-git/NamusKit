@@ -8,7 +8,5 @@ screen Pick() {
     button "Five"
   }
 
-  body {
-    Text("Pick")
-  }
+  Text("Pick")
 }

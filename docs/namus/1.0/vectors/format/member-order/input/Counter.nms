@@ -1,8 +1,6 @@
 screen Counter() {
-  body {
-    Button("Add") {
-      on tap { add() }
-    }
+  Button("Add") {
+    on tap { add() }
   }
   action add() {
     count = count + 1

@@ -1,7 +1,5 @@
 screen Bounds() {
   state s: string in 1...5 plain = ""
 
-  body {
-    Text("Bounds")
-  }
+  Text("Bounds")
 }

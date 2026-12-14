@@ -1,5 +1,3 @@
 screen Greeting(name: string? plain) {
-  body {
-    Text(name)
-  }
+  Text(name)
 }

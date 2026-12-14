@@ -1,5 +1,3 @@
 screen Bytes() {
-  body {
-    Text("café")
-  }
+  Text("café")
 }

@@ -2,15 +2,13 @@ screen Visit() {
   source record: loadable<Record> = clinic.record()
   state isNew: bool plain = false
 
-  body {
-    match record {
-      case .loading => ProgressView()
-      case .empty =>
-        Button("Start a record") {
-          on tap { isNew = true }
-        }
-      case .failed => Text("Couldn't load")
-      case .loaded(r) => Text(r.note)
-    }
+  match record {
+    case .loading => ProgressView()
+    case .empty =>
+      Button("Start a record") {
+        on tap { isNew = true }
+      }
+    case .failed => Text("Couldn't load")
+    case .loaded(r) => Text(r.note)
   }
 }

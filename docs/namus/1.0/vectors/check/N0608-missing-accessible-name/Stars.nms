@@ -1,5 +1,3 @@
 screen Stars() {
-  body {
-    RatingSymbol(fill: 1)
-  }
+  RatingSymbol(fill: 1)
 }

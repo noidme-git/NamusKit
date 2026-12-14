@@ -1,5 +1,3 @@
 screen Hello() {
-  body {
-    Text("Hello")
-  }
+  Text("Hello")
 }

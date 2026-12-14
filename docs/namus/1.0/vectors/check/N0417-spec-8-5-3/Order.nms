@@ -5,9 +5,7 @@ screen Order() {
     quantity = 50
   }
 
-  body {
-    Button("Fill") {
-      on tap { fill() }
-    }
+  Button("Fill") {
+    on tap { fill() }
   }
 }

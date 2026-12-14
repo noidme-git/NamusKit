@@ -1,5 +1,3 @@
 screen Start() {
-  body {
-    Text("Start")
-  }
+  Text("Start")
 }

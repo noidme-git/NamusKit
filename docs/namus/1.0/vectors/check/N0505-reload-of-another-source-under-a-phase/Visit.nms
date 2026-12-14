@@ -2,15 +2,13 @@ screen Visit() {
   source record: loadable<Record> = clinic.record()
   source news: loadable<list<string>> = clinic.news()
 
-  body {
-    match record {
-      case .loading => ProgressView()
-      case .empty =>
-        Button("Refresh the news") {
-          on tap { try await data.reload(news) }
-        }
-      case .failed => Text("Couldn't load")
-      case .loaded(r) => Text(r.note)
-    }
+  match record {
+    case .loading => ProgressView()
+    case .empty =>
+      Button("Refresh the news") {
+        on tap { try await data.reload(news) }
+      }
+    case .failed => Text("Couldn't load")
+    case .loaded(r) => Text(r.note)
   }
 }

@@ -5,7 +5,5 @@ screen Share() {
     try await share.show(text: note)
   }
 
-  body {
-    Text(note)
-  }
+  Text(note)
 }

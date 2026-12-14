@@ -29,68 +29,66 @@ screen Product(productID: id plain) {
     button "Cancel" role .cancel
   }
 
-  body {
-    match product {
-      case .loading => ProgressView()
-      case .empty, .failed =>
-        EmptyState(
-          "Couldn't load",
-          systemImage: "wifi.exclamationmark",
-          description: "Check your connection and try again.",
-        ) {
-          slot actions {
-            Button("Try Again", style: .secondary) {
-              on tap { try await data.reload(product) }
-            }
+  match product {
+    case .loading => ProgressView()
+    case .empty, .failed =>
+      EmptyState(
+        "Couldn't load",
+        systemImage: "wifi.exclamationmark",
+        description: "Check your connection and try again.",
+      ) {
+        slot actions {
+          Button("Try Again", style: .secondary) {
+            on tap { try await data.reload(product) }
           }
         }
-      case .loaded(p) =>
-        ScrollView {
-          VStack(alignment: .leading, spacing: .medium) {
-            if showsAdded {
-              Banner(
-                "Added to your cart",
-                message: "{app.cartCount} items in your cart",
-                systemImage: "checkmark.circle",
-                tone: .success,
-                isPresented: $showsAdded,
-              )
-            }
-            if p.image != null {
-              ProductImage(p.image)
-            }
-            Text(p.title, role: .title)
-              .a11y(isHeader: true)
-            if p.brand != null {
-              Text(p.brand, role: .secondary)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: .small) {
-              PriceText(p.price, emphasis: .prominent)
-              if p.originalPrice != null {
-                OriginalPriceText(p.originalPrice, caption: "MRP")
-                Badge(fraction: 1 - (ratio(p.price, p.originalPrice) ?? 1))
-              }
-            }
-            .a11y(combine: true)
-            if settings.showsRatings && p.rating != null {
-              HStack(spacing: .xSmall) {
-                RatingSymbol(fill: 1)
-                  .a11y(hidden: true)
-                Text("{p.rating.average} from {p.rating.count} ratings", role: .secondary)
-              }
-              .a11y(combine: true)
-            }
-            AvailabilityText(p.stock.status)
-            Stepper(
-              "Quantity: {quantity}",
-              value: $quantity,
-              minimum: 1,
-              maximum: settings.maximumQuantity,
+      }
+    case .loaded(p) =>
+      ScrollView {
+        VStack(alignment: .leading, spacing: .medium) {
+          if showsAdded {
+            Banner(
+              "Added to your cart",
+              message: "{app.cartCount} items in your cart",
+              systemImage: "checkmark.circle",
+              tone: .success,
+              isPresented: $showsAdded,
             )
           }
-          .padding(.large)
+          if p.image != null {
+            ProductImage(p.image)
+          }
+          Text(p.title, role: .title)
+            .a11y(isHeader: true)
+          if p.brand != null {
+            Text(p.brand, role: .secondary)
+          }
+          HStack(alignment: .firstTextBaseline, spacing: .small) {
+            PriceText(p.price, emphasis: .prominent)
+            if p.originalPrice != null {
+              OriginalPriceText(p.originalPrice, caption: "MRP")
+              Badge(fraction: 1 - (ratio(p.price, p.originalPrice) ?? 1))
+            }
+          }
+          .a11y(combine: true)
+          if settings.showsRatings && p.rating != null {
+            HStack(spacing: .xSmall) {
+              RatingSymbol(fill: 1)
+                .a11y(hidden: true)
+              Text("{p.rating.average} from {p.rating.count} ratings", role: .secondary)
+            }
+            .a11y(combine: true)
+          }
+          AvailabilityText(p.stock.status)
+          Stepper(
+            "Quantity: {quantity}",
+            value: $quantity,
+            minimum: 1,
+            maximum: settings.maximumQuantity,
+          )
         }
-    }
+        .padding(.large)
+      }
   }
 
   bottom {

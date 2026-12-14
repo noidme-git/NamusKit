@@ -2,9 +2,7 @@ screen Same() {
   state wait: duration plain = 2m
   state count: integer plain = 0
 
-  body {
-    ScrollView {
-      Text("Wait")
-    }
+  ScrollView {
+    Text("Wait")
   }
 }

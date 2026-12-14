@@ -6,7 +6,5 @@ screen Notes() {
     copy = draft
   }
 
-  body {
-    Text(copy)
-  }
+  Text(copy)
 }

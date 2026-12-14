@@ -1,5 +1,3 @@
 screen Help() {
-  body {
-    Text("Use {} for a set")
-  }
+  Text("Use {} for a set")
 }

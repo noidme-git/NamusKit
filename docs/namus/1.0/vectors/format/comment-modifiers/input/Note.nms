@@ -1,9 +1,7 @@
 screen Note() {
-  body {
-    Text("Note")
-      // Space around.
-      .padding(.small)
-      // A heading for VoiceOver.
-      .a11y(isHeader: true)
-  }
+  Text("Note")
+    // Space around.
+    .padding(.small)
+    // A heading for VoiceOver.
+    .a11y(isHeader: true)
 }

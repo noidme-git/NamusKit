@@ -15,7 +15,5 @@ screen Retry() {
     }
   }
 
-  body {
-    Text("Retry")
-  }
+  Text("Retry")
 }

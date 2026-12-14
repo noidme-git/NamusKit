@@ -1,11 +1,7 @@
 screen Pair() {
-  body {
-    Text("Pair")
-  }
+  Text("Pair")
 }
 
 screen Other() {
-  body {
-    Text("Other")
-  }
+  Text("Other")
 }

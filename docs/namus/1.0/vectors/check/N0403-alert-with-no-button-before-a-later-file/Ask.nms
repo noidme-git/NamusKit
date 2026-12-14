@@ -3,7 +3,5 @@ screen Ask() {
     title: "Gone"
   }
 
-  body {
-    Text("Ask")
-  }
+  Text("Ask")
 }

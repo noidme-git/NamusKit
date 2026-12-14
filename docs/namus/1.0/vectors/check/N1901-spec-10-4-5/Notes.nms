@@ -7,7 +7,5 @@ screen Notes() {
     total = a.count
   }
 
-  body {
-    Text("{total}")
-  }
+  Text("{total}")
 }

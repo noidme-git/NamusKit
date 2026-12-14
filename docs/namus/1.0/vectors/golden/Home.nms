@@ -15,19 +15,17 @@ screen Home() {
     saved = false
   }
 
-  body {
-    match profile {
-      case .loading => ProgressView()
-      case .empty => Text("No profile")
-      case .failed => Text("Couldn't load")
-      case .loaded(p) =>
-        VStack {
-          Button("Use my name") {
-            on tap { draft = p.name }
-          }
-          Card(count: 1)
+  match profile {
+    case .loading => ProgressView()
+    case .empty => Text("No profile")
+    case .failed => Text("Couldn't load")
+    case .loaded(p) =>
+      VStack {
+        Button("Use my name") {
+          on tap { draft = p.name }
         }
-    }
+        Card(count: 1)
+      }
   }
 
   bottom {

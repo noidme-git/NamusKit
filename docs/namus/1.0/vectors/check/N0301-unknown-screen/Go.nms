@@ -1,7 +1,5 @@
 screen Go() {
-  body {
-    Button("Go") {
-      on tap { navigate.push(Missing()) }
-    }
+  Button("Go") {
+    on tap { navigate.push(Missing()) }
   }
 }

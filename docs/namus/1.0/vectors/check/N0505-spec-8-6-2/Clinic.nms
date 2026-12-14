@@ -1,11 +1,9 @@
 screen Clinic(visit: string sensitive) {
   state visits: integer plain = 0
 
-  body {
-    if visit != "" {
-      Button("Log visit") {
-        on tap { visits = visits + 1 }
-      }
+  if visit != "" {
+    Button("Log visit") {
+      on tap { visits = visits + 1 }
     }
   }
 }

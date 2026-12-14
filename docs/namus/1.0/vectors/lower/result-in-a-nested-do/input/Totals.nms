@@ -14,7 +14,5 @@ screen Totals() {
     }
   }
 
-  body {
-    Text("{total}")
-  }
+  Text("{total}")
 }

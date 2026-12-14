@@ -1,7 +1,5 @@
 screen Pick() {
   state picked: id plain = ""
 
-  body {
-    Text("Pick")
-  }
+  Text("Pick")
 }

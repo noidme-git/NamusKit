@@ -1,7 +1,5 @@
 screen Back() {
-  body {
-    Button("Back") {
-      on tap { navigat.back() }
-    }
+  Button("Back") {
+    on tap { navigat.back() }
   }
 }

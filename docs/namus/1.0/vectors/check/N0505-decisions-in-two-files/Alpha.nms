@@ -1,7 +1,5 @@
 screen Alpha(visit: string sensitive) {
-  body {
-    if visit != "" {
-      Reminder(visit: visit)
-    }
+  if visit != "" {
+    Reminder(visit: visit)
   }
 }

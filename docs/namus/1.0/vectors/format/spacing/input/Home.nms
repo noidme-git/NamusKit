@@ -1,6 +1,4 @@
 screen  Home( ) {
     title :"Shop"
-  body {
-        Text( "Hello" ,role : .title )
-  }
+      Text( "Hello" ,role : .title )
 }

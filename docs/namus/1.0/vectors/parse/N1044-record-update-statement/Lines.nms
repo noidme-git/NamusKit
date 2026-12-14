@@ -3,7 +3,5 @@ screen Lines(line: CartLine plain) {
     line.with(quantity: 2)
   }
 
-  body {
-    Text("Lines")
-  }
+  Text("Lines")
 }

@@ -6,9 +6,7 @@ screen Journal() {
     hasOlder = entries.hasMore
   }
 
-  body {
-    Button("Check") {
-      on tap { check() }
-    }
+  Button("Check") {
+    on tap { check() }
   }
 }

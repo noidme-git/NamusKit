@@ -1,13 +1,11 @@
 screen Journal() {
   source entries: loadable<list<string>> = diary.entries()
 
-  body {
-    VStack {
-      Text("Journal")
-      if entries.hasMore && !entries.isRefreshing {
-        Button("Load more") {
-          on tap { try await data.loadMore(entries) }
-        }
+  VStack {
+    Text("Journal")
+    if entries.hasMore && !entries.isRefreshing {
+      Button("Load more") {
+        on tap { try await data.loadMore(entries) }
       }
     }
   }

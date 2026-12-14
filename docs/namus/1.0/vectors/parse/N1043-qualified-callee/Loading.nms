@@ -1,7 +1,5 @@
 screen Loading() {
-  body {
-    VStack {
-      ui.Badge
-    }
+  VStack {
+    ui.Badge
   }
 }

@@ -7,9 +7,7 @@ screen Counter() {
     }
   }
 
-  body {
-    Button("Added {count}") {
-      on tap { add() }
-    }
+  Button("Added {count}") {
+    on tap { add() }
   }
 }

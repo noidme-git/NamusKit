@@ -97,6 +97,7 @@ These are choices, not gaps.
 | statement | a construct inside a block of a view, an action, a function or a test |
 | expression | a pure computation of a value |
 | component | a declaration headed `component`: a view that screens and other components call by name; its level is computed (8.8.3) |
+| root view | the view statements among the members of a screen or a component: what it draws (5.4) |
 | atom | a component drawn by the host's native code and registered with the runtime |
 | vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; and record and enumeration types (8.1) |
 | action | a named block of statements that runs when something happens; the only place an effect occurs |
@@ -411,9 +412,7 @@ Counter-example: variation selectors in a comment.
 ```
 screen Note() {
   // Draft︀︁︂
-  body {
-    Text("Note")
-  }
+  Text("Note")
 }
 ```
 
@@ -435,13 +434,11 @@ Counter-example: the value ends with U+0065 followed by U+0301, which NFC compos
 
 ```
 screen Menu() {
-  body {
-    Text("cafe\u{301}")
-  }
+  Text("cafe\u{301}")
 }
 ```
 
-N1004 at line 3, column 10. `namus fmt` rewrites the literal to `"café"`.
+N1004 at line 2, column 8. `namus fmt` rewrites the literal to `"café"`.
 
 ### 4.5 Text in Indic scripts
 
@@ -662,7 +659,7 @@ Identifier, so a field may be named `state` and a parameter `key`.
 | Position | Words |
 |---|---|
 | start of a declaration | `app` `component` `endpoint` `enum` `func` `import` `model` `prompt` `public` `screen` `test` `type` |
-| start of a member | `action` `alert` `asks` `body` `bottom` `derived` `event` `example` `gen` `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses` |
+| start of a member | `action` `alert` `asks` `bottom` `derived` `event` `example` `gen` `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses` |
 | in a parameter list | `slot` |
 | in the block of a view call (an atom or a component) | `on` `slot` |
 | in an alert | `button` `role` |
@@ -807,13 +804,11 @@ Counter-example: a brace that does not start a path.
 
 ```
 screen Help() {
-  body {
-    Text("Use {} for a set")
-  }
+  Text("Use {} for a set")
 }
 ```
 
-N1013 at line 3, column 15.
+N1013 at line 2, column 13.
 
 #### 4.11.5 Block string literals
 
@@ -897,13 +892,11 @@ Counter-example: a variation selector directly after an interpolation.
 
 ```
 screen Flag(country: string plain) {
-  body {
-    Text("{country}\u{fe0f}")
-  }
+  Text("{country}\u{fe0f}")
 }
 ```
 
-N1006 at line 3, column 10.
+N1006 at line 2, column 8.
 
 Note: the 0.1 format's clean-text rule (section 2) refuses control characters, line feed included, in the
 strings of a definition file. Chapter 11 says how version 1.0 carries a literal whose value holds one.
@@ -1044,7 +1037,7 @@ Four contexts change what a statement may be:
 
 | Context | Where | What its statements do |
 |---|---|---|
-| `[View]` | `body`, `toolbar`, `bottom`, `preview`, a component's root, and every block inside them | describe what is drawn |
+| `[View]` | the root view of a screen or a component, `toolbar`, `bottom`, `preview`, and every block inside them | describe what is drawn |
 | `[Action]` | an `action`, an `on` handler, an alert `button`, and every block inside them | change state and run effects |
 | `[Func]` | a `func` body and every block inside it | compute a value |
 | `[Test]` | a `test` body | drive a screen and check it |
@@ -1192,16 +1185,15 @@ AlertItem :
   - AlertButton
 AlertButton : `button` StringLiteral ( `role` `.` Identifier )? Block[Action]?
 RegionMember : Region Block[View]
-Region : one of `body` `toolbar` `bottom`
+Region : one of `toolbar` `bottom`
 PreviewMember : `preview` StringLiteral Block[View]
 Entry : EntryWord EntryName PropertyBlock
 EntryWord : Identifier but not MemberKeyword
 EntryName :
   - Identifier
   - StringLiteral
-MemberKeyword : one of `action` `alert` `asks` `body` `bottom` `derived` `event` `example` `gen`
-  `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state`
-  `toolbar` `uses`
+MemberKeyword : one of `action` `alert` `asks` `bottom` `derived` `event` `example` `gen` `instructions`
+  `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses`
 ```
 
 - A state always has an initial value. There is no default (P2).
@@ -1212,7 +1204,8 @@ MemberKeyword : one of `action` `alert` `asks` `body` `bottom` `derived` `event`
 - An entry is a named group of properties in a manifest, such as `backend shop { … }` or `tab home { … }`.
   Its word comes from the manifest's table of entry words, not from the grammar (G4).
 - An `on` handler names an event and, optionally, names for the event's payload values, in order.
-- A view statement among members is a component's root view (5.6).
+- The view statements among the members of a screen or a component are its **root view** (5.6): what it
+  draws. The root view is written bare. `body { … }` around it is N1051 (5.12).
 
 Which members each declaration takes is a structure check. A member a declaration does not take, or more of
 one member than the last column allows, is N1048.
@@ -1230,8 +1223,8 @@ one member than the last column allows, is N1048.
 | `state` | yes | yes | yes | | | yes | | |
 | `persist state` | | | | | | yes | | |
 | `on`, `alert`, `preview` | yes | yes | | | | | | |
-| `body`, `toolbar`, `bottom` | yes | | | | | | | one each |
-| view statement | | yes | | | | | | one |
+| `toolbar`, `bottom` | yes | | | | | | | one each |
+| view statement | yes | yes | | | | | | |
 | `says`, `gen` | yes | yes | yes | yes | | | | one each |
 | `instructions`, `asks`, `limits` | | | | | yes | | | one each |
 | Entry | | | | | | yes | yes | |
@@ -1800,7 +1793,8 @@ Note: an implementation can check the claim with a test generated from the gramm
 | `.` | | N1038 |
 | a binary operator, `?` or `:` | | N1031 |
 | `persist` | `state` | StateMember |
-| a MemberKeyword | the token its production expects next: a name, a reserved word or a hard keyword after `state`, `derived`, `source`, `event`, `action`, `on`, `alert`, `uses`, `may`, `must`, `never`, `needs`, `limits`; a string after `preview` and `example`; a string or a block string after `says`, `instructions` and `asks`; `{` after `body`, `toolbar`, `bottom`; a GenHash after `gen` | that member; a reserved word or hard keyword in the name's place is then N1015 or N1016 |
+| the Identifier `body` | `{` | N1051 |
+| a MemberKeyword | the token its production expects next: a name, a reserved word or a hard keyword after `state`, `derived`, `source`, `event`, `action`, `on`, `alert`, `uses`, `may`, `must`, `never`, `needs`, `limits`; a string after `preview` and `example`; a string or a block string after `says`, `instructions` and `asks`; `{` after `toolbar` and `bottom`; a GenHash after `gen` | that member; a reserved word or hard keyword in the name's place is then N1015 or N1016 |
 | an Identifier | `:` | Property |
 | an Identifier | `(`, `NEWLINE` or `}` | SlotPlacement |
 | an Identifier | `.` | ViewCall with a qualified callee |
@@ -1884,7 +1878,7 @@ When the parser cannot accept a token t, the code and its place are found in thi
   states in words: a code found by looking through a NEWLINE (step 1) is detected at the NEWLINE; N1037 at
   the `=>`; N1038 in A17 at the token after the lowercase name; N1039 at the token after the effect call,
   or at a `try` or `await` inside an expression; N1042 at the `=`; N1043 at the token after the callee;
-  N1044 at the token after the Expression; N1049 at the token after the `{`.
+  N1044 at the token after the Expression; N1049 at the token after the `{`; N1051 at the `{` after `body`.
 
 Counter-example: the opening brace of a screen on the line after its head.
 
@@ -1910,6 +1904,24 @@ component Status(delivery: Delivery plain) {
 
 N1049 at line 3, column 19.
 
+Counter-example: a root view in a `body` block.
+
+```
+screen Home() {
+  body {
+    Text("Home")
+  }
+}
+```
+
+N1051 at line 2, column 3. The fix gives:
+
+```
+screen Home() {
+  Text("Home")
+}
+```
+
 | Code | Name | Kind | Span | What is wrong, and the fix |
 |---|---|---|---|---|
 | N1030 | unexpectedToken | syntax | the token, or the end of the file | The parser cannot accept this token here. The message names what it expected. |
@@ -1932,6 +1944,7 @@ N1049 at line 3, column 19.
 | N1047 | duplicateImport | structure | the second import | Two imports with the same path or name. Remove one. |
 | N1048 | notAllowedHere | structure | the member's first token | The declaration does not take this member, takes fewer of it, or `public` stands where it cannot (5.3, 5.4). |
 | N1049 | bracedArm | syntax | the `{` | An arm's statements are not in braces. Write them after `=>` without braces; `{}` alone is the arm that does nothing. |
+| N1051 | bodyBlock | syntax | the word `body` | A root view is written bare, without `body { }` (5.4). The fix deletes `body`, its `{` and its `}`, and moves the lines between them one level out. |
 
 N1015 and N1016 (4.14) are also syntax errors. N1050 belongs to the formatter (6.1).
 
@@ -2139,7 +2152,7 @@ diffs; the order of statements is behaviour, so it never changes.
 | 5 | `source`, `state` and `persist state`, `derived` |
 | 6 | `on`, `action`, `alert` |
 | 7 | entries |
-| 8 | a component's root view, `body`, `toolbar`, `bottom` |
+| 8 | the root view, `toolbar`, `bottom` |
 | 9 | `preview` |
 | 10 | `instructions`, `asks`, `limits` |
 | 11 | `says`, `gen` |
@@ -2207,9 +2220,7 @@ Example: comments with a blank line before the first declaration form the header
 
 // The home screen.
 screen Home() {
-  body {
-    Text("Home")
-  }
+  Text("Home")
 }
 ```
 
@@ -2220,9 +2231,7 @@ comments lead the declaration and the file has no header:
 // Shop screens.
 // The home screen.
 screen Home() {
-  body {
-    Text("Home")
-  }
+  Text("Home")
 }
 ```
 
@@ -2298,12 +2307,10 @@ Example: a file as written.
 import shop "acme/shop"
 import format "acme/format"
 screen Product(productID: id plain) {
-  body {
-    ScrollView() {
-      Text(product.title,role:.title).lineLimit(2)
-      Text(format.price(product.price), role: .headline)
-      Text("Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.", role: .caption) // promise
-    }
+  ScrollView() {
+    Text(product.title,role:.title).lineLimit(2)
+    Text(format.price(product.price), role: .headline)
+    Text("Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.", role: .caption) // promise
   }
   state quantity: integer in 1...20 plain = 1
   title: "Product"
@@ -2355,16 +2362,14 @@ screen Product(productID: id plain) {
     button "OK"
   }
 
-  body {
-    ScrollView {
-      Text(product.title, role: .title)
-        .lineLimit(2)
-      Text(format.price(product.price), role: .headline)
-      Text(
-        "Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.",
-        role: .caption,
-      ) // promise
-    }
+  ScrollView {
+    Text(product.title, role: .title)
+      .lineLimit(2)
+    Text(format.price(product.price), role: .headline)
+    Text(
+      "Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.",
+      role: .caption,
+    ) // promise
   }
 }
 ```
@@ -2527,7 +2532,7 @@ A code is `N`, two digits for its group and two digits for its place in the grou
 | N0101 to N0801 | 0.1 §14, with the IR rules of chapter 11 |
 | N0901 to N0902 | 8.13 |
 | N1001 to N1023 | 4.14 |
-| N1030 to N1049 | 5.12 |
+| N1030 to N1049, N1051 | 5.12 |
 | N1050 | 6.12 |
 | N1101 to N1110 | 8.13 |
 | N1201 to N1207 | 8.13 |
@@ -2656,7 +2661,7 @@ The M1 subset is the set of constructs whose meaning this revision defines. Each
 | Construct | Rules | What it expresses in 0.1 |
 |---|---|---|
 | the manifest `app.nms`: properties, `needs`, `state`, `persist state`, and the entries `tab`, `backend`, `link` and `deepLink` | 8.8.1 | the manifest (§5) |
-| `screen` with parameters, properties, `state`, `source`, `action`, `on`, `alert`, `body`, `toolbar` and `bottom` | 8.8.2 | a screen (§6) |
+| `screen` with parameters, properties, `state`, `source`, `action`, `on`, `alert`, a root view, `toolbar` and `bottom` | 8.8.2 | a screen (§6) |
 | `component` with value parameters and one root view | 8.8.3 | a fragment (§6) |
 | `type` and `enum` without type parameters, and cases without payloads | 8.8.4 | records and enumerations (§9) |
 | `endpoint`, and `source` members that call one | 8.8.5, 8.8.6 | endpoints and sources (§9) |
@@ -2715,9 +2720,7 @@ Counter-example: two files. `Abc.nms`:
 
 ```
 screen Abc() {
-  body {
-    Text("A")
-  }
+  Text("A")
 }
 ```
 
@@ -2725,9 +2728,7 @@ screen Abc() {
 
 ```
 screen ABc() {
-  body {
-    Text("B")
-  }
+  Text("B")
 }
 ```
 
@@ -2846,9 +2847,7 @@ screen Counter() {
     count = cuont + 1
   }
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }
 ```
 
@@ -2865,15 +2864,13 @@ Counter-example: a `for` name that hides a parameter.
 
 ```
 screen Tags(items: list<string> plain) {
-  body {
-    for items in items key items {
-      Text(items)
-    }
+  for items in items key items {
+    Text(items)
   }
 }
 ```
 
-N1103 at line 3, column 9.
+N1103 at line 2, column 7.
 
 #### 8.4.5 Rule: every name is read
 
@@ -2905,9 +2902,7 @@ screen Camera() {
     }
   }
 
-  body {
-    Text("Camera")
-  }
+  Text("Camera")
 }
 ```
 
@@ -2991,9 +2986,7 @@ Counter-example: a type nothing declares.
 screen Shirt() {
   state size: Sizes plain = .small
 
-  body {
-    Text("Shirt")
-  }
+  Text("Shirt")
 }
 ```
 
@@ -3037,9 +3030,7 @@ Counter-example: bounds in the wrong order.
 screen Pages() {
   state page: integer in 5...1 plain = 5
 
-  body {
-    Text("{page}")
-  }
+  Text("{page}")
 }
 ```
 
@@ -3055,10 +3046,8 @@ screen Order() {
     quantity = 50
   }
 
-  body {
-    Button("Fill") {
-      on tap { fill() }
-    }
+  Button("Fill") {
+    on tap { fill() }
   }
 }
 ```
@@ -3099,9 +3088,7 @@ Counter-example: a string where an integer is expected.
 screen Counter() {
   state count: integer plain = "one"
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }
 ```
 
@@ -3125,9 +3112,7 @@ Counter-example: an empty id.
 screen Pick() {
   state picked: id plain = ""
 
-  body {
-    Text("Pick")
-  }
+  Text("Pick")
 }
 ```
 
@@ -3244,9 +3229,7 @@ Counter-example:
 screen Counter() {
   state count: integer plain = 2 * 3
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }
 ```
 
@@ -3273,13 +3256,11 @@ Counter-example: an optional parameter shown as text.
 
 ```
 screen Greeting(name: string? plain) {
-  body {
-    Text(name)
-  }
+  Text(name)
 }
 ```
 
-N0406 at line 3, column 10.
+N0406 at line 2, column 8.
 
 ### 8.6 Marks
 
@@ -3404,9 +3385,7 @@ screen Health() {
     }
   }
 
-  body {
-    Text("Health")
-  }
+  Text("Health")
 }
 ```
 
@@ -3418,25 +3397,21 @@ Counter-example: a tap that a sensitive condition draws.
 screen Clinic(visit: string sensitive) {
   state visits: integer plain = 0
 
-  body {
-    if visit != "" {
-      Button("Log visit") {
-        on tap { visits = visits + 1 }
-      }
+  if visit != "" {
+    Button("Log visit") {
+      on tap { visits = visits + 1 }
     }
   }
 }
 ```
 
-N0505 at line 7, column 18.
+N0505 at line 6, column 16.
 
 Counter-example: a tap in a component that a sensitive condition draws. `Step.nms`:
 
 ```
 screen Step(number: integer plain) {
-  body {
-    Text("Step {number}")
-  }
+  Text("Step {number}")
 }
 ```
 
@@ -3454,15 +3429,13 @@ component Next() {
 
 ```
 screen Intake(visit: string sensitive) {
-  body {
-    if visit != "" {
-      Next()
-    }
+  if visit != "" {
+    Next()
   }
 }
 ```
 
-N0505 in `Intake.nms` at line 4, column 7. The screen `Step` learns that the visit was given, and its
+N0505 in `Intake.nms` at line 3, column 5. The screen `Step` learns that the visit was given, and its
 parameter is `plain`.
 
 Counter-example: an arm that tells whether a sensitive result is empty. `clinic.nms`:
@@ -3486,21 +3459,19 @@ screen Visit() {
   source record: loadable<Record> = clinic.record()
   state isNew: bool plain = false
 
-  body {
-    match record {
-      case .loading => ProgressView()
-      case .empty =>
-        Button("Start a record") {
-          on tap { isNew = true }
-        }
-      case .failed => Text("Couldn't load")
-      case .loaded(r) => Text(r.note)
-    }
+  match record {
+    case .loading => ProgressView()
+    case .empty =>
+      Button("Start a record") {
+        on tap { isNew = true }
+      }
+    case .failed => Text("Couldn't load")
+    case .loaded(r) => Text(r.note)
   }
 }
 ```
 
-N0505 in `Visit.nms` at line 10, column 20. The plain state `isNew` learns that the record is empty.
+N0505 in `Visit.nms` at line 9, column 18. The plain state `isNew` learns that the record is empty.
 
 Counter-example: a status value of a sensitive source written to plain state. `diary.nms`:
 
@@ -3524,10 +3495,8 @@ screen Journal() {
     hasOlder = entries.hasMore
   }
 
-  body {
-    Button("Check") {
-      on tap { check() }
-    }
+  Button("Check") {
+    on tap { check() }
   }
 }
 ```
@@ -3576,13 +3545,11 @@ Counter-example:
 screen Switch() {
   state isOn: bool plain = false
 
-  body {
-    Text(isOn ? "On" : "Off")
-  }
+  Text(isOn ? "On" : "Off")
 }
 ```
 
-N0404 at line 5, column 10.
+N0404 at line 4, column 8.
 
 #### 8.7.2 Interpolation
 
@@ -3601,15 +3568,13 @@ Counter-example: an interpolation in a value that is not text.
 screen Greeting() {
   state name: string plain = ""
 
-  body {
-    if name == "Hi {name}" {
-      Text(name)
-    }
+  if name == "Hi {name}" {
+    Text(name)
   }
 }
 ```
 
-N1201 at line 5, column 20.
+N1201 at line 4, column 18.
 
 #### 8.7.3 Keys and the catalog
 
@@ -3770,13 +3735,11 @@ Counter-example:
 
 ```
 screen Token() {
-  body {
-    Text("Bearer abcdefghijklmnop")
-  }
+  Text("Bearer abcdefghijklmnop")
 }
 ```
 
-N0116 at line 3, column 10.
+N0116 at line 2, column 8.
 
 ### 8.8 Declarations
 
@@ -3879,11 +3842,11 @@ map, as `params` does.
   optional block of action statements (8.11). An alert with no button is N0403, with the span of its name,
   as an error of step 3 of 8.1: lowering would leave out its `buttons` (9.1), which 0.1 requires.
   More than four buttons is N0110, a count that step 5 finds (8.12).
-- `body` is required: a screen without one is N0403 at its name. `body` and `bottom` each hold one view
-  (8.10.2). Each view statement of `toolbar` is a `ToolbarItem(placement: …) { … }` call holding one view;
-  any other is N1107.
+- A screen has a root view (5.4). The root view and `bottom` each hold one view, and a screen with no root
+  view is N0403 (8.10.2). Each view statement of `toolbar` is a `ToolbarItem(placement: …) { … }` call
+  holding one view; any other is N1107.
 
-Counter-example: a screen with no body.
+Counter-example: a screen with no root view.
 
 ```
 screen Blank() {
@@ -4005,9 +3968,7 @@ endpoint send(text: string plain) -> integer plain {
 screen Feed() {
   source posts: loadable<integer> = posting.send(text: "hi")
 
-  body {
-    Text("Feed")
-  }
+  Text("Feed")
 }
 ```
 
@@ -4034,9 +3995,7 @@ screen Check() {
   state symptom: string sensitive = ""
   source matches: loadable<list<string>> = health.conditions(symptom: symptom)
 
-  body {
-    Text("Check")
-  }
+  Text("Check")
 }
 ```
 
@@ -4069,13 +4028,11 @@ Counter-example: a screen drawn as a view.
 
 ```
 screen Loop() {
-  body {
-    Loop()
-  }
+  Loop()
 }
 ```
 
-N1107 at line 3, column 5.
+N1107 at line 2, column 3.
 
 #### 8.9.2 Rule: arguments match parameters
 
@@ -4134,13 +4091,11 @@ Counter-example: a label before the positional argument.
 
 ```
 screen Hello() {
-  body {
-    Text(role: .title, "Hello")
-  }
+  Text(role: .title, "Hello")
 }
 ```
 
-N1105 at line 3, column 24.
+N1105 at line 2, column 22.
 
 #### 8.9.3 Modifiers
 
@@ -4179,28 +4134,24 @@ Counter-example:
 
 ```
 screen Pad() {
-  body {
-    Text("Hello")
-      .padding(.small)
-      .padding(.large)
-  }
+  Text("Hello")
+    .padding(.small)
+    .padding(.large)
 }
 ```
 
-N1104 at line 5, column 8.
+N1104 at line 4, column 6.
 
 Counter-example: a sort priority out of bounds.
 
 ```
 screen Heading() {
-  body {
-    Text("Shop")
-      .a11y(isHeader: true, sortPriority: 101)
-  }
+  Text("Shop")
+    .a11y(isHeader: true, sortPriority: 101)
 }
 ```
 
-N0110 at line 4, column 43.
+N0110 at line 3, column 41.
 
 ### 8.10 Views
 
@@ -4223,10 +4174,10 @@ N0110 at line 4, column 43.
 
 #### 8.10.2 One view
 
-These places hold one view: a slot fill, the block of a `for`, `body`, `bottom`, the block of a
-`ToolbarItem`, and a component's root. After lowering (9.6), the statements there MUST give exactly one node.
-More than one is chapter 10's (D25). None is N0403, with the span of the place's opening `{`, or of the
-component's name for a component with no root view.
+These places hold one view: the root view of a screen or a component, a slot fill, the block of a `for`,
+`bottom` and the block of a `ToolbarItem`. After lowering (9.6), the statements there MUST give exactly one
+node. More than one is chapter 10's (D25). None is N0403, with the span of the place's opening `{`, or of the
+declaration's name for a screen or a component with no root view.
 
 An arm of a `match` over a source holds one view, or is `{}`. An arm that is `{}` draws nothing in its
 cases, and changes how its `match` lowers (9.6, step 4). An arm with statements that give no node is N0403,
@@ -4284,15 +4235,13 @@ enum Size {
 
 ```
 screen Shirt(size: Size plain) {
-  body {
-    match size {
-      case .small => Text("Small")
-    }
+  match size {
+    case .small => Text("Small")
   }
 }
 ```
 
-N1202 in `Shirt.nms` at line 3, column 5. The message names `.large`.
+N1202 in `Shirt.nms` at line 2, column 3. The message names `.large`.
 
 ### 8.11 Actions
 
@@ -4339,15 +4288,13 @@ Counter-example: waiting on an effect that finishes at once.
 
 ```
 screen Back() {
-  body {
-    Button("Back") {
-      on tap { try await navigate.back() }
-    }
+  Button("Back") {
+    on tap { try await navigate.back() }
   }
 }
 ```
 
-N1206 at line 4, column 26.
+N1206 at line 3, column 24.
 
 #### 8.11.3 Statements
 
@@ -4421,9 +4368,7 @@ screen Counter(start: integer plain) {
     start = 0
   }
 
-  body {
-    Text("{start}")
-  }
+  Text("{start}")
 }
 ```
 
@@ -4433,15 +4378,13 @@ Counter-example: a handler that does nothing.
 
 ```
 screen Later() {
-  body {
-    Button("Later") {
-      on tap {}
-    }
+  Button("Later") {
+    on tap {}
   }
 }
 ```
 
-N0403 at line 4, column 14.
+N0403 at line 3, column 12.
 
 Counter-example: a statement after four effects in a row. `app.nms` is the corpus manifest with
 `needs permission.request` added, and `Ask.nms` is:
@@ -4458,10 +4401,8 @@ screen Ask() {
     asked = true
   }
 
-  body {
-    Button("Ask") {
-      on tap { ask() }
-    }
+  Button("Ask") {
+    on tap { ask() }
   }
 }
 ```
@@ -4604,9 +4545,7 @@ screen Notes() {
     copy = draft
   }
 
-  body {
-    Text(copy)
-  }
+  Text(copy)
 }
 ```
 
@@ -4623,9 +4562,7 @@ screen Share() {
     try await share.show(text: note)
   }
 
-  body {
-    Text(note)
-  }
+  Text(note)
 }
 ```
 
@@ -4856,7 +4793,7 @@ State(s):
 | `alerts` | one key per `alert`: `title`, `message` and `style` as given (Text for the first two), and `buttons`: one object per button, in order, with `title`: Text(its title), `role` if given, and `do`: Actions(its block, none) if it has one |
 | `toolbar` | one object per `ToolbarItem`, in order: `{"placement": …, "item": the node of its block}` |
 | `search` | `{"text": the bind of its `text`, "prompt": Text(prompt)}`, if given |
-| `body` | the node of `body` (9.6) |
+| `body` | the node of the root view (9.6) |
 | `bottomBar` | the node of `bottom`, if given |
 
 #### 9.5.3 Components
@@ -5057,10 +4994,8 @@ screen Counter() {
     }
   }
 
-  body {
-    Button("Added {count}") {
-      on tap { add() }
-    }
+  Button("Added {count}") {
+    on tap { add() }
   }
 }
 ```
@@ -5233,9 +5168,7 @@ screen Light() {
     }
   }
 
-  body {
-    Text("Light")
-  }
+  Text("Light")
 }
 ```
 
@@ -5245,9 +5178,7 @@ A refinement on a parameter:
 
 ```
 screen Page(number: integer in 1...99 plain) {
-  body {
-    Text("{number}")
-  }
+  Text("{number}")
 }
 ```
 
@@ -5257,14 +5188,12 @@ Two views where one goes:
 
 ```
 screen Two() {
-  body {
-    Text("One")
-    Text("Two")
-  }
+  Text("One")
+  Text("Two")
 }
 ```
 
-N1901 at line 4, column 5.
+N1901 at line 3, column 3.
 
 A function, in `math.nms`:
 
@@ -5309,9 +5238,7 @@ screen Notes() {
     total = a.count
   }
 
-  body {
-    Text("{total}")
-  }
+  Text("{total}")
 }
 ```
 
@@ -5707,9 +5634,7 @@ with these files (8.1).
 
 ```
 screen Home() {
-  body {
-    Text(verbatim("Home"))
-  }
+  Text(verbatim("Home"))
 }
 ```
 

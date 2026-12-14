@@ -1,5 +1,3 @@
 screen Budget(budget: WriteBudget plain) {
-  body {
-    Text("Budget")
-  }
+  Text("Budget")
 }

@@ -1,7 +1,5 @@
 screen Gap() {
   state gap: Spacing plain = .small
 
-  body {
-    Text("Gap")
-  }
+  Text("Gap")
 }

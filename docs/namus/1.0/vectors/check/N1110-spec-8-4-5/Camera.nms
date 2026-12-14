@@ -10,7 +10,5 @@ screen Camera() {
     }
   }
 
-  body {
-    Text("Camera")
-  }
+  Text("Camera")
 }

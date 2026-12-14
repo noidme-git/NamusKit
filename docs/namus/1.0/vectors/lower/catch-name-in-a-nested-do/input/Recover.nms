@@ -20,7 +20,5 @@ screen Recover() {
     }
   }
 
-  body {
-    Text("Recover")
-  }
+  Text("Recover")
 }

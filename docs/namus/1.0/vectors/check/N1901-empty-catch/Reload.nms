@@ -7,7 +7,5 @@ screen Reload() {
     } catch {}
   }
 
-  body {
-    Text("Reload")
-  }
+  Text("Reload")
 }

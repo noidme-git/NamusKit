@@ -9,7 +9,5 @@ screen Light() {
     }
   }
 
-  body {
-    Text("Light")
-  }
+  Text("Light")
 }
