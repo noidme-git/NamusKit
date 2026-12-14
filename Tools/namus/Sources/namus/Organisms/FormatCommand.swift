@@ -38,10 +38,10 @@ struct FormatCommand {
             return error
         case .formatted(let canonical):
             guard canonical != file.bytes else { return nil }
-            do {
+            do throws(WriteRefusal) {
                 try fileSystem.write(canonical, to: path)
             } catch {
-                throw SourceFiles.Refusal(message: "can't write \(path)")
+                throw SourceFiles.Refusal(message: "can't write \(path): \(error.reason)")
             }
             return nil
         }

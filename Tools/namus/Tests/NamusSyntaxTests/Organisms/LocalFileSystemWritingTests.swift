@@ -46,7 +46,7 @@ struct LocalFileSystemWritingTests {
         // Replacing the file would leave the other link with the old text.
         try Self.withFolder { folder in
             try FileManager.default.linkItem(atPath: folder + "/A.nms", toPath: folder + "/B.nms")
-            #expect(throws: (any Error).self) {
+            #expect(throws: WriteRefusal(reason: "another hard link names it, and that link would keep the old text")) {
                 try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/A.nms")
             }
             #expect(try String(contentsOfFile: folder + "/A.nms", encoding: .utf8) == Self.written)
@@ -73,7 +73,7 @@ struct LocalFileSystemWritingTests {
             let files = FileManager.default
             try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
             defer { try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
-            #expect(throws: (any Error).self) {
+            #expect(throws: WriteRefusal(reason: "making a file beside it failed: Permission denied")) {
                 try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/A.nms")
             }
             #expect(try String(contentsOfFile: folder + "/A.nms", encoding: .utf8) == Self.written)
@@ -83,13 +83,26 @@ struct LocalFileSystemWritingTests {
 
     @Test func aWriteToAPathThatNamesNoFileFails() throws {
         try Self.withFolder { folder in
-            #expect(throws: LocalFileSystem.Unwritable.self) {
+            #expect(throws: WriteRefusal(reason: "it names no file")) {
                 try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/Missing.nms")
             }
-            #expect(throws: LocalFileSystem.Unwritable.self) {
+            #expect(throws: WriteRefusal(reason: "it names no file")) {
                 try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder)
             }
             #expect(!FileManager.default.fileExists(atPath: folder + "/Missing.nms"))
+        }
+    }
+
+    @Test func theCommandSaysWhyItCantWriteAFile() throws {
+        try Self.withFolder { folder in
+            try FileManager.default.linkItem(atPath: folder + "/A.nms", toPath: folder + "/B.txt")
+            let path = folder + "/A.nms"
+            let result = FormatCommand(fileSystem: LocalFileSystem()).run(paths: [path], check: false, json: false)
+            #expect(result == CommandResult(
+                output: "", errorOutput: "namus: can't write \(path): another hard link names it, and that link "
+                    + "would keep the old text\n",
+                status: 2))
+            #expect(try String(contentsOfFile: path, encoding: .utf8) == Self.written)
         }
     }
 

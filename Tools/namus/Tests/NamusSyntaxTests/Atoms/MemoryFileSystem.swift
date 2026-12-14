@@ -49,9 +49,9 @@ struct MemoryFileSystem: FileSystem, FileWriting {
         return Array(bytes.prefix(limit))
     }
 
-    func write(_ bytes: [UInt8], to path: String) throws {
-        try store.files.withLock { files in
-            guard files[path] != nil else { throw Missing(path: path) }
+    func write(_ bytes: [UInt8], to path: String) throws(WriteRefusal) {
+        try store.files.withLock { (files: inout [String: [UInt8]]) throws(WriteRefusal) in
+            guard files[path] != nil else { throw WriteRefusal(reason: "it names no file") }
             files[path] = bytes
         }
     }

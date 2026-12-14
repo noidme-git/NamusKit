@@ -2,12 +2,6 @@ import Darwin
 import Foundation
 
 extension LocalFileSystem: FileWriting {
-    /// A file the disk didn't let the command write.
-    struct Unwritable: Error {
-        /// The file's path.
-        let path: String
-    }
-
     /// Replaces the file at `path` with `bytes` all at once, so a reader sees the old text or the new, never part of
     /// one. The new text is written to a file of its own beside the file, which then takes its place; a failed write
     /// leaves the file as it was and removes the file beside it. A link is followed to the file it names, and the
@@ -17,45 +11,49 @@ extension LocalFileSystem: FileWriting {
     ///
     /// The file beside it is named after it with a leading `.`, so a folder walk skips it if the tool is stopped
     /// before it takes the file's place.
-    func write(_ bytes: [UInt8], to path: String) throws {
-        guard let resolved = realpath(path, nil) else { throw Unwritable(path: path) }
+    func write(_ bytes: [UInt8], to path: String) throws(WriteRefusal) {
+        guard let resolved = realpath(path, nil) else { throw .namesNoFile }
         let target = String(cString: resolved)
         free(resolved)
         let original = open(target, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard original >= 0 else { throw Unwritable(path: path) }
+        guard original >= 0 else { throw .failed("reading it", errno) }
         defer { close(original) }
         var info = stat()
-        guard fstat(original, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
-            throw Unwritable(path: path)
+        guard fstat(original, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw .namesNoFile }
+        guard info.st_nlink == 1 else {
+            throw WriteRefusal(reason: "another hard link names it, and that link would keep the old text")
         }
         let folder = (target as NSString).deletingLastPathComponent
         let name = (target as NSString).lastPathComponent
         var template = Array("\(folder)/.\(name).namus-XXXXXX".utf8CString)
         let replacement = template.withUnsafeMutableBufferPointer { mkstemp($0.baseAddress!) }
-        guard replacement >= 0 else { throw Unwritable(path: path) }
+        guard replacement >= 0 else { throw .failed("making a file beside it", errno) }
         let temporary = template.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
         var isInPlace = false
         defer {
             close(replacement)
             if !isInPlace { unlink(temporary) }
         }
-        guard Self.writeAll(bytes, to: replacement), Self.keep(info, of: original, on: replacement),
-              fsync(replacement) == 0, rename(temporary, target) == 0
-        else { throw Unwritable(path: path) }
+        guard Self.writeAll(bytes, to: replacement) else { throw .failed("writing the new text", errno) }
+        try Self.keep(info, of: original, on: replacement)
+        guard fsync(replacement) == 0 else { throw .failed("writing the new text", errno) }
+        guard rename(temporary, target) == 0 else { throw .failed("putting the new text in its place", errno) }
         isInPlace = true
     }
 
     /// Gives the file `replacement` is open on what the file `original` is open on holds besides its bytes, `info`
     /// being its status: its owner and group, its permissions, its access control list and its extended attributes.
-    /// False when the disk refuses one of them.
-    private static func keep(_ info: stat, of original: Int32, on replacement: Int32) -> Bool {
+    private static func keep(_ info: stat, of original: Int32, on replacement: Int32) throws(WriteRefusal) {
         var made = stat()
-        guard fstat(replacement, &made) == 0 else { return false }
-        if made.st_uid != info.st_uid || made.st_gid != info.st_gid {
-            guard fchown(replacement, info.st_uid, info.st_gid) == 0 else { return false }
+        guard fstat(replacement, &made) == 0 else { throw .failed("reading the new file's owner", errno) }
+        let isOwnerKept = made.st_uid == info.st_uid && made.st_gid == info.st_gid
+        guard isOwnerKept || fchown(replacement, info.st_uid, info.st_gid) == 0 else {
+            throw .failed("keeping its owner and group", errno)
         }
-        return fchmod(replacement, info.st_mode & 0o7777) == 0
-            && fcopyfile(original, replacement, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_XATTR)) == 0
+        guard fchmod(replacement, info.st_mode & 0o7777) == 0 else { throw .failed("keeping its permissions", errno) }
+        guard fcopyfile(original, replacement, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_XATTR)) == 0 else {
+            throw .failed("keeping its access control list and attributes", errno)
+        }
     }
 
     /// Writes all of `bytes` to the file `descriptor` is open on; false when the disk refuses.
@@ -68,5 +66,15 @@ extension LocalFileSystem: FileWriting {
             written += count
         }
         return true
+    }
+}
+
+private extension WriteRefusal {
+    /// The path names nothing, or something other than a file.
+    static let namesNoFile = WriteRefusal(reason: "it names no file")
+
+    /// A step of the write the disk refused, with the system's words for why: `code` is the error number it gave.
+    static func failed(_ step: String, _ code: Int32) -> WriteRefusal {
+        WriteRefusal(reason: "\(step) failed: \(String(cString: strerror(code)))")
     }
 }

@@ -29,7 +29,7 @@ struct FormatCommandTests {
             == CommandResult(output: "", errorOutput: "", status: 0))
         let written = ReadOnlyFiles(files: MemoryFileSystem(["A.nms": "screen A( ) {\n  title: \"A\"\n}\n"]))
         #expect(FormatCommand(fileSystem: written).run(paths: ["A.nms"], check: false, json: false)
-            == CommandResult(output: "", errorOutput: "namus: can't write A.nms\n", status: 2))
+            == CommandResult(output: "", errorOutput: "namus: can't write A.nms: the files are read-only\n", status: 2))
     }
 
     @Test func checkReportsTheFirstLineThatDiffersAndWritesNothing() {
@@ -117,13 +117,12 @@ struct FormatCommandTests {
 
 /// Files a command can read but never write, so a test sees that nothing was written.
 private struct ReadOnlyFiles: FileSystem, FileWriting {
-    /// A write the files refuse.
-    struct Refused: Error {}
-
     let files: MemoryFileSystem
 
     func kind(of path: String) -> FileKind? { files.kind(of: path) }
     func entries(ofFolder path: String) throws -> [String] { try files.entries(ofFolder: path) }
     func bytes(of path: String, upTo limit: Int) throws -> [UInt8] { try files.bytes(of: path, upTo: limit) }
-    func write(_ bytes: [UInt8], to path: String) throws { throw Refused() }
+    func write(_ bytes: [UInt8], to path: String) throws(WriteRefusal) {
+        throw WriteRefusal(reason: "the files are read-only")
+    }
 }
