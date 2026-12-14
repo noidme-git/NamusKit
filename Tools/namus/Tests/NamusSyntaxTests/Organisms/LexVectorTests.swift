@@ -31,6 +31,29 @@ struct LexVectorTests {
         }
     }
 
+    /// The `check` vectors whose first diagnostic is a value check the lexer makes. A checker reports more, but
+    /// in these one-file projects the lexer's first value check must already be the expected one.
+    static let valueCheckVectors = ConformanceVectors.ofKind("check").filter { vector in
+        guard case let .refused(code, _, _, _, _) = vector.outcome else { return false }
+        return [DiagnosticCode.notNormalized, .nameTooLong, .numberOutOfRange].map(\.description).contains(code)
+    }
+
+    @Test func theCorpusHasValueCheckVectors() {
+        #expect(Self.valueCheckVectors.count >= 3)
+    }
+
+    @Test(arguments: valueCheckVectors)
+    func valueCheckVector(_ vector: ConformanceVector) throws {
+        guard case let .refused(code, file, span, _, _) = vector.outcome else { return }
+        let input = try vector.soleSourceFile()
+        let lexed = Lexer.lex(SourceFile(path: input.path, bytes: input.bytes))
+        #expect(lexed.stop == nil)
+        let first = try #require(lexed.valueChecks.first, "\(vector.id) gives no value check")
+        #expect(first.code.description == code)
+        #expect(first.file == file)
+        #expect(written(first.location) == (span?.description ?? "the whole file"))
+    }
+
     private func written(_ location: Diagnostic.Location?) -> String {
         switch location {
         case let .span(span)?: "\(span.start)..<\(span.end) at \(span.line):\(span.column)"
