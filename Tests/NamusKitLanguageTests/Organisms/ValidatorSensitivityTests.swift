@@ -60,6 +60,20 @@ import Testing
             let text = isSensitive ? "screen.draft" : "'groceries'"
             return button(#"{ "do": "api.send", "endpoint": "notes.seal", "with": { "text": { "=": "\#(text)" } }, "then": [ \#(actions("result")) ] }"#)
         },
+        Source(name: "a response whose endpoint doesn't say it's plain") { actions, isSensitive in
+            let endpoint = isSensitive ? "notes.stamp" : "notes.seal"
+            return button(#"{ "do": "api.send", "endpoint": "\#(endpoint)", "with": { "text": { "=": "'groceries'" } }, "then": [ \#(actions("result")) ] }"#)
+        },
+        Source(name: "a response whose endpoint says it's sensitive") { actions, isSensitive in
+            isSensitive
+                ? button(#"{ "do": "api.send", "endpoint": "notes.diary", "then": [ \#(actions("result")) ] }"#)
+                : button(#"{ "do": "api.send", "endpoint": "notes.seal", "with": { "text": { "=": "'groceries'" } }, "then": [ \#(actions("result")) ] }"#)
+        },
+        Source(name: "a capability's result whose registration doesn't say") { actions, isSensitive in
+            isSensitive
+                ? button(#"{ "do": "note.summary", "then": [ \#(actions("result")) ] }"#)
+                : button(#"{ "do": "note.find", "with": { "text": { "=": "'groceries'" } }, "then": [ \#(actions("result")) ] }"#)
+        },
         Source(name: "a selection a sensitive value made") { actions, isSensitive in
             let chooser = isSensitive ? "screen.draft" : "'home'"
             return button(actions("first(filter(screen.tags, it == \(chooser))) ?? ''"))
@@ -67,9 +81,15 @@ import Testing
     ]
 
     /// The project: a backend that allows sensitive values and one that doesn't, a link, a native screen, notes
-    /// with a sensitive field, and the home screen's `body`, declaring the capabilities the suite uses and `extra`.
-    static func project(body: String, declaring extra: String? = nil) -> TestProject {
-        let declared = ["api.send", "link.open", "share.show", "note.find", "note.check", "note.tag", "contact.pick", "conversation.markRead"]
+    /// with a sensitive field, and the home screen's `body` with `data` beside its notes, declaring the capabilities
+    /// the suite uses and `extra`.
+    static func project(
+        body: String,
+        declaring extra: String? = nil,
+        data: String = "",
+        screen: String = ""
+    ) -> TestProject {
+        let declared = ["api.send", "link.open", "share.show", "note.find", "note.check", "note.tag", "note.summary", "contact.pick", "conversation.markRead"]
             + (extra.map { [$0] } ?? [])
         return TestProject.minimal
             .manifest(
@@ -92,32 +112,83 @@ import Testing
                     "Receipt": { "count": "integer" }
                   },
                   "endpoints": {
-                    "save": { "backend": "api", "method": "POST", "path": ["notes"], "params": { "text": "string" }, "body": { "text": { "param": "text" } }, "response": "Receipt" },
-                    "seal": { "backend": "vault", "method": "POST", "path": ["seal"], "params": { "text": "string" }, "body": { "text": { "param": "text" } }, "response": "string" },
-                    "list": { "backend": "api", "method": "GET", "path": ["notes"], "response": "list<Note>" }
+                    "save": { "backend": "api", "method": "POST", "path": ["notes"], "params": { "text": "string" }, "body": { "text": { "param": "text" } }, "response": "Receipt", "sensitive": false },
+                    "seal": { "backend": "vault", "method": "POST", "path": ["seal"], "params": { "text": "string" }, "body": { "text": { "param": "text" } }, "response": "string", "sensitive": false },
+                    "stamp": { "backend": "vault", "method": "POST", "path": ["stamp"], "params": { "text": "string" }, "body": { "text": { "param": "text" } }, "response": "string" },
+                    "diary": { "backend": "vault", "method": "POST", "path": ["diary"], "response": "string", "sensitive": true },
+                    "search": { "backend": "vault", "method": "GET", "path": ["search"], "params": { "text": "string" }, "query": { "q": { "param": "text" } }, "response": "string", "sensitive": false },
+                    "list": { "backend": "api", "method": "GET", "path": ["notes"], "response": "list<Note>", "sensitive": false },
+                    "journal": { "backend": "vault", "method": "GET", "path": ["journal"], "response": "string", "sensitive": true },
+                    "headline": { "backend": "api", "method": "GET", "path": ["headline"], "response": "string" }
                   },
-                  "sources": { "notes": { "endpoint": "list" } }
+                  "sources": {
+                    "notes": { "endpoint": "list" },
+                    "search": { "endpoint": "search" },
+                    "journal": { "endpoint": "journal" },
+                    "headline": { "endpoint": "headline" }
+                  }
                 }
                 """#
             )
-            .home(extra: state, body: body)
+            .home(extra: state(data: data) + screen, body: body)
     }
 
-    static let state = #"""
+    /// The home screen's state, and its data: the notes, then `data`, written as `"name": request` pairs.
+    static func state(data: String) -> String {
+        #"""
         "state": {
           "draft": { "type": "string", "initial": "", "sensitive": true },
           "copy": { "type": "string", "initial": "" },
           "tags": { "type": "list<string>", "initial": [] },
           "position": { "type": "integer", "initial": 0 }
         },
-        "data": { "notes": { "source": "notes.notes" } },
+        "data": { "notes": { "source": "notes.notes" }\#(data.isEmpty ? "" : ", " + data) },
         """#
+    }
 
     @Test(arguments: sources, sinks)
     func aSensitiveValueDoesntGoWhereItMayNot(source: Source, sink: Sink) throws {
         let refused = Self.project(body: source.body(sink.action, true))
         #expect(refused.errors() == [.sensitiveFlow])
         try Self.project(body: source.body(sink.action, false)).validate()
+    }
+
+    // MARK: Sources
+
+    /// A screen's `data` named `name`, shown once loaded, with a button there that runs `actions` with its value.
+    static func loaded(_ name: String, _ actions: (String) -> String) -> String {
+        let shown = button(actions("data.\(name).value"))
+        return #"{ "type": "DataPhase", "props": { "data": "\#(name)" }, "slots": { "loaded": \#(shown) } }"#
+    }
+
+    /// A source's value is the response to its request, so it's as sensitive as what the request sent, as a
+    /// response to `api.send` is.
+    @Test(arguments: sinks)
+    func aSourcesValueIsAsSensitiveAsItsRequest(sink: Sink) throws {
+        let request = { (text: String) in #""found": { "source": "notes.search", "with": { "text": { "=": "\#(text)" } } }"# }
+        let refused = Self.project(body: Self.loaded("found", sink.action), data: request("screen.draft"))
+        #expect(refused.errors() == [.sensitiveFlow])
+        try Self.project(body: Self.loaded("found", sink.action), data: request("'groceries'")).validate()
+    }
+
+    /// An endpoint that says its response is sensitive makes a source that reads it sensitive too, wherever its
+    /// value goes and in how it's kept. One that doesn't say leaves the source as the source says.
+    @Test func aSourceIsSensitiveWhenItsEndpointSaysItsResponseIs() throws {
+        let write = { (value: String) in #"{ "do": "state.set", "path": "screen.copy", "value": { "=": "\#(value)" } }"# }
+        let refused = Self.project(body: Self.loaded("kept", write), data: #""kept": { "source": "notes.journal" }"#)
+        #expect(refused.errors() == [.sensitiveFlow])
+        try Self.project(body: Self.loaded("kept", write), data: #""kept": { "source": "notes.headline" }"#).validate()
+
+        let kept = { (statement: String) in
+            #"""
+            { "namus": "0.1", "kind": "data", "id": "kept",
+              "endpoints": { "journal": { "backend": "vault", "method": "GET", "path": ["journal"], "response": "string"\#(statement) } },
+              "sources": { "journal": { "endpoint": "journal", "cache": { "storage": "disk" } } } }
+            """#
+        }
+        let body = Self.button(write("'seen'"))
+        #expect(Self.project(body: body).with("data/kept.namus.json", kept(#", "sensitive": true"#)).errors() == [.sensitivePersisted])
+        try Self.project(body: body).with("data/kept.namus.json", kept("")).validate()
     }
 
     // MARK: Rows a sensitive value chose

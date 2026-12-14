@@ -275,6 +275,9 @@ extension DefinitionDecoder {
                     ),
                     body: endpoint.optionalObject("body")?.identifierMap { $0.identifier("param") } ?? [:],
                     response: valueType(endpoint.member("response")) ?? .string,
+                    // A response is sensitive unless its endpoint says it isn't, and then when the request sent a
+                    // sensitive value: an endpoint that doesn't say is treated as returning personal data.
+                    responseSensitivity: endpoint.optionalBool("sensitive") == false ? .followsArguments : .always,
                     maximumResponseBytes: endpoint.optionalInteger("maxResponseBytes"),
                     isIdempotent: endpoint.optionalBool("isIdempotent"),
                     timeout: endpoint.optionalString("timeout").flatMap(DurationText.duration(from:))
@@ -282,8 +285,12 @@ extension DefinitionDecoder {
             } ?? [:],
             sources: root.optionalObject("sources")?.identifierMap { source in
                 let origin: DataDefinition.Origin
+                // A source that reads an endpoint which says its response is sensitive is sensitive.
+                var readsSensitiveEndpoint = false
                 if let endpoint = source.optionalIdentifier("endpoint") {
                     origin = .endpoint(endpoint)
+                    readsSensitiveEndpoint = root.optionalObject("endpoints")?.optionalObject(endpoint.rawValue)?
+                        .optionalBool("sensitive") == true
                 } else if let provider = source.optionalString("provider").flatMap(QualifiedName.init(rawValue:)) {
                     origin = .provider(provider)
                 } else if let socket = source.optionalObject("socket") {
@@ -308,7 +315,7 @@ extension DefinitionDecoder {
                         )
                     },
                     pageSize: source.optionalInteger("pageSize"),
-                    isSensitive: source.bool("sensitive")
+                    isSensitive: source.bool("sensitive") || readsSensitiveEndpoint
                 )
             } ?? [:]
         )

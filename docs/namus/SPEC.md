@@ -212,9 +212,11 @@ the node or an enclosing node that checks it, inside a `DataPhase`'s `loaded` or
 `value`, or after `data.x.phase == 'loaded'`. Elsewhere `??` gives a fallback.
 
 **Sensitivity is part of the type.** A value is sensitive when it comes from sensitive state, a sensitive source, a
-sensitive record field, a parameter that receives one, the response to a request that sent one, or a capability's
-result that its registration marks always sensitive (the default for one that reads the location, the contacts, the
-camera or the microphone) or that follows its arguments (the default otherwise) when one of them was.
+sensitive record field, a parameter that receives one, the response to a request that sent one, or a result whose
+declaration doesn't say otherwise. A result takes the sensitivity its declaration states, and one that states none
+is sensitive: what `api.send` gives is sensitive unless its endpoint says `"sensitive": false`, and a capability's
+result unless its registration says it follows its arguments (sensitive when one of them was) or is never sensitive.
+A source is sensitive when it says so or its endpoint says `"sensitive": true`.
 Every operator and function carries the flag, and a selection is as sensitive as what made it: `count`, `any`, `all`,
 `contains`, `sum`, `first` and `last` are sensitive when the list, the predicate, the term or the count is, and so is
 the list `filter` or `take` gives, since which elements it holds can tell what chose them.
@@ -369,7 +371,7 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
 "endpoints": {
   "product": {
     "backend": "shop", "method": "GET", "path": ["products", { "param": "id" }],
-    "params": { "id": "id" }, "response": "Product"
+    "params": { "id": "id" }, "response": "Product", "sensitive": false
   }
 },
 "sources": {
@@ -381,7 +383,9 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
   it's read (section 15).
 - An **endpoint** names a backend, a method, a path of fixed segments and whole `{"param": …}` segments, a fixed
   `query`, a `body` built from parameters, the `response` type and limits. There are no headers: credentials come
-  from the app's Swift.
+  from the app's Swift. `"sensitive": false` says the response holds personal data only when the request sent some;
+  an endpoint that doesn't say is treated as returning personal data, and `"sensitive": true` makes a source that
+  reads it sensitive too (section 4).
 - A **source** reads with one of: a `GET` `endpoint` of the same file, a registered `provider`, a `socket` on a
   backend, or `static` content bundled beside the data file with its `staticType`. A source may be `sensitive`; a
   sensitive source is never cached on disk. `pageSize` is for sources that page.
@@ -497,7 +501,7 @@ A project can only use what the app's Swift registers, through a `Registry`, bef
 | Registration | What it adds |
 |---|---|
 | `ComponentSchema` | a component: its properties (each a value, a constant or a binding, with a type), slots, events (each a person's action or not), whether it takes children, and whether VoiceOver needs a name for it |
-| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default when its effects or permission reach the location, the contacts, the camera or the microphone, and `followsArguments`, sensitive when an argument was, by default otherwise; `never` only when the kit says so, for a result it vouches for, such as a yes or no), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
+| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default; `followsArguments`, sensitive when an argument was, or `never`, for a result it vouches for such as a yes or no, only when the kit says so), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission and its exclusivity (`exclusive` by default for money and communication) |
 | `DataProvider` | a source of on-device records, live and paged or not, with typed parameters |
 | `NativeScreen` | a screen drawn in Swift that navigation may reach, with typed parameters |
 | `RecordType`, `EnumerationType` | types content and parameters may use |
@@ -569,7 +573,7 @@ Every input is untrusted: files, content, providers' values and remote payloads.
 
   | A sensitive value… | into | |
   |---|---|---|
-  | from sensitive state, a sensitive source or record field, a parameter given one, a response to a request that sent one, a capability's sensitive result, or a selection one made | sensitive state | allowed |
+  | from sensitive state, a sensitive source or record field, a parameter given one, a response to a request that sent one, a response or a capability's result whose declaration doesn't say otherwise, or a selection one made | sensitive state | allowed |
   | | a capability's or a native screen's parameter marked sensitive | allowed |
   | | an endpoint on a backend with `allowsSensitive` | allowed |
   | | the screen, in a component's properties | allowed |

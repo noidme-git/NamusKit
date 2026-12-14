@@ -80,6 +80,7 @@ enum TestRegistrations {
                 "note.save",
                 parameters: [ParameterDeclaration("text", .string)],
                 result: .integer,
+                resultSensitivity: .followsArguments,
                 effects: [.storage],
                 trigger: .anyEvent
             ) { invocation in

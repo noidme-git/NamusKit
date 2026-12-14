@@ -37,7 +37,10 @@ extension Linker {
         for name in screen.data.keys.sorted() {
             guard let request = screen.data[name] else { continue }
             let pointer = JSONPointer.root.appending("data").appending(name.rawValue)
-            checkDataRequest(request, in: dataContext, file: file, at: pointer)
+            // The response to a request that sent a sensitive value is sensitive, whatever its source says.
+            if checkDataRequest(request, in: dataContext, file: file, at: pointer) {
+                table.records[Self.sourceRecord(screen: screen.id, name: name)]?["value"]?.isSensitive = true
+            }
         }
         let scope = NodeScope(owner: .screen(screen.id), screen: screen, file: file, formulas: context(of: screen))
         checkTitleAndSearch(of: screen, in: scope)
@@ -183,14 +186,17 @@ extension Linker {
         }
     }
 
+    /// Checks a screen's request of a source: a source that exists, and arguments that fit its parameters.
+    ///
+    /// - Returns: Whether the request sends a sensitive value.
     private mutating func checkDataRequest(
         _ request: ScreenDefinition.DataRequest,
         in context: FormulaContext,
         file: String,
         at pointer: JSONPointer
-    ) {
+    ) -> Bool {
         guard let (source, dataFile) = source(named: request.source) else {
-            return report(
+            report(
                 .unknownSource,
                 file: file,
                 at: pointer.appending("source"),
@@ -198,9 +204,10 @@ extension Linker {
                 naming: request.source.rawValue,
                 among: sourceNames
             )
+            return false
         }
         let parameters = parameters(of: source, in: dataFile.value)
-        checkArguments(
+        let sensitive = checkArguments(
             request.arguments,
             against: parameters,
             in: context,
@@ -208,6 +215,7 @@ extension Linker {
             at: pointer.appending("with"),
             sink: "the source \(request.source)"
         )
+        return !sensitive.isEmpty
     }
 
     /// Checks arguments against parameters: every argument names one, every required one is given, each value fits,

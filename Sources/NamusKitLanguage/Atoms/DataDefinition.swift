@@ -42,6 +42,11 @@ public struct DataDefinition: Hashable, Sendable {
         public let body: [Identifier: Identifier]
         /// The type of the response.
         public let response: ValueType
+        /// Whether the response holds personal data, which decides where `result` may go:
+        /// ``Capability/ResultSensitivity-swift.enum/followsArguments`` for an endpoint that says it isn't sensitive,
+        /// so its response is sensitive only when the request sent a sensitive value, and
+        /// ``Capability/ResultSensitivity-swift.enum/always`` for one that says it is or doesn't say.
+        public let responseSensitivity: Capability.ResultSensitivity
         /// The most bytes the response may hold; nil for the standard limit.
         public let maximumResponseBytes: Int?
         /// Whether sending it twice does no more than once; nil for the method's own rule.
@@ -99,7 +104,9 @@ public struct DataDefinition: Hashable, Sendable {
         public let cache: Cache?
         /// How many items a page holds; nil when the source isn't paged.
         public let pageSize: Int?
-        /// Whether its values are personal data, and so sensitive.
+        /// Whether its values are personal data, and so sensitive: when the source says so, or its endpoint says its
+        /// response is. A value read with a request that sent a sensitive value is sensitive as well, whatever this
+        /// says.
         public let isSensitive: Bool
     }
 

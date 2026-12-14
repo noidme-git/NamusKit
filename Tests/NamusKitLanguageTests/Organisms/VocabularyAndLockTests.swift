@@ -120,38 +120,40 @@ import Testing
         #expect(overlapping.exclusivity == .concurrent)
     }
 
-    /// What a capability touches, and the sensitivity of its result by default.
+    /// What a capability touches.
     struct Touches: Sendable, CustomTestStringConvertible {
         let effects: Set<Capability.Effect>
         let permission: SystemPermission?
-        let sensitivity: Capability.ResultSensitivity
         var testDescription: String {
             "\(effects.map(\.rawValue).sorted().joined(separator: ", ")); \(permission?.rawValue ?? "no permission")"
         }
     }
 
-    /// A capability that reads a person's own sources gives a result that holds personal data unless its kit vouches
-    /// otherwise; any other follows its arguments.
+    /// A result whose registration doesn't say how sensitive it is holds personal data, whatever the capability
+    /// touches: the check fails closed. Only what the kit states, that the result follows its arguments or that it
+    /// vouches for it, lets the result go anywhere else.
     @Test(arguments: [
-        Touches(effects: [.location], permission: nil, sensitivity: .always),
-        Touches(effects: [.contacts], permission: nil, sensitivity: .always),
-        Touches(effects: [.camera, .storage], permission: nil, sensitivity: .always),
-        Touches(effects: [.microphone], permission: nil, sensitivity: .always),
-        Touches(effects: [.storage], permission: .location, sensitivity: .always),
-        Touches(effects: [.network], permission: .contacts, sensitivity: .always),
-        Touches(effects: [.storage], permission: nil, sensitivity: .followsArguments),
-        Touches(effects: [.network, .money], permission: .notifications, sensitivity: .followsArguments)
+        Touches(effects: [.location], permission: nil),
+        Touches(effects: [.contacts], permission: nil),
+        Touches(effects: [.camera, .storage], permission: nil),
+        Touches(effects: [.microphone], permission: nil),
+        Touches(effects: [.storage], permission: .location),
+        Touches(effects: [.network], permission: .contacts),
+        Touches(effects: [.storage], permission: nil),
+        Touches(effects: [.network, .money], permission: .notifications)
     ])
-    func aPersonsOwnSourcesGiveASensitiveResultUnlessToldOtherwise(touches: Touches) {
-        let capability = Capability(
+    func aResultIsSensitiveUnlessItsRegistrationSaysOtherwise(touches: Touches) {
+        let unstated = Capability(
             "place.read", result: .string, effects: touches.effects, permission: touches.permission
         ) { _ in .null }
-        #expect(capability.resultSensitivity == touches.sensitivity)
-        let vouched = Capability(
-            "place.read", result: .string, resultSensitivity: .never, effects: touches.effects,
-            permission: touches.permission
-        ) { _ in .null }
-        #expect(vouched.resultSensitivity == .never)
+        #expect(unstated.resultSensitivity == .always)
+        for stated in [Capability.ResultSensitivity.followsArguments, .never] {
+            let capability = Capability(
+                "place.read", result: .string, resultSensitivity: stated, effects: touches.effects,
+                permission: touches.permission
+            ) { _ in .null }
+            #expect(capability.resultSensitivity == stated)
+        }
     }
 }
 
