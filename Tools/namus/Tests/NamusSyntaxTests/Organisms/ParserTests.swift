@@ -14,6 +14,17 @@ struct ParserTreeTests {
             + "signedNumber)) literalExpression))))")
     }
 
+    @Test func aSourceMayLeaveItsTypeOut() {
+        // B1: the source's endpoint gives its type (5.4, 8.8.6); a type that is written is read as before.
+        #expect(shape(of: "screen A() {\n  source items = shop.items()\n}\n")
+            == "file(screenDeclaration(parameters memberBlock(sourceMember("
+            + "callExpression(memberExpression(nameExpression) arguments)))))")
+        #expect(shape(of: "screen A() {\n  source items: loadable<list<Item>> = shop.items()\n}\n")
+            == "file(screenDeclaration(parameters memberBlock(sourceMember("
+            + "typeSpec(type(typeArguments(type(typeArguments(type))))) "
+            + "callExpression(memberExpression(nameExpression) arguments)))))")
+    }
+
     @Test func aLibraryFileHoldsRecordsEnumerationsAndFunctions() {
         let text = """
             type Product {
@@ -182,6 +193,8 @@ struct ParserErrorTests {
             + "    body {\n    }\n  }\n}\n", "N1051@111..<115"),
         // In a block of views the member table doesn't apply: `body` is a slot placement, and `{` can't follow it.
         ("screen A() {\n  VStack {\n    body {\n    }\n  }\n}\n", "N1030@33..<34"),
+        // A source's name is followed by `=`, or by `:` and its type.
+        ("screen A() {\n  source items shop.items()\n}\n", "N1030@28..<32"),
         // A function's statement never starts with a name.
         ("func f() -> integer {\n  x = 1\n}\n", "N1030@24..<25"),
         ("func f() -> integer {\n  await g()\n}\n", "N1030@24..<29"),

@@ -5,8 +5,21 @@ import Testing
 /// `namus check`: every source file under the paths given, read and reported (spec 7.9, 7.10), with an exit status
 /// that says whether anything is wrong.
 struct CheckCommandTests {
-    @Test func theShopExampleChecksClean() {
-        let folder = Specification.folder.appending(path: "examples/shop").path
+    /// The folders of the 1.0 examples, each a project.
+    static let examples: [String] = {
+        let folder = Specification.folder.appending(path: "examples")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { !$0.hasPrefix(".") }.sorted()
+    }()
+
+    @Test func theExamplesIncludeTheShop() {
+        // So the test below can't pass by running over no example.
+        #expect(Self.examples.contains("shop"))
+    }
+
+    @Test(arguments: examples)
+    func everyExampleChecksClean(example: String) {
+        let folder = Specification.folder.appending(path: "examples/\(example)").path
         let result = CheckCommand(fileSystem: LocalFileSystem()).run(paths: [folder], json: false)
         #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
     }

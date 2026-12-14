@@ -130,8 +130,8 @@ extension SyntaxReader {
     private mutating func keywordMember(_ keyword: Keyword) {
         switch keyword {
         case .state, .persist: stateMember()
-        case .derived: typedMember(.derivedMember, "the derived value's name")
-        case .source: typedMember(.sourceMember, "the source's name")
+        case .derived: derivedMember()
+        case .source: sourceMember()
         case .event: eventMember()
         case .action: actionMember()
         case .on: onHandler()
@@ -173,12 +173,28 @@ extension SyntaxReader {
         builder.finish(marker, as: .stateMember)
     }
 
-    /// DerivedMember : `derived` Identifier `:` TypeSpec `=` Expression, and SourceMember the same with `source`.
-    private mutating func typedMember(_ kind: SyntaxKind, _ name: String) {
+    /// DerivedMember : `derived` Identifier `:` TypeSpec `=` Expression
+    private mutating func derivedMember() {
         let marker = builder.start()
         advance()
-        typedMemberRest(name)
-        builder.finish(marker, as: kind)
+        typedMemberRest("the derived value's name")
+        builder.finish(marker, as: .derivedMember)
+    }
+
+    /// SourceMember : `source` Identifier ( `:` TypeSpec )? `=` Expression. The type may be left out, since the
+    /// source's endpoint gives it (8.8.6).
+    private mutating func sourceMember() {
+        let marker = builder.start()
+        advance()
+        expectIdentifier("the source's name")
+        if eat(.colon) {
+            typeSpec()
+            expect(.equals)
+        } else if !eat(.equals) {
+            unexpected(expected: "`=` and what the source loads, or `:` and its type")
+        }
+        expression()
+        builder.finish(marker, as: .sourceMember)
     }
 
     /// Identifier `:` TypeSpec `=` Expression, after the member's keyword.

@@ -63,7 +63,7 @@ public enum SyntaxKind: Hashable, Sendable, CaseIterable {
     case stateMember
     /// `derived`, a name, `:`, a ``typeSpec``, `=` and an expression.
     case derivedMember
-    /// `source`, a name, `:`, a ``typeSpec``, `=` and an expression.
+    /// `source`, a name, `:` and a ``typeSpec`` when the type is written, `=` and an expression.
     case sourceMember
     /// `event`, a name and parameters.
     case eventMember
