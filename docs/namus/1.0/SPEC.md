@@ -2522,10 +2522,12 @@ A **Span** is an object with four integers, counted as 3.6 defines:
 - An **error** refuses the project. A compiler that reports one writes no IR. A runtime that reports one
   loads nothing from the bundle.
 - A **warning** says that something is likely wrong. The project is still accepted, and the IR is the same
-  as without the warning.
-- Each code has one severity, stated where the code is defined. One code differs by build, as in 0.1 §14:
-  N0601 is an error when the compiler builds for release and a warning otherwise. A runtime always checks as
-  a release build.
+  as without the warning, except that a debug build writes the source text as each missing translation
+  (8.7.3), so the bundle still passes a runtime's check.
+- Each code has one severity, stated where the code is defined. Three codes differ by build: N0601, as in
+  0.1 §14, N0702 and N1110 are errors when the compiler builds for release and warnings otherwise. So a
+  screen, a text or a block that is still being written runs in a debug build, and a release build refuses
+  it. A runtime always checks as a release build.
 - No option, setting or annotation changes a severity or hides a diagnostic.
 
 ### 7.4 Order
@@ -2704,10 +2706,11 @@ and it lists the roles it adds to `SurfaceRole` and the permissions it adds to `
 How a compiler obtains the vocabulary is outside this document. It MUST be the vocabulary of the host the
 bundle is built for.
 
-**Counter-examples.** A counter-example in this chapter that shows one file is checked as a debug build of
-a project that holds that file and the corpus files: this manifest, a screen `Home`, the theme `plain` and
-the catalog `Corpus.xcstrings`. Chapter 12 gives these files and the vocabulary of the corpus, which
-registers every atom a counter-example calls. A counter-example that shows several files names each one.
+**Counter-examples.** A counter-example in this chapter that shows one file is checked as a debug build, or as
+a release build where it says so, of a project that holds that file and the corpus files: this manifest, a
+screen `Home`, the theme `plain` and the catalog `Corpus.xcstrings`. Chapter 12 gives these files and the
+vocabulary of the corpus, which registers every atom a counter-example calls. A counter-example that shows
+several files names each one.
 
 ```
 app Corpus {
@@ -3027,8 +3030,12 @@ A name that nothing in its scope reads is N1110, with the span of the name. Leav
 is used. The grammar requires the element name of a `for` and the parameter of a lambda, so this rule
 does not apply to them.
 
-Counter-example: a `catch` that names an error it does not read. `app.nms` is the corpus manifest with
-`needs permission.request` added, and `Camera.nms` is:
+N1110 is an error in a release build and a warning in a debug build (7.3), so a block whose name is not
+read yet still runs while it is being written. Its fix (7.6) deletes the name: `(v)` after `.loaded`, the
+name after `catch`, the `, i` of a `for`, or `let n =` before `await`.
+
+Counter-example: a `catch` that names an error it does not read, checked as a release build. `app.nms` is
+the corpus manifest with `needs permission.request` added, and `Camera.nms` is:
 
 ```
 screen Camera() {
@@ -3047,7 +3054,7 @@ screen Camera() {
 }
 ```
 
-N1110 in `Camera.nms` at line 8, column 13.
+N1110 in `Camera.nms` at line 8, column 13. Write `} catch {`.
 
 ### 8.5 The type system
 
@@ -3371,7 +3378,27 @@ A **constant** is an expression whose value is known without running anything:
 
 A place that takes a constant: the initial value of a `state`, the value of a property whose table says
 "constant", and a property of an atom that the vocabulary declares constant (0.1 §7). Anything else there is
-N0415.
+N0415. IR 0.1 writes each of them as a literal, the part of a screen that exists before anything runs, and a
+compiler computes no expression at build time.
+
+So a state cannot start from a parameter. To start it from one, set it when the screen first appears, and
+keep a second state that says it is set, so the person's changes stay when the screen appears again:
+
+```
+screen Quantity(start: integer plain) {
+  state count: integer plain = 0
+  state isStarted: bool plain = false
+
+  on appear {
+    if !isStarted {
+      count = start
+      isStarted = true
+    }
+  }
+
+  Stepper("Quantity", value: $count)
+}
+```
 
 Counter-example:
 
@@ -3383,7 +3410,7 @@ screen Counter() {
 }
 ```
 
-N0415 at line 2, column 32.
+N0415 at line 2, column 32. Write the value: `state count: integer plain = 6`.
 
 #### 8.5.8 Narrowing
 
@@ -3691,7 +3718,8 @@ An expression **gives a constant string** when it can give only the values of st
 - a `??` whose two operands each give a constant string or are `null`, not both `null`.
 
 Such an expression in a text place, other than a string literal on its own, is N0404, with the span of the
-expression: no translation reaches it. Choose between words with `if` in the view instead. So
+expression: IR 0.1 gives a text place one key or one formula, and a formula is never translated. Choose
+between words with `if` in the view instead, so that each text has its own key. So
 `isOn ? "On" : null` and `(isOn ? "On" : null) ?? "Off"` are N0404 there too. Where the value may be
 `null`, N0406 (8.5.8) has the same span, and N0404, the lower code, is reported first (2.3). A `??` whose
 left operand is not optional is N0401 at that operand (8.5.5), and an error stops at its expression, so
@@ -3708,7 +3736,21 @@ screen Switch() {
 }
 ```
 
-N0404 at line 4, column 8.
+N0404 at line 4, column 8. A root view holds one view (8.10.2), so write the choice inside a container:
+
+```
+screen Switch() {
+  state isOn: bool plain = false
+
+  VStack {
+    if isOn {
+      Text("On")
+    } else {
+      Text("Off")
+    }
+  }
+}
+```
 
 **Rule: no words through a `string` parameter.** A parameter of a component **reaches a text place** when
 a text place of the component's root view reads it, in its value or in an interpolation, or when the root
@@ -3745,9 +3787,32 @@ values 8.8 names: a link's `url`, a deep link's pattern and an endpoint's `path`
 it is N1201, with the span of the first `{`. A string is never built from values: a sentence with values in
 it is words with arguments (0.1 §11).
 
-In a text place, the path is resolved like an expression (8.4). Its type MUST be one of `bool`, `integer`,
-`number`, `decimal`, `string`, `id`, `date`, `money` or an enumeration (N0401), and a `T?` MUST be proven
-present (N0406).
+In a text place, the path is resolved like an expression (8.4). Its type MUST be one of `integer`, `number`,
+`decimal`, `string`, `id`, `date` or `money` (N0401, with the span of the path), and a `T?` MUST be proven
+present (N0406). A runtime writes each value for the person's locale:
+
+- `integer`, `number` and `decimal`: as a number, with the locale's digits and separators;
+- `money`: as an amount of its currency;
+- `date`: as an abbreviated date and a short time;
+- `string` and `id`: as they are, untranslated.
+
+A `bool` or a case of an enumeration has no words in any locale: shown, it would read `true` or `inStock` in
+every language. So it is N0401 there too. Choose the words with `if` or `match` in the view, so each has a
+key. IR 0.1 takes a formula of any type as an argument of words, so only the compiler applies this rule
+(11.4).
+
+Counter-example: a `bool` in words.
+
+```
+screen Alarm() {
+  state isOn: bool plain = false
+
+  Text("Alarm: {isOn}")
+}
+```
+
+N0401 at line 4, column 17. Write the words for each case, as 8.7.1 shows: `Text("Alarm on")` and
+`Text("Alarm off")`, chosen with `if`.
 
 Counter-example: an interpolation in a value that is not text.
 
@@ -3799,8 +3864,12 @@ compiler writes (9.7), so a compiler never reports N0701; a runtime does, for a 
 
 The catalog the compiler writes holds, for each derived key, the format string as the text of the source
 locale (9.7). Every other locale of `locales` MUST have a translation of the key in the project's catalog
-(N0702, 0.1 §11). A translation, and each plural variation below, holds the placeholders of the format
-string:
+(N0702, 0.1 §11). N0702 has the span of the literal, and its message names the locale, the key and the format
+string, so the author can add the entry: `No translation in hi for product.te5b5382e500d, "Quantity: %1$lld".`
+In a debug build N0702 is a warning (7.3): the catalog the compiler writes holds the format string as the
+missing translation, with the state `new` (9.7), so the app shows the source text there until the translation
+comes. A release build refuses the project. A translation, and each plural variation below, holds the
+placeholders of the format string:
 
 - **Placeholders.** A translation is read from its start. `%%` is a literal `%`. Any other `%` starts a
   placeholder: `%`, then a position or nothing, then a kind. A position is a decimal number from 1, with no
@@ -3821,8 +3890,9 @@ variations in the source locale, and the compiler keeps them (9.7). Each variati
 string's placeholders (N0703, N1207). Write the literal in the form most numbers take: `"{count} items"`.
 
 Note: a key changes whenever its text does, a typo fix included. Each other locale then needs a translation
-of the new key before the project builds again (N0702). Two equal texts in one declaration share one key,
-and so one translation. A later revision may let a literal name its own key.
+of the new key before a release build passes, and N0702 names that key; a debug build shows the source text
+meanwhile. Two equal texts in one declaration share one key, and so one translation. A key is derived, never
+written, so a text has one spelling (P1); a later revision may let a literal name its own key.
 
 #### 8.7.4 Rule: no credential in a string
 
@@ -4838,7 +4908,7 @@ N0504 in `Share.nms` at line 5, column 11.
 | N1107 | wrongCallee | static | the callee | What is called does not fit here, such as a screen drawn as a view or a POST endpoint read as a source. |
 | N1108 | unknownModifier | static | the modifier's name | No such modifier. The message names the nearest. |
 | N1109 | exclusiveProperties | static | the first token of the second property or entry; for a property its endpoint does not take (8.8.5), its name | Two properties or entries exclude each other, or a property does nothing on this endpoint. Keep one, or remove it. |
-| N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `await E`. |
+| N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `await E`. A warning in a debug build (7.3). |
 | N1201 | interpolationNotText | static | the first `{` | Interpolation makes words, so it belongs in text. Choose between words with `if`, or pass the value. |
 | N1202 | missingCase | static | the `match` keyword | Not every case is matched, or a match over an open enumeration has no `case _`. Add an arm for each case the message lists, or `case _`. |
 | N1203 | unreachableCase | static | the pattern | An arm above already matches this case. Remove it. |
@@ -4848,7 +4918,7 @@ N0504 in `Share.nms` at line 5, column 11.
 | N1207 | placeholderMismatch | static | the string literal | A translation has a placeholder at a position, or of a kind, that the text does not have; a `%` that starts no placeholder; or placeholders both with and without a position (8.7.3). Fix the translation in the catalog. |
 | N1208 | untranslatedWords | static | the argument's value | These words reach a text place through a `string` parameter, so no locale translates them. Choose the words in the component, with an enumeration parameter, or pass the value they are built from (8.7.1). |
 
-Every code in this table is an error.
+Every code in this table is an error, except N1110 in a debug build (7.3).
 
 ## 9. Lowering to the IR
 
@@ -5166,7 +5236,10 @@ Catalog(c):
      b. Otherwise let e be c.strings[k]. If e.localizations[sourceLocale] has a member "variations" that
         holds "plural", leave it as it is. Otherwise set e.localizations[sourceLocale] to u, adding
         "localizations" to e if e has none.
-  3. Return c.
+  3. In a debug build, for each derived key k, with its format string f, and each locale l of locales
+     other than sourceLocale: if c.strings[k].localizations has no member l, set it to
+     {"stringUnit": {"state": "new", "value": f}} (8.7.3).
+  4. Return c.
 ```
 
 Catalog changes nothing else: every other member of an entry, every other locale, and every key that is not
@@ -5591,13 +5664,13 @@ Rules for these checks:
   also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value differs from the
   one it computes, and MUST NOT use a recorded value in place of its own.
 - **What only the compiler checks.** A rule that reads what the IR does not carry, such as the marks on
-  parameters and the rule for decisions (8.6), binds the compiler alone. So do the sensitive status values
-  of a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and
-  where they flow, such as a slot of a `DataPhase` node that writes plain state, or a `state.set` that
-  writes `data.x.hasMore` into plain state. So does the rule against words through a `string` parameter
-  (8.7.1): 0.1 §6 lets a fragment show a value given to it. A bundle whose declarations were changed
-  consistently, such as `sensitive` removed from both a source and the state it fills, passes these checks;
-  only the signature and the lock stop it.
+  parameters and the rule for decisions (8.6), binds the compiler alone. So do the sensitive status values of
+  a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and where
+  they flow, such as a slot of a `DataPhase` node that writes plain state, or a `state.set` that writes
+  `data.x.hasMore` into plain state. So does the rule against words through a `string` parameter (8.7.1): 0.1
+  §6 lets a fragment show a value given to it. So do the types an interpolation may have (8.7.2). A bundle
+  whose declarations were changed consistently, such as `sensitive` removed from both a source and the state
+  it fills, passes these checks; only the signature and the lock stop it.
 - **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
   screen the binary did not register is refused (N0311, N0502, N0314, N0301).
 - **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).
@@ -5826,6 +5899,7 @@ A **vector** is an object:
 | `input` | always | a path from the `vectors` folder: a source file, a project folder, or a bundle folder |
 | `corpus` | `lower` vectors, and `check` vectors of the class `compiler` | `true` when the corpus project (12.2) is added to the input; `false` when it is not |
 | `mutation` | runtime vectors that change the bundle | the change made to the bundle before it is loaded (12.1.5) |
+| `build` | `check` vectors of the class `compiler`, sometimes | `release` when the project is checked as a release build (7.3); left out, it is checked as a debug build |
 | `expect` | always | the outcome |
 | `others` | sometimes | more diagnostics of the same input, for a compiler that reports every error (2.3, item 3) |
 | `note` | sometimes | a sentence for people; it is not part of the outcome |
@@ -5892,8 +5966,8 @@ refused `format` vector is run as `namus fmt --check`.
 
 A `check` vector with the class `compiler` is a project. Its files are the files under `input`, and, when
 `corpus` is `true`, every file of the corpus project (12.2) that the input does not replace with a file of
-the same path. The project is checked as a debug build, with the vocabulary of 12.3, and the first
-diagnostic is compared (2.3, 8.1).
+the same path. The project is checked as a debug build, or as a release build when `build` is `release`,
+with the vocabulary of 12.3, and the first diagnostic is compared (2.3, 8.1).
 
 #### 12.1.4 Lowering vectors
 

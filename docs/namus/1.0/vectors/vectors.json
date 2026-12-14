@@ -602,6 +602,7 @@
    "rule": "8.4.5",
    "input": "check/N1110-spec-8-4-5",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
@@ -957,6 +958,27 @@
      "end": 37,
      "line": 2,
      "column": 13
+    }
+   }
+  },
+  {
+   "id": "check-N0401-spec-8-7-2",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.2",
+   "input": "check/N0401-spec-8-7-2",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Alarm.nms",
+    "span": {
+     "start": 67,
+     "end": 71,
+     "line": 4,
+     "column": 17
     }
    }
   },
@@ -2776,6 +2798,7 @@
    "rule": "8.7.3",
    "input": "check/N0702-missing-translation",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N0702",
@@ -2786,7 +2809,8 @@
      "line": 2,
      "column": 8
     }
-   }
+   },
+   "note": "In a debug build N0702 is a warning, and the catalog holds the source text as the translation (7.3)."
   },
   {
    "id": "check-N0703-translation-without-placeholder",
@@ -3096,6 +3120,7 @@
    "rule": "8.4.5",
    "input": "check/N1110-unread-payload-name",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
@@ -3117,6 +3142,7 @@
    "rule": "8.4.5",
    "input": "check/N1110-unread-position",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
@@ -3138,6 +3164,7 @@
    "rule": "8.4.5",
    "input": "check/N1110-unread-result",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
@@ -6731,6 +6758,28 @@
    "note": "Left out, `stringTable` is the app's name, which here has 33 characters, one more than a `stringTable` holds (8.12)."
   },
   {
+   "id": "check-N0401-case-in-words",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.2",
+   "input": "check/N0401-case-in-words",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Shelf.nms",
+    "span": {
+     "start": 80,
+     "end": 86,
+     "line": 4,
+     "column": 17
+    }
+   },
+   "note": "A case would show its name, `inStock`, in every locale, so words choose it with `match` (8.7.2)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -7647,6 +7696,23 @@
     }
    },
    "note": "`locales` is `[sourceLocale]` and `stringTable` the app's name when left out, and a project with no catalog file reads it as the empty catalog (8.7.3), so three files make an app."
+  },
+  {
+   "id": "lower-missing-translation-in-a-debug-build",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.7",
+   "input": "lower/missing-translation-in-a-debug-build/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "Corpus.xcstrings": "lower/missing-translation-in-a-debug-build/Corpus.xcstrings"
+    }
+   },
+   "note": "N0702 is a warning in a debug build, and Catalog writes the format string as the translation, so the bundle passes a runtime's release check (7.3, 9.7, step 3). A release build refuses the project."
   },
   {
    "id": "lower-names-beside-effect-areas",

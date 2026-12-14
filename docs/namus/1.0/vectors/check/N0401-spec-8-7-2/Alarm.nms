@@ -1,0 +1,5 @@
+screen Alarm() {
+  state isOn: bool plain = false
+
+  Text("Alarm: {isOn}")
+}
