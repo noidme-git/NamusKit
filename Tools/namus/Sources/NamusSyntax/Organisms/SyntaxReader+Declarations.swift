@@ -55,15 +55,12 @@ extension SyntaxReader {
         builder.finish(marker, as: kind)
     }
 
-    /// Whether the token at `index` can start a declaration.
+    /// Whether the token at `index` can start a declaration: a word the keyword table puts at the start of a
+    /// declaration (4.10.2), or `package`, which starts a package manifest (4.10.3). Of those words, `import` starts
+    /// none: imports come before the declarations, and ``file()`` reads them (5.2).
     func isDeclarationStart(_ index: Int) -> Bool {
-        switch keyword(index) {
-        case .public?, .screen?, .molecule?, .organism?, .template?, .model?, .type?, .enum?, .func?, .prompt?,
-             .endpoint?, .app?, .package?, .test?:
-            true
-        default:
-            false
-        }
+        guard let keyword = keyword(index), keyword != .import else { return false }
+        return keyword.positions.contains(.declarationStart) || keyword.positions.contains(.packageManifest)
     }
 
     /// The rest of a declaration of `kind`, after its first word.

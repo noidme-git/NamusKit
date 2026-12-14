@@ -19,11 +19,7 @@ extension SyntaxReader {
             unexpected(at: first, expected: "a member", itemStart: true)
             return
         }
-        if isKeyword(.persist, at: first), isKeyword(.state, at: second) {
-            stateMember()
-            return
-        }
-        if let keyword = keyword(first), isIdentifier(first), memberKeyword(keyword, takes: second) {
+        if isMemberKeyword(first), let keyword = keyword(first), memberKeyword(keyword, takes: second) {
             keywordMember(keyword)
             return
         }
@@ -59,27 +55,32 @@ extension SyntaxReader {
     /// What a member that starts with the Identifier at `index` expects next, when the token after it fits no row.
     private func expectedAfter(_ index: Int) -> String {
         let word = described(index)
-        if !isMemberKeyword(index) { return "`:` and a value after \(word)" }
-        return switch keyword(index).flatMap(memberKeywordNext) {
-        case .name?: "a name after \(word)"
-        case .string?, .text?: "a string after \(word)"
-        case .brace?: "`{` after \(word)"
-        case .hash?: "a generated-code hash after \(word)"
-        case nil: "`state` after \(word)"
+        guard isMemberKeyword(index), let next = keyword(index).flatMap(memberKeywordNext) else {
+            return "`:` and a value after \(word)"
+        }
+        return switch next {
+        case .name: "a name after \(word)"
+        case .string, .text: "a string after \(word)"
+        case .brace: "`{` after \(word)"
+        case .hash: "a generated-code hash after \(word)"
+        case .stateKeyword: "`state` after \(word)"
         }
     }
 
-    /// Whether the token at `index` is a MemberKeyword.
+    /// Whether the token at `index` is a MemberKeyword: an Identifier that the keyword table puts at the start of a
+    /// member (4.10.2).
     func isMemberKeyword(_ index: Int) -> Bool {
-        guard isIdentifier(index), let keyword = keyword(index) else { return false }
-        return keyword == .persist || memberKeywordNext(keyword) != nil
+        isIdentifier(index) && keyword(index)?.positions.contains(.memberStart) == true
     }
 
-    /// What the production a member keyword starts expects next, or nil for a word that is no member keyword.
+    /// What the production a member keyword starts takes next.
     private enum Next {
-        case name, string, text, brace, hash
+        case name, string, text, brace, hash, stateKeyword
     }
 
+    /// What the production `keyword` starts takes next, by the start table of 5.11, or nil for a word that starts no
+    /// member. Which words start a member is the keyword table's (``isMemberKeyword(_:)``); each has a row here, as
+    /// `ParserKeywordTests` checks.
     private func memberKeywordNext(_ keyword: Keyword) -> Next? {
         switch keyword {
         case .state, .derived, .source, .event, .action, .on, .alert, .uses, .may, .must, .never, .needs, .limits:
@@ -88,12 +89,13 @@ extension SyntaxReader {
         case .says, .instructions, .asks: .text
         case .body, .toolbar, .bottom: .brace
         case .gen: .hash
+        case .persist: .stateKeyword
         default: nil
         }
     }
 
     /// Whether `keyword` starts a member when the token at `index` follows it (the table's fifth row): a name, a
-    /// reserved word or a hard keyword after most; a string, a block, or a hash after the others.
+    /// reserved word or a hard keyword after most; a string, a block, a hash or `state` after the others.
     private func memberKeyword(_ keyword: Keyword, takes index: Int) -> Bool {
         switch memberKeywordNext(keyword) {
         case .name?: isName(index)
@@ -101,6 +103,7 @@ extension SyntaxReader {
         case .text?: isKind(.stringLiteral, at: index) || isKind(.blockStringLiteral, at: index)
         case .brace?: isPunctuator(.openBrace, at: index)
         case .hash?: isKind(.generatedCodeHash, at: index)
+        case .stateKeyword?: isKeyword(.state, at: index)
         case nil: false
         }
     }
@@ -108,7 +111,7 @@ extension SyntaxReader {
     /// The member a member keyword starts.
     private mutating func keywordMember(_ keyword: Keyword) {
         switch keyword {
-        case .state: stateMember()
+        case .state, .persist: stateMember()
         case .derived: typedMember(.derivedMember, "the derived value's name")
         case .source: typedMember(.sourceMember, "the source's name")
         case .event: eventMember()

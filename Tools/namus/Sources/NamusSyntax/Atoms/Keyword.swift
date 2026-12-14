@@ -3,10 +3,12 @@
 
 /// Every word the grammar gives a meaning to (spec 4.10), in one table.
 ///
-/// The surface syntax may change: a change to a keyword is a change to this table, and to nothing else that names
-/// the word. The raw value is the word as written. A word is a ``Token/Kind-swift.enum/name`` token wherever it
-/// stands; the parser matches a contextual keyword by its spelling, only in the positions ``positions`` lists, and
-/// takes it as an ordinary identifier anywhere else (4.10.2).
+/// The surface syntax may change, so how a word is spelled and where it is a keyword are this table's alone. The
+/// raw value is the word as written: the parser names words by case, never by spelling. A word is a
+/// ``Token/Kind-swift.enum/name`` token wherever it stands. The parser asks ``positions`` which words start a member
+/// and which start a declaration; any other production that takes a word matches it at its one place in the grammar.
+/// Anywhere else a contextual keyword is an ordinary identifier (4.10.2). A new keyword needs the production it
+/// starts as well.
 public enum Keyword: String, CaseIterable, Sendable {
     // Hard keywords (4.10.1): never a name.
     case `await`, `case`, `catch`, `do`, `else`, `false`, finally, `for`, `if`, `in`, `let`, match, null, `return`
