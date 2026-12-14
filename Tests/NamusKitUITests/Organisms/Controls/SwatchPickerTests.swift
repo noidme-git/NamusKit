@@ -1,0 +1,141 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+@MainActor
+struct SwatchPickerTests {
+    static let red = Color(red: 1, green: 0, blue: 0)
+    static let blue = Color(red: 0, green: 0, blue: 1)
+
+    static func options(_ count: Int, unavailable: Set<Int> = []) -> [SwatchPicker.Option] {
+        (0..<count).map { index in
+            SwatchPicker.Option(
+                id: "colour\(index)",
+                name: Text(verbatim: "Colour \(index)"),
+                fill: .color(index.isMultiple(of: 2) ? red : blue),
+                isAvailable: !unavailable.contains(index)
+            )
+        }
+    }
+
+    @Test("A tap chooses its swatch, written at info by its position; a tap on the chosen one changes nothing")
+    func choose() {
+        let log = ComponentLog()
+        let events = SwatchPickerEvents(log: log.log)
+        let chosen = HeldValue<String?>("colour0")
+        let options = Self.options(3, unavailable: [2])
+        SwatchPickerLook.choose(options[1], at: 1, selection: chosen.binding, events: events)
+        #expect(chosen.value == "colour1")
+        SwatchPickerLook.choose(options[1], at: 1, selection: chosen.binding, events: events)
+        SwatchPickerLook.choose(options[2], at: 2, selection: chosen.binding, events: events)
+        #expect(chosen.value == "colour2", "one that's unavailable can be chosen, to show it's out of stock")
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "chosen index=1"),
+            LogCoverageTests.Written(.info, "chosen index=2")
+        ])
+    }
+
+    @Test("A change of the choice is written at debug by position, and a choice that's unavailable as such")
+    func selectionWritten() {
+        let log = ComponentLog()
+        let options = Self.options(3, unavailable: [2])
+        func picker(_ chosen: String?) -> some View {
+            SwatchPicker(String("Colour"), options: options, selection: .constant(chosen)).log(log.log)
+        }
+        let stage = Stage(picker("colour0"))
+        stage.show(picker("colour2"))
+        stage.show(picker(nil))
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "selection index=2"),
+            LogCoverageTests.Written(.debug, "unavailableChosen index=2"),
+            LogCoverageTests.Written(.debug, "selection index=none")
+        ])
+    }
+
+    @Test("Past the most shown, the rest wait behind +3; the chosen one always shows; showing all is written")
+    func overflow() {
+        let options = Self.options(6)
+        #expect(SwatchPickerLook.shown(options, maximumShown: 3, chosen: nil, isShowingAll: false).map(\.id)
+            == ["colour0", "colour1", "colour2"])
+        #expect(SwatchPickerLook.shown(options, maximumShown: 3, chosen: "colour5", isShowingAll: false).map(\.id)
+            == ["colour0", "colour1", "colour2", "colour5"])
+        #expect(SwatchPickerLook.shown(options, maximumShown: 3, chosen: nil, isShowingAll: true).count == 6)
+        #expect(SwatchPickerLook.shown(options, maximumShown: nil, chosen: nil, isShowingAll: false).count == 6)
+        let log = ComponentLog()
+        let isShowingAll = HeldValue(false)
+        SwatchPickerLook.showAll(
+            isShowingAll.binding,
+            motion: ResolvedTheme(theme: .solid, settings: .standard).motion,
+            events: SwatchPickerEvents(log: log.log)
+        )
+        #expect(isShowingAll.value)
+        #expect(log.written == [LogCoverageTests.Written(.info, "showAll")])
+        #expect(AccessibilityWords(SwatchPickerLook.overflowAccessibility(3)).label == "Show 3 more")
+    }
+
+    @Test("VoiceOver reads each swatch by its name, selected or unavailable, in a container named by the title")
+    func words() throws {
+        let options = Self.options(3, unavailable: [2])
+        let chosen = SwatchPickerLook.accessibility(options[0], isSelected: true, index: 0)
+        #expect(AccessibilityWords(chosen).label == "Colour 0")
+        #expect(chosen.traits == .isSelected)
+        #expect(AccessibilityWords(chosen).inputLabels == ["Colour 0"])
+        let unavailable = SwatchPickerLook.accessibility(options[2], isSelected: false, index: 2)
+        #expect(AccessibilityWords(unavailable).value == "Unavailable")
+        let applied = AppliedAccessibilityReading.values(
+            in: SwatchPicker(String("Colour"), options: options, selection: .constant("colour0"))
+        )
+        #expect(applied.contains(SwatchPickerLook.containerAccessibility(title: Text(String("Colour")))))
+        #expect(applied.contains(chosen))
+        #expect(applied.contains(unavailable))
+        let drawn = DrawnAccessibility(SwatchPicker(String("Colour"), options: options, selection: .constant(nil)))
+        try drawn.activate { $0.activation == ViewAccessibility.ActionValue(1) }
+    }
+
+    @Test(
+        "The swatches run from the leading edge, the first before the second, in every theme and direction",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        let picker = SwatchPicker(String("Colour"), options: Self.options(2), selection: .constant(nil))
+            .frame(width: 280)
+        try ComponentDirection.expect(
+            ComponentDirection.red,
+            before: ComponentDirection.blue,
+            in: picker,
+            family: family,
+            direction: direction
+        )
+    }
+
+    @Test(
+        "A title and a chosen name in each script show whole, and the overflow in the script's digits",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+            SwatchPicker(title, options: Self.options(2), selection: .constant(nil))
+        }
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { name in
+            SwatchPicker(
+                Text(verbatim: "Colour"),
+                options: [SwatchPicker.Option(id: "one", name: name, fill: .color(Self.red))],
+                selection: .constant("one")
+            )
+        }
+        try ComponentScripts.expectNativeDigits(
+            SwatchPicker(String(sample.label), options: Self.options(12), selection: .constant(nil), maximumShown: 2),
+            sample: sample,
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
+    @Test("Its spacing comes from its tokens, over the theme's")
+    func tokens() {
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        #expect(SwatchPickerTokens().spacing(in: theme) == theme.spacing.small)
+        #expect(SwatchPickerTokens(spacing: 5).spacing(in: theme)
+            == TokenSafety.length((5 * theme.density.scale).rounded()))
+    }
+}
