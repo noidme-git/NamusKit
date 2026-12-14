@@ -1604,6 +1604,83 @@
         }
       }
     },
+    "%lld stars" : {
+      "comment" : "The words of one bar of how something was rated: the ratings of that many stars, such as 5 stars.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld star"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stars"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld स्टार"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld स्टार"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld நட்சத்திரம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld நட்சத்திரங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld నక్షత్రం"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld నక్షత్రాలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld times" : {
       "comment" : "VoiceOver's reading of the count in brackets after a name in a calls list: how many calls in a row the line stands for, such as 3 times. The one form is for a single call.",
       "localizations" : {
@@ -7388,6 +7465,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ ప్రకటన ఎందుకు"
+          }
+        }
+      }
+    },
+    "Write a review" : {
+      "comment" : "The button under how something was rated that starts writing a review of it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a review"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समीक्षा लिखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மதிப்புரை எழுதுங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సమీక్ష రాయండి"
           }
         }
       }

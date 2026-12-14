@@ -105,6 +105,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.choice-group` | ``ChoiceGroup`` | `chosen` and `cleared`, with the row's index; `selection` at debug, with the chosen identifier redacted, or `none`, or how many where several may be chosen; `disabledShown` at debug, with the index of a row shown disabled; never a row's words or its reason |
 | `ui.fact-list` | ``FactList`` | `showAll`, and `revealed` at debug, with how many facts it revealed; never a label or a value |
 | `ui.price-breakdown` | ``PriceBreakdown`` | `shown`, `changed` and `disappeared` at debug, with how many lines; `detailsToggled`, with whether the lines show; never a label or an amount |
+| `ui.rating-breakdown` | ``RatingBreakdown`` | `writeTapped`; each bar writes its own taps under `ui.histogram-row` |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles

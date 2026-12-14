@@ -177,6 +177,8 @@ extension Theme {
         public var factList: FactListTokens
         /// How price breakdowns look: ``PriceBreakdown``.
         public var priceBreakdown: PriceBreakdownTokens
+        /// How rating breakdowns look: ``RatingBreakdown``.
+        public var ratingBreakdown: RatingBreakdownTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -254,6 +256,7 @@ extension Theme {
         ///   - paymentMethodRow: How payment methods' rows look.
         ///   - factList: How fact lists look.
         ///   - priceBreakdown: How price breakdowns look.
+        ///   - ratingBreakdown: How rating breakdowns look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -327,7 +330,8 @@ extension Theme {
             choiceGroup: ChoiceGroupTokens = ChoiceGroupTokens(),
             paymentMethodRow: PaymentMethodRowTokens = PaymentMethodRowTokens(),
             factList: FactListTokens = FactListTokens(),
-            priceBreakdown: PriceBreakdownTokens = PriceBreakdownTokens()
+            priceBreakdown: PriceBreakdownTokens = PriceBreakdownTokens(),
+            ratingBreakdown: RatingBreakdownTokens = RatingBreakdownTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -402,6 +406,7 @@ extension Theme {
             self.paymentMethodRow = paymentMethodRow
             self.factList = factList
             self.priceBreakdown = priceBreakdown
+            self.ratingBreakdown = ratingBreakdown
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -479,7 +484,8 @@ extension Theme {
                 choiceGroup: choiceGroup.overridden(by: overrides.choiceGroup),
                 paymentMethodRow: paymentMethodRow.overridden(by: overrides.paymentMethodRow),
                 factList: factList.overridden(by: overrides.factList),
-                priceBreakdown: priceBreakdown.overridden(by: overrides.priceBreakdown)
+                priceBreakdown: priceBreakdown.overridden(by: overrides.priceBreakdown),
+                ratingBreakdown: ratingBreakdown.overridden(by: overrides.ratingBreakdown)
             )
         }
 
@@ -564,7 +570,8 @@ extension Theme {
                 ("choiceGroup", choiceGroup != other.choiceGroup),
                 ("paymentMethodRow", paymentMethodRow != other.paymentMethodRow),
                 ("factList", factList != other.factList),
-                ("priceBreakdown", priceBreakdown != other.priceBreakdown)
+                ("priceBreakdown", priceBreakdown != other.priceBreakdown),
+                ("ratingBreakdown", ratingBreakdown != other.ratingBreakdown)
             ]
             .filter { $0.1 }
             .map { $0.0 }

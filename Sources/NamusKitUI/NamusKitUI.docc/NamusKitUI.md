@@ -259,6 +259,7 @@ it's made of and what uses it.
 - ``PaymentMethodRowTokens``
 - ``FactListTokens``
 - ``PriceBreakdownTokens``
+- ``RatingBreakdownTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -437,6 +438,7 @@ it's made of and what uses it.
 
 - ``PriceLabel``
 - ``PriceBreakdown``
+- ``RatingBreakdown``
 - ``ChipGroup``
 - ``ChoiceGroup``
 - ``PaymentMethodRow``
