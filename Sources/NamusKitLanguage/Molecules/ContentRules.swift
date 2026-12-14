@@ -189,9 +189,17 @@ public enum ContentRules {
     }
 
     /// The moment `text` names: RFC 3339 with an offset (`2026-12-11T09:30:00Z`, `2026-12-11T15:00:00+05:30`), with
-    /// or without fractions of a second, in at most 40 bytes. Text without an offset names no moment, so it gives nil.
+    /// or without fractions of a second, in at most 40 bytes, from the first moment of the year 0000 to the last of
+    /// 9999, UTC. Text without an offset names no moment, so it gives nil, as does a longer year or an offset that
+    /// carries the moment past either end.
     public static func date(from text: String) -> Date? {
         DateText.date(from: text)
+    }
+
+    /// Whether `date`, a moment a value holds, is one ``date(from:)`` could name: from the first moment of the year
+    /// 0000 to the last of 9999, UTC, to any fraction of a second.
+    static func isValidDate(_ date: Date) -> Bool {
+        DateText.moments.contains(date)
     }
 
     /// The length of time `text` writes, in the subset of ISO 8601 the language reads: `PnD` with up to 4 digits, or
@@ -199,5 +207,11 @@ public enum ContentRules {
     /// or `PT1H30M`; nil for any other text.
     public static func duration(from text: String) -> Duration? {
         DurationText.duration(from: text)
+    }
+
+    /// Whether `duration`, a length of time a value holds, is one content holds: from none to 9,999 days, the longest
+    /// ``duration(from:)`` reads, to any fraction of a second.
+    static func isValidDuration(_ duration: Duration) -> Bool {
+        DurationText.lengths.contains(duration)
     }
 }

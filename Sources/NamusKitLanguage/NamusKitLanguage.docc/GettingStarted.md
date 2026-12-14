@@ -51,6 +51,14 @@ let decoder = ContentDecoder(app: app, log: log)
 let product = try decoder.decode(responseBody, as: .named("Product"))
 ```
 
+A value your Swift built, such as a kit's records, is no more trusted: rebuild it by the same rules before it's shown
+or kept. Rebuilding writes nothing to the log, and says how many list items it dropped.
+
+```swift
+let rebuilt = try decoder.rebuild(timeline, as: .list(.named("Message")))
+show(rebuilt.value)
+```
+
 Remote settings arrive as a signed envelope. Keep the sequence of the last payload you accepted, so an older one can't
 roll a setting back:
 

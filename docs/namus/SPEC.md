@@ -101,8 +101,8 @@ Every definition file is a JSON object that starts with the same three keys:
 | `decimal` | an exact decimal, up to 18 digits and 8 places | `"499.00"` (a string) |
 | `string` | text, held to the content string rule below | `"Blue mug"` |
 | `id` | an opaque identifier, 1–128 characters, no whitespace | `"p-1042"` |
-| `date` | a moment | `"2026-12-11T09:30:00Z"` (RFC 3339 with an offset) |
-| `duration` | a length of time | `"PT5M"` (ISO 8601) |
+| `date` | a moment, from the year 0000 to 9999 in UTC | `"2026-12-11T09:30:00Z"` (RFC 3339 with an offset) |
+| `duration` | a length of time, from none to 9,999 days | `"PT5M"` (ISO 8601) |
 | `money` | an amount and an ISO 4217 currency | `{"amount": "499.00", "currency": "EUR"}` |
 | `image` | an `https` image on a declared host | `{"url": "https://img.example.com/a.jpg", "label": "…"}` |
 | `text` | words for a person to read: only a component property's type | |
@@ -116,16 +116,22 @@ data file declares, so the language itself holds no product's rules.
 
 **Content is rebuilt, never passed along.** Content read from an endpoint, a socket, a provider or a bundled file is
 rebuilt field by field from its declared type. There's no type for a node, a formula, an action, a string key, a
-screen or a URL to open, so no content can become one.
+screen or a URL to open, so no content can become one. A value a provider or the app's Swift built is rebuilt by the
+same rules, read as the JSON content would carry for it, so it fits exactly when that JSON would; only a moment and a
+length of time keep their fractions of a second, held to the same range.
 
 - **A record is all or nothing.** It keeps only its declared fields, counting the others as dropped. A required field
   that's missing or doesn't fit, or an optional field that's present but doesn't fit, makes the whole record unfit;
   an optional field that's missing or `null` is nothing.
-- **A list keeps the items that fit** and counts the ones it drops; a page holds at most 10,000 items.
+- **A list keeps the items that fit**, at any depth, and counts the ones it drops; a page holds at most 10,000
+  items. Content nests at most 128 deep, each list, record, money and image a level, as JSON's arrays and objects
+  do; content nested deeper is refused as a whole.
 - **Money and images keep their own members** (`amount` and `currency`; `url` and `label`) and count any other as
   dropped.
 - **An integer** is a JSON number within ±2⁵³, which every JSON reader carries exactly, or, for the rest of the
   64-bit range, a string of digits with an optional `-` and no leading zero.
+- **A date** names a moment from the first of the year 0000 to the last of 9999, in UTC: a longer year, or an offset
+  that carries the moment past either end, names none.
 - **A string** keeps what writing needs and nothing that hides or reorders it. It's refused when it holds a control
   character other than tab, line feed and carriage return (C0, DEL or C1), a bidi embedding, override or isolate, an
   interlinear annotation character (U+FFF9–U+FFFB), or a default-ignorable code point (Unicode's invisible

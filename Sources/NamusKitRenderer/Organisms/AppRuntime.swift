@@ -245,8 +245,7 @@ final class AppRuntime {
                     return self.arguments(of: request, in: session)
                 },
                 loader: configuration.data,
-                types: types,
-                bounds: ContentBounds(app.limits),
+                decoder: ContentDecoder(app: app),
                 pagedListLength: app.isPaged(source) ? configuration.limits.rowsPerList : nil,
                 delay: configuration.limits.sourceArgumentsDelay,
                 stopwatch: configuration.stopwatch,
