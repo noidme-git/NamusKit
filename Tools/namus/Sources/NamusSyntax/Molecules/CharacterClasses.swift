@@ -1,6 +1,8 @@
 /// The characters chapter 4 refuses or treats apart, as the lists of 4.2 and 4.3 give them, with no Unicode data
 /// files: those lists are normative and fixed to Unicode 16.0.0.
-enum CharacterClasses {
+///
+/// A tool shows a line of text it didn't write, such as a path, with ``shownOnOneLine(_:)``.
+public enum CharacterClasses {
     /// Whether the code point is refused everywhere in a source file (4.2): the C0 controls but tab, line feed and
     /// carriage return; DEL and the C1 controls; the bidi marks, embeddings, overrides and isolates; the line and
     /// paragraph separators; the byte order mark; and the interlinear annotation characters.
@@ -37,5 +39,21 @@ enum CharacterClasses {
     static func written(_ value: UInt32) -> String {
         let digits = String(value, radix: 16, uppercase: true)
         return "U+" + String(repeating: "0", count: max(0, 4 - digits.count)) + digits
+    }
+
+    /// `text` as one line that a terminal shows as written: each character a terminal acts on instead of drawing
+    /// (every C0 control, tab, line feed and carriage return among them, and the characters of 4.2: DEL, the C1
+    /// controls, the bidi characters and the separators) is written as its code point, as ``written(_:)`` writes it;
+    /// every other character is itself.
+    public static func shownOnOneLine(_ text: String) -> String {
+        var shown = ""
+        for scalar in text.unicodeScalars {
+            if scalar.value < 0x20 || isForbidden(scalar.value) {
+                shown += written(scalar.value)
+            } else {
+                shown.unicodeScalars.append(scalar)
+            }
+        }
+        return shown
     }
 }

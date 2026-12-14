@@ -299,11 +299,15 @@ enum StringLiteralReading {
                     + "`\\u{1F600}`."
             ))
         default:
-            let length = UTF8Decoding.step(in: bytes, at: next).length
+            let step = UTF8Decoding.step(in: bytes, at: next)
+            // Printable ASCII is quoted; any other character is named by its code point, since quoted it could
+            // draw nothing, draw on the backslash, or act on the terminal that shows the message.
+            let escape = (0x20...0x7E).contains(bytes[next])
+                ? "`\\\(Character(Unicode.Scalar(bytes[next])))` is"
+                : "A `\\` followed by \(CharacterClasses.written(step.scalar ?? 0xFFFD)) is"
             return .problem(Problem(
-                code: .badEscape, range: offset..<next + length, detectionPoint: offset, rule: rule,
-                message: "`\(String(decoding: bytes[offset..<next + length], as: UTF8.self))` is not an escape. "
-                    + "Write `\\\"`, `\\\\`, `\\{`, `\\n`, `\\t` or `\\u{…}`."
+                code: .badEscape, range: offset..<next + step.length, detectionPoint: offset, rule: rule,
+                message: "\(escape) not an escape. Write `\\\"`, `\\\\`, `\\{`, `\\n`, `\\t` or `\\u{…}`."
             ))
         }
     }

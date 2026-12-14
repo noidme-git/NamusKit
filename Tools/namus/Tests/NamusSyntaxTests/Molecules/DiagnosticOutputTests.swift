@@ -56,6 +56,24 @@ struct DiagnosticOutputTests {
         #expect(Diagnostic.text(of: [diagnostic]) == expected)
     }
 
+    @Test func aLineOfTheTextFormHoldsNoCharacterATerminalActsOn() {
+        // A path and a message may hold any character. An escape, a line end or a bidi character would change
+        // what the terminal shows, so each is written as its code point.
+        let diagnostic = Diagnostic(
+            DiagnosticCode(318, "duplicateName"), file: "screens/\u{1B}[2KHome.nms",
+            at: span(90, 94, line: 9, column: 3), rule: "8.3",
+            related: [Diagnostic.Related(
+                file: "screens/Card\u{202E}.nms", location: span(40, 44, line: 4, column: 3), note: "first\ndeclared"
+            )],
+            message: "Two declarations\r are named\u{85} Card.\u{2029}"
+        )
+        #expect(Diagnostic.text(of: [diagnostic]) == """
+            screens/U+001B[2KHome.nms:9:3: error N0318 duplicateName: Two declarationsU+000D are namedU+0085 Card.U+2029
+              screens/CardU+202E.nms:4:3: note: firstU+000Adeclared
+
+            """)
+    }
+
     @Test func theJSONFormIsTheSpecsExample() throws {
         let expected = try #require(Specification.codeBlocks(in: "7.10 JSON output").first)
         let diagnostic = Diagnostic(

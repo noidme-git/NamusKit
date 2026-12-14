@@ -22,4 +22,12 @@ struct ToolTests {
         #expect(Tool.run(["check"], fileSystem: files) == CommandResult(
             output: "", errorOutput: "namus: `check` needs a folder or a file\n" + Invocation.usage, status: 2))
     }
+
+    @Test func anErrorLineShowsAPathOrAnOptionAsWritten() {
+        // An escape, a line end or a bidi character in a name would act on the terminal that shows the line.
+        #expect(Tool.run(["check", "good", "a\u{1B}[2K\n.nms"], fileSystem: files) == CommandResult(
+            output: "", errorOutput: "namus: no such file or folder: aU+001B[2KU+000A.nms\n", status: 2))
+        #expect(Tool.run(["check", "--\u{202E}json", "good"], fileSystem: files).errorOutput
+            == "namus: unknown option: --U+202Ejson\n" + Invocation.usage)
+    }
 }

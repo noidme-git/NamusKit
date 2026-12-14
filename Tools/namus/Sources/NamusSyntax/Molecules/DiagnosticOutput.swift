@@ -2,6 +2,9 @@ extension Diagnostic {
     /// A run's diagnostics in the text form (spec 7.9), in the order of 7.4: one line each, then each related place
     /// on a line of its own, indented two spaces. Every line ends with a line feed; the text form shows no fix.
     ///
+    /// A path, a message or a note may hold any character, but each line is shown as written: a control, a line
+    /// end or a bidi character in it is written as its code point, as in `U+001B`.
+    ///
     /// ```text
     /// screens/Product.nms:12:5: error N1036 missingLineBreak: Two members on one line. Put each on its own line.
     /// ```
@@ -19,11 +22,9 @@ extension Diagnostic {
 
     /// The diagnostic's lines in the text form.
     private var textLines: String {
-        var lines = "\(Self.written(file, location)): \(severity.rawValue) \(code) \(code.name): \(message)\n"
-        for place in related {
-            lines += "  \(Self.written(place.file, place.location)): note: \(place.note)\n"
-        }
-        return lines
+        let lines = ["\(Self.written(file, location)): \(severity.rawValue) \(code) \(code.name): \(message)"]
+            + related.map { "  \(Self.written($0.file, $0.location)): note: \($0.note)" }
+        return lines.map { CharacterClasses.shownOnOneLine($0) + "\n" }.joined()
     }
 
     /// A file and a location as the text form writes them: `file:line:column`, `file#pointer` or `file`.

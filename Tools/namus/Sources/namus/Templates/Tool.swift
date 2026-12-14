@@ -9,8 +9,7 @@ enum Tool {
         case .success(.help):
             CommandResult(output: Invocation.usage, errorOutput: "", status: CommandResult.success)
         case .failure(let error):
-            CommandResult(output: "", errorOutput: "namus: \(error.message)\n" + Invocation.usage,
-                          status: CommandResult.usageError)
+            .refused(error.message, then: Invocation.usage)
         }
     }
 }

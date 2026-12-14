@@ -1,3 +1,5 @@
+import NamusSyntax
+
 /// What a run of the tool gives: what it prints on standard output and on standard error, and its exit status.
 struct CommandResult: Hashable, Sendable {
     /// The exit status when the run found no error.
@@ -14,8 +16,11 @@ struct CommandResult: Hashable, Sendable {
     /// The exit status.
     let status: Int32
 
-    /// A run that couldn't go ahead, with what to tell the user.
-    static func refused(_ message: String) -> CommandResult {
-        CommandResult(output: "", errorOutput: "namus: \(message)\n", status: usageError)
+    /// A run that couldn't go ahead: `message`, what to tell the user, on one line of standard error, and `more`
+    /// after it, such as the usage. The message may quote a path or an argument, so it is shown as written
+    /// (``CharacterClasses/shownOnOneLine(_:)``): an escape or a line end in it can't act on the terminal.
+    static func refused(_ message: String, then more: String = "") -> CommandResult {
+        CommandResult(output: "", errorOutput: "namus: \(CharacterClasses.shownOnOneLine(message))\n" + more,
+                      status: usageError)
     }
 }

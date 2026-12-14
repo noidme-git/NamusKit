@@ -254,6 +254,20 @@ struct LexerErrorTests {
         #expect(firstError(text) == error)
     }
 
+    @Test(arguments: [
+        ("\"a\\qb\"", "`\\q` is not an escape."),
+        // A carriage return takes a terminal back to the start of the line, a bidi override turns the rest of it
+        // around, and a combining mark draws on the backslash: each is named by its code point.
+        ("\"ab\\\rcd\"", "A `\\` followed by U+000D is not an escape."),
+        ("\"ab\\\u{202E}cd\"", "A `\\` followed by U+202E is not an escape."),
+        ("\"ab\\\u{301}cd\"", "A `\\` followed by U+0301 is not an escape.")
+    ])
+    func aBackslashBeforeNoEscapeQuotesPrintableASCIIAndNamesAnythingElse(text: String, problem: String) throws {
+        let error = try #require(lexed(text).stop?.error)
+        #expect(error.code == .badEscape)
+        #expect(error.message == problem + " Write `\\\"`, `\\\\`, `\\{`, `\\n`, `\\t` or `\\u{…}`.")
+    }
+
     @Test func aNumberRunWithAnUnknownUnitStopsAtTheRunNotAtTheUnit() {
         let lexed = lexed("x = 5d")
         #expect(lexed.stop.map(written) == "N1010@5..<6")
