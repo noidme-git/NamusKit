@@ -856,6 +856,27 @@
    }
   },
   {
+   "id": "check-N0505-spec-8-6-6",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-spec-8-6-6",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Pharmacy.nms",
+    "span": {
+     "start": 121,
+     "end": 127,
+     "line": 4,
+     "column": 37
+    }
+   }
+  },
+  {
    "id": "check-N0404-spec-8-7-1",
    "kind": "check",
    "classes": [
@@ -6360,6 +6381,28 @@
    "note": "The rule covers a parameter of type `string?` as it does one of type `string` (8.7.1)."
   },
   {
+   "id": "check-N0505-disabled-component-call",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-disabled-component-call",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Intake.nms",
+    "span": {
+     "start": 43,
+     "end": 47,
+     "line": 2,
+     "column": 3
+    }
+   },
+   "note": "`disabled` decides the call it modifies, so the tap in `Next` runs only when a visit was given. It pushes `Step`, whose parameter is plain, and the span is the call of `Next` (8.6)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -9502,6 +9545,24 @@
     }
    },
    "note": "`hasMore` and `isRefreshing` of the sensitive source are sensitive, and its backend takes no sensitive value, yet the block may ask for its next page: the decision is made only from its status values (8.6)."
+  },
+  {
+   "id": "lower-load-more-disabled-by-its-own-status",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/load-more-disabled-by-its-own-status/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/diary.namus.json": "lower/load-more-disabled-by-its-own-status/data/diary.namus.json",
+     "screens/journal.namus.json": "lower/load-more-disabled-by-its-own-status/screens/journal.namus.json"
+    }
+   },
+   "note": "The value of `disabled` is a decision over the call it modifies, and it is made only from the status values of `entries`, so the tap may still ask for the next page of `entries` itself (8.6)."
   },
   {
    "id": "lower-literal-that-reaches-no-text",

@@ -3365,7 +3365,9 @@ decides sensitive.
 
 - A **decision** is the condition of an action `if`; the condition of a view `if`, which decides its block
   and its `else` block; the value a `match` over an enumeration matches, which decides each of its arms;
-  and the phase of the source that a `match` over a source matches, which decides each of its arms. A
+  the phase of the source that a `match` over a source matches, which decides each of its arms; and the
+  value of a `disabled` modifier, which decides the call it modifies, with that call's block. A disabled
+  node takes no input, so its handlers run, and its bindings change, only when that value lets them. A
   condition or a value is sensitive as 0.1 §4 and the rule above say, and so is the phase of a sensitive
   source.
 - A decision is **made only from** a source `s` when it would be plain if the status values of `s` were
@@ -3377,9 +3379,9 @@ decides sensitive.
 - The rows of a `for` follow 0.1's own rule for rows a sensitive value chose (0.1 §4).
 - A sensitive decision decides:
   - in an action `if`: each statement of its block;
-  - in a view: each handler and each binding of each node drawn in its block or arm, at any depth, and
-    through each call of a component drawn there, those that the component's root view draws, at any
-    depth, with those of the components it draws in turn;
+  - in a view: each handler and each binding of each node drawn in what it decides (its block, its arm or
+    the call it modifies), at any depth, and through each call of a component drawn there, those that the
+    component's root view draws, at any depth, with those of the components it draws in turn;
   - through a handler it decides: each statement of the handler;
   - through a call of an action it decides: each statement of that action;
   - through an `alert.show` it decides: each statement of the alert's buttons.
@@ -3390,11 +3392,12 @@ decides sensitive.
   decision. Anything else is N0505. Each decision that decides it gives it a span:
   - when the decision is in the declaration that holds the statement or binding, the span of its left side,
     its binding reference or its callee;
-  - otherwise the statement or binding is in a component that the decision's block or arm draws, and the
-    span is that of the callee of the component call that stands in the block or arm. When components
-    nest, so that the block draws `A` and `A` draws `B`, which holds the statement, the span is the call of
-    `A`. A decision in a component's own root view is in that component's declaration, so the statements
-    it decides there keep their own spans.
+  - otherwise the statement or binding is in a component drawn in what the decision decides, and the span
+    is that of the callee of the component call that stands there: in the block or arm, or, for
+    `disabled`, the call it modifies or a call in that call's block. When components nest, so that the
+    block draws `A` and `A` draws `B`, which holds the statement, the span is the call of `A`. A decision
+    in a component's own root view is in that component's declaration, so the statements it decides there
+    keep their own spans.
 - **One N0505 for each span.** A statement or binding gives one N0505 for each span its decisions give it,
   and never two with the same span. So a statement that two nested decisions of its own declaration decide
   gives one N0505. A statement in a component gives two, one in each file, when a sensitive `if` of the
@@ -3539,6 +3542,20 @@ screen Journal() {
 
 N0505 in `Journal.nms` at line 6, column 16. The plain state `hasOlder` learns whether the sensitive list
 has another page.
+
+Counter-example: a tap that a sensitive value disables.
+
+```
+screen Pharmacy(prescription: string sensitive) {
+  state orders: integer plain = 0
+
+  Button("Order refill") { on tap { orders = orders + 1 } }
+    .disabled(prescription == "")
+}
+```
+
+N0505 at line 4, column 37. The tap runs only when a prescription was given, so the plain state `orders`
+learns that it was.
 
 **Marks and the IR.** Some marks have no place in the IR: the marks on parameters, and `sensitive` on the
 result of an endpoint that an action calls. Nor do the rule for decisions and the sensitive status values

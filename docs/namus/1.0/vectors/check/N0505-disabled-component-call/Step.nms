@@ -1,0 +1,3 @@
+screen Step(number: integer plain) {
+  Text("Step {number}")
+}

@@ -1,0 +1,6 @@
+screen Pharmacy(prescription: string sensitive) {
+  state orders: integer plain = 0
+
+  Button("Order refill") { on tap { orders = orders + 1 } }
+    .disabled(prescription == "")
+}
