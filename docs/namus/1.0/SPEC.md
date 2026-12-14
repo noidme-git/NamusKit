@@ -4165,13 +4165,14 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 
 - **Counts.** Most counts are bounded only by the shapes of the IR (11.1, 11.10) and the limits of 0.1
   §16: for one, 2 to 6 tabs, at most 4 buttons in an alert, at most 6 toolbar items, 1 to 8 segments in a
-  path, at most 32 actions in a list, and at most 8 arguments of words, one for each interpolation. A
-  source that breaks one is N0110 at this step. When the items come from one literal, such as the segments
-  of a path or the interpolations of a text, the span is that literal's. Otherwise, for too many items,
-  it is the first token of the innermost source construct that gave the first item past the bound, such
-  as the word `tab` of a seventh tab; and for too few, the name of the declaration that holds the items,
-  such as the app's name for a manifest with one tab. A rule with a code of its own, such as N0605 for the
-  nodes of a screen, keeps its code and its row.
+  path, at most 32 actions in a list, at most 32 named actions in a screen, at most 64 types in a library
+  file, and at most 8 arguments of words, one for each interpolation. A source that breaks one is N0110 at
+  this step. When the items come from one literal, such as the segments of a path or the interpolations of
+  a text, the span is that literal's. Otherwise, for too many items, it is the first token of the innermost
+  source construct that gave the first item past the bound, with the items in the order of 7.4, such as
+  the word `tab` of a seventh tab; and for too few, the name of the declaration or entry that holds the
+  items, such as the app's name for a manifest with one tab. A rule with a code of its own, such as N0605
+  for the nodes of a screen, keeps its code and its row.
 - An error in a resource file is reported in that file, with a pointer. N0116 is found at this step only
   there (8.7.4).
 - An N01 or N02 error in a file the compiler wrote is a defect of the compiler, not of the project, except
@@ -4881,9 +4882,10 @@ receipt, so `a` can no longer be lowered (D35).
   conforming compiler writes.
 - A compiler of this revision writes IR version `0.1`, so a runtime that implements 0.1 loads its bundles.
 - The 0.1 document describes each file in words, and leaves its exact shape to the JSON Schemas published
-  with it (0.1 §1, §16): the keys each object holds and which of them are required, the shape and the form
-  of each value, and every count. For these the schemas are normative. Where the 0.1 document states a rule
-  that a schema states otherwise, the document wins. The schemas give no codes; 0.1 §14 and 11.10 do.
+  with it in [../schema](../schema) (0.1 §1, §16): the keys each object holds and which of them are
+  required, the shape and the form of each value, and every count. For these the schemas are normative.
+  Where the 0.1 document states a rule that a schema states otherwise, the document wins. The schemas give
+  no codes; 0.1 §14 and 11.10 do.
 - The constructs of chapter 10 need IR version 1.0, which a later revision defines. It is not a superset of
   0.1: some 0.1 forms, such as the `DataPhase` node, have no source of their own in 1.0. A bundle of 0.1 is
   brought to 1.0 by a migration (11.2).
