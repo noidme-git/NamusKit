@@ -1,0 +1,12 @@
+screen Both(visit: string sensitive) {
+  body {
+    VStack {
+      if visit != "" {
+        Next()
+      }
+      if visit != "x" {
+        Next()
+      }
+    }
+  }
+}

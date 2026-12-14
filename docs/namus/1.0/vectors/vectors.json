@@ -4056,6 +4056,40 @@
    "note": "Two screens draw Next under a sensitive condition: the push in Next is given two spans, one in each screen."
   },
   {
+   "id": "check-N0505-two-calls-in-one-screen",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-two-calls-in-one-screen",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Both.nms",
+    "span": {
+     "start": 92,
+     "end": 96,
+     "line": 5,
+     "column": 9
+    }
+   },
+   "others": [
+    {
+     "code": "N0505",
+     "file": "Both.nms",
+     "span": {
+      "start": 139,
+      "end": 143,
+      "line": 8,
+      "column": 9
+     }
+    }
+   ],
+   "note": "Each call of Next stands in the block of its own sensitive if, so the push is given two spans in one file: two N0505, one at each call."
+  },
+  {
    "id": "check-N0116-in-an-action-argument",
    "kind": "check",
    "classes": [
@@ -6160,7 +6194,9 @@
         "op": "add",
         "path": "/state/stages",
         "value": {
-         "initial": [],
+         "initial": [
+          "quantityOfItemsInBasketForCheckout2"
+         ],
          "type": "list<Stage>"
         }
        },
@@ -6205,7 +6241,7 @@
    "expect": {
     "outcome": "accepted"
    },
-   "note": "A string literal that 0.1 typing makes a case's name is a name (8.7.4, rule 2): a branch of `? :` whose place takes an enumeration, the right operand of `??`, and the value `contains` looks for."
+   "note": "A case's name is a name (8.7.4, rule 2): an element of a list state's initial value, and a string literal that 0.1 typing makes a case: a branch of `? :` whose place takes an enumeration, the right operand of `??`, and the value `contains` looks for."
   }
  ]
 }
