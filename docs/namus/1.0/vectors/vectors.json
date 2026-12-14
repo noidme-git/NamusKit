@@ -6962,6 +6962,28 @@
    "note": "Left out, `stringTable` is the app's name, which here has 33 characters, one more than a `stringTable` holds (8.12)."
   },
   {
+   "id": "check-N1103-state-named-like-a-root",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.4",
+   "input": "check/N1103-state-named-like-a-root",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1103",
+    "file": "Reader.nms",
+    "span": {
+     "start": 26,
+     "end": 34,
+     "line": 2,
+     "column": 9
+    }
+   },
+   "note": "`settings` is a root, visible everywhere (8.4.1), so the state hides it. A root is declared by no file, so the diagnostic has no related location. A state named like an effect area, such as `theme`, hides nothing (8.3)."
+  },
+  {
    "id": "check-N0407-function-after-a-dot",
    "kind": "check",
    "classes": [

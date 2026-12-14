@@ -1,0 +1,5 @@
+screen Reader() {
+  state settings: string plain = "serif"
+
+  Text("Reader")
+}

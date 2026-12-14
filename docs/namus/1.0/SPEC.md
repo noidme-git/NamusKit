@@ -3130,7 +3130,9 @@ N0318 in `more/ABc.nms` at line 1, column 8. Rename one of the two, so the names
 **Rule: names the language keeps.** The roots `app`, `settings` and `env`, the effect areas (8.4.1), and the
 first name of every capability in the vocabulary are kept. A library file whose base name is one of them is
 N0319, with the span of the file's first token: `share.show(…)` could then call the file or the effect. A
-state, a parameter or any other name may still take one of these names (8.4.1).
+state, a parameter or any other name may still take the name of an effect area or the first name of a
+capability: these are known only by their place, so they hide nothing (8.4.1). The roots are names in the
+language's scope, so a name `app`, `settings` or `env` hides one, which is N1103 (8.4.4).
 
 Counter-example: `share.nms`.
 
@@ -3303,8 +3305,9 @@ Write `count = count + 1`.
 
 Two members, parameters or entries of one scope with the same name are N0318 at the second. A name that a
 scope introduces MUST NOT be a name already visible at that place from an enclosing scope; that is N1103 at
-the new name, with the hidden name as a related location. So no name in a file can mean two things, and a
-reader never has to work out which of two declarations a name reads.
+the new name, with the hidden name as a related location when a file declares it. A root or a name of the
+vocabulary has no such location. So no name in a file can mean two things, and a reader never has to work
+out which of two declarations a name reads.
 
 Counter-example: a `for` name that hides a parameter.
 
