@@ -89,24 +89,7 @@ extension SyntaxTree {
 
     /// A text segment's characters, put in NFC, with the escapes 6.9 writes in a string.
     private static func escaped(_ text: String) -> String {
-        let scalars = Normalization.nfc(text.unicodeScalars.map(\.value))
-        return scalars.map { value -> String in
-            switch value {
-            case 0x22: return "\\\""
-            case 0x5C: return "\\\\"
-            case 0x7B: return "\\{"
-            case 0x0A: return "\\n"
-            case 0x09: return "\\t"
-            case 0x0D: return "\\u{d}"
-            default:
-                let mayStand = !CharacterClasses.isForbidden(value)
-                    && (!CharacterClasses.isDefaultIgnorable(value) || CharacterClasses.isAllowedRawInString(value))
-                guard mayStand, let scalar = Unicode.Scalar(value) else {
-                    return "\\u{" + String(value, radix: 16) + "}"
-                }
-                return String(scalar)
-            }
-        }.joined()
+        LiteralSpelling.segment(text)
     }
 
     /// The indexes of the nodes that stand directly in the node at `index`.

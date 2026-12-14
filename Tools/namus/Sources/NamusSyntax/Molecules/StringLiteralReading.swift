@@ -269,13 +269,13 @@ enum StringLiteralReading {
     }
 
     /// What reading an escape gives.
-    private enum Escape {
+    enum Escape {
         case scalar(Unicode.Scalar, end: Int)
         case problem(Problem)
     }
 
     /// Reads the escape whose `\` is at `offset`, in text that ends at `limit`.
-    private static func readEscape(in bytes: [UInt8], at offset: Int, before limit: Int, rule: String) -> Escape {
+    static func readEscape(in bytes: [UInt8], at offset: Int, before limit: Int, rule: String) -> Escape {
         let next = offset + 1
         guard next < limit else {
             return .problem(Problem(
