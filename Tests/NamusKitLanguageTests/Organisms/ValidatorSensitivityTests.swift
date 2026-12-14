@@ -283,13 +283,6 @@ import Testing
         try Self.project(body: shown).with("fragments/seen.namus.json", Self.appearingFragment).validate()
     }
 
-    // MARK: The share sheet
-
-    @Test func theShareSheetTakesSensitiveTextAPersonChoosesToShare() throws {
-        let share = #"{ "do": "share.show", "text": { "=": "screen.draft" } }"#
-        try Self.project(body: Self.button(share)).validate()
-    }
-
     // MARK: Results
 
     /// A capability that reads the location, with no argument to follow, gives a sensitive result unless its kit
@@ -307,6 +300,78 @@ import Testing
     @Test func aResultTheKitVouchesForIsntSensitive() throws {
         let check = #"{ "do": "note.check", "with": { "text": { "=": "screen.draft" } }, "then": [ { "do": "state.set", "path": "screen.copy", "value": { "=": "result ? 'kept' : 'lost'" } } ] }"#
         try Self.project(body: Self.button(check)).validate()
+    }
+}
+
+// MARK: The share sheet
+
+extension ValidatorSensitivityTests {
+    /// A way a share of the draft starts: the screen's keys and body that start it, and what it's refused with.
+    struct Share: CustomTestStringConvertible, Sendable {
+        let name: String
+        var screen = ""
+        let body: String
+        let refused: [Diagnostic.Code]
+        var testDescription: String { name }
+    }
+
+    /// The share sheet's text from the sensitive draft.
+    static let shareDraft = #"{ "do": "share.show", "text": { "=": "screen.draft" } }"#
+
+    /// A spacer, for a screen whose share starts from the screen itself.
+    static let spacer = #"{ "type": "Spacer" }"#
+
+    static let shares = [
+        Share(name: "a tap", body: button(shareDraft), refused: []),
+        Share(
+            name: "words a tap shares",
+            body: button(#"{ "do": "share.show", "text": { "string": "home.share", "args": [ { "=": "screen.draft" } ] } }"#),
+            refused: []
+        ),
+        Share(
+            name: "an alert's button",
+            screen: #""alerts": { "send": { "title": { "string": "home.title" }, "buttons": [ { "title": { "string": "home.title" }, "do": [ \#(shareDraft) ] } ] } },"#,
+            body: button(#"{ "do": "alert.show", "alert": "send" }"#),
+            refused: []
+        ),
+        Share(
+            name: "a named list a tap runs",
+            screen: #""actions": { "send": [ \#(shareDraft) ] },"#,
+            body: button(#"{ "do": "run", "actions": "send" }"#),
+            refused: []
+        ),
+        Share(name: "the screen appearing", screen: #""on": { "appear": [ \#(shareDraft) ] },"#, body: spacer, refused: [.userActionRequired]),
+        Share(
+            name: "a named list the screen's appearing runs",
+            screen: #""actions": { "send": [ \#(shareDraft) ] }, "on": { "appear": [ { "do": "run", "actions": "send" } ] },"#,
+            body: spacer,
+            refused: [.userActionRequired]
+        ),
+        Share(
+            name: "what follows a capability any event may run",
+            screen: #""on": { "appear": [ { "do": "conversation.markRead", "with": { "conversationID": "c1" }, "then": [ \#(shareDraft) ] } ] },"#,
+            body: spacer,
+            refused: [.userActionRequired]
+        ),
+        Share(
+            name: "a component's event that isn't a person's",
+            body: #"{ "type": "ProgressView", "on": { "appear": [ \#(shareDraft) ] } }"#,
+            refused: [.userActionRequired]
+        ),
+        Share(
+            name: "a link with the draft in it, from a tap",
+            body: button(#"{ "do": "share.show", "link": "help", "with": { "topic": { "=": "screen.draft" } } }"#),
+            refused: [.sensitiveFlow]
+        )
+    ]
+
+    /// The share sheet takes sensitive text only from a person's own action: they see what they share and choose
+    /// where it goes. Started any other way, the share is refused, and a link it shares takes no sensitive value,
+    /// as a link never does.
+    @Test(arguments: shares)
+    func theShareSheetTakesSensitiveTextOnlyFromAPersonsOwnAction(share: Share) {
+        let project = Self.project(body: share.body, screen: share.screen).adding(words: ["home.share": "%@"])
+        #expect(project.errors() == share.refused)
     }
 }
 
