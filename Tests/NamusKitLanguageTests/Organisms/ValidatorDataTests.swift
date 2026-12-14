@@ -56,6 +56,37 @@ import Testing
         #expect(TestProject.minimal.with("data/shop.namus.json", file).errors() == [.notOneOf])
     }
 
+    /// A time limit of no time has always passed, so a call to an endpoint with one would fail as it starts while its
+    /// request might still reach the server. It's refused however it's written; any time longer than none is the
+    /// app's to choose.
+    @Test(arguments: ["PT0S", "PT0M", "P0D"])
+    func anEndpointsTimeoutOfNoTimeIsRefused(timeout: String) throws {
+        let file = { (timeout: String) in
+            self.data(#""endpoints": { "list": { "backend": "api", "method": "GET", "path": ["items"], "response": "string", "timeout": "\#(timeout)" } }"#)
+        }
+        let project = TestProject.minimal.manifest(adding: backend)
+        let refused = project.with("data/shop.namus.json", file(timeout)).diagnostics().filter { $0.severity == .error }
+        #expect(refused.map { "\($0.code.number) \($0.file) \($0.pointer)" } == [
+            "N0110 data/shop.namus.json /endpoints/list/timeout"
+        ])
+        try project.with("data/shop.namus.json", file("PT1S")).validate()
+    }
+
+    /// A value kept for no time is never fresh, so a cache whose `maxAge` is none keeps nothing. It's refused however
+    /// it's written: a source that shouldn't keep its values leaves the cache out.
+    @Test(arguments: ["PT0S", "PT0M", "P0D"])
+    func aCachesMaxAgeOfNoTimeIsRefused(maxAge: String) throws {
+        let file = { (maxAge: String) in
+            self.data(#""endpoints": { "list": { "backend": "api", "method": "GET", "path": ["items"], "response": "string" } }, "sources": { "items": { "endpoint": "list", "cache": { "maxAge": "\#(maxAge)" } } }"#)
+        }
+        let project = TestProject.minimal.manifest(adding: backend)
+        let refused = project.with("data/shop.namus.json", file(maxAge)).diagnostics().filter { $0.severity == .error }
+        #expect(refused.map { "\($0.code.number) \($0.file) \($0.pointer)" } == [
+            "N0110 data/shop.namus.json /sources/items/cache/maxAge"
+        ])
+        try project.with("data/shop.namus.json", file("PT1S")).validate()
+    }
+
     @Test func aTypeIsDeclared() {
         let file = data(#""types": { "Item": { "id": "id", "owner": "Person" } }"#)
         #expect(TestProject.minimal.with("data/shop.namus.json", file).errors() == [.unknownType])

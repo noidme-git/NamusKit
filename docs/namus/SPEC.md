@@ -387,6 +387,10 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
   backend, or `static` content bundled beside the data file with its `staticType`. A source may be `sensitive`; a
   sensitive source is never cached on disk. `pageSize` is for sources that page.
 - A screen uses a source as `data.<name>` with `{"source": "<data file>.<source>", "with": {…}}`.
+- An endpoint's `timeout` and a cache's `maxAge` are longer than no time: one of no time, such as `PT0S`, is refused
+  as `outOfRange`. A limit of no time has always passed, so a call to that endpoint would fail as it starts while its
+  request might still reach the server, and a value kept for no time is never fresh: a source that keeps nothing has
+  no `cache`.
 
 ## 10. Settings, and remote settings
 

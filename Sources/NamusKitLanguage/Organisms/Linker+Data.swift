@@ -109,6 +109,12 @@ extension Linker {
                 "A response has at most \(limits.declaredResponseBytes) bytes."
             )
         }
+        checkLongerThanNone(
+            endpoint.timeout,
+            file: file,
+            at: pointer.appending("timeout"),
+            "A call is given a time longer than none to answer, such as PT30S."
+        )
     }
 
     private mutating func checkSource(
@@ -182,6 +188,12 @@ extension Linker {
             }
             checkBundledContent(bytes, name: name, as: type)
         }
+        checkLongerThanNone(
+            source.cache?.maximumAge,
+            file: file,
+            at: pointer.appending("cache").appending("maxAge"),
+            "A value is kept fresh for a time longer than none, such as PT5M; a source that keeps nothing has no cache."
+        )
         if source.isSensitive, source.cache?.storage == .disk {
             report(
                 .sensitivePersisted,

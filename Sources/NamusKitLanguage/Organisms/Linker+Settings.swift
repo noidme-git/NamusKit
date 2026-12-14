@@ -71,14 +71,12 @@ extension Linker {
             }
             return
         }
-        if remote.refresh <= .zero {
-            report(
-                .outOfRange,
-                file: file,
-                at: JSONPointer.root.appending("remote").appending("refresh"),
-                "Remote settings are fetched again after a time longer than none, such as PT6H."
-            )
-        }
+        checkLongerThanNone(
+            remote.refresh,
+            file: file,
+            at: JSONPointer.root.appending("remote").appending("refresh"),
+            "Remote settings are fetched again after a time longer than none, such as PT6H."
+        )
         let pointer = JSONPointer.root.appending("remote").appending("endpoint")
         guard let endpoint = endpoint(named: remote.endpoint) else {
             let message = "No data file has the endpoint \(remote.endpoint)."
