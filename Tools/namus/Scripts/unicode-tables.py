@@ -15,6 +15,8 @@ import sys
 import unicodedata
 
 VERSION = "16.0.0"
+# The swiftlint rules a generated table breaks by its nature: it is one long type in one long file.
+LINT_RULES = "file_length type_body_length"
 HANGUL = range(0xAC00, 0xAC00 + 11172)
 
 
@@ -35,7 +37,7 @@ def samples():
         nfc = unicodedata.normalize("NFC", text)
         lines.append(" ".join(f"{ord(c):04X}" for c in text) + ">" + " ".join(f"{ord(c):04X}" for c in nfc))
     out = sys.stdout
-    out.write("// swiftlint:disable file_length\n")
+    out.write(f"// swiftlint:disable {LINT_RULES}\n")
     out.write("// Written by Tools/namus/Scripts/unicode-tables.py samples, from the Unicode Character Database\n")
     out.write("// 16.0.0. Don't edit it: run the script again.\n\n")
     out.write("/// Random sequences and their NFC form under Unicode 16.0.0: `input>nfc`, each a list of hexadecimal code\n")
@@ -52,7 +54,7 @@ def samples():
     out.write("\n".join("        " + r for r in rows) + "\n")
     out.write('        """\n')
     out.write("}\n\n")
-    out.write("// swiftlint:enable file_length\n")
+    out.write(f"// swiftlint:enable {LINT_RULES}\n")
 
 
 def main():
@@ -102,7 +104,7 @@ def main():
         return "\n".join("        " + l for l in lines)
 
     out = sys.stdout
-    out.write("// swiftlint:disable file_length\n")
+    out.write(f"// swiftlint:disable {LINT_RULES}\n")
     out.write("// Written by Tools/namus/Scripts/unicode-tables.py from the Unicode Character Database 16.0.0. Don't edit\n")
     out.write("// it: run the script again.\n\n")
     out.write("/// The Unicode 16.0.0 data that Normalization Form C needs (spec 4.4), each table as text that\n")
@@ -122,7 +124,7 @@ def main():
     out.write(chunked(f"{hex_(a)} {hex_(b)} {hex_(c)}" for a, b, c in compositions) + "\n")
     out.write('        """\n')
     out.write("}\n\n")
-    out.write("// swiftlint:enable file_length\n")
+    out.write(f"// swiftlint:enable {LINT_RULES}\n")
 
 
 main()
