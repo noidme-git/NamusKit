@@ -15,7 +15,7 @@ enum LaterConstructs {
     private static func imports(in tree: SyntaxTree, into findings: inout Findings) {
         for node in tree.root.imports {
             guard let word = node.tokens.first else { continue }
-            findings.report(later(tree, tree.span(word), "`import`", milestone: "M4"))
+            findings.report(diagnostic(tree, tree.span(word), "`import`"))
         }
     }
 
@@ -27,17 +27,16 @@ enum LaterConstructs {
                 return text.unicodeScalars.contains { $0 == "\t" || $0 == "\n" || $0 == "\r" }
             }
             guard holdsOne == true else { continue }
-            findings.report(later(tree, tree.span(token), "a string whose value holds a tab or a line end",
-                                  milestone: "M3"))
+            findings.report(diagnostic(tree, tree.span(token), "a string whose value holds a tab or a line end"))
         }
     }
 
-    private static func later(_ tree: SyntaxTree, _ span: SourceSpan, _ construct: String, milestone: String)
-        -> Diagnostic {
+    /// N1901 about `construct`, which stands at `span` of `tree`.
+    static func diagnostic(_ tree: SyntaxTree, _ span: SourceSpan, _ construct: String) -> Diagnostic {
         Diagnostic(
             .notYetSupported, file: tree.source.path, at: .span(span), rule: "10.2",
-            message: "A later revision of the language defines \(construct) (\(milestone)). Write it with the "
-                + "constructs of chapter 8 meanwhile."
+            message: "A later revision of the language defines \(construct). Write it with the constructs of "
+                + "chapter 8 meanwhile."
         )
     }
 }

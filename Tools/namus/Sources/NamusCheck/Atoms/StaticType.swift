@@ -51,6 +51,11 @@ public indirect enum StaticType: Hashable, Sendable {
     }
 
     /// Whether the type is `T?`.
+    /// Whether the type is a list.
+    public var isList: Bool {
+        if case .list = self { true } else { false }
+    }
+
     public var isOptional: Bool {
         if case .optional = self { return true }
         return false
