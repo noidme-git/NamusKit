@@ -194,6 +194,22 @@ struct ParserErrorTests {
         #expect(firstSyntaxError(text) == error)
     }
 
+    @Test(arguments: [
+        // A17: a lowercase name after `.` ends a line, and step 1 of 5.12 looks at the line after it (the vectors
+        // N1038-line-after-a-lowercase-name, N1032-brace-after-a-lowercase-name and
+        // N1031-operator-after-a-lowercase-name).
+        ("molecule Card() {\n  VStack {\n    content.padding\n      .padding(.small)\n  }\n}\n", "N1038@55..<56"),
+        ("molecule Card() {\n  VStack {\n    content.padding\n    { }\n  }\n}\n", "N1032@53..<54"),
+        ("molecule Card() {\n  VStack {\n    content.padding\n      + 1\n  }\n}\n", "N1031@55..<56"),
+        // An operand expected at a line end (a conditional can't break after `?`, 4.7), before a line that
+        // starts with `+`.
+        ("func f(a: bool) -> integer {\n  return a ?\n    + 1\n}\n", "N1031@46..<47")
+    ])
+    func anErrorFoundByLookingThroughALineEndIsRecordedOnce(text: String, error: String) {
+        // The item that starts the next line finds the same error again; it is one mistake.
+        #expect(parsed(text).errors.map(written) == [error])
+    }
+
     @Test func theDeepestNestingAFileMayHaveReadsOnAnyThread() {
         // 64 brackets open at once is the most a file may have (4.13): one block and 63 parentheses here. A
         // test runs on a secondary thread, whose stack is small.

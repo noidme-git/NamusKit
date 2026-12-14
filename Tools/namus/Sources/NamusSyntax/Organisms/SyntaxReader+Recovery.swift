@@ -4,14 +4,23 @@
 
 extension SyntaxReader {
     /// Reports `code` with the span `range`, found at the token at `detectedAt`, unless an error is being
-    /// recovered from. A token at the end of what the lexer read finds nothing, since the lexer's error comes there.
+    /// recovered from, or it is the error reported last. A token at the end of what the lexer read finds nothing,
+    /// since the lexer's error comes there.
+    ///
+    /// An error found by looking through a line end (5.12, step 1) is about the token that starts the next line.
+    /// When that line end ends the item, its list recovers there, and the item that starts the next line finds the
+    /// same error again. It is one mistake, so it is recorded once, where it was found first. Nothing is reported
+    /// between the two finds, since the reader is recovering up to that line end, so the error reported last is the
+    /// only one to compare with.
     mutating func report(_ code: DiagnosticCode, _ range: Range<Int>, detectedAt index: Int, rule: String,
                          found: String? = nil, message: String) {
         defer { isRecovering = true }
         guard !isRecovering, index < limit || lexed.stop == nil else { return }
+        let location = Diagnostic.Location.span(lexed.source.span(range))
+        if let last = errors.last?.diagnostic, last.code == code, last.location == location { return }
         let point = index < tokens.count ? tokens[index].range.lowerBound : lexed.source.bytes.count
-        let diagnostic = Diagnostic(code, file: lexed.source.path, at: .span(lexed.source.span(range)), rule: rule,
-                                    found: found, message: message)
+        let diagnostic = Diagnostic(code, file: lexed.source.path, at: location, rule: rule, found: found,
+                                    message: message)
         errors.append(SyntaxTree.ReadingError(diagnostic: diagnostic, detectionPoint: point))
     }
 

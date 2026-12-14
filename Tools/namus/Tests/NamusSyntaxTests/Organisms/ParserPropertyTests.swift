@@ -6,7 +6,7 @@ import Testing
 /// bytes, on any run of tokens, on valid files broken by small edits, at the deepest nesting a file may have and on
 /// a construct repeated to the size limit. The tree holds every token of the file once, in order, under nodes whose
 /// token ranges are exactly the tokens under them, so printing it gives back the input; a tree with no errors has no
-/// error node; and every diagnostic has a span in the file.
+/// error node; every diagnostic has a span in the file; and no error is recorded twice.
 @Suite(.timeLimit(.minutes(1)))
 struct ParserPropertyTests {
     private static let cases = 3_000
@@ -35,6 +35,10 @@ struct ParserPropertyTests {
             guard span.start <= span.end, span.end <= bytes.count, tree.source.span(span.range) == span else {
                 return "\(diagnostic.code) has the span \(span)"
             }
+        }
+        var recorded: Set<String> = []
+        for error in tree.errors where !recorded.insert(written(error)).inserted {
+            return "\(written(error)) is recorded twice"
         }
         return nil
     }
