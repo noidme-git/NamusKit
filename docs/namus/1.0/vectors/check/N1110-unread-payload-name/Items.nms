@@ -4,7 +4,7 @@ screen Items() {
   match items {
     case .loading => ProgressView()
     case .empty => Text("None")
-    case .failed(kind) => Text("Failed")
+    case .failed(e) => Text("Failed")
     case .loaded => Text("Loaded")
   }
 }

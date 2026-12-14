@@ -4,8 +4,8 @@ screen Posts() {
   VStack {
     match posts {
       case .loading => ProgressView()
-      case .failed(kind) =>
-        if kind == .offline {
+      case .failed(e) =>
+        if e.kind == .offline {
           Text("Offline")
         }
       case _ => {}

@@ -2853,6 +2853,7 @@ A path `a.b` resolves `a`, then `b` inside what `a` names:
 | a value of type `money` | `amount` (a `decimal`) or `currency` (a `string`) | N0407 |
 | a value of type `image` | `url` or `label` (each a `string`) | N0407 |
 | a source | `isRefreshing` or `hasMore` (each a `bool`) | N0407 |
+| an error (8.5.1) | `kind` (an `ErrorKind`) | N0407 |
 
 #### 8.4.3 What an unknown name is reported as
 
@@ -2968,11 +2969,14 @@ The built-in types are those of 0.1 §3, with two more that only the language us
 | `list<T>` | a list of `T` | anywhere a type goes; a list of lists or of optional values is chapter 10's (D45) |
 | `T?` | a `T`, or nothing (`null`) | anywhere a type goes, for any `T` that is not optional |
 | `text` | words for a person to read | only as the type of a property of the vocabulary or of a table of this chapter |
-| `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded(T)` or `.failed(ErrorKind)` | only as the type of a `source`, which the source need not write (8.8.6) |
+| `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded` with a `T`, or `.failed` with an error (below) | only as the type of a `source`, which the source need not write (8.8.6) |
 
 `ErrorKind` is the enumeration of the error kinds a 0.1 runtime gives `error.kind`: `refused`, `cancelled`,
 `failed`, `offline` and `permissionDenied`. Like every built-in enumeration it is open (G8), so a later
-revision may add a kind. `map` and `result` are chapter 10's.
+revision may add a kind. An **error** is what an effect that finishes later, or a source, fails with: a
+value whose one field, `kind`, is an `ErrorKind` (8.4.2). The payload name of `.failed` (8.10.5) and the
+name of a `catch` (8.11.3) each name an error, so both read its kind as `e.kind`. `map` and `result` are
+chapter 10's.
 
 **Built-in records** are records the language declares for the values of a few properties. Their names are
 TypeNames only in the property that takes them, so a project may declare a type with the same name. Their
@@ -3360,13 +3364,13 @@ functions and selections carry it, the rule for rows a sensitive value chose, an
 sensitive value may flow. A value that flows where that table refuses it is N0505 (8.12).
 
 **Rule: every value of a sensitive source is sensitive.** A source `x` gives its result, the payload of
-`.loaded`, and four **status values**: its phase, which a `match` over `x` matches; its error kind, the
-payload of `.failed`; `x.hasMore`; and `x.isRefreshing` (8.4.2). When the source is sensitive (8.8.6), all
-five are. A status value tells something of the sensitive result: whether it is there, empty or failed, why
-it failed, whether more of it follows, or whether it is being fetched again, as `isEmpty(rows)` on the same
-rows would. The IR makes only the result sensitive (11.10), so the compiler holds the status values to the
-rules of a sensitive value itself, as errors of step 3 of 8.1: one that flows where the table of 0.1 §15
-refuses a sensitive value is N0505, with the span of the expression whose value flows, and a decision that
+`.loaded`, and four **status values**: its phase, which a `match` over `x` matches; its error, the payload of
+`.failed`, with the error's kind; `x.hasMore`; and `x.isRefreshing` (8.4.2). When the source is sensitive
+(8.8.6), all five are. A status value tells something of the sensitive result: whether it is there, empty or
+failed, why it failed, whether more of it follows, or whether it is being fetched again, as `isEmpty(rows)` on
+the same rows would. The IR makes only the result sensitive (11.10), so the compiler holds the status values
+to the rules of a sensitive value itself, as errors of step 3 of 8.1: one that flows where the table of 0.1
+§15 refuses a sensitive value is N0505, with the span of the expression whose value flows, and a decision that
 reads one is sensitive (below). A runtime does not apply this (11.4).
 
 **Rule: a decision carries its sensitivity.** A write or an effect that runs only when a sensitive value says
@@ -4308,10 +4312,11 @@ The value matched is a source, or a value of an enumeration type (N0401 for anot
 - **Open enumerations.** A `match` over a value of an open enumeration (G8) MUST end with `case _`, even when
   every case is matched: N1202 at `match` otherwise. There, `case _` is never N1203, because it matches the
   cases a later revision or vocabulary adds.
-- For a source of type `loadable<T>`: `.loaded(v)` names its value, a `T`; `.failed(k)` names its error
-  kind, an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern, `.loaded` and
-  `.failed` take one name or none, and a name the arm does not read is N1110 (8.4.5). An arm with several
-  patterns names nothing: a name there, or more than one name, is N0409, with the span of the pattern.
+- For a source of type `loadable<T>`: `.loaded(v)` names its value, a `T`; `.failed(e)` names its error
+  (8.5.1), whose `kind` is an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern,
+  `.loaded` and `.failed` take one name or none, and a name the arm does not read is N1110 (8.4.5). An arm
+  with several patterns names nothing: a name there, or more than one name, is N0409, with the span of the
+  pattern.
 - An enumeration case of M1 has no payload, so its pattern takes no name (N0409).
 
 Counter-example: two files. `sizes.nms`:
@@ -4733,7 +4738,7 @@ A name in an expression lowers to a path of the 0.1 formula language (0.1 §4):
 | a `state` `s` of the manifest: `app.s`, or `s` inside `app.nms` | `app.s` |
 | `x.isRefreshing`, `x.hasMore`, for a source `x` | `data.x.isRefreshing`, `data.x.hasMore` |
 | the payload name of `.loaded` in a `match` over the source `x` | `data.x.value` |
-| the payload name of `.failed` in a `match` over the source `x` | `data.x.error.kind` |
+| the payload name of `.failed` in a `match` over the source `x` | `data.x.error` |
 | `settings.k`, `env.k` | `settings.k`, `env.k` |
 | the element name `e` of a `for` | `e` |
 | the position name of a `for` | `index` |
@@ -4949,9 +4954,9 @@ Nodes(s, cond):
         the expression `P == "c"`, where P is the formula path `data.x.phase`, a path that only lowering
         writes. So `case .loaded(p) => V` gives the nodes of V with the condition
         `data.x.phase == 'loaded'`, under which 0.1 §4 proves `data.x.value` present, and an arm `{}`
-        gives no node. For an arm `.failed(k)` that names its payload, the test is
+        gives no node. For an arm `.failed(e)` that names its payload, the test is
         `P == "failed" && E != null`, where E is the formula path `data.x.error`, so that 0.1 §4 proves
-        `data.x.error` present where the arm reads `data.x.error.kind`.
+        `data.x.error` present where the arm reads `e`: `e.kind` lowers to `data.x.error.kind`.
   5. Otherwise s is a `match` over a value v of an enumeration. Let out be an empty list. For each arm, in
      order, let m be `v == .c` for an arm of one case `.c`, the `||` of these for an arm of several
      cases, and Not(the `||` of every case the arms above name) for `case _`; append the Nodes of each

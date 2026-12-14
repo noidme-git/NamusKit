@@ -3036,7 +3036,7 @@
     "file": "Items.nms",
     "span": {
      "start": 150,
-     "end": 154,
+     "end": 151,
      "line": 7,
      "column": 18
     }
@@ -6509,6 +6509,31 @@
    "note": "IR 0.1 names the permission and takes no formula there, so the argument is a constant (8.11.2)."
   },
   {
+   "id": "check-N0407-unknown-field-of-an-error",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.2",
+   "input": "check/N0407-unknown-field-of-an-error",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Posts.nms",
+    "span": {
+     "start": 116,
+     "end": 122,
+     "line": 7,
+     "column": 14
+    },
+    "candidates": [
+     "kind"
+    ]
+   },
+   "note": "`.failed(e)` names the error, as `catch e` does, and an error's one field is `kind` (8.5.1)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -7217,7 +7242,7 @@
      "screens/posts.namus.json": "lower/failed-payload/screens/posts.namus.json"
     }
    },
-   "note": "A match with a {} arm lowers by step 4b of 9.6; the failed arm's test proves data.posts.error present."
+   "note": "A match with a {} arm lowers by step 4b of 9.6; the failed arm's test proves data.posts.error present, and `e`, the error, lowers to it (9.2)."
   },
   {
    "id": "lower-route-private",
