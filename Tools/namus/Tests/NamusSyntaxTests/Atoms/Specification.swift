@@ -45,6 +45,31 @@ enum Specification {
         return blocks
     }
 
+    /// The fenced code blocks of the section whose heading is `heading` that the text calls examples: those whose
+    /// last line of text before them starts with `Example`, each as its text.
+    static func examples(in heading: String) throws -> [String] {
+        var blocks: [String] = []
+        var current: [Substring]?
+        var isExample = false
+        var lastText: Substring = ""
+        for line in try section(heading) {
+            if line.hasPrefix("```") {
+                if let block = current {
+                    if isExample { blocks.append(block.joined(separator: "\n")) }
+                    current = nil
+                } else {
+                    current = []
+                    isExample = lastText.hasPrefix("Example")
+                }
+            } else if current != nil {
+                current?.append(line)
+            } else if !line.trimmingCharacters(in: .whitespaces).isEmpty {
+                lastText = line
+            }
+        }
+        return blocks
+    }
+
     /// The paragraphs of the section whose heading is `heading`, each with its wrapped lines joined by a space.
     static func paragraphs(in heading: String) throws -> [String] {
         try section(heading)

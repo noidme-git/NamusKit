@@ -79,3 +79,48 @@ extension DiagnosticCode {
         .numberOutOfRange, .unclosedBracket, .unmatchedBracket
     ]
 }
+
+// MARK: - Syntax (spec 5.12)
+
+extension DiagnosticCode {
+    /// N1030: the parser cannot accept this token here.
+    public static let unexpectedToken = Self(1030, "unexpectedToken")
+    /// N1031: a line starts with a binary operator, `?`, `:` or `.`.
+    public static let lineStart = Self(1031, "lineStart")
+    /// N1032: `else`, `catch`, `finally` or `{` starts a line.
+    public static let keywordOnNewLine = Self(1032, "keywordOnNewLine")
+    /// N1033: a comparison chained to another, such as `a < b < c`.
+    public static let chainedComparison = Self(1033, "chainedComparison")
+    /// N1034: two prefix operators, such as `!!x`.
+    public static let doublePrefix = Self(1034, "doublePrefix")
+    /// N1035: a comment where the formatter cannot keep it.
+    public static let misplacedComment = Self(1035, "misplacedComment")
+    /// N1036: two members, statements, fields or cases on one line.
+    public static let missingLineBreak = Self(1036, "missingLineBreak")
+    /// N1037: a lambda with one parameter, in parentheses.
+    public static let parenthesizedLambda = Self(1037, "parenthesizedLambda")
+    /// N1038: a modifier that follows no component call.
+    public static let strayModifier = Self(1038, "strayModifier")
+    /// N1039: an effect call inside an expression, or a token after one.
+    public static let effectNotAlone = Self(1039, "effectNotAlone")
+    /// N1040: a match arm with no statement.
+    public static let emptyArm = Self(1040, "emptyArm")
+    /// N1041: `>=` where a type closes its arguments.
+    public static let typeClose = Self(1041, "typeClose")
+    /// N1042: an assignment to something that is not a name or names joined by `.`.
+    public static let assignmentTarget = Self(1042, "assignmentTarget")
+    /// N1043: a component call with neither arguments nor a block.
+    public static let missingArguments = Self(1043, "missingArguments")
+    /// N1044: a statement that is a value and not a call.
+    public static let valueStatement = Self(1044, "valueStatement")
+    /// N1049: a match arm's statements in braces.
+    public static let bracedArm = Self(1049, "bracedArm")
+
+    /// The codes of syntax errors the parser finds (5.12, and N1035 of 6.8), in number order. The structure checks
+    /// (N1045 to N1048) are a compiler's, after parsing.
+    public static let syntax: [DiagnosticCode] = [
+        .unexpectedToken, .lineStart, .keywordOnNewLine, .chainedComparison, .doublePrefix, .misplacedComment,
+        .missingLineBreak, .parenthesizedLambda, .strayModifier, .effectNotAlone, .emptyArm, .typeClose,
+        .assignmentTarget, .missingArguments, .valueStatement, .bracedArm
+    ]
+}

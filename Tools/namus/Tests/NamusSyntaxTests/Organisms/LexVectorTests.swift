@@ -53,12 +53,4 @@ struct LexVectorTests {
         #expect(first.file == file)
         #expect(written(first.location) == (span?.description ?? "the whole file"))
     }
-
-    private func written(_ location: Diagnostic.Location?) -> String {
-        switch location {
-        case let .span(span)?: "\(span.start)..<\(span.end) at \(span.line):\(span.column)"
-        case let .pointer(pointer)?: "#\(pointer)"
-        case nil: "the whole file"
-        }
-    }
 }

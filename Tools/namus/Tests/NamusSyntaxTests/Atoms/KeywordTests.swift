@@ -64,7 +64,7 @@ struct KeywordTests {
     }
 }
 
-/// The lexical codes against the table of 4.14, so a code's number and name never move.
+/// The lexical and syntax codes against the tables of 4.14 and 5.12, so a code's number and name never move.
 struct DiagnosticCodeTests {
     @Test func theSourceTextCodesAreTheTableOfLexicalDiagnostics() throws {
         let rows = try Specification.section("4.14 Lexical diagnostics").filter { $0.hasPrefix("| N10") }
@@ -74,6 +74,16 @@ struct DiagnosticCodeTests {
         }
         #expect(table.count == 23)
         #expect(DiagnosticCode.sourceText.map { "\($0) \($0.name)" } == table)
+    }
+
+    @Test func theSyntaxCodesAreTheSyntaxRowsOfTheTableOfSyntaxDiagnostics() throws {
+        let rows = try Specification.section("5.12 Syntax diagnostics").filter { $0.hasPrefix("| N10") }
+        let table = rows.compactMap { row -> String? in
+            let columns = row.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+            return columns[2] == "syntax" ? "\(columns[0]) \(columns[1])" : nil
+        }
+        #expect(table.count == 16)
+        #expect(DiagnosticCode.syntax.map { "\($0) \($0.name)" } == table)
     }
 
     @Test func aCodeIsWrittenWithFourDigits() {
