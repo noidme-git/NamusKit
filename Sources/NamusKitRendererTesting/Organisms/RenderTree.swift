@@ -78,31 +78,48 @@ public struct RenderTree {
         sensitiveArguments: Set<Identifier> = [],
         settings: Settings = Settings()
     ) async -> String {
+        let lines = await draw(screen, arguments: arguments, sensitiveArguments: sensitiveArguments, settings: settings)
+            .lines
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// The work drawing `screen` with `arguments` takes, under `settings`, once its sources first reported: the same
+    /// walk as its outline, counting the nodes and rows it draws and the formulas it evaluates, which the limits bound.
+    package func work(
+        of screen: Identifier,
+        arguments: [Identifier: Value] = [:],
+        sensitiveArguments: Set<Identifier> = [],
+        settings: Settings = Settings()
+    ) async -> Work {
+        await draw(screen, arguments: arguments, sensitiveArguments: sensitiveArguments, settings: settings).work
+    }
+
+    /// Draws `screen` as the outline walks it, counting its work. The formulas are counted from its sources' first
+    /// report to the walk's end, which never waits, so only the drawing's own evaluations are counted.
+    private func draw(
+        _ screen: Identifier,
+        arguments: [Identifier: Value],
+        sensitiveArguments: Set<Identifier>,
+        settings: Settings
+    ) async -> (lines: [String], work: Work) {
         apply(settings)
         let instance = ScreenInstance(screen: screen, arguments: arguments, sensitiveArguments: sensitiveArguments)
         guard let definition = runtime.app.screens[screen], let session = runtime.prepare(instance) else {
-            return header(settings) + "\nfallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)\n"
+            return ([header(settings), "fallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)"], Work())
         }
         await session.settled()
-        let context = ScreenContext(runtime: runtime, session: session)
-        var lines = [header(settings)]
-        if let title = definition.title.flatMap({ context.text($0, locals: LocalScope()) }) {
-            lines.append("title \(Self.quoted(title))")
+        runtime.evaluationCount = EvaluationCount()
+        defer { runtime.evaluationCount = nil }
+        var drawing = Drawing(context: ScreenContext(runtime: runtime, session: session), lines: [header(settings)])
+        drawing.draw(definition)
+        var work = drawing.work
+        if let count = runtime.evaluationCount {
+            work.evaluations = count.evaluations
+            work.steps = count.steps
+            work.mostSteps = count.mostSteps
+            work.exhausted = count.exhausted
         }
-        for (index, entry) in definition.toolbar.enumerated() {
-            lines.append("toolbar \(entry.placement.rawValue):")
-            walk(entry.item, at: JSONPointer(tokens: ["toolbar", String(index), "item"]), locals: LocalScope(),
-                 context: context, depth: 1, into: &lines)
-        }
-        lines.append("body:")
-        walk(definition.body, at: JSONPointer(tokens: ["body"]), locals: LocalScope(), context: context, depth: 1,
-             into: &lines)
-        if let bar = definition.bottomBar {
-            lines.append("bottomBar:")
-            walk(bar, at: JSONPointer(tokens: ["bottomBar"]), locals: LocalScope(), context: context, depth: 1,
-                 into: &lines)
-        }
-        return lines.joined(separator: "\n") + "\n"
+        return (drawing.lines, work)
     }
 
     private func apply(_ settings: Settings) {
@@ -118,114 +135,6 @@ public struct RenderTree {
         let family = settings.family.map(\.rawValue) ?? runtime.themeID.rawValue
         return "theme=\(family) direction=\(settings.layoutDirection) scheme=\(settings.colorScheme) "
             + "type=\(settings.dynamicTypeSize) locale=\(settings.locale)"
-    }
-
-    // MARK: Walking
-
-    private func walk(
-        _ node: Node,
-        at path: JSONPointer,
-        locals: LocalScope,
-        context: ScreenContext,
-        depth: Int,
-        into lines: inout [String]
-    ) {
-        let indent = String(repeating: "  ", count: depth)
-        switch context.resolve(node, at: path, locals: locals) {
-        case .hidden:
-            return
-        case .fallback(let reason, let fallback):
-            lines += fallbackLines((reason, fallback), at: path, locals: locals, context: context, depth: depth)
-        case .component(let resolved, let modifiers):
-            lines.append(indent + Self.describe(resolved, modifiers))
-            contents(of: resolved, context: context, depth: depth + 1, into: &lines)
-        }
-    }
-
-    /// The lines of a node's fallback, as the renderer draws it: the node's own, or the neutral placeholder.
-    private func fallbackLines(
-        _ fallback: (reason: FallbackReason, node: Node?),
-        at path: JSONPointer,
-        locals: LocalScope,
-        context: ScreenContext,
-        depth: Int
-    ) -> [String] {
-        let indent = String(repeating: "  ", count: depth)
-        var lines = [indent + "fallback(\(fallback.reason.kind)) \(path)"]
-        if let node = fallback.node {
-            walk(node, at: path.appending("fallback"), locals: locals, context: context, depth: depth + 1, into: &lines)
-        } else {
-            lines.append(indent + "  ImagePlaceholder reason=failed label=\(Self.quoted("Couldn't show this"))")
-        }
-        return lines
-    }
-
-    /// The lines of a `ForEach`'s rows, or of its fallback when it dropped every item, as the renderer draws them.
-    private func forEachLines(of node: ResolvedNode, context: ScreenContext, depth: Int) -> [String] {
-        let indent = String(repeating: "  ", count: depth)
-        guard let content = node.node.slots["content"] else { return [] }
-        let result = context.forEachContent(of: node)
-        var lines = result.dropped > 0 ? [indent + "dropped \(result.dropped)"] : []
-        switch result {
-        case .fallback:
-            let fallback = (FallbackReason.propertyUnavailable("key"), node.node.fallback)
-            lines += fallbackLines(fallback, at: node.path, locals: node.locals, context: context, depth: depth)
-        case .rows(let rows, _):
-            for row in rows {
-                lines.append(indent + "row")
-                walk(content, at: node.path.appending("slots").appending("content"), locals: row.locals,
-                     context: context, depth: depth + 1, into: &lines)
-            }
-        }
-        return lines
-    }
-
-    private func contents(of node: ResolvedNode, context: ScreenContext, depth: Int, into lines: inout [String]) {
-        let indent = String(repeating: "  ", count: depth)
-        switch node.type {
-        case .forEach:
-            lines += forEachLines(of: node, context: context, depth: depth)
-        case .dataPhase:
-            guard let source = context.source(of: node.node) else {
-                lines.append(indent + "fallback(\(FallbackReason.propertyUnavailable("data").kind)) \(node.path)")
-                return
-            }
-            let phase = source.cell.state.phase
-            lines.append(indent + "phase=\(phase.rawValue)")
-            let order: [Identifier] = switch phase {
-            case .loading: ["loading"]
-            case .loaded: ["loaded"]
-            case .empty: ["empty", "loaded"]
-            case .failed: ["failed"]
-            }
-            if let name = order.first(where: { node.node.slots[$0] != nil }), let slot = node.node.slots[name] {
-                walk(slot, at: node.path.appending("slots").appending(name.rawValue), locals: node.locals,
-                     context: context, depth: depth, into: &lines)
-            } else if phase == .loading {
-                lines.append(indent + "ProgressView")
-            } else if phase == .failed {
-                lines.append(indent + "EmptyState title=\(Self.quoted("That didn't work")) retry")
-            }
-        case .fragment:
-            switch context.fragment(of: node.node, locals: node.locals) {
-            case .fragment(let fragment, let scope):
-                walk(fragment.body, at: node.path.appending("fragment"), locals: scope, context: context,
-                     depth: depth, into: &lines)
-            case .unavailable(let reason):
-                lines.append(indent + "fallback(\(reason.kind)) \(node.path)")
-            }
-        default:
-            for name in node.node.slots.keys.sorted() {
-                guard let slot = node.node.slots[name] else { continue }
-                lines.append(indent + "slot \(name):")
-                walk(slot, at: node.path.appending("slots").appending(name.rawValue), locals: node.locals,
-                     context: context, depth: depth + 1, into: &lines)
-            }
-            for (index, child) in node.node.children.enumerated() {
-                walk(child, at: node.path.appending("children").appending(index), locals: node.locals,
-                     context: context, depth: depth, into: &lines)
-            }
-        }
     }
 
     // MARK: Describing
@@ -295,11 +204,133 @@ public struct RenderTree {
     }
 
     /// `text` in quotes, with quotes, backslashes and line breaks escaped.
-    private static func quoted(_ text: String) -> String {
+    fileprivate static func quoted(_ text: String) -> String {
         let escaped = text
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
             .replacingOccurrences(of: "\n", with: "\\n")
         return "\"\(escaped)\""
+    }
+}
+
+/// A screen being drawn for its outline: the context its nodes resolve in, the outline's lines so far, and the work
+/// they took. It walks the same resolution the renderer's views draw from, in the order they draw it.
+@MainActor
+private struct Drawing {
+    let context: ScreenContext
+    var lines: [String]
+    var work = RenderTree.Work()
+
+    /// Draws `definition`: its title, its toolbar, its body and its bottom bar.
+    mutating func draw(_ definition: ScreenDefinition) {
+        if let title = definition.title.flatMap({ context.text($0, locals: LocalScope()) }) {
+            lines.append("title \(RenderTree.quoted(title))")
+        }
+        for (index, entry) in definition.toolbar.enumerated() {
+            lines.append("toolbar \(entry.placement.rawValue):")
+            let path = JSONPointer(tokens: ["toolbar", String(index), "item"])
+            walk(entry.item, at: path, locals: LocalScope(), depth: 1)
+        }
+        lines.append("body:")
+        walk(definition.body, at: JSONPointer(tokens: ["body"]), locals: LocalScope(), depth: 1)
+        if let bar = definition.bottomBar {
+            lines.append("bottomBar:")
+            walk(bar, at: JSONPointer(tokens: ["bottomBar"]), locals: LocalScope(), depth: 1)
+        }
+    }
+
+    private mutating func walk(_ node: Node, at path: JSONPointer, locals: LocalScope, depth: Int) {
+        let indent = String(repeating: "  ", count: depth)
+        switch context.resolve(node, at: path, locals: locals) {
+        case .hidden:
+            return
+        case .fallback(let reason, let fallback):
+            drawFallback((reason, fallback), at: path, locals: locals, depth: depth)
+        case .component(let resolved, let modifiers):
+            lines.append(indent + RenderTree.describe(resolved, modifiers))
+            work.nodes += 1
+            contents(of: resolved, depth: depth + 1)
+        }
+    }
+
+    /// A node's fallback, as the renderer draws it: the node's own, or the neutral placeholder.
+    private mutating func drawFallback(
+        _ fallback: (reason: FallbackReason, node: Node?),
+        at path: JSONPointer,
+        locals: LocalScope,
+        depth: Int
+    ) {
+        let indent = String(repeating: "  ", count: depth)
+        lines.append(indent + "fallback(\(fallback.reason.kind)) \(path)")
+        if let node = fallback.node {
+            walk(node, at: path.appending("fallback"), locals: locals, depth: depth + 1)
+        } else {
+            lines.append(indent + "  ImagePlaceholder reason=failed label=\(RenderTree.quoted("Couldn't show this"))")
+        }
+    }
+
+    /// A `ForEach`'s rows, or its fallback when it dropped every item, as the renderer draws them.
+    private mutating func drawRows(of node: ResolvedNode, depth: Int) {
+        let indent = String(repeating: "  ", count: depth)
+        guard let content = node.node.slots["content"] else { return }
+        let result = context.forEachContent(of: node)
+        if result.dropped > 0 { lines.append(indent + "dropped \(result.dropped)") }
+        switch result {
+        case .fallback:
+            let fallback = (FallbackReason.propertyUnavailable("key"), node.node.fallback)
+            drawFallback(fallback, at: node.path, locals: node.locals, depth: depth)
+        case .rows(let rows, _):
+            work.mostRows = max(work.mostRows, rows.count)
+            for row in rows {
+                lines.append(indent + "row")
+                walk(content, at: node.path.appending("slots").appending("content"), locals: row.locals,
+                     depth: depth + 1)
+            }
+        }
+    }
+
+    private mutating func contents(of node: ResolvedNode, depth: Int) {
+        let indent = String(repeating: "  ", count: depth)
+        switch node.type {
+        case .forEach:
+            drawRows(of: node, depth: depth)
+        case .dataPhase:
+            guard let source = context.source(of: node.node) else {
+                lines.append(indent + "fallback(\(FallbackReason.propertyUnavailable("data").kind)) \(node.path)")
+                return
+            }
+            let phase = source.cell.state.phase
+            lines.append(indent + "phase=\(phase.rawValue)")
+            let order: [Identifier] = switch phase {
+            case .loading: ["loading"]
+            case .loaded: ["loaded"]
+            case .empty: ["empty", "loaded"]
+            case .failed: ["failed"]
+            }
+            if let name = order.first(where: { node.node.slots[$0] != nil }), let slot = node.node.slots[name] {
+                walk(slot, at: node.path.appending("slots").appending(name.rawValue), locals: node.locals, depth: depth)
+            } else if phase == .loading {
+                lines.append(indent + "ProgressView")
+            } else if phase == .failed {
+                lines.append(indent + "EmptyState title=\(RenderTree.quoted("That didn't work")) retry")
+            }
+        case .fragment:
+            switch context.fragment(of: node.node, locals: node.locals) {
+            case .fragment(let fragment, let scope):
+                walk(fragment.body, at: node.path.appending("fragment"), locals: scope, depth: depth)
+            case .unavailable(let reason):
+                lines.append(indent + "fallback(\(reason.kind)) \(node.path)")
+            }
+        default:
+            for name in node.node.slots.keys.sorted() {
+                guard let slot = node.node.slots[name] else { continue }
+                lines.append(indent + "slot \(name):")
+                walk(slot, at: node.path.appending("slots").appending(name.rawValue), locals: node.locals,
+                     depth: depth + 1)
+            }
+            for (index, child) in node.node.children.enumerated() {
+                walk(child, at: node.path.appending("children").appending(index), locals: node.locals, depth: depth)
+            }
+        }
     }
 }

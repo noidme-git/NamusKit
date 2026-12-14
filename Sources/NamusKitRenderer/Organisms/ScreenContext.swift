@@ -40,9 +40,13 @@ package struct ScreenContext {
 
     // MARK: Formulas
 
-    /// The value of `formula` in this screen, with `locals` and `roots` in scope; nil when it has none.
+    /// The value of `formula` in this screen, with `locals` and `roots` in scope; nil when it has none. Every formula
+    /// the renderer evaluates comes here, so the runtime's ``AppRuntime/evaluationCount``, while kept, counts them all.
     func evaluate(_ formula: Formula, locals: LocalScope, roots: ActionRoots = ActionRoots()) -> Value? {
-        try? runtime.evaluator.evaluate(formula, in: scope(for: formula, locals: locals, roots: roots))
+        let bound = scope(for: formula, locals: locals, roots: roots)
+        let evaluation = runtime.evaluator.evaluation(of: formula, in: bound)
+        runtime.evaluationCount?.count(evaluation)
+        return try? evaluation.value.get()
     }
 
     /// Whether `formula` is true; false when it has no value, as an `if` counts it.

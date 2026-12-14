@@ -50,6 +50,9 @@ package final class AppRuntime {
     @ObservationIgnored let navigation: NavigationModel
     /// Computes formulas, held to the app's step budget.
     @ObservationIgnored let evaluator: FormulaEvaluator
+    /// The formulas evaluated and the steps they took, counted while a test or a tool measures the work drawing takes;
+    /// nil, and nothing counted, otherwise.
+    @ObservationIgnored package var evaluationCount: EvaluationCount?
     /// Spaces out repeated log lines.
     @ObservationIgnored let throttle: LogThrottle
     /// The log, under "renderer".
