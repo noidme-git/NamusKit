@@ -139,6 +139,18 @@ enum LoggedComponent: String, CaseIterable {
     case shutterButton
     /// ``ThemePicker``: a family and an appearance chosen.
     case themePicker
+    /// ``ChoiceGroup``: rows chosen and cleared, the selection, and disabled rows shown.
+    case choiceGroup
+    /// ``FactList``: all the facts shown.
+    case factList
+    /// ``PriceBreakdown``: how many lines it shows, and the details hidden or shown.
+    case priceBreakdown
+    /// ``RatingBreakdown``: a review started.
+    case ratingBreakdown
+    /// ``SwatchPicker``: swatches chosen, all shown, and the choice.
+    case swatchPicker
+    /// ``FilterBar``: the filters opened, tokens removed, all cleared, and how many apply.
+    case filterBar
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -208,6 +220,12 @@ enum LoggedComponent: String, CaseIterable {
         case .securityCodeCard: SecurityCodeCardEvents.category
         case .shutterButton: ShutterButtonEvents.category
         case .themePicker: ThemePickerEvents.category
+        case .choiceGroup: ChoiceGroupEvents.category
+        case .factList: FactListEvents.category
+        case .priceBreakdown: PriceBreakdownEvents.category
+        case .ratingBreakdown: RatingBreakdownEvents.category
+        case .swatchPicker: SwatchPickerEvents.category
+        case .filterBar: FilterBarEvents.category
         }
     }
 

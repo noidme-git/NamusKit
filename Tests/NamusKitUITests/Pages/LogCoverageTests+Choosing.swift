@@ -1,0 +1,156 @@
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    // MARK: - Driving the choosing, facts, prices and filters, as ``drive(_:into:)`` asks
+
+    /// One of the options the choice group's drive offers: an identifier, and whether it's full.
+    private struct Slot: Identifiable {
+        let id: String
+        var isFull = false
+    }
+
+    /// Draws a ``ChoiceGroup`` with a disabled row, changes its selection as the app would, then chooses a row through
+    /// the seam its rows call, and returns what it writes.
+    static func driveChoiceGroup(_ log: Log) -> [Written] {
+        let slots = [Slot(id: appText), Slot(id: "b"), Slot(id: "c", isFull: true)]
+        func group(_ chosen: String?) -> some View {
+            ChoiceGroup(appText, options: slots, selection: .constant(chosen)) { _ in
+                Text(verbatim: appText)
+            } disabledReason: { slot in
+                slot.isFull ? Text(verbatim: appText) : nil
+            }
+            .log(log)
+        }
+        let stage = Stage(group(appText))
+        stage.show(group("b"))
+        let chosen = HeldValue<String?>("b")
+        ChoiceGroupLook.choose(
+            appText,
+            at: 0,
+            selection: .single(chosen.binding),
+            options: slots.map { ChoiceGroupOption(id: $0.id, isEnabled: !$0.isFull) },
+            events: ChoiceGroupEvents(log: log)
+        )
+        let several = HeldValue<Set<String>>([appText])
+        ChoiceGroupLook.choose(
+            appText,
+            at: 0,
+            selection: .multiple(several.binding, limit: nil),
+            options: slots.map { ChoiceGroupOption(id: $0.id, isEnabled: !$0.isFull) },
+            events: ChoiceGroupEvents(log: log)
+        )
+        return [
+            Written(.debug, "disabledShown index=2"),
+            Written(.debug, "selection id=<redacted>"),
+            Written(.info, "chosen index=0"),
+            Written(.info, "cleared index=0")
+        ]
+    }
+
+    /// Draws a collapsed ``FactList``, then shows all its facts through the seam its header's button calls.
+    static func driveFactList(_ log: Log) -> [Written] {
+        let facts = (0..<3).map { index in
+            Fact(id: "\(index)", label: Text(verbatim: appText), value: .shown(Text(verbatim: appText)))
+        }
+        _ = Stage(FactList(appText, facts: facts, collapsedCount: 1).log(log))
+        let isShowingAll = HeldValue(false)
+        FactListLook.showAll(
+            isShowingAll.binding,
+            revealing: 2,
+            motion: ResolvedTheme(theme: .solid, settings: .standard).motion,
+            events: FactListEvents(log: log)
+        )
+        return [Written(.info, "showAll"), Written(.debug, "revealed count=2")]
+    }
+
+    /// Draws a ``PriceBreakdown``, changes its lines, hides its details through the seam its button calls, then takes
+    /// it away.
+    static func drivePriceBreakdown(_ log: Log) -> [Written] {
+        func breakdown(_ count: Int, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                PriceBreakdown(
+                    lines: (0..<count).map { Fact(id: "\($0)", label: Text(verbatim: appText), value: .concealed) },
+                    total: Price(amount: 1_240, currencyCode: "INR")
+                )
+            }
+            .log(log)
+        }
+        let stage = Stage(breakdown(2))
+        stage.show(breakdown(3))
+        let isExpanded = HeldValue(true)
+        PriceBreakdownLook.toggleDetails(
+            isExpanded.binding,
+            motion: ResolvedTheme(theme: .solid, settings: .standard).motion,
+            events: PriceBreakdownEvents(log: log)
+        )
+        stage.show(breakdown(3, isShown: false))
+        return [
+            Written(.debug, "shown lines=2"),
+            Written(.debug, "changed lines=3"),
+            Written(.info, "detailsToggled isExpanded=false"),
+            Written(.debug, "disappeared")
+        ]
+    }
+
+    /// Draws a ``RatingBreakdown``, then starts a review through the seam its button calls.
+    static func driveRatingBreakdown(_ log: Log) -> [Written] {
+        let summary = RatingSummary(average: 4, count: 3, distribution: [5: 1, 4: 1, 3: 1])
+        _ = Stage(RatingBreakdown(summary, selection: .constant(5)) {}.log(log))
+        RatingBreakdownLook.write(events: RatingBreakdownEvents(log: log)) {}
+        return [Written(.info, "writeTapped")]
+    }
+
+    /// Draws a ``SwatchPicker``, changes its choice to an unavailable swatch as the app would, then chooses one and
+    /// shows all through the seams its buttons call.
+    static func driveSwatchPicker(_ log: Log) -> [Written] {
+        let options = [
+            SwatchPicker.Option(id: appText, name: Text(verbatim: appText), fill: .color(.blue)),
+            SwatchPicker.Option(id: "b", name: Text(verbatim: appText), fill: .color(.green), isAvailable: false)
+        ]
+        func picker(_ chosen: String?) -> some View {
+            SwatchPicker(appText, options: options, selection: .constant(chosen)).log(log)
+        }
+        let stage = Stage(picker(appText))
+        stage.show(picker("b"))
+        let chosen = HeldValue<String?>("b")
+        SwatchPickerLook.choose(options[0], at: 0, selection: chosen.binding, events: SwatchPickerEvents(log: log))
+        let isShowingAll = HeldValue(false)
+        SwatchPickerLook.showAll(
+            isShowingAll.binding,
+            motion: ResolvedTheme(theme: .solid, settings: .standard).motion,
+            events: SwatchPickerEvents(log: log)
+        )
+        return [
+            Written(.debug, "selection index=1"),
+            Written(.debug, "unavailableChosen index=1"),
+            Written(.info, "chosen index=0"),
+            Written(.info, "showAll")
+        ]
+    }
+
+    /// Draws a ``FilterBar`` with filters applied, then removes a token, clears all and opens the filters through
+    /// the seams its buttons call.
+    static func driveFilterBar(_ log: Log) -> [Written] {
+        let facet = FilterFacet(id: appText, title: Text(verbatim: appText), kind: .options([
+            FilterFacet.Option(id: appText, title: Text(verbatim: appText)),
+            FilterFacet.Option(id: "b", title: Text(verbatim: appText))
+        ], allowsMultiple: true))
+        var filters = FilterSelection()
+        filters.set(.options([appText, "b"]), for: facet)
+        _ = Stage(FilterBar(selection: .constant(filters), facets: [facet]) {}.log(log))
+        let selection = HeldValue(filters)
+        let events = FilterBarEvents(log: log)
+        let tokens = FilterBarLook.tokens(filters, facets: [facet])
+        FilterBarLook.remove(tokens[1], at: 1, from: selection.binding, facets: [facet], events: events)
+        FilterBarLook.clearAll(selection.binding, events: events)
+        FilterBarLook.showFilters(events: events) {}
+        return [
+            Written(.debug, "appliedCount count=1"),
+            Written(.info, "tokenRemoved index=1"),
+            Written(.info, "clearedAll count=1"),
+            Written(.info, "filtersOpened")
+        ]
+    }
+}

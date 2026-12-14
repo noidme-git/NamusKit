@@ -33,6 +33,8 @@ extension LogCoverageTests {
         case .factRow, .factRowConcealed, .factRowEmphasized:
             // The row only draws; the concealment over a hidden value writes as it's hidden or shown.
             .writes(.concealed)
+        case .factList, .factListCollapsed:
+            .writes(.factList)
         }
     }
 
@@ -151,7 +153,7 @@ extension LogCoverageTests {
 
     /// What one of the input samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `InputSampleView`.
-    static func inputDuty(of sample: InputSample) -> Duty {
+    static func inputDuty(of sample: InputSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .quantityStepper, .quantityStepperAtMinimum, .quantityStepperUpdating:
             .writes(.quantityStepper)
@@ -169,6 +171,13 @@ extension LogCoverageTests {
             .writes(.suggestionChips)
         case .holdToConfirmButton:
             .writes(.holdToConfirmButton)
+        case .choiceGroup, .choiceGroupMultiple, .paymentMethodRow:
+            // A payment method's row only draws; the group around it writes the choice.
+            .writes(.choiceGroup)
+        case .swatchPicker, .swatchPickerOverflow:
+            .writes(.swatchPicker)
+        case .filterBar:
+            .writes(.filterBar)
         }
     }
 
@@ -190,6 +199,10 @@ extension LogCoverageTests {
             .writes(.quotaMeter)
         case .receiptRow, .receiptRowMember:
             .silent(.receiptRow)
+        case .priceBreakdown:
+            .writes(.priceBreakdown)
+        case .ratingBreakdown, .ratingBreakdownEmpty:
+            .writes(.ratingBreakdown)
         }
     }
 }

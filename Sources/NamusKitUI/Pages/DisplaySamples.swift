@@ -20,6 +20,9 @@ enum DisplaySample: String, CaseIterable {
     case quotaMeterUnlimited
     case receiptRow
     case receiptRowMember
+    case priceBreakdown
+    case ratingBreakdown
+    case ratingBreakdownEmpty
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -29,6 +32,12 @@ struct DisplaySampleView: View {
     static let price = Price(amount: 499, currencyCode: "INR")
     static let original = Price(amount: 999, currencyCode: "INR")
     static let rating = RatingSummary(average: 4.3, count: 1_204)
+    static let ratings = RatingSummary(average: 4.3, count: 1_204, distribution: [5: 812, 4: 220, 3: 90, 2: 40, 1: 42])
+    static let lines = [
+        Fact(id: "items", label: Text(verbatim: "Items (3)"), value: .shown(Text(verbatim: "₹1,400"))),
+        Fact(id: "delivery", label: Text(verbatim: "Delivery"), value: .shown(Text(verbatim: "Free"))),
+        Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40")))
+    ]
     private static let photoSide: CGFloat = 120
     private static let barWidth: CGFloat = 340
     private static let rowWidth: CGFloat = 280
@@ -104,6 +113,15 @@ struct DisplaySampleView: View {
                 .frame(width: Self.rowWidth)
         case .receiptRowMember:
             ReceiptRow(member: "Ada Lovelace", date: Self.moment)
+                .frame(width: Self.rowWidth)
+        case .priceBreakdown:
+            PriceBreakdown(lines: Self.lines, total: Price(amount: 1_240, currencyCode: "INR"), savings: Self.original)
+                .frame(width: Self.rowWidth)
+        case .ratingBreakdown:
+            RatingBreakdown(Self.ratings, selection: .constant(5)) {}
+                .frame(width: Self.rowWidth)
+        case .ratingBreakdownEmpty:
+            RatingBreakdown(RatingSummary(average: 0, count: 0), selection: .constant(nil)) {}
                 .frame(width: Self.rowWidth)
         }
     }

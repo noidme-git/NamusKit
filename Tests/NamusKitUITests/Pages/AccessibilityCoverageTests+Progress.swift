@@ -47,7 +47,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the content samples.
-    static func contentReading(of sample: ContentSample) -> Reading {
+    static func contentReading(of sample: ContentSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .ratingPicker:
             ratingPicker(title: RatingPickerLook.defaultTitle, rating: 3)
@@ -69,6 +69,8 @@ extension AccessibilityCoverageTests {
             .element(FactRowLook.accessibility)
         case .factRowConcealed:
             .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
+        case .factList, .factListCollapsed:
+            .element(FactRowLook.accessibility)
         }
     }
 
@@ -81,8 +83,9 @@ extension AccessibilityCoverageTests {
         )
     }
 
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the input samples.
-    static func inputReading(of sample: InputSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+    static func inputReading(of sample: InputSample) -> Reading {
         switch sample {
         case .quantityStepper:
             .element(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true))
@@ -132,8 +135,19 @@ extension AccessibilityCoverageTests {
             )
         case .holdToConfirmButton:
             .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
+        case .choiceGroup, .choiceGroupMultiple:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .paymentMethodRow:
+            .element(PaymentMethodRowLook.feeAccessibility(Price(amount: 40, currencyCode: "INR")))
+        case .swatchPicker:
+            .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
+        case .swatchPickerOverflow:
+            .element(SwatchPickerLook.overflowAccessibility(1))
+        case .filterBar:
+            .element(FilterBarLook.filtersAccessibility(applied: 2))
         }
     }
+    // swiftlint:enable cyclomatic_complexity function_body_length
 
     /// What VoiceOver gets from one of the display samples.
     static func displayReading(of sample: DisplaySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
@@ -175,6 +189,12 @@ extension AccessibilityCoverageTests {
             receipt(.status(.read))
         case .receiptRowMember:
             receipt(.member(name: "Ada Lovelace", image: nil, colorSeed: nil))
+        case .priceBreakdown:
+            .element(PriceBreakdownLook.detailsAccessibility(isExpanded: true))
+        case .ratingBreakdown:
+            .element(RatingIndicatorLook.accessibility(DisplaySampleView.ratings))
+        case .ratingBreakdownEmpty:
+            .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
         }
     }
 

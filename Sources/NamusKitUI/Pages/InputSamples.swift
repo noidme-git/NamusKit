@@ -16,6 +16,12 @@ enum InputSample: String, CaseIterable {
     case pollOptionRowResults
     case suggestionChips
     case holdToConfirmButton
+    case choiceGroup
+    case choiceGroupMultiple
+    case paymentMethodRow
+    case swatchPicker
+    case swatchPickerOverflow
+    case filterBar
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -93,6 +99,88 @@ struct InputSampleView: View {
                 tone: .danger,
                 confirmationTitle: Text(verbatim: "Delete your account?")
             ) {}
+        case .choiceGroup:
+            ChoiceGroup(Text(verbatim: "Delivery slot"), options: Self.slots, selection: .constant("morning")) { slot in
+                Text(verbatim: slot.name)
+            } disabledReason: { slot in
+                slot.isFull ? Text(verbatim: "Full") : nil
+            }
+            .frame(width: Self.rowWidth)
+        case .choiceGroupMultiple:
+            ChoiceGroup(
+                Text(verbatim: "What's wrong?"),
+                options: Self.reasons,
+                selection: .constant(["spam"])
+            ) { reason in
+                Text(verbatim: reason.name)
+            }
+            .frame(width: Self.rowWidth)
+        case .paymentMethodRow:
+            ChoiceGroup(Text(verbatim: "Pay with"), options: Self.methods, selection: .constant("upi")) { method in
+                PaymentMethodRow(
+                    Text(verbatim: method.name),
+                    detail: method.id == "upi" ? Text(verbatim: "Any UPI app") : nil,
+                    fee: method.id == "cash" ? Price(amount: 40, currencyCode: "INR") : nil,
+                    badge: method.id == "upi" ? Text(verbatim: "Popular") : nil
+                )
+            }
+            .frame(width: Self.rowWidth)
+        case .swatchPicker:
+            SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant("navy"))
+                .frame(width: Self.rowWidth)
+        case .swatchPickerOverflow:
+            SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant(nil), maximumShown: 2)
+                .frame(width: Self.rowWidth)
+        case .filterBar:
+            FilterBar(selection: .constant(Self.filters), facets: Self.facets) {} sort: {
+                SortMenu(options: Self.orders, selection: .constant("relevance"))
+            }
+            .frame(width: 360)
         }
+    }
+
+    /// An option of the choice group samples: an identifier, its name, and whether it's full.
+    struct Choice: Identifiable {
+        let id: String
+        let name: String
+        var isFull = false
+    }
+
+    static let slots = [
+        Choice(id: "morning", name: "Morning, 9 to 12"),
+        Choice(id: "evening", name: "Evening, 6 to 9", isFull: true)
+    ]
+    static let reasons = [Choice(id: "spam", name: "Spam"), Choice(id: "abuse", name: "Abuse")]
+    static let methods = [Choice(id: "upi", name: "UPI"), Choice(id: "cash", name: "Cash on delivery")]
+    static let colours = [
+        SwatchPicker.Option(
+            id: "navy",
+            name: Text(verbatim: "Navy"),
+            fill: .color(Color(red: 0.1, green: 0.2, blue: 0.45))
+        ),
+        SwatchPicker.Option(
+            id: "olive",
+            name: Text(verbatim: "Olive"),
+            fill: .color(Color(red: 0.5, green: 0.5, blue: 0.2)),
+            isAvailable: false
+        ),
+        SwatchPicker.Option(
+            id: "rust",
+            name: Text(verbatim: "Rust"),
+            fill: .color(Color(red: 0.7, green: 0.3, blue: 0.1))
+        )
+    ]
+    static let facets = [
+        FilterFacet(id: "colour", title: Text(verbatim: "Colour"), kind: .options([
+            FilterFacet.Option(id: "red", title: Text(verbatim: "Red")),
+            FilterFacet.Option(id: "blue", title: Text(verbatim: "Blue"))
+        ], allowsMultiple: true)),
+        FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
+    ]
+    static var filters: FilterSelection {
+        var selection = FilterSelection()
+        selection.set(.options(["red"]), for: facets[0])
+        selection.set(.toggledOn, for: facets[1])
+        return selection
     }
 }
