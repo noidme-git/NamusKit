@@ -1,0 +1,5 @@
+screen Types() {
+  state grid: list<list<integer>> plain = []
+  state wait: duration plain = 90s
+  state price: decimal plain = 499.00
+}

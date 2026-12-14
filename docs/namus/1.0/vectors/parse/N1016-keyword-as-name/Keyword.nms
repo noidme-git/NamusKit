@@ -1,0 +1,3 @@
+screen Keyword() {
+  state for: integer plain = 0
+}

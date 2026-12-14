@@ -1,0 +1,42 @@
+func a1(a: bool, b: bool, c: bool) -> bool {
+  return !(a || b) && c
+}
+
+func a2() -> Status {
+  return .failed(reason: .offline)
+}
+
+func a3() -> Size {
+  return .small
+}
+
+func a4(xs: list<integer>) -> list<integer> {
+  return sort(xs, (x, y) => x < y)
+}
+
+func a5() -> bool {
+  return [1, 2] == []
+}
+
+func a6() -> bool {
+  return ["a": 1] == [:]
+}
+
+func a7() -> integer {
+  return f($count.value)
+}
+
+func a8(p: Product) -> Product {
+  return p.with(price: 2, title: "t")
+}
+
+func a9() -> Product {
+  return Product(id: "p")
+}
+
+func a10() -> string {
+  return """
+    Two
+    lines
+    """
+}

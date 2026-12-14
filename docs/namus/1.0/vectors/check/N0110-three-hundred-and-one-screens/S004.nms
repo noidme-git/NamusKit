@@ -1,0 +1,5 @@
+screen S004() {
+  body {
+    Text(verbatim("S"))
+  }
+}

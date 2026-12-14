@@ -1,0 +1,7 @@
+screen Tags() {
+  state tags: list<string> plain = [
+    // the defaults
+    "new",
+    "sale",
+  ]
+}

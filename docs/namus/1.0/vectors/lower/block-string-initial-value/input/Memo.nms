@@ -1,0 +1,9 @@
+screen Memo() {
+  state text: string plain = """
+    One line
+    """
+
+  body {
+    Text(text)
+  }
+}

@@ -1,0 +1,27 @@
+app Golden {
+  edition: 1
+  locales: ["en"]
+  root: Home()
+  settings: "settings"
+  sourceLocale: "en"
+  stringTable: "Golden"
+  theme: "plain"
+
+  needs api.send, link.open
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    route: .direct
+  }
+
+  backend vault {
+    allowsSensitive: true
+    baseURL: "https://vault.example.com/v1/"
+    route: .direct
+  }
+
+  link help {
+    params: ["topic": .string]
+    url: "https://help.example.com/{topic}"
+  }
+}

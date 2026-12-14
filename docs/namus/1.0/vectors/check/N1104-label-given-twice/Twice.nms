@@ -1,0 +1,5 @@
+screen Twice() {
+  body {
+    Text("Hi", role: .title, role: .body)
+  }
+}

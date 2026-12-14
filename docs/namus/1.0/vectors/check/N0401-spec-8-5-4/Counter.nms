@@ -1,0 +1,7 @@
+screen Counter() {
+  state count: integer plain = "one"
+
+  body {
+    Text("{count}")
+  }
+}

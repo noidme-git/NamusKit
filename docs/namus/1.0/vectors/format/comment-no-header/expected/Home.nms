@@ -1,0 +1,9 @@
+import format "acme/format"
+// Imports.
+import shop "acme/shop"
+
+screen Home() {
+  body {
+    Text(verbatim("Home"))
+  }
+}

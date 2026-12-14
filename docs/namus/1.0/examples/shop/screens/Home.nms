@@ -1,0 +1,50 @@
+screen Home() {
+  title: "Shop"
+  titleDisplay: .large
+
+  source products: loadable<list<ProductRow>> = shop.products()
+
+  on refresh { try await data.reload(products) }
+
+  body {
+    match products {
+      case .loading => ProgressView()
+      case .empty => EmptyState("Nothing here yet", systemImage: "bag")
+      case .failed =>
+        EmptyState(
+          "Couldn't load",
+          systemImage: "wifi.exclamationmark",
+          description: "Check your connection and try again.",
+        ) {
+          slot actions {
+            Button("Try Again", style: .secondary) {
+              on tap { try await data.reload(products) }
+            }
+          }
+        }
+      case .loaded(rows) =>
+        List {
+          for item in rows key item.id {
+            ListRow(item.title) {
+              slot trailing {
+                PriceText(item.price)
+              }
+              on tap { navigate.push(Product(productID: item.id)) }
+            }
+          }
+        }
+    }
+  }
+
+  toolbar {
+    ToolbarItem(placement: .primaryAction) {
+      HStack(spacing: .xxSmall) {
+        Icon(systemImage: "cart", name: "Cart")
+        if app.cartCount > 0 {
+          Badge(count: app.cartCount)
+        }
+      }
+      .a11y(combine: true)
+    }
+  }
+}

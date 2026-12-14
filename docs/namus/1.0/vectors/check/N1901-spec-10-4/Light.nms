@@ -1,0 +1,15 @@
+screen Light() {
+  state isOn: bool plain = false
+
+  action flip() {
+    if isOn {
+      isOn = false
+    } else {
+      isOn = true
+    }
+  }
+
+  body {
+    Text("Light")
+  }
+}

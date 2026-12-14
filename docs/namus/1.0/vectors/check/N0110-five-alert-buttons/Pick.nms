@@ -1,0 +1,14 @@
+screen Pick() {
+  alert choose {
+    title: "Choose"
+    button "One"
+    button "Two"
+    button "Three"
+    button "Four"
+    button "Five"
+  }
+
+  body {
+    Text("Pick")
+  }
+}

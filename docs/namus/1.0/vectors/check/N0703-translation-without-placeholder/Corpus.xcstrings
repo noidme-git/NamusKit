@@ -1,0 +1,16 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "left.td20c2fa2fa10": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बचे हुए"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

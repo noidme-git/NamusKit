@@ -1,0 +1,16 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "left.td20c2fa2fa10": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld बचे हैं, 50% छूट"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

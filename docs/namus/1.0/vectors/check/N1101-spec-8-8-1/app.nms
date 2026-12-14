@@ -1,0 +1,7 @@
+app Corpus {
+  locales: ["en"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+}

@@ -1,0 +1,8 @@
+molecule Note(text: string plain) {
+  VStack {
+    if text != "" {
+      Text(text)
+    }
+    .padding(.small)
+  }
+}

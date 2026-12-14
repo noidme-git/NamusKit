@@ -1,0 +1,26 @@
+screen Pick(xs: list<Item> plain, a: Item? plain, b: Item plain, x: integer plain,
+  y: integer plain, z: integer plain, p: integer? plain, q: integer? plain) {
+  state t1: string plain = ""
+  state t2: string plain = ""
+  state t3: string plain = ""
+  state t4: string plain = ""
+  state n1: integer plain = 0
+  state n2: integer plain = 0
+  state n3: integer plain = 0
+
+  action keep() {
+    t1 = xs[0].title
+    t2 = (a ?? b).title
+    t3 = take(xs, 2)[0].title
+    t4 = filter(xs, i => i.title != "")[0].title
+    n1 = x - y - z
+    n2 = x - (y - z)
+    n3 = p ?? q ?? 0
+  }
+
+  body {
+    Button("Keep") {
+      on tap { keep() }
+    }
+  }
+}

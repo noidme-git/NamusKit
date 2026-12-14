@@ -1,0 +1,7 @@
+screen Tags() {
+  state tags: list plain = []
+
+  body {
+    Text("Tags")
+  }
+}

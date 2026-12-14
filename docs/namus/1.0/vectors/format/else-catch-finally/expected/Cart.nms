@@ -1,0 +1,14 @@
+screen Cart() {
+  state isAdding: bool plain = false
+
+  action add() {
+    isAdding = true
+    do {
+      try await shop.add()
+    } catch {
+      alert.show(failed)
+    } finally {
+      isAdding = false
+    }
+  }
+}

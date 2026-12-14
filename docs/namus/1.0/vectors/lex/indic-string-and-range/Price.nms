@@ -1,0 +1,4 @@
+screen Price() {
+  state label: string plain = "क़ीमत ₹499"
+  state count: integer in 1...20 plain = 1
+}

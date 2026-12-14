@@ -1,0 +1,8 @@
+screen Titles() {
+  title: "One"
+  title: "Two"
+
+  body {
+    Text("Titles")
+  }
+}

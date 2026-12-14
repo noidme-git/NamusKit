@@ -1,0 +1,7 @@
+screen Days() {
+  state count: integer plain = 5d
+
+  body {
+    Text("{count}")
+  }
+}

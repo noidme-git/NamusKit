@@ -1,0 +1,25 @@
+app Shop {
+  edition: 1
+  imageHosts: ["img.shop.example"]
+  locales: ["en", "hi"]
+  root: Home()
+  settings: "settings"
+  sourceLocale: "en"
+  stringTable: "Namus"
+  theme: "brand"
+
+  needs api.send
+
+  persist state cartCount: integer in 0...999 plain = 0
+
+  backend shop {
+    baseURL: "https://api.shop.example/v1/"
+    credential: "session"
+    route: .direct
+    writeBudget: WriteBudget(burst: 20, refillPerSecond: 2)
+  }
+
+  deepLink "shop://product/{productID}" {
+    screen: Product
+  }
+}

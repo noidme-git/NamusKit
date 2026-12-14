@@ -1,0 +1,1 @@
+{"body":{"props":{"text":{"=":"screen.text"}},"type":"Text"},"id":"memo","kind":"screen","namus":"0.1","state":{"text":{"initial":"One line","type":"string"}}}

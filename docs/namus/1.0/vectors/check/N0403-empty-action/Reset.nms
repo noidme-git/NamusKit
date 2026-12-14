@@ -1,0 +1,9 @@
+screen Reset() {
+  action reset() {}
+
+  body {
+    Button("Reset") {
+      on tap { reset() }
+    }
+  }
+}

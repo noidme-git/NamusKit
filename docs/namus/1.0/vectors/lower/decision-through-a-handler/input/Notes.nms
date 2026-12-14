@@ -1,0 +1,17 @@
+screen Notes(note: string sensitive) {
+  state saved: bool sensitive = false
+
+  action save() {
+    if note != "x" {
+      saved = true
+    }
+  }
+
+  body {
+    if note != "" {
+      Button("Save") {
+        on tap { save() }
+      }
+    }
+  }
+}
