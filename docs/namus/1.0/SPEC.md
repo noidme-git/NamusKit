@@ -4064,10 +4064,13 @@ screen Pharmacy(prescription: string sensitive) {
 N0505 at line 4, column 37. The tap runs only when a prescription was given, so the plain state `orders`
 learns that it was. Write `state orders: integer sensitive = 0`.
 
-**Marks and the IR.** Some marks have no place in the IR: the marks on parameters, and `sensitive` on the
-result of an endpoint that an action calls. Nor do the rule for decisions and the sensitive status values
-of a source. The compiler checks them, and the IR does not carry them. A runtime applies the rules of 0.1
-to the declarations the IR does carry, and takes those declarations as the author's (11.4).
+**Marks and the IR.** The marks on a `state` and on a record field go to the IR as their `sensitive` key.
+The mark on an endpoint's result goes to the endpoint's `sensitive` key, `true` or `false`, and when the
+result is marked `sensitive`, a source that reads it is marked too (9.5.4). So a runtime holds what
+`api.send` gives, and a source, to the meaning the table above gives the mark (0.1 §4, §9). The marks on
+parameters have no place in the IR, nor do the rule for decisions and the sensitive status values of a
+source. The compiler checks them, and the IR does not carry them. A runtime applies the rules of 0.1 to the
+declarations the IR does carry, and takes those declarations as the author's (11.4).
 
 ### 8.7 Text and words
 
@@ -5554,8 +5557,11 @@ component: the own types of `SignIn.nms` go to `data/signIn.namus.json`.
 An endpoint with a `backend` lowers to: `backend`: the entry's name; `method`: the case's name in capitals
 (`"GET"`); `path`: a list with one item per segment, a string for a fixed segment and `{"param": p}` for an
 interpolation; `params`: one key per parameter, TypeText of its type; `query` and `body` as given, each
-interpolation or parameter name written `{"param": p}`; `response`: TypeText of the result type; and
-`maxResponseBytes`, `isIdempotent` and `timeout` (as Literal gives a duration) as given.
+interpolation or parameter name written `{"param": p}`; `response`: TypeText of the result type;
+`sensitive`: `true` when the result is marked `sensitive` and `false` when it is marked `plain` (8.6); and
+`maxResponseBytes`, `isIdempotent` and `timeout` (as Literal gives a duration) as given. Every result has a
+mark (N0901), so `sensitive` is always written: a runtime never meets an endpoint of this document without
+it, which 0.1 §9 reads as a result that is always sensitive.
 
 A source endpoint's source holds one of these, then `cache`, `pageSize` and `sensitive`:
 
@@ -6074,12 +6080,12 @@ Rules for these checks:
 
 - **Release.** A runtime checks as a release build, whatever build it runs in (0.1 §14, 7.3).
 - **What a runtime takes as given.** The declarations of the IR are the author's: `sensitive` on a state, a
-  field or a source, a backend's `allowsSensitive`, `capabilities`, `route`, and every other choice a
-  definition writes down. A runtime takes them as given; the app's signature and the lock (11.5) keep them
-  as the compiler wrote them. Every fact the compiler derived from them, such as a type, a sensitivity or a
-  cost, the runtime computes again. IR 0.1 records no such fact. A later IR version that records one MUST
-  also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value differs from the
-  one it computes, and MUST NOT use a recorded value in place of its own.
+  field, a source or an endpoint, a backend's `allowsSensitive`, `capabilities`, `route`, and every other
+  choice a definition writes down. A runtime takes them as given; the app's signature and the lock (11.5)
+  keep them as the compiler wrote them. Every fact the compiler derived from them, such as a type, a
+  sensitivity or a cost, the runtime computes again. IR 0.1 records no such fact. A later IR version that
+  records one MUST also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value
+  differs from the one it computes, and MUST NOT use a recorded value in place of its own.
 - **What only the compiler checks.** A rule that reads what the IR does not carry, such as the marks on
   parameters and the rule for decisions (8.6), binds the compiler alone. So do the sensitive status values of
   a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and where

@@ -10813,6 +10813,47 @@
     "code": "N0801"
    },
    "note": "The one item has no `name`, which `Line` requires, so the list drops it (11.10)."
+  },
+  {
+   "id": "check-runtime-loads-the-shop-bundle",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "9.5.4",
+   "input": "lower/shop",
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "Each endpoint of the shop states its result's mark. `addToCart` is `plain` and is sent no sensitive value, so what it gives may go into the plain app state `cartCount` (9.5.4)."
+  },
+  {
+   "id": "check-N0505-runtime-endpoint-without-its-mark",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "9.5.4",
+   "input": "lower/shop",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/shop.namus.json",
+      "ops": [
+       {
+        "op": "remove",
+        "path": "/endpoints/addToCart/sensitive"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505"
+   },
+   "note": "Without its `sensitive` key, what `addToCart` gives is sensitive (0.1 §4), so writing it into the plain app state `cartCount` is refused. 9.5.4 always writes the key."
   }
  ]
 }
