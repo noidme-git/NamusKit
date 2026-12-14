@@ -2330,7 +2330,7 @@ Parse(x) is the syntax tree of x together with its comments (6.8) and the blank 
 | FP1 | Idempotent | fmt(fmt(x)) equals fmt(x), byte for byte. |
 | FP2 | Meaning kept | The syntax tree of fmt(x), without comments, blank lines and positions, equals that of x after the changes listed in 6.2. If x compiles, fmt(x) compiles to the same IR, byte for byte, apart from any source positions the IR records. |
 | FP3 | One printer | fmt(x) equals Print(Parse(x)). The output depends on Parse(x) only, never on any other spacing of x: two files with equal Parse results print the same bytes. |
-| FP4 | Nothing lost | Every comment of x is in fmt(x) once, attached to the same item (6.8), with the same text apart from white space at its end and NFC (4.4). Every literal keeps its value apart from NFC, and every name keeps its spelling, except in what 6.2 removes. What 6.2 removes holds no comment: a comment there would stand inside an item, which is N1035 (6.8). |
+| FP4 | Nothing lost | Every comment of x is in fmt(x) once, attached to the same item (6.8), with the same text apart from white space at its end and NFC (4.4). Every literal keeps its value apart from NFC, and every name keeps its spelling, except in what 6.2 removes. What 6.2 removes holds no comment: item 3 leaves an argument list that holds one, and a comment in what items 7 and 8 remove would stand inside an item, which is N1035 (6.8). |
 
 - These rules define fmt(x) exactly. Two conforming formatters write the same bytes for every x.
 - A file that is not in the canonical format is not an error to the compiler: the compiler accepts every
@@ -2347,6 +2347,7 @@ The formatter changes only these. Each one is a second spelling of one meaning (
 2. Trailing commas: a broken bracket list has one after every element, and a list on one line has none
    (6.5).
 3. An empty argument list before a call block is removed: `ScrollView() { … }` becomes `ScrollView { … }`.
+   An argument list that holds a comment stays, and the comment makes it break (6.5, 6.8).
 4. The order of members (6.7), of the items in a call's block, an alert and an example (6.6), of modifiers
    (6.6) and of imports (6.10).
 5. How a literal is written: escapes, NFC and the unit of a duration (6.9).

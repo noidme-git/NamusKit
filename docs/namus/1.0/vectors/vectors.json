@@ -7314,6 +7314,19 @@
    }
   },
   {
+   "id": "format-comment-in-empty-arguments",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.2",
+   "input": "format/comment-in-empty-arguments/input/Feed.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-in-empty-arguments/expected/Feed.nms"
+   }
+  },
+  {
    "id": "format-empty-blocks",
    "kind": "format",
    "classes": [
