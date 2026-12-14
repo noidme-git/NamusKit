@@ -13,6 +13,10 @@ import NamusKitLanguage
 /// between two of something, may go up and never down. Loosening a bound stops the program, as a programming error, so
 /// no app can loosen the bounds a phone relies on. The kit's tests hold every bound at its value and one step past it,
 /// and fail when a bound is added without such a case.
+///
+/// A bound on the work a run or a list takes says what was measured: the most the example apps in
+/// `docs/namus/examples` take of it, drawn on every screen with sample content and their action lists walked as a run
+/// takes them, and what that leaves, as the baseline table in NamusKitRendererTesting's tests records it.
 public struct RendererLimits: Hashable, Sendable {
     /// The loosest limits this version of the renderer allows, which it runs with unless an app tightens some.
     public static let standard = RendererLimits()
@@ -28,12 +32,16 @@ public struct RendererLimits: Hashable, Sendable {
     }
     /// How deeply named action lists run each other at run time. The validator already refuses a cycle with no
     /// person's action in it; this bounds a chain a person keeps feeding, such as a retry that shows its alert again.
+    ///
+    /// Measured: the example apps take at most 1, which leaves 7.
     public var runDepth = 8 {
         didSet { Self.hold(runDepth, atMost: \.runDepth) }
     }
     /// The most actions one run takes, counted across every list it runs: its `then`, `catch` and `finally`, and the
     /// named lists it runs. The language bounds one list's length and the run depth bounds how deeply lists nest, but
     /// lists that each run many others could still multiply; the run ends, logged, when it has taken this many.
+    ///
+    /// Measured: the example apps take at most 6, which leaves 994.
     public var actionsPerRun = 1_000 {
         didSet { Self.hold(actionsPerRun, atMost: \.actionsPerRun) }
     }
@@ -70,6 +78,8 @@ public struct RendererLimits: Hashable, Sendable {
         didSet { Self.hold(sourceArgumentsDelay, atLeast: \.sourceArgumentsDelay) }
     }
     /// The most rows one `ForEach` draws. Rows past it are dropped and counted in the log, as duplicate keys are.
+    ///
+    /// Measured: the example apps take at most 2, which leaves 9,998.
     public var rowsPerList = 10_000 {
         didSet { Self.hold(rowsPerList, atMost: \.rowsPerList) }
     }

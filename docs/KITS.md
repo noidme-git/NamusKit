@@ -66,7 +66,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 33 | NamusKitCallsRTC | Domain | wiring: NamusKitCalls' media engine over NamusKitRTC's peer sessions, and the reporter that tells the call center when media connects and drops, so RTC needs nothing from Calls | 3 |
 | 34 | NamusKitLanguage | Identity | the Namus language: a JSON app description read strictly, validated, its safe formulas evaluated, versions migrated, the bundle's hash lock checked, and the registries kits fill (components, capabilities, data providers); no UI | 7 |
 | 35 | NamusKitRenderer | Scaffold | draws a validated Namus app with NamusKitUI's widgets: component adapters, the state store, the action runner, navigation, data sources, the app host view and the fallbacks, and the NamusKitApp module that loads it as the app starts | 7 |
-| 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens | 7 |
+| 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens, and the work drawing it takes, which its tests hold to a measured baseline | 7 |
 
 ## Naming and API design
 
