@@ -6085,8 +6085,8 @@ relies on rules 1 to 7. A conforming runtime MUST follow them all.
    reading the request it replaced. Only the newest request sets the source, so a slow answer to an old
    request never replaces a newer one. While the runtime waits, the source keeps its phase and its value. If
    an argument is unavailable, no request is sent, and the source fails with the kind `failed`, keeping its
-   value. The source delay is 300 ms. A host MAY lower it, to no less than 1 ms, and MUST NOT raise it.
-   So a search screen whose source reads the text a person types asks once they pause.
+   value. The source delay is at least 300 ms. A host MAY raise it, and MUST NOT lower it, as 0.1 §19 holds
+   a renderer's bounds. So a search screen whose source reads the text a person types asks once they pause.
 9. **Kept state is checked again when it is read back.** When an app starts, each value kept for a `persist`
    state (0.1 §6) is read back through the checks of a write: its type, its bounds and its cases. A value
    that fails them is dropped, and the state starts from its initial value. So an update that narrows a
