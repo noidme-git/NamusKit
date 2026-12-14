@@ -45,27 +45,20 @@ enum Specification {
         return blocks
     }
 
-    /// The fenced code blocks of the section whose heading is `heading` that the text calls examples: those whose
-    /// last line of text before them starts with `Example`, each as its text.
-    static func examples(in heading: String) throws -> [String] {
-        var blocks: [String] = []
-        var current: [Substring]?
-        var isExample = false
-        var lastText: Substring = ""
-        for line in try section(heading) {
-            if line.hasPrefix("```") {
-                if let block = current {
-                    if isExample { blocks.append(block.joined(separator: "\n")) }
-                    current = nil
-                } else {
-                    current = []
-                    isExample = lastText.hasPrefix("Example")
-                }
-            } else if current != nil {
-                current?.append(line)
-            } else if !line.trimmingCharacters(in: .whitespaces).isEmpty {
-                lastText = line
+    /// Every fenced code block of the draft, in order, each with the first line after it that isn't empty: for a
+    /// counter-example, the line that names its code, such as `N1032 at line 2, column 1.`
+    static func codeBlocksWithTheLineAfter() throws -> [(text: String, lineAfter: String)] {
+        let lines = try text().split(separator: "\n", omittingEmptySubsequences: false)
+        var blocks: [(text: String, lineAfter: String)] = []
+        var opening: Int?
+        for (index, line) in lines.enumerated() where line.hasPrefix("```") {
+            guard let start = opening else {
+                opening = index
+                continue
             }
+            opening = nil
+            let after = lines[(index + 1)...].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+            blocks.append((lines[(start + 1)..<index].joined(separator: "\n"), String(after)))
         }
         return blocks
     }

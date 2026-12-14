@@ -125,22 +125,26 @@ struct ParserTreeTests {
             + "block(returnStatement(literalExpression)))))))")
     }
 
-    @Test func theSpecsWholeFileExamplesReadWithNoError() throws {
-        let headings = ["5.3 Declarations", "5.6 Views", "5.10 Clauses, prompts, generated code and tests"]
-        let examples = try headings.flatMap { try Specification.examples(in: $0) }
-            .filter { Self.declarationWords.contains(String($0.prefix { $0.isLetter })) }
-        #expect(examples.count == 6)
+    @Test func theSpecsWholeFilesReadWithNoErrorButItsLexicalAndSyntaxCounterExamples() throws {
+        // Every code block of the draft that holds a whole file, from the tour to the appendices, reads with no
+        // error, apart from a counter-example of a lexical or syntax code, which is a vector of its own (12.1.1).
+        // A whole file starts with a declaration's word and ends with the `}` of its last declaration; a block
+        // that shows only a declaration's head, as 6.5 does, is not one.
+        let codes = Set((DiagnosticCode.sourceText + DiagnosticCode.syntax).map(\.description))
+        let starts = Set(Keyword.allCases.filter {
+            $0.positions.contains(.declarationStart) || $0.positions.contains(.packageManifest)
+        }.map(\.rawValue))
+        let files = try Specification.codeBlocksWithTheLineAfter().filter {
+            starts.contains(String($0.text.prefix { $0.isLetter })) && $0.text.hasSuffix("}")
+        }
+        let examples = files.filter { !codes.contains(String($0.lineAfter.prefix(5))) }
+        #expect(examples.count >= 80)
         for example in examples {
-            let path = example.hasPrefix("test") ? "Product.test.nms" : "Example.nms"
-            let tree = parsed(example + "\n", path: path)
-            #expect(tree.errors.isEmpty, "\(tree.errors.map(\.message)) in \(example)")
-            #expect(tree.printed == Array((example + "\n").utf8))
+            let tree = parsed(example.text + "\n", path: "Example.nms")
+            #expect(tree.errors.isEmpty, "\(tree.errors.map(\.message)) in \(example.text)")
+            #expect(tree.printed == Array((example.text + "\n").utf8))
         }
     }
-
-    private static let declarationWords: Set<String> = [
-        "screen", "component", "model", "type", "enum", "func", "prompt", "endpoint", "app", "package", "test"
-    ]
 }
 
 /// What reading gives for a file with errors: the first error by detection point (4.6, 5.12), a whole tree all the
@@ -310,6 +314,9 @@ struct ParserErrorTests {
         "app A {\n  body home {\n    title: \"Home\"\n  }\n}\n",
         "test \"taps\" {\n  tap Button \"Add\"\n  advance 5s\n  expect shows \"Added\", length <= 280\n}\n",
         "screen A() {\n  on refresh { try await data.reload(items) }\n}\n",
+        // I1: a screen's own types after it, in its file. Which declarations a file holds is a structure check.
+        "screen Order() {\n  state step: Step plain = .cart\n\n  Text(\"Order\")\n}\n\nenum Step {\n  case cart\n"
+            + "  case paid\n}\n\ntype Line {\n  id: id plain\n}\n",
         // E1: `await` alone, as a statement and as the value of a `let`.
         "screen A() {\n  on refresh { await data.reload(items) }\n}\n",
         "screen A() {\n  action go() {\n    let total = await shop.total()\n  }\n}\n",

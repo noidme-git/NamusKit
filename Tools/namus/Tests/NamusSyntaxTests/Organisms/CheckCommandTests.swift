@@ -28,13 +28,13 @@ struct CheckCommandTests {
         let files = MemoryFileSystem([
             "shop/app.nms": "app Shop {\n  edition: 1\n}\n",
             "shop/screens/Home.nms": "screen Home() {\n  state count integer plain = 0\n}\n",
-            "shop/screens/Cart.nms": "screen Cart() {\n  title: \"Cart\" body {\n  }\n}\n",
+            "shop/screens/Cart.nms": "screen Cart() {\n  title: \"Cart\" bottom {\n  }\n}\n",
             "shop/screens/notes.txt": "not a source file {",
             "shop/.drafts/Broken.nms": "screen {"
         ])
         let result = CheckCommand(fileSystem: files).run(paths: ["shop"], json: false)
         #expect(result.output == """
-            screens/Cart.nms:2:17: error N1036 missingLineBreak: Two items on one line: `body` starts another. \
+            screens/Cart.nms:2:17: error N1036 missingLineBreak: Two items on one line: `bottom` starts another. \
             Put each on its own line.
             screens/Home.nms:2:15: error N1030 unexpectedToken: Expected `:`, found `integer`.
 
