@@ -6403,6 +6403,38 @@
    "note": "`disabled` decides the call it modifies, so the tap in `Next` runs only when a visit was given. It pushes `Step`, whose parameter is plain, and the span is the call of `Next` (8.6)."
   },
   {
+   "id": "check-N0407-role-the-language-does-not-build-in",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0407-role-the-language-does-not-build-in",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Quote.nms",
+    "span": {
+     "start": 47,
+     "end": 61,
+     "line": 3,
+     "column": 15
+    },
+    "candidates": [
+     "field",
+     "floatingControl",
+     "menu",
+     "background",
+     "bar",
+     "chip",
+     "overlayOnMedia",
+     "card"
+    ]
+   },
+   "note": "`SurfaceRole` holds no product's roles (P9). A vocabulary may add this one, which IR 0.1 carries (8.12); the vocabulary of 12.3 adds no role."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [

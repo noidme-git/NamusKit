@@ -69,6 +69,7 @@ document: report it, and until it is fixed, follow the principles.
 | P6 | **Safe to paste.** Braces close what they open. Indentation carries no meaning. No character in a source file reorders the text around it. No character is hidden, except the joiners, variation selectors and tag characters that writing needs inside a string literal, each beside a drawn character (4.3, 4.11.6). | Text that reads one way and parses another. |
 | P7 | **Familiar to read, simple to parse.** Views are calls with trailing blocks, and modifiers go on the lines below. The parser decides each construct from at most three tokens and never backtracks. | Syntax that needs backtracking. |
 | P8 | **The device verifies again.** The runtime checks every bundle before it uses it. It recomputes every fact the compiler derived, and takes only the author's declarations as given (11.4). | Compiler defects becoming device defects. |
+| P9 | **No product's rules.** The language holds no idea that only some kinds of app need. Such an idea, such as a chat bubble, a stock level or a delivery state, is a type, a case or a role that a vocabulary registers (G9), as in 0.1 §3. | Whether a built-in type, case or role may belong to one kind of app. |
 
 ### 1.5 What the language does not do
 
@@ -100,7 +101,7 @@ These are choices, not gaps.
 | root view | the view statements among the members of a screen or a component: what it draws (5.4) |
 | own type | a record or an enumeration declared after the screen or component of a declaration file, and seen only in that file (5.2, 8.4.1) |
 | atom | a component drawn by the host's native code and registered with the runtime |
-| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; and record and enumeration types (8.1) |
+| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; record and enumeration types; and the cases it adds to `SurfaceRole` (8.1, 8.5.1) |
 | action | a named block of statements that runs when something happens; the only place an effect occurs |
 | effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
 | mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
@@ -699,7 +700,7 @@ super  switch  this  throw  trait  unsafe  var  where  while  with  yield
 | G6 | Removing a construct, or changing its meaning, needs a new edition and a tool that rewrites files mechanically. |
 | G7 | Keywords are English words in every edition. |
 | G8 | An enumeration may gain cases. The built-in enumerations of 8.5.1 and the enumerations of a vocabulary are **open**: a `match` over one ends with `case _`, even when it matches every case (8.10.5), so a new case refuses no file. The enumerations a project declares, and the phases of a source, are closed. |
-| G9 | A vocabulary only adds. A new version of a host or a kit adds atoms, optional properties, slots, events, capabilities, providers, native screens, types and cases. It changes nothing it already declares: it never removes, renames or reorders a name, and never changes a type or a mark, whether a property is required or constant, which property is written without a label, whether an atom needs a name for VoiceOver and where it takes it from, or whether an event is a person's action. So the order of labelled arguments (8.9.2) holds. An added name can meet a name the project declares: that is N0318, N0319 or N1103 at the project's name, and the project renames its own. This is the one way a vocabulary update can refuse a project that built before it. |
+| G9 | A vocabulary only adds. A new version of a host or a kit adds atoms, optional properties, slots, events, capabilities, providers, native screens, types, and cases: to its own enumerations, and to the built-in ones that 8.5.1 opens to it. It changes nothing it already declares: it never removes, renames or reorders a name, and never changes a type or a mark, whether a property is required or constant, which property is written without a label, whether an atom needs a name for VoiceOver and where it takes it from, or whether an event is a person's action. So the order of labelled arguments (8.9.2) holds. An added name can meet a name the project declares: that is N0318, N0319 or N1103 at the project's name, and the project renames its own. This is the one way a vocabulary update can refuse a project that built before it. |
 
 #### 4.10.5 Built-in type names
 
@@ -2632,7 +2633,8 @@ otherwise. The first diagnostic of a refused project is the first error of the f
 
 **The vocabulary** (1.6) is an input of the check. It holds what the host registered, as 0.1 §13 lists:
 atoms with their properties, slots and events; capabilities; data providers; native screens; record and
-enumeration types. For each atom it also says which one property, if any, is written without a label (8.9.2).
+enumeration types. For each atom it also says which one property, if any, is written without a label (8.9.2),
+and it lists the roles it adds to `SurfaceRole` (8.5.1).
 How a compiler obtains the vocabulary is outside this document. It MUST be the vocabulary of the host the
 bundle is built for.
 
@@ -3006,13 +3008,19 @@ neither kind is a type that a source can write (8.5.2).
 | `ScrimEdge` | `top`, `bottom` | the `legibilityScrim` modifier |
 | `Sizing` | `fill`, `fit` | the `width` and `height` of the `frame` modifier |
 | `Spacing` | `xxSmall`, `xSmall`, `small`, `medium`, `large`, `xLarge`, `xxLarge`, `xxxLarge`: the spacings of the theme (0.1 §7) | the `padding` modifier, and atoms of the vocabulary that take a spacing |
-| `SurfaceRole` | `background`, `card`, `field`, `chip`, `bar`, `floatingControl`, `sheet`, `menu`, `overlayOnMedia`, `outgoingBubble`, `incomingBubble` | the `surface` modifier |
+| `SurfaceRole` | `background`, `card`, `field`, `chip`, `bar`, `floatingControl`, `sheet`, `menu`, `overlayOnMedia`, and the roles the vocabulary adds | the `surface` modifier |
 | `TabRole` | `search` | a tab's `role` |
 | `TitleDisplay` | `inline`, `large` | a screen's `titleDisplay` |
 | `ToolbarPlacement` | `primaryAction`, `secondaryAction`, `cancellationAction`, `confirmationAction`, `principal` | `ToolbarItem` |
 
 The entries of the manifest also form enumerations: one case for each `tab`, each `backend` and each `link`,
 named by the entry. So `.home` names a tab where a tab is expected (8.11.2).
+
+**Cases a vocabulary adds.** A vocabulary MAY add roles to `SurfaceRole`, and cases to no other built-in
+enumeration (G9). An added role is a case like the others: an implicit member where a `SurfaceRole` is
+expected, and a candidate where a role is misspelled (8.4.3). IR 0.1 carries only the roles that 8.12
+lists, so an added role it does not carry is N0111, with the span of the implicit member, wherever the
+member is written, a branch of `? :` included. This is an error of step 3 of 8.1.
 
 #### 8.5.2 Type expressions
 
@@ -4547,7 +4555,8 @@ bounds are found at step 3 of 8.1, not at this step:
 - those on the parameters and the values of an endpoint (8.8.5), and on the fields and cases of 8.8.4;
 - a name given twice in `needs`, and a `locales` that does not hold `sourceLocale` (8.8.1);
 - an alert with no button (8.8.2);
-- a string literal where an `id` or an `id?` is expected (8.5.4).
+- a string literal where an `id` or an `id?` is expected (8.5.4);
+- a `SurfaceRole` case that IR 0.1 does not carry (8.5.1).
 
 The span of each diagnostic is as the list above gives it, or, for a code with a row in the first table, as
 that row gives it. In this table and the forms it states, a **letter** is an ASCII letter, `A` to `Z` or `a`
@@ -4596,6 +4605,7 @@ or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not
 | `verbatim(s)` | 1 to 200 characters | N0110 |
 | a constant list literal | at most 64 elements | N0110 |
 | the `id`, `padding` and `a11y` modifiers | 8.9.3 | N0109; N0110 |
+| a `SurfaceRole` case | one that IR 0.1 carries: one of the nine of 8.5.1, `outgoingBubble` or `incomingBubble` | N0111 |
 | `permission.request(p)` | `p` is `notifications`, `location`, `camera`, `microphone`, `contacts` or `bluetooth` | N0111 |
 | the actions of one list | at most 32 | N0110 |
 | lists inside lists | 8.11.3 | N0606 |
@@ -5736,9 +5746,9 @@ corpus has one locale, so the compiler writes every text the source gives, and n
 
 ### 12.3 The vocabulary of the vectors
 
-Every vector, the shop example included, is built against this vocabulary. It registers no capability, no
-data provider, no native screen and no record type. Each property is optional unless marked required.
-"Constant" is as 8.5.7 says.
+Every vector, the shop example included, is built against this vocabulary. It adds no role to `SurfaceRole`
+(8.5.1). It registers no capability, no data provider, no native screen and no record type. Each property is
+optional unless marked required. "Constant" is as 8.5.7 says.
 
 | Atom | Written without a label | Other properties | Slots, children and events | Needs a name for VoiceOver |
 |---|---|---|---|---|
