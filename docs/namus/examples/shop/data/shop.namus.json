@@ -22,23 +22,23 @@
   "endpoints": {
     "products": {
       "backend": "shop", "method": "GET", "path": ["products"],
-      "response": "list<ProductRow>"
+      "response": "list<ProductRow>", "sensitive": false
     },
     "product": {
       "backend": "shop", "method": "GET", "path": ["products", { "param": "id" }],
       "params": { "id": "id" },
-      "response": "Product"
+      "response": "Product", "sensitive": false
     },
     "addToCart": {
       "backend": "shop", "method": "POST", "path": ["cart", "lines"],
       "params": { "productID": "id", "quantity": "integer" },
       "body": { "productID": { "param": "productID" }, "quantity": { "param": "quantity" } },
-      "response": "CartSummary",
+      "response": "CartSummary", "sensitive": false,
       "isIdempotent": false
     },
     "settings": {
       "backend": "shop", "method": "GET", "path": ["app-settings"],
-      "response": "SignedSettings",
+      "response": "SignedSettings", "sensitive": false,
       "maxResponseBytes": 65536
     }
   },

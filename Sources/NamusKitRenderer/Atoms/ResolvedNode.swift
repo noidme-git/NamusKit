@@ -86,7 +86,8 @@ struct LocalScope: Hashable, Sendable {
     var index: Int?
     /// The parameters of the fragment the node is in; nil in a screen's own tree, which reads the screen's.
     var fragmentParameters: [Identifier: Value]?
-    /// The element names whose values are sensitive, and the fragment parameters given a sensitive value.
+    /// The names in scope whose values are sensitive: the element and `index` of each list that's sensitive, as the
+    /// innermost list binding the name made them, and the fragment parameters given a sensitive value.
     var sensitiveNames: Set<String> = []
     /// What tells the rows of each enclosing `ForEach` apart, outermost first, so a row's events run apart from its
     /// siblings'. Held in memory only, never logged: keys come from content.

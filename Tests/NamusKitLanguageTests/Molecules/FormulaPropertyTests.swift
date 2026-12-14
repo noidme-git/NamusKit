@@ -94,10 +94,18 @@ import Testing
         return .binary(symbol, term(depth: depth - 1, using: &generator), term(depth: depth - 1, using: &generator))
     }
 
-    /// Room for the longest generated formula; the budget is what each check sets.
+    /// A generated formula short enough for a definition: at most the standard limits' formula length.
+    static func fittingTerm(depth: Int, using generator: inout SplitMix) -> Term {
+        var term = term(depth: depth, using: &generator)
+        while term.description.count > Limits.standard.formulaLength {
+            term = Self.term(depth: depth, using: &generator)
+        }
+        return term
+    }
+
+    /// The standard limits with the budget each check sets.
     static func limits(steps: Int) -> Limits {
         var limits = Limits.standard
-        limits.formulaLength = 4_096
         limits.formulaSteps = steps
         return limits
     }
@@ -116,7 +124,7 @@ import Testing
     func theEvaluatorAgreesWithTheReferenceAndStaysInItsBudget(seed: UInt64) {
         var generator = SplitMix(state: seed)
         for _ in 0..<250 {
-            let term = Self.term(depth: 5, using: &generator)
+            let term = Self.fittingTerm(depth: 5, using: &generator)
             let expected: Result<Value, LanguageError> = switch term.reference {
             case .success(let value): .success(.integer(value))
             case .failure(let failure): .failure(.formulaUnavailable(failure))
