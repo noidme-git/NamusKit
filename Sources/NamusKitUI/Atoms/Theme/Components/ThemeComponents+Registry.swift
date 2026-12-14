@@ -10,7 +10,7 @@ extension Theme.Components {
         let differs: @Sendable (Theme.Components, Theme.Components) -> Bool
 
         /// The component `name`, whose tokens are at `tokens`, and which `merge` lays a nearer layer's over.
-        init<Tokens: Hashable>(
+        init<Tokens: Hashable & Sendable>(
             _ name: String,
             _ tokens: WritableKeyPath<Theme.Components, Tokens> & Sendable,
             overriddenBy merge: @escaping @Sendable (Tokens, Tokens) -> Tokens
