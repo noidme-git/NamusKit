@@ -674,8 +674,8 @@ old for. 0.1 is the first version.
 This section states what a renderer does while a project runs. The key words "MUST" and "MUST NOT" in it are to be
 interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119),
 [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
-They bind a renderer, not a definition. Where NamusKitRenderer lets an app tune a bound, its `RendererLimits` name
-and default follow in parentheses.
+They bind a renderer, not a definition. Where NamusKitRenderer lets an app tighten a bound, never loosen it, its
+`RendererLimits` name and default follow in parentheses.
 
 **A run's budget.** A run is the action list one event starts, with every list it runs: its `then`, `catch` and
 `finally`, and the named lists it runs. A renderer MUST bound the actions one run takes, counted across all of them
