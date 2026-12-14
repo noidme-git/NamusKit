@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import namus
 
@@ -40,6 +41,28 @@ struct FormatCommandTests {
             output: "A.nms:3:1: error N1050 notFormatted: The file is not in the canonical format. Run `namus fmt`.\n",
             errorOutput: "", status: 1))
         #expect(files.text(of: "shop/A.nms") == written)
+    }
+
+    @Test func checkNamesEachFileThatWouldChangeInOrderAndWritesNothing() throws {
+        let files = MemoryFileSystem([
+            "shop/A.nms": "screen A( ) {}\n",
+            "shop/B.nms": "screen B() {}\n",
+            "shop/screens/C.nms": "type C {\n id: id plain\n}\n"
+        ])
+        let before = files.files
+        let text = FormatCommand(fileSystem: files).run(paths: ["shop"], check: true, json: false)
+        #expect(text == CommandResult(
+            output: "A.nms:1:1: error N1050 notFormatted: The file is not in the canonical format. Run `namus fmt`.\n"
+                + "screens/C.nms:2:1: error N1050 notFormatted: The file is not in the canonical format. Run "
+                + "`namus fmt`.\n",
+            errorOutput: "", status: 1))
+        let json = FormatCommand(fileSystem: files).run(paths: ["shop"], check: true, json: true)
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(json.output.utf8)) as? [String: Any])
+        let reported = try #require(object["diagnostics"] as? [[String: Any]])
+        #expect(reported.compactMap { $0["file"] as? String } == ["A.nms", "screens/C.nms"])
+        #expect(reported.compactMap { $0["code"] as? String } == ["N1050", "N1050"])
+        #expect(json.status == 1)
+        #expect(files.files == before)
     }
 
     @Test func checkWritesN1050AsJSON() {
