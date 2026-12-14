@@ -268,12 +268,12 @@ extension LogCoverageTests {
         let stage = Stage(group(["Jazz"]))
         stage.show(group(["Jazz", "Travel"]))
         // Each chip is a system toggle, which nothing off screen can toggle: its binding sets the selection through
-        // ChipGroupSelection, run here as the binding runs it.
+        // toggleChip, run here as the binding runs it.
         let chosen = HeldValue<Set<String>>(["Jazz", "Travel"])
-        let selection = ChipGroupSelection.multiple(chosen.binding, limit: 2)
+        let selection = OptionSelection.multiple(chosen.binding, limit: 2)
         let events = ChipGroupEvents(log: log)
-        selection.set("Hiking", isOn: true, options: options, events: events, index: 0)
-        selection.set("Jazz", isOn: false, options: options, events: events, index: 1)
+        selection.toggleChip("Hiking", at: 0, isOn: true, options: options, events: events)
+        selection.toggleChip("Jazz", at: 1, isOn: false, options: options, events: events)
         return [
             Written(.debug, "selectionCount count=2"),
             Written(.warning, "limitReached limit=2"),

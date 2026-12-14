@@ -45,7 +45,7 @@ public struct ChipGroup<Accessory: View>: View {
 
     private let title: Text
     private let options: [FilterFacet.Option]
-    private let selection: ChipGroupSelection
+    private let selection: OptionSelection<String>
     private let layout: Layout
     private let accessory: Accessory
 
@@ -213,7 +213,7 @@ public struct ChipGroup<Accessory: View>: View {
     init(
         title: Text,
         options: [FilterFacet.Option],
-        selection: ChipGroupSelection,
+        selection: OptionSelection<String>,
         layout: Layout,
         accessory: Accessory
     ) {
@@ -293,12 +293,12 @@ public struct ChipGroup<Accessory: View>: View {
         Binding(
             get: { chosen.contains(option.id) },
             set: { isOn in
-                let outcome = selection.set(
+                let outcome = selection.toggleChip(
                     option.id,
+                    at: index,
                     isOn: isOn,
                     options: options,
-                    events: ChipGroupEvents(log: log),
-                    index: index
+                    events: ChipGroupEvents(log: log)
                 )
                 if case .refused(let limit) = outcome {
                     refusals += 1
@@ -318,7 +318,7 @@ enum ChipGroupLook {
 
     /// Whether the chip for `option` takes taps: an enabled option's always does, and a disabled one's only while it's
     /// chosen, so a person can clear it, though not choose it again
-    /// (``FilterFacet/Option/chosen(afterToggling:in:options:allowsMultiple:)``).
+    /// (``ChoosableOption/chosen(afterToggling:in:options:allowsMultiple:)``).
     static func isTakingTaps(_ option: FilterFacet.Option, chosen: Set<String>) -> Bool {
         option.isEnabled || chosen.contains(option.id)
     }
