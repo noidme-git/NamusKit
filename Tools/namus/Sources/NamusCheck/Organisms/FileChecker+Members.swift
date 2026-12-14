@@ -39,6 +39,9 @@ extension FileChecker {
 
     // MARK: - Screens and components
 
+    /// The events of a screen, which its `on` handlers take (8.8.2).
+    private static let screenEvents = ["appear", "disappear", "refresh"]
+
     /// The members a component has only in a later revision (D12).
     private static let laterComponentMembers: Set<MemberKind> = [.state, .source, .action, .alert, .handler]
 
@@ -83,9 +86,10 @@ extension FileChecker {
                 reportLater("an action with parameters", at: first.span)
             }
             actionBlock(member.node(.block), in: scope)
-        case .handler: handler(member, events: ["appear"], of: "the screen", in: scope)
+        case .handler: handler(member, events: Self.screenEvents, of: "the screen", in: scope)
         case .alert: alert(member, in: scope)
-        case .body, .toolbar, .bottom: viewBlock(member.node(.block), in: scope)
+        case .body, .bottom: viewBlock(member.node(.block), in: scope)
+        case .toolbar: toolbarBlock(member.node(.block), in: scope)
         case .view: view(member, in: scope)
         default: break
         }
@@ -161,41 +165,17 @@ extension FileChecker {
         }
     }
 
-    /// A state's refinement (8.5.3): its bounds, or nil when it holds none.
+    /// A state's refinement (8.5.3): its bounds, or nil when it holds none; what is wrong with it is reported.
     private mutating func refinement(_ node: SyntaxNode, of type: StaticType?) -> Bounds? {
-        guard let type = type?.unwrapped, let word = node.tokens.first else { return nil }
-        let isRange = text(word) == "in"
-        let takesRange = Self.numeric.contains(type)
-        let takesMax = type == .string || type == .id
-        guard isRange ? takesRange : takesMax else {
-            report(.invalidFormat, at: node.span, rule: "8.5.3", step: .intermediateRepresentation, isRange
-                   ? "`in` bounds a state of type `integer`, `number` or `decimal`." : "`max` bounds a state of "
-                   + "type `string` or `id`.")
+        switch Bounds.reading(node, of: type, in: tree) {
+        case .success(let bounds)?:
+            return bounds
+        case .failure(let problem)?:
+            report(problem.code, at: problem.span, rule: "8.5.3", step: problem.step, problem.message)
+            return nil
+        case nil:
             return nil
         }
-        if isRange {
-            let numbers = node.nodes.filter { $0.kind == .signedNumber }
-            guard numbers.count == 2 else { return nil }
-            for number in numbers where type == .integer && number.tokens.last?.kind == .decimalLiteral {
-                report(.typeMismatch, at: number.span, rule: "8.5.3", "The bounds of an `integer` state are integers.")
-                return nil
-            }
-            guard let low = Bounds.number(numbers[0], in: tree), let high = Bounds.number(numbers[1], in: tree)
-            else { return nil }
-            guard low <= high else {
-                report(.outOfRange, at: node.span, rule: "8.5.3", step: .intermediateRepresentation,
-                       "The first bound is more than the second.")
-                return nil
-            }
-            return Bounds(kind: .range(low, high))
-        }
-        guard let count = node.tokens.last, let length = Int(text(count)) else { return nil }
-        guard length >= 1, length <= Bounds.longestMax(for: type) else {
-            report(.outOfRange, at: span(count), rule: "8.5.3", step: .intermediateRepresentation,
-                   "`max` is from 1 to \(Bounds.longestMax(for: type)) on a state of this type.")
-            return nil
-        }
-        return Bounds(kind: .maxLength(length))
     }
 
     /// A source's value: a call of an endpoint (8.8.6).

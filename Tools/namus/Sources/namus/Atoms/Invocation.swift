@@ -1,6 +1,7 @@
 /// What a command line asks the tool to do.
 enum Invocation: Hashable, Sendable {
-    /// `namus check [--json] <folder or file>…`: read every source file, and report what is wrong.
+    /// `namus check [--json] <folder or file>…`: check each project folder and read each source file, and report
+    /// what is wrong.
     case check(paths: [String], json: Bool)
     /// `namus help`: say how to use the tool.
     case help

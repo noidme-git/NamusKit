@@ -68,7 +68,6 @@ struct SignatureReading {
             }
             symbols.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name)))
         }
-        if readable { reportDuplicates(symbols, in: tree, &findings) }
         return symbols
     }
 
@@ -119,7 +118,6 @@ struct SignatureReading {
                 let type = readable ? typeSpec(parameter.node(.typeSpec), in: tree, &findings, &model) : nil
                 parameters.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name)))
             }
-            if readable { reportDuplicates(parameters, in: tree, &findings) }
             let result = readable ? typeSpec(declared.node.node(.typeSpec), in: tree, &findings, &model) : nil
             let properties = declared.node.node(.propertyBlock)?.nodes ?? []
             let hasBackend = properties.contains { $0.kind == .property && $0.tokens.first.map(tree.text) == "backend" }
@@ -140,7 +138,12 @@ struct SignatureReading {
                 let words: Set<String> = ["persist", "state"]
                 guard let name = member.ownTokens.first(where: { $0.kind == .name && !words.contains(tree.text($0)) })
                 else { continue }
-                let type = readable ? typeSpec(member.node(.typeSpec), in: tree, &findings, &model) : nil
+                let type = readable
+                    ? typeSpec(member.node(.typeSpec), in: tree, allowsRefinement: true, &findings, &model) : nil
+                if let refinement = member.node(.typeSpec)?.node(.refinement),
+                   case .success(let bounds)? = Bounds.reading(refinement, of: type, in: tree) {
+                    signatures.appStateBounds[tree.text(name)] = bounds
+                }
                 signatures.appStates.append(Symbol(tree.text(name), .appState(tree.text(name)), type: type,
                                                    at: tree.span(name)))
             case .entry:
@@ -151,7 +154,6 @@ struct SignatureReading {
                 break
             }
         }
-        if readable { reportDuplicates(signatures.appStates, in: tree, &findings) }
     }
 
     /// The theme files and the settings file's values.
@@ -167,15 +169,18 @@ struct SignatureReading {
         }
     }
 
-    /// Resolves the type of a type spec once, and keeps it and its mark in the model.
+    /// Resolves the type of a type spec once, and keeps it and its mark in the model. Only a state's may have a
+    /// refinement (8.5.3).
     private func typeSpec(
-        _ node: SyntaxNode?, in tree: SyntaxTree, _ findings: inout Findings, _ model: inout CheckedModel
+        _ node: SyntaxNode?, in tree: SyntaxTree, allowsRefinement: Bool = false, _ findings: inout Findings,
+        _ model: inout CheckedModel
     ) -> StaticType? {
         guard let node else { return nil }
-        return types.resolveSpec(node, in: tree, into: &findings, model: &model)
+        return types.resolveSpec(node, in: tree, allowsRefinement: allowsRefinement, into: &findings, model: &model)
     }
 
-    /// N0318 for each symbol whose name an earlier one of the same scope has (8.4.4).
+    /// N0318 for each symbol whose name an earlier one of the same scope has (8.4.4). The check of each body reports
+    /// those of the scopes it builds; this reports those of a record's fields.
     func reportDuplicates(_ symbols: [Symbol], in tree: SyntaxTree, _ findings: inout Findings) {
         var seen: Set<String> = []
         for symbol in symbols {

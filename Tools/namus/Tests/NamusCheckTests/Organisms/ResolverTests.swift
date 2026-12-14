@@ -1,3 +1,4 @@
+import Foundation
 import NamusSyntax
 import Testing
 @testable import NamusCheck
@@ -32,6 +33,27 @@ struct ResolverTests {
         let found = try #require(checked(files).firstError)
         #expect(written(found) == "N0304 Feed.nms 2:48")
         #expect(found.candidates == ["posts"])
+    }
+
+    @Test func aNameGivenTwiceInOneScopeIsReportedOnce() {
+        let files = withCorpus([
+            "Twice.nms": "screen Twice(size: integer plain, size: integer plain) {\n  body {\n    Text(\"{size}\")\n"
+                + "  }\n}\n"
+        ])
+        #expect(checked(files).diagnostics.map(written) == ["N0318 Twice.nms 1:35"])
+    }
+
+    @Test func aCatchWithoutANameBindsNothing() {
+        let manifest = corpusManifest.replacingOccurrences(of: "  theme: \"plain\"\n",
+                                                           with: "  theme: \"plain\"\n\n  needs permission.request\n")
+        let files = withCorpus([
+            "app.nms": manifest,
+            "Ask.nms": "screen Ask() {\n  state asked: bool plain = false\n\n  action ask() {\n    do {\n"
+                + "      let granted = try await permission.request(\"camera\")\n      asked = granted\n"
+                + "    } catch {\n      asked = false\n    } finally {\n      asked = true\n    }\n  }\n\n"
+                + "  body {\n    Button(\"Ask\") {\n      on tap { ask() }\n    }\n  }\n}\n"
+        ])
+        #expect(firstError(files) == nil)
     }
 
     @Test func theModelKeepsWhatANameResolvesToAndItsType() throws {

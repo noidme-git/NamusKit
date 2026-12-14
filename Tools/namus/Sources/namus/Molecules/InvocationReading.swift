@@ -3,9 +3,9 @@ extension Invocation {
     static let usage = """
         usage: namus check [--json] <folder or file>...
 
-          check   Read every .nms file in each folder (and the folders inside it) and each file given,
-                  and report what is wrong: as text, or as JSON with --json. The exit status is 1 when
-                  anything is wrong, and 2 when the command line or a path can't be read.
+          check   Check each folder as a project (its files, and the folders inside it), read each .nms
+                  file given alone, and report what is wrong: as text, or as JSON with --json. The exit
+                  status is 1 when anything is wrong, and 2 when the command line or a path can't be read.
 
         """
 

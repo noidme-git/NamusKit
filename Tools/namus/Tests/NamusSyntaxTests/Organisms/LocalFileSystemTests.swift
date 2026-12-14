@@ -5,12 +5,19 @@ import Testing
 /// The disk adapter: links are read as what they name, but a folder is never listed through a link inside a folder,
 /// so a link that loops back can't make the command read forever.
 struct LocalFileSystemTests {
-    /// A folder of its own under the temporary folder, removed when the test ends.
+    /// A folder of its own under the temporary folder, holding a project with no error, removed when the test ends.
     private static func withFolder(_ body: (String) throws -> Void) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "namus-tool-\(UUID().uuidString)").path
         try FileManager.default.createDirectory(atPath: folder + "/shop/screens", withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: folder) }
-        try Data("type A {\n  id: id plain\n}\n".utf8).write(to: URL(filePath: folder + "/shop/screens/A.nms"))
+        let files = [
+            "shop/app.nms": "app Shop {\n  edition: 1\n  root: Home()\n}\n",
+            "shop/Home.nms": "screen Home() {\n  body {\n    Text(verbatim(\"Home\"))\n  }\n}\n",
+            "shop/screens/A.nms": "screen A() {\n  body {\n    Text(verbatim(\"A\"))\n  }\n}\n"
+        ]
+        for (path, text) in files {
+            try Data(text.utf8).write(to: URL(filePath: folder + "/" + path))
+        }
         try body(folder)
     }
 
@@ -38,7 +45,7 @@ struct LocalFileSystemTests {
         try Self.withFolder { folder in
             let disk = LocalFileSystem()
             let bytes = try disk.bytes(of: folder + "/shop/screens/A.nms", upTo: 4)
-            #expect(bytes == Array("type".utf8))
+            #expect(bytes == Array("scre".utf8))
             #expect(disk.kind(of: folder + "/shop/screens/A.nms") == .file)
             #expect(disk.kind(of: folder + "/shop") == .folder)
             #expect(disk.kind(of: folder + "/none") == nil)

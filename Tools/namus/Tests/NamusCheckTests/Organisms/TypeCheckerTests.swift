@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NamusCheck
 
@@ -41,6 +42,25 @@ struct TypeCheckerTests {
         let other = "screen Other(size: Sizes plain) {\n  body {\n    Text(\"Other\")\n  }\n}\n"
         #expect(firstError(withCorpus(["Order.nms": order])) == "N0417 Order.nms 2:45")
         #expect(firstError(withCorpus(["Order.nms": order, "Other.nms": other])) == "N0312 Other.nms 1:20")
+    }
+
+    @Test func aConstantWrittenToAManifestStatePastItsBoundIsN0417AtStep5() {
+        let state = "\n  persist state cartCount: integer in 0...999 plain = 0\n"
+        let manifest = corpusManifest.replacingOccurrences(of: "  theme: \"plain\"\n", with: "  theme: \"plain\"\n" + state)
+        let files = withCorpus([
+            "app.nms": manifest,
+            "Cart.nms": "screen Cart() {\n  action fill() {\n    app.cartCount = 1000\n  }\n\n  body {\n"
+                + "    Button(\"Fill\") {\n      on tap { fill() }\n    }\n  }\n}\n"
+        ])
+        #expect(firstError(files) == "N0417 Cart.nms 3:21")
+    }
+
+    @Test func aToolbarItemTakesItsPlacement() {
+        let files = withCorpus([
+            "Tools.nms": "screen Tools() {\n  body {\n    Text(\"Tools\")\n  }\n\n  toolbar {\n    ToolbarItem() {\n"
+                + "      Text(\"Cart\")\n    }\n  }\n}\n"
+        ])
+        #expect(firstError(files) == "N0403 Tools.nms 7:17")
     }
 
     @Test(.timeLimit(.minutes(1)))

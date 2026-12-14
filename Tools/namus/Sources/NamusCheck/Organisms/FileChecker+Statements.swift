@@ -49,20 +49,34 @@ extension FileChecker {
             if target.kind == .callExpression { callStatement(target, in: scope) }
             return
         }
-        guard let names = Self.names(of: target), let first = names.first else { return }
-        if names.count > 1 {
-            reportLater("assigning a field of a state", at: target.span)
-            return
-        }
-        guard let symbol = lookup(text(first), in: scope) else {
-            _ = nameMeaning(text(first), at: span(first), in: scope)
-            return
-        }
+        guard let names = Self.names(of: target), let symbol = written(names, at: target, in: scope) else { return }
+        model.resolutions[CheckedModel.NodeID(target, in: tree)] = symbol.resolution
         let value = parts[1]
         let type = value.kind == .effectCall ? effect(value, in: scope) : nil
         guard value.kind != .effectCall else { _ = type; return }
         guard let stateType = symbol.type, let typed = place(value, as: stateType, in: scope) else { return }
         boundsOfAssignment(typed, at: value, to: symbol)
+    }
+
+    /// What the left side `names` of an assignment names (8.4.2): a name, or `app.` and a state of the manifest. A
+    /// field of a state is D34.
+    private mutating func written(_ names: [Token], at target: SyntaxNode, in scope: LocalScope) -> Symbol? {
+        let first = text(names[0])
+        if names.count == 2, first == Root.app.rawValue, lookup(first, in: scope) == nil {
+            let field = text(names[1])
+            guard memberMeaning(of: .namespace(.root(first)), field, at: span(names[1]), baseSpan: span(names[0]),
+                                in: scope) != nil else { return nil }
+            return context.signatures.appStates.first { $0.name == field }
+        }
+        guard names.count == 1 else {
+            reportLater("assigning a field of a state", at: target.span)
+            return nil
+        }
+        guard let symbol = lookup(first, in: scope) else {
+            _ = nameMeaning(first, at: span(names[0]), in: scope)
+            return nil
+        }
+        return symbol
     }
 
     /// A call statement: an action, or an effect that finishes at once (8.11.2); anything else is N1107.
@@ -207,8 +221,7 @@ extension FileChecker {
         }
         var catchScope = unproven
         var caught: [Symbol] = []
-        if own.indices.contains(catchIndex + 1), own[catchIndex + 1].kind == .name {
-            let name = own[catchIndex + 1]
+        if let name = Self.tokenAfter(own[catchIndex], in: node), name.kind == .name {
             let symbol = Symbol(text(name), .local(text(name)), type: .error, at: span(name),
                                 mustBeRead: true)
             caught = [symbol]
@@ -217,6 +230,15 @@ extension FileChecker {
         if blocks.count > 1 { actionBlock(blocks[1], in: catchScope) }
         reportUnread(caught)
         if blocks.count > 2 { actionBlock(blocks[2], in: unproven) }
+    }
+
+    /// The token that comes right after `token` among the children of `node`, or nil when a node or nothing does.
+    private static func tokenAfter(_ token: Token, in node: SyntaxNode) -> Token? {
+        let children = node.children
+        guard let index = children.firstIndex(where: {
+            if case .token(let child) = $0 { child.range == token.range } else { false }
+        }), children.indices.contains(index + 1), case .token(let next) = children[index + 1] else { return nil }
+        return next
     }
 
     /// An action's `if`: its block sees what the condition proves; `else` is D30.
@@ -231,7 +253,12 @@ extension FileChecker {
 
     /// N0417 at a constant an assignment writes to a state, outside its bounds (8.5.3), found at step 5.
     private mutating func boundsOfAssignment(_ typed: Typed, at node: SyntaxNode, to symbol: Symbol) {
-        guard typed.isConstant, let bounds = stateBounds[symbol.name], !bounds.admits(node, in: tree) else { return }
+        let bounds: Bounds? = switch symbol.resolution {
+        case .appState(let name): context.signatures.appStateBounds[name]
+        case .state(let name): stateBounds[name]
+        default: nil
+        }
+        guard typed.isConstant, let bounds, !bounds.admits(node, in: tree) else { return }
         report(.valueOutOfRange, at: node.span, rule: "8.5.3", step: .intermediateRepresentation,
                "The state holds values \(bounds.written); this is outside them.")
     }

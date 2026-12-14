@@ -42,6 +42,26 @@ extension FileChecker {
         }
     }
 
+    /// Checks the views of a `toolbar` region: each a `ToolbarItem`, whose block holds one view (8.5.1).
+    mutating func toolbarBlock(_ block: SyntaxNode?, in scope: LocalScope) {
+        for statement in block?.nodes ?? [] {
+            let callee = statement.node(.callee)?.ownTokens.filter { $0.kind == .name }
+            guard statement.kind == .viewCall, let callee, callee.count == 1, let name = callee.first,
+                  text(name) == BuiltInRecord.toolbarItem.rawValue else {
+                view(statement, in: scope)
+                continue
+            }
+            let fields = (PropertyTables.records[.toolbarItem] ?? []).map {
+                CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: true,
+                              input: $0.isConstant ? .constant : .value)
+            }
+            let arguments = statement.node(.arguments)
+            checkArguments(arguments, of: fields, forAtomOrComponent: false,
+                           closing: arguments?.ownTokens.last.map(span) ?? span(name), in: scope)
+            for item in statement.node(.callBlock)?.nodes ?? [] { view(item, in: scope) }
+        }
+    }
+
     /// Checks one view statement.
     mutating func view(_ node: SyntaxNode, in scope: LocalScope) {
         switch node.kind {

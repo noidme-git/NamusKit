@@ -54,6 +54,8 @@ struct Signatures: Sendable {
     var endpoints: [String: [String: EndpointSignature]] = [:]
     /// The manifest's states.
     var appStates: [Symbol] = []
+    /// The bounds of each refined state of the manifest, by its name (8.5.3).
+    var appStateBounds: [String: Bounds] = [:]
     /// The settings file's values, by name; nil when the project has no settings file the check can read.
     var settings: [String: StaticType]?
     /// The ids of the theme files.
