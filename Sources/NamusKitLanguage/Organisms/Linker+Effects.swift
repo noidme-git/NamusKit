@@ -108,7 +108,8 @@ extension Linker {
 
     /// An `api.send`: an endpoint that exists, and arguments its backend accepts; gives the endpoint's response, as
     /// sensitive as the endpoint says: sensitive unless it says it isn't, and then as sensitive as what was sent,
-    /// since a backend may answer with what a person's data told it; its record fields as their types mark them.
+    /// since a backend may answer with what a person's data told it; its record fields as their types mark them. A
+    /// renderer asks the same rule through `ValidatedApp.isResultSensitive(of:givenSensitiveArguments:)`.
     mutating func checkSend(
         _ name: QualifiedName,
         _ arguments: [Identifier: ArgumentValue],
@@ -173,7 +174,7 @@ extension Linker {
     }
 
     /// A capability: registered, with arguments that fit its parameters; gives its result, when it has one, as
-    /// sensitive as its registration says.
+    /// sensitive as its registration says, the rule a renderer asks through `ValidatedApp.isResultSensitive`.
     mutating func checkCapability(
         _ name: QualifiedName,
         _ arguments: [Identifier: ArgumentValue],

@@ -86,6 +86,31 @@ public struct ValidatedApp: Sendable {
         sensitiveData[screen]?.contains(name) ?? false
     }
 
+    /// Whether what `effect` gives its `then` as `result` is personal data as a whole, by the rule the validator
+    /// proved the app's flows with, so a renderer carries it into `then` and never decides it itself.
+    ///
+    /// `api.send`'s response is as its endpoint's `sensitive` key says: sensitive when the key says so or is missing,
+    /// and, when it says the response is plain, only after a request that sent personal data. A capability's result
+    /// is as its registration's ``Capability/ResultSensitivity-swift.enum`` says. An effect that gives `then` no value
+    /// of its own, such as a reload or a capability that declares no result, gives nothing sensitive; one that names
+    /// an endpoint or a capability the app doesn't have is treated as personal data. A field the result's type marks
+    /// sensitive is sensitive whatever this says.
+    ///
+    /// - Parameter givenSensitiveArguments: Whether any value the effect was given is personal data.
+    public func isResultSensitive(of effect: Action.Effect, givenSensitiveArguments: Bool) -> Bool {
+        switch effect {
+        case .send(let name, _):
+            guard let endpoint = endpoint(named: name) else { return true }
+            return endpoint.isResponseSensitive(sentSensitiveValue: givenSensitiveArguments, readBy: .send)
+        case .capability(let name, _):
+            guard let capability = vocabulary.capabilities[name] else { return true }
+            return capability.result != nil
+                && capability.resultSensitivity.isSensitive(givenSensitiveArguments: givenSensitiveArguments)
+        default:
+            return false
+        }
+    }
+
     /// The content of a static source, as bundled with the app and checked against its type; nil for a source that
     /// isn't static.
     public func bundledContent(of name: QualifiedName) -> Value? {
