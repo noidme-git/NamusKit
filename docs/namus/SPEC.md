@@ -659,9 +659,12 @@ and default follow in parentheses.
 
 **A run's budget.** A run is the action list one event starts, with every list it runs: its `then`, `catch` and
 `finally`, and the named lists it runs. A renderer MUST bound the actions one run takes, counted across all of them
-(`actionsPerRun`, 1,000). A run that reaches the bound MUST stop where it is, as a cancelled run does: no `then`,
-`catch` or `finally` of it runs after, since one that ran could start the very lists the bound stopped. So a
-definition can't count on a `finally` to undo state in a run that long.
+(`actionsPerRun`, 1,000), and the time they take on the app's clock (`timePerRun`, 10 minutes), less the time the run
+waits on the person, who is never hurried (see the time limits below). A run that reaches either bound MUST stop where
+it is, at the step that reached it, as a cancelled run does: no `then`, `catch` or `finally` of it runs after, since
+one that ran could start the very lists the bound stopped. So a definition can't count on a `finally` to undo state
+in a run that long. A wait for work outside the app MUST end by the time its run has left, whatever its own time
+limit: when the run's time is what ends it, the work is cancelled, no `catch` runs, and the run stops there.
 
 **Time limits.** A renderer MUST stop waiting for work outside the app once its time limit on the app's clock has
 passed:

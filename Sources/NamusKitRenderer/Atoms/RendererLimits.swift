@@ -23,6 +23,12 @@ public struct RendererLimits: Hashable, Sendable {
     /// named lists it runs. The language bounds one list's length and the run depth bounds how deeply lists nest, but
     /// lists that each run many others could still multiply; the run ends, logged, when it has taken this many.
     public var actionsPerRun = 1_000
+    /// The most time one run takes on the app's clock, counted across every list it runs as ``actionsPerRun`` counts
+    /// its actions, less the time it waits on the person, who is never hurried: a permission's prompt, the share sheet,
+    /// a link's question and a capability that states no timeout. Each wait for work outside the app ends by then at
+    /// the latest, whatever its own time limit, and the run ends, logged, at the step where its time is spent, so a run
+    /// of many waits can't keep its node busy for hours.
+    public var timePerRun: Duration = .seconds(600)
     /// How long a capability may run before the renderer gives up on it as failed, so a call that never returns can't
     /// keep its node's next tap waiting: the standard time, for every capability whose registration states no timeout
     /// of its own. A capability that runs one call at a time still holds its slot until the call really ends.

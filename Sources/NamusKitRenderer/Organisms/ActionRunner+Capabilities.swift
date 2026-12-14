@@ -57,6 +57,7 @@ extension ActionRunner {
             // A capability that states no timeout waits on the person.
             let result = try await wait(
                 timeout.map { .outside(within: $0) } ?? .onThePerson,
+                from: origin,
                 onLateEnd: Self.noteLateEnd(of: name, in: log),
                 { @MainActor [weak self] in
                     // The slot is held until the call really ends, in time or not, so a call that outlives its
@@ -159,7 +160,7 @@ extension ActionRunner {
         switch link.destination {
         case .inApp:
             guard let opener else { return refuse(capability, .unavailable) }
-            return await openInApp(url, named: name, by: opener)
+            return await openInApp(url, named: name, by: opener, from: origin)
         case .browser:
             return await openInBrowser(url, named: name, reaching: destination, from: origin)
         }
@@ -167,11 +168,16 @@ extension ActionRunner {
 
     /// Opens the manifest's link `name`, at `url`, inside the app through `opener`, for at most the limits'
     /// `capabilityTimeout`.
-    private func openInApp(_ url: URL, named name: Identifier, by opener: any InAppLinkOpener) async -> Outcome {
+    private func openInApp(
+        _ url: URL,
+        named name: Identifier,
+        by opener: any InAppLinkOpener,
+        from origin: Origin
+    ) async -> Outcome {
         guard let limit = runtime?.configuration.limits.capabilityTimeout else { return .failed(.cancelled) }
         let opened: Bool
         do {
-            opened = try await wait(.outside(within: limit)) { await opener.open(url) }
+            opened = try await wait(.outside(within: limit), from: origin) { await opener.open(url) }
         } catch StoppedWaiting.timedOut {
             log.error("link.open failed: no route opened the link \(public: name) within \(limit)")
             return .failed(failure())
@@ -188,7 +194,8 @@ extension ActionRunner {
     }
 
     /// Opens the manifest's link `name`, at `url`, outside the app once the person confirms it reaches `destination`.
-    /// The session answers the question no when its screen leaves.
+    /// The session answers the question no when its screen leaves. Both waits are the person's: no time limit cuts
+    /// the question or the system opening the link, and neither counts against the run.
     private func openInBrowser(
         _ url: URL,
         named name: Identifier,
@@ -201,15 +208,18 @@ extension ActionRunner {
             return cancelledWithItsScreen("link.open")
         }
         session.answerPendingLink(false)
-        let opens = await withCheckedContinuation { continuation in
-            session.pendingLink = PendingLink(destination: destination, answer: continuation)
+        let opens = await origin.budget.onThePerson {
+            await withCheckedContinuation { continuation in
+                session.pendingLink = PendingLink(destination: destination, answer: continuation)
+            }
         }
         guard opens else {
             log.info("link.open was cancelled")
             return .failed(.cancelled)
         }
         let openOutside = runtime?.openOutside
-        guard let opened = try? await wait(.onThePerson, { @MainActor in await openOutside?(url) ?? false }) else {
+        let opening: @Sendable () async -> Bool = { @MainActor in await openOutside?(url) ?? false }
+        guard let opened = try? await wait(.onThePerson, from: origin, opening) else {
             return cancelledWithItsScreen("link.open")
         }
         guard opened else {

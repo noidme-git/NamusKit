@@ -20,16 +20,19 @@ extension ActionRunner {
     /// asked for is asked for only from the person's own action, on a screen still on a stack: from any other event it
     /// refuses the call as `notUserAction`, as the person declined nothing, and in a list running as its screen leaves
     /// the call is cancelled, as no one would see the prompt. The prompt waits on the person: see
-    /// ``prompt(for:by:_:)``. With no ``PermissionRequester`` the renderer can't tell, so it refuses the call as
+    /// ``prompt(for:by:_:from:)``. With no ``PermissionRequester`` the renderer can't tell, so it refuses the call as
     /// unavailable.
     func ask(for permission: SystemPermission, by name: QualifiedName, from origin: Origin) async -> Outcome? {
         guard let requester = runtime?.configuration.permissions,
               let limit = runtime?.configuration.limits.capabilityTimeout else { return refuse(name, .unavailable) }
         let status: PermissionStatus
         do {
-            status = try await wait(.outside(within: limit)) { await requester.status(of: permission) }
+            status = try await wait(.outside(within: limit), from: origin) { await requester.status(of: permission) }
         } catch {
-            guard error as? StoppedWaiting == .timedOut else { return cancelledWithItsScreen(name) }
+            guard error as? StoppedWaiting == .timedOut else {
+                log.info("\(public: name) was cancelled")
+                return .failed(.cancelled)
+            }
             let kind = permission.rawValue
             log.error("\(public: name) failed: the \(public: kind) permission's status didn't come within \(limit)")
             return .failed(failure())
@@ -41,7 +44,7 @@ extension ActionRunner {
         }
         guard origin.isUserAction else { return refuse(name, .notUserAction) }
         guard origin.mayInteract, !Task.isCancelled else { return cancelledWithItsScreen(name) }
-        return await prompt(for: permission, by: name, requester)
+        return await prompt(for: permission, by: name, requester, from: origin)
     }
 
     /// Shows the system's prompt for `permission` through `requester`: nil when the person grants it, or how the call
@@ -51,12 +54,13 @@ extension ActionRunner {
     private func prompt(
         for permission: SystemPermission,
         by name: QualifiedName,
-        _ requester: any PermissionRequester
+        _ requester: any PermissionRequester,
+        from origin: Origin
     ) async -> Outcome? {
         let kind = permission.rawValue
         log.info("Asked for the \(public: kind) permission")
         do {
-            let answer = try await wait(.onThePerson) { try await requester.request(permission) }
+            let answer = try await wait(.onThePerson, from: origin) { try await requester.request(permission) }
             guard !Self.grants(answer) else { return nil }
             return refuse(name, .permissionDenied, isPersonsChoice: answer == .denied)
         } catch StoppedWaiting.cancelled {
@@ -108,7 +112,7 @@ extension ActionRunner {
             item = .link(url)
         }
         guard origin.mayInteract, !Task.isCancelled,
-              let shared = try? await wait(.onThePerson, { await presenter.share(item) }) else {
+              let shared = try? await wait(.onThePerson, from: origin, { await presenter.share(item) }) else {
             return cancelledWithItsScreen(name)
         }
         guard shared else {
@@ -151,7 +155,7 @@ extension ActionRunner {
         let timeout = limits.timeout(forEndpoint: endpoint, in: runtime.app, otherwise: limits.capabilityTimeout)
         let decoder = ContentDecoder(app: runtime.app, log: runtime.configuration.log)
         do {
-            let body = try await wait(.outside(within: timeout)) { try await client.send(request) }
+            let body = try await wait(.outside(within: timeout), from: origin) { try await client.send(request) }
             let response = try decoder.decode(body, as: declared.response, maximumBytes: request.maximumResponseBytes)
             log.info("api.send succeeded: \(public: endpoint)")
             return .succeeded(response)

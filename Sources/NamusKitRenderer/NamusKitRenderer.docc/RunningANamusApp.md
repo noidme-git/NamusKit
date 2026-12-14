@@ -144,9 +144,11 @@ purchase whose system sheet they're reading, which states it has no timeout. Eac
 once when its screen leaves, even when your seam goes on showing its question.
 
 A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
-`actionsPerRun` actions, and yields to the screen as it goes. A run its budget ends stops where it is, as a cancelled
-one does: no `then`, `catch` or `finally` runs after, so a definition mustn't count on its `finally` to undo state in
-a run that long. A control's `change` list runs only from a person's edit that changed the state it's bound to, never
+`actionsPerRun` actions and their `timePerRun` on the app's clock, less the time it waits on the person, and yields to
+the screen as it goes. Each wait for work outside the app ends by the time its run has left at the latest, as
+cancelled. A run its budget ends stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
+after, so a definition mustn't count on its `finally` to undo state in a run that long. The log says so once, at
+warning, and the screen says the action didn't work, unless the run's list runs as its screen leaves. A control's `change` list runs only from a person's edit that changed the state it's bound to, never
 from a `state.set`, so two fields can't feed each other, and never for an edit that set the value already held, as
 a picker's when the person picks the option already chosen.
 

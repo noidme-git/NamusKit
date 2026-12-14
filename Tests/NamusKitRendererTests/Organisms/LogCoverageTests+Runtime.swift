@@ -229,7 +229,7 @@ extension LogCoverageTests {
             let task = try #require(run.start("tap", on: buttons[effect.rawValue], in: session))
             await run.clock.waitForSleepers(count: 2)
             run.clock.advance(by: .seconds(5))
-            await task.value
+            #expect(await run.ended(task))
         }
         expectEntry(run, .error, "renderer.actions", "camera.scan failed: the camera permission's status didn't come within 5.0 seconds")
         expectEntry(run, .error, "renderer.actions", "link.open failed: no route opened the link order within 5.0 seconds")
@@ -237,8 +237,23 @@ extension LogCoverageTests {
         await held.sharing.sheets.waitForArrivals(1)
         #expect(run.runtime.navigation.back())
         run.runtime.releaseSessions()
-        await share.value
+        #expect(await run.ended(share))
         expectEntry(run, .info, "renderer.actions", "share.show was cancelled: its screen has gone")
         expectClean(run)
+    }
+
+    /// A run its time ends: the work it cut short, then the run, once.
+    @Test func aRunItsTimeEndsIsLogged() async throws {
+        let work = HeldCalls<Value>()
+        defer { work.answer(.null) }
+        let (run, session, buttons) = try await RunBudgetTests().startTimed(work: work, person: HeldCalls())
+        let task = try #require(run.start("tap", on: buttons[1], in: session))
+        await work.waitForArrivals(1)
+        await run.clock.waitForSleepers(count: 2)
+        run.clock.advance(by: .seconds(10))
+        #expect(await run.ended(task))
+        expectEntry(run, .info, "renderer.actions", "work.run was cancelled")
+        expectEntry(run, .warning, "renderer.actions", "Ended a run: it took the 10.0 seconds one run may take")
+        expectRendererClean(run)
     }
 }

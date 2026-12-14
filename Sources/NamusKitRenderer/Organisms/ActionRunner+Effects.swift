@@ -119,7 +119,7 @@ extension ActionRunner {
             limits.loadTimeout
         }
         do {
-            try await wait(.outside(within: timeout)) {
+            try await wait(.outside(within: timeout), from: origin) {
                 if more { try await loader.loadMore(request) } else { try await loader.reload(request) }
             }
             return .succeeded(.null)
