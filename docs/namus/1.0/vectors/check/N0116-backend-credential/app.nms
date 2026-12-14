@@ -1,0 +1,14 @@
+app Corpus {
+  edition: 1
+  locales: ["en"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    credential: "zx9Qw3Er5Ty7Ui1Op2As4Df6Gh8Jk0Lm"
+    route: .direct
+  }
+}
