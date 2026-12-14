@@ -206,6 +206,8 @@ struct ParserErrorTests {
         ("component Card() {\n  VStack {\n    content.padding\n      .padding(.small)\n  }\n}\n", "N1038@56..<57"),
         ("component Card() {\n  VStack {\n    content.padding\n    { }\n  }\n}\n", "N1032@54..<55"),
         ("component Card() {\n  VStack {\n    content.padding\n      + 1\n  }\n}\n", "N1031@56..<57"),
+        // A25 keeps A17's rule: an effect's two names end a line, and the next line starts with `.`.
+        ("screen A() {\n  VStack {\n    navigate.back\n      .padding(.small)\n  }\n}\n", "N1038@48..<49"),
         // An operand expected at a line end (a conditional can't break after `?`, 4.7), before a line that
         // starts with `+`.
         ("func f(a: bool) -> integer {\n  return a ?\n    + 1\n}\n", "N1031@46..<47")
@@ -213,6 +215,30 @@ struct ParserErrorTests {
     func anErrorFoundByLookingThroughALineEndIsRecordedOnce(text: String, error: String) {
         // The item that starts the next line finds the same error again; it is one mistake.
         #expect(parsed(text).errors.map(written) == [error])
+    }
+
+    @Test(arguments: BuiltInEffect.allCases)
+    func aBuiltInEffectWhereAViewGoesIsN1052WithTheSpanOfItsTwoNames(effect: BuiltInEffect) {
+        // A25: a callee of exactly two names that name a built-in effect (8.11.2); the call starts at offset 28.
+        let text = "screen A() {\n  VStack {\n    \(effect.rawValue)()\n  }\n}\n"
+        #expect(firstSyntaxError(text) == "N1052@28..<\(28 + effect.rawValue.utf8.count)")
+    }
+
+    @Test func anEffectWhereAViewGoesSaysWhereItRuns() throws {
+        let error = try #require(parsed("screen A() {\n  Button(\"Back\") {\n    navigate.back()\n  }\n}\n").firstError)
+        #expect(error.code == .effectInView)
+        #expect(error.message == "`navigate.back` is an effect, and an effect runs in an action, from an event, not in "
+            + "a view. Write it in an `on` handler of the call, as in `Button(\"…\") { on tap { navigate.back(…) } }`.")
+    }
+
+    @Test func aStrayModifierInAViewSaysThatACallThereMayBeAnEffect() throws {
+        // 5.12: in A17's place, N1038's message says where an effect or an endpoint call goes.
+        let text = "screen A() {\n  Button(\"Add\") {\n    calendar.add(title: \"Dentist\")\n  }\n}\n"
+        let error = try #require(parsed(text).firstError)
+        #expect(error.code == .strayModifier)
+        #expect(error.message == "`add` after `.` is no component, and a modifier follows only a component call. "
+            + "A slot is drawn by its name alone. If `calendar.add(…)` is an effect or an endpoint call, it runs from "
+            + "an event: write it in an `on` handler, such as `on tap { … }`.")
     }
 
     @Test func readingGoesOnAfterABodyBlock() {
