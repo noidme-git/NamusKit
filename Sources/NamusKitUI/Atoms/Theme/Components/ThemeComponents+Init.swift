@@ -83,6 +83,7 @@ extension Theme.Components {
     ///   - linkCard: How link previews look.
     ///   - mediaThumbnail: How photo and video thumbnails look.
     ///   - mediaControls: How a video's or a piece of audio's controls are laid out and step.
+    ///   - zoomableImage: How far zoomable images magnify.
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -164,7 +165,8 @@ extension Theme.Components {
         quoteBlock: QuoteBlockTokens = QuoteBlockTokens(),
         linkCard: LinkCardTokens = LinkCardTokens(),
         mediaThumbnail: MediaThumbnailTokens = MediaThumbnailTokens(),
-        mediaControls: MediaControlsTokens = MediaControlsTokens()
+        mediaControls: MediaControlsTokens = MediaControlsTokens(),
+        zoomableImage: ZoomableImageTokens = ZoomableImageTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -247,5 +249,6 @@ extension Theme.Components {
         self.linkCard = linkCard
         self.mediaThumbnail = mediaThumbnail
         self.mediaControls = mediaControls
+        self.zoomableImage = zoomableImage
     }
 }

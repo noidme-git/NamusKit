@@ -101,6 +101,9 @@ extension AccessibilityCoverageTests {
             // Its buttons are icon buttons, read by their names; the scrubber is one adjustable element, its position
             // and the length in words.
             .element(MediaControlsLook.positionAccessibility(position: .seconds(12), duration: .seconds(62)))
+        case .zoomableImage:
+            // The picture as its image reads, with its zoom as the value: adjustable, and Escape closes it.
+            .element(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true))
         }
     }
 

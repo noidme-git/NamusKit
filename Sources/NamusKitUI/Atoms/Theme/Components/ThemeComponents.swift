@@ -194,6 +194,8 @@ extension Theme {
         public var mediaThumbnail = MediaThumbnailTokens()
         /// How a video's or a piece of audio's controls are laid out and step: ``MediaControls``.
         public var mediaControls = MediaControlsTokens()
+        /// How far zoomable images magnify: ``ZoomableImage``.
+        public var zoomableImage = ZoomableImageTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
@@ -226,7 +228,7 @@ extension View {
     /// takes it from one place.
     ///
     /// - Made of: the environment's component overrides.
-    /// - Used by: an app's screens and sections that draw a component their own way.
+    /// - Used by: ``ZoomableImage``, and an app's screens and sections that draw a component their own way.
     ///
     /// - Parameters:
     ///   - component: The component to change, such as `\.chip`.

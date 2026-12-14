@@ -161,6 +161,8 @@ enum LoggedComponent: String, CaseIterable {
     case mediaThumbnail
     /// ``MediaControls``: play, pause and try again, seeks, mute and picture in picture, and playback that failed.
     case mediaControls
+    /// ``ZoomableImage``: shown and closed, and the zooms people make.
+    case zoomableImage
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -241,6 +243,7 @@ enum LoggedComponent: String, CaseIterable {
         case .linkCard: LinkCardEvents.category
         case .mediaThumbnail: MediaThumbnailEvents.category
         case .mediaControls: MediaControlsEvents.category
+        case .zoomableImage: ZoomableImageEvents.category
         }
     }
 

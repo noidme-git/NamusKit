@@ -277,6 +277,7 @@ extension LogCoverageTests {
         case .linkCard: driveLinkCard(log)
         case .mediaThumbnail: driveMediaThumbnail(log)
         case .mediaControls: driveMediaControls(log)
+        case .zoomableImage: driveZoomableImage(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

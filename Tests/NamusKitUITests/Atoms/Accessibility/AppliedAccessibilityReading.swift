@@ -37,6 +37,7 @@ final class DrawnAccessibility {
         case adjustable
         case namedAction(String)
         case activation
+        case escape
     }
 
     private let renderer: ImageRenderer<AnyView>
@@ -90,6 +91,15 @@ final class DrawnAccessibility {
         throw Missing.namedAction(name)
     }
 
+    /// Runs the escape action of the first element that has one, as VoiceOver's two-finger scrub does.
+    func escape() throws {
+        guard let performer = recording.performers.first(where: { $0.accessibility.escape != nil }),
+              let escape = performer.accessibility.escape else {
+            throw Missing.escape
+        }
+        performer.perform(escape)
+    }
+
     /// Activates the first element whose value `matches` and runs an action of its own, as a double tap does.
     func activate(where matches: (ViewAccessibility) -> Bool = { _ in true }) throws {
         guard let performer = recording.performers.first(where: {
@@ -108,8 +118,8 @@ final class DrawnAccessibility {
 
 /// What a ``ViewAccessibility`` gives VoiceOver and touch besides its words: whether it's skipped, how its parts make
 /// up elements, where its label comes from, whether it has a value and a hint, its traits, whether activating it runs
-/// an action of its own, how many actions it offers by name, whether it's adjustable, its tap area and whether a long
-/// press shows it large.
+/// an action of its own, how many actions it offers by name, whether it's adjustable, whether it has an escape action,
+/// its tap area and whether a long press shows it large.
 /// Each component's own tests check its words and actions; this is what a drawn component is checked against, since
 /// the words of a countdown or a timestamp change with the moment it's drawn.
 struct AccessibilityStructure: Equatable, CustomStringConvertible {
@@ -129,6 +139,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
     let hasActivation: Bool
     let actionCount: Int
     let isAdjustable: Bool
+    let hasEscape: Bool
     let minimumHitSide: CGFloat?
     let showsLargeContentViewer: Bool
 
@@ -147,6 +158,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
         hasActivation = accessibility.activation != nil
         actionCount = accessibility.actions.count
         isAdjustable = accessibility.adjustment != nil
+        hasEscape = accessibility.escape != nil
         minimumHitSide = accessibility.minimumHitSide
         showsLargeContentViewer = accessibility.showsLargeContentViewer
     }
@@ -155,7 +167,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
         """
         hidden=\(isHidden) element=\(element) label=\(label) value=\(hasValue) hint=\(hasHint) \
         traits=\(String(describing: traits)) activation=\(hasActivation) actions=\(actionCount) \
-        adjustable=\(isAdjustable) \
+        adjustable=\(isAdjustable) escape=\(hasEscape) \
         hitSide=\(minimumHitSide.map { "\($0)" } ?? "none") largeContent=\(showsLargeContentViewer)
         """
     }

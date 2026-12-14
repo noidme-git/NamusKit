@@ -34,6 +34,7 @@ extension LogCoverageTests {
              .mediaThumbnailOpened:
             .writes(.mediaThumbnail)
         case .mediaControls, .mediaControlsFailed: .writes(.mediaControls)
+        case .zoomableImage: .writes(.zoomableImage)
         }
     }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
-/// once and opened; and a video's controls, paused and failed.
+/// once and opened; a video's controls, paused and failed; and a photo to zoom.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -16,6 +16,7 @@ enum MediaSample: String, CaseIterable {
     case mediaThumbnailOpened
     case mediaControls
     case mediaControlsFailed
+    case zoomableImage
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -57,6 +58,9 @@ struct MediaSampleView: View {
             controls(.paused)
         case .mediaControlsFailed:
             controls(.failed)
+        case .zoomableImage:
+            ZoomableImage(Self.photo) {}
+                .frame(width: Self.width, height: Self.width * 4 / 3)
         }
     }
 
