@@ -9,12 +9,13 @@ import Observation
 ///
 /// The door is closed to anything the source didn't declare. Each value is rebuilt from the source's declared type by
 /// NamusKitLanguage's `ContentDecoder`, by every rule content from the network is held to: a field no record declares
-/// is dropped, text that breaks the content rules is refused, a decimal, a moment and a length of time are held to
-/// what content can write, and no string, list or nesting is longer or deeper than content may be. A paged source's
-/// own list may hold every page loaded so far, up to the rows a list draws. A list keeps the items that fit, at any
-/// depth: an item that doesn't fit is dropped and counted, and the rest are shown, so one message a sender wrote with
-/// a hidden control can't empty a timeline. A value that doesn't fit as a whole, nests deeper than content may, or
-/// whose list holds more items than it may, fails the source, keeping what it showed before.
+/// is dropped, text that breaks the content rules is refused, a decimal, a moment and a length of time are held to what
+/// content can write, and no string, list or nesting is longer or deeper than content may be. A paged source's own list
+/// may hold every page loaded so far, up to the rows a list draws and never past the language limits' `itemsPerList`. A
+/// list keeps the items that fit, at any depth: an item that doesn't fit is dropped and counted, and the rest are
+/// shown, so one message a sender wrote with a hidden control can't empty a timeline. A value that doesn't fit as a
+/// whole, nests deeper than content may, or whose list holds more items than it may, fails the source, keeping what it
+/// showed before.
 ///
 /// Arguments are computed in the screen's scope and observed for as long as the listener runs, through one
 /// `Observations` sequence. When what they read changes, such as a search field's state, the listener waits until the

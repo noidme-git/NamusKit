@@ -129,6 +129,10 @@ public struct Limits: Hashable, Sendable {
     public var itemsPerPage = 10_000 {
         didSet { Self.hold(itemsPerPage, under: \.itemsPerPage) }
     }
+    /// The most items a list gathered from pages holds, such as every page a paged source has loaded so far.
+    public var itemsPerList = 10_000 {
+        didSet { Self.hold(itemsPerList, under: \.itemsPerList) }
+    }
     /// The most bytes a remote settings payload holds: 64 KB.
     public var remoteSettingsBytes = 64 * 1024 {
         didSet { Self.hold(remoteSettingsBytes, under: \.remoteSettingsBytes) }

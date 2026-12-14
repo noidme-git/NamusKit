@@ -632,7 +632,7 @@ Every input is untrusted: files, content, providers' values and remote payloads.
 | Endpoints | 256 |
 | Links, deep links | 64 each |
 | A response | 1 MB, or as declared up to 8 MB |
-| Items in a page | 10,000 |
+| Items in a page, and in a list gathered from pages | 10,000 each |
 | Remote settings | 64 KB, 256 keys, valid for at most 30 days |
 | A content string | 4,096 characters; a content `id`, 128 |
 

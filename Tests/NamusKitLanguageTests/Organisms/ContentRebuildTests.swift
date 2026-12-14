@@ -156,6 +156,20 @@ import Testing
         #expect(inner.droppedItems == 1)
     }
 
+    /// A list gathered from pages holds at most the limits' `itemsPerList`, however many items its caller allows, so no
+    /// caller can loosen the bound a phone relies on.
+    @Test(arguments: [4, 1_000, Int.max])
+    func aListGatheredFromPagesHoldsAtMostTheLimitsItemsPerList(allowing allowed: Int) throws {
+        var limits = Limits.standard
+        limits.itemsPerPage = 2
+        limits.itemsPerList = 3
+        let decoder = ContentDecoder(app: try Self.app(limits: limits))
+        let full = Value.list([.string("a"), .string("b"), .string("c")])
+        #expect(try decoder.rebuild(full, as: .list(.string), maximumItems: allowed).value == full)
+        let past = Value.list([.string("a"), .string("b"), .string("c"), .string("d")])
+        #expect(throws: LanguageError.contentMismatch) { try decoder.rebuild(past, as: .list(.string), maximumItems: allowed) }
+    }
+
     /// Rebuilding writes nothing: a live source rebuilds each time it changes, so its caller notes what was refused
     /// and dropped as often as it chooses.
     @Test func rebuildingWritesNothingToTheLog() throws {

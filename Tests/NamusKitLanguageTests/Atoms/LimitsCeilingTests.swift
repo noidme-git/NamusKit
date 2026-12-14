@@ -18,7 +18,8 @@ import Testing
         "actionDepth": \.actionDepth, "screens": \.screens, "backends": \.backends, "endpoints": \.endpoints,
         "imageHosts": \.imageHosts, "links": \.links, "deepLinks": \.deepLinks, "responseBytes": \.responseBytes,
         "declaredResponseBytes": \.declaredResponseBytes, "itemsPerPage": \.itemsPerPage,
-        "remoteSettingsBytes": \.remoteSettingsBytes, "remoteSettingsKeys": \.remoteSettingsKeys,
+        "itemsPerList": \.itemsPerList, "remoteSettingsBytes": \.remoteSettingsBytes,
+        "remoteSettingsKeys": \.remoteSettingsKeys,
         "contentStringLength": \.contentStringLength, "stringCatalogBytes": \.stringCatalogBytes,
         "contentIdentifierLength": \.contentIdentifierLength
     ]

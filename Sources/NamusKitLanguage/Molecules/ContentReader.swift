@@ -50,10 +50,10 @@ struct ContentReader {
 
     /// The value of `type` that `value`, built in Swift, holds as content, or nil when it doesn't fit.
     ///
-    /// - Parameter maximumItems: The most items the value's own list holds, when it gathers pages; nil for the
-    ///   limits' `itemsPerPage`.
+    /// - Parameter maximumItems: The most items the value's own list holds, when it gathers pages, and never more than
+    ///   the limits' `itemsPerList`; nil for the limits' `itemsPerPage`.
     mutating func read(_ value: Value, as type: ValueType, maximumItems: Int?) -> Value? {
-        outermostListLength = maximumItems
+        outermostListLength = maximumItems.map { min($0, limits.itemsPerList) }
         defer { outermostListLength = nil }
         return read(value, as: type, isLiteral: false)
     }

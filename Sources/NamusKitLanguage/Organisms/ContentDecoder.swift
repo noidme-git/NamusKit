@@ -87,7 +87,8 @@ public struct ContentDecoder: Sendable {
     ///   - value: The value.
     ///   - type: The type the app declared for it, such as its source's.
     ///   - maximumItems: The most items the value's own list holds when it gathers pages, such as every page a paged
-    ///     source has loaded so far; nil for the limits' `itemsPerPage`. Each list inside it holds a page's at most.
+    ///     source has loaded so far, and never more than the limits' `itemsPerList`, however many are given; nil for
+    ///     the limits' `itemsPerPage`. Each list inside it holds a page's at most.
     /// - Returns: The rebuilt value, and how many items of its lists, at any depth, didn't fit and were dropped.
     /// - Throws: ``LanguageError/contentMismatch`` when the value doesn't fit `type` at the top, nests deeper than
     ///   content may, or its own list holds more items than it may. Items deeper down that don't fit are dropped,
