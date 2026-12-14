@@ -119,13 +119,13 @@ struct ParserPropertyTests {
         }
     }
 
-    /// Where a run of tokens is put: at the top of a file, or in a member list, a block of statements, a view's
-    /// body, an expression, a type or a call's arguments.
+    /// Where a run of tokens is put: at the top of a file, or in a member list, a block of statements, a view call's
+    /// block, an expression, a type or a call's arguments.
     private static let contexts: [(before: String, after: String)] = [
         ("", ""),
         ("screen A() {\n  ", "\n}\n"),
         ("screen A() {\n  action go() {\n    ", "\n  }\n}\n"),
-        ("screen A() {\n  body {\n    ", "\n  }\n}\n"),
+        ("screen A() {\n  VStack {\n    ", "\n  }\n}\n"),
         ("func f(a: integer) -> integer {\n  return ", "\n}\n"),
         ("type A {\n  items: ", " plain\n}\n"),
         ("func f(a: integer) -> integer {\n  return f(", ")\n}\n")
@@ -253,7 +253,7 @@ struct ParserPropertyTests {
         var file: [UInt8] {
             let function = "func f(a: integer?) -> integer {\n  return "
             let action = "screen A() {\n  action go() {\n    "
-            let view = "screen A() {\n  body {\n    "
+            let view = "screen A() {\n  VStack {\n    "
             let elseIf = " else if a {\n      go()\n    }"
             return switch self {
             case .conditionalsInTheirTrueBranch: Self.filled(function, "a ? ", "1", " : 2", "\n}\n")

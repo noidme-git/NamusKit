@@ -42,7 +42,7 @@ struct ParserTreeTests {
     }
 
     @Test func aViewCallHoldsItsBlockAndAModifierOnTheNextLine() {
-        let text = "molecule Card() {\n  VStack {\n    Text(\"a\")\n      .padding(.small)\n  }\n}\n"
+        let text = "component Card() {\n  VStack {\n    Text(\"a\")\n      .padding(.small)\n  }\n}\n"
         #expect(shape(of: text) == "file(componentDeclaration(parameters memberBlock(viewCall(callee callBlock("
             + "viewCall(callee arguments(argument(literalExpression)) "
             + "modifier(arguments(argument(implicitMemberExpression)))))))))")
@@ -50,7 +50,7 @@ struct ParserTreeTests {
 
     @Test func aMatchHoldsItsArmsAndTheirPatterns() {
         let text = """
-            molecule Status(delivery: Delivery plain) {
+            component Status(delivery: Delivery plain) {
               match delivery {
                 case .sent, .failed(reason) => Text("Sent")
                 case _ => {}
@@ -128,8 +128,7 @@ struct ParserTreeTests {
     }
 
     private static let declarationWords: Set<String> = [
-        "screen", "molecule", "organism", "template", "model", "type", "enum", "func", "prompt", "endpoint", "app",
-        "package", "test"
+        "screen", "component", "model", "type", "enum", "func", "prompt", "endpoint", "app", "package", "test"
     ]
 }
 
@@ -175,15 +174,15 @@ struct ParserErrorTests {
         ("screen A() {\n  persist for: integer\n}\n", "N1030@23..<26"),
         // An entry's word takes a name next, so a hard keyword there is N1016.
         ("screen A() {\n  title for\n}\n", "N1016@21..<24"),
-        // `body` needs `{` next; `foo` is the first token no row of the member table accepts.
-        ("screen A() {\n  body foo {\n  }\n}\n", "N1030@20..<23"),
+        // `toolbar` needs `{` next; `foo` is the first token no row of the member table accepts.
+        ("screen A() {\n  toolbar foo {\n  }\n}\n", "N1030@23..<26"),
         // A function's statement never starts with a name.
         ("func f() -> integer {\n  x = 1\n}\n", "N1030@24..<25"),
         ("func f() -> integer {\n  await g()\n}\n", "N1030@24..<29"),
         // A line that starts with `.` in a list of fields, which is neither a view nor a member block.
         ("type T {\n  a: integer plain\n  .b\n}\n", "N1031@30..<31"),
         // N1043 is found at the token after the callee; that a modifier follows on the next line doesn't change it.
-        ("molecule M() {\n  VStack {\n    ProgressView\n      .padding(.small)\n  }\n}\n", "N1043@30..<42"),
+        ("component M() {\n  VStack {\n    ProgressView\n      .padding(.small)\n  }\n}\n", "N1043@31..<43"),
         // `try` inside an expression.
         ("screen A() {\n  action go() {\n    count = f(try g())\n  }\n}\n", "N1039@43..<46"),
         // A conditional can't break after `?`, which ends a statement (4.7): the NEWLINE is what the parser
@@ -198,9 +197,9 @@ struct ParserErrorTests {
         // A17: a lowercase name after `.` ends a line, and step 1 of 5.12 looks at the line after it (the vectors
         // N1038-line-after-a-lowercase-name, N1032-brace-after-a-lowercase-name and
         // N1031-operator-after-a-lowercase-name).
-        ("molecule Card() {\n  VStack {\n    content.padding\n      .padding(.small)\n  }\n}\n", "N1038@55..<56"),
-        ("molecule Card() {\n  VStack {\n    content.padding\n    { }\n  }\n}\n", "N1032@53..<54"),
-        ("molecule Card() {\n  VStack {\n    content.padding\n      + 1\n  }\n}\n", "N1031@55..<56"),
+        ("component Card() {\n  VStack {\n    content.padding\n      .padding(.small)\n  }\n}\n", "N1038@56..<57"),
+        ("component Card() {\n  VStack {\n    content.padding\n    { }\n  }\n}\n", "N1032@54..<55"),
+        ("component Card() {\n  VStack {\n    content.padding\n      + 1\n  }\n}\n", "N1031@56..<57"),
         // An operand expected at a line end (a conditional can't break after `?`, 4.7), before a line that
         // starts with `+`.
         ("func f(a: bool) -> integer {\n  return a ?\n    + 1\n}\n", "N1031@46..<47")

@@ -14,11 +14,10 @@ public enum Keyword: String, CaseIterable, Sendable {
     case `await`, `case`, `catch`, `do`, `else`, `false`, finally, `for`, `if`, `in`, `let`, match, null, `return`
     case `true`, `try`
     // At the start of a declaration (4.10.2).
-    case app, endpoint, `enum`, `func`, `import`, model, molecule, organism, prompt, `public`, screen, template, test
-    case type
+    case app, component, endpoint, `enum`, `func`, `import`, model, prompt, `public`, screen, test, type
     // At the start of a member.
-    case action, alert, asks, body, bottom, derived, event, example, gen, instructions, limits, may, must, needs
-    case never, on, persist, preview, says, source, state, toolbar, uses
+    case action, alert, asks, bottom, derived, event, example, gen, instructions, limits, may, must, needs, never, on
+    case persist, preview, says, source, state, toolbar, uses
     // In a parameter list, and in the block of a view call.
     case slot
     // In an alert.
@@ -72,12 +71,11 @@ public enum Keyword: String, CaseIterable, Sendable {
         case .await, .case, .catch, .do, .else, .false, .finally, .for, .if, .in, .let, .match, .null, .return, .true,
              .try:
             [.everywhere]
-        case .app, .endpoint, .enum, .func, .import, .model, .molecule, .organism, .prompt, .public, .screen,
-             .template, .test, .type:
+        case .app, .component, .endpoint, .enum, .func, .import, .model, .prompt, .public, .screen, .test, .type:
             [.declarationStart]
         case .on: [.memberStart, .viewCallBlock]
-        case .action, .alert, .asks, .body, .bottom, .derived, .event, .example, .gen, .instructions, .limits, .may,
-             .must, .needs, .never, .persist, .preview, .says, .source, .state, .toolbar, .uses:
+        case .action, .alert, .asks, .bottom, .derived, .event, .example, .gen, .instructions, .limits, .may, .must,
+             .needs, .never, .persist, .preview, .says, .source, .state, .toolbar, .uses:
             [.memberStart]
         case .slot: [.parameterList, .viewCallBlock]
         case .button, .role: [.alert]

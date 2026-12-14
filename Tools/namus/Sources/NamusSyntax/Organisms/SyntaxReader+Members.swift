@@ -87,7 +87,7 @@ extension SyntaxReader {
             .name
         case .preview, .example: .string
         case .says, .instructions, .asks: .text
-        case .body, .toolbar, .bottom: .brace
+        case .toolbar, .bottom: .brace
         case .gen: .hash
         case .persist: .stateKeyword
         default: nil
