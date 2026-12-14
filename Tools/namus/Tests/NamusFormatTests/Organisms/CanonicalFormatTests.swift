@@ -54,6 +54,19 @@ struct CanonicalFormatTests {
         #expect([span.line, span.column] == [2, 31])
     }
 
+    @Test func aClauseThatEndsWithAnOperatorKeepsItsMeaningWhenMembersAreOrdered() {
+        // A phrase may end with a comparison operator (5.10), after which no NEWLINE comes (4.7), so such a clause
+        // can only stand last in its block. 6.7 orders `never` before `instructions`, and the next line is then read
+        // as more operands of the phrase: no layout keeps both 6.7's order and the tree (FP2). A spec question.
+        let written = "prompt summary() -> string plain {\n  instructions \"Write one line.\"\n  never length <=\n}\n"
+        let once = Self.formatted(written)
+        withKnownIssue("6.7 orders a clause that ends with an operator before another member") {
+            let before = FileMeaning(SourceFile(path: "A.nms", text: written))
+            #expect(before.treeDifference(from: FileMeaning(SourceFile(path: "A.nms", text: once))) == nil)
+            #expect(Self.formatted(once) == once)
+        }
+    }
+
     /// The canonical form of `text`, or the refusal's code and message.
     static func formatted(_ text: String) -> String {
         switch CanonicalFormat.format(SourceFile(path: "A.nms", text: text)) {

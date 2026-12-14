@@ -109,6 +109,26 @@ struct GeneratedProgramTests {
         }
     }
 
+    @Test func aCommentAddedWhereverTheParserTakesOneIsKeptWhereItStands() {
+        // Comments put at the ends of lines and on lines of their own: wherever the parser finds no N1035, the
+        // formatter keeps each where it stands (FP4), keeps the tree (FP2), and prints a file that formats the same
+        // again (FP1), however it is spaced (FP3).
+        var placed = 0
+        Self.check(.any, seed: 10_000) { file in
+            var random = SeededRandom(seed: 67)
+            let commented = SourceVariations.commented(file, using: &random)
+            guard Parser.parse(commented).firstError == nil else { return nil }
+            placed += 1
+            guard let once = Self.formatted(commented) else { return "refused" }
+            let canonical = SourceFile(path: file.path, bytes: once)
+            if let difference = FileMeaning(commented).difference(from: FileMeaning(canonical)) { return difference }
+            if Self.formatted(canonical) != once { return "formatting again changed it" }
+            let respaced = SourceVariations.respaced(commented, using: &random)
+            return Self.formatted(respaced) == once ? nil : "respaced, it prints other bytes"
+        }
+        #expect(placed > Int(Self.cases) / 4)
+    }
+
     // MARK: - Literals and comments, byte for byte
 
     @Test func aLiteralInTheCanonicalSpellingKeepsEveryByte() {
