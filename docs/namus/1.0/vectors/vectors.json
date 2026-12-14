@@ -2831,7 +2831,7 @@
      "column": 8
     }
    },
-   "note": "In a debug build N0702 is a warning, and the catalog holds the source text as the translation (7.3)."
+   "note": "In a debug build N0702 is a warning, and the catalog holds the format string, the text of the source locale, as the translation (7.3)."
   },
   {
    "id": "check-N0703-translation-without-placeholder",

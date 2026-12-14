@@ -2821,8 +2821,8 @@ A **Span** is an object with four integers, counted as 3.6 defines:
 - An **error** refuses the project. A compiler that reports one writes no IR. A runtime that reports one
   loads nothing from the bundle.
 - A **warning** says that something is likely wrong. The project is still accepted, and the IR is the same
-  as without the warning, except that a debug build writes the source text as each missing translation
-  (8.7.3), so the bundle still passes a runtime's check.
+  as without the warning, except that a debug build writes the format string (the text of the source
+  locale) as each missing translation (8.7.3), so the bundle still passes a runtime's check.
 - Each code has one severity, stated where the code is defined. Three codes differ by build: N0601, as in
   0.1 §14, N0702 and N1110 are errors when the compiler builds for release and warnings otherwise. So a
   screen, a text or a block that is still being written runs in a debug build, and a release build refuses
@@ -4222,9 +4222,9 @@ locale (9.7). Every other locale of `locales` MUST have a translation of the key
 (N0702, 0.1 §11). N0702 has the span of the literal, and its message names the locale, the key and the format
 string, so the author can add the entry: `No translation in hi for product.te5b5382e500d, "Quantity: %1$lld".`
 In a debug build N0702 is a warning (7.3): the catalog the compiler writes holds the format string as the
-missing translation, with the state `new` (9.7), so the app shows the source text there until the translation
-comes. A release build refuses the project. A translation, and each plural variation below, holds the
-placeholders of the format string:
+missing translation, with the state `new` (9.7), so the app shows the format string (the text of the source
+locale) there until the translation comes. A release build refuses the project. A translation, and each plural
+variation below, holds the placeholders of the format string:
 
 - **Placeholders.** A translation is read from its start. `%%` is a literal `%`. Any other `%` starts a
   placeholder: `%`, then a position or nothing, then a kind. A position is a decimal number from 1, with no
@@ -4244,10 +4244,11 @@ Each of these errors has the span of the literal.
 variations in the source locale, and the compiler keeps them (9.7). Each variation MUST have the format
 string's placeholders (N0703, N1207). Write the literal in the form most numbers take: `"{count} items"`.
 
-Note: a key changes whenever its text does, a typo fix included. Each other locale then needs a translation
-of the new key before a release build passes, and N0702 names that key; a debug build shows the source text
-meanwhile. Two equal texts in one declaration share one key, and so one translation. A key is derived, never
-written, so a text has one spelling (P1); a later revision may let a literal name its own key.
+Note: a key changes whenever its text does, a typo fix included. Each other locale then needs a translation of
+the new key before a release build passes, and N0702 names that key; a debug build shows the format string
+(the text of the source locale) meanwhile. Two equal texts in one declaration share one key, and so one
+translation. A key is derived, never written, so a text has one spelling (P1); a later revision may let a
+literal name its own key.
 
 #### 8.7.4 Rule: no credential in a string
 
