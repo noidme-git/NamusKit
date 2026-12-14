@@ -133,8 +133,8 @@ extension ActionRunner {
     ///
     /// Where a sensitive value may go isn't checked here: the validator proved it from the declared types, field by
     /// field, before the app could load. The renderer's own sensitivity errs towards sensitive (a row whose record
-    /// holds any sensitive field counts as sensitive whole) because it only decides how a value is drawn; refusing
-    /// with it would turn away a row's id the validator knows isn't personal.
+    /// holds a sensitive field at any depth counts as sensitive whole) because it only decides how a value is drawn
+    /// and passed on; refusing with it would turn away a row's id the validator knows isn't personal.
     func checkedArguments(
         _ arguments: [Identifier: ArgumentValue],
         for parameters: [ParameterDeclaration],

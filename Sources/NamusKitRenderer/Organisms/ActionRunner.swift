@@ -356,13 +356,15 @@ final class ActionRunner {
         }
     }
 
-    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, the screen shows the
-    /// outcome's ``Outcome/notice``, the renderer's own words, when it has one.
+    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. `then` reads the result as sensitive as the
+    /// language's one rule makes it, so what it shows or passes on is redacted as the validator proved. With no
+    /// `catch`, the screen shows the outcome's ``Outcome/notice``, the renderer's own words, when it has one.
     private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
         guard isLive(origin) else { return }
         var inner = origin
         switch outcome {
-        case .succeeded(let result):
+        case .succeeded(let value):
+            guard let result = result(value, of: action.effect, from: origin) else { return }
             inner.roots.result = result
             await run(action.onSuccess, from: inner)
         case .failed(let kind, _):
@@ -380,5 +382,13 @@ final class ActionRunner {
             }
         }
         await run(action.onCompletion, from: origin)
+    }
+
+    /// What `then` reads as `result` once `effect` gave `value` (see `ScreenContext.result(_:of:locals:roots:)`); nil
+    /// once the runtime has gone.
+    private func result(_ value: Value, of effect: Action.Effect, from origin: Origin) -> ScreenContext.ActionResult? {
+        guard let runtime else { return nil }
+        let context = ScreenContext(runtime: runtime, session: origin.session)
+        return context.result(value, of: effect, locals: origin.locals, roots: origin.roots)
     }
 }
