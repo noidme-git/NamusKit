@@ -11,7 +11,7 @@ import NamusSyntax
 /// another doesn't.
 ///
 /// ``comments`` is FP4's comments: each one's text as 6.9 writes it, after where it stands (6.8), read from the
-/// tokens beside it: the item it leads, the item it ends, the list it dangles in, or the file's header.
+/// tokens beside it: the item it leads, the innermost item it ends, the list it dangles in, or the file's header.
 struct FileMeaning: Equatable {
     /// The syntax tree, as FP2 compares it.
     let tree: String
@@ -178,7 +178,8 @@ private struct TreeIndex {
         if kind == .modifier { return "modifier " + text(nodes[index].first + 1) }
         if Self.statements.contains(kind) { return "statement" }
         switch kind {
-        case .clause, .regionMember, .promptText, .stateMember: return "\(kind) " + text(nodes[index].first)
+        // `state` and `persist state` are one kind (6.7); a clause's, a region's and a prompt text's word is its kind.
+        case .clause, .regionMember, .promptText: return "\(kind) " + text(nodes[index].first)
         default: return "\(kind)"
         }
     }
@@ -251,7 +252,32 @@ private struct TreeIndex {
         }
         guard var end = previous else { return "nowhere" }
         if punctuator(end) == .comma, let before = contentToken(before: end) { end = before }
-        return "ends " + meanings[outermost(from: tokenParents[end]) { $0.last == end }]
+        let item = innermostItem(endingAt: end) ?? outermost(from: tokenParents[end]) { $0.last == end }
+        return "ends " + meanings[item]
+    }
+
+    /// The nodes whose child nodes are the items of a list (6.8): the file, every block, bracket list and clause
+    /// list, and an arm's body.
+    private static let listOwners: Set<SyntaxKind> = [
+        .file, .memberBlock, .block, .functionBlock, .callBlock, .alertBlock, .exampleBlock, .propertyBlock,
+        .fieldBlock, .caseBlock, .armBlock, .armBody, .parameters, .arguments, .payloadFields, .listLiteral,
+        .mapLiteral, .clause, .givenLine, .expectation
+    ]
+
+    /// The innermost item that ends at the token `end`, which a comment after that token trails (6.8 rule 6): a
+    /// modifier, say, rather than the view call it ends. Nil when no item ends there.
+    private func innermostItem(endingAt end: Int) -> Int? {
+        var node = tokenParents[end]
+        while node > root, nodes[node].last == end {
+            let parent = nodes[node].parent
+            let kind = nodes[node].kind
+            if kind == .modifier || Self.listOwners.contains(nodes[parent].kind)
+                || nodes[parent].kind == .matchArm && kind == .pattern {
+                return node
+            }
+            node = parent
+        }
+        return nil
     }
 
     /// The match arm whose statements a comment between the tokens `previous` and `next` dangles in: an arm's
