@@ -116,10 +116,10 @@ struct TokenReader {
         }
         trivia.append(Trivia(kind: kind, range: start..<end))
         offset = end
-        let text = String(decoding: bytes[start..<end], as: UTF8.self)
-        if !Normalization.isNFC(text) {
-            check(.notNormalized, start..<end, rule: "4.4", found: text, message: "The comment is not in "
-                + "Normalization Form C. Run `namus fmt`, which rewrites it in NFC.")
+        // A comment is no token, so the check has no `found` (7.1).
+        if !Normalization.isNFC(String(decoding: bytes[start..<end], as: UTF8.self)) {
+            check(.notNormalized, start..<end, rule: "4.4", message: "The comment is not in Normalization Form C. "
+                + "Run `namus fmt`, which rewrites it in NFC.")
         }
     }
 

@@ -36,6 +36,11 @@ struct LexerValueCheckTests {
         #expect(lexed.valueChecks.map(written) == checks)
     }
 
+    @Test func foundIsTheLiteralForAStringAndAbsentForACommentWhichIsNoToken() {
+        #expect(lexed("\"e\u{301}\"").valueChecks.map(\.found) == ["\"e\u{301}\""])
+        #expect(lexed("// e\u{301}\nx").valueChecks.map(\.found) == [nil])
+    }
+
     @Test func aNameOfFortyEightCharactersIsAllowed() {
         #expect(lexed(String(repeating: "a", count: 48)).valueChecks.isEmpty)
     }
