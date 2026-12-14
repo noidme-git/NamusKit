@@ -33,6 +33,9 @@ struct ItemList {
     /// The list's last token: a closing brace or bracket, a clause list's last token, the next `case` or the match's
     /// `}` after an arm's statements, a view call's last modifier's last token, or the file's end.
     let end: Int
+    /// The last token of the list's opening, which a broken bracket list's first line ends with: its opening
+    /// bracket, or the `:` of an empty map, which stays beside its `[` (6.4) so that the map keeps it (FP2).
+    let opening: Int
 
     /// Whether the list is a breakable list of 6.5: a bracket list or a clause list.
     var isBreakable: Bool { shape == .bracket || shape == .clause }
@@ -89,8 +92,12 @@ struct Lists {
         let children = tree.childNodes(node)
         let first = tree.nodes[node].first
         let last = tree.nodes[node].last
-        func list(_ shape: ItemList.Shape, _ items: [Int], from start: Int, to end: Int, number: Int = 0) -> ItemList {
-            ItemList(id: firstID + number, shape: shape, owner: node, items: items, start: start, end: end)
+        func list(
+            _ shape: ItemList.Shape, _ items: [Int], from start: Int, to end: Int, opening: Int? = nil, number: Int = 0
+        ) -> ItemList {
+            ItemList(
+                id: firstID + number, shape: shape, owner: node, items: items, start: start, end: end,
+                opening: opening ?? start)
         }
         switch ProductionRule(tree.kind(node)) {
         case .file:
@@ -98,7 +105,8 @@ struct Lists {
         case .lines(let order, let memberBlankLines):
             return [list(.lines(order: order, memberBlankLines: memberBlankLines), children, from: first, to: last)]
         case .bracketList:
-            return [list(.bracket, children, from: first, to: last)]
+            let isEmptyMap = tree.kind(node) == .mapLiteral && children.isEmpty
+            return [list(.bracket, children, from: first, to: last, opening: isEmptyMap ? first + 1 : first)]
         case .clauseList:
             return [list(.clause, children, from: first, to: last)]
         case .viewCall:

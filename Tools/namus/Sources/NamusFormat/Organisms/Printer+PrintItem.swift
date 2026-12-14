@@ -20,7 +20,7 @@ extension Printer {
             if list.shape == .clause {
                 return lines + (try clauseLines(list, from: start, through: last, indent: indent))
             }
-            lines += try flat(start, list.start, indent: indent)
+            lines += try flat(start, list.opening, indent: indent)
             lines += try elementLines(of: list, indent: indent + 2)
             start = list.end
         }
