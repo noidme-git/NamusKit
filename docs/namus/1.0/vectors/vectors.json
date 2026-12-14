@@ -7608,6 +7608,23 @@
    "note": "The view's decision reaches, through the handler and the action it calls, the if in that action, and through it the write to sensitive state, which the table allows (8.6, at any depth)."
   },
   {
+   "id": "lower-names-beside-effect-areas",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.1",
+   "input": "lower/names-beside-effect-areas/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/look.namus.json": "lower/names-beside-effect-areas/screens/look.namus.json"
+    }
+   },
+   "note": "Effect areas and library files are not names in a scope (8.4.1): the parameter `link` and the state `share` hide nothing, `share = true` writes the state, and `share.show(…)` calls the effect."
+  },
+  {
    "id": "lower-decision-through-a-called-do",
    "kind": "lower",
    "classes": [

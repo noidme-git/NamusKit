@@ -1,0 +1,10 @@
+screen Look(link: string plain) {
+  state share: bool plain = false
+
+  action send() {
+    share = true
+    await share.show(text: link)
+  }
+
+  Button("Send") { on tap { send() } }
+}

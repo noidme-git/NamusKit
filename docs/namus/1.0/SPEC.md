@@ -1150,11 +1150,11 @@ TestDeclaration : `test` StringLiteral Block[Test]
 Example: a library file.
 
 ```
-type Product {
+type Stay {
   id: id plain
-  title: string plain
+  guest: string sensitive
+  nights: integer plain
   price: money plain
-  originalPrice: money? plain
 }
 
 enum Delivery {
@@ -2776,6 +2776,10 @@ atoms, native screens, record types and enumeration types of the vocabulary, sha
 TypeName declared twice is N0318 at the second name, in the order of 7.4. Two declarations of one library
 file with the same lower name are N0318 in the same way.
 
+So a record and the screen that shows it need two names. Choose one way for a project and keep to it. The
+shop example (12.5) names the screen after the thing, `Product`, and the record after what it holds,
+`ProductDetail`.
+
 Counter-example: `catalog.nms`.
 
 ```
@@ -2817,9 +2821,10 @@ screen ABc() {
 
 N0318 in `more/ABc.nms` at line 1, column 8.
 
-**Rule: names the language keeps.** The lower names of 8.4.1's first two rows (the roots and the effect
-areas), and the first name of every capability in the vocabulary, are kept. A library file whose base name is
-one of them is N0319, with the span of the file's first token.
+**Rule: names the language keeps.** The roots `app`, `settings` and `env`, the effect areas (8.4.1), and the
+first name of every capability in the vocabulary are kept. A library file whose base name is one of them is
+N0319, with the span of the file's first token: `share.show(…)` could then call the file or the effect. A
+state, a parameter or any other name may still take one of these names (8.4.1).
 
 Counter-example: `share.nms`.
 
@@ -2840,9 +2845,8 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 | Scope | Names it holds | Where they are visible |
 |---|---|---|
 | the language | the roots `app`, `settings` and `env` | everywhere |
-| the language | the effect areas `alert`, `data`, `link`, `navigate`, `permission`, `share`, `state` and `theme` | everywhere; an effect is called only in an action (8.11.2) |
-| the vocabulary | atoms, native screens, record and enumeration types, and the first name of each capability | everywhere |
-| the project | screens, components, and the records and enumerations of library files; each library file, by its base name | everywhere |
+| the vocabulary | atoms, native screens, and record and enumeration types | everywhere |
+| the project | screens, components, and the records and enumerations of library files | everywhere |
 | a declaration file | its own types (5.2) | in that file |
 | a declaration | its parameters, and its `state`, `source`, `action` and `alert` members | in the declaration |
 | an endpoint | its parameters | in its property block |
@@ -2885,14 +2889,24 @@ screen Help(problem: Problem plain) {
 
 N0312 in `Help.nms` at line 1, column 22. `Problem` is an own type of `SignIn.nms`.
 
-Built-in functions (8.5.6) are not names in a scope. They are recognised by their name in the callee of a
-call, and a declaration or member may have the same name. So `count(xs)` inside an expression always calls
-the function. A call statement `n()` in an action runs the action `n` when the declaration has one.
-Otherwise:
+**Names known by their place.** These are not names in a scope:
+
+- the built-in functions (8.5.6), recognised by their name in a callee of one name, `count(xs)`;
+- the **effect areas**, the first names of the built-in effects of 8.11.2: `alert`, `data`, `link`,
+  `navigate`, `permission`, `share`, `state` and `theme`;
+- the first name of each capability in the vocabulary;
+- each library file, by its base name.
+
+The last three are recognised as the first name of a callee of two or more names, `x.e(…)`, and of a
+`source` value `l.e(…)`, and nowhere else. So a declaration, a member or any other name may have the same
+name, and hides nothing (8.4.4): with `state theme: string plain = "dark"`, `theme` is the state and
+`theme.choose("night")` still calls the effect. Adding a library file never breaks a name another file
+declares. So `count(xs)` inside an expression always calls the function. A call statement `n()` in an action
+runs the action `n` when the declaration has one. Otherwise:
 
 - When `n` is a built-in function, or a name visible there that is not an action, such as a state, a
-  parameter, a source, a root or an effect area, the statement is N1107, with the span of `n`: a function
-  as a statement does nothing (8.11.2), and a value cannot be run.
+  parameter, a source or a root, the statement is N1107, with the span of `n`: a function as a statement
+  does nothing (8.11.2), and a value cannot be run.
 - When `n` is neither, it is an unknown action, N0308, with the actions of the declaration as candidates
   (8.4.3).
 
@@ -2906,7 +2920,8 @@ Resolve(name, place):
      7.5.
 ```
 
-A path `a.b` resolves `a`, then `b` inside what `a` names:
+A path `a.b` resolves `a`, then `b` inside what `a` names. In a callee of two or more names, `a` is not
+resolved in the scopes: it is an effect area, the first name of a capability or a library file (8.4.1).
 
 | `a` names | `b` names | If there is none |
 |---|---|---|
@@ -2985,7 +3000,18 @@ screen Tags(items: list<string> plain) {
 }
 ```
 
-N1103 at line 2, column 7.
+N1103 at line 2, column 7. Write another name for the element: `for item in items key item`.
+
+Example: a state named as an effect area. The effect areas are not names in a scope (8.4.1), so the state
+hides nothing.
+
+```
+screen Look() {
+  state theme: string plain = "dark"
+
+  Text("{theme}")
+}
+```
 
 #### 8.4.5 Rule: every name is read
 
