@@ -139,9 +139,15 @@ extension SyntaxReader {
         postfixExpression()
         builder.finish(marker, as: .effectCall)
         if !isNewline(position), !isPunctuator(.closeBrace, at: position), position < limit {
-            report(.effectNotAlone, tokens[first].range, detectedAt: position, rule: "5.7", found: text(first),
-                   message: "An effect call stands alone. Name its result with `let`, then use it on the next line.")
+            effectNotAlone(word: first, detectedAt: position)
         }
+    }
+
+    /// N1039 with the span of the `try` or `await` at `word`, found at the token at `index`: an effect call is a whole
+    /// statement, the whole value of a `let` or the whole right side of an assignment (5.7).
+    mutating func effectNotAlone(word: Int, detectedAt index: Int) {
+        report(.effectNotAlone, tokens[word].range, detectedAt: index, rule: "5.7", found: text(word),
+               message: "An effect call stands alone, and `await` starts it. Name its result with `let`, then use it.")
     }
 
     /// `return` in `[Action]`, and `return` Expression in `[Func]`.

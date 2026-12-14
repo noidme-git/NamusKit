@@ -254,6 +254,20 @@ struct ParserErrorTests {
             + "an event: write it in an `on` handler, such as `on tap { … }`.")
     }
 
+    @Test(arguments: [
+        // A token after the effect call (5.7).
+        "screen A() {\n  action go() {\n    total = await shop.total() ?? total\n  }\n}\n",
+        // An effect word inside an expression.
+        "screen A() {\n  action go() {\n    count = f(await g())\n  }\n}\n"
+    ])
+    func anEffectCallInsideMoreSaysThatAwaitStartsIt(text: String) throws {
+        // E1: `await` alone marks a call that finishes later, so the message names `await` only.
+        let error = try #require(parsed(text).firstError)
+        #expect(error.code == .effectNotAlone)
+        #expect(error.message
+            == "An effect call stands alone, and `await` starts it. Name its result with `let`, then use it.")
+    }
+
     @Test func readingGoesOnAfterABodyBlock() {
         // N1051 skips `body` and reads its block as views, so a later mistake is found too.
         let tree = parsed("screen A() {\n  body {\n    Text(\"a\")\n  }\n  state 5: integer plain = 0\n}\n")
@@ -296,6 +310,9 @@ struct ParserErrorTests {
         "app A {\n  body home {\n    title: \"Home\"\n  }\n}\n",
         "test \"taps\" {\n  tap Button \"Add\"\n  advance 5s\n  expect shows \"Added\", length <= 280\n}\n",
         "screen A() {\n  on refresh { try await data.reload(items) }\n}\n",
+        // E1: `await` alone, as a statement and as the value of a `let`.
+        "screen A() {\n  on refresh { await data.reload(items) }\n}\n",
+        "screen A() {\n  action go() {\n    let total = await shop.total()\n  }\n}\n",
         "screen A(line: CartLine plain) {\n  action bump() {\n    line = line.with(quantity: 2)\n  }\n}\n",
         "func f(xs: list<list<integer>>, m: map<string, list<integer>>?) -> integer {\n  return 0\n}\n"
     ])
