@@ -1220,7 +1220,7 @@ MemberKeyword : one of `action` `alert` `asks` `bottom` `derived` `event` `examp
 ```
 
 - A state always has an initial value. There is no default (P2).
-- `persist` keeps an app state from one run of the app to the next (chapter 10).
+- `persist` keeps an app state from one run of the app to the next (8.8.1, 11.6 rule 9).
 - A property's name, and the values it takes, come from its declaration's table of properties (chapters 8
   and 10): a screen's `title`, an alert's `title` and `message`, a manifest's `edition`. An unknown property
   name is an error (P2), never ignored.
@@ -3035,7 +3035,7 @@ neither kind is a type that a source can write (8.5.2).
 | `PaddingEdge` | `top`, `bottom`, `leading`, `trailing`, `horizontal`, `vertical` | the `edges` of the `padding` modifier |
 | `Permission` | `notifications`, `location`, `camera`, `microphone`, `contacts`, `bluetooth`, and the permissions the vocabulary adds | `permission.request` |
 | `PresentStyle` | `sheet`, `fullScreen` | `navigate.present` |
-| `Route` | `direct`, `private`, `switchable` | a backend's `route`, with the meaning 0.1 gives each; `private` never falls back to a direct route |
+| `Route` | `direct`, `private`, `switchable` | a backend's `route`: how its requests travel (11.6, rule 10); `private` never falls back to a direct route |
 | `ScrimEdge` | `top`, `bottom` | the `legibilityScrim` modifier |
 | `Sizing` | `fill`, `fit` | the `width` and `height` of the `frame` modifier |
 | `Spacing` | `xxSmall`, `xSmall`, `small`, `medium`, `large`, `xLarge`, `xxLarge`, `xxxLarge`: the spacings of the theme (0.1 §7) | the `padding` modifier, and atoms of the vocabulary that take a spacing |
@@ -3944,7 +3944,8 @@ holds app state; `persist state` keeps it between runs (0.1 §6).
 | `deepLink` | a string literal: the URL pattern, whose interpolations name the screen's parameters | `screen` (a screen's name, written without arguments, required), `confirm` (text, no) |
 
 Two entries of one word with the same name are N0318. A map literal is allowed only where a table gives a
-map, as `params` does.
+map, as `params` does. A backend's `route` has no default: it says how the backend's requests travel (11.6,
+rule 10), a privacy choice the author makes once, as a mark is (8.6).
 
 #### 8.8.2 Screens
 
@@ -4067,6 +4068,9 @@ endpoint's result type without its mark.
   is N0401, with the span of the type. It carries no mark (8.6, N0902). The formatter removes it (6.2).
 - A source is **sensitive** when its endpoint's result is marked `sensitive`, and only then. Lowering writes
   that mark into the source (9.5.4).
+- The arguments are formulas the screen computes. When a value they read changes, the source asks again,
+  once they hold still (11.6, rule 8). So `source results = catalog.search(query: query)` follows the
+  `query` state that a search field changes.
 
 **Rule: a source that sends a sensitive value reads a sensitive result.** When an argument of the call is
 sensitive, the endpoint's result MUST be marked `sensitive`. Otherwise each sensitive argument is N0505,
@@ -5482,9 +5486,10 @@ Rules for these checks:
 - The derived keys of the catalog (8.7.3) use SHA-256 to name text, not to protect it. A GenHash (4.11.9)
   is chapter 10's.
 
-### 11.6 Execution rules the lowering relies on
+### 11.6 Execution rules
 
-Chapter 9 depends on these rules. A conforming runtime MUST follow them.
+These rules say what a bundle does while it runs, where the 0.1 document leaves it unstated. Chapter 9
+relies on rules 1 to 7. A conforming runtime MUST follow them all.
 
 1. **A list runs in order.** The actions of a list run one at a time, in order. The next action starts only
    after the previous one has finished, with its `then`, `catch` and `finally`.
@@ -5508,6 +5513,29 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
    sizes the padded view. The IR writes the modifiers as the keys of one object (9.6), which carry no order,
    so this order is the only one. `fallback` and `id` are not applied around the view: `fallback` is drawn in
    its place, and `id` names it (0.1 §7).
+8. **A source asks again when its arguments change.** A source's arguments are formulas, computed in its
+   screen (8.8.6). When a value they read changes, the runtime waits until the arguments have held still for
+   the source delay. If they then differ from those of the request the source holds, it asks again and stops
+   reading the request it replaced. Only the newest request sets the source, so a slow answer to an old
+   request never replaces a newer one. While the runtime waits, the source keeps its phase and its value. If
+   an argument is unavailable, no request is sent, and the source fails with the kind `failed`, keeping its
+   value. The source delay is 300 ms. A host MAY lower it, to no less than 1 ms, and MUST NOT raise it.
+   So a search screen whose source reads the text a person types asks once they pause.
+9. **Kept state is checked again when it is read back.** When an app starts, each value kept for a `persist`
+   state (0.1 §6) is read back through the checks of a write: its type, its bounds and its cases. A value
+   that fails them is dropped, and the state starts from its initial value. So an update that narrows a
+   state's range, or removes a case of its type, never shows a value the new bundle refuses. A runtime MAY
+   log the number of values it dropped. A kept value of a state the bundle no longer declares is never read,
+   and the next save leaves it out.
+10. **A request travels as its backend's route says.** Every request a runtime sends to a backend goes so:
+    - `direct`: over the device's own network.
+    - `private`: only through a route the host provides that hides the device's network address from the
+      backend. When the host has no such route, or it is down, the request fails. It is never sent direct.
+    - `switchable`: as `private` while the person has turned on the host's setting for it, and as `direct`
+      otherwise. The setting is the host's: no source reads or writes it.
+
+    A request that does not reach its backend fails with the kind `offline` while the device has no
+    network, and `failed` otherwise.
 
 ### 11.7 Text the IR can carry
 
@@ -5638,9 +5666,10 @@ a key or a token names is chapter 10's (D44).
 | A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space`, counted as 8.5.4 counts them. Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, an element of a literal list, or a string literal inside a formula whose type is `id` as item 2 of the list of names in 8.7.4 reads a literal's type, from its operator or its place: an operand of `==` or `!=` whose other operand is an `id` or an `id?`, as in `screen.picked == 'p 1'`, a branch of `? :` or the right operand of `??` whose whole is one, or the value of `contains(xs, v)` when `xs` is a `list<id>`. This is what the source literals of 8.5.4 lower to | N0401 |
 | A formula in a text place (0.1 §7) that gives a constant string, as 8.7.1 defines it for literals, conditionals and `??`, such as `screen.isOn ? 'On' : null`. Where the place requires a value and the formula may give `null`, N0406 has the same pointer, and N0404, the lower code, comes first (7.4) | N0404 |
 
-The 0.1 format also leaves two execution rules unstated: which result and error a `then` or `catch` list
-reads after an action inside it has run, and the order in which a node's modifiers apply. Rules 6 and 7 of
-11.6 state them.
+The 0.1 format also leaves some execution rules unstated: which result and error a `then` or `catch` list
+reads after an action inside it has run, the order in which a node's modifiers apply, when a source asks
+again, what happens to kept state that no longer fits, and how a request travels on each route. Rules 6 to
+10 of 11.6 state them.
 
 ## 12. Appendices
 
@@ -5766,6 +5795,10 @@ outcome, load it with no error. The pointer is not compared.
 N1106 needs two texts whose SHA-256 values share their first 48 bits. No such pair is known, so
 `untestable` lists it. Each other code this document defines has at least one vector. N1047 can only follow
 N1901 in this revision, because every import is D1 (10.2); its vector shows it in `others`.
+
+Rules 7 to 10 of 11.6 say what a runtime does while an app runs: the order its modifiers apply in, when a
+source asks again, how kept state is read back, and how a request travels. A runtime vector gives its
+outcome at load (12.1.5), so no vector shows them. A runtime's own tests do, with a clock they control.
 
 ### 12.2 The corpus project
 
