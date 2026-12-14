@@ -1,0 +1,11 @@
+screen Share() {
+  state note: string plain = ""
+
+  on appear {
+    try await share.show(text: note)
+  }
+
+  body {
+    Text(note)
+  }
+}

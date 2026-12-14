@@ -1,0 +1,8 @@
+screen Tally() {
+  state count: integer plain = 0
+
+  body {
+    Badge(count: cuont)
+    Text("Two")
+  }
+}

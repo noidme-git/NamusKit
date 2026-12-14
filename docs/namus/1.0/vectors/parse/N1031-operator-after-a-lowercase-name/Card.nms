@@ -1,0 +1,6 @@
+molecule Card() {
+  VStack {
+    content.padding
+      + 1
+  }
+}

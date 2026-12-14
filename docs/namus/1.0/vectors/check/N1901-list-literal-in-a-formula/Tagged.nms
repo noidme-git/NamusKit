@@ -1,0 +1,7 @@
+screen Tagged(tag: string plain) {
+  body {
+    if contains(["new", "sale"], tag) {
+      Text("Tagged")
+    }
+  }
+}

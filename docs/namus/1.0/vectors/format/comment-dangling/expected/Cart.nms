@@ -1,0 +1,15 @@
+screen Cart() {
+  state count: integer plain = 0
+
+  state tags: list<string> plain = [
+    "new",
+    "sale",
+    // more tags later
+  ]
+
+  action add() {
+    count = count + 1
+
+    // More steps later.
+  }
+}

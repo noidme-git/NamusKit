@@ -1,0 +1,5 @@
+molecule Loading() {
+  VStack {
+    ProgressView
+  }
+}

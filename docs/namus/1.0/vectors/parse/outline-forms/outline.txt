@@ -1,0 +1,10 @@
+(&& (! (|| a b)) c)
+(call .failed (: reason .offline))
+.small
+(call sort xs (=> (x y) (< x y)))
+(== (list 1 2) (list))
+(== (map (entry "a" 1)) (map))
+(call f $count.value)
+(with p (: price 2) (: title "t"))
+(call Product (: id "p"))
+"Two\nlines"

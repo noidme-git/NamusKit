@@ -1,0 +1,8 @@
+screen Sum() {
+  state count: integer plain = 0
+
+  action add() {
+    count = count
+      + 1
+  }
+}

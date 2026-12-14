@@ -1,0 +1,5 @@
+screen Grid(cells: list<list<integer>> plain) {
+  body {
+    Text("Grid")
+  }
+}

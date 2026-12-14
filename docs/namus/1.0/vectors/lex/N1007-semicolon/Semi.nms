@@ -1,0 +1,7 @@
+screen Semi() {
+  state count: integer plain = 0;
+
+  body {
+    Text("{count}")
+  }
+}

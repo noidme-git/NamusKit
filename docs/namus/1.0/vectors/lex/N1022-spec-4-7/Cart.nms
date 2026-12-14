@@ -1,0 +1,2 @@
+screen Cart() {
+  state quantity: integer plain = 1

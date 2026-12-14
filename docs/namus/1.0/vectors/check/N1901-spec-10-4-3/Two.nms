@@ -1,0 +1,6 @@
+screen Two() {
+  body {
+    Text("One")
+    Text("Two")
+  }
+}

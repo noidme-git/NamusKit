@@ -1,0 +1,264 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "home.t2c1cff23cb89": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोड नहीं हो सका"
+          }
+        }
+      }
+    },
+    "home.t481859b689b0": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपना कनेक्शन जाँचें और फिर से कोशिश करें।"
+          }
+        }
+      }
+    },
+    "home.t49abaf804ab3": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी यहाँ कुछ नहीं है"
+          }
+        }
+      }
+    },
+    "home.t6d2d59aed44f": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कार्ट"
+          }
+        }
+      }
+    },
+    "home.td00aae6b7fbf": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दुकान"
+          }
+        }
+      }
+    },
+    "home.tdf0fe9e00d35": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर से कोशिश करें"
+          }
+        }
+      }
+    },
+    "product.t19766ed6ccb2": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रद्द करें"
+          }
+        }
+      }
+    },
+    "product.t1cf4aa75c0f7": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके कार्ट में डाल दिया गया"
+          }
+        }
+      }
+    },
+    "product.t2c1cff23cb89": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोड नहीं हो सका"
+          }
+        }
+      }
+    },
+    "product.t31345eaee23d": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कार्ट में नहीं डाल सके"
+          }
+        }
+      }
+    },
+    "product.t442f17856787": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "एमआरपी"
+          }
+        }
+      }
+    },
+    "product.t481859b689b0": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपना कनेक्शन जाँचें और फिर से कोशिश करें।"
+          }
+        }
+      }
+    },
+    "product.ta760ff75530b": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld item in your cart"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld items in your cart"
+                }
+              }
+            }
+          }
+        },
+        "hi": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "आपके कार्ट में %1$lld चीज़ है"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "आपके कार्ट में %1$lld चीज़ें हैं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "product.tc8e44a7bb389": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ from %2$lld rating"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ from %2$lld ratings"
+                }
+              }
+            }
+          }
+        },
+        "hi": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%2$lld रेटिंग से %1$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%2$lld रेटिंग से %1$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "product.tcd77718c9af3": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कार्ट में डालें"
+          }
+        }
+      }
+    },
+    "product.tdf0fe9e00d35": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर से कोशिश करें"
+          }
+        }
+      }
+    },
+    "product.te5b5382e500d": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मात्रा: %1$lld"
+          }
+        }
+      }
+    },
+    "product.tfb9ef894175c": {
+      "extractionState": "manual",
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उत्पाद"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

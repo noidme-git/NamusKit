@@ -1,0 +1,3 @@
+molecule Toggle(isOn: binding plain) {
+  Text("Toggle")
+}

@@ -1,0 +1,5 @@
+screen Long() {
+  body {
+    Text("screen.quantityOfItemsInBasketForCheckout2")
+  }
+}

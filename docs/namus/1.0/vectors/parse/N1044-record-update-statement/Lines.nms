@@ -1,0 +1,9 @@
+screen Lines(line: CartLine plain) {
+  action bump() {
+    line.with(quantity: 2)
+  }
+
+  body {
+    Text("Lines")
+  }
+}

@@ -1,0 +1,8 @@
+screen Sum() {
+  state total: integer plain = 1 +
+    2
+  state items: list<integer> plain = [
+    1,
+    2,
+  ]
+}

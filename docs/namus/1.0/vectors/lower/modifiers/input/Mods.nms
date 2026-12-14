@@ -1,0 +1,22 @@
+screen Mods() {
+  state isOn: bool plain = false
+
+  body {
+    VStack {
+      Text("Framed")
+        .frame(width: .fill, alignment: .leading)
+      Text("Card")
+        .surface(.card)
+      Text("Padded")
+        .padding(.small, edges: [.top, .horizontal])
+      Text("Chosen")
+        .surface(isOn ? .chip : .field)
+      Text("Private")
+        .legibilityScrim(.bottom)
+        .privacySensitive(true)
+      Text("Busy")
+        .disabled(!isOn)
+        .skeleton(isOn)
+    }
+  }
+}

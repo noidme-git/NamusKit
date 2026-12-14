@@ -1,0 +1,5 @@
+endpoint posts() -> list<string> plain {
+  backend: .api
+  method: .get
+  path: ""
+}

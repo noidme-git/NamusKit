@@ -1,0 +1,8 @@
+import ui "acme/ui"
+import ui "acme/kit"
+
+screen Imports() {
+  body {
+    Text("Imports")
+  }
+}

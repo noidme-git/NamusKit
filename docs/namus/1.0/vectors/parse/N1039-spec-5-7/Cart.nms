@@ -1,0 +1,7 @@
+screen Cart() {
+  state total: money plain = money(0, "INR")
+
+  action refresh() {
+    total = try await shop.total() ?? total
+  }
+}

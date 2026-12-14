@@ -1,0 +1,4 @@
+func total(price: money, count: integer) -> money {
+  return money(price.amount * // per item
+    count, price.currency)
+}

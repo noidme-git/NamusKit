@@ -1,0 +1,7 @@
+screen Send() {
+  body {
+    Button("Share") {
+      on tap { try await share.show(text: "hi") }
+    }
+  }
+}

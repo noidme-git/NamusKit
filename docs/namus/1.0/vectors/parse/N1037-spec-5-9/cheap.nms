@@ -1,0 +1,3 @@
+func cheap(items: list<Product>) -> list<Product> {
+  return filter(items, (p) => p.price.amount < 100)
+}

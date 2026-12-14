@@ -1,0 +1,8 @@
+screen Hide() {
+  state isHidden: bool plain = false
+
+  body {
+    Text("Secret")
+      .concealed(isHidden)
+  }
+}

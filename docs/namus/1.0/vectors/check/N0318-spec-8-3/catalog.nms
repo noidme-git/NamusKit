@@ -1,0 +1,7 @@
+type Product {
+  id: id plain
+}
+
+type Product {
+  title: string plain
+}

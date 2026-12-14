@@ -1,0 +1,1 @@
+{"endpoints":{"item":{"backend":"api","method":"GET","params":{"itemID":"id"},"path":["v2","CustomerAccounts","PaymentMethods2",{"param":"itemID"}],"response":"Item"}},"id":"catalog","kind":"data","namus":"0.1","types":{"Item":{"id":"id"}}}

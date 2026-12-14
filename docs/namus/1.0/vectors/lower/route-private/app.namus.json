@@ -1,0 +1,1 @@
+{"backends":{"api":{"baseURL":"https://api.example.com/v1/","route":"private"}},"id":"corpus","kind":"app","minimumRenderer":"0.1","namus":"0.1","navigation":{"stack":{"root":"home"}},"strings":{"locales":["en"],"table":"Corpus"},"theme":{"default":"plain"}}

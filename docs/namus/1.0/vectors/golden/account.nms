@@ -1,0 +1,39 @@
+type Profile {
+  name: string sensitive
+}
+
+type Receipt {
+  id: id plain
+}
+
+type SignedSettings {
+  payload: string plain
+  signature: string plain
+}
+
+endpoint profile() -> Profile sensitive {
+  backend: .vault
+  method: .get
+  path: "profile"
+}
+
+endpoint save(note: string sensitive) -> Receipt plain {
+  backend: .vault
+  method: .post
+  path: "notes"
+  body: ["note": note]
+}
+
+endpoint ping(note: string plain) -> Receipt plain {
+  backend: .api
+  method: .post
+  path: "ping"
+  body: ["note": note]
+}
+
+endpoint settings() -> SignedSettings plain {
+  backend: .api
+  method: .get
+  path: "settings"
+  maxResponseBytes: 65536
+}

@@ -1,0 +1,9 @@
+// Shop screens.
+// Second line.
+
+// The home screen.
+screen Home() {
+  body {
+    Text("Home")
+  }
+}

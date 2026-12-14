@@ -1,0 +1,8 @@
+import format "acme/format"
+import shop "acme/shop"
+
+screen Product(productID: id plain) {
+  body {
+    Text(verbatim("Product"))
+  }
+}

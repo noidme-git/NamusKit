@@ -1,0 +1,32 @@
+app Corpus {
+  edition: 1
+  imageHosts: [
+    "i1.example.com",
+    "i2.example.com",
+    "i3.example.com",
+    "i4.example.com",
+    "i5.example.com",
+    "i6.example.com",
+    "i7.example.com",
+    "i8.example.com",
+    "i9.example.com",
+    "i10.example.com",
+    "i11.example.com",
+    "i12.example.com",
+    "i13.example.com",
+    "i14.example.com",
+    "i15.example.com",
+    "i16.example.com",
+    "i17.example.com",
+  ]
+  locales: ["en"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    route: .direct
+  }
+}

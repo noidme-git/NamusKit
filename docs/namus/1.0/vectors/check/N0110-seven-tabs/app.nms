@@ -1,0 +1,54 @@
+app Corpus {
+  edition: 1
+  locales: ["en"]
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  tab home {
+    title: "Home"
+    systemImage: "house"
+    root: Home()
+  }
+
+  tab cart {
+    title: "Cart"
+    systemImage: "cart"
+    root: Home()
+  }
+
+  tab orders {
+    title: "Orders"
+    systemImage: "list.bullet"
+    root: Home()
+  }
+
+  tab saved {
+    title: "Saved"
+    systemImage: "heart"
+    root: Home()
+  }
+
+  tab offers {
+    title: "Offers"
+    systemImage: "tag"
+    root: Home()
+  }
+
+  tab help {
+    title: "Help"
+    systemImage: "questionmark.circle"
+    root: Home()
+  }
+
+  tab more {
+    title: "More"
+    systemImage: "ellipsis"
+    root: Home()
+  }
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    route: .direct
+  }
+}

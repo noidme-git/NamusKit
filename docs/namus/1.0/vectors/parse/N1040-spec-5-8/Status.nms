@@ -1,0 +1,7 @@
+molecule Status(delivery: Delivery) {
+  match delivery {
+    case .sending =>
+    case .sent => Text("Sent")
+    case .failed(reason) => Text("Not sent")
+  }
+}

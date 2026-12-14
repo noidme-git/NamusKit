@@ -1,0 +1,16 @@
+screen Camera() {
+  state isAllowed: bool plain = false
+
+  action ask() {
+    do {
+      let granted = try await permission.request("camera")
+      isAllowed = granted
+    } catch error {
+      isAllowed = false
+    }
+  }
+
+  body {
+    Text("Camera")
+  }
+}

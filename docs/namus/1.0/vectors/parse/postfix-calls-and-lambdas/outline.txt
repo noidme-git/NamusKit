@@ -1,0 +1,1 @@
+(+ (call count (call filter items (=> x (> (. x price) limit)))) (. ([] items 0) count))

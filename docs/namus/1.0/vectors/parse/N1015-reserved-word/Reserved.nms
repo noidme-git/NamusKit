@@ -1,0 +1,3 @@
+screen Reserved() {
+  state class: integer plain = 0
+}

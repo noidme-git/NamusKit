@@ -1,0 +1,7 @@
+screen Intake(visit: string sensitive) {
+  body {
+    if visit != "" {
+      Next()
+    }
+  }
+}

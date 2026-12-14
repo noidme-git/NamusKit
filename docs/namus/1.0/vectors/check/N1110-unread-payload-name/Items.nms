@@ -1,0 +1,12 @@
+screen Items() {
+  source items: loadable<list<string>> = feeds.posts()
+
+  body {
+    match items {
+      case .loading => ProgressView()
+      case .empty => Text("None")
+      case .failed(kind) => Text("Failed")
+      case .loaded => Text("Loaded")
+    }
+  }
+}

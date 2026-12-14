@@ -1,0 +1,1 @@
+{"body":{"children":[{"if":{"=":"data.posts.phase == 'loading'"},"type":"ProgressView"},{"if":{"=":"data.posts.phase == 'failed' && data.posts.error != null && data.posts.error.kind == 'offline'"},"props":{"text":{"string":"posts.ta1794783aab7"}},"type":"Text"}],"type":"VStack"},"data":{"posts":{"source":"feeds.posts"}},"id":"posts","kind":"screen","namus":"0.1"}

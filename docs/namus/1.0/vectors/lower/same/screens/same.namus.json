@@ -1,0 +1,1 @@
+{"body":{"children":[{"props":{"text":{"string":"same.t26b83994dca8"}},"type":"Text"}],"type":"ScrollView"},"id":"same","kind":"screen","namus":"0.1","state":{"count":{"initial":0,"type":"integer"},"wait":{"initial":"PT2M","type":"duration"}}}

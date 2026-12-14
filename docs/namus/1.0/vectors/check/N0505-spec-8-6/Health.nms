@@ -1,0 +1,14 @@
+screen Health() {
+  state note: string sensitive = ""
+  state flagged: bool plain = false
+
+  action check() {
+    if note != "" {
+      flagged = true
+    }
+  }
+
+  body {
+    Text("Health")
+  }
+}

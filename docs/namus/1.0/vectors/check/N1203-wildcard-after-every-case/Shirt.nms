@@ -1,0 +1,11 @@
+screen Shirt(size: Size plain) {
+  body {
+    VStack {
+      match size {
+        case .small => Text("Small")
+        case .large => Text("Large")
+        case _ => Text("Other")
+      }
+    }
+  }
+}

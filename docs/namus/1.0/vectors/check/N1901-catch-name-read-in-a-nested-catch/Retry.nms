@@ -1,0 +1,21 @@
+screen Retry() {
+  state offline: bool plain = false
+  state refused: bool plain = false
+
+  action send() {
+    do {
+      try await receipts.first()
+    } catch problem {
+      offline = problem.kind == .offline
+      do {
+        try await receipts.second()
+      } catch {
+        refused = problem.kind == .refused
+      }
+    }
+  }
+
+  body {
+    Text("Retry")
+  }
+}

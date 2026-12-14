@@ -1,0 +1,3 @@
+screen Five() {
+  state 5: integer plain = 0
+}

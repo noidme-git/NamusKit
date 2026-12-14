@@ -1,0 +1,7 @@
+screen Note() {
+  body {
+    Text("Note")   // the title
+      .padding(.small)
+      .a11y(isHeader: true)
+  }
+}

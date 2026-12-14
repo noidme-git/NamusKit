@@ -1,0 +1,15 @@
+screen Counter() {
+  state count: integer in 0...9 plain = 0
+
+  action add() {
+    if count < 9 {
+      count = count + 1
+    }
+  }
+
+  body {
+    Button("Added {count}") {
+      on tap { add() }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+endpoint admin() -> list<string> plain {
+  backend: .api
+  method: .get
+  path: "posts/../admin"
+}

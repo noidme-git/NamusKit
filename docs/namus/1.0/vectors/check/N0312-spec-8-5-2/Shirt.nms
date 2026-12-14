@@ -1,0 +1,7 @@
+screen Shirt() {
+  state size: Sizes plain = .small
+
+  body {
+    Text("Shirt")
+  }
+}
