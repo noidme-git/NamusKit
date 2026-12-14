@@ -57,7 +57,8 @@ extension Linker {
         }
     }
 
-    /// Where remote settings come from: present when a setting is remote, and a declared endpoint read with GET.
+    /// Where remote settings come from: present when a setting is remote, a declared endpoint read with GET, and
+    /// fetched again after a time longer than none, so no device asks the backend again without pause.
     private mutating func checkRemoteSource(_ remote: SettingsDefinition.Remote?, file: String) {
         guard let remote else {
             if !remoteSettings.isEmpty {
@@ -69,6 +70,14 @@ extension Linker {
                 )
             }
             return
+        }
+        if remote.refresh <= .zero {
+            report(
+                .outOfRange,
+                file: file,
+                at: JSONPointer.root.appending("remote").appending("refresh"),
+                "Remote settings are fetched again after a time longer than none, such as PT6H."
+            )
         }
         let pointer = JSONPointer.root.appending("remote").appending("endpoint")
         guard let endpoint = endpoint(named: remote.endpoint) else {

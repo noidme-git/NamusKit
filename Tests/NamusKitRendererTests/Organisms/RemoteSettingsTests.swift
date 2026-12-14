@@ -153,10 +153,11 @@ struct RemoteSettingsTests {
         #expect(backends.requests.count == 1)
     }
 
-    /// A `refresh` of no time is held to the limits' minimum, and a client that fails at once is tried again after a
-    /// wait that doubles from 30 seconds up to that minimum: a bounded number of fetches, never a busy loop.
-    @Test func aFailingFetchIsTriedAgainAfterAGrowingWaitAndARefreshOfNoTimeIsHeldToTheMinimum() async throws {
-        let app = try await TestLoader.load(Self.project(refresh: "PT0S").contents, adapters: try TestRegistrations.adapters())
+    /// A `refresh` shorter than the limits' minimum, here a minute, is held to that minimum, and a client that fails
+    /// at once is tried again after a wait that doubles from 30 seconds up to it: a bounded number of fetches, never a
+    /// busy loop. (A `refresh` of no time doesn't get this far: the validator refuses it.)
+    @Test func aFailingFetchIsTriedAgainAfterAGrowingWaitAndAShortRefreshIsHeldToTheMinimum() async throws {
+        let app = try await TestLoader.load(Self.project(refresh: "PT1M").contents, adapters: try TestRegistrations.adapters())
         let clock = ManualClock()
         let stopwatch = Stopwatch(clock)
         let settings = try #require(RemoteSettings(

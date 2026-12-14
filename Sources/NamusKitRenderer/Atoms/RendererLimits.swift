@@ -32,8 +32,9 @@ public struct RendererLimits: Hashable, Sendable {
     /// renderer gives up on it as failed. A source or settings read from an endpoint that declares its own `timeout`
     /// waits that long instead.
     public var loadTimeout: Duration = .seconds(60)
-    /// The shortest time between two fetches of the app's remote settings, whatever their `refresh` says, so settings
-    /// that ask to be fetched again at once can't send every device to the backend without pause.
+    /// The shortest time between two fetches of the app's remote settings, whatever their `refresh` says. The validator
+    /// refuses a `refresh` of no time; this holds a short one, such as a second or a minute, to a pace a backend can
+    /// take from every device the app runs on.
     public var minimumSettingsRefresh: Duration = .seconds(15 * 60)
     /// How long a source waits after what its arguments read last changed before it asks again, so typing into a search
     /// field asks once the person pauses, not once a keystroke.

@@ -422,6 +422,10 @@ Otherwise the whole payload is refused and every bundled default stays. Each key
 declared, isn't `remote`, or is outside its type, `range`, `choices` or `maxLength` is dropped and counted, and the
 rest apply.
 
+`refresh` is how long the app waits before it fetches the payload again, and is longer than no time: a `refresh` of
+no time, such as `PT0S`, is refused as `outOfRange`, since it would send every device to the backend without pause. A
+renderer may also hold a short `refresh` to a minimum of its own.
+
 **What a setting can't do.** A setting is a value, never behaviour. A remote value is only shown: the validator
 follows it through every formula that reads it, and through a `ForEach` element taken from a list it chose. One rule
 decides, for every kind of node, whether a remote value gates the node, and it fails closed. A `Fragment` node is

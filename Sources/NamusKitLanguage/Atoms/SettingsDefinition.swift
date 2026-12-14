@@ -57,7 +57,7 @@ public struct SettingsDefinition: Hashable, Sendable {
         public let endpoint: QualifiedName
         /// The Ed25519 public key that signs payloads, written in the file as 43 characters of base64url.
         public let signedBy: VerifyingKey
-        /// How often the values are fetched again.
+        /// How often the values are fetched again: longer than no time, which the validator refuses.
         public let refresh: Duration
     }
 

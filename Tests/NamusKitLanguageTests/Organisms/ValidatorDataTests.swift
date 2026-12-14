@@ -147,6 +147,21 @@ import Testing
         #expect(settings(value, remote: remote("shop.settings", notAKey)).errors() == [.invalidFormat])
     }
 
+    /// Settings asked to be fetched again after no time would send every device to the backend without pause, so a
+    /// refresh of no time is refused, however it's written; any time longer than none is the app's to choose.
+    @Test(arguments: ["PT0S", "PT0M", "P0D"])
+    func aRefreshOfNoTimeIsRefused(refresh: String) throws {
+        let value = #""limit": { "type": "integer", "default": 5, "remote": true }"#
+        let remote = { (refresh: String) in
+            #", "remote": { "endpoint": "shop.settings", "signedBy": "\#(self.key)", "refresh": "\#(refresh)" }"#
+        }
+        let refused = settings(value, remote: remote(refresh)).diagnostics().filter { $0.severity == .error }
+        #expect(refused.map { "\($0.code.number) \($0.file) \($0.pointer)" } == [
+            "N0110 settings.namus.json /remote/refresh"
+        ])
+        try settings(value, remote: remote("PT1S")).validate()
+    }
+
     @Test func validatedSettingsGiveTheirDefaults() throws {
         let app = try settings(
             #""limit": { "type": "integer", "default": 5 }, "title": { "type": "string", "default": "Hi" }"#
