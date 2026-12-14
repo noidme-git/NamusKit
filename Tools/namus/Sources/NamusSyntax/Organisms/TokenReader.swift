@@ -235,7 +235,8 @@ struct TokenReader {
                       message: ceiling)
             }
         case .problem(let code, let range, let message):
-            halt(code, range, rule: "4.11.10", found: String(decoding: bytes[range], as: UTF8.self), message: message)
+            halt(code, range, stopPoint: offset, rule: "4.11.10", found: String(decoding: bytes[range], as: UTF8.self),
+                 message: message)
         }
     }
 

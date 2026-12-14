@@ -254,6 +254,14 @@ struct LexerErrorTests {
         #expect(firstError(text) == error)
     }
 
+    @Test func aNumberRunWithAnUnknownUnitStopsAtTheRunNotAtTheUnit() {
+        let lexed = lexed("x = 5d")
+        #expect(lexed.stop.map(written) == "N1010@5..<6")
+        #expect(lexed.stop?.offset == 4)
+        #expect(lexed.stop?.detectionPoint == 5)
+        #expect(tokens("x = 5d") == ["name x", "=", "unread 5d", "EOF"])
+    }
+
     @Test func anUnterminatedStringIsFoundAtTheEndOfItsLine() {
         let lexed = lexed("x = \"abc\ny")
         #expect(lexed.stop?.offset == 4)
