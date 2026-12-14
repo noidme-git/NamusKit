@@ -5,9 +5,7 @@ screen Journal() {
   VStack {
     Text("Journal")
     if entries.hasMore && draft != "" {
-      Button("Load more") {
-        on tap { await data.loadMore(entries) }
-      }
+      Button("Load more") { on tap { await data.loadMore(entries) } }
     }
   }
 }

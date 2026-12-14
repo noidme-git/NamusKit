@@ -18,7 +18,5 @@ screen Pick(xs: list<Item> plain, a: Item? plain, b: Item plain, x: integer plai
     n3 = p ?? q ?? 0
   }
 
-  Button("Keep") {
-    on tap { keep() }
-  }
+  Button("Keep") { on tap { keep() } }
 }

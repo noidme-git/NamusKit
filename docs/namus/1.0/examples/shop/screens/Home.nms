@@ -16,9 +16,7 @@ screen Home() {
         description: "Check your connection and try again.",
       ) {
         slot actions {
-          Button("Try Again", style: .secondary) {
-            on tap { await data.reload(products) }
-          }
+          Button("Try Again", style: .secondary) { on tap { await data.reload(products) } }
         }
       }
     case .loaded(rows) =>

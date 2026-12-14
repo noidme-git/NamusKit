@@ -9,7 +9,5 @@ screen Adder() {
     total = k
   }
 
-  Button("Go") {
-    on tap { go() }
-  }
+  Button("Go") { on tap { go() } }
 }

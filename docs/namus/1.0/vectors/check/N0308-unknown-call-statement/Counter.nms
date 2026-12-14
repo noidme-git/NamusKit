@@ -5,7 +5,5 @@ screen Counter() {
     count = count + 1
   }
 
-  Button("Add") {
-    on tap { ad() }
-  }
+  Button("Add") { on tap { ad() } }
 }

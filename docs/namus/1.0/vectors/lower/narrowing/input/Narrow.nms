@@ -9,7 +9,5 @@ screen Narrow(name: string? plain, total: integer? plain) {
     }
   }
 
-  Button("Keep") {
-    on tap { keep() }
-  }
+  Button("Keep") { on tap { keep() } }
 }

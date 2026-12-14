@@ -785,10 +785,10 @@
     "code": "N0505",
     "file": "Clinic.nms",
     "span": {
-     "start": 136,
-     "end": 142,
-     "line": 6,
-     "column": 16
+     "start": 130,
+     "end": 136,
+     "line": 5,
+     "column": 36
     }
    }
   },
@@ -827,10 +827,10 @@
     "code": "N0505",
     "file": "Visit.nms",
     "span": {
-     "start": 208,
-     "end": 213,
-     "line": 9,
-     "column": 18
+     "start": 200,
+     "end": 205,
+     "line": 8,
+     "column": 43
     }
    }
   },
@@ -1163,10 +1163,10 @@
     "code": "N1206",
     "file": "Back.nms",
     "span": {
-     "start": 54,
-     "end": 67,
-     "line": 3,
-     "column": 20
+     "start": 50,
+     "end": 63,
+     "line": 2,
+     "column": 35
     }
    }
   },
@@ -2543,10 +2543,10 @@
     "code": "N0301",
     "file": "Go.nms",
     "span": {
-     "start": 58,
-     "end": 65,
-     "line": 3,
-     "column": 28
+     "start": 54,
+     "end": 61,
+     "line": 2,
+     "column": 41
     },
     "candidates": [
      "Go",
@@ -2630,10 +2630,10 @@
     "code": "N0501",
     "file": "Send.nms",
     "span": {
-     "start": 55,
-     "end": 65,
-     "line": 3,
-     "column": 20
+     "start": 51,
+     "end": 61,
+     "line": 2,
+     "column": 36
     }
    }
   },
@@ -2884,10 +2884,10 @@
     "code": "N1206",
     "file": "Send.nms",
     "span": {
-     "start": 49,
-     "end": 59,
-     "line": 3,
-     "column": 14
+     "start": 45,
+     "end": 55,
+     "line": 2,
+     "column": 30
     }
    }
   },
@@ -3307,10 +3307,10 @@
     "code": "N0308",
     "file": "Counter.nms",
     "span": {
-     "start": 128,
-     "end": 130,
-     "line": 9,
-     "column": 14
+     "start": 124,
+     "end": 126,
+     "line": 8,
+     "column": 28
     },
     "candidates": [
      "add"
@@ -3355,10 +3355,10 @@
     "code": "N0407",
     "file": "Back.nms",
     "span": {
-     "start": 48,
-     "end": 55,
-     "line": 3,
-     "column": 14
+     "start": 44,
+     "end": 51,
+     "line": 2,
+     "column": 29
     },
     "candidates": [
      "navigate",
@@ -3984,10 +3984,10 @@
     "code": "N1107",
     "file": "Counter.nms",
     "span": {
-     "start": 84,
-     "end": 89,
-     "line": 5,
-     "column": 14
+     "start": 80,
+     "end": 85,
+     "line": 4,
+     "column": 28
     }
    },
    "note": "`total` is visible, as a state, so it is not an unknown action (N0308)."
@@ -4090,10 +4090,10 @@
     "code": "N0505",
     "file": "Gate.nms",
     "span": {
-     "start": 97,
-     "end": 110,
-     "line": 4,
-     "column": 16
+     "start": 91,
+     "end": 104,
+     "line": 3,
+     "column": 31
     }
    },
    "note": "The decision is in Gate's own root view, so the push keeps its own span."
@@ -4253,10 +4253,10 @@
      "code": "N0505",
      "file": "Reminder.nms",
      "span": {
-      "start": 101,
-      "end": 114,
-      "line": 4,
-      "column": 16
+      "start": 95,
+      "end": 108,
+      "line": 3,
+      "column": 31
      }
     }
    ],
@@ -4344,10 +4344,10 @@
     "code": "N0116",
     "file": "Tell.nms",
     "span": {
-     "start": 126,
-     "end": 151,
-     "line": 9,
-     "column": 19
+     "start": 122,
+     "end": 147,
+     "line": 8,
+     "column": 34
     }
    },
    "others": [
@@ -4355,10 +4355,10 @@
      "code": "N1901",
      "file": "Tell.nms",
      "span": {
-      "start": 126,
-      "end": 151,
-      "line": 9,
-      "column": 19
+      "start": 122,
+      "end": 147,
+      "line": 8,
+      "column": 34
      }
     }
    ],
@@ -4378,10 +4378,10 @@
     "code": "N1021",
     "file": "Tell.nms",
     "span": {
-     "start": 126,
-     "end": 142,
-     "line": 9,
-     "column": 19
+     "start": 122,
+     "end": 138,
+     "line": 8,
+     "column": 34
     }
    },
    "others": [
@@ -4389,10 +4389,10 @@
      "code": "N1901",
      "file": "Tell.nms",
      "span": {
-      "start": 126,
-      "end": 142,
-      "line": 9,
-      "column": 19
+      "start": 122,
+      "end": 138,
+      "line": 8,
+      "column": 34
      }
     }
    ],
@@ -5348,10 +5348,10 @@
     "code": "N0401",
     "file": "Open.nms",
     "span": {
-     "start": 75,
-     "end": 80,
-     "line": 3,
-     "column": 41
+     "start": 71,
+     "end": 76,
+     "line": 2,
+     "column": 56
     }
    },
    "note": "The rule holds in every place a literal adapts, an argument included (8.5.4)."
@@ -5873,10 +5873,10 @@
     "code": "N0505",
     "file": "Visit.nms",
     "span": {
-     "start": 212,
-     "end": 223,
-     "line": 9,
-     "column": 24
+     "start": 204,
+     "end": 215,
+     "line": 8,
+     "column": 51
     }
    },
    "note": "The phase of `record` is sensitive, and a reload of another source tells its backend that phase. Only a reload of `record` itself is allowed there (8.6)."
@@ -5978,10 +5978,10 @@
     "code": "N1107",
     "file": "Offers.nms",
     "span": {
-     "start": 58,
-     "end": 71,
-     "line": 3,
-     "column": 20
+     "start": 54,
+     "end": 67,
+     "line": 2,
+     "column": 37
     }
    },
    "note": "A bundled endpoint is not an effect, so its call is N1107 with or without `await`, and no N1206 follows (8.5.6)."
@@ -6000,10 +6000,10 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 214,
-     "end": 227,
-     "line": 9,
-     "column": 24
+     "start": 206,
+     "end": 219,
+     "line": 8,
+     "column": 44
     }
    },
    "note": "The condition reads the sensitive state `draft` beside the status of `entries`, so it is not made only from `entries`: the next page would tell its backend that `draft` is not empty (8.6)."
@@ -6176,10 +6176,10 @@
     "code": "N1206",
     "file": "Back.nms",
     "span": {
-     "start": 52,
-     "end": 65,
-     "line": 3,
-     "column": 18
+     "start": 48,
+     "end": 61,
+     "line": 2,
+     "column": 33
     }
    },
    "note": "`try` alone marks nothing: an effect that finishes at once is written bare, and one that finishes later with `await` (8.11.2)."
@@ -6586,6 +6586,19 @@
    "expect": {
     "outcome": "accepted",
     "formatted": "format/source-type-removed/expected/Feed.nms"
+   }
+  },
+  {
+   "id": "format-inline-call-block",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.6",
+   "input": "format/inline-call-block/input/Cart.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/inline-call-block/expected/Cart.nms"
    }
   },
   {

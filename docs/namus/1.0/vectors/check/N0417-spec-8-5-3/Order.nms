@@ -5,7 +5,5 @@ screen Order() {
     quantity = 50
   }
 
-  Button("Fill") {
-    on tap { fill() }
-  }
+  Button("Fill") { on tap { fill() } }
 }

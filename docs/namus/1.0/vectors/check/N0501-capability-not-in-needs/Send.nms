@@ -1,5 +1,3 @@
 screen Send() {
-  Button("Share") {
-    on tap { await share.show(text: "hi") }
-  }
+  Button("Share") { on tap { await share.show(text: "hi") } }
 }

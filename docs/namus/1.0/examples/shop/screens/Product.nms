@@ -38,9 +38,7 @@ screen Product(productID: id plain) {
         description: "Check your connection and try again.",
       ) {
         slot actions {
-          Button("Try Again", style: .secondary) {
-            on tap { await data.reload(product) }
-          }
+          Button("Try Again", style: .secondary) { on tap { await data.reload(product) } }
         }
       }
     case .loaded(p) =>
@@ -94,12 +92,10 @@ screen Product(productID: id plain) {
   bottom {
     match product {
       case .loaded(p) =>
-        Button("Add to Cart", style: .primary) {
-          on tap { addToCart() }
-        }
-        .disabled(!p.stock.isAvailable || isAdding)
-        .frame(width: .fill)
-        .padding(.medium)
+        Button("Add to Cart", style: .primary) { on tap { addToCart() } }
+          .disabled(!p.stock.isAvailable || isAdding)
+          .frame(width: .fill)
+          .padding(.medium)
       case _ => {}
     }
   }

@@ -2104,6 +2104,10 @@ func discounted(
 - An **inline block** is printed on its header's line: `on tap { open(contact) }`. It is used only for the
   block of an `on` handler or an alert `button`, and only when the block holds one statement with no block,
   no modifier, no comment and no broken list, and the line fits in 100.
+- An **inline call block** is printed on its call's line: `Button("Add") { on tap { add() } }`. It is used
+  only when the call's block holds one item, an `on` handler printed with an inline block, no comment stands
+  in the call's block, and the call's line, with its arguments and block, fits in 100. Otherwise the block is
+  printed as above. The call's modifiers then follow one level deeper, by the rule for modifiers below.
 - In a call's block, view statements come first, then slot fills, then `on` handlers. Each kind keeps its
   order.
 - In an alert, properties come before buttons. In an example, `given` lines come before `expect` lines.
@@ -3088,9 +3092,7 @@ screen Order() {
     quantity = 50
   }
 
-  Button("Fill") {
-    on tap { fill() }
-  }
+  Button("Fill") { on tap { fill() } }
 }
 ```
 
@@ -3440,14 +3442,12 @@ screen Clinic(visit: string sensitive) {
   state visits: integer plain = 0
 
   if visit != "" {
-    Button("Log visit") {
-      on tap { visits = visits + 1 }
-    }
+    Button("Log visit") { on tap { visits = visits + 1 } }
   }
 }
 ```
 
-N0505 at line 6, column 16.
+N0505 at line 5, column 36.
 
 Counter-example: a tap in a component that a sensitive condition draws. `Step.nms`:
 
@@ -3461,9 +3461,7 @@ screen Step(number: integer plain) {
 
 ```
 component Next() {
-  Button("Next") {
-    on tap { navigate.push(Step(number: 2)) }
-  }
+  Button("Next") { on tap { navigate.push(Step(number: 2)) } }
 }
 ```
 
@@ -3504,16 +3502,14 @@ screen Visit() {
   match record {
     case .loading => ProgressView()
     case .empty =>
-      Button("Start a record") {
-        on tap { isNew = true }
-      }
+      Button("Start a record") { on tap { isNew = true } }
     case .failed => Text("Couldn't load")
     case .loaded(r) => Text(r.note)
   }
 }
 ```
 
-N0505 in `Visit.nms` at line 9, column 18. The plain state `isNew` learns that the record is empty.
+N0505 in `Visit.nms` at line 8, column 43. The plain state `isNew` learns that the record is empty.
 
 Counter-example: a status value of a sensitive source written to plain state. `diary.nms`:
 
@@ -3537,9 +3533,7 @@ screen Journal() {
     hasOlder = entries.hasMore
   }
 
-  Button("Check") {
-    on tap { check() }
-  }
+  Button("Check") { on tap { check() } }
 }
 ```
 
@@ -4331,13 +4325,11 @@ Counter-example: waiting on an effect that finishes at once.
 
 ```
 screen Back() {
-  Button("Back") {
-    on tap { await navigate.back() }
-  }
+  Button("Back") { on tap { await navigate.back() } }
 }
 ```
 
-N1206 at line 3, column 20.
+N1206 at line 2, column 35.
 
 #### 8.11.3 Statements
 
@@ -4444,9 +4436,7 @@ screen Ask() {
     asked = true
   }
 
-  Button("Ask") {
-    on tap { ask() }
-  }
+  Button("Ask") { on tap { ask() } }
 }
 ```
 
@@ -5040,9 +5030,7 @@ screen Counter() {
     }
   }
 
-  Button("Added {count}") {
-    on tap { add() }
-  }
+  Button("Added {count}") { on tap { add() } }
 }
 ```
 

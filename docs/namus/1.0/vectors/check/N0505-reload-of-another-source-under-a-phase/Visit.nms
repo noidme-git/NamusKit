@@ -5,9 +5,7 @@ screen Visit() {
   match record {
     case .loading => ProgressView()
     case .empty =>
-      Button("Refresh the news") {
-        on tap { await data.reload(news) }
-      }
+      Button("Refresh the news") { on tap { await data.reload(news) } }
     case .failed => Text("Couldn't load")
     case .loaded(r) => Text(r.note)
   }

@@ -1,5 +1,3 @@
 screen Offers() {
-  Button("Reload") {
-    on tap { await promos.offers() }
-  }
+  Button("Reload") { on tap { await promos.offers() } }
 }

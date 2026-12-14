@@ -5,9 +5,7 @@ screen Visit() {
   match record {
     case .loading => ProgressView()
     case .empty =>
-      Button("Start a record") {
-        on tap { isNew = true }
-      }
+      Button("Start a record") { on tap { isNew = true } }
     case .failed => Text("Couldn't load")
     case .loaded(r) => Text(r.note)
   }

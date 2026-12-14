@@ -8,8 +8,6 @@ screen Notes(note: string sensitive) {
   }
 
   if note != "" {
-    Button("Save") {
-      on tap { save() }
-    }
+    Button("Save") { on tap { save() } }
   }
 }
