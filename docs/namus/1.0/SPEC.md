@@ -298,8 +298,8 @@ screen Photo(photoID: id plain) {
 
 **6. Moving between screens.** `navigate.push(Photo(photoID: photo.id))` opens a screen,
 `navigate.present(Filters(), style: .sheet)` shows one as a sheet, and `navigate.back()` and
-`navigate.dismiss()` close them (8.11.2). A screen gives no value back: screens that share a value keep it in
-app state, `app.x` (1.7, 8.8.1).
+`navigate.dismiss()` close them (8.11.2). In version 1.0 a screen gives no value back: screens that share a
+value keep it in app state, `app.x` (1.7, 8.8.1).
 
 **7. Personal data.** Mark a value `sensitive` when it is, or may be, personal data, such as a name, a
 message or a health record. The compiler then keeps it out of plain state, links, and backends that do not
@@ -402,14 +402,6 @@ document: report it, and until it is fixed, follow the principles.
 These are choices, not gaps.
 
 - No source construct defines an atom, a capability or a backend (P3). A file uses what the host registered.
-- Version 1.0 has no construct that runs when a value changes. A state changes only by an action or a
-  binding, so the action that changes it does what follows; a control that changes a state through a binding
-  reports an event when its vocabulary gives it one (8.10.1). A source asks again when its arguments change
-  (11.6, rule 8).
-- A screen gives no value back to the screen that showed it. A value two screens share is app state, `app.x`
-  (8.8.1), which each of them reads and writes.
-- A state starts from a constant (8.5.7). A state that starts from a parameter, from `env.now` or from
-  loaded data is set by an action: in `on appear`, or in the handler of the control that starts the work.
 - No code arrives after the bundle is built. There is no way to evaluate text as code, and a runtime holds
   no compiler.
 - Version 1.0 has no loop without a bound and no recursion. A `for` runs over a finite collection. The calls
@@ -418,6 +410,17 @@ These are choices, not gaps.
 - Keywords are English words. In version 1.0, diagnostics are written in English.
 - Names are ASCII. Text for people (string literals) and comments may use any script, right-to-left and
   Indic scripts included (4.5).
+
+**Limits of version 1.0.** These three are limits of this version, not choices: a later version may lift
+any of them. 10.3 lists them beside what the later revisions define.
+
+- No construct runs when a value changes. A state changes only by an action or a binding, so the action
+  that changes it does what follows; a control that changes a state through a binding reports an event when
+  its vocabulary gives it one (8.10.1). A source asks again when its arguments change (11.6, rule 8).
+- A screen gives no value back to the screen that showed it. A value two screens share is app state, `app.x`
+  (8.8.1), which each of them reads and writes.
+- A state starts from a constant (8.5.7). A state that starts from a parameter, from `env.now` or from
+  loaded data is set by an action: in `on appear`, or in the handler of the control that starts the work.
 
 ### 1.8 How to read this document
 
@@ -5862,6 +5865,10 @@ that M3 brings. Until then, 1.5 says what to write in M1 instead.
 - **Prompts and generated code** (D7, D16, M4): run-time prompts with their `instructions`, `asks` and
   `limits`; `says`; and `gen` regions: what a GenHash covers, how the drafting tool writes it, and the
   record that holds it.
+
+**Not planned yet.** Three needs have no construct and no row of 10.2, and no milestone plans them yet: a
+construct that runs when a value changes, a value that a screen gives back, and a state that starts from a
+value that is not a constant. 1.7 says what to write in version 1.0 instead.
 
 Two 0.1 forms have no 1.0 source and are not coming back: the `concealed` modifier is N1108 (write `if`),
 and `count` with a predicate is N0409 (write `count(filter(xs, x => p))`).
