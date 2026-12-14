@@ -192,6 +192,8 @@ extension Theme {
         public var linkCard = LinkCardTokens()
         /// How photo and video thumbnails look: ``MediaThumbnail``.
         public var mediaThumbnail = MediaThumbnailTokens()
+        /// How a video's or a piece of audio's controls are laid out and step: ``MediaControls``.
+        public var mediaControls = MediaControlsTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

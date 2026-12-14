@@ -74,7 +74,7 @@ enum VoiceClipPlayerLook {
                 increment: Action.step(.increment),
                 decrement: Action.step(.decrement)
             ),
-            inputLabels: [.kit(KitWords.voiceMessage), .kit(state == .playing ? pauseName : playName)]
+            inputLabels: [.kit(KitWords.voiceMessage), .kit(state == .playing ? KitWords.pause : KitWords.play)]
         )
     }
 
@@ -83,7 +83,7 @@ enum VoiceClipPlayerLook {
     static func value(position: Duration, state: PlaybackState, isPlayed: Bool) -> ViewAccessibility.Words {
         switch state {
         case .loading: InProgressAnnouncement.value
-        case .failed: .kit(couldNotPlay)
+        case .failed: .kit(KitWords.couldNotPlay)
         case .idle where !isPlayed && position <= .zero: .kit(notPlayed)
         case .idle, .playing, .paused, .ended: .given(played(position))
         }
@@ -133,20 +133,6 @@ enum VoiceClipPlayerLook {
         )
     }
 
-    /// "Play".
-    static var playName: LocalizedStringResource {
-        LocalizedStringResource("Play", bundle: #bundle, comment: "The name of the button that plays a voice message.")
-    }
-
-    /// "Pause".
-    static var pauseName: LocalizedStringResource {
-        LocalizedStringResource(
-            "Pause",
-            bundle: #bundle,
-            comment: "The name of the button that pauses a voice message while it plays."
-        )
-    }
-
     /// "Change speed".
     static var changeSpeed: LocalizedStringResource {
         LocalizedStringResource(
@@ -163,17 +149,6 @@ enum VoiceClipPlayerLook {
             defaultValue: "Live",
             bundle: #bundle,
             comment: "A badge on a voice message that is still being recorded and arriving as it's played."
-        )
-    }
-
-    /// "Couldn't play".
-    static var couldNotPlay: LocalizedStringResource {
-        LocalizedStringResource(
-            "Couldn't play",
-            bundle: #bundle,
-            comment: """
-                What VoiceOver announces when a voice message can't be played, and its value for the player after.
-                """
         )
     }
 

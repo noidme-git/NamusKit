@@ -63,4 +63,37 @@ extension LogCoverageTests {
         MediaThumbnailLook.open(kind: .photo, viewOnce: .unopened, events: events) {}
         return [Written(.info, "opened kind=video"), Written(.info, "opened kind=photo viewOnce=true")]
     }
+
+    /// Draws ``MediaControls`` as a video plays, then as it fails, and runs what its buttons and its scrubber call:
+    /// play, try again, pause, a seek, mute and picture in picture. Its buttons and its scrubber write their own taps
+    /// and adjustments.
+    static func driveMediaControls(_ log: Log) -> [Written] {
+        func controls(_ state: PlaybackState) -> some View {
+            MediaControls(
+                state: state,
+                position: .constant(.seconds(12)),
+                duration: .seconds(62),
+                isMuted: .constant(false),
+                onPlay: {},
+                onPause: {},
+                onPictureInPicture: {}
+            )
+            .log(log)
+        }
+        let stage = Stage(controls(.playing))
+        stage.show(controls(.failed))
+        let events = MediaControlsEvents(log: log)
+        MediaControlsLook.play(state: .paused, events: events) {}
+        MediaControlsLook.play(state: .failed, events: events) {}
+        MediaControlsLook.pause(events: events) {}
+        MediaControlsLook.seek(HeldValue(Duration.seconds(12)).binding, to: 400, events: events)
+        MediaControlsLook.toggleMute(HeldValue(false).binding, events: events)
+        MediaControlsLook.pictureInPicture(events: events) {}
+        return [
+            Written(.debug, "stateChanged state=failed"), Written(.warning, "playbackFailed"),
+            Written(.info, "playTapped"), Written(.info, "retryTapped"), Written(.info, "pauseTapped"),
+            Written(.info, "seeked to=longer"), Written(.info, "muteToggled to=on"),
+            Written(.info, "pictureInPictureTapped")
+        ]
+    }
 }

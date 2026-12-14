@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
-/// with its progress, and disabled; pages with dots or segments; and a photo's or a video's thumbnail, ready, moving,
-/// view once and opened.
+/// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
+/// once and opened; and a video's controls, paused and failed.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -14,6 +14,8 @@ enum MediaSample: String, CaseIterable {
     case mediaThumbnailMoving
     case mediaThumbnailViewOnce
     case mediaThumbnailOpened
+    case mediaControls
+    case mediaControlsFailed
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -51,6 +53,10 @@ struct MediaSampleView: View {
         case .mediaThumbnailOpened:
             MediaThumbnail(nil, viewOnce: .opened, timestamp: TimestampLine(Self.moment)) {}
                 .frame(width: Self.width)
+        case .mediaControls:
+            controls(.paused)
+        case .mediaControlsFailed:
+            controls(.failed)
         }
     }
 
@@ -71,6 +77,22 @@ struct MediaSampleView: View {
                 .surface(.card)
         }
         .frame(width: Self.width, height: Self.width * 3 / 4)
+    }
+
+    /// A video's controls in `state`, 12 seconds into 1 minute 2 seconds, over a stand-in for the video.
+    private func controls(_ state: PlaybackState) -> some View {
+        MediaBackdrop {
+            MediaControls(
+                state: state,
+                position: .constant(.seconds(12)),
+                duration: .seconds(62),
+                isMuted: .constant(false),
+                onPlay: {},
+                onPause: {},
+                onPictureInPicture: {}
+            )
+            .frame(width: Self.width + 80)
+        }
     }
 
     /// `thumbnail` in a picture's shape.

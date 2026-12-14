@@ -82,6 +82,7 @@ extension Theme.Components {
     ///   - quoteBlock: How quotes look.
     ///   - linkCard: How link previews look.
     ///   - mediaThumbnail: How photo and video thumbnails look.
+    ///   - mediaControls: How a video's or a piece of audio's controls are laid out and step.
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -162,7 +163,8 @@ extension Theme.Components {
         carousel: CarouselTokens = CarouselTokens(),
         quoteBlock: QuoteBlockTokens = QuoteBlockTokens(),
         linkCard: LinkCardTokens = LinkCardTokens(),
-        mediaThumbnail: MediaThumbnailTokens = MediaThumbnailTokens()
+        mediaThumbnail: MediaThumbnailTokens = MediaThumbnailTokens(),
+        mediaControls: MediaControlsTokens = MediaControlsTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -244,5 +246,6 @@ extension Theme.Components {
         self.quoteBlock = quoteBlock
         self.linkCard = linkCard
         self.mediaThumbnail = mediaThumbnail
+        self.mediaControls = mediaControls
     }
 }

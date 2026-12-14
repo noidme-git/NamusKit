@@ -97,6 +97,10 @@ extension AccessibilityCoverageTests {
         case .mediaThumbnailOpened:
             // Opened once, it can't be opened again: it's read, not a button.
             .element(MediaThumbnailLook.accessibility(kind: .photo, viewOnce: .opened))
+        case .mediaControls, .mediaControlsFailed:
+            // Its buttons are icon buttons, read by their names; the scrubber is one adjustable element, its position
+            // and the length in words.
+            .element(MediaControlsLook.positionAccessibility(position: .seconds(12), duration: .seconds(62)))
         }
     }
 

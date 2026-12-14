@@ -33,13 +33,15 @@ import SwiftUI
 ///
 /// - Made of: the kit's slider thumb (one or two), its filled track, and the title and values in text roles, with
 ///   a ``TextMarkRoom`` above and beside them.
-/// - Used by: an app's filters and preferences, and its distance and volume settings.
+/// - Used by: ``MediaControls``, and an app's filters and preferences, and its distance and volume settings.
 public struct RangeSlider<Format: FormatStyle & Sendable>: View
 where Format.FormatInput == Double, Format.FormatOutput == String {
     private let title: Text
     private let selection: RangeSliderSelection
     private let scale: SliderScale
     private let format: Format
+    /// How it behaves as a part of another control; nil for a slider of its own.
+    private let part: RangeSliderPart?
 
     /// Creates a slider for a range, titled by a localized string from the app's main bundle.
     ///
@@ -147,17 +149,21 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         self.init(title: title, selection: .single(value), bounds: bounds, step: step, format: format)
     }
 
-    private init(
+    /// Creates a slider of `selection`, titled by `title`, its values within `bounds` on steps of `step`, written by
+    /// `format`; `part` says how it behaves as a part of another control, nil for a slider of its own.
+    init(
         title: Text,
         selection: RangeSliderSelection,
         bounds: ClosedRange<Double>,
         step: Double,
-        format: Format
+        format: Format,
+        part: RangeSliderPart? = nil
     ) {
         self.title = title
         self.selection = selection
         scale = SliderScale(bounds: bounds, step: step)
         self.format = format
+        self.part = part
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -172,7 +178,8 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
 
     /// The slider.
     public var body: some View {
-        let metrics = RangeSliderMetrics(theme.components.rangeSlider, in: theme)
+        let metrics = RangeSliderMetrics(theme.components.rangeSlider, in: theme, isPart: part != nil)
+        let playsHaptic = part == nil
         let values = selection.values(in: scale)
         let side = SliderMetrics.growth.scaled(theme.sizes.controlSide(controlSize), textScale: textScale)
         VStack(alignment: .leading, spacing: metrics.spacing) {
@@ -206,7 +213,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             }
             .frame(height: side)
         }
-        .haptic(.selection, trigger: values)
+        .haptic(.selection, trigger: values) { _, _ in playsHaptic }
         .onChange(of: isDragging) { _, isDragging in
             // A drag the system cancelled ends without `onEnded`: it ends here, so the next one doesn't start from it.
             guard !isDragging else { return }
@@ -240,12 +247,14 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         guard let ended = drag else { return }
         drag = nil
         selection.end(ended, isCancelled: isCancelled, in: scale, events: RangeSliderEvents(log: log))
+        part?.onSettle(selection.values(in: scale).value(of: ended.thumb))
     }
 
     /// Moves `thumb` a step in `direction`, asked for from `source`, and writes where it settled.
     private func step(_ thumb: RangeSliderThumb, _ direction: StepDirection, source: InputSource) {
-        let steps = direction == .increment ? 1 : -1
+        let steps = (direction == .increment ? 1 : -1) * (part?.stepsPerMove ?? 1)
         selection.step(thumb, by: steps, source: source, in: scale, events: RangeSliderEvents(log: log))
+        part?.onSettle(selection.values(in: scale).value(of: thumb))
     }
 }
 
@@ -343,10 +352,11 @@ struct RangeSliderMetrics: Hashable {
     /// The space between the values and the track.
     let spacing: CGFloat
 
-    /// The metrics of a slider with `tokens` in `theme`.
-    init(_ tokens: RangeSliderTokens, in theme: ResolvedTheme) {
+    /// The metrics of a slider with `tokens` in `theme`; a part of another control (`isPart`) never shows its title
+    /// and values, which the control shows its own way.
+    init(_ tokens: RangeSliderTokens, in theme: ResolvedTheme, isPart: Bool = false) {
         tone = tokens.tone ?? .accent
-        showsValues = tokens.showsValues ?? true
+        showsValues = !isPart && (tokens.showsValues ?? true)
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
     }
 }

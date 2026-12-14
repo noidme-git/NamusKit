@@ -147,7 +147,7 @@
       }
     },
     "%@ of %@" : {
-      "comment" : "How many options are chosen of the most that may be, beside a group of chips: 3 of 5.",
+      "comment" : "A part of a whole, each already written as the language writes it: how many options are chosen of the most that may be, beside a group of chips or a list of people, such as 3 of 5; or VoiceOver's value for the slider under a video or a piece of audio, where it's playing of its whole length, such as 12 seconds of 1 minute, 2 seconds.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3072,7 +3072,7 @@
       }
     },
     "Couldn't play" : {
-      "comment" : "What VoiceOver announces when a voice message can't be played, and its value for the player after.",
+      "comment" : "What VoiceOver announces when a voice message, a video or a piece of audio can't be played, and its value for a voice message's player after.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4656,6 +4656,35 @@
         }
       }
     },
+    "Mute" : {
+      "comment" : "The name of the button that turns a video's or a piece of audio's sound off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आवाज़ बंद करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒலியடக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "శబ్దం ఆపండి"
+          }
+        }
+      }
+    },
     "No rating" : {
       "comment" : "VoiceOver's value for stars people rate something with, before they've chosen any.",
       "localizations" : {
@@ -5198,7 +5227,7 @@
       }
     },
     "Pause" : {
-      "comment" : "The name of the button that pauses a voice message while it plays.",
+      "comment" : "The name of a button that pauses a voice message, a video or a piece of audio while it plays.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5313,6 +5342,35 @@
         }
       }
     },
+    "Picture in Picture" : {
+      "comment" : "The name of the button that keeps a video playing in a small window over other apps, as the system names the feature.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture in Picture"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पिक्चर इन पिक्चर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பிக்சர் இன் பிக்சர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పిక్చర్ ఇన్ పిక్చర్"
+          }
+        }
+      }
+    },
     "Pinned" : {
       "comment" : "VoiceOver's name for the pin beside a message's time: the message is pinned in its conversation.",
       "localizations" : {
@@ -5343,7 +5401,7 @@
       }
     },
     "Play" : {
-      "comment" : "The name of the button that plays a voice message.",
+      "comment" : "The name of a button that plays a voice message, a video or a piece of audio.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5367,6 +5425,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ప్లే చేయండి"
+          }
+        }
+      }
+    },
+    "Playback position" : {
+      "comment" : "VoiceOver's name for the slider under a video or a piece of audio that shows, and moves, where it's playing.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback position"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "चलने की स्थिति"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இயங்கும் இடம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్లే అవుతున్న స్థానం"
           }
         }
       }
@@ -7474,6 +7561,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అపరిమితం"
+          }
+        }
+      }
+    },
+    "Unmute" : {
+      "comment" : "The name of the button that turns a video's or a piece of audio's sound back on.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unmute"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आवाज़ चालू करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒலியை இயக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "శబ్దం ఆన్ చేయండి"
           }
         }
       }

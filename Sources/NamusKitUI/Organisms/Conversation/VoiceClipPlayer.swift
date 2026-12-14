@@ -131,7 +131,12 @@ public struct VoiceClipPlayer: View {
                             VoiceClipMicrophone(isPlayed: isPlayed)
                         }
                 }
-                VoiceClipControl(state: state, play: { play(source: .tap) }, pause: { pause(source: .tap) })
+                PlaybackButton(
+                    state: state,
+                    backdrop: .content,
+                    play: { play(source: .tap) },
+                    pause: { pause(source: .tap) }
+                )
             }
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 WaveformBars(levels: levels, progress: VoiceClipPlayerLook.progress(second, of: lastSecond))
@@ -226,7 +231,7 @@ public struct VoiceClipPlayer: View {
         events.stateChanged(state)
         guard state == .failed, previous != .failed else { return }
         events.loadFailed()
-        var words = VoiceClipPlayerLook.couldNotPlay
+        var words = KitWords.couldNotPlay
         words.locale = locale
         AccessibilityNotification.Announcement(String(localized: words)).post()
     }
@@ -257,50 +262,6 @@ public struct VoiceClipPlayer: View {
         let next = VoiceClipPlayerLook.nextRate(after: rate.wrappedValue, in: rates)
         rate.wrappedValue = next
         events.rateChanged(to: next)
-    }
-}
-
-/// The play, pause or try again button, or the ring while the clip loads.
-private struct VoiceClipControl: View {
-    let state: PlaybackState
-    let play: () -> Void
-    let pause: () -> Void
-
-    var body: some View {
-        switch state {
-        case .loading:
-            ProgressView()
-                .progressViewStyle(.ring)
-                .controlSize(.small)
-                .frame(minWidth: HitArea.minimumSize, minHeight: HitArea.minimumSize)
-        case .playing:
-            IconButton(
-                title: Text(VoiceClipPlayerLook.pauseName),
-                systemImage: "pause.fill",
-                style: .borderless,
-                role: nil
-            ) {
-                pause()
-            }
-        case .failed:
-            IconButton(
-                title: Text(KitWords.tryAgain),
-                systemImage: "arrow.clockwise",
-                style: .borderless(.danger),
-                role: nil
-            ) {
-                play()
-            }
-        case .idle, .paused, .ended:
-            IconButton(
-                title: Text(VoiceClipPlayerLook.playName),
-                systemImage: "play.fill",
-                style: .borderless,
-                role: nil
-            ) {
-                play()
-            }
-        }
     }
 }
 

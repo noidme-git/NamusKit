@@ -1,8 +1,8 @@
-import Foundation
+import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again"), shared things ("Voice message"), shared states ("Unavailable", "Unlimited") and
-/// shared counts ("3 new", "3 left").
+/// "Dismiss", "Send", "Try Again", "Play", "Pause"), shared things ("Voice message"), shared states ("Unavailable",
+/// "Unlimited", "Couldn't play") and shared counts ("3 new", "3 left").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -96,6 +96,69 @@ enum KitWords {
                 voice message, or sending or downloading a file.
                 """
         )
+    }
+
+    /// "Play": the name of a button that plays a voice message, a video or a piece of audio, and a name Voice Control
+    /// answers to for a voice message's player.
+    static var play: LocalizedStringResource {
+        LocalizedStringResource(
+            "Play",
+            bundle: #bundle,
+            comment: "The name of a button that plays a voice message, a video or a piece of audio."
+        )
+    }
+
+    /// "Pause": the name of a button that pauses a voice message, a video or a piece of audio while it plays.
+    static var pause: LocalizedStringResource {
+        LocalizedStringResource(
+            "Pause",
+            bundle: #bundle,
+            comment: "The name of a button that pauses a voice message, a video or a piece of audio while it plays."
+        )
+    }
+
+    /// "Couldn't play": what VoiceOver announces when a voice message, a video or a piece of audio can't be played, and
+    /// a voice message player's value after.
+    static var couldNotPlay: LocalizedStringResource {
+        LocalizedStringResource(
+            "Couldn't play",
+            bundle: #bundle,
+            comment: """
+                What VoiceOver announces when a voice message, a video or a piece of audio can't be played, and its \
+                value for a voice message's player after.
+                """
+        )
+    }
+
+    /// "3 of 5": a part of a whole, each already written, such as how many are chosen of the most that may be.
+    static func part(_ part: Text, of whole: Text) -> Text {
+        Text(
+            "\(part) of \(whole)",
+            bundle: #bundle,
+            comment: """
+                A part of a whole, each already written as the language writes it: how many options are chosen of the \
+                most that may be, beside a group of chips or a list of people, such as 3 of 5; or VoiceOver's value \
+                for the slider under a video or a piece of audio, where it's playing of its whole length, such as 12 \
+                seconds of 1 minute, 2 seconds.
+                """
+        )
+    }
+
+    /// "12 seconds of 1 minute, 2 seconds": ``part(_:of:)`` as a string, for words the kit puts together in `locale`,
+    /// such as a format style's.
+    static func part(_ part: String, of whole: String, in locale: Locale) -> String {
+        var words = LocalizedStringResource(
+            "\(part) of \(whole)",
+            bundle: #bundle,
+            comment: """
+                A part of a whole, each already written as the language writes it: how many options are chosen of the \
+                most that may be, beside a group of chips or a list of people, such as 3 of 5; or VoiceOver's value \
+                for the slider under a video or a piece of audio, where it's playing of its whole length, such as 12 \
+                seconds of 1 minute, 2 seconds.
+                """
+        )
+        words.locale = locale
+        return String(localized: words)
     }
 
     /// "Unavailable": something people can't buy or choose now, such as a price out of stock or a saved address the

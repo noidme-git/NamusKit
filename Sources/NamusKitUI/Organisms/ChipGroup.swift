@@ -325,11 +325,7 @@ enum ChipGroupLook {
 
     /// "3 of 5": how many are chosen of the most that may be.
     static func count(_ chosen: Int, of limit: Int) -> Text {
-        Text(
-            "\(Text(chosen, format: .number)) of \(Text(limit, format: .number))",
-            bundle: #bundle,
-            comment: "How many options are chosen of the most that may be, beside a group of chips: 3 of 5."
-        )
+        KitWords.part(Text(chosen, format: .number), of: Text(limit, format: .number))
     }
 
     /// Tells VoiceOver that an option wasn't chosen because `limit` are already: "You can choose up to 3", in

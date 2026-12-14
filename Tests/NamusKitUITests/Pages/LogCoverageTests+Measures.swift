@@ -33,6 +33,7 @@ extension LogCoverageTests {
         case .mediaThumbnail, .mediaThumbnailVideo, .mediaThumbnailMoving, .mediaThumbnailViewOnce,
              .mediaThumbnailOpened:
             .writes(.mediaThumbnail)
+        case .mediaControls, .mediaControlsFailed: .writes(.mediaControls)
         }
     }
 

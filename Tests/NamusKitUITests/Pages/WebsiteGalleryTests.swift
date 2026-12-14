@@ -283,8 +283,9 @@ extension WebsiteGalleryTests {
         "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
         "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
         "share.sharedContactCardKnown", "share.sharedContactCardYou",
-        "media.carousel", "media.carouselSegments", "media.mediaThumbnail", "media.mediaThumbnailMoving",
-        "media.mediaThumbnailOpened", "media.mediaThumbnailVideo", "media.mediaThumbnailViewOnce",
+        "media.carousel", "media.carouselSegments", "media.mediaControls", "media.mediaControlsFailed",
+        "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",
+        "media.mediaThumbnailViewOnce",
         "setting.themePicker", "setting.themePickerDark"
     ]
 }
