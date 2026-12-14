@@ -357,8 +357,13 @@ to write the same thing in M1 meanwhile. This table is informative.
 | an action with parameters | a state that the action reads, set just before the call | M2 (D29) |
 | a parameter with a default value | the argument, at every call | M2 (D18) |
 | a function | the expression itself, with the built-in functions (8.5.6) | M2 (D5) |
-| a list in another order, such as sorted by price | the order the endpoint gives: let the endpoint take the order as a parameter | a later revision: no built-in function sorts a list |
+| a refinement anywhere but on a `state`, such as `max 160` on a parameter, and `max` on a `list` | the refinement on the `state` that holds the value, such as `state bio: string max 160 sensitive = ""`: each value written to the state is checked (8.5.3) | M2 (D23) |
+| building a record in an expression, such as `Filter(lowest: low, highest: high)`, and `.with(…)` | a state for each field, passed on one by one: as the parameters of a screen, or of an endpoint whose `body` names them (8.8.5) | M2 (D37) |
+| an effect that finishes later outside the two shapes of 8.11.3, such as in a `catch` or an `if` block, or after the first effect of a `do`; a `do` around no such effect; `try?` | a call of an action that holds the effect at its top level; in a `do`, a nested `do` with a `catch` of its own for each effect after the first; no `do` where nothing waits; for `try?`, a `do` whose `catch` keeps the failure in a state, such as `failed = true` | M3 (D32) |
+| an empty `catch` block | a `catch` block that handles the failure, such as `alert.show(saveFailed)`; or no `do`, so the runtime shows its own words (8.11.3) | M3 (D42) |
+| in the block of an action `if`, a statement after a statement that waits | an action that holds the statement that waits and those after it, called as the last statement of the block (8.11.3) | M3 (D43) |
 | contracts, examples and tests | nothing yet | M3 (D4, D14, D15) |
+| a list in another order, such as sorted by price | the order the endpoint gives: let the endpoint take the order as a parameter | a later revision: no built-in function sorts a list |
 
 **Limits that come from IR 0.1.** Some rules hold only because IR 0.1, the format this revision lowers to
 (11.1), cannot carry the construct. A later revision lifts each one when the IR it lowers to can. This table
