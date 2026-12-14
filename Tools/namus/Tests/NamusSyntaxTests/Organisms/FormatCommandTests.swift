@@ -5,9 +5,14 @@ import Testing
 /// `namus fmt`: every source file under the paths given put in the canonical format, or with `--check` reported when
 /// it isn't (spec 6.1, 6.12), with an exit status that says whether anything was reported.
 struct FormatCommandTests {
-    @Test func theShopExampleIsInTheCanonicalFormat() {
-        let folder = Specification.folder.appending(path: "examples/shop").path
-        let result = FormatCommand(fileSystem: LocalFileSystem()).run(paths: [folder], check: true, json: false)
+    @Test func everyExampleIsInTheCanonicalFormat() throws {
+        // `namus fmt --check` over the whole examples folder reports nothing: every source file of every example
+        // is already canonical.
+        let folder = Specification.folder.appending(path: "examples")
+        let sources = try #require(FileManager.default.enumerator(atPath: folder.path)).compactMap { $0 as? String }
+            .filter { $0.hasSuffix(".nms") }
+        #expect(sources.count >= 4)
+        let result = FormatCommand(fileSystem: LocalFileSystem()).run(paths: [folder.path], check: true, json: false)
         #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
     }
 
