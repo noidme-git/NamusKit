@@ -77,6 +77,18 @@ enum FormatCorpus {
         }
     }
 
+    /// The `.nms` files under the folder `name` of the 1.0 draft that read with no lexical or syntax error, each with
+    /// its path from that folder, in the order of their paths.
+    static func cleanSourceFiles(under name: String) -> [SourceFile] {
+        let root = folder.appending(path: name)
+        guard let paths = FileManager.default.enumerator(atPath: root.path) else { return [] }
+        return paths.compactMap { $0 as? String }.filter { $0.hasSuffix(".nms") }.sorted().compactMap { path in
+            guard let data = try? Data(contentsOf: root.appending(path: path)) else { return nil }
+            let file = SourceFile(path: name + "/" + path, bytes: Array(data))
+            return Parser.parse(file).firstError == nil ? file : nil
+        }
+    }
+
     /// The bytes of a file of the `vectors` folder.
     static func vectorFile(_ path: String) throws -> [UInt8] {
         Array(try Data(contentsOf: folder.appending(path: "vectors").appending(path: path)))
