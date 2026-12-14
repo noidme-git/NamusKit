@@ -6758,6 +6758,28 @@
    "note": "Left out, `stringTable` is the app's name, which here has 33 characters, one more than a `stringTable` holds (8.12)."
   },
   {
+   "id": "check-N0407-function-after-a-dot",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.2",
+   "input": "check/N0407-function-after-a-dot",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Cart.nms",
+    "span": {
+     "start": 52,
+     "end": 57,
+     "line": 2,
+     "column": 12
+    }
+   },
+   "note": "The last row of 8.4.2's table: a list offers no name after `.`, so there are no candidates, and the message says to write `count(items)`."
+  },
+  {
    "id": "check-N0401-case-in-words",
    "kind": "check",
    "classes": [

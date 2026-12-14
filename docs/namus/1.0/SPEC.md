@@ -70,6 +70,7 @@ to write the same thing in M1 meanwhile. This table is informative.
 | an action with parameters | a state that the action reads, set just before the call | M2 (D29) |
 | a parameter with a default value | the argument, at every call | M2 (D18) |
 | a function | the expression itself, with the built-in functions (8.5.6) | M2 (D5) |
+| a list in another order, such as sorted by price | the order the endpoint gives: let the endpoint take the order as a parameter | a later revision: no built-in function sorts a list |
 | contracts, examples and tests | nothing yet | M3 (D4, D14, D15) |
 
 **Limits that come from IR 0.1.** Some rules hold only because IR 0.1, the format this revision lowers to
@@ -94,8 +95,8 @@ document: report it, and until it is fixed, follow the principles.
 
 | # | Principle | What it settles |
 |---|---|---|
-| P1 | **One way per concern.** Where two spellings mean the same, the formatter prints one of them. Where two spellings could mean different things, the language accepts one and refuses the other. | Whether to allow a second form. |
-| P2 | **Unknown words are errors.** A word the compiler does not know is an error that names the nearest valid words. It is never ignored and never replaced by a default. | Typos that would do nothing. |
+| P1 | **One way per concern.** Where two spellings mean the same, either the formatter prints one of them, or the language refuses the other with an error that says how to write the one. Where two spellings could mean different things, the language accepts one and refuses the other. | Whether to allow a second form. |
+| P2 | **Unknown names are errors.** A name the compiler does not know is an error that names the nearest valid names. It is never ignored and never replaced by a default. | Typos that would do nothing. |
 | P3 | **Source declares; the host provides.** Components drawn by native code (atoms), capabilities and backends are registered by the host app in its native code. No construct in a source file creates one. | Whether a file can add a verb, an atom or a capability. |
 | P4 | **Pure code, named effects.** Expressions and functions have no effects. Effects are a closed list the host registers, and they occur only in actions. | Where an effect may be written. |
 | P5 | **Every bound is finite.** No limit is zero, infinite or "unlimited". Each is a positive integer with a ceiling set by the language version. | Settings that switch a limit off. |
@@ -147,7 +148,14 @@ These are choices, not gaps.
 | effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
 | mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
 | edition | the integer in a manifest that says which edition of the language its files are written in (2.5) |
+| IR | the intermediate representation: the JSON files of the 0.1 format that a compiler writes and a runtime loads (chapter 11) |
 | IR bundle | the files a compiler writes and a runtime loads |
+| capability | an effect the host registers, such as adding an event to a calendar (0.1 §13, 8.11.2) |
+| slot | a named place in an atom or a component where the caller puts views (5.6) |
+| binding | a reference to a state that the callee may write, written `$x` (5.9) |
+| fragment | the IR form of a component (0.1 §6, 9.5.3) |
+| words | text for people: a string literal in a text place, translated through the String Catalog (8.7) |
+| data source | a screen's `source` member: values it loads, in one of four phases (8.8.6). "Source" alone, as in "source file", means the `.nms` text |
 | host | the app that embeds the runtime and registers atoms, capabilities and backends |
 
 ### 1.7 How to read this document
@@ -1008,17 +1016,17 @@ Punctuator :: one of
 
 The lexer refuses these characters and sequences, each with a fix:
 
-| Written | Error | Fix |
-|---|---|---|
-| `;` | N1007 | Remove it. A line end ends a statement. |
-| `'` | N1007 | Strings use double quotes. |
-| `&` or `\|` alone | N1007 | Write `&&` or `\|\|`. |
-| `#`, `` ` ``, `~`, `^`, or `\` outside a string | N1007 | Remove it. |
-| `?.` | N1017 | There is no optional chaining. Check for `null` first, for example `x != null ? x.y : fallback`. For a conditional, put a space after `?`. |
-| `++` or `--` | N1017 | Write `x = x + 1`. For two minus signs, write `a - -b`. |
-| `+=`, `-=`, `*=`, `/=` or `%=` | N1017 | Write `x = x + y`. |
-| `===` or `!==` | N1017 | Write `==` or `!=`. |
-| `..`, not part of `...` | N1017 | A range is written `1...20`. |
+| Written | Error | Why | Fix |
+|---|---|---|---|
+| `;` | N1007 | A line end already ends a statement (P1). | Remove it. |
+| `'` | N1007 | One quote mark for strings (P1). | Strings use double quotes. |
+| `&` or `\|` alone | N1007 | There are no bit operations, so one of them is a typo. | Write `&&` or `\|\|`. |
+| `#`, `` ` ``, `~`, `^`, or `\` outside a string | N1007 | None of them means anything. | Remove it. |
+| `?.` | N1017 | It would clash with a conditional whose first branch is an implicit member: `c ?.a : .b`. | There is no optional chaining. Check for `null` first, for example `x != null ? x.y : fallback`. For a conditional, put a space after `?`. |
+| `++` or `--` | N1017 | State changes only by `=` (8.11.3), so every change reads the same way. | Write `x = x + 1`. For two minus signs, write `a - -b`. |
+| `+=`, `-=`, `*=`, `/=` or `%=` | N1017 | As for `++`. | Write `x = x + y`. |
+| `===` or `!==` | N1017 | There is one equality (8.5.5). | Write `==` or `!=`. |
+| `..`, not part of `...` | N1017 | A range has one token. | A range is written `1...20`. |
 
 ### 4.13 Lexical limits
 
@@ -1688,8 +1696,9 @@ Precedence, loosest first, and associativity:
 - An expression has no effect (P4). `try` and `await` occur only in an effect call (5.7).
 - `[]` is an empty list and `[:]` an empty map. `["a": 1]` is a map; `[1, 2]` is a list.
 - `p.with(price: x)` is a copy of the record `p` with the named fields replaced.
-- A lambda is only an argument: `filter(items, x => x.price > limit)`, `sort(items, (a, b) => a.price <
-  b.price)`. Its body is an expression.
+- A lambda is only an argument: `filter(items, x => x.price > limit)`, `any(items, x => x.isNew)`. Its body
+  is an expression. A lambda may take two parameters, `(a, b) => a.price < b.price`, but no built-in
+  function of this revision takes such a lambda (D36).
 - A binding reference passes a state that the callee may write: `Stepper("Quantity", value: $quantity)`. It
   occurs only as an argument or as a property value.
 - An implicit member, such as `.title` or `.failed(reason: .offline)`, is a case of the enumeration the
@@ -2015,7 +2024,7 @@ screen Home() {
 | N1034 | doublePrefix | syntax | the second prefix | One prefix only. Write `x` for `!!x`. |
 | N1035 | misplacedComment | syntax | the comment | A comment where it cannot be kept (6.8). Move it to its own line. |
 | N1036 | missingLineBreak | syntax | the token that starts the second item | Two members, statements, fields or cases on one line. Put each on its own line. |
-| N1037 | parenthesizedLambda | syntax | from `(` to `=>` | A lambda with one parameter has no parentheses: `x => e`. |
+| N1037 | parenthesizedLambda | syntax | from `(` to `=>` | A lambda with one parameter has no parentheses: `x => e`. The fix removes them. |
 | N1038 | strayModifier | syntax | the `.` | A modifier follows a component call. |
 | N1039 | effectNotAlone | syntax | the `try` or `await` | An effect call stands alone, and `await` starts it. Name its result with `let`, then use it. |
 | N1040 | emptyArm | syntax | the token after `=>` | An arm needs a statement. Write `{}` for an arm that does nothing. |
@@ -2027,7 +2036,7 @@ screen Home() {
 | N1046 | fileName | structure | the first token of the file | The file's name does not fit its declaration, is not a valid Name, or differs from another file's name only in case (5.2). |
 | N1047 | duplicateImport | structure | the second import | Two imports with the same path or name. Remove one. |
 | N1048 | notAllowedHere | structure | the member's first token | The declaration does not take this member, takes fewer of it, or `public` stands where it cannot (5.3, 5.4). |
-| N1049 | bracedArm | syntax | the `{` | An arm's statements are not in braces. Write them after `=>` without braces; `{}` alone is the arm that does nothing. |
+| N1049 | bracedArm | syntax | the `{` | An arm's statements are not in braces. Write them after `=>` without braces; `{}` alone is the arm that does nothing. The fix removes the braces. |
 | N1051 | bodyBlock | syntax | the word `body` | A root view is written bare, without `body { }` (5.4). The fix deletes `body`, its `{` and its `}`, and moves the lines between them one level out. |
 | N1052 | effectInView | syntax | the effect's two names, such as `navigate.back` | An effect runs in an action, from an event, not in a view. Write it in an `on` handler of the call: `Button("Back") { on tap { navigate.back() } }`. |
 | N1053 | actionInView | structure | the slot placement's name | An action runs from an event, not in a view (5.6). The fix wraps the line in `on tap { … }`. |
@@ -2723,7 +2732,8 @@ otherwise. The first diagnostic of a refused project is the first error of the f
 **The vocabulary** (1.6) is an input of the check. It holds what the host registered, as 0.1 §13 lists:
 atoms with their properties, slots and events; capabilities; data providers; native screens; record and
 enumeration types. For each atom it also says which one property, if any, is written without a label (8.9.2),
-and it lists the roles it adds to `SurfaceRole` and the permissions it adds to `Permission` (8.5.1).
+and it lists the roles it adds to `SurfaceRole` and the permissions it adds to `Permission` (8.5.1). An atom
+whose registration names no such property has none: each of its properties is written with its label.
 How a compiler obtains the vocabulary is outside this document. It MUST be the vocabulary of the host the
 bundle is built for.
 
@@ -2959,6 +2969,10 @@ resolved in the scopes: it is an effect area, the first name of a capability or 
 | a value of type `image` | `url` or `label` (each a `string`) | N0407 |
 | a source | `isRefreshing` or `hasMore` (each a `bool`) | N0407 |
 | an error (8.5.1) | `kind` (an `ErrorKind`) | N0407 |
+| any other value, such as a list | nothing | N0407 |
+
+A list has no fields. When the name after its `.` is a built-in function (8.5.6), as in `items.count`, the
+message of N0407 says to call it: `count(items)`.
 
 #### 8.4.3 What an unknown name is reported as
 
@@ -3480,8 +3494,11 @@ A missing mark is N0901, with the span of the type: the TypeExpression alone (5.
 after it. A mark on any other type, such as the type of a `source`, is N0902: such a place takes the
 sensitivity of what it reads.
 
-Note: the rule asks for a mark on `bool` and on enumerations too. A later revision may relax it without
-refusing any file that builds today; the opposite change could not be made that way.
+Note: the rule asks for a mark on `bool` and on enumerations too, because a flag or a case can be personal
+data: whether someone has a condition, or which ward they are in. A default would be unsafe (`plain`) or
+would bury the author in errors (`sensitive`), so the author decides once, at each boundary. A later
+revision may relax the rule without refusing any file that builds today; the opposite change could not be
+made that way.
 
 Counter-example: `people.nms`.
 
