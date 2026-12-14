@@ -101,6 +101,24 @@ final class ActionRunner {
         }
     }
 
+    /// Why the runner stopped waiting for work outside the app, as its `Deadline` throws it. Only the runner throws
+    /// it, so an `Ending` the work throws itself, from a time limit of its own, stays the work's failure and is never
+    /// taken for the runner's timeout.
+    enum StoppedWaiting: Error {
+        /// The runner's time limit passed.
+        case timedOut
+        /// The list was cancelled first.
+        case cancelled
+
+        /// Why the runner stopped, from why its `Deadline` did.
+        init(_ ending: Deadline.Ending) {
+            self = switch ending {
+            case .timedOut: .timedOut
+            case .cancelled: .cancelled
+            }
+        }
+    }
+
     /// The capabilities the renderer provides itself.
     static let builtInCapabilities: Set<QualifiedName> = ["api.send", "link.open", "share.show", "permission.request"]
     /// The effects a capability may never have when it runs without a person's action.

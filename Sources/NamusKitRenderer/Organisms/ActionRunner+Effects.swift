@@ -122,14 +122,14 @@ extension ActionRunner {
             try await Deadline.run(
                 within: timeout,
                 on: configuration.stopwatch,
-                orThrow: { $0 },
+                orThrow: StoppedWaiting.init,
                 { if more { try await loader.loadMore(request) } else { try await loader.reload(request) } }
             )
             return .succeeded(.null)
-        } catch Deadline.Ending.timedOut {
+        } catch StoppedWaiting.timedOut {
             dataLog.error("Source \(public: source) failed to \(public: verb): it didn't end within \(timeout)")
             return .failed(failure())
-        } catch Deadline.Ending.cancelled, is CancellationError {
+        } catch StoppedWaiting.cancelled, is CancellationError {
             return .failed(.cancelled)
         } catch {
             dataLog.error("Source \(public: source) failed to \(public: verb): \(error)")

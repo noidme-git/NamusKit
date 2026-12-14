@@ -59,7 +59,7 @@ extension ActionRunner {
             let result = try await Deadline.run(
                 within: timeout,
                 on: stopwatch,
-                orThrow: { $0 },
+                orThrow: StoppedWaiting.init,
                 onLateEnd: Self.noteLateEnd(of: name, in: log),
                 { @MainActor [weak self] in
                     // The slot is held until the call really ends, in time or not, so a call that outlives its
@@ -75,11 +75,11 @@ extension ActionRunner {
             }
             log.info("\(public: name) succeeded")
             return .succeeded(fitted)
-        } catch Deadline.Ending.timedOut {
+        } catch StoppedWaiting.timedOut {
             // Only a call with a timeout can pass it.
             log.error("\(public: name) failed: it didn't end within \(timeout ?? .zero)")
             return .failed(failure())
-        } catch Deadline.Ending.cancelled, is CancellationError {
+        } catch StoppedWaiting.cancelled, is CancellationError {
             log.info("\(public: name) was cancelled")
             return .failed(.cancelled)
         } catch {

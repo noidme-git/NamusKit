@@ -145,6 +145,21 @@ struct BuiltInTests {
         await run.until(logged: { $0.category == "renderer.actions" && $0.level == .warning && $0.message == "report.export succeeded after its timeout: its result was dropped" })
     }
 
+    /// A capability may hold its own work to a limit with Core's `Deadline`, which throws its `Ending` when that limit
+    /// passes. That is the capability's own failure, not the renderer's timeout, which hasn't passed: the call fails,
+    /// and the log names the error, never a timeout of the renderer's.
+    @Test(arguments: [NamusKitLanguage.Capability.Timeout.after(.seconds(60)), .never])
+    func anEndingTheCapabilityThrowsItselfIsItsOwnFailure(_ timeout: NamusKitLanguage.Capability.Timeout) async throws {
+        let gate = CapabilityRecorder()
+        await gate.fail("report.export", with: Deadline.Ending.timedOut)
+        let (run, session, button) = try await TimeoutFixture.screen("report.export", effects: [.storage], timeout: timeout, gate: gate)
+        await run.run("tap", on: button, in: session)
+        #expect(session.store.value(of: "outcome") == .string("caught"))
+        let failures = run.entries("renderer.actions").filter { $0.message.hasPrefix("report.export failed") }
+        #expect(failures.map(\.message) == ["report.export failed: Deadline.Ending.timedOut"])
+        #expect(failures.map(\.level) == [.error])
+    }
+
     /// A capability that waits on the person, such as a purchase whose system sheet they're reading, states no
     /// timeout: however long the clock runs on, the call ends only as the work ends or as it's cancelled.
     @Test func aCapabilityThatStatesNoTimeoutRunsUntilItEnds() async throws {

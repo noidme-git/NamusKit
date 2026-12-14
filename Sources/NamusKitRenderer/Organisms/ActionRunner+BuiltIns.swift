@@ -130,16 +130,16 @@ extension ActionRunner {
             let body = try await Deadline.run(
                 within: timeout,
                 on: runtime.configuration.stopwatch,
-                orThrow: { $0 },
+                orThrow: StoppedWaiting.init,
                 { try await client.send(request) }
             )
             let response = try decoder.decode(body, as: declared.response, maximumBytes: request.maximumResponseBytes)
             log.info("api.send succeeded: \(public: endpoint)")
             return .succeeded(response)
-        } catch Deadline.Ending.timedOut {
+        } catch StoppedWaiting.timedOut {
             log.error("api.send failed: \(public: endpoint) didn't answer within \(timeout)")
             return .failed(failure())
-        } catch Deadline.Ending.cancelled, is CancellationError {
+        } catch StoppedWaiting.cancelled, is CancellationError {
             log.info("api.send was cancelled")
             return .failed(.cancelled)
         } catch {
