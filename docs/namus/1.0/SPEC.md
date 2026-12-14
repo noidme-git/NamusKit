@@ -52,6 +52,26 @@ named after the first milestone of the reference implementation. Chapter 10 list
 grammar accepts, and says what a compiler of this revision does with it. Later revisions move constructs
 from chapter 10 into chapters 8 and 9.
 
+**What M1 cannot write yet.** Each row names something that chapter 10 keeps for a later milestone, and how
+to write the same thing in M1 meanwhile. This table is informative.
+
+| To write | In M1, write instead | Comes in |
+|---|---|---|
+| two views where one view goes, such as a root view | one container that holds them, such as `VStack { … }` | M2 (D25) |
+| a component that takes content or a slot, or a block or a handler on its call | parameters for the values it shows; draw what varies in the screen | M2 (D19, D26, D27) |
+| words passed to a component | an enumeration parameter whose cases the component turns into its own words, with a `match` inside a container; or the value the words are built from, such as a name from content (8.7.1) | M2 (D24) |
+| a component's own state, sources, actions or alerts | keep them in the screen, and pass the component the values it shows | M2 (D12) |
+| a component that reports an event or changes state through a binding, and a handler that names an event's payload | draw the control in the screen, with its handler, or its binding `$x`, there | M2 (D11, D17, D20) |
+| `derived` | the expression itself, where it is read | M2 (D10) |
+| `else` in an action | `x = c ? a : b`, when both branches set one state; otherwise `if c { … }`, then `if !c { … }`, when the first block changes nothing that `c` reads | M2 (D30) |
+| `match`, `return`, or a `let` of an expression, in an action | an `if` for each case, when no block changes the value matched; an `if` around the statements after the `return`; the expression itself, where the name is read | M2 (D31) |
+| `for` in an action | nothing yet: an action runs no loop | M2 (D31) |
+| assigning a field of a state, `cart.count = 1` | a state of its own for each value that changes | M2 (D34) |
+| an action with parameters | a state that the action reads, set just before the call | M2 (D29) |
+| a parameter with a default value | the argument, at every call | M2 (D18) |
+| a function | the expression itself, with the built-in functions (8.5.6) | M2 (D5) |
+| contracts, examples and tests | nothing yet | M3 (D4, D14, D15) |
+
 Run-time behaviour is the behaviour the 0.1 format defines, with the changes chapter 11 states.
 
 ### 1.4 Design principles
@@ -5177,20 +5197,20 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D1 | `import` | 5.2 | M4 | |
 | D2 | `package.nms` and the `package` declaration | 5.3 | M4 | |
 | D3 | `public` | 5.3 | M4 | |
-| D4 | test files and `test` declarations | 5.3, 5.10 | M2 | |
+| D4 | test files and `test` declarations | 5.3, 5.10 | M3 | |
 | D5 | `func` declarations | 5.3, 5.8 | M2 | |
 | D6 | `model` declarations | 5.3 | M3 | |
 | D7 | `prompt` declarations, with `instructions`, `asks` and `limits` | 5.3, 5.10 | M4 | |
 | D8 | type parameters of a record, an enumeration, a component or a function | 5.3, 5.5 | M2 | the `<` |
 | D9 | an enumeration case with a payload | 5.3 | M2 | the case's `(` |
-| D10 | `derived` | 5.4 | M3 | |
+| D10 | `derived` | 5.4 | M2 | |
 | D11 | `event` | 5.4 | M2 | |
-| D12 | in a component: `state`, `source`, `action`, `on` and `alert` | 5.4 | M3 | |
+| D12 | in a component: `state`, `source`, `action`, `on` and `alert` | 5.4 | M2 | |
 | D13 | `preview` | 5.4 | M3 | |
-| D14 | the clauses `uses`, `may`, `must` and `never` | 5.10 | M2 | |
-| D15 | `example` | 5.10 | M2 | |
+| D14 | the clauses `uses`, `may`, `must` and `never` | 5.10 | M3 | |
+| D15 | `example` | 5.10 | M3 | |
 | D16 | `says`, and `gen` regions with their GenHash | 5.10 | M4 | |
-| D17 | an `on` handler with payload names | 5.4 | M3 | the `(` |
+| D17 | an `on` handler with payload names | 5.4 | M2 | the `(` |
 | D18 | a parameter with a default value | 5.5 | M2 | the `=` |
 | D19 | `slot` parameters, and slot placements | 5.5, 5.6 | M2 | |
 | D20 | `binding` in a declared parameter's type | 5.5 | M2 | |
@@ -5203,11 +5223,11 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D27 | a block, a slot fill or a handler on a call of a component | 5.6 | M2 | the `{` |
 | D28 | a `for` element named `data`, `error`, `index`, `it`, `params`, `result` or `screen`, and a nested `for` that reads the position name of an enclosing one | 5.8 | M3 | the name |
 | D29 | an `action` with parameters, and an action call with arguments | 5.4 | M2 | the first parameter or argument |
-| D30 | `else` in an action | 5.7 | M3 | the `else` |
-| D31 | `for`, `match`, `return`, and a `let` of an expression, in an action | 5.7, 5.8 | M3 | |
+| D30 | `else` in an action | 5.7 | M2 | the `else` |
+| D31 | `for`, `match`, `return`, and a `let` of an expression, in an action | 5.7, 5.8 | M2 | |
 | D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try` or `await` that starts the effect call, or the `do` |
-| D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M3 | the `if` |
-| D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M3 | the left side |
+| D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M2 | the `if` |
+| D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M2 | the left side |
 | D35 | reading a result name after a later effect that finishes later at the top level of the same block, or after the effect of a `do` nested in its scope; reading the name of a `catch` in the `catch` block of a `do` nested in its block (8.11.3) | 5.7 | M3 | the name |
 | D36 | a lambda with two parameters, and a lambda that reads the parameter of an enclosing lambda | 5.9 | M2 | the lambda, or the name read |
 | D37 | building a record of the project in an expression, and `.with(…)` | 5.9 | M2 | the TypeName, or the `with` |
@@ -5225,26 +5245,33 @@ revision accepts. From 1.0 on, 2.5 applies.
 These topics belong to this chapter until a revision defines them. Each is refused by the rows named, and
 each row of 10.2 is in exactly one topic.
 
-- **Modules and packages** (D1 to D3, M4): what the string of an `import` names, visibility, the package
-  manifest and its `needs`, and what a package may declare.
-- **Contracts** (D14, M2): what `uses`, `may`, `must` and `never` allow, the check words of a phrase and the
-  operands each takes.
-- **Examples and tests** (D4, D15, M2): how an example runs on the drawn screen, and the steps of a test, such
-  as `render`, `tap` and `advance`.
-- **Functions and generic code** (D5, D8, D18 to D24, D36 to D38, M2): functions, type parameters and their
-  constraint words, lambdas, building records, and maps.
+**Order.** The topics are listed in the order the reference implementation builds them (1.3). M2 makes a
+component as able as a screen: the composable core comes first, before the contracts, examples and tests
+that M3 brings. Until then, 1.3 says what to write in M1 instead.
+
+- **The composable core** (D10 to D12, D17, D19, D20, D24 to D27, D29 to D31, D33, D34, D41, M2): a
+  component's content and slots, with slot fills that name a payload; the events a component reports, and
+  handlers that name an event's payload; bindings; a component's own state, sources, actions and alerts;
+  derived values; text parameters; more than one view where one goes; actions with parameters; every block
+  statement of an action: `else`, `for`, `match`, `return`, a `let` of an expression, assigning a field of a
+  state, and an `if` whose block writes what its condition reads; and named accessibility actions.
+- **Functions and generic code** (D5, D8, D18, D21 to D23, D36 to D38, M2): functions, type parameters and
+  their constraint words, default values, function types, the types `map` and `result`, refinements other
+  than a state's, lambdas, building records, and map and list literals in formulas.
 - **Types and values** (D9, D39, M2; D40, D45, M3): enumeration cases with a payload, a duration in an
   expression that is not a constant, and, with IR 1.0, a string value that holds a tab or a line break and
   a list of lists or of optional values.
-- **Views and components** (D11, D25 to D27, D41, M2): the events a component reports, more than one view
-  where one goes, slot fills with payload names, a block or a handler on a call of a component, and named
-  accessibility actions.
-- **State and actions that last** (D6, D10, D12, D13, D17, D28, D30 to D35, D42, D43, M3; D29, M2): models,
-  `derived`, state per component, actions with parameters and block statements, deadlines, cancellation,
-  and IR 1.0.
 - **Component tokens** (D44, M2): how a vocabulary registers the token groups of a component, what a key of
   `componentTokens` names, and which tokens a screen may set while the theme owns colours, fonts, sizes and
   radii (1.5).
+- **Models, previews and effects that wait** (D6, D13, D28, D32, D35, D42, D43, M3): models, previews,
+  the `for` names that the IR keeps for itself, every shape of an effect that finishes later, `try?`,
+  deadlines and cancellation.
+- **Contracts, examples and tests** (D4, D14, D15, M3): what `uses`, `may`, `must` and `never` allow, the
+  check words of a phrase and the operands each takes; how an example runs on the drawn screen; and the
+  steps of a test, such as `render`, `tap` and `advance`.
+- **Modules and packages** (D1 to D3, M4): what the string of an `import` names, visibility, the package
+  manifest and its `needs`, and what a package may declare.
 - **Prompts and generated code** (D7, D16, M4): run-time prompts with their `instructions`, `asks` and
   `limits`; `says`; and `gen` regions: what a GenHash covers, how the drafting tool writes it, and the
   record that holds it.
