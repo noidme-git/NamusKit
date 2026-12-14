@@ -1,0 +1,4 @@
+endpoint offers() -> list<string> plain {
+  static: "offers"
+  query: ["page": "1"]
+}

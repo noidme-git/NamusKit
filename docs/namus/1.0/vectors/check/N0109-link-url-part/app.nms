@@ -1,0 +1,18 @@
+app Corpus {
+  edition: 1
+  locales: ["en"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  link guide {
+    params: ["topic": .string]
+    url: "https://help.example.com/item-{topic}"
+  }
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    route: .direct
+  }
+}

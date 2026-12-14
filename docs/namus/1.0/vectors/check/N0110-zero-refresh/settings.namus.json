@@ -1,0 +1,9 @@
+{
+  "id": "settings",
+  "kind": "settings",
+  "namus": "0.1",
+  "remote": { "endpoint": "account.settings", "refresh": "PT0S", "signedBy": "XGHOI0vRkvsO7pRCfAVIkPHCerTFY-i88iyrbYUa7I0" },
+  "values": {
+    "greeting": { "default": true, "remote": true, "type": "bool" }
+  }
+}
