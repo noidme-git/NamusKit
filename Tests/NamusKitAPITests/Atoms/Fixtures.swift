@@ -29,7 +29,7 @@ let profileJSON = Data(#"{"id":"42","name":"Zoë"}"#.utf8)
 /// one, since an immediate clock would end it at once.
 func makeClient(
     _ server: StubServer,
-    retryPolicy: RetryPolicy = RetryPolicy(jitter: 0),
+    retryPolicy: RetryPolicy = .withoutJitter,
     timeout: Duration? = nil,
     middleware: [any Middleware] = [],
     writeBudget: WriteBudget? = nil,
@@ -319,4 +319,11 @@ struct TaggingMiddleware: Middleware {
         request.setValue(seenBy, forHTTPHeaderField: "X-Seen-By")
         return try await next(request)
     }
+}
+
+extension RetryPolicy {
+    /// The standard policy without jitter, so its waits are exact: half a second, then a second.
+    static let withoutJitter = RetryPolicy(
+        backoff: Backoff(initialDelay: .milliseconds(500), maximumDelay: .seconds(30), jitter: 0)
+    )
 }

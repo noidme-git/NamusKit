@@ -61,7 +61,7 @@ struct LogCoverageTests {
         let client = APIClient(
             baseURL: StubServer().baseURL,
             route: StalledRoute(),
-            retryPolicy: RetryPolicy(jitter: 0),
+            retryPolicy: .withoutJitter,
             timeout: nil,
             clock: ImmediateClock(),
             log: log

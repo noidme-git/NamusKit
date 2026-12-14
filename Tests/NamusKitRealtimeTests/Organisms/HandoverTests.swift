@@ -90,8 +90,8 @@ struct HandoverTests {
 
     @Test func anOldSocketWhoseNetworkIsGoneIsFoundOnceTheHandoverFails() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.retryPolicy.initialDelay = .seconds(20)
-        configuration.retryPolicy.maximumDelay = .seconds(20)
+        configuration.retryPolicy.backoff.initialDelay = .seconds(20)
+        configuration.retryPolicy.backoff.maximumDelay = .seconds(20)
         let harness = Harness(configuration: configuration, network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
         old.setAnswersPings(false)
