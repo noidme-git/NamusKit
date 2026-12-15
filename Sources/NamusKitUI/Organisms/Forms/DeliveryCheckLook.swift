@@ -80,7 +80,8 @@ enum DeliveryCheckLook {
     }
 
     /// Runs the app's `check` of `code`. Where it throws, writes the failure to `events` and announces it in `locale`
-    /// through `announcer`; a check cancelled, as when the view went away, is neither.
+    /// through `announcer`; a check cancelled, as when the view went away, is neither, however the check reports it
+    /// (``AwaitedWork/wasCancelled(_:)``).
     @MainActor
     static func run(
         _ check: @MainActor (String) async throws -> Void,
@@ -92,9 +93,8 @@ enum DeliveryCheckLook {
         do {
             try await check(code)
             return .finished
-        } catch is CancellationError {
-            return .cancelled
         } catch {
+            guard !AwaitedWork.wasCancelled(error) else { return .cancelled }
             events.checkFailed(error)
             announcer.announce(SpokenTitle.resource(failedWords).resolved(in: locale))
             return .failed

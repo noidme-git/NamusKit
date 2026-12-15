@@ -169,6 +169,28 @@ struct CouponFieldTests {
         #expect(log.written == [LogCoverageTests.Written(.error, "applyFailed error=CouponCheckFailure.offline")])
     }
 
+    /// A check that awaits a URL session throws `URLError(.cancelled)` when the field goes away mid-check.
+    @Test("A check cancelled with the field's task, as a URL session reports it, is neither written nor announced")
+    func cancelledByURLSession() async {
+        let log = ComponentLog()
+        let heard = HeardAnnouncements()
+        let events = CouponFieldEvents(log: log.log)
+        let announcer = Announcer { heard.announce($0) }
+        let check = Task { @MainActor in
+            await CouponFieldLook.run(
+                { _ in throw URLError(.cancelled) },
+                code: "SAVE10",
+                events: events,
+                locale: Self.english,
+                announcer: announcer
+            )
+        }
+        check.cancel()
+        #expect(await check.value == false, "not a failure")
+        #expect(log.written.isEmpty)
+        #expect(heard.words.isEmpty)
+    }
+
     @Test("A code applied or refused is written, the reason at warning, and announced; never the code or message")
     func statusChanges() {
         let log = ComponentLog()

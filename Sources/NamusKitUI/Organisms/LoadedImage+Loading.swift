@@ -135,7 +135,7 @@ enum LoadedImageLook {
             events.loaded(after: stopwatch.elapsed)
             return .loaded(image)
         } catch {
-            guard !isCancellation(error) else { return .loading }
+            guard !AwaitedWork.wasCancelled(error) else { return .loading }
             events.loadFailed(error)
             return .failed
         }
@@ -151,18 +151,11 @@ enum LoadedImageLook {
         do {
             return try await loader.image(for: reference, pixelSize: pixelSize)
         } catch {
-            if !isCancellation(error) {
+            if !AwaitedWork.wasCancelled(error) {
                 events.previewFailed()
             }
             return nil
         }
-    }
-
-    /// Whether `error` ended a load the view cancelled, as when a row scrolls off screen or its reference changes:
-    /// any error thrown once the task is cancelled, whatever the loader makes of it, such as a URL session's
-    /// `URLError.cancelled`, as well as `CancellationError` itself. It's never a failure.
-    static func isCancellation(_ error: any Error) -> Bool {
-        error is CancellationError || Task.isCancelled
     }
 
     /// What a tap on the failed placeholder does: writes it to `events`, then counts another `attempt`, which loads the

@@ -91,6 +91,28 @@ struct DeliveryCheckTests {
         #expect(!log.written.contains { $0.message.contains(Self.code) })
     }
 
+    /// A check that awaits a URL session throws `URLError(.cancelled)` when the person leaves the page mid-check.
+    @Test("A check cancelled with the view's task, as a URL session reports it, is neither written nor announced")
+    func cancelledByURLSession() async {
+        let log = ComponentLog()
+        let heard = HeardAnnouncements()
+        let events = DeliveryCheckEvents(log: log.log)
+        let announcer = Announcer { heard.announce($0) }
+        let check = Task { @MainActor in
+            await DeliveryCheckLook.run(
+                { _ in throw URLError(.cancelled) },
+                code: Self.code,
+                events: events,
+                locale: Locale(identifier: "en"),
+                announcer: announcer
+            )
+        }
+        check.cancel()
+        #expect(await check.value == .cancelled)
+        #expect(log.written.isEmpty)
+        #expect(heard.words.isEmpty)
+    }
+
     @Test("An outcome is written with whether it delivers and takes payment on delivery, and announced")
     func tell() {
         let log = ComponentLog()
