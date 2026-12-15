@@ -21,6 +21,9 @@ enum BaseSample: String, CaseIterable {
     case secondaryButton
     case floatingButton
     case floatingButtonOverMedia
+    case textButton
+    case textButtonDestructive
+    case textButtonDisabled
     case iconButtonBorderless
     case iconButtonPrimary
     case iconButtonSecondaryDestructive
@@ -122,6 +125,17 @@ struct BaseSampleView: View {
                 Button { } label: { Text(verbatim: "Retake") }
                     .buttonStyle(.floating(over: .media))
             }
+        case .textButton:
+            Button { } label: { Text(verbatim: "See All") }
+                .buttonStyle(TextButtonStyle())
+        case .textButtonDestructive:
+            Button(role: .destructive) { } label: { Text(verbatim: "Remove") }
+                .buttonStyle(TextButtonStyle())
+        case .textButtonDisabled:
+            // Nothing to clear yet.
+            Button { } label: { Text(verbatim: "Clear All") }
+                .buttonStyle(TextButtonStyle())
+                .disabled(true)
         case .iconButtonBorderless:
             IconButton(Self.share, systemImage: "square.and.arrow.up") { }
         case .iconButtonPrimary:

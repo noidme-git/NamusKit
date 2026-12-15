@@ -170,7 +170,8 @@ struct AccessibilityCoverageTests {
             .element(ChipLook(isSelected: true).titleAccessibility)
         case .chipToggle:
             .control(name: ChipToggle.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
-        case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
+        case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia,
+             .textButton, .textButtonDestructive, .textButtonDisabled:
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .iconButtonBorderless, .iconButtonFloating:
             .control(name: iconButton("Share").accessibility, target: ButtonChromeLook.labelAccessibility)
