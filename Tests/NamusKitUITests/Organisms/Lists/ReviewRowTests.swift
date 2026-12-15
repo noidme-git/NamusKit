@@ -29,7 +29,7 @@ struct ReviewRowTests {
         date: written,
         verification: .purchase,
         photos: photos,
-        helpfulCount: 12
+        otherHelpfulCount: 12
     )
 
     @Test("Its rating is one person's, on the review's scale, read as Rated 4 out of 5 and never as no ratings yet")
@@ -50,13 +50,25 @@ struct ReviewRowTests {
         #expect(ReviewRowLook.helpfulCount(of: Self.review, isHelpful: false) == 12)
         #expect(ReviewRowLook.helpfulCount(of: Self.review, isHelpful: true) == 13)
         var unhelped = Self.review
-        unhelped.helpfulCount = -2
+        unhelped.otherHelpfulCount = -2
         #expect(ReviewRowLook.helpfulCount(of: unhelped, isHelpful: false) == 0)
         #expect(ReviewRowLook.helpfulCount(of: unhelped, isHelpful: true) == 1)
         let one = ViewAccessibility.Words.kit(ReviewRowLook.helpfulCountWords(1))
         #expect(one.english == "1 person found this helpful")
         let many = ViewAccessibility.Words.kit(ReviewRowLook.helpfulCountWords(1_204))
         #expect(many.english == "1,204 people found this helpful")
+    }
+
+    /// The count's name read as the app's own total, which often holds the person reading once they've said the
+    /// review helped them, and the row then counted them twice.
+    @Test("An app's total that holds the person reading, less them, shows that total with Helpful on and one fewer off")
+    func helpfulTotalWithTheReader() {
+        let helpfulVotes = 13
+        let isHelpfulToMe = true
+        var review = Self.review
+        review.otherHelpfulCount = helpfulVotes - (isHelpfulToMe ? 1 : 0)
+        #expect(ReviewRowLook.helpfulCount(of: review, isHelpful: isHelpfulToMe) == helpfulVotes)
+        #expect(ReviewRowLook.helpfulCount(of: review, isHelpful: false) == helpfulVotes - 1)
     }
 
     @Test("A person turning Helpful on or off is written at info, then the app's binding takes it")

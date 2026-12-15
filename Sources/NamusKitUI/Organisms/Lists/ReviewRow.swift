@@ -202,7 +202,7 @@ public struct ReviewRow: View {
             GalleryItem(id: "worn", image: ImageReference(id: "worn")),
             GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(12)))
         ],
-        helpfulCount: 12
+        otherHelpfulCount: 12
     )
     ThemesPreview {
         ReviewRow(review, isHelpful: $isHelpful) {}

@@ -166,7 +166,7 @@ extension LogCoverageTests {
                 GalleryItem(id: appText, image: ImageReference(id: appText)),
                 GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))
             ],
-            helpfulCount: 3
+            otherHelpfulCount: 3
         )
         _ = Stage(ReviewRow(review, isHelpful: .constant(false)) {}.frame(width: 360).log(log))
         let events = ReviewRowEvents(log: log)

@@ -105,7 +105,7 @@ struct DisplaySampleView: View {
             GalleryItem(id: "sample-worn", image: ImageReference(id: "sample-photo")),
             GalleryItem(id: "sample-clip", image: ImageReference(id: "sample-photo"), kind: .video(length: .seconds(9)))
         ],
-        helpfulCount: 12
+        otherHelpfulCount: 12
     )
     /// Three stars without a title, words or photos, which the person reading reported.
     static let reportedReview = ReviewSummary(

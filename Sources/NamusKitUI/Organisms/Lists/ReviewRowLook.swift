@@ -27,7 +27,7 @@ enum ReviewRowLook {
     /// How many people the review helped, as the row shows it: the others, never fewer than none, and the person
     /// reading while their Helpful is on.
     static func helpfulCount(of review: ReviewSummary, isHelpful: Bool) -> Int {
-        max(review.helpfulCount, 0) + (isHelpful ? 1 : 0)
+        max(review.otherHelpfulCount, 0) + (isHelpful ? 1 : 0)
     }
 
     /// What the row shows for reporting: "Reported" once the person has reported the review, a Report button where
