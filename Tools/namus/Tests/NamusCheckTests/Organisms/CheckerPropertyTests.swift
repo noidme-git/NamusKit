@@ -55,6 +55,9 @@ struct CheckerPropertyTests {
         let file: ProjectFile
 
         var description: String {
+            // A generated file may not be UTF-8, or be cut inside a character: decoding repairs what a failable
+            // initializer would refuse, so the start of the file is still shown.
+            // swiftlint:disable:next optional_data_string_conversion
             "\n\(file.path): \(String(decoding: file.bytes.prefix(400), as: UTF8.self))"
         }
     }
