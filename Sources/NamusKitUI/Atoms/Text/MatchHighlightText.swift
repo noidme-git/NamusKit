@@ -17,10 +17,12 @@ import SwiftUI
 ///
 /// The matches are drawn in the primary text colour and bold, the rest in the quieter text colour, so they show by
 /// weight as well as colour. Matches may come in any order, and those that overlap or touch are drawn as one; a
-/// match that runs past the end of the text is cut there, and one outside it is passed over. A match that starts or
-/// ends inside a shape the script draws from more than one character, such as Tamil's "க்ஷ", which Swift counts as two,
-/// takes in the whole shape, so no shape is drawn half in bold. VoiceOver reads the text as plain text. The view only
-/// draws: it writes nothing to the log, and never the text.
+/// match that runs past the end of the text is cut there, and one outside it is passed over. Where a virama joins
+/// consonants Swift counts as two characters into one shape, a match that starts or ends between them takes in the
+/// whole shape, so no shape is drawn half in bold: Tamil's "க்ஷ" and "ஸ்ரீ", the consonants Kannada, Khmer and Myanmar
+/// stack, and those a zero-width joiner after the virama joins, as Sinhala writes its conjuncts. Elsewhere a match
+/// keeps its ends, as it does where a virama shows between consonants drawn apart. VoiceOver reads the text as plain
+/// text. The view only draws: it writes nothing to the log, and never the text.
 ///
 /// Don't use it to show what the person typed: it marks the matches in what was found.
 ///
@@ -68,8 +70,8 @@ enum MatchHighlight {
 
     /// `text` split by `highlights`, ranges of character offsets: in order, with highlights that overlap or touch
     /// joined, one past the end cut there, and one outside the text, or empty, passed over; and one that starts or ends
-    /// inside a shape the script draws from several characters taking in the whole shape. Worked out once, when the
-    /// view is made, never in its `body`.
+    /// between characters a virama joins into one shape (`joinsIntoOneShape`) taking in the whole shape. Worked out
+    /// once, when the view is made, never in its `body`.
     static func segments(of text: String, highlighting highlights: [Range<Int>]) -> [Segment] {
         let characters = Array(text)
         var matches: [Range<Int>] = []
@@ -123,27 +125,38 @@ enum MatchHighlight {
         return end
     }
 
-    /// Whether `before`, ending in a virama, and the letter `after` it are drawn as one shape, as consonants a virama
-    /// joins are, though Swift counts them as two characters wherever Unicode doesn't join them: in Tamil, among
-    /// others. A zero-width joiner after the virama keeps them joined, and a zero-width non-joiner asks for them apart.
-    /// Tamil draws its consonants apart, each with its virama showing, except two it joins: "க்ஷ" and "ஸ்ரீ".
+    /// Whether `before`, ending in a virama, and the letter `after` it are drawn as one shape, though Swift counts them
+    /// as two characters, as it does wherever Unicode's rules for characters don't join consonants. Joining is named
+    /// script by script, and a script not named keeps a match's ends. They join where a zero-width joiner after the
+    /// virama asks for it, as Sinhala writes its conjuncts; after a virama that joins the next consonant in every
+    /// word: Kannada's, Khmer's coeng and Myanmar's stacking one; and in Tamil's two conjuncts, "க்ஷ" and "ஸ்ரீ". A
+    /// virama that shows keeps the consonants apart, as Tamil's does elsewhere, and Myanmar's asat and Sinhala's virama
+    /// without a joiner always do; so does a zero-width non-joiner after any virama.
     private static func joinsIntoOneShape(_ before: Character, _ after: Character) -> Bool {
         var scalars = Array(before.unicodeScalars)
-        if scalars.last == zeroWidthJoiner {
+        let asksToJoin = scalars.last == zeroWidthJoiner
+        if asksToJoin {
             scalars.removeLast()
         }
         guard after.isLetter, let virama = scalars.last, virama.properties.canonicalCombiningClass == .virama else {
             return false
         }
-        guard virama == tamilVirama else { return true }
+        if asksToJoin || joiningViramas.contains(virama) {
+            return true
+        }
+        guard virama == tamilVirama else { return false }
         let consonant = scalars.dropLast().last
         return tamilConjuncts.contains { conjunct in
             conjunct.consonant == consonant && after.unicodeScalars.starts(with: conjunct.after.unicodeScalars)
         }
     }
 
-    /// The zero-width joiner, which keeps the consonants on either side of it in one shape.
+    /// The zero-width joiner, which asks for the consonants on either side of it to be drawn as one shape.
     private static let zeroWidthJoiner: Unicode.Scalar = "\u{200D}"
+
+    /// The viramas that join the consonant after them to the one before in every word, in scripts whose consonants
+    /// Swift counts apart: Kannada's virama, Khmer's coeng and Myanmar's stacking virama, not its asat, which shows.
+    private static let joiningViramas: Set<Unicode.Scalar> = ["\u{0CCD}", "\u{17D2}", "\u{1039}"]
 
     /// Tamil's virama, the pulli.
     private static let tamilVirama: Unicode.Scalar = "\u{0BCD}"

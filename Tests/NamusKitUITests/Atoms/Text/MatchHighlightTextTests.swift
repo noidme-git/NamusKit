@@ -43,8 +43,9 @@ struct MatchHighlightTextTests {
     }
 
     /// Swift counts a consonant and its virama as a character of their own where Unicode doesn't join them to the next
-    /// consonant, as in Tamil, so a match counted in characters could end between consonants drawn as one shape and
-    /// draw the shape in two weights. Hindi's and Telugu's conjuncts are one character to Swift, and stay whole.
+    /// consonant, as in Tamil, Kannada, Khmer, Myanmar and Sinhala, so a match counted in characters could end between
+    /// consonants drawn as one shape and draw the shape in two weights. Hindi's and Telugu's conjuncts are one
+    /// character to Swift, and stay whole.
     @Test("A match that starts or ends inside consonants a virama joins into one shape takes in the whole shape")
     func clusters() {
         #expect(Self.runs("க்ஷேமம்", [0..<1]) == ["*க்ஷே", "மம்"])
@@ -55,14 +56,26 @@ struct MatchHighlightTextTests {
         #expect(Self.runs("स्त्री", [0..<1]) == ["*स्त्री"])
         #expect(Self.runs("क्\u{200D}षमा", [0..<1]) == ["*क्\u{200D}ष", "मा"])
         #expect(Self.runs("క్షమ", [0..<1]) == ["*క్ష", "మ"])
+        // Kannada's virama, Khmer's coeng and Myanmar's stacking virama join the next consonant in every word.
+        #expect(Self.runs("ಕ್ಷಮೆ", [0..<1]) == ["*ಕ್ಷ", "ಮೆ"])
+        #expect(Self.runs("ಕ್ಷಮೆ", [1..<2]) == ["*ಕ್ಷ", "ಮೆ"])
+        #expect(Self.runs("ក្សត្រ", [0..<1]) == ["*ក្ស", "ត្រ"])
+        #expect(Self.runs("မန္တလေး", [0..<2]) == ["*မန္တ", "လေး"])
+        // A zero-width joiner after a virama asks for the join, as Sinhala writes its conjuncts.
+        #expect(Self.runs("ශ්\u{200D}රී", [0..<1]) == ["*ශ්\u{200D}රී"])
     }
 
-    @Test("A match keeps its ends between consonants drawn apart: Tamil's, a word's last, and those a non-joiner parts")
+    @Test("A match keeps its ends beside a virama that shows, between consonants or at a word's end")
     func clusterEnds() {
         // Tamil draws its other consonants apart, each with its virama showing.
         #expect(Self.runs("வந்தார்", [0..<2]) == ["*வந்", "தார்"])
         #expect(Self.runs("அவர் வந்தார்", [0..<3]) == ["*அவர்", " வந்தார்"])
         #expect(Self.runs("షన్\u{200C}లు", [0..<2]) == ["*షన్\u{200C}", "లు"])
+        // So do Myanmar's asat and Sinhala's virama without a joiner, where a match ends and where it starts.
+        #expect(Self.runs("မြန်မာ", [0..<2]) == ["*မြန်", "မာ"])
+        #expect(Self.runs("မြန်မာ", [2..<4]) == ["မြန်", "*မာ"])
+        #expect(Self.runs("පුස්තකාලය", [0..<2]) == ["*පුස්", "තකාලය"])
+        #expect(Self.runs("පුස්තකාලය", [2..<6]) == ["පුස්", "*තකාලය"])
     }
 
     @Test("The matched parts are strongly emphasised and the rest isn't")
