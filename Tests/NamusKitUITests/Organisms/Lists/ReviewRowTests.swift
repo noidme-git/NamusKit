@@ -218,14 +218,23 @@ struct ReviewRowTests {
         )
     }
 
+    /// On a ten-step scale, as some apps rate on, the rating's symbols are the row's widest part at the largest
+    /// sizes on a phone, where they wrap rather than draw past the row.
     @Test(
-        "The title in each script shows whole, wrapping at the largest sizes",
+        "The title in each script shows whole, wrapping at the largest sizes, and a ten-step rating fits too",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ReviewRow(
-                ReviewSummary(id: "r", rating: 5, title: title, author: Text(verbatim: "Asha"), date: Self.written),
+                ReviewSummary(
+                    id: "r",
+                    rating: 9,
+                    maximum: 10,
+                    title: title,
+                    author: Text(verbatim: "Asha"),
+                    date: Self.written
+                ),
                 isHelpful: .constant(false)
             ) {}
         }

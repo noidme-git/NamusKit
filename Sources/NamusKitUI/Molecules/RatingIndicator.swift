@@ -7,10 +7,12 @@ import SwiftUI
 /// fifth), then the average with one decimal and the count in parentheses, in its short form: "4.3 (1.2K)". The compact
 /// style draws one full symbol before the average and the count, for a dense row or a card. The symbols style draws
 /// the symbols alone, for one person's rating, as on a review. At the accessibility text sizes the average and the
-/// count move under the symbols. Before anyone has rated it, it says "No ratings yet", rather than an average of
-/// nothing. The numbers are written as the locale writes them, inside room it
-/// keeps for the marks the locale's digits and words draw past their lines, and the symbols fill from the leading
-/// edge, so they mirror in right-to-left languages.
+/// count move under the symbols. Wherever the symbols stand alone on their line, in the symbols style and at those
+/// sizes, they wrap onto the next line where they run out of room, as a ten-step scale's do on a phone; beside the
+/// numbers they keep to one line, on the numbers' baseline. Before anyone has rated it, it says "No ratings yet",
+/// rather than an average of nothing. The numbers are written as the locale writes them, inside room it keeps for the
+/// marks the locale's digits and words draw past their lines, and the symbols fill from the leading edge, so they
+/// mirror in right-to-left languages.
 ///
 /// ```swift
 /// RatingIndicator(product.rating)
@@ -28,7 +30,8 @@ import SwiftUI
 /// Don't use it to ask for a rating: that's a control people rate with, which takes the taps and names each choice.
 /// Don't use it for a share or a score that isn't a rating, such as a profile's completeness: that's a gauge.
 ///
-/// - Made of: ``RatingSymbol``s, the average in a text role, and a ``CountText``, inside a ``TextMarkRoom``.
+/// - Made of: ``RatingSymbol``s, wrapped as a ``FlowStack`` wraps where they stand alone, the average in a text role,
+///   and a ``CountText``, inside a ``TextMarkRoom``.
 /// - Used by: ``FacetSection``, ``ProductCard``, ``RatingBreakdown``, ``ReviewRow``, and an app's product cards and
 ///   pages, seller and review summaries.
 public struct RatingIndicator: View {
@@ -68,14 +71,18 @@ public struct RatingIndicator: View {
                     .textRole(.secondary)
             } else {
                 // Side by side, on the numbers' baseline; at the accessibility sizes the average and the count move
-                // under the symbols.
+                // under the symbols. Alone on their line, the symbols wrap where they run out of room.
                 let layout = theme.sideBySideLayout(
                     alignment: .firstTextBaseline,
                     spacing: metrics.spacing,
                     stackedSpacing: theme.spacing.xxSmall
                 )
+                let symbolSpacing = theme.spacing.xxSmall
+                let symbolsLayout = RatingIndicatorLook.symbolsWrap(style, stacksContent: theme.stacksContent)
+                    ? AnyLayout(FlowLayout(alignment: .leading, spacing: symbolSpacing, lineSpacing: symbolSpacing))
+                    : AnyLayout(HStackLayout(spacing: symbolSpacing))
                 layout {
-                    HStack(spacing: theme.spacing.xxSmall) {
+                    symbolsLayout {
                         ForEach(fills.indices, id: \.self) { index in
                             RatingSymbol(
                                 fill: fills[index],
@@ -115,6 +122,13 @@ enum RatingIndicatorLook {
     /// How a rating is read where no number shows: as a whole number where it is one, "4", else with one decimal,
     /// "4.5".
     static let spokenRatingStyle = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
+
+    /// Whether the symbols wrap onto the next line where they run out of room: wherever they stand alone on their
+    /// line, in the symbols style and where the numbers move under them (`stacksContent`), so a ten-step scale fits a
+    /// phone at the accessibility sizes. Beside the numbers they keep to one line, on the numbers' baseline.
+    static func symbolsWrap(_ style: RatingIndicator.Style, stacksContent: Bool) -> Bool {
+        style == .symbols || stacksContent
+    }
 
     /// The fill of each symbol: one for each step of the scale, filled to the average, in the full and the symbols
     /// styles; one full symbol in the compact style.
