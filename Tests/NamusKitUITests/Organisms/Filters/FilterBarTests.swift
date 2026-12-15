@@ -169,6 +169,33 @@ struct FilterBarTests {
     }
 
     @Test(
+        "The sort menu sits beside the tokens, and at the accessibility sizes under them, so they keep the bar's width",
+        arguments: [DynamicTypeSize.large, .accessibility5]
+    )
+    func sortMenuAtLargestSizes(textSize: DynamicTypeSize) throws {
+        let facet = FilterFacet(id: "colour", title: Text(verbatim: "Colour"), kind: .options([
+            FilterFacet.Option(id: "red", title: ComponentDirection.probe(ComponentDirection.red))
+        ], allowsMultiple: true))
+        var selection = FilterSelection()
+        selection.set(.options(["red"]), for: facet)
+        let bar = FilterBar(selection: .constant(selection), facets: [facet]) {} sort: {
+            SortMenuLabel(chosen: ComponentDirection.probe(ComponentDirection.blue))
+        }
+        .frame(width: ComponentScripts.narrowWidth)
+        .environment(\.dynamicTypeSize, textSize)
+        let pixels = try ComponentDirection.draw(bar, in: .solid, direction: .leftToRight)
+        let token = pixels.rows(showing: ComponentDirection.red)
+        let sort = pixels.rows(showing: ComponentDirection.blue)
+        let tokenRows = try #require(token.first, "the token draws")...(token.last ?? 0)
+        let sortRows = try #require(sort.first, "the sort menu draws")...(sort.last ?? 0)
+        if textSize.isAccessibilitySize {
+            #expect(sortRows.lowerBound > tokenRows.upperBound, "under the tokens: \(tokenRows), \(sortRows)")
+        } else {
+            #expect(tokenRows.overlaps(sortRows), "on the tokens' line: \(tokenRows), \(sortRows)")
+        }
+    }
+
+    @Test(
         "A token in each script shows whole inside the bar, and the count in the script's digits",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )

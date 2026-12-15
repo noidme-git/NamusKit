@@ -7,8 +7,10 @@ import SwiftUI
 /// It reads the app's ``FilterSelection`` against its ``FilterFacet``s, in the order of the facets: each option chosen
 /// is a ``FilterToken`` titled by the option, in the order of its facet's options, and each other facet with a choice,
 /// such as a price range or "Pay on delivery", is one token titled by the facet. Removing a token clears its option
-/// or its facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply. The tokens scroll sideways on one line
-/// from the leading edge, so they mirror in right-to-left languages, and the sort menu stays at the trailing end.
+/// or its facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply; a
+/// tap on the badge is the button's. The tokens scroll sideways on one line from the leading edge, so they mirror in
+/// right-to-left languages, and the sort menu stays at the trailing end; at the accessibility text sizes it goes under
+/// the tokens, so they keep the bar's width.
 ///
 /// ```swift
 /// FilterBar(selection: $filters, facets: facets) {
@@ -68,40 +70,49 @@ public struct FilterBar<Sort: View>: View {
         let metrics = FilterBarMetrics(theme.components.filterBar, in: theme)
         let applied = selection.wrappedValue.appliedCount
         let tokens = FilterBarLook.tokens(selection.wrappedValue, facets: facets)
-        HStack(spacing: metrics.spacing) {
-            IconButton(Text(FilterBarLook.filtersWords), systemImage: FilterBarLook.filtersSymbol, style: .secondary) {
-                FilterBarLook.showFilters(events: FilterBarEvents(log: log), onShowFilters: onShowFilters)
-            }
-            .viewAccessibility(FilterBarLook.filtersAccessibility(applied: applied))
-            .overlay(alignment: .topTrailing) {
-                Badge(count: applied)
-                    .viewAccessibility(.hidden)
-            }
-            ScrollView(.horizontal) {
-                HStack(spacing: metrics.spacing) {
-                    ForEach(Array(tokens.enumerated()), id: \.element.id) { index, token in
-                        FilterToken(token.title, id: token.facetID) {
-                            FilterBarLook.remove(
-                                token,
-                                at: index,
-                                from: selection,
-                                facets: facets,
-                                events: FilterBarEvents(log: log)
-                            )
-                        }
-                    }
-                    if applied > 0 {
-                        Button {
-                            FilterBarLook.clearAll(selection, events: FilterBarEvents(log: log))
-                        } label: {
-                            Text(KitWords.clearAll)
-                        }
-                        .buttonStyle(TextButtonStyle())
-                    }
+        let line = theme.sideBySideLayout(spacing: metrics.spacing, stackedSpacing: metrics.spacing)
+        line {
+            HStack(spacing: metrics.spacing) {
+                IconButton(
+                    Text(FilterBarLook.filtersWords),
+                    systemImage: FilterBarLook.filtersSymbol,
+                    style: .secondary
+                ) {
+                    FilterBarLook.showFilters(events: FilterBarEvents(log: log), onShowFilters: onShowFilters)
                 }
-                .textMarkRoom()
+                .viewAccessibility(FilterBarLook.filtersAccessibility(applied: applied))
+                .overlay(alignment: .topTrailing) {
+                    // A mark on the button, never a target of its own: a tap on it is the button's.
+                    Badge(count: applied)
+                        .viewAccessibility(.hidden)
+                        .allowsHitTesting(false)
+                }
+                ScrollView(.horizontal) {
+                    HStack(spacing: metrics.spacing) {
+                        ForEach(Array(tokens.enumerated()), id: \.element.id) { index, token in
+                            FilterToken(token.title, id: token.facetID) {
+                                FilterBarLook.remove(
+                                    token,
+                                    at: index,
+                                    from: selection,
+                                    facets: facets,
+                                    events: FilterBarEvents(log: log)
+                                )
+                            }
+                        }
+                        if applied > 0 {
+                            Button {
+                                FilterBarLook.clearAll(selection, events: FilterBarEvents(log: log))
+                            } label: {
+                                Text(KitWords.clearAll)
+                            }
+                            .buttonStyle(TextButtonStyle())
+                        }
+                    }
+                    .textMarkRoom()
+                }
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
             sort
         }
         .padding(metrics.padding)
