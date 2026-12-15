@@ -134,4 +134,18 @@ extension ScriptRenderingMoleculeTests {
         #expect(marked.pixels.isVisible(inside: marked.frame), "ending soon, with its hourglass: draws")
         #expect(!marked.overflows, "ending soon, with its hourglass: drawn outside its frame")
     }
+
+    /// Two people compare a code on phones set to different languages, so its digits are drawn as they're given.
+    @Test(
+        "A code's digits stay as given where the locale writes its own, and its groups go fewer to a row when narrow",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func codeGroupsText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let code = CodeGroupsText("052171390645231098765432109876543210987654321098765432101234", groupLength: 5)
+        let native = try TextScripts.expectInside(code, textSize: textSize, locale: sample.nativeDigits, "as given")
+        let latin = try ScriptDrawing.draw(code.textMarkRoom(), textSize: textSize, locale: sample.latinDigits)
+        #expect(!ScriptDrawing.differ(native, latin), "the code's digits are drawn as given, never in the script's")
+        // In half its width, fewer groups go to a row, every one of them whole.
+        try TextScripts.expectWhole(code, textSize: textSize, locale: sample.nativeDigits, "in a narrow space")
+    }
 }
