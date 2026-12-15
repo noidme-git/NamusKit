@@ -95,6 +95,19 @@ struct CanonicalFormatTests {
         #expect(error.message.contains("65,536"))
     }
 
+    @Test func sortingImportsKeepsEachCommentWithItsItem() {
+        // `// x` and `// y` both lead `import a` (6.8 rule 2), with the blank line between them kept. 6.10 sorts
+        // `import a` first, so they then stand before the file's first item with a blank line inside them, and rule 1
+        // reads `// x` as the file's header: it changes item, and FP4 fails. A spec question (13).
+        let written = "import b \"acme/b\"\n// x\n\n// y\nimport a \"acme/a\"\n\nscreen A() {}\n"
+        let once = Self.formatted(written)
+        #expect(once == "// x\n\n// y\nimport a \"acme/a\"\nimport b \"acme/b\"\n\nscreen A() {}\n")
+        withKnownIssue("6.10 can put a blank line inside the first import's comments, and 6.8 rule 1 makes a header") {
+            let before = FileMeaning(SourceFile(path: "A.nms", text: written))
+            #expect(before.commentDifference(from: FileMeaning(SourceFile(path: "A.nms", text: once))) == nil)
+        }
+    }
+
     /// The canonical form of `text`, or the refusal's code and message.
     static func formatted(_ text: String) -> String {
         switch CanonicalFormat.format(SourceFile(path: "A.nms", text: text)) {
