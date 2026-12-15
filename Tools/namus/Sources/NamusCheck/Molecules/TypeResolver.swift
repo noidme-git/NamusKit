@@ -220,7 +220,7 @@ struct TypeResolver: Sendable {
             return declared.kind == .screen ? "a screen" : "a component"
         }
         if vocabulary.atoms.contains(where: { $0.name == name }) { return "an atom of the vocabulary" }
-        if vocabulary.nativeScreens.contains(where: { $0.id == name }) { return "a native screen" }
+        if vocabulary.nativeScreen(named: name) != nil { return "a native screen" }
         if scope.app?.name == name { return "the app" }
         return nil
     }

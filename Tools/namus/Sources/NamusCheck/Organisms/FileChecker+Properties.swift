@@ -190,7 +190,7 @@ extension FileChecker {
         let parameters: [CallParameter]
         if context.scope.types[name]?.kind == .screen {
             parameters = self.parameters(of: context.signatures.parameters[name] ?? [])
-        } else if let native = context.vocabulary.nativeScreens.first(where: { $0.id == name }) {
+        } else if let native = context.vocabulary.nativeScreen(named: name) {
             parameters = native.parameters.map {
                 CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
                               input: $0.input, sink: Self.sink(of: $0))
@@ -221,7 +221,7 @@ extension FileChecker {
             return
         }
         let screens = context.scope.types.values.filter { $0.kind == .screen }.map(\.name)
-            + context.vocabulary.nativeScreens.map(\.id)
+            + context.vocabulary.nativeScreens.map(\.typeName)
         reportUnknown(.unknownScreen, name, at: span, among: screens, "among the screens")
     }
 }

@@ -91,7 +91,7 @@ struct FileChecker {
             }
         }
         if vocabulary.atoms.contains(where: { $0.name == name }) { return .typeName(.atom(name)) }
-        if vocabulary.nativeScreens.contains(where: { $0.id == name }) { return .typeName(.screen(name)) }
+        if vocabulary.nativeScreen(named: name) != nil { return .typeName(.screen(name)) }
         if context.types.typeNames.contains(name) { return .typeName(.field(name)) }
         return nil
     }

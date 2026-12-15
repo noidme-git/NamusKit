@@ -39,7 +39,12 @@ public struct Vocabulary: Sendable {
 extension Vocabulary {
     /// The TypeNames the vocabulary takes (8.3): its atoms, native screens, record types and enumeration types.
     var typeNames: Set<String> {
-        Set(atoms.map(\.name) + nativeScreens.map(\.id) + records.map(\.name) + enumerations.map(\.name))
+        Set(atoms.map(\.name) + nativeScreens.map(\.typeName) + records.map(\.name) + enumerations.map(\.name))
+    }
+
+    /// The native screen called by `typeName` (8.9.1), if any.
+    func nativeScreen(named typeName: String) -> NativeScreen? {
+        nativeScreens.first { $0.typeName == typeName }
     }
 
     /// The first name of each capability, such as `camera` for `camera.capture` (8.4.1).
@@ -196,10 +201,16 @@ extension Vocabulary {
     /// A screen the host draws itself, named by its 0.1 identifier, such as `scanner`, and called with the first
     /// letter made upper case: `Scanner(…)`.
     public struct NativeScreen: Sendable {
-        /// Its 0.1 identifier.
+        /// Its 0.1 identifier, which lowering writes (9.1).
         public var id: String
         /// Its parameters, each written with its label, in order.
         public var parameters: [Parameter]
+
+        /// The TypeName the source calls it by (8.9.1): its identifier with the first letter made upper case, so
+        /// that 9.1's id rule gives the identifier back.
+        public var typeName: String {
+            id.prefix(1).uppercased() + id.dropFirst()
+        }
 
         /// A native screen.
         public init(_ id: String, parameters: [Parameter] = []) {

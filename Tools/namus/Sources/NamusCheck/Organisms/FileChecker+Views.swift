@@ -125,7 +125,7 @@ extension FileChecker {
                 reportLater("a block on a call of a component", at: span(open))
             }
         } else if context.scope.types[name]?.kind == .screen
-                    || context.vocabulary.nativeScreens.contains(where: { $0.id == name }) {
+                    || context.vocabulary.nativeScreen(named: name) != nil {
             report(.wrongCallee, at: calleeNode.span, rule: "8.9.1", "A screen isn't drawn inside another view: "
                    + "open it with `navigate.push(\(name)())`.")
             return

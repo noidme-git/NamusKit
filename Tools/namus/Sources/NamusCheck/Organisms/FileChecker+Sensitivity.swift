@@ -147,7 +147,7 @@ extension FileChecker {
         let plain: String?
         if let parameters = context.signatures.parameters[screen], context.scope.types[screen]?.kind == .screen {
             plain = parameters.first { labels.contains($0.name) && !$0.sensitivity.isSensitive }?.name
-        } else if let native = context.vocabulary.nativeScreens.first(where: { $0.id == screen }) {
+        } else if let native = context.vocabulary.nativeScreen(named: screen) {
             plain = native.parameters.first { labels.contains($0.name) && !$0.isSensitive }?.name
         } else {
             plain = nil
