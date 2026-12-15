@@ -256,7 +256,7 @@ extension WebsiteGalleryTests {
         "display.quotaMeterUnlimited", "display.ratingBreakdown", "display.ratingBreakdownEmpty",
         "display.receiptRow", "display.receiptRowMember",
         "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
-        "form.formFieldOverLimit", "form.formFieldSecure",
+        "form.formFieldOverLimit", "form.formFieldSecure", "form.reportForm",
         "common.featureRow", "common.featureRowPlain", "common.gatedContentLocked", "common.gatedContentRequested",
         "common.gatedContentUnlocked", "common.notificationRow", "common.notificationRowRead",
         "common.permissionPrompt", "common.permissionPromptDenied",

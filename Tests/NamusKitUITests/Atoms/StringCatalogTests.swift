@@ -77,7 +77,10 @@ struct StringCatalogTests {
         // The screen before a system permission.
         "Continue", "Open Settings", "It's turned off. You can turn it on in Settings.",
         "Only part of it is allowed. You can allow more in Settings.",
-        "This device doesn't allow it, so it can't be turned on here."
+        "This device doesn't allow it, so it can't be turned on here.",
+        // The report form.
+        "Details", "Send report", "Add details to send your report.", "Thanks for letting us know.",
+        "Couldn't send your report. Try again."
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

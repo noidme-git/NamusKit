@@ -20,7 +20,7 @@ extension View {
     ///   ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``NotificationRow``, ``NumberPad``,
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PermissionPrompt``, ``PlaceRow``,
     ///   ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``, ``QuotaMeter``,
-    ///   ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``RingGaugeStyle``,
+    ///   ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``ReportForm``, ``RingGaugeStyle``,
     ///   ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``, ``SortMenu``,
     ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``Toast``,
     ///   ``VoiceClipPlayer``, and an app's own text.

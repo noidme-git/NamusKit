@@ -148,6 +148,8 @@ enum LoggedComponent: String, CaseIterable {
     case notificationRow
     /// ``PermissionPrompt``: the status it shows with and its changes, Continue and Open Settings.
     case permissionPrompt
+    /// ``ReportForm``: how many reasons it shows; sending, stopping for details and failing are driven by its tests.
+    case reportForm
     /// ``FactList``: all the facts shown.
     case factList
     /// ``PriceBreakdown``: how many lines it shows, and the details hidden or shown.
@@ -243,6 +245,7 @@ enum LoggedComponent: String, CaseIterable {
         case .optionSearchList: OptionSearchListEvents.category
         case .notificationRow: NotificationRowEvents.category
         case .permissionPrompt: PermissionPromptEvents.category
+        case .reportForm: ReportFormEvents.category
         case .factList: FactListEvents.category
         case .priceBreakdown: PriceBreakdownEvents.category
         case .ratingBreakdown: RatingBreakdownEvents.category

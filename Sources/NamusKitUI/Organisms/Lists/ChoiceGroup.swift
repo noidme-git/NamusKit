@@ -40,7 +40,7 @@ import SwiftUI
 ///
 /// - Made of: a ``ChoiceRow`` for each option, each a button with a ``SelectionMark`` and the app's content, between
 ///   ``Separator``s on the card `surface(_:)`, under the title in a text role, with a ``TextMarkRoom``.
-/// - Used by: an app's payment, delivery slot, address and report pickers.
+/// - Used by: ``ReportForm``'s reasons, and an app's payment, delivery slot, address and report pickers.
 public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
     private let title: Text
     private let options: [Option]

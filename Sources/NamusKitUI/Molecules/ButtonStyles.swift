@@ -33,7 +33,7 @@ import SwiftUI
 ///
 /// - Made of: the tone's fill and content colour, in the theme's button shape and padding.
 /// - Used by: ``SecurityCodeCard``'s Mark as verified, ``ActionBar``'s main action, ``EmptyState``'s retry,
-///   ``PermissionPrompt``'s Continue and Open Settings, and an app's main actions.
+///   ``PermissionPrompt``'s Continue and Open Settings, ``ReportForm``'s Send report, and an app's main actions.
 public struct PrimaryButtonStyle: ButtonStyle {
     private let tone: Tone
     private let shape: ButtonBorderShape?

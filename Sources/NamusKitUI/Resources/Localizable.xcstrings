@@ -2201,6 +2201,35 @@
         }
       }
     },
+    "Add details to send your report." : {
+      "comment" : "Under the details field of a form that reports a person or a listing, when the app asks for details and the person tried to send it without any.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add details to send your report."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिपोर्ट भेजने के लिए विवरण जोड़ें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகாரை அனுப்ப விவரங்களைச் சேர்க்கவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రిపోర్ట్ పంపడానికి వివరాలను జోడించండి."
+          }
+        }
+      }
+    },
     "All done" : {
       "comment" : "What a card that shows how complete something is, such as a profile, says once it's complete, in place of the next step to take; VoiceOver announces it too as it becomes complete.",
       "localizations" : {
@@ -3129,6 +3158,35 @@
         }
       }
     },
+    "Couldn't send your report. Try again." : {
+      "comment" : "Shown above the button of a form that reports a person or a listing when sending it failed, and announced by VoiceOver; the form keeps what the person chose and wrote.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't send your report. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आपकी रिपोर्ट नहीं भेजी जा सकी। फिर से कोशिश करें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உங்கள் புகாரை அனுப்ப முடியவில்லை. மீண்டும் முயலவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీ రిపోర్ట్‌ను పంపలేకపోయాము. మళ్లీ ప్రయత్నించండి."
+          }
+        }
+      }
+    },
     "Country code" : {
       "comment" : "The spoken name of the button before a phone number that shows the country's calling code, such as +91.",
       "localizations" : {
@@ -3357,6 +3415,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అంకెను తొలగించు"
+          }
+        }
+      }
+    },
+    "Details" : {
+      "comment" : "The field under the reasons in a form that reports a person or a listing, for anything else to say.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विवरण"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விவரங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వివరాలు"
           }
         }
       }
@@ -6473,6 +6560,35 @@
         }
       }
     },
+    "Send report" : {
+      "comment" : "The button at the end of a form that reports a person or a listing, which sends the report.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send report"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिपोर्ट भेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகாரை அனுப்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రిపోర్ట్ పంపండి"
+          }
+        }
+      }
+    },
     "Sending complete" : {
       "comment" : "What VoiceOver announces when a photo, video or file the person sends finishes sending.",
       "localizations" : {
@@ -7126,6 +7242,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫోటో తీయండి"
+          }
+        }
+      }
+    },
+    "Thanks for letting us know." : {
+      "comment" : "Shown in place of a form that reports a person or a listing once the report is sent, and announced by VoiceOver.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thanks for letting us know."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हमें बताने के लिए धन्यवाद।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எங்களுக்குத் தெரிவித்ததற்கு நன்றி."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మాకు తెలియజేసినందుకు ధన్యవాదాలు."
           }
         }
       }

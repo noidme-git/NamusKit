@@ -43,6 +43,8 @@ extension AccessibilityCoverageTests {
                 ),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .reportForm:
+            .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Why are you reporting this?")))
         }
     }
 
@@ -104,6 +106,8 @@ extension LogCoverageTests {
             .writes(.formField)
         case .cooldownButtonCooling, .cooldownButtonReady:
             .writes(.cooldownButton)
+        case .reportForm:
+            .writes(.reportForm)
         }
     }
 

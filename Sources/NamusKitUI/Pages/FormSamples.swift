@@ -13,6 +13,7 @@ enum FormSample: String, CaseIterable {
     case formFieldMultiline
     case cooldownButtonCooling
     case cooldownButtonReady
+    case reportForm
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -70,6 +71,13 @@ struct FormSampleView: View {
             CooldownButton(Text(verbatim: "Resend code"), availableAt: .now.addingTimeInterval(Self.wait)) {}
         case .cooldownButtonReady:
             CooldownButton(Text(verbatim: "Resend code"), availableAt: .distantPast) {}
+        case .reportForm:
+            ReportForm(Text(verbatim: "Why are you reporting this?"), reasons: [
+                ReportForm.Reason(id: "spam", title: Text(verbatim: "Spam")),
+                ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile"))
+            ]) { _, _ in
+            }
+            .frame(width: 340, height: 520)
         }
     }
 }

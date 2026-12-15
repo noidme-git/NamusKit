@@ -89,3 +89,17 @@ extension LogCoverageTests {
         ]
     }
 }
+
+extension LogCoverageTests {
+    /// Draws a ``ReportForm`` and returns what it writes as it shows. Sending is async, so its tests drive the seam its
+    /// button calls: the tap, sending, sent, details missing and a failure.
+    static func driveReportForm(_ log: Log) -> [Written] {
+        let reasons = [ReportForm.Reason(id: appText, title: Text(verbatim: appText))]
+        _ = Stage(
+            ReportForm(Text(verbatim: appText), reasons: reasons) { _, _ in }
+                .frame(width: 360, height: 640)
+                .log(log)
+        )
+        return [Written(.notice, "shown reasons=1")]
+    }
+}
