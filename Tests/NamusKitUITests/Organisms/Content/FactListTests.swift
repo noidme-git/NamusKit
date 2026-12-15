@@ -44,6 +44,16 @@ struct FactListTests {
         ])
     }
 
+    @Test("Once Show all reveals the rest, VoiceOver moves to the first fact it revealed, as the button goes")
+    func focusAfterShowingAll() {
+        let facts = Self.facts(8)
+        #expect(FactListLook.firstRevealed(facts, collapsedCount: 6) == "fact6")
+        #expect(FactListLook.firstRevealed(facts, collapsedCount: 0) == "fact0")
+        #expect(FactListLook.firstRevealed(facts, collapsedCount: -1) == "fact0", "none shown, so the first")
+        #expect(FactListLook.firstRevealed(facts, collapsedCount: 8) == nil, "none was hidden")
+        #expect(FactListLook.firstRevealed(facts, collapsedCount: nil) == nil)
+    }
+
     @Test("Collapsed, the header offers Show all; shown whole, it offers nothing; each fact reads as its row reads")
     func words() {
         #expect(String(localized: FactListLook.showAllWords) == "Show all")

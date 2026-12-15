@@ -18,8 +18,8 @@ import SwiftUI
 /// - Interactions: "Show all" reveals the facts beyond `collapsedCount`.
 ///
 /// VoiceOver reads the title as a heading, then each fact as one element, its label then its value, or "Hidden"; "Show
-/// all" is a button in the header. The facts wrap rather than being cut short, and at the accessibility text sizes
-/// each value goes under its label. Its padding and row spacing come from ``FactListTokens``.
+/// all" is a button in the header, which goes once it's used, so VoiceOver moves on to the first fact it revealed. The
+/// facts wrap rather than being cut short, and at the accessibility text sizes each value goes under its label. Its padding and row spacing come from ``FactListTokens``.
 ///
 /// It writes to the log under "ui.fact-list": at info a person showing all, and at debug how many facts that revealed.
 /// Never a label or a value.
@@ -72,6 +72,8 @@ public struct FactList: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var isShowingAll = false
+    /// The fact VoiceOver is moved to: the first one "Show all" revealed, as the button goes.
+    @AccessibilityFocusState private var focusedFact: Fact.ID?
 
     /// The list.
     public var body: some View {
@@ -92,10 +94,15 @@ public struct FactList: View {
                     Separator()
                 }
                 FactRow(fact)
+                    .accessibilityFocused($focusedFact, equals: fact.id)
             }
         }
         .padding(metrics.padding)
         .surface(.card)
+        .onChange(of: isShowingAll) { _, isShowingAll in
+            guard isShowingAll else { return }
+            focusedFact = FactListLook.firstRevealed(facts, collapsedCount: collapsedCount)
+        }
     }
 }
 
@@ -119,6 +126,13 @@ enum FactListLook {
     /// How many of `facts` aren't shown yet.
     static func hiddenCount(_ facts: [Fact], collapsedCount: Int?, isShowingAll: Bool) -> Int {
         facts.count - shown(facts, collapsedCount: collapsedCount, isShowingAll: isShowingAll).count
+    }
+
+    /// The fact VoiceOver moves to once "Show all" reveals the rest: the first that was hidden, since the button that
+    /// held the focus goes; nil where none was.
+    static func firstRevealed(_ facts: [Fact], collapsedCount: Int?) -> Fact.ID? {
+        let shownCollapsed = shown(facts, collapsedCount: collapsedCount, isShowingAll: false).count
+        return facts.indices.contains(shownCollapsed) ? facts[shownCollapsed].id : nil
     }
 
     /// What "Show all" does: writes it, and how many facts it reveals, then shows them all in the standard motion of

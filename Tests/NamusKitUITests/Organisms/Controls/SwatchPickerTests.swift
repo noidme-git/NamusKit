@@ -55,10 +55,11 @@ struct SwatchPickerTests {
     @Test("Past the most shown, the rest wait behind +3; the chosen one always shows; showing all is written")
     func overflow() {
         let options = Self.options(6)
-        #expect(SwatchPickerLook.shown(options, maximumShown: 3, chosen: nil, isShowingAll: false).map(\.id)
+        #expect(SwatchPickerLook.shown(options, maximumShown: 3, chosen: nil, isShowingAll: false).map(\.element.id)
             == ["colour0", "colour1", "colour2"])
-        #expect(SwatchPickerLook.shown(options, maximumShown: 3, chosen: "colour5", isShowingAll: false).map(\.id)
-            == ["colour0", "colour1", "colour2", "colour5"])
+        let withChosen = SwatchPickerLook.shown(options, maximumShown: 3, chosen: "colour5", isShowingAll: false)
+        #expect(withChosen.map(\.element.id) == ["colour0", "colour1", "colour2", "colour5"])
+        #expect(withChosen.map(\.offset) == [0, 1, 2, 5], "the chosen one past the most shown keeps its position")
         #expect(SwatchPickerLook.shown(options, maximumShown: 3, chosen: nil, isShowingAll: true).count == 6)
         #expect(SwatchPickerLook.shown(options, maximumShown: nil, chosen: nil, isShowingAll: false).count == 6)
         let log = ComponentLog()
@@ -71,6 +72,17 @@ struct SwatchPickerTests {
         #expect(isShowingAll.value)
         #expect(log.written == [LogCoverageTests.Written(.info, "showAll")])
         #expect(AccessibilityWords(SwatchPickerLook.overflowAccessibility(3)).label == "Show 3 more")
+    }
+
+    @Test("Once +3 shows them all, VoiceOver moves to the first swatch it showed, as the chip goes")
+    func focusAfterShowingAll() {
+        let options = Self.options(6)
+        #expect(SwatchPickerLook.firstRevealed(options, maximumShown: 3, chosen: nil) == "colour3")
+        #expect(SwatchPickerLook.firstRevealed(options, maximumShown: 3, chosen: "colour3") == "colour4",
+                "the chosen one past the most shown showed already")
+        #expect(SwatchPickerLook.firstRevealed(options, maximumShown: 6, chosen: nil) == nil, "none was waiting")
+        #expect(SwatchPickerLook.firstRevealed(options, maximumShown: nil, chosen: nil) == nil)
+        #expect(SwatchPickerLook.firstRevealed(options, maximumShown: 0, chosen: nil) == "colour0")
     }
 
     @Test("VoiceOver reads each swatch by its name, selected or unavailable, in a container named by the title")

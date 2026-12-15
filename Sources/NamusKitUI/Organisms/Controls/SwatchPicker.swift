@@ -21,8 +21,8 @@ import SwiftUI
 /// - Interactions: a tap chooses a swatch; "+3" shows them all.
 ///
 /// VoiceOver reads the picker as a container named by its title, and each swatch as a button named by its colour,
-/// "Navy, selected" or "Olive, unavailable"; Voice Control answers to each name. Choosing plays the theme's selection
-/// haptic. Each swatch takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring under a
+/// "Navy, selected" or "Olive, unavailable"; Voice Control answers to each name. "+3" goes once it's used, so VoiceOver
+/// moves on to the first swatch it showed. Choosing plays the theme's selection haptic. Each swatch takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring under a
 /// keyboard. Its spacing comes from ``SwatchPickerTokens``; each swatch's look from the theme's swatch values.
 ///
 /// It writes to the log under "ui.swatch-picker": at info each swatch a person chooses, by position, and a person
@@ -120,6 +120,8 @@ public struct SwatchPicker: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var isShowingAll = false
+    /// The swatch VoiceOver is moved to: the first one "+3" showed, as the chip goes.
+    @AccessibilityFocusState private var focusedSwatch: String?
 
     /// The picker.
     public var body: some View {
@@ -151,9 +153,9 @@ public struct SwatchPicker: View {
             .textMarkRoom([.top, .horizontal])
             .viewAccessibility(.hidden)
             FlowLayout(alignment: .leading, spacing: spacing, lineSpacing: spacing) {
-                ForEach(shown) { option in
-                    let index = options.firstIndex(of: option) ?? 0
+                ForEach(shown, id: \.element.id) { index, option in
                     swatchButton(option, at: index, isSelected: option.id == chosen)
+                        .accessibilityFocused($focusedSwatch, equals: option.id)
                 }
                 if shown.count < options.count {
                     Button {
@@ -176,6 +178,10 @@ public struct SwatchPicker: View {
             let index = options.firstIndex { $0.id == chosen }
             SwatchPickerEvents(log: log).selection(index: index, isAvailable: index.map { options[$0].isAvailable })
         }
+        .onChange(of: isShowingAll) { _, isShowingAll in
+            guard isShowingAll else { return }
+            focusedSwatch = SwatchPickerLook.firstRevealed(options, maximumShown: maximumShown, chosen: chosen)
+        }
     }
 
     /// The button that chooses `option`, at `index`, drawn as its swatch.
@@ -194,20 +200,31 @@ public struct SwatchPicker: View {
 
 /// Which swatches a picker shows, what VoiceOver hears of them, and what a tap does.
 enum SwatchPickerLook {
-    /// The options shown: the first `maximumShown`, and the chosen one where it's past them, until a person shows all.
+    /// The options shown, each with its position in `options`: the first `maximumShown`, and the chosen one where it's
+    /// past them, until a person shows all. The chosen one past them keeps its own position, which its button reads
+    /// and writes.
     static func shown(
         _ options: [SwatchPicker.Option],
         maximumShown: Int?,
         chosen: String?,
         isShowingAll: Bool
-    ) -> [SwatchPicker.Option] {
-        guard let maximumShown, !isShowingAll, options.count > max(maximumShown, 0) else { return options }
-        var shown = Array(options.prefix(max(maximumShown, 0)))
-        if let chosen, !shown.contains(where: { $0.id == chosen }),
-           let option = options.first(where: { $0.id == chosen }) {
+    ) -> [(offset: Int, element: SwatchPicker.Option)] {
+        let all = Array(options.enumerated())
+        guard let maximumShown, !isShowingAll, options.count > max(maximumShown, 0) else { return all }
+        var shown = Array(all.prefix(max(maximumShown, 0)))
+        if let chosen, !shown.contains(where: { $0.element.id == chosen }),
+           let option = all.first(where: { $0.element.id == chosen }) {
             shown.append(option)
         }
         return shown
+    }
+
+    /// The swatch VoiceOver moves to once "+3" shows them all: the first, in order, that wasn't shown, since the chip
+    /// that held the focus goes; nil where every swatch showed already.
+    static func firstRevealed(_ options: [SwatchPicker.Option], maximumShown: Int?, chosen: String?) -> String? {
+        let shownBefore = shown(options, maximumShown: maximumShown, chosen: chosen, isShowingAll: false)
+        let shownIDs = Set(shownBefore.map(\.element.id))
+        return options.first { !shownIDs.contains($0.id) }?.id
     }
 
     /// "+3": the chip that counts the swatches not shown yet, in the locale's digits.
