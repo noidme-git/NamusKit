@@ -25,7 +25,7 @@ struct PeopleSampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let name = "Ada Lovelace"
     private static let other = "Grace Hopper"
-    /// The note under the unavailable card.
+    /// Why the unavailable address can't be chosen, under its card.
     static var unavailable: Text { Text(verbatim: "Doesn't deliver here") }
     private static let width: CGFloat = 320
     /// The people the stack with more than it shows is drawn from.
@@ -86,11 +86,20 @@ struct PeopleSampleView: View {
             AddressCard(Self.home, onEdit: {}, onDelete: {})
                 .frame(width: Self.width)
         case .addressCardSelectable:
-            AddressCard(Self.home, isSelected: true, onSelect: {}, onEdit: {}, onDelete: {})
-                .frame(width: Self.width)
+            ChoiceGroup(Text(verbatim: "Deliver to"), options: [Self.home, Self.work], selection: .constant("home")) {
+                AddressCard($0)
+            }
+            .rowAccessory { _ in
+                IconButton(Text(verbatim: "Edit"), systemImage: "pencil") {}
+            }
+            .frame(width: Self.width)
         case .addressCardUnavailable:
-            AddressCard(Self.work, note: Self.unavailable, isAvailable: false, onSelect: {})
-                .frame(width: Self.width)
+            ChoiceGroup(Text(verbatim: "Deliver to"), options: [Self.work], selection: .constant(nil)) {
+                AddressCard($0)
+            } disabledReason: { _ in
+                Self.unavailable
+            }
+            .frame(width: Self.width)
         case .avatarStack:
             AvatarStack([Avatar(Self.name, size: .small), Avatar(Self.other, size: .small)])
         case .avatarStackOverflow:

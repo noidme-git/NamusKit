@@ -49,7 +49,6 @@ struct AddressCardTests {
             Self.home,
             parts: AddressCardLook.parts(of: Self.home),
             note: Text(verbatim: "Delivers tomorrow"),
-            choice: .available(isSelected: true),
             offers: [.edit, .delete]
         )
         #expect(accessibility.element == .ignoringParts)
@@ -57,21 +56,19 @@ struct AddressCardTests {
         #expect(label.hasPrefix("Home, Ada Lovelace, "), "\(label)")
         #expect(label.hasSuffix("Near the post office, +91 90000 00000"), "\(label)")
         #expect(accessibility.value?.spokenEnglish == "Default, Delivers tomorrow")
-        #expect(accessibility.traits.contains(.isButton))
-        #expect(accessibility.traits.contains(.isSelected))
-        #expect(accessibility.activation == ViewAccessibility.ActionValue(AddressCardLook.Action.select))
+        #expect(!accessibility.traits.contains(.isButton), "the card itself is read, not pressed")
+        #expect(accessibility.activation == nil)
         #expect(accessibility.actions.map { $0.name.english } == ["Edit", "Delete"])
         #expect(accessibility.inputLabels.map(\.spokenEnglish) == ["Home"], "Voice Control answers to its name")
     }
 
-    @Test("A card that can't be chosen is no button and has nothing to activate; it answers to the recipient's name")
+    @Test("A card that offers nothing has no actions and nothing to activate; it answers to the recipient's name")
     func display() {
         let address = PostalAddress(id: "w", recipientName: "Grace Hopper", city: "Kolkata")
         let accessibility = AddressCardLook.accessibility(
             address,
             parts: AddressCardLook.parts(of: address),
             note: nil,
-            choice: .notChosen,
             offers: []
         )
         #expect(!accessibility.traits.contains(.isButton))
@@ -81,81 +78,57 @@ struct AddressCardTests {
         #expect(accessibility.inputLabels.map(\.spokenEnglish) == ["Grace Hopper"])
     }
 
-    /// A disabled card's "dimmed" was lost under the card's own words, so nothing said it couldn't be chosen.
-    @Test("A card people would choose but can't use here reads \"Unavailable\", with or without a note, and no button")
-    func unavailable() {
-        let address = PostalAddress(id: "w", label: "Work", city: "Kolkata", isDefault: true)
-        func reading(note: Text?) -> ViewAccessibility {
-            AddressCardLook.accessibility(
-                address,
-                parts: AddressCardLook.parts(of: address),
-                note: note,
-                choice: .unavailable(isSelected: false),
-                offers: [.edit]
-            )
-        }
-        #expect(reading(note: nil).value?.spokenEnglish == "Default, Unavailable")
-        let noted = reading(note: Text(verbatim: "Doesn't deliver here"))
-        #expect(noted.value?.spokenEnglish == "Default, Unavailable, Doesn't deliver here")
-        #expect(!noted.traits.contains(.isButton))
-        #expect(noted.activation == nil, "nothing to choose")
-        #expect(noted.actions.map { $0.name.english } == ["Edit"], "it can still be edited")
-        let available = AddressCardLook.Choice(isSelectable: true, isAvailable: true, isSelected: false)
-        #expect(AddressCardLook.Choice(isSelectable: true, isAvailable: false, isSelected: false) == .unavailable(
-            isSelected: false
-        ))
-        #expect(available == .available(isSelected: false))
+    /// The card's menu takes the keyboard's focus ring and taps over the minimum area, as every kit button's label does
+    /// (``ButtonChromeLook/labelAccessibility``).
+    @Test("A card that offers Edit or Delete draws its menu as a control; one that offers neither draws none")
+    func controls() {
+        let offering = AppliedAccessibilityReading.values(in: AddressCard(Self.home, onEdit: {}, onDelete: {}))
+        #expect(offering.contains(ButtonChromeLook.labelAccessibility), "the menu")
+        let plain = AppliedAccessibilityReading.values(in: AddressCard(Self.home))
+        #expect(!plain.contains(ButtonChromeLook.labelAccessibility), "no menu where there's nothing in it")
     }
 
-    /// A card with no `onSelect` heard as selected showed nothing selected: VoiceOver and sight disagreed.
-    @Test("A card people don't choose is never selected, drawn or heard, whatever the app passes")
-    func notChosenIsNeverSelected() {
-        let choice = AddressCardLook.Choice(isSelectable: false, isAvailable: true, isSelected: true)
-        #expect(choice == .notChosen)
-        #expect(!choice.isSelected)
-        let accessibility = AddressCardLook.accessibility(
+    /// Choosing an address is the ``ChoiceGroup``'s: before, the card was also a button of its own, with its own chosen
+    /// look, and the two ways to choose an address drifted apart.
+    @Test(
+        "In a choice group's row the card is the row's words: the row is the one button, and the card adds no menu"
+    )
+    func inChoiceRow() throws {
+        let work = PostalAddress(id: "work-1", label: "Work", city: "Kolkata")
+        let chosen = HeldValue<String?>(Self.home.id)
+        func group(_ card: @escaping (PostalAddress) -> AddressCard) -> some View {
+            ChoiceGroup(String("Deliver to"), options: [Self.home, work], selection: chosen.binding) { address in
+                card(address)
+            }
+            .frame(width: 320)
+        }
+        let drawn = DrawnAccessibility(group { AddressCard($0, onEdit: {}, onDelete: {}) })
+        let words = AddressCardLook.accessibility(
             Self.home,
             parts: AddressCardLook.parts(of: Self.home),
             note: nil,
-            choice: choice,
             offers: []
         )
-        #expect(!accessibility.traits.contains(.isSelected))
-        #expect(AddressCardLook.Choice(isSelectable: true, isAvailable: false, isSelected: true).isSelected)
+        #expect(drawn.applied.contains(words), "the card's words, with no actions of its own")
+        #expect(drawn.applied.allSatisfy { $0.actions.isEmpty }, "Edit is the row accessory's to give")
+        #expect(drawn.applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true)))
+        let controls = drawn.applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count
+        let plain = AppliedAccessibilityReading.values(in: group { AddressCard($0) })
+        #expect(controls == plain.filter { $0 == ButtonChromeLook.labelAccessibility }.count, "no menu in a row")
+        try drawn.activate { $0.activation == ViewAccessibility.ActionValue(1) }
+        #expect(chosen.value == work.id)
     }
 
-    /// The card's button and its menu each take the keyboard's focus ring and taps over the minimum area, as every kit
-    /// button's label does (``ButtonChromeLook/labelAccessibility``).
-    @Test("A card people choose and its menu are both controls; a card people don't choose keeps its menu one")
-    func controls() {
-        let chosen = AddressCard(Self.home, onSelect: {}, onEdit: {})
-        let applied = AppliedAccessibilityReading.values(in: chosen)
-        #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 2, "the card and its menu")
-        let shown = AddressCard(Self.home, onEdit: {}, onDelete: {})
-        let menuOnly = AppliedAccessibilityReading.values(in: shown)
-        #expect(menuOnly.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 1, "the menu")
-    }
-
-    @Test("An address that can't be used here has its note in the warning tone, unless the tokens give another")
-    func noteTone() {
-        #expect(AddressCardLook.noteLook(isAvailable: false, tokens: AddressCardTokens()).coloring == .tone(.warning))
-        let danger = AddressCardLook.noteLook(isAvailable: false, tokens: AddressCardTokens(noteTone: .danger))
-        #expect(danger.coloring == .tone(.danger))
-        #expect(AddressCardLook.noteLook(isAvailable: true, tokens: AddressCardTokens()).coloring == .secondary)
-    }
-
-    @Test("Choosing writes the identifier only redacted; edit and delete write that they were asked; never the address")
+    @Test("Edit and delete write that they were asked, and run what the app gave; never the address")
     func logs() {
         let log = ComponentLog()
         let events = AddressCardEvents(log: log.log)
         var ran: [String] = []
-        AddressCardLook.run(.select, id: Self.home.id, events: events) { ran.append("select") }
-        AddressCardLook.run(.edit, id: Self.home.id, events: events) { ran.append("edit") }
-        AddressCardLook.run(.delete, id: Self.home.id, events: events) { ran.append("delete") }
-        AddressCardLook.run(.edit, id: Self.home.id, events: events, handler: nil)
-        #expect(ran == ["select", "edit", "delete"])
+        AddressCardLook.run(.edit, events: events) { ran.append("edit") }
+        AddressCardLook.run(.delete, events: events) { ran.append("delete") }
+        AddressCardLook.run(.edit, events: events, handler: nil)
+        #expect(ran == ["edit", "delete"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "selected id=<redacted>"),
             LogCoverageTests.Written(.info, "editTapped"),
             LogCoverageTests.Written(.info, "deleteTapped")
         ])
@@ -170,7 +143,6 @@ struct AddressCardTests {
         let card = AddressCard(
             PostalAddress(id: "w", city: "Kolkata"),
             note: ComponentDirection.probe(ComponentDirection.red),
-            onSelect: {},
             onEdit: {}
         )
         .frame(width: 300)
@@ -198,7 +170,7 @@ struct AddressCardTests {
             isDefault: true
         )
         try ComponentScripts.expectInside(
-            AddressCard(address, onSelect: {}, onEdit: {}, onDelete: {}),
+            AddressCard(address, onEdit: {}, onDelete: {}),
             textSize: .accessibility5,
             width: ComponentScripts.narrowWidth
         )
