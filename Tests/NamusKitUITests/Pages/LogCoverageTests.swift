@@ -301,6 +301,7 @@ extension LogCoverageTests {
         case .profileTile: driveProfileTile(log)
         case .safetyMenu: driveSafetyMenu(log)
         case .filterSheet: driveFilterSheet(log)
+        case .preferenceForm: drivePreferenceForm(log)
         case .profilePhotoGallery: driveProfilePhotoGallery(log)
         case .profileSection: driveProfileSection(log)
         case .callControls: driveCallControls(log)

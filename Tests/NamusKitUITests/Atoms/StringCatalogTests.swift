@@ -126,7 +126,9 @@ struct StringCatalogTests {
         // A voice recording's bar.
         "Delete recording", "Pause recording", "Resume recording", "Recording paused", "Slide to cancel",
         // A media viewer's pages.
-        "Photos and videos"
+        "Photos and videos",
+        // A form of preferences.
+        "Must match", "Shows only what matches it"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

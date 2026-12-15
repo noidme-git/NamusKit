@@ -199,7 +199,7 @@ public struct RequestActionBar: View {
             } else {
                 hasFailed = true
                 failures += 1
-                RequestActionBarLook.announceFailure(in: locale, through: announcer)
+                FailureAnnouncement.announce(in: locale, through: announcer)
             }
         }
     }

@@ -216,6 +216,9 @@ enum LoggedComponent: String, CaseIterable {
     case safetyMenu
     /// ``FilterSheet``: its showing, with how many facets, the choice applied and cleared, each count, and none found.
     case filterSheet
+    /// ``PreferenceForm``: its showing, with how many facets, each Must match switch turned, redacted, and each save
+    /// tapped, kept or failed.
+    case preferenceForm
     /// ``ProfilePhotoGallery``: a tap on a photo's half, with its side.
     case profilePhotoGallery
     /// ``ProfileSection``: a request for its hidden facts, with how many are hidden.
@@ -337,6 +340,7 @@ enum LoggedComponent: String, CaseIterable {
         case .profileTile: ProfileTileEvents.category
         case .safetyMenu: SafetyMenuEvents.category
         case .filterSheet: FilterSheetEvents.category
+        case .preferenceForm: PreferenceFormEvents.category
         case .profilePhotoGallery: ProfilePhotoGalleryEvents.category
         case .profileSection: ProfileSectionEvents.category
         case .callControls: CallControlsEvents.category

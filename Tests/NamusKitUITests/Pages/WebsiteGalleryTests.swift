@@ -252,7 +252,7 @@ extension WebsiteGalleryTests {
         "input.paymentMethodRow", "input.pollOptionRow",
         "input.pollOptionRowResults", "input.suggestionChips", "input.swatchPicker", "input.swatchPickerOverflow",
         "input.variantPicker", "input.variantPickerMissing", "input.facetSection", "input.facetSectionRange",
-        "input.facetSectionRating", "input.facetSectionSearchable", "input.filterSheet",
+        "input.facetSectionRating", "input.facetSectionSearchable", "input.filterSheet", "input.preferenceForm",
         "display.actionBar", "display.actionBarLoading", "display.actionBarPrimaryDisabled",
         "display.emptyStateFailure", "display.loadedImage", "display.loadedImageConcealed",
         "display.priceBreakdown", "display.priceLabel", "display.priceLabelDiscounted",

@@ -203,8 +203,8 @@ extension KitWords {
             bundle: #bundle,
             comment: """
                 Shown, and announced by VoiceOver, when the app couldn't do what the person chose, such as accepting \
-                a request from its bar, which keeps its buttons to try again, or blocking someone from a profile's \
-                menu, in an alert.
+                a request from its bar, which keeps its buttons to try again, saving a form of preferences, under its \
+                Save button, or blocking someone from a profile's menu, in an alert.
                 """
         )
     }

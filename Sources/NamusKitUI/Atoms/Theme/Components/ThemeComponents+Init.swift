@@ -111,6 +111,7 @@ extension Theme.Components {
     ///   - profileCard: How a person's card pads and spaces the details under the photos.
     ///   - recordingBar: How a voice recording's bar pads and spaces its parts.
     ///   - mediaViewer: A media viewer's bars.
+    ///   - preferenceForm: A form of preferences.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -219,7 +220,8 @@ extension Theme.Components {
         participantGrid: ParticipantGridTokens = ParticipantGridTokens(),
         profileCard: ProfileCardTokens = ProfileCardTokens(),
         recordingBar: RecordingBarTokens = RecordingBarTokens(),
-        mediaViewer: MediaViewerTokens = MediaViewerTokens()
+        mediaViewer: MediaViewerTokens = MediaViewerTokens(),
+        preferenceForm: PreferenceFormTokens = PreferenceFormTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -329,5 +331,6 @@ extension Theme.Components {
         self.profileCard = profileCard
         self.recordingBar = recordingBar
         self.mediaViewer = mediaViewer
+        self.preferenceForm = preferenceForm
     }
 }

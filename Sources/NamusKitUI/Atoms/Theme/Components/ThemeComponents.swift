@@ -250,6 +250,8 @@ extension Theme {
         public var recordingBar = RecordingBarTokens()
         /// A media viewer's bars: their padding and the space between their parts.
         public var mediaViewer = MediaViewerTokens()
+        /// A form of preferences: the padding around its facets and the space between them.
+        public var preferenceForm = PreferenceFormTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

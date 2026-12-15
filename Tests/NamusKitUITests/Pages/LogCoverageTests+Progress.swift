@@ -206,8 +206,8 @@ extension LogCoverageTests {
             .writes(.variantPicker)
         case .facetSection, .facetSectionRange, .facetSectionRating, .facetSectionSearchable:
             .writes(.facetSection)
-        case .filterSheet:
-            .writes(.filterSheet)
+        case .filterSheet: .writes(.filterSheet)
+        case .preferenceForm: .writes(.preferenceForm)
         }
     }
 

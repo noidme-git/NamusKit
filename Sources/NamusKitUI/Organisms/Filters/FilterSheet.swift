@@ -34,7 +34,8 @@ import SwiftUI
 ///
 /// Don't use it for one quick filter beside a list: that's a ``FilterBar`` chip, or a ``FacetSection`` on the screen.
 ///
-/// - Made of: a `NavigationStack` and a `ScrollView` of ``FacetSection``s, with Close, and an ``ActionBar``.
+/// - Made of: a `NavigationStack` and a `ScrollView` of ``FacetSection``s, the one ``PreferenceForm`` shows too, with
+///   Close, and an ``ActionBar``.
 /// - Used by: an app's search and list screens, in a sheet.
 public struct FilterSheet: View {
     private let facets: [FilterFacet]
@@ -70,39 +71,31 @@ public struct FilterSheet: View {
         let metrics = FilterSheetMetrics(theme.components.filterSheet, in: theme)
         let events = FilterSheetEvents(log: log)
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: metrics.spacing) {
-                    ForEach(facets) { facet in
-                        FacetSection(facet, selection: $selection)
+            FacetList(facets: facets, selection: $selection, padding: metrics.padding, spacing: metrics.spacing)
+                .navigationTitle(Text(FilterBarLook.filtersWords))
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Text(KitWords.close)
+                        }
                     }
                 }
-                .padding(metrics.padding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .navigationTitle(Text(FilterBarLook.filtersWords))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text(KitWords.close)
-                    }
+                .safeAreaInset(edge: .bottom) {
+                    ActionBar(
+                        primary: BarAction(
+                            FilterSheetLook.showTitle(resultCount: resultCount),
+                            isEnabled: FilterSheetLook.canApply(resultCount: resultCount)
+                        ) {
+                            FilterSheetLook.apply(selection, events: events, onApply: onApply)
+                            dismiss()
+                        },
+                        secondary: BarAction(KitWords.clearAll, isEnabled: !selection.isEmpty) {
+                            FilterSheetLook.clearAll(&selection, events: events)
+                        }
+                    )
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                ActionBar(
-                    primary: BarAction(
-                        FilterSheetLook.showTitle(resultCount: resultCount),
-                        isEnabled: FilterSheetLook.canApply(resultCount: resultCount)
-                    ) {
-                        FilterSheetLook.apply(selection, events: events, onApply: onApply)
-                        dismiss()
-                    },
-                    secondary: BarAction(KitWords.clearAll, isEnabled: !selection.isEmpty) {
-                        FilterSheetLook.clearAll(&selection, events: events)
-                    }
-                )
-            }
         }
         .logsShowing(facets.count, as: FilterSheetEvents.self)
         .onChange(of: resultCount) { _, count in

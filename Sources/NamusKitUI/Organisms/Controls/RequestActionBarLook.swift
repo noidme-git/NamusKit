@@ -92,14 +92,6 @@ enum RequestActionBarLook {
         words.locale = locale
         announcer.announce(String(localized: words))
     }
-
-    /// Announces, in `locale` through `announcer`, that an action failed.
-    @MainActor
-    static func announceFailure(in locale: Locale, through announcer: Announcer) {
-        var words = KitWords.couldNotDoThat
-        words.locale = locale
-        announcer.announce(String(localized: words))
-    }
 }
 
 /// What a request's bar writes to the log, under "ui.request-action-bar": taps on its actions, a decline confirmed

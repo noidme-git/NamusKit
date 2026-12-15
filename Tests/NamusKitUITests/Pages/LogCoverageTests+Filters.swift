@@ -22,4 +22,20 @@ extension LogCoverageTests {
             Written(.warning, "zeroResults")
         ]
     }
+
+    /// Draws a ``PreferenceForm``, which writes how many facets it offers, then turns a facet's Must match on through
+    /// the seam its switch calls, and returns what it writes. Saving is async, so its tests drive it, with a failure.
+    static func drivePreferenceForm(_ log: Log) -> [Written] {
+        let facet = FilterFacet(id: appText, title: Text(verbatim: appText), kind: .toggle)
+        var mustMatch: Set<FilterFacet.ID> = []
+        _ = Stage(
+            PreferenceForm([facet], selection: .constant(FilterSelection()), mustMatch: .constant(mustMatch)) {}
+                .log(log)
+        )
+        PreferenceFormLook.setMustMatch(true, facet: facet.id, in: &mustMatch, events: PreferenceFormEvents(log: log))
+        return [
+            Written(.notice, "appeared facets=1"),
+            Written(.debug, "mustMatchToggled facet=<redacted> on=true")
+        ]
+    }
 }

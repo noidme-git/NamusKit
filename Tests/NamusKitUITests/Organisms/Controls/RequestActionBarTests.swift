@@ -129,7 +129,7 @@ struct RequestActionBarTests {
     @Test("A failed action is said above the buttons and announced; declining is asked as a question")
     func failureAndQuestion() {
         let heard = HeardAnnouncements()
-        Look.announceFailure(in: Self.english, through: Announcer { heard.announce($0) })
+        FailureAnnouncement.announce(in: Self.english, through: Announcer { heard.announce($0) })
         #expect(heard.words == ["Couldn't do that. Try again."])
         #expect(String(localized: KitWords.couldNotDoThat) == "Couldn't do that. Try again.")
         #expect(String(localized: RequestAction.declineQuestion) == "Decline this request?")

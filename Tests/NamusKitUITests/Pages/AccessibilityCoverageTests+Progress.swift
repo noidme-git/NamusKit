@@ -174,6 +174,9 @@ extension AccessibilityCoverageTests {
         case .filterSheet:
             // Each facet under its heading, then the bar's group: Clear all and Show 128 results.
             .element(ActionBarLook.accessibility)
+        case .preferenceForm:
+            // Each facet under its heading, then its Must match switch with the hint of what it does.
+            .element(PreferenceFormLook.mustMatchAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

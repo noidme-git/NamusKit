@@ -294,6 +294,7 @@ it's made of and what uses it.
 - ``ProfileCardTokens``
 - ``RecordingBarTokens``
 - ``MediaViewerTokens``
+- ``PreferenceFormTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -488,6 +489,7 @@ it's made of and what uses it.
 - ``FilterBar``
 - ``FacetSection``
 - ``FilterSheet``
+- ``PreferenceForm``
 - ``LoadedImage``
 - ``ActionBar``
 - ``BarAction``
