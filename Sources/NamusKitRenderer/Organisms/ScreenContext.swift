@@ -8,16 +8,25 @@ import NamusKitLanguage
 /// `screen.quantity` reads that one state cell, so a view drawn from it draws again when the quantity changes and not
 /// when another key does. The roots are a closed list; a formula reading anything else finds no value.
 @MainActor
-struct ScreenContext {
+package struct ScreenContext {
     /// The running app.
     let runtime: AppRuntime
     /// The screen's session; nil outside a screen, as a tab's badge is.
     let session: ScreenSession?
 
+    /// What `session`'s nodes are drawn and run against in `runtime`; `session` is nil outside a screen.
+    package init(runtime: AppRuntime, session: ScreenSession?) {
+        self.runtime = runtime
+        self.session = session
+    }
+
     /// The values an action's `then` and `catch` read, under `result` and `error`.
-    struct ActionRoots: Sendable {
+    package struct ActionRoots: Sendable {
         var result: ActionResult?
         var error: Value?
+
+        /// No result and no error, as outside a `then` and a `catch`.
+        package init() {}
     }
 
     /// What an action gave its `then` as `result`, with what drawing it and passing it on must know: the type the
@@ -31,9 +40,13 @@ struct ScreenContext {
 
     // MARK: Formulas
 
-    /// The value of `formula` in this screen, with `locals` and `roots` in scope; nil when it has none.
+    /// The value of `formula` in this screen, with `locals` and `roots` in scope; nil when it has none. Every formula
+    /// the renderer evaluates comes here, so the runtime's ``AppRuntime/evaluationCount``, while kept, counts them all.
     func evaluate(_ formula: Formula, locals: LocalScope, roots: ActionRoots = ActionRoots()) -> Value? {
-        try? runtime.evaluator.evaluate(formula, in: scope(for: formula, locals: locals, roots: roots))
+        let bound = scope(for: formula, locals: locals, roots: roots)
+        let evaluation = runtime.evaluator.evaluation(of: formula, in: bound)
+        runtime.evaluationCount?.count(evaluation)
+        return try? evaluation.value.get()
     }
 
     /// Whether `formula` is true; false when it has no value, as an `if` counts it.
@@ -146,7 +159,7 @@ struct ScreenContext {
 
     /// The text `value` shows: words, untranslated words, or content from a formula, held to the content rules; nil
     /// when it has none.
-    func text(_ value: PropertyValue, locals: LocalScope, roots: ActionRoots = ActionRoots()) -> String? {
+    package func text(_ value: PropertyValue, locals: LocalScope, roots: ActionRoots = ActionRoots()) -> String? {
         switch value {
         case .localized(let text):
             return words(text, locals: locals, roots: roots)

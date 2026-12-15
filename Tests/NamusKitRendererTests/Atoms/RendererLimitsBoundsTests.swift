@@ -16,7 +16,7 @@ import Testing
 
     /// The bounds on how long the renderer waits, by name: their standard value is a ceiling.
     static let timeLimits: [String: WritableKeyPath<RendererLimits, Duration> & Sendable] = [
-        "capabilityTimeout": \.capabilityTimeout, "loadTimeout": \.loadTimeout
+        "timePerRun": \.timePerRun, "capabilityTimeout": \.capabilityTimeout, "loadTimeout": \.loadTimeout
     ]
 
     /// The bounds on how often the renderer does something, by name: their standard value is a floor.

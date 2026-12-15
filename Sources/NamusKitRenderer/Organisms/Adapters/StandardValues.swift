@@ -5,7 +5,7 @@ import SwiftUI
 /// The NamusKitUI and SwiftUI values the standard components' enumeration cases name.
 ///
 /// A case the validator let through always maps; an absent property maps to the component's own default.
-enum StandardValues {
+package enum StandardValues {
     static func tone(_ name: String?) -> Tone? {
         switch name {
         case "accent": .accent
@@ -114,7 +114,7 @@ enum StandardValues {
         name == "amount" ? .amount : .free
     }
 
-    static func stockStatus(_ name: String?, remaining: Int?) -> StockStatus? {
+    package static func stockStatus(_ name: String?, remaining: Int?) -> StockStatus? {
         switch name {
         case "inStock": .inStock
         case "limited": remaining.map { .limited(remaining: $0) } ?? .inStock

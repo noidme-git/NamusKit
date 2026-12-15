@@ -65,7 +65,7 @@ struct StateStoreTests {
         run.clock.advance(by: RendererLimits.standard.keptStateDelay - .milliseconds(1))
         #expect(kept.load(key) == nil)
         run.clock.advance(by: .milliseconds(1))
-        await pending.value
+        #expect(await run.ended(pending))
         #expect(kept.load(key).map { String(decoding: $0, as: UTF8.self) } == #"{"count":4}"#)
         #expect(store.pendingSave == nil)
         #expect(run.entries("renderer.state").filter { $0.message.hasPrefix("Kept ") }.map(\.message) == [
@@ -86,7 +86,7 @@ struct StateStoreTests {
         store.set(.integer(3), at: "count")
         #expect(store.pendingSave == pending)
         run.clock.advance(by: .milliseconds(100))
-        await pending.value
+        #expect(await run.ended(pending))
         #expect(kept.load(key).map { String(decoding: $0, as: UTF8.self) } == #"{"count":3}"#)
         #expect(store.pendingSave == nil)
     }

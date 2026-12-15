@@ -49,7 +49,7 @@ struct RemoteSettingsTests {
         ]))
     }
 
-    func start(_ backends: ScriptedBackends, kept: InMemoryKeyValueStore = InMemoryKeyValueStore()) async throws -> TestRun {
+    func start(_ backends: any BackendClient, kept: InMemoryKeyValueStore = InMemoryKeyValueStore()) async throws -> TestRun {
         try await TestRun.start(Self.project, keptState: kept, keptStateKey: "app.state") { $0.backends = backends }
     }
 
@@ -192,12 +192,13 @@ struct RemoteSettingsTests {
 
     /// A fetch cut short as the app stops showing is tried again as soon as it shows again, not a whole refresh later.
     @Test func aFetchCutShortIsTriedAgainOnTheNextStart() async throws {
-        let backends = ScriptedBackends(answers: ["config.settings": try Self.envelope(limit: 5)], holding: ["config.settings"])
+        let backends = HeldBackends()
+        defer { backends.calls.answer(Data()) }
         let run = try await start(backends)
-        await backends.waitForRequests(to: "config.settings", count: 1)
+        await backends.calls.waitForArrivals(1)
         run.runtime.stop()
         run.runtime.start()
-        await backends.waitForRequests(to: "config.settings", count: 2)
-        backends.release()
+        await backends.calls.waitForArrivals(2)
+        #expect(backends.calls.arrivals == 2)
     }
 }

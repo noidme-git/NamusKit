@@ -73,7 +73,8 @@ public struct Capability: Sendable {
         /// less, at which every call would fail.
         case after(Duration)
         /// No time limit, for a capability that waits on the person, such as a purchase whose system sheet they're
-        /// reading. A call still ends when it's cancelled, as when the person leaves the screen.
+        /// reading. A call still ends when it's cancelled, as when the person leaves the screen, and a list that runs
+        /// as its screen leaves, where no one would answer it, never starts one: the action ends at once, cancelled.
         case never
     }
 

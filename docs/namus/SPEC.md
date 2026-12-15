@@ -679,9 +679,12 @@ They bind a renderer, not a definition. Where NamusKitRenderer lets an app tight
 
 **A run's budget.** A run is the action list one event starts, with every list it runs: its `then`, `catch` and
 `finally`, and the named lists it runs. A renderer MUST bound the actions one run takes, counted across all of them
-(`actionsPerRun`, 1,000). A run that reaches the bound MUST stop where it is, as a cancelled run does: no `then`,
-`catch` or `finally` of it runs after, since one that ran could start the very lists the bound stopped. So a
-definition can't count on a `finally` to undo state in a run that long.
+(`actionsPerRun`, 1,000), and the time they take on the app's clock (`timePerRun`, 10 minutes), less the time the run
+waits on the person, who is never hurried (see the time limits below). A run that reaches either bound MUST stop where
+it is, at the step that reached it, as a cancelled run does: no `then`, `catch` or `finally` of it runs after, since
+one that ran could start the very lists the bound stopped. So a definition can't count on a `finally` to undo state
+in a run that long. A wait for work outside the app MUST end by the time its run has left, whatever its own time
+limit: when the run's time is what ends it, the work is cancelled, no `catch` runs, and the run stops there.
 
 **Time limits.** A renderer MUST stop waiting for work outside the app once its time limit on the app's clock has
 passed:
@@ -690,15 +693,20 @@ passed:
 |---|---|
 | `api.send` | its endpoint's `timeout`, or else the standard one (`capabilityTimeout`, 60 seconds) |
 | a registered capability | the timeout its registration states (section 13), or else the standard one |
+| the status of the permission a capability or `permission.request` needs | the standard one |
+| `link.open` of a link into the app | the standard one |
 | `data.reload`, `data.loadMore` | the `timeout` of the endpoint the source reads, when it declares one, or else the load time (`loadTimeout`, 60 seconds) |
 | a fetch of the remote settings | the settings endpoint's `timeout`, or else the load time |
 
-Work that waits on the person has none: `link.open`, `share.show`, `permission.request`, and a capability registered
-with none. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind` `offline`
-while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as a fetch
-that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A capability
-that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that another call
-is refused meanwhile.
+Work that waits on the person has none: a permission's prompt, the share sheet, the question before a link leaves the
+app and the system opening the link, and a capability registered with none. Such a wait MUST end when the person
+answers, and at once, as cancelled, when its screen leaves every stack, even when what shows the question goes on
+showing it. A list that runs as its screen leaves MUST NOT start one: no one is left to answer it, so the action ends at
+once, as cancelled. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind`
+`offline` while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as
+a fetch that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A
+capability that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that
+another call is refused meanwhile, and a call that never started MUST NOT keep it busy.
 
 **When `change` runs.** A control's `change` list MUST run only when a person's edit of the control has changed the
 state it's bound to: never for an edit the state refused, and never when that state changes any other way, such as

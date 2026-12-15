@@ -97,7 +97,7 @@ private struct RuntimeView: View {
         .modifier(PresentationLayer(runtime: runtime, level: 0))
         .theme(runtime.theme)
         .log(runtime.configuration.log)
-        .onChange(of: snapshot, initial: true) { _, snapshot in apply(snapshot) }
+        .onChange(of: snapshot, initial: true) { _, snapshot in runtime.environment.follow(snapshot) }
         .onAppear {
             let openURL = openURL
             runtime.openOutside = { url in
@@ -126,47 +126,14 @@ private struct RuntimeView: View {
     /// What formulas read of SwiftUI's environment.
     private var snapshot: EnvironmentSnapshot {
         EnvironmentSnapshot(
-            locale: locale.identifier,
-            layoutDirection: layoutDirection == .rightToLeft ? "rightToLeft" : "leftToRight",
-            colorScheme: colorScheme == .dark ? "dark" : "light",
-            dynamicTypeSize: "\(dynamicTypeSize)",
-            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            locale: locale,
+            layoutDirection: layoutDirection,
+            colorScheme: colorScheme,
+            dynamicTypeSize: dynamicTypeSize,
             reduceMotion: reduceMotion,
-            horizontalSizeClass: horizontalSizeClass == .regular ? "regular" : "compact"
+            horizontalSizeClass: horizontalSizeClass
         )
     }
-
-    /// Copies `snapshot` into the runtime's environment, member by member, so a formula draws again only when what it
-    /// reads changed.
-    private func apply(_ snapshot: EnvironmentSnapshot) {
-        let environment = runtime.environment
-        if environment.locale != snapshot.locale { environment.locale = snapshot.locale }
-        if environment.layoutDirection != snapshot.layoutDirection {
-            environment.layoutDirection = snapshot.layoutDirection
-        }
-        if environment.colorScheme != snapshot.colorScheme { environment.colorScheme = snapshot.colorScheme }
-        if environment.dynamicTypeSize != snapshot.dynamicTypeSize {
-            environment.dynamicTypeSize = snapshot.dynamicTypeSize
-        }
-        if environment.isAccessibilitySize != snapshot.isAccessibilitySize {
-            environment.isAccessibilitySize = snapshot.isAccessibilitySize
-        }
-        if environment.reduceMotion != snapshot.reduceMotion { environment.reduceMotion = snapshot.reduceMotion }
-        if environment.horizontalSizeClass != snapshot.horizontalSizeClass {
-            environment.horizontalSizeClass = snapshot.horizontalSizeClass
-        }
-    }
-}
-
-/// What formulas read of SwiftUI's environment, as the language names it.
-private struct EnvironmentSnapshot: Equatable {
-    let locale: String
-    let layoutDirection: String
-    let colorScheme: String
-    let dynamicTypeSize: String
-    let isAccessibilitySize: Bool
-    let reduceMotion: Bool
-    let horizontalSizeClass: String
 }
 
 /// One navigation stack: a tab's, the app's, or a presentation's.

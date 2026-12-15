@@ -39,11 +39,17 @@ struct ScreenHost: View {
 }
 
 /// Draws a definition's screen: its title, toolbar, bottom bar, search, body and alerts, and runs its own events.
-struct ScreenView: View {
+package struct ScreenView: View {
     let session: ScreenSession
     let runtime: AppRuntime
 
-    var body: some View {
+    /// The screen `session` holds, in `runtime`.
+    package init(session: ScreenSession, runtime: AppRuntime) {
+        self.session = session
+        self.runtime = runtime
+    }
+
+    package var body: some View {
         if let definition = session.definition {
             let context = ScreenContext(runtime: runtime, session: session)
             NodeView(node: definition.body, path: JSONPointer(tokens: ["body"]), locals: LocalScope(), context: context)

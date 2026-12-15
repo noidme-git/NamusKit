@@ -33,7 +33,7 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
-The full map of 35 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
+The full map of 36 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
 Kits ready on `main`:
 
@@ -270,6 +270,12 @@ Kits ready on `main`:
   they really reach. An app host view runs it and pauses it while the scene is in the background, or a NamusKitApp
   module loads it as the app starts. The log carries identifiers, counts, kinds and node paths, never a value, a word
   or an argument.
+- **NamusKitRendererTesting** (Scaffold, for test targets and tools only): an outline of what the renderer draws for
+  a screen, as text: each node in order with its properties, modifiers and accessibility, the rows a list draws, a data
+  source's phase and any fallback, so a golden pins what a definition means on screen without depending on pixels.
+  Its tests count the work the example apps take (the nodes and rows drawn, each formula's steps, the definitions'
+  nesting and lengths, the longest run) and hold it to a committed table that changes only when a run sets
+  `NAMUSKIT_UPDATE_BASELINE=1`; each limit the table measures cites its numbers.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

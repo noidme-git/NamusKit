@@ -1,0 +1,185 @@
+{
+  "examples" : {
+    "chat" : {
+      "limits" : {
+        "actionDepth" : 2,
+        "actionsPerList" : 2,
+        "actionsPerRun" : 4,
+        "children" : 3,
+        "formulaDepth" : 3,
+        "formulaNodes" : 13,
+        "formulaSteps" : 9,
+        "fragmentDepth" : 0,
+        "jsonDepth" : 18,
+        "nodesPerApp" : 32,
+        "nodesPerScreen" : 19,
+        "rowsPerList" : 2,
+        "runDepth" : 0
+      },
+      "rowCosts" : {
+        "conversation" : {
+          "evaluations" : 8,
+          "exhausted" : 0,
+          "mostRows" : 1,
+          "mostSteps" : 0,
+          "nodes" : 7,
+          "steps" : 24
+        },
+        "inbox" : {
+          "evaluations" : 10,
+          "exhausted" : 0,
+          "mostRows" : 1,
+          "mostSteps" : 5,
+          "nodes" : 6,
+          "steps" : 29
+        }
+      },
+      "screens" : {
+        "conversation" : {
+          "evaluations" : 19,
+          "exhausted" : 0,
+          "mostRows" : 2,
+          "mostSteps" : 7,
+          "nodes" : 21,
+          "steps" : 55
+        },
+        "inbox" : {
+          "evaluations" : 11,
+          "exhausted" : 0,
+          "mostRows" : 1,
+          "mostSteps" : 9,
+          "nodes" : 9,
+          "steps" : 33
+        }
+      }
+    },
+    "shop" : {
+      "limits" : {
+        "actionDepth" : 2,
+        "actionsPerList" : 2,
+        "actionsPerRun" : 6,
+        "children" : 8,
+        "formulaDepth" : 3,
+        "formulaNodes" : 13,
+        "formulaSteps" : 12,
+        "fragmentDepth" : 0,
+        "jsonDepth" : 14,
+        "nodesPerApp" : 32,
+        "nodesPerScreen" : 20,
+        "rowsPerList" : 2,
+        "runDepth" : 1
+      },
+      "rowCosts" : {
+        "home" : {
+          "evaluations" : 3,
+          "exhausted" : 0,
+          "mostRows" : 1,
+          "mostSteps" : 0,
+          "nodes" : 2,
+          "steps" : 6
+        },
+        "product" : {
+          "evaluations" : 0,
+          "exhausted" : 0,
+          "mostRows" : 0,
+          "mostSteps" : 0,
+          "nodes" : 0,
+          "steps" : 0
+        }
+      },
+      "screens" : {
+        "home" : {
+          "evaluations" : 8,
+          "exhausted" : 0,
+          "mostRows" : 2,
+          "mostSteps" : 4,
+          "nodes" : 9,
+          "steps" : 19
+        },
+        "product" : {
+          "evaluations" : 18,
+          "exhausted" : 0,
+          "mostRows" : 0,
+          "mostSteps" : 12,
+          "nodes" : 15,
+          "steps" : 97
+        }
+      }
+    }
+  },
+  "limits" : {
+    "actionDepth" : {
+      "headroom" : 2,
+      "limit" : 4,
+      "measured" : 2
+    },
+    "actionsPerList" : {
+      "headroom" : 30,
+      "limit" : 32,
+      "measured" : 2
+    },
+    "actionsPerRun" : {
+      "headroom" : 994,
+      "limit" : 1000,
+      "measured" : 6
+    },
+    "children" : {
+      "headroom" : 192,
+      "limit" : 200,
+      "measured" : 8
+    },
+    "formulaDepth" : {
+      "headroom" : 13,
+      "limit" : 16,
+      "measured" : 3
+    },
+    "formulaNodes" : {
+      "headroom" : 115,
+      "limit" : 128,
+      "measured" : 13
+    },
+    "formulaSteps" : {
+      "headroom" : 9988,
+      "limit" : 10000,
+      "measured" : 12
+    },
+    "fragmentDepth" : {
+      "headroom" : 8,
+      "limit" : 8,
+      "measured" : 0
+    },
+    "jsonDepth" : {
+      "headroom" : 30,
+      "limit" : 48,
+      "measured" : 18
+    },
+    "nodesPerApp" : {
+      "headroom" : 49968,
+      "limit" : 50000,
+      "measured" : 32
+    },
+    "nodesPerScreen" : {
+      "headroom" : 1980,
+      "limit" : 2000,
+      "measured" : 20
+    },
+    "rowsPerList" : {
+      "headroom" : 9998,
+      "limit" : 10000,
+      "measured" : 2
+    },
+    "runDepth" : {
+      "headroom" : 7,
+      "limit" : 8,
+      "measured" : 1
+    }
+  },
+  "rowCost" : {
+    "evaluations" : 10,
+    "exhausted" : 0,
+    "mostRows" : 1,
+    "mostSteps" : 5,
+    "nodes" : 7,
+    "steps" : 29
+  }
+}
