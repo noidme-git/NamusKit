@@ -281,6 +281,7 @@ it's made of and what uses it.
 - ``ReviewRowTokens``
 - ``FacetSectionTokens``
 - ``CardStackTokens``
+- ``QuoteBarTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -524,6 +525,7 @@ it's made of and what uses it.
 - ``QuoteBlock``
 - ``LinkCard``
 - ``ThreadRow``
+- ``QuoteBar``
 
 ### Organisms: media
 

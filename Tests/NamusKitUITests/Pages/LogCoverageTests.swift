@@ -293,6 +293,7 @@ extension LogCoverageTests {
         case .productGallery: driveProductGallery(log)
         case .reviewRow: driveReviewRow(log)
         case .cardStack: driveCardStack(log)
+        case .quoteBar: driveQuoteBar(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

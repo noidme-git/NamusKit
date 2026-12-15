@@ -57,6 +57,10 @@ extension AccessibilityCoverageTests {
             .element(ThreadRowLook.mentionAccessibility)
         case .threadRowQuiet:
             .element(ThreadRowLook.mutedAccessibility)
+        case .quoteBar, .quoteBarEdit:
+            sample.quote.map { quote in
+                .element(QuoteBarLook.quoteAccessibility(quote, kind: sample == .quoteBarEdit ? .edit : .reply))
+            } ?? .addsNothing("no quote")
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

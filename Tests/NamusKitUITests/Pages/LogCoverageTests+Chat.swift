@@ -33,6 +33,8 @@ extension LogCoverageTests {
             .writes(.linkCard)
         case .threadRow, .threadRowQuiet:
             .writes(.threadRow)
+        case .quoteBar, .quoteBarEdit:
+            .writes(.quoteBar)
         }
     }
 

@@ -43,6 +43,8 @@ enum ChatSample: String, CaseIterable {
     case linkCardCompact
     case threadRow
     case threadRowQuiet
+    case quoteBar
+    case quoteBarEdit
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -176,6 +178,11 @@ struct ChatSampleView: View {
         case .threadRowQuiet:
             ThreadRow(Self.quietThread, actions: Set(ThreadAction.allCases)) {}
                 .frame(width: 340)
+        case .quoteBar, .quoteBarEdit:
+            if let quote = sample.quote {
+                QuoteBar(quote, kind: sample == .quoteBarEdit ? .edit : .reply) {}
+                    .frame(width: Self.width)
+            }
         }
     }
 
@@ -281,7 +288,8 @@ extension ChatSample {
     var quote: QuoteSummary? {
         let content: QuoteSummary.Content
         switch self {
-        case .quoteBlock: content = .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
+        case .quoteBlock, .quoteBar, .quoteBarEdit:
+            content = .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
         case .quoteBlockPhoto: content = .available(kind: .photo, thumbnail: ImageReference(id: "sample-photo"))
         case .quoteBlockUnavailable: content = .unavailable
         default: return nil

@@ -99,7 +99,9 @@ struct StringCatalogTests {
         // A review's row.
         "Helpful", "%lld people found this helpful", "Report", "Reported",
         // A facet's section.
-        "None", "%lld chosen", "%lld and up"
+        "None", "%lld chosen", "%lld and up",
+        // The bar above a composer.
+        "Editing", "Commenting on %@", "Cancel reply", "Cancel editing", "Cancel comment",
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

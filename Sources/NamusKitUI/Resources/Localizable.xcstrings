@@ -2992,6 +2992,35 @@
         }
       }
     },
+    "Cancel comment" : {
+      "comment" : "The close button of the bar above the composer: the next message won't comment on the post.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel comment"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "टिप्पणी रद्द करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கருத்தை ரத்துசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వ్యాఖ్యను రద్దు చేయండి"
+          }
+        }
+      }
+    },
     "Cancel download" : {
       "comment" : "The name of the button over a photo, video or file that stops it downloading.",
       "localizations" : {
@@ -3017,6 +3046,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "డౌన్‌లోడ్ రద్దు చేయండి"
+          }
+        }
+      }
+    },
+    "Cancel editing" : {
+      "comment" : "The close button of the bar above the composer: the message being changed stays as it was.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel editing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संपादन रद्द करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திருத்தத்தை ரத்துசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సవరణను రద్దు చేయండి"
+          }
+        }
+      }
+    },
+    "Cancel reply" : {
+      "comment" : "The close button of the bar above the composer: the next message no longer answers the quote.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel reply"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाब रद्द करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலை ரத்துசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జవాబును రద్దు చేయండి"
           }
         }
       }
@@ -3481,6 +3568,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కోడ్ అంగీకరించబడలేదు"
+          }
+        }
+      }
+    },
+    "Commenting on %@" : {
+      "comment" : "VoiceOver's name for the bar above the composer while the person comments on a post or a status: the name of the person who posted it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commenting on %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ पर टिप्पणी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ க்குக் கருத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ పై వ్యాఖ్య"
           }
         }
       }
@@ -4380,6 +4496,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సవరించబడింది"
+          }
+        }
+      }
+    },
+    "Editing" : {
+      "comment" : "VoiceOver's name for the bar above the composer while the person changes a message they sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संपादित कर रहे हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திருத்துகிறீர்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సవరిస్తున్నారు"
           }
         }
       }
