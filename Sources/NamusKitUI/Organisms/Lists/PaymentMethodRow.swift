@@ -3,11 +3,11 @@ import SwiftUI
 /// A way to pay, as the content of a row people choose in a ``ChoiceGroup``: its logo, its name, a line about it, any
 /// fee it adds, and a badge, such as "Popular".
 ///
-/// The app passes everything it shows: the logo as an image of its own, the words, and the fee as a ``Price``; the
-/// kit draws them and takes no payment. The fee shows beside the name, "₹40 fee", in the person's locale, so a cost
-/// is seen before the method is chosen; a fee of zero adds nothing, so it shows as no fee. The ``ChoiceGroup`` around the row draws its mark, takes the tap, and shows why
-/// it can't be chosen where the app gives a reason. The logo grows with the text, up to twice its size, and at the
-/// accessibility text sizes the badge and the fee go under the name.
+/// The app passes everything it shows: the logo as an image of its own, the words, and the fee as a ``Price``; the kit
+/// draws them and takes no payment. The fee shows beside the name, "₹40 fee", in the person's locale, so a cost is seen
+/// before the method is chosen; a fee of zero adds nothing, so it shows as no fee. The ``ChoiceGroup`` around the row
+/// draws its mark, takes the tap, and shows why it can't be chosen where the app gives a reason. The logo grows with
+/// the text, up to twice its size, and at the accessibility text sizes the badge and the fee go under the name.
 ///
 /// ```swift
 /// ChoiceGroup("Pay with", options: methods, selection: $methodID) { method in

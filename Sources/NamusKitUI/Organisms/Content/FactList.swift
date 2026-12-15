@@ -19,7 +19,8 @@ import SwiftUI
 ///
 /// VoiceOver reads the title as a heading, then each fact as one element, its label then its value, or "Hidden"; "Show
 /// all" is a button in the header, which goes once it's used, so VoiceOver moves on to the first fact it revealed. The
-/// facts wrap rather than being cut short, and at the accessibility text sizes each value goes under its label. Its padding and row spacing come from ``FactListTokens``.
+/// facts wrap rather than being cut short, and at the accessibility text sizes each value goes under its label. Its
+/// padding and row spacing come from ``FactListTokens``.
 ///
 /// It writes to the log under "ui.fact-list": at info a person showing all, and at debug how many facts that revealed.
 /// Never a label or a value.

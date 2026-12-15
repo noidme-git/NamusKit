@@ -22,8 +22,9 @@ import SwiftUI
 ///
 /// VoiceOver reads the picker as a container named by its title, and each swatch as a button named by its colour,
 /// "Navy, selected" or "Olive, unavailable"; Voice Control answers to each name. "+3" goes once it's used, so VoiceOver
-/// moves on to the first swatch it showed. Choosing plays the theme's selection haptic. Each swatch takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring under a
-/// keyboard. Its spacing comes from ``SwatchPickerTokens``; each swatch's look from the theme's swatch values.
+/// moves on to the first swatch it showed. Choosing plays the theme's selection haptic. Each swatch takes taps over at
+/// least ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard. Its spacing comes from
+/// ``SwatchPickerTokens``; each swatch's look from the theme's swatch values.
 ///
 /// It writes to the log under "ui.swatch-picker": at info each swatch a person chooses, by position, and a person
 /// showing all; at debug the choice whenever it changes, by position, and a choice that's unavailable. Never a name.
