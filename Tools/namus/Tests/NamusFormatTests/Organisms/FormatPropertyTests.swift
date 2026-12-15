@@ -127,10 +127,19 @@ struct FormatPropertyTests {
     }
 
     @Test(arguments: Chain.allCases)
-    func aChainAsLongAsTheSizeLimitFormats(chain: Chain) {
+    func aChainAsLongAsTheSizeLimitFormatsOrIsRefusedForItsSize(chain: Chain) {
+        // A file as large as a file may be (4.13) is formatted to the end. Its canonical form fits in a source file
+        // and is its own canonical form; when that form wouldn't fit (a chain of calls breaks every `()`), the file
+        // is refused with N1054.
         let largest = chain.file(upTo: Lexer.maximumFileBytes)
-        #expect(Self.formatted(largest) != nil)
-        // A smaller file, so that its canonical form, which may be longer, is still under the limit.
+        switch CanonicalFormat.format(largest) {
+        case .formatted(let once):
+            #expect(once.count <= Lexer.maximumFileBytes, "\(chain)")
+            #expect(Self.formatted(SourceFile(path: "A.nms", bytes: once)) == once, "\(chain)")
+        case .refused(let error):
+            #expect(error.code.description == "N1054" && error.rule == "4.13", "\(chain): \(error.message)")
+        }
+        // A smaller file, so that its canonical form, which may be longer, is under the limit.
         let file = chain.file(upTo: Lexer.maximumFileBytes / 8)
         guard let once = Self.formatted(file) else {
             Issue.record("\(chain): refused")

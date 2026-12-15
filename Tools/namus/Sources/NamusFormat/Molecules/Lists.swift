@@ -3,7 +3,7 @@ import NamusSyntax
 /// A list of items (spec 6.8): the items directly inside one construct, from its first token to its last.
 struct ItemList {
     /// How a list's items are laid out.
-    enum Shape: Equatable {
+    enum Shape: Hashable {
         /// The file's imports and declarations.
         case file
         /// A block's items, each on its own lines, in `order`, with a member block's blank lines or any other list's.

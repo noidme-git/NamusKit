@@ -2,7 +2,7 @@ import NamusSyntax
 
 /// The order the canonical format prints a list's items in (spec 6.6, 6.7). Each item has a rank, and items of the
 /// same rank keep their order: the order of statements is behaviour, so it never changes.
-enum ItemOrder: Equatable {
+enum ItemOrder: Hashable {
     /// As written: statements, fields, cases, arms, the properties of an entry or an endpoint.
     case source
     /// A member block, by the groups of 6.7.

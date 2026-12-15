@@ -141,6 +141,18 @@ struct FormatCommandTests {
         #expect(Tool.run(["fmt", "bad"], fileSystem: files).status == 0)
         #expect(Tool.run(["fmt", "--check", "bad"], fileSystem: files).status == 0)
     }
+
+    @Test func aFileWithNoCanonicalFormIsReportedAndLeftAsItIs() {
+        // Printed in 6.7's order, the clause that ends with `<=` would take the next member as its operands (spec
+        // question 11), so the file has no canonical form that keeps it: N1054, and the file isn't written.
+        let written = "prompt summary() -> string plain {\n  instructions \"Write one line.\"\n  never length <=\n}\n"
+        let files = MemoryFileSystem(["A.nms": written])
+        let result = FormatCommand(fileSystem: files).run(paths: ["A.nms"], check: false, json: false)
+        #expect(result.output.hasPrefix("A.nms:1:34: error N1054 notFormattable: "))
+        #expect(result.errorOutput == "")
+        #expect(result.status == 1)
+        #expect(files.text(of: "A.nms") == written)
+    }
 }
 
 /// Files a command can read but never write, so a test sees that nothing was written.

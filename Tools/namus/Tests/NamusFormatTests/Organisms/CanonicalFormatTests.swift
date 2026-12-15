@@ -54,17 +54,45 @@ struct CanonicalFormatTests {
         #expect([span.line, span.column] == [2, 31])
     }
 
-    @Test func aClauseThatEndsWithAnOperatorKeepsItsMeaningWhenMembersAreOrdered() {
+    @Test func aFileWhoseCanonicalFormWouldReadDifferentlyIsRefused() throws {
         // A phrase may end with a comparison operator (5.10), after which no NEWLINE comes (4.7), so such a clause
-        // can only stand last in its block. 6.7 orders `never` before `instructions`, and the next line is then read
-        // as more operands of the phrase: no layout keeps both 6.7's order and the tree (FP2). A spec question.
+        // can only stand last in its block. 6.7 orders `never` before `instructions`, and printed in that order the
+        // next line would read as more operands of the phrase: the block would hold one member, not two (FP2). The
+        // formatter refuses the file rather than change it (spec question 11).
         let written = "prompt summary() -> string plain {\n  instructions \"Write one line.\"\n  never length <=\n}\n"
-        let once = Self.formatted(written)
-        withKnownIssue("6.7 orders a clause that ends with an operator before another member") {
-            let before = FileMeaning(SourceFile(path: "A.nms", text: written))
-            #expect(before.treeDifference(from: FileMeaning(SourceFile(path: "A.nms", text: once))) == nil)
-            #expect(Self.formatted(once) == once)
+        let file = SourceFile(path: "A.nms", text: written)
+        #expect(Parser.parse(file).firstError == nil)
+        guard case .refused(let error) = CanonicalFormat.format(file) else {
+            Issue.record("The file was formatted")
+            return
         }
+        #expect(error.code.description == "N1054")
+        #expect(error.code.name == "notFormattable")
+        #expect(error.rule == "6.1")
+        // The span is the block whose items would change, from its `{` to its `}`.
+        let span = try #require(error.location.flatMap { if case .span(let span) = $0 { span } else { nil } })
+        #expect([span.line, span.column] == [1, 34])
+        #expect(Array(file.bytes[span.range]) == Array(written.utf8.dropFirst(33).dropLast()))
+        #expect(CanonicalFormat.check(file) == error)
+    }
+
+    @Test func aFileWhoseCanonicalFormWouldBeOverTheSizeLimitIsRefused() {
+        // 6,500 statements at the start of their lines inside a function: 65,033 bytes, under the 65,536 a source
+        // file may hold (4.13). Each is indented two spaces in the canonical form, which would then be 78,035 bytes
+        // and wouldn't read (N1002), so the formatter refuses the file.
+        let text = "func f() -> integer {\n" + String(repeating: "let a = 1\n", count: 6_500) + "return 1\n}\n"
+        let file = SourceFile(path: "A.nms", text: text)
+        #expect(text.utf8.count == 65_033)
+        #expect(Parser.parse(file).firstError == nil)
+        guard case .refused(let error) = CanonicalFormat.format(file) else {
+            Issue.record("The file was formatted")
+            return
+        }
+        #expect(error.code.description == "N1054")
+        #expect(error.rule == "4.13")
+        #expect(error.location == nil)
+        #expect(error.message.contains("78,035 bytes"))
+        #expect(error.message.contains("65,536"))
     }
 
     /// The canonical form of `text`, or the refusal's code and message.
