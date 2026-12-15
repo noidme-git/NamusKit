@@ -22,11 +22,12 @@ struct DeclarationChecker {
     }
 
     /// Checks the body of every declaration of `project`'s readable files, then the names of the manifest's
-    /// `needs` against the capabilities the bodies use, and what sensitive decisions decide through the components
-    /// they draw (8.6).
+    /// `needs` against the capabilities the bodies use, what sensitive decisions decide through the components
+    /// they draw (8.6), and the files of the bundled content that sources read (8.8.5).
     mutating func check(_ project: ReadProject, into findings: inout Findings) {
         var used: Set<String> = []
         var components = ComponentDecisions()
+        var bundled: Set<EndpointSignature.Bundled> = []
         for tree in project.sources where tree.firstError == nil {
             var checker = FileChecker(context: context, tree: tree, findings: findings, model: model)
             checker.checkFile()
@@ -34,9 +35,11 @@ struct DeclarationChecker {
             model = checker.model
             used.formUnion(checker.usedCapabilities)
             components.formUnion(checker.components)
+            bundled.formUnion(checker.bundledReads)
         }
         CapabilityNeeds.check(context.scope.app, used: used, vocabulary: context.vocabulary, into: &findings)
         components.report(into: &findings)
+        BundledContent.check(bundled, in: project, into: &findings)
     }
 }
 

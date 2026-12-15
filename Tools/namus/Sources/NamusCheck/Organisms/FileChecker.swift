@@ -47,6 +47,8 @@ struct FileChecker {
     var sensitiveRequests: Set<String> = []
     /// What the components of the file hold, and the component calls its sensitive decisions draw (8.6).
     var components = ComponentDecisions()
+    /// The bundled content the sources of the file read (8.8.5).
+    var bundledReads: Set<EndpointSignature.Bundled> = []
 
     /// A check of `tree`, which adds to `findings` and `model`.
     init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {

@@ -243,6 +243,7 @@ extension FileChecker {
             return false
         }
         if context.signatures.takesSensitiveValues(endpoint) { sensitiveRequests.insert(source) }
+        if let bundled = endpoint.bundled { bundledReads.insert(bundled) }
         let arguments = node.node(.arguments)
         let enclosing = reading
         reading = .plain

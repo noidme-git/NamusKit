@@ -155,10 +155,16 @@ struct SignatureReading {
                 properties.first { $0.tokens.first.map(tree.text) == property }?.nodes.last
                     .flatMap { $0.kind == .implicitMemberExpression ? $0.ownTokens.last.map(tree.text) : nil }
             }
+            let bundled = properties.first { $0.tokens.first.map(tree.text) == "bundled" }?.nodes.last
             endpoints[declared.name] = EndpointSignature(
                 parameters: parameters, result: result, kind: kind, method: implicitMember(of: "method"),
                 isResultSensitive: resultSpec.flatMap { Mark(of: $0, in: tree) } == .sensitive,
-                backend: implicitMember(of: kind == .socket ? "socket" : "backend"))
+                backend: implicitMember(of: kind == .socket ? "socket" : "backend"),
+                bundled: bundled.flatMap { literal in
+                    guard literal.kind == .literalExpression, let token = literal.tokens.first,
+                          let name = tree.value(ofString: token)?.plainText else { return nil }
+                    return EndpointSignature.Bundled(name: name, file: tree.source.path, span: literal.span)
+                })
         }
         return endpoints
     }

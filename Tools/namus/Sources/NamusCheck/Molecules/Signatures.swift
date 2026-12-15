@@ -35,6 +35,16 @@ struct Symbol: Sendable {
 /// An endpoint's signature (8.8.5): its parameters, its result, and where its data comes from, which makes a call
 /// of it an effect (8.11.2) or the value of a source (8.8.6).
 struct EndpointSignature: Sendable {
+    /// The bundled content an endpoint reads (8.8.5): the name its `bundled` gives, and where the string literal is.
+    struct Bundled: Hashable, Sendable {
+        /// The name, which names the project's file `data/<name>.json`.
+        let name: String
+        /// The library file the literal is in.
+        let file: String
+        /// The string literal.
+        let span: SourceSpan
+    }
+
     /// Its parameters, in order.
     let parameters: [Symbol]
     /// Its result type.
@@ -47,6 +57,8 @@ struct EndpointSignature: Sendable {
     let isResultSensitive: Bool
     /// The backend entry its `backend` or its `socket` names.
     let backend: String?
+    /// The bundled content it reads, when its `bundled` is a plain string literal.
+    let bundled: Bundled?
 
     /// Whether it has a `backend` property, which makes a call of it an effect (8.11.2).
     var hasBackend: Bool { kind == .backend }
