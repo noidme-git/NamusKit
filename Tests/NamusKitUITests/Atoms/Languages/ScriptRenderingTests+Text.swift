@@ -24,6 +24,19 @@ extension ScriptRenderingTests {
         #expect(try differs(Text(1_204, format: .number)))
     }
 
+    /// A running time draws the second it's drawn in, so two drawings a moment apart can show two seconds and differ
+    /// whatever digits they're in: the check passes only where the drawings in Latin digits on either side of the
+    /// native one match.
+    @Test("The counting digit check finds a running time fixed to Latin digits, and passes one in the locale's digits")
+    func countingDigitsCheck() throws {
+        let sample = ScriptSample.hindi
+        let running = Text(timerInterval: Date.now.addingTimeInterval(-3_725)...Date.distantFuture, countsDown: false)
+        #expect(try TextScripts.drawsNativeDigitsWhileCounting(running, sample: sample, textSize: .large) == true)
+        // Counted in a locale of its own, as a view that ignores the reader's locale counts it.
+        let fixed = running.environment(\.locale, Self.latinDigits)
+        #expect(try TextScripts.drawsNativeDigitsWhileCounting(fixed, sample: sample, textSize: .large) == false)
+    }
+
     @Test("The whole-words check finds words cut short to an ellipsis in a narrow space, and passes words that wrap")
     func wholeWordsCheck() throws {
         let words = Text(verbatim: ScriptSample.telugu.title)
@@ -77,6 +90,16 @@ extension ScriptRenderingTests {
         for (name, length) in lengths {
             try TextScripts.expectNativeDigits(DurationText(length), sample: sample, textSize: textSize, name)
         }
+    }
+
+    @Test(
+        "A running time, which the system counts as it draws it, is drawn in the script's own digits",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func runningDurationText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        // Started an hour, two minutes and five seconds ago: "1:02:05", and counting.
+        let running = DurationText(since: .now.addingTimeInterval(-3_725))
+        try TextScripts.expectNativeDigitsWhileCounting(running, sample: sample, textSize: textSize, "running")
     }
 
     @Test(
@@ -212,6 +235,54 @@ enum TextScripts {
             "\(name): drawn in the script's digits",
             sourceLocation: sourceLocation
         )
+    }
+
+    /// How many times a check of digits the system counts draws its three drawings again, where a second turns
+    /// during them. A try takes a small part of a second, so a second turns during every try only on a machine that
+    /// draws three views more slowly than a second.
+    nonisolated static let countingTries = 10
+
+    /// Whether `view`, whose digits the system counts as it draws them, such as a running time's, draws them in
+    /// `sample`'s own digits: drawn in the same language with Latin digits, just before and just after, it looks
+    /// different. A time that counts one way never shows a second twice, so where the two drawings in Latin digits
+    /// look alike, all three show the same second; where they don't, the three are drawn again, up to
+    /// ``countingTries`` times. Nil where a second turned during every try.
+    static func drawsNativeDigitsWhileCounting(
+        _ view: some View,
+        sample: ScriptSample,
+        textSize: DynamicTypeSize
+    ) throws -> Bool? {
+        func drawn(_ locale: Locale) throws -> ScriptDrawing.Drawn {
+            try ScriptDrawing.draw(view.textMarkRoom(), textSize: textSize, locale: locale)
+        }
+        for _ in 0..<countingTries {
+            let before = try drawn(sample.latinDigits)
+            let native = try drawn(sample.nativeDigits)
+            let after = try drawn(sample.latinDigits)
+            if !ScriptDrawing.differ(before, after) {
+                return ScriptDrawing.differ(native, before)
+            }
+        }
+        return nil
+    }
+
+    /// Checks, as ``expectNativeDigits(_:sample:textSize:width:_:sourceLocation:)`` does, a view whose digits the
+    /// system counts as it draws them, such as a running time: it keeps inside its frame in `sample`'s language with
+    /// the script's own digits, and draws its digits in them (``drawsNativeDigitsWhileCounting(_:sample:textSize:)``).
+    static func expectNativeDigitsWhileCounting(
+        _ view: some View,
+        sample: ScriptSample,
+        textSize: DynamicTypeSize,
+        _ name: String,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        try expectInside(view, textSize: textSize, locale: sample.nativeDigits, name, sourceLocation: sourceLocation)
+        let isNative = try #require(
+            try drawsNativeDigitsWhileCounting(view, sample: sample, textSize: textSize),
+            "\(name): a second turned during every try",
+            sourceLocation: sourceLocation
+        )
+        #expect(isNative, "\(name): drawn in the script's digits", sourceLocation: sourceLocation)
     }
 
     /// A view's words drawn on one line, and wrapped in a space half as wide.
