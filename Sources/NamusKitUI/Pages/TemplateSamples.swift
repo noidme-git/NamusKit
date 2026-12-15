@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
-/// flow of steps on its second step, with its progress and bar; and a settings page.
+/// flow of steps on its second step, with its progress and bar; a contact's info page; and a settings page.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -12,6 +12,7 @@ enum TemplateSample: String, CaseIterable {
     case gridTemplateLoading
     case detailTemplate
     case stepFlowTemplate
+    case infoTemplate
     case settingsTemplate
 }
 
@@ -100,7 +101,7 @@ struct TemplateSampleView: View {
                 ActionBar(primary: BarAction(Text(verbatim: "Continue")) { flow.next() })
             }
             .frame(width: Self.width, height: Self.height)
-        case .settingsTemplate:
+        case .infoTemplate, .settingsTemplate:
             pageSample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -110,6 +111,23 @@ struct TemplateSampleView: View {
     @ViewBuilder
     private var pageSample: some View {
         switch sample {
+        case .infoTemplate:
+            InfoTemplate(String("Asha Rao"), subtitle: Text(verbatim: "Available")) {
+                Section {
+                    ListRow(Text(verbatim: "Mute notifications"), trailing: { Text(verbatim: "Off") })
+                    ListRow(Text(verbatim: "Disappearing messages"), trailing: { Text(verbatim: "Off") })
+                }
+            } photo: {
+                Avatar("Asha Rao", size: .extraLarge)
+            } identifier: {
+                CopyableText("@asha.rao")
+            } actions: {
+                ActionTile(Text(verbatim: "Message"), systemImage: "message.fill") {}
+                ActionTile(Text(verbatim: "Audio"), systemImage: "phone.fill") {}
+                ActionTile(Text(verbatim: "Video"), systemImage: "video.fill") {}
+            } destructive: {
+                Button(role: .destructive) {} label: { Text(verbatim: "Block Asha Rao") }
+            }
         case .settingsTemplate:
             SettingsTemplate {
                 Section {

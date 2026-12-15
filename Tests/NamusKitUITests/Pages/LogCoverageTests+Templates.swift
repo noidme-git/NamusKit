@@ -10,6 +10,7 @@ extension LogCoverageTests {
         case .gridTemplate, .gridTemplateLoading: .writes(.gridTemplate)
         case .detailTemplate: .writes(.detailTemplate)
         case .stepFlowTemplate: .writes(.stepFlowTemplate)
+        case .infoTemplate: .writes(.infoTemplate)
         case .settingsTemplate: .writes(.settingsTemplate)
         }
     }
@@ -136,6 +137,35 @@ extension LogCoverageTests {
             Written(.notice, "navigated from=2 to=1"),
             Written(.notice, "disappeared"),
             Written(.warning, "stepBlocked step=2")
+        ]
+    }
+
+    /// Draws an ``InfoTemplate`` loading, then loaded, which brings its one section into view, then gone; then pulls
+    /// it.
+    static func driveInfoTemplate(_ log: Log) -> [Written] {
+        func info(_ phase: ContentPhase, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                InfoTemplate(appText, subtitle: Text(verbatim: appText), phase: phase) {
+                    Section {
+                        Text(verbatim: appText)
+                    } header: {
+                        Text(verbatim: appText)
+                    }
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(info(.loading))
+        stage.show(info(.loaded))
+        stage.show(info(.loaded, isShown: false))
+        InfoTemplateEvents(log: log).refreshPulled()
+        return [
+            Written(.notice, "appeared phase=loading"),
+            Written(.notice, "phaseChanged phase=loaded"),
+            Written(.notice, "sectionVisible index=0"),
+            Written(.notice, "disappeared"),
+            Written(.info, "refreshPulled")
         ]
     }
 

@@ -270,6 +270,7 @@ extension LogCoverageTests {
         case .gridTemplate: driveGridTemplate(log)
         case .detailTemplate: driveDetailTemplate(log)
         case .stepFlowTemplate: driveStepFlowTemplate(log)
+        case .infoTemplate: driveInfoTemplate(log)
         case .settingsTemplate: driveSettingsTemplate(log)
         }
     }

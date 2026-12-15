@@ -28,7 +28,8 @@ import SwiftUI
 ///
 /// - Made of: a shape in the palette's fill and the theme's corners.
 /// - Used by: ``LoadedImage`` while it loads with no preview, the placeholders of ``DetailTemplate``, ``GridTemplate``,
-///   ``ListTemplate`` and ``SettingsTemplate``, and `skeleton(_:)` containers, in an app's loading rows and cards.
+///   ``InfoTemplate``, ``ListTemplate`` and ``SettingsTemplate``, and `skeleton(_:)` containers, in an app's loading
+///   rows and cards.
 public struct SkeletonBlock: View {
     /// The shape of a block.
     public enum Kind: Sendable, Hashable, CaseIterable {

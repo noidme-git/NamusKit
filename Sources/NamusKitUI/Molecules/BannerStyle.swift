@@ -48,9 +48,9 @@ extension View {
     /// area inset, where it stays as the content scrolls.
     ///
     /// - Made of: an environment value the banners below read.
-    /// - Used by: the templates' offline bar in ``DetailTemplate``, ``GridTemplate``, ``ListTemplate``,
-    ///   ``SettingsTemplate`` and ``StepFlowTemplate``, and an app's screens with a banner about the whole screen, such
-    ///   as "You're offline".
+    /// - Used by: the templates' offline bar in ``DetailTemplate``, ``GridTemplate``, ``InfoTemplate``,
+    ///   ``ListTemplate``, ``SettingsTemplate`` and ``StepFlowTemplate``, and an app's screens with a banner about the
+    ///   whole screen, such as "You're offline".
     ///
     /// - Parameter style: How the banners sit on their screen.
     public func bannerStyle(_ style: BannerStyle) -> some View {
