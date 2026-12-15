@@ -55,6 +55,28 @@ extension LogCoverageTests {
             Written(.info, "copied")
         ]
     }
+
+    /// Shows a ``Bubble`` that failed to send, with a quote, then tries again and opens the quote through the seams
+    /// they call, and returns what it writes.
+    static func driveBubble(_ log: Log) -> [Written] {
+        let quote = QuoteSummary(author: Text(verbatim: appText), colorSeed: appText, content: .unavailable)
+        let retry = {}
+        _ = Stage(
+            Bubble(side: .trailing, run: .first, date: .distantPast, status: .failed, quote: quote, onRetry: retry) {
+                Text(verbatim: appText)
+            }
+            .frame(width: 360)
+            .log(log)
+        )
+        let events = BubbleEvents(log: log)
+        BubbleLook.retry(events: events) {}
+        BubbleLook.quoteTapped(events: events) {}
+        return [
+            Written(.debug, "appeared side=trailing run=first"),
+            Written(.info, "retryTapped"),
+            Written(.info, "quoteTapped")
+        ]
+    }
 }
 
 extension LogCoverageTests.SilentComponent {

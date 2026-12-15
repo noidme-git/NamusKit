@@ -12,7 +12,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 |---|---|---|
 | ``Chip``, ``ChipToggleStyle`` | ``ChipTokens`` | Padding, spacing, the title's weight and size, shape, material, edge, selected tone |
 | ``IconButton`` | ``IconButtonTokens`` | Width at each control size, the symbol's share and weight, shape |
-| ``BubbleShape`` | ``BubbleTokens`` | Whether a run's first bubble has a tail |
+| ``BubbleShape``, ``Bubble`` | ``BubbleTokens`` | Whether a run's first bubble has a tail; a bubble's padding and spacing |
 | ``HistogramRow`` | ``HistogramRowTokens`` | The bar's tone, the selected surface's tone, padding |
 | ``SwipeActionBar`` | ``SwipeActionBarTokens`` | Spacing, the buttons' control sizes |
 | ``SearchField`` | ``SearchFieldTokens`` | The search and clear symbols |

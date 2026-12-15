@@ -41,6 +41,8 @@ extension LogCoverageTests {
             .writes(.recordingBar)
         case .composer, .composerReadOnly:
             .writes(.composer)
+        case .bubble, .bubbleFailed:
+            .writes(.bubble)
         }
     }
 

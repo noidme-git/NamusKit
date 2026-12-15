@@ -546,6 +546,9 @@ it's made of and what uses it.
 - ``PersonTitle``
 - ``RecordingBar``
 - ``Composer``
+- ``Bubble``
+- ``BubbleSender``
+- ``BubbleForwarding``
 
 ### Organisms: media
 

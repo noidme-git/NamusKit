@@ -35,7 +35,7 @@ import SwiftUI
 /// - Made of: the author's name in a text look and the person's colour, a bar in that colour, an ``Icon`` for the kind
 ///   of content, the excerpt or the kind's word in a text role, a ``DurationText`` for a length, a ``LoadedImage`` for
 ///   the thumbnail, a ``TextMarkRoom``, and, with `onTap`, a `Button` in the kit's mark style.
-/// - Used by: ``QuoteBar``, and an app's replies.
+/// - Used by: ``Bubble``'s quote, ``QuoteBar``, and an app's replies.
 public struct QuoteBlock: View {
     private let quote: QuoteSummary
     private let surface: SurfaceRole

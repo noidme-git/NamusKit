@@ -288,6 +288,7 @@ extension WebsiteGalleryTests {
         "chat.voiceClipPlayerPaused", "chat.voiceClipPlayerPlaying",
         "chat.quoteBar", "chat.quoteBarEdit", "chat.personTitle", "chat.personTitleComposing",
         "chat.recordingBar", "chat.recordingBarPaused", "chat.composer", "chat.composerReadOnly",
+        "chat.bubble", "chat.bubbleFailed",
         "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
         "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
         "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",

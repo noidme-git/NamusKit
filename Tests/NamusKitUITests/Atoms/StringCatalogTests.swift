@@ -132,7 +132,9 @@ struct StringCatalogTests {
         // A long list's index.
         "Index",
         // A composer's attach button.
-        "Attach"
+        "Attach",
+        // A message's bubble.
+        "Forwarded", "Forwarded many times"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

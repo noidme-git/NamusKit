@@ -3,8 +3,8 @@ import SwiftUI
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
 /// message, a quote of an earlier one and a link's preview; a conversation's row in a list of them; the bar above the
-/// composer for a reply or an edit; the title of a conversation with one person; the bar of a voice recording; and the
-/// composer itself.
+/// composer for a reply or an edit; the title of a conversation with one person; the bar of a voice recording; the
+/// composer itself; and a message's bubble.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -53,6 +53,8 @@ enum ChatSample: String, CaseIterable {
     case recordingBarPaused
     case composer
     case composerReadOnly
+    case bubble
+    case bubbleFailed
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -211,6 +213,8 @@ struct ChatSampleView: View {
             .frame(width: Self.width)
         case .composer, .composerReadOnly:
             Self.composer(isReadOnly: sample == .composerReadOnly)
+        case .bubble, .bubbleFailed:
+            Self.bubbles(isFailed: sample == .bubbleFailed)
         }
     }
 
@@ -358,3 +362,37 @@ extension ChatSampleView {
     }
 }
 
+extension ChatSampleView {
+    /// Ada's forwarded message in a group, quoted by the person's answer; or the person's answer, failed to send.
+    static func bubbles(isFailed: Bool) -> some View {
+        let quote = QuoteSummary(
+            author: Text(verbatim: author),
+            colorSeed: author,
+            content: .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
+        )
+        let retry = {}
+        return VStack(spacing: 8) {
+            if !isFailed {
+                Bubble(
+                    side: .leading,
+                    run: .first,
+                    date: moment,
+                    sender: BubbleSender(Text(verbatim: author), colorSeed: author),
+                    forwarding: .once
+                ) {
+                    Text(verbatim: "See you at the station at five")
+                }
+            }
+            Bubble(
+                side: .trailing,
+                date: moment,
+                status: isFailed ? .failed : .read,
+                quote: quote,
+                onRetry: isFailed ? retry : nil
+            ) {
+                Text(verbatim: "On my way")
+            }
+        }
+        .frame(width: width)
+    }
+}

@@ -5196,6 +5196,64 @@
         }
       }
     },
+    "Forwarded" : {
+      "comment" : "Small words over a message that someone forwarded into this conversation from another one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forwarded"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ॉरवर्ड किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫార్వర్డ్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "Forwarded many times" : {
+      "comment" : "Small words over a message that was forwarded from one conversation to the next many times, as a chain message is.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forwarded many times"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कई बार फ़ॉरवर्ड किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பலமுறை முன்அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చాలాసార్లు ఫార్వర్డ్ చేయబడింది"
+          }
+        }
+      }
+    },
     "Free" : {
       "comment" : "A price of zero: what costs nothing.",
       "localizations" : {
@@ -10232,7 +10290,7 @@
       }
     },
     "Try Again" : {
-      "comment" : "The name of a button that tries again something that failed: loading what a screen shows, playing a voice message, or sending or downloading a file.",
+      "comment" : "The name of a button that tries again something that failed: loading what a screen shows, playing a voice message, sending a message, or sending or downloading a file.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

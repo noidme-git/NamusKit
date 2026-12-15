@@ -28,7 +28,7 @@ import SwiftUI
 /// Don't use it for choosing a reaction: that's ``ReactionPicker``.
 ///
 /// - Made of: a ``Chip`` for each reaction, with a ``CountText`` beside an emoji, wrapped as a ``FlowStack`` wraps.
-/// - Used by: an app's message bubbles and posts.
+/// - Used by: ``Bubble``, and an app's posts.
 public struct ReactionStrip: View {
     private let reactions: [ReactionSummary]
     private let onTap: (ReactionSummary.ID) -> Void

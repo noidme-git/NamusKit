@@ -73,6 +73,11 @@ extension AccessibilityCoverageTests {
             .element(ComposerTests.attach)
         case .composerReadOnly:
             .system("the app's reason is text the system reads, alone, in place of the field and its buttons")
+        case .bubble:
+            // Each bubble one element: the sender, "Forwarded", the quote, the words, the time and the ticks.
+            .element(BubbleLook.accessibility(offersRetry: false))
+        case .bubbleFailed:
+            .element(BubbleLook.accessibility(offersRetry: true))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

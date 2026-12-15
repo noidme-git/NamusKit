@@ -125,7 +125,7 @@ enum KitWords {
             bundle: #bundle,
             comment: """
                 The name of a button that tries again something that failed: loading what a screen shows, playing a \
-                voice message, or sending or downloading a file.
+                voice message, sending a message, or sending or downloading a file.
                 """
         )
     }

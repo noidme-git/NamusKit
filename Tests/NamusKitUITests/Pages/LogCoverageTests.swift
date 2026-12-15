@@ -309,6 +309,7 @@ extension LogCoverageTests {
         case .profileCard: driveProfileCard(log)
         case .recordingBar: driveRecordingBar(log)
         case .composer: driveComposer(log)
+        case .bubble: driveBubble(log)
         case .mediaViewer: driveMediaViewer(log)
         }
     }
