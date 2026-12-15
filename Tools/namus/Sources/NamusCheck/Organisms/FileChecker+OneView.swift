@@ -1,8 +1,8 @@
 import NamusSyntax
 
-// One view (spec 8.10.2): a slot fill, the content of an atom, the block of a `for`, `body`, `bottom`, the block of
-// a `ToolbarItem`, a component's root and an arm of a `match` over a source each hold one view, which is what their
-// statements give once lowered (9.6).
+// One view (spec 8.10.2): the root view of a screen or a component, a slot fill, the content of an atom, the block of
+// a `for`, `bottom`, the block of a `ToolbarItem` and an arm of a `match` over a source each hold one view, which is
+// what their statements give once lowered (9.6).
 
 extension FileChecker {
     /// The statements among `statements` that give a node once lowered (9.6), in order: a call, a `for`, and a
@@ -32,12 +32,15 @@ extension FileChecker {
     }
 
     /// The rule of one view: `statements`, which stand where one view goes, give exactly one node. None is N0403 at
-    /// `opening`, the place's opening `{` or a component's name; more than one is D25, at the first token of the
-    /// statement that gives the second.
-    mutating func oneView(_ statements: [SyntaxNode], opening: SourceSpan) {
+    /// `opening`, the place's opening `{` or the name of a screen or a component, with the message `missing`; more
+    /// than one is D25, at the first token of the statement that gives the second.
+    mutating func oneView(
+        _ statements: [SyntaxNode], opening: SourceSpan,
+        missing: String = "One view goes here, and nothing here draws one."
+    ) {
         let givers = nodeGivers(statements)
         if givers.isEmpty {
-            report(.missingProperty, at: opening, rule: "8.10.2", "One view goes here, and nothing here draws one.")
+            report(.missingProperty, at: opening, rule: "8.10.2", missing)
         } else if givers.count > 1, let first = givers[1].tokens.first {
             reportLater("more than one view where one goes", at: span(first))
         }

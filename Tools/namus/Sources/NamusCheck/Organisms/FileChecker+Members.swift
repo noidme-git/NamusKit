@@ -54,8 +54,8 @@ extension FileChecker {
     /// The members a component has only in a later revision (D12).
     private static let laterComponentMembers: Set<MemberKind> = [.state, .source, .action, .alert, .handler]
 
-    /// A screen's or a component's scope and members: first the names every member sees, then each member. A
-    /// screen without `body` is N0403 at its name (8.8.2).
+    /// A screen's or a component's scope and members: first the names every member sees, then each member. Its view
+    /// statements are its root view, which holds one view: none is N0403 at its name (8.8.2, 8.8.3, 8.10.2).
     private mutating func body(of node: SyntaxNode, _ kind: DeclarationKind) {
         guard let nameToken = node.declaredName(in: tree) else { return }
         let members = self.members(of: node, kind)
@@ -82,13 +82,9 @@ extension FileChecker {
                 self.member(member.node, member.kind, in: scope)
             }
         }
-        if kind == .screen, !members.contains(where: { $0.kind == .body }) {
-            report(.missingProperty, at: span(nameToken), rule: "8.8.2", found: "body",
-                   "A screen has a `body`, which holds its view. Add `body { … }`.")
-        }
-        if kind == .component {
-            oneView(members.filter { $0.kind == .view }.map(\.node), opening: span(nameToken))
-        }
+        oneView(members.filter { $0.kind == .view }.map(\.node), opening: span(nameToken),
+                missing: "A \(kind == .screen ? "screen" : "component") draws its root view, and this one has none. "
+                    + "Write the view it draws among its members, such as `Text(\"…\")`.")
         reportCapabilitiesOutsidePersonsActions()
         settleDecisions(of: kind)
     }
@@ -131,7 +127,7 @@ extension FileChecker {
             scope.owner = .action(text(name))
             actionBlock(member.node(.block), runFrom: .action(text(name)), in: scope)
         case .alert: alert(member, in: scope)
-        case .body, .bottom:
+        case .bottom:
             viewBlock(member.node(.block), in: scope)
             oneView(in: member.node(.block))
         case .toolbar: toolbarBlock(member.node(.block), in: scope)

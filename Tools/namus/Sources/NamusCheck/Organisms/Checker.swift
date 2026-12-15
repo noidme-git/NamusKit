@@ -7,7 +7,7 @@ import NamusSyntax
 /// those steps is then held to the bounds of the IR that its source can break (8.12).
 ///
 /// ```swift
-/// let checked = Checker.check([ProjectFile(path: "Home.nms", text: "screen Home() {\n  body {}\n}\n")],
+/// let checked = Checker.check([ProjectFile(path: "Home.nms", text: "screen Home() {\n  Text(\"Hi\")\n}\n")],
 ///                             with: .conformance)
 /// checked.firstError?.code   // N0201, missingManifest: the folder has no `app.nms`
 /// ```
