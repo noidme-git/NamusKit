@@ -44,7 +44,10 @@ struct BodyBlockFixTests {
         // A doc comment documents the block: it would document the first view instead.
         "screen A() {\n  /// The view.\n  body {\n    Text(\"a\")\n  }\n}\n",
         // The block's `}` is not where reading ends it: the `(` is never closed.
-        "screen A() {\n  body {\n    Text(\"a\"\n  }\n}\n"
+        "screen A() {\n  body {\n    Text(\"a\"\n  }\n}\n",
+        // A `body` block inside the block: unwrapping one level would leave it, and N1051 with it.
+        "screen A() {\n  body {\n    body {\n      Text(\"a\")\n    }\n  }\n}\n",
+        "component Card() {\n  body {\n    // The card.\n    body  {\n      Text(\"a\")\n    }\n  }\n}\n"
     ])
     func noFixWhereTheLayoutMakesItUncertain(text: String) throws {
         let error = try #require(parsed(text).firstError)

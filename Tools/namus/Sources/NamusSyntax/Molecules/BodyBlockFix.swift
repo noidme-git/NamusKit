@@ -18,6 +18,7 @@
 ///   Every line moves out by the same two spaces, a block string's lines and its closing `"""` too, so a block string
 ///   keeps its value (4.11.5). A line of spaces and tabs alone keeps what it has beyond them.
 /// - No doc comment stands before `body`. It documents the block, and would document the first view instead.
+/// - No line between starts with `body` and then `{`: unwrapping one level would leave that block, and N1051 with it.
 enum BodyBlockFix {
     /// One level of indentation (6.3).
     private static let level: [UInt8] = [ASCII.space, ASCII.space]
@@ -32,7 +33,7 @@ enum BodyBlockFix {
               let firstLine = nextLine(blankAfter: open.range.upperBound, in: bytes),
               let closeLine = lineStart(blankBefore: close.range.lowerBound, in: bytes),
               let afterClose = nextLine(blankAfter: close.range.upperBound, in: bytes),
-              firstLine <= closeLine,
+              firstLine <= closeLine, !holdsBodyBlock(from: firstLine, to: closeLine, in: bytes),
               let moves = levelsOut(from: firstLine, to: closeLine, in: bytes) else { return nil }
         let deletions = [wordLine..<firstLine] + moves + [closeLine..<afterClose]
         return Diagnostic.Fix(edits: deletions.map { Diagnostic.Fix.Edit(span: source.span($0), text: "") })
@@ -59,6 +60,21 @@ enum BodyBlockFix {
             end += 1
         }
         return bytes[end] == ASCII.lineFeed ? end + 1 : nil
+    }
+
+    /// Whether a line from `start` up to `end` starts, after its spaces and tabs, with `body` and then `{`.
+    private static func holdsBodyBlock(from start: Int, to end: Int, in bytes: [UInt8]) -> Bool {
+        let word = Array(Keyword.body.rawValue.utf8)
+        var line = start
+        while line < end {
+            let next = (bytes[line..<end].firstIndex(of: ASCII.lineFeed) ?? end - 1) + 1
+            let text = bytes[line..<next].drop(while: isBlank)
+            if text.starts(with: word), text.dropFirst(word.count).drop(while: isBlank).first == ASCII.openBrace {
+                return true
+            }
+            line = next
+        }
+        return false
     }
 
     /// The level each line from `start` up to `end` loses: its first two bytes, when they are two spaces. Nil when a
