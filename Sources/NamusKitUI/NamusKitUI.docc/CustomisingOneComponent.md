@@ -29,6 +29,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``PollOptionRow`` | ``PollOptionRowTokens`` | The bar's tone, the chosen option's tone, spacing |
 | ``ReceiptRow`` | ``ReceiptRowTokens`` | The label's text role, the member's face size, spacing |
 | ``HoldToConfirmButton`` | ``HoldToConfirmButtonTokens`` | The control size, the symbol in the ring, spacing |
+| ``QuantityStepper`` | ``QuantityStepperTokens`` | The buttons' control size, the number's text role, spacing |
 | ``NumberPad`` | ``NumberPadTokens`` | The keys' control size, spacing, the keys' letters, how far the dots shake |
 | ``SuggestionChips`` | ``SuggestionChipsTokens`` | The symbol before each suggestion, spacing |
 | ``QuotaMeter`` | ``QuotaMeterTokens`` | The bar's tone, and its tone once none are left |

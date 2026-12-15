@@ -63,6 +63,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.status-timeline` | ``StatusTimeline`` | `currentChanged` at debug, with the latest step's number and status, as it's announced; `expanded` and `collapsed`, with the number of the step whose details a person shows or hides |
 | `ui.section-header` | ``SectionHeader`` | `actionTapped` when a person taps its action |
 | `ui.expandable-text` | ``ExpandableText`` | `expanded` and `collapsed` when a person shows the words whole or cuts them again; never the words |
+| `ui.quantity-stepper` | ``QuantityStepper`` | `incremented`, `decremented` and `removeTapped`, with how (`button` or `accessibility`); `atMaximum` and `atMinimum` at warning, for a step refused at either end, and `refused` at warning, with `reason=updating`, for one asked for while the app updates it; `value` at debug, with the quantity as `n`, whenever it changes, and `updating` at debug, as the app starts or stops |
 | `ui.histogram-row` | ``HistogramRow`` | `tapped` and, at debug, `selected`, with its bucket; never its words, count or share |
 | `ui.swipe-action-bar` | ``SwipeActionBar`` | `actionTapped`, with its kind, or `custom` and the redacted identifier; `enabled` at debug when a button turns on or off; `quota` at debug when a button's allowance moves between `some`, `none` and `unlimited`, never the count |
 | `ui.search-field` | ``SearchField`` | `submitted`, with the search's length, and `cleared`; `focusChanged` and `submitting`, as the app starts or stops searching, at debug; never the words |
