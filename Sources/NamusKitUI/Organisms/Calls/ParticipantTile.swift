@@ -40,8 +40,8 @@ public enum ParticipantVideo: Sendable, Hashable, CaseIterable {
 /// Don't use it for a person outside a call, such as in a list: that's an ``Avatar`` in a ``ListRow``. Don't show
 /// who speaks by the outline alone where it matters: VoiceOver says "Speaking".
 ///
-/// - Made of: the app's renderer, an ``Avatar`` with its photo, the name over a legibility scrim, ``Icon``s for the
-///   marks, an ``InlineNotice`` over media for a pause, and the accent's outline.
+/// - Made of: the app's renderer, an ``Avatar`` with its photo, the name in the theme's caption font over a legibility
+///   scrim, ``Icon``s for the marks, an ``InlineNotice`` over media for a pause, and the accent's outline.
 /// - Used by: an app's call screens.
 public struct ParticipantTile<Renderer: View>: View {
     private let name: String
@@ -172,8 +172,9 @@ private struct ParticipantTileCaption: View {
             if state.isMuted {
                 Icon(systemImage: "mic.slash.fill", coloring: .inherited, textStyle: .caption)
             }
+            // The font alone: the scrim colours the words, so they read on any picture.
             Text(verbatim: name)
-                .textRole(.caption)
+                .textStyle(.caption)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if state.isPinned {
