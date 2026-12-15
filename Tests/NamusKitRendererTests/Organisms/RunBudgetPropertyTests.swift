@@ -239,8 +239,8 @@ struct RunBudgetPropertyTests {
         if session.store.value(of: "count") != .integer(model.writes) { problems.append("\(String(describing: session.store.value(of: "count"))) writes, the model \(model.writes)") }
         let warnings = run.entries("renderer.actions").filter { $0.level == .warning && $0.message.hasPrefix("Ended a run") }.map(\.message)
         let expected: [String] = switch model.spent {
-        case .actions(let limit): ["Ended a run: it took the \(limit) actions one run may take"]
-        case .time(let limit): ["Ended a run: it took the \(limit) one run may take"]
+        case .actions(let limit): ["Ended a run at actionsPerRun: it took the \(limit) actions one run may take"]
+        case .time(let limit): ["Ended a run at timePerRun: it took the \(limit) one run may take"]
         case nil: []
         }
         if warnings != expected { problems.append("warned \(warnings), the model \(expected)") }

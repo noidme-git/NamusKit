@@ -70,7 +70,7 @@ struct RunBudgetTests {
         let button = try #require(try run.resolve(["children", "0"], in: session)).0
         #expect(await run.run("tap", on: button, in: session))
         #expect(session.store.value(of: "count") == .integer(8))
-        #expect(budgetWarnings(run).map(\.message) == ["Ended a run: it took the 11 actions one run may take"])
+        #expect(budgetWarnings(run).map(\.message) == ["Ended a run at actionsPerRun: it took the 11 actions one run may take"])
         #expect(session.notice == .failed)
     }
 
@@ -163,7 +163,7 @@ struct RunBudgetTests {
                 #expect(session.store.value(of: "busy") == .bool(false))
             }
         } else {
-            #expect(budgetWarnings(run).map(\.message) == ["Ended a run: it took the 10.0 seconds one run may take"])
+            #expect(budgetWarnings(run).map(\.message) == ["Ended a run at timePerRun: it took the 10.0 seconds one run may take"])
             #expect(session.notice == .failed)
             #expect(run.entries("renderer.actions").contains { $0.level == .info && $0.message == "work.run was cancelled" })
             if index == 0 {
@@ -215,7 +215,7 @@ struct RunBudgetTests {
         permissions.statuses.answer(.authorized)
         #expect(await run.ended(first))
         #expect(await recorder.calls.isEmpty)
-        #expect(budgetWarnings(run).map(\.message) == ["Ended a run: it took the 10.0 seconds one run may take"])
+        #expect(budgetWarnings(run).map(\.message) == ["Ended a run at timePerRun: it took the 10.0 seconds one run may take"])
         #expect(session.notice == .failed)
         #expect(run.runtime.runner.runningExclusive.isEmpty)
 

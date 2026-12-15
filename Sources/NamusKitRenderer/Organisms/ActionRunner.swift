@@ -69,8 +69,8 @@ import NamusKitUI
 /// screen went, each list whose own navigation took its screen away, and each capability that ended after its call
 /// was cancelled; at warning each refusal, by capability and reason, each capability that ended after its timeout,
 /// the items of a capability's result dropped as not fitting, each action that names something the screen doesn't
-/// hold, each navigation or alert a leaving list asked for, and each run its budget ended; at error each failure, with
-/// the error's summary. Never an argument, a value or a word.
+/// hold, each navigation or alert a leaving list asked for, and each run its budget ended, by the bound it reached; at
+/// error each failure, with the error's summary. Never an argument, a value or a word.
 @MainActor
 final class ActionRunner {
     /// Where an action list runs: its screen, the names in scope, whether a person started it, how deeply named lists
@@ -186,8 +186,9 @@ final class ActionRunner {
     }
 
     /// Whether `step` lets the run `origin` belongs to go on. A budget spent now ends the run where it is: it writes so
-    /// at warning, once, and has the screen say the action didn't work, so a run its budget cut short never ends in
-    /// silence.
+    /// at warning, once, naming the bound it reached as ``RendererLimits`` does, `actionsPerRun` or `timePerRun`, a
+    /// token that stays the same whatever the bound's value, and has the screen say the action didn't work, so a run
+    /// its budget cut short never ends in silence.
     private func goesOn(_ origin: Origin, _ step: RunBudget.Step) -> Bool {
         switch step {
         case .goesOn:
@@ -195,9 +196,9 @@ final class ActionRunner {
         case .ended:
             return false
         case .ends(.actions(let limit)):
-            log.warning("Ended a run: it took the \(limit) actions one run may take")
+            log.warning("Ended a run at actionsPerRun: it took the \(limit) actions one run may take")
         case .ends(.time(let limit)):
-            log.warning("Ended a run: it took the \(limit) one run may take")
+            log.warning("Ended a run at timePerRun: it took the \(limit) one run may take")
         }
         say(.failed, from: origin)
         return false

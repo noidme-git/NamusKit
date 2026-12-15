@@ -41,7 +41,7 @@ extension LogCoverageTests {
         let budget = try await TestRun.start(RunBudgetTests.project, limits: limits)
         let budgetSession = try await budget.top()
         await budget.run("tap", on: try #require(try budget.resolve(["children", "0"], in: budgetSession)).0, in: budgetSession)
-        expectEntry(budget, .warning, "renderer.actions", "Ended a run: it took the 11 actions one run may take")
+        expectEntry(budget, .warning, "renderer.actions", "Ended a run at actionsPerRun: it took the 11 actions one run may take")
         expectRendererClean(budget)
 
         var deadlines = RendererLimits.standard
@@ -255,7 +255,7 @@ extension LogCoverageTests {
         run.clock.advance(by: .seconds(10))
         #expect(await run.ended(task))
         expectEntry(run, .info, "renderer.actions", "work.run was cancelled")
-        expectEntry(run, .warning, "renderer.actions", "Ended a run: it took the 10.0 seconds one run may take")
+        expectEntry(run, .warning, "renderer.actions", "Ended a run at timePerRun: it took the 10.0 seconds one run may take")
         expectRendererClean(run)
     }
 }
