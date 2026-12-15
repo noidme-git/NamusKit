@@ -23,6 +23,7 @@ enum TemplateSample: String, CaseIterable {
     case signInTemplate
     case callTemplate
     case discoveryTemplate
+    case conversationTemplate
 }
 
 /// The fields of the form sample.
@@ -120,7 +121,7 @@ struct TemplateSampleView: View {
         case .infoTemplate, .settingsTemplate, .formTemplate, .searchTemplate, .searchTemplateIdle:
             pageSample
                 .frame(width: Self.width, height: Self.height)
-        case .outcomeTemplate, .signInTemplate, .callTemplate, .discoveryTemplate:
+        case .outcomeTemplate, .signInTemplate, .callTemplate, .discoveryTemplate, .conversationTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -207,7 +208,7 @@ struct TemplateSampleView: View {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
-             .callTemplate, .discoveryTemplate:
+             .callTemplate, .discoveryTemplate, .conversationTemplate:
             // Drawn by the body itself or as a screen.
             EmptyView()
         }
@@ -305,6 +306,15 @@ extension TemplateSampleView {
                 SwipeActionBar(actions: [.init(.pass), .init(.like)]) { _ in }
             } header: {
                 Text(verbatim: "Nearby · Ages 25 to 35")
+            }
+        case .conversationTemplate:
+            ConversationTemplate(items: [0, 1, 2]) { item, _ in
+                Text(verbatim: ["Are we still on for tonight?", "Yes, at eight", "See you there"][item])
+                    .frame(maxWidth: .infinity, alignment: item.isMultiple(of: 2) ? .leading : .trailing)
+            } banners: {
+                Text(verbatim: "Not in your contacts")
+            } composer: {
+                Text(verbatim: "Message")
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,

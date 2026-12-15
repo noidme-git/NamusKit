@@ -9,7 +9,7 @@ extension AccessibilityCoverageTests {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate, .formTemplate,
              .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
-             .discoveryTemplate:
+             .discoveryTemplate, .conversationTemplate:
             .element(TemplateFrameLook.frame)
         }
     }

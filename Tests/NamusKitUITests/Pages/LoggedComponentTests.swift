@@ -164,6 +164,7 @@ enum LoggedComponent: String, CaseIterable {
     case callTemplate
     /// ``DiscoveryTemplate``: its phase, a failure shown, and the stack emptied.
     case discoveryTemplate
+    case conversationTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -245,6 +246,7 @@ enum LoggedComponent: String, CaseIterable {
         case .signInTemplate: SignInTemplateEvents.category
         case .callTemplate: CallTemplateEvents.category
         case .discoveryTemplate: DiscoveryTemplateEvents.category
+        case .conversationTemplate: ConversationTemplateEvents.category
         }
     }
 

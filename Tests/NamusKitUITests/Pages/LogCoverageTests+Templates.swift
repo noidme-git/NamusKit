@@ -19,6 +19,7 @@ extension LogCoverageTests {
         case .signInTemplate: .writes(.signInTemplate)
         case .callTemplate: .writes(.callTemplate)
         case .discoveryTemplate: .writes(.discoveryTemplate)
+        case .conversationTemplate: .writes(.conversationTemplate)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -273,124 +274,6 @@ extension LogCoverageTests {
             Written(.notice, "disappeared"),
             Written(.info, "scopeChosen index=1"),
             Written(.info, "resultOpened section=0 index=1")
-        ]
-    }
-
-    /// Draws an ``OutcomeTemplate`` pending, then settled, then gone; then refreshes it through the seam its wait
-    /// calls.
-    static func driveOutcomeTemplate(_ log: Log) -> [Written] {
-        func outcome(_ status: OutcomeStatus, isShown: Bool = true) -> some View {
-            Shown(isShown: isShown) {
-                OutcomeTemplate(appText, status: status, detail: Text(verbatim: appText)) {
-                    Text(verbatim: appText)
-                }
-                .frame(width: 390, height: 640)
-            }
-            .log(log)
-        }
-        let stage = Stage(outcome(.pending))
-        stage.show(outcome(.success))
-        stage.show(outcome(.success, isShown: false))
-        OutcomeTemplateEvents(log: log).refreshed(.success)
-        return [
-            Written(.notice, "appeared phase=loaded"),
-            Written(.notice, "outcome status=pending"),
-            Written(.notice, "outcome status=success"),
-            Written(.notice, "disappeared"),
-            Written(.debug, "refreshed status=success")
-        ]
-    }
-
-    /// Draws a ``SignInTemplate`` on its identifier, then its code, then gone; then submits without consent, and ends
-    /// a submit refused and one failed, through the seams its bar and its submit call.
-    static func driveSignInTemplate(_ log: Log) -> [Written] {
-        func signIn(_ step: SignInStep, isShown: Bool = true) -> some View {
-            Shown(isShown: isShown) {
-                SignInTemplate(step: .constant(step)) { _ in
-                    Text(verbatim: appText)
-                } code: { _ in
-                    Text(verbatim: appText)
-                } submit: { _ in }
-                .frame(width: 390, height: 640)
-            }
-            .log(log)
-        }
-        let stage = Stage(signIn(.identifier))
-        stage.show(signIn(.code))
-        stage.show(signIn(.code, isShown: false))
-        let events = SignInTemplateEvents(log: log)
-        _ = SignInTemplateLook.start(.identifier, hasConsent: false, isSubmitting: false, events: events)
-        events.rejected(.code, reason: .wrongCode)
-        events.failed(.code, SignInTestFailure.offline)
-        return [
-            Written(.notice, "appeared phase=loaded"),
-            Written(.notice, "step step=identifier"),
-            Written(.notice, "step step=code"),
-            Written(.notice, "disappeared"),
-            Written(.info, "submitted step=identifier"),
-            Written(.warning, "rejected step=identifier reason=consentMissing"),
-            Written(.warning, "rejected step=code reason=wrongCode"),
-            Written(.error, "failed step=code error=SignInTestFailure.offline")
-        ]
-    }
-
-    /// Draws a ``CallTemplate`` ringing out, then connected, then made small and full again, then gone.
-    static func driveCallTemplate(_ log: Log) -> [Written] {
-        func call(_ phase: CallPhase, isMinimized: Bool = false, isShown: Bool = true) -> some View {
-            Shown(isShown: isShown) {
-                CallTemplate(phase: phase, isMinimized: .constant(isMinimized)) {
-                    Text(verbatim: appText)
-                } header: {
-                    Text(verbatim: appText)
-                } minimizedTile: {
-                    Text(verbatim: appText)
-                }
-                .frame(width: 390, height: 844)
-            }
-            .log(log)
-        }
-        let stage = Stage(call(.outgoing))
-        stage.show(call(.connected))
-        stage.show(call(.connected, isMinimized: true))
-        stage.show(call(.connected))
-        stage.show(call(.connected, isShown: false))
-        return [
-            Written(.notice, "appeared phase=loaded"),
-            Written(.notice, "callPhase phase=outgoing"),
-            Written(.notice, "callPhase phase=connected"),
-            Written(.notice, "minimized"),
-            Written(.notice, "disappeared"),
-            Written(.notice, "restored"),
-            Written(.notice, "appeared phase=loaded"),
-            Written(.notice, "disappeared")
-        ]
-    }
-
-    /// Draws a ``DiscoveryTemplate`` loading, then with its cards, then with none left, then gone.
-    static func driveDiscoveryTemplate(_ log: Log) -> [Written] {
-        func discovery(_ phase: ContentPhase, isShown: Bool = true) -> some View {
-            Shown(isShown: isShown) {
-                DiscoveryTemplate(phase: phase) {
-                    Text(verbatim: appText)
-                } header: {
-                    Text(verbatim: appText)
-                } empty: {
-                    Text(verbatim: appText)
-                }
-                .frame(width: 390, height: 844)
-            }
-            .log(log)
-        }
-        let stage = Stage(discovery(.loading))
-        stage.show(discovery(.loaded))
-        stage.show(discovery(.empty))
-        stage.show(discovery(.empty, isShown: false))
-        return [
-            Written(.notice, "appeared phase=loading"),
-            Written(.notice, "phaseChanged phase=loaded"),
-            Written(.notice, "phaseChanged phase=empty"),
-            Written(.notice, "stackEmptied"),
-            Written(.notice, "disappeared")
         ]
     }
 }
