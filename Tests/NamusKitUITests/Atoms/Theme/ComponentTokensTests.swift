@@ -146,9 +146,16 @@ struct ComponentTokensTests {
     /// of one was neither merged nor logged, with nothing to say so.
     @Test("Every component's tokens are registered once, by their property's name, in the order they're declared")
     func registry() {
-        let declared = Mirror(reflecting: Theme.Components()).children.compactMap(\.label)
+        let declared = Mirror(reflecting: Theme.Components()).children.map { child in
+            (label: child.label ?? "", type: type(of: child.value))
+        }
         #expect(declared.count > 0)
-        #expect(Theme.Components.registry.map(\.name) == declared)
+        #expect(Theme.Components.registry.map(\.name) == declared.map(\.label))
+        // Each component's tokens are a type of their own, so the type a key path reads names the one property it is.
+        #expect(Set(declared.map { ObjectIdentifier($0.type) }).count == declared.count)
+        for (entry, property) in zip(Theme.Components.registry, declared) {
+            #expect(type(of: entry.tokens).valueType == property.type, "\(entry.name) is paired with its own tokens")
+        }
     }
 
     @Test("A registered component merges its own tokens and no other's, and is named where they differ")
