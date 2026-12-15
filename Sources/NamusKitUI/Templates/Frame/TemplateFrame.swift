@@ -10,7 +10,8 @@ import SwiftUI
 /// scroll view, so a pull to refresh still reaches them; and while offline, the content kept under a bar that says
 /// so. It pins the template's top bar, under the offline bar, and the app's bottom bar in the safe areas, so content
 /// scrolls under them with the system's scroll edge effect, and draws the screen on the theme's background surface.
-/// Given the app's refresh, it offers pull to refresh.
+/// The content is given the room the bars leave, so a bar on top never pushes its foot off the screen. Given the
+/// app's refresh, it offers pull to refresh.
 ///
 /// It writes the shared entries through `Events`, under the template's category: the phase as it appears, changes and
 /// goes, a failure shown, a pull to refresh. VoiceOver reads it as a container of the template's parts.
@@ -76,14 +77,17 @@ struct TemplateFrame<
                 hasSideColumn: hasSideColumn
             )
             phaseContent(arrangement)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .safeAreaBar(edge: .top, spacing: 0) {
                     TemplateTopBar(phase: phase, margin: arrangement.margin) {
                         top(arrangement)
                     }
                 }
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    bottom
+                    // Never a bare `EmptyView`: a bar of one leaves the content nothing to draw in.
+                    VStack(spacing: 0) {
+                        bottom
+                    }
                 }
         }
         .background {

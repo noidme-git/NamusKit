@@ -157,6 +157,46 @@ struct TemplateFrameTests {
         #expect(String(localized: TemplateFrameLook.offlineTitle.withLocale("en")) == "You're offline")
     }
 
+    @Test("Without bars the content takes the whole screen, from its top to its foot")
+    func contentFillsWithoutBars() throws {
+        let frame = TemplateFrame(ListTemplateEvents.self, phase: .loaded, refresh: nil, hasSideColumn: false) { _ in
+            Color(ComponentDirection.red)
+        } placeholder: { _ in
+            EmptyView()
+        } empty: {
+            EmptyView()
+        } failure: {
+            EmptyView()
+        } top: { _ in
+            EmptyView()
+        } bottom: {
+            EmptyView()
+        }
+        let rows = try Self.contentRows(of: frame)
+        #expect(rows == Self.screen.rows.lowerBound...Self.screen.rows.upperBound - 1)
+    }
+
+    @Test("The bars take their room from the content: it starts under the top bar and ends over the bottom one")
+    func contentFitsBetweenBars() throws {
+        let frame = TemplateFrame(ListTemplateEvents.self, phase: .loaded, refresh: nil, hasSideColumn: false) { _ in
+            Color(ComponentDirection.red)
+        } placeholder: { _ in
+            EmptyView()
+        } empty: {
+            EmptyView()
+        } failure: {
+            EmptyView()
+        } top: { _ in
+            Text(verbatim: "Filters")
+        } bottom: {
+            Text(verbatim: "Total")
+        }
+        let rows = try #require(try Self.contentRows(of: frame))
+        #expect(rows.lowerBound > Self.screen.rows.lowerBound)
+        #expect(rows.upperBound < Self.screen.rows.upperBound - 1)
+        try ComponentDirection.expectDraws(frame, width: 390, height: 844, family: .solid, direction: .leftToRight)
+    }
+
     @Test("VoiceOver reads a template as a container of its parts, and each column as one")
     func readsAsAContainer() {
         let applied = AppliedAccessibilityReading.values(
@@ -166,6 +206,24 @@ struct TemplateFrameTests {
         #expect(TemplateFrameLook.frame.element == .container)
         #expect(TemplateFrameLook.column.element == .container)
         #expect(!TemplateFrameLook.frame.isHidden)
+    }
+
+    /// A phone's screen, in pixels, where ``ComponentDirection/draw(_:in:direction:)`` draws a view of its size.
+    private static let screen = PixelFrame(left: 8, top: 8, width: 390, height: 844).scaled(by: 2)
+
+    /// The first and last rows, in pixels, where the content's red shows down the middle of `frame` on a phone's
+    /// screen; nil where it doesn't show.
+    private static func contentRows(of frame: some View) throws -> ClosedRange<Int>? {
+        let pixels = try ComponentDirection.draw(
+            frame.frame(width: 390, height: 844),
+            in: .solid,
+            direction: .leftToRight
+        )
+        let rows = (0..<pixels.height).filter { row in
+            pixels.shows(ComponentDirection.red, column: pixels.width / 2, row: row)
+        }
+        guard let first = rows.first, let last = rows.last else { return nil }
+        return first...last
     }
 
     /// The arrangement at `width` with the standard layout, unless given another.
