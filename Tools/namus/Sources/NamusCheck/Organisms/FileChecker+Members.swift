@@ -242,7 +242,12 @@ extension FileChecker {
         let items = node.node(.alertBlock)?.nodes ?? []
         let given = properties(items, table: PropertyTables.alert, what: "an alert", in: scope)
         let buttons = items.filter { $0.kind == .alertButton }
-        for button in buttons { actionBlock(button.node(.block), runFrom: .event(isPersonsAction: true), in: scope) }
+        for button in buttons {
+            if let title = button.ownTokens.first(where: { $0.kind == .stringLiteral }) {
+                buttonTitle(title, in: scope)
+            }
+            actionBlock(button.node(.block), runFrom: .event(isPersonsAction: true), in: scope)
+        }
         guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "alert" }) else { return }
         requireProperties(PropertyTables.alert.required, of: given, at: span(name), rule: "8.8.2", what: "the alert")
         if buttons.isEmpty {

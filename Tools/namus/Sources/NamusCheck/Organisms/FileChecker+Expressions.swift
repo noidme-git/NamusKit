@@ -27,8 +27,10 @@ extension FileChecker {
         return accept(typed, at: node, as: expected, in: scope) ? typed : nil
     }
 
-    /// Whether `typed`, the value of `node`, is accepted where `expected` is expected; reports why not.
+    /// Whether `typed`, the value of `node`, is accepted where `expected` is expected; reports why not. In a text
+    /// place, an expression that gives a constant string is N0404 first (8.7.1).
     mutating func accept(_ typed: Typed, at node: SyntaxNode, as expected: StaticType, in scope: LocalScope) -> Bool {
+        if expected.unwrapped == .text, reportConstantString(node) { return false }
         guard let actual = typed.type else {
             if expected.isOptional { return true }
             report(.typeMismatch, at: node.span, rule: "8.5.4", "`null` stands where a value is required.")
@@ -117,9 +119,11 @@ extension FileChecker {
         }
     }
 
-    /// A string literal: its interpolations bound, and where an `id` is expected, held to the id rule (8.5.4).
-    private mutating func string(_ token: Token, expecting wanted: StaticType?, in scope: LocalScope) -> Typed? {
+    /// A string literal: outside a text place, one with an interpolation is N1201 (8.7.2); its interpolations
+    /// bound; and where an `id` is expected, held to the id rule (8.5.4).
+    mutating func string(_ token: Token, expecting wanted: StaticType?, in scope: LocalScope) -> Typed? {
         guard let value = tree.value(ofString: token) else { return nil }
+        if wanted != .text, reportInterpolation(in: value) { return nil }
         var isWhole = true
         for part in value.parts {
             guard case .interpolation(let path, let range) = part else { continue }

@@ -147,12 +147,14 @@ extension FileChecker {
         return wanted
     }
 
-    /// `typed`, retyped as `type` when it is a number literal that adapts to it (8.5.4).
+    /// `typed`, retyped as `type` when it is a number literal that adapts to it (8.5.4), or a string literal typed
+    /// as words beside a `string`, which it then is (8.7.1).
     static func adapted(_ typed: Typed, to type: StaticType) -> Typed {
         var adapted = typed
         switch typed.literal {
         case .integer? where type == .number || type == .decimal: adapted.type = type
         case .decimal? where type == .number: adapted.type = type
+        case .string? where type == .string && typed.type == .text: adapted.type = type
         default: break
         }
         return adapted
