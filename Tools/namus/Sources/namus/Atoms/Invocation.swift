@@ -5,6 +5,9 @@ enum Invocation: Hashable, Sendable {
     case check(paths: [String], json: Bool)
     /// `namus help`: say how to use the tool.
     case help
+    /// `namus fmt [--check] [--json] <folder or file>…`: put every source file in the canonical format, or with
+    /// `--check`, report each one that isn't.
+    case format(paths: [String], check: Bool, json: Bool)
 }
 
 /// A command line the tool can't read, with what is wrong with it.

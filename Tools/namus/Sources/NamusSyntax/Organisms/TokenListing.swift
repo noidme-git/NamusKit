@@ -18,7 +18,7 @@ extension LexedFile {
             guard let kind = Self.listedKind(of: token.kind) else { continue }
             let start = source.span(token.range)
             let text = String(decoding: source.bytes[token.range], as: UTF8.self)
-            listing += "\(start.line):\(start.column) \(kind) \(JSONText.string(text))\n"
+            listing += "\(start.line):\(start.column) \(kind) \(JSONText.canonicalString(text))\n"
         }
         return listing
     }

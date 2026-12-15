@@ -1,4 +1,4 @@
-// swiftlint:disable file_length
+// swiftlint:disable file_length type_body_length
 // Written by Tools/namus/Scripts/unicode-tables.py from the Unicode Character Database 16.0.0. Don't edit
 // it: run the script again.
 
@@ -482,4 +482,4 @@ enum UnicodeTables {
         """
 }
 
-// swiftlint:enable file_length
+// swiftlint:enable file_length type_body_length

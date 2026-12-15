@@ -1,4 +1,5 @@
 import Foundation
+import NamusTestSupport
 import Testing
 @testable import NamusCheck
 @testable import NamusSyntax
@@ -45,21 +46,24 @@ struct CheckerPropertyTests {
         return nil
     }
 
+    /// A file of a generated project, shown by its path and the start of its text when a property fails for it.
+    struct GeneratedFile: CustomStringConvertible {
+        /// The file.
+        let file: ProjectFile
+
+        var description: String {
+            "\n\(file.path): \(String(decoding: file.bytes.prefix(400), as: UTF8.self))"
+        }
+    }
+
     /// Checks that every property holds for `cases` projects that `generate` makes from `seed`; records the first
-    /// project one fails for, with the seed and the case, and checks no more after it.
-    private func checkProperty(
+    /// project one fails for, with fewer files when fewer still fail, with the seed and what fails.
+    private func checkProjects(
         cases: Int, seed: UInt64, generate: (inout SeededRandom) -> [ProjectFile],
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        var random = SeededRandom(seed: seed)
-        for number in 0..<cases {
-            let files = generate(&random)
-            guard let problem = Self.violation(files) else { continue }
-            let texts = files.map { "\($0.path): \(String(bytes: $0.bytes.prefix(400), encoding: .utf8) ?? "?")" }
-            Issue.record("Case \(number) of seed \(seed): \(problem)\n\(texts.joined(separator: "\n"))",
-                         sourceLocation: sourceLocation)
-            return
-        }
+        checkProperty(cases: cases, seed: seed, generate: { generate(&$0).map(GeneratedFile.init) },
+                      violation: { Self.violation($0.map(\.file)) }, sourceLocation: sourceLocation)
     }
 
     // MARK: - Inputs
@@ -184,20 +188,20 @@ struct CheckerPropertyTests {
     // MARK: - Any input
 
     @Test func runsOfTokensCheckWithinTheBudget() {
-        checkProperty(cases: 2_000, seed: 0xC4EC_0001) { random in
+        checkProjects(cases: 2_000, seed: 0xC4EC_0001) { random in
             Self.tokenRun(count: 60, depth: 8, using: &random)
         }
     }
 
     @Test func runsOfTokensNestedToTheLimitCheckWithinTheBudget() {
-        checkProperty(cases: 200, seed: 0xC4EC_0002) { random in
+        checkProjects(cases: 200, seed: 0xC4EC_0002) { random in
             Self.tokenRun(count: 400, depth: Int.random(in: 60...66, using: &random), using: &random)
         }
     }
 
     @Test func checkVectorProjectsBrokenBySmallEditsCheckWithinTheBudget() throws {
         try #require(Self.validSources.count > 150)
-        checkProperty(cases: 2_000, seed: 0xC4EC_0003, generate: Self.mutant)
+        checkProjects(cases: 2_000, seed: 0xC4EC_0003, generate: Self.mutant)
     }
 
     @Test func everyCheckVectorProjectHoldsTheProperties() throws {

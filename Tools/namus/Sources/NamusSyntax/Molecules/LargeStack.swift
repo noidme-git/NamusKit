@@ -10,7 +10,7 @@ import Synchronization
 /// runs its walk of a project's trees here too, for the same reason.
 package enum LargeStack {
     /// The stack the thread gets: room for the deepest file many times over.
-    package static let size = 16 << 20
+    static let size = 16 << 20
 
     /// The result of `work`, run on a thread with a stack of ``size`` bytes. The calling thread waits for it.
     package static func run<Result: Sendable>(_ work: @escaping @Sendable () -> Result) -> Result {
