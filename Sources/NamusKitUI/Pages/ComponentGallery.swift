@@ -44,7 +44,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a component a conversation is made of: a time line, a notice, typing, reactions, a voice message, a
     /// transfer, the send button, the jump button.
     case chat(ChatSample)
-    /// A sample of a component a call or a contact's page is made of: an action tile, a call's header, a call row.
+    /// A sample of a component a call or a contact's page is made of: an action tile, a call's header, a call row, a
+    /// call's controls.
     case call(CallSample)
     /// A sample of a component that measures or sets out values: a scale, a threshold, how complete something is, a
     /// table.

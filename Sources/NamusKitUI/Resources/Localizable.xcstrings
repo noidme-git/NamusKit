@@ -2587,7 +2587,7 @@
       }
     },
     "Accept" : {
-      "comment" : "The button and action that accept a request another person sent, such as one to connect.",
+      "comment" : "The name of a button and an action that say yes to what another person asked: a request they sent, such as one to connect; and the word under the button that answers a call ringing.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2698,6 +2698,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రిపోర్ట్ పంపడానికి వివరాలను జోడించండి."
+          }
+        }
+      }
+    },
+    "Add people" : {
+      "comment" : "The word under a call's button that asks someone else to join the call, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add people"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लोग जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நபர்களைச் சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వ్యక్తులను జోడించు"
           }
         }
       }
@@ -3104,6 +3133,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "బూస్ట్ చేయి"
+          }
+        }
+      }
+    },
+    "Call again" : {
+      "comment" : "The word under the button that calls the same person again, on the screen after a call that didn't happen or dropped.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call again"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फिर से कॉल करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மீண்டும் அழை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మళ్లీ కాల్ చేయి"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "comment" : "The word under a call's toggle that turns the person's camera on and off, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कैमरा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கேமரா"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కెమెరా"
           }
         }
       }
@@ -3602,7 +3689,7 @@
       }
     },
     "Close" : {
-      "comment" : "The spoken name of an X button that closes what it's on: a banner, or a product's photos shown full screen.",
+      "comment" : "The name of an X button that closes what it's on: spoken, on a banner or a product's photos shown full screen; and the word under it on the screen after a call ended.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4095,7 +4182,7 @@
       }
     },
     "Decline" : {
-      "comment" : "The button and action that decline a request another person sent, such as one to connect, and the button that confirms it. A neutral word: never one that blames or shames.",
+      "comment" : "The name of a button and an action that say no to what another person asked: a request they sent, such as one to connect, and the button that confirms it; and the word under the button that turns down a call ringing. A neutral word: never one that blames or shames.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4819,6 +4906,35 @@
         }
       }
     },
+    "End call" : {
+      "comment" : "The word under a call's button that hangs up, or stops a call still ringing at the other end, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End call"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कॉल समाप्त करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அழைப்பை முடி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కాల్ ముగించు"
+          }
+        }
+      }
+    },
     "Ending soon" : {
       "comment" : "What VoiceOver says once, when a countdown to a deal or an auction has little time left.",
       "localizations" : {
@@ -4989,6 +5105,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫిల్టర్‌లు"
+          }
+        }
+      }
+    },
+    "Flip" : {
+      "comment" : "The word under a call's button that switches between the front and back cameras, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flip"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पलटें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మార్చు"
           }
         }
       }
@@ -6173,7 +6318,7 @@
       }
     },
     "Mute" : {
-      "comment" : "The name of a button or an action that silences something: under a video or a piece of audio, it turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it silences the conversation's notifications.",
+      "comment" : "The name of a button or an action that silences something: under a video or a piece of audio, it turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it silences the conversation's notifications; and in a call, the word under the toggle that turns the person's microphone off and on.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8926,6 +9071,35 @@
         }
       }
     },
+    "Speaker" : {
+      "comment" : "The word under a call's toggle that puts its sound on the device's loudspeaker, and VoiceOver's name for it: the loudspeaker, never a person speaking.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speaker"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्पीकर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஸ்பீக்கர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "స్పీకర్"
+          }
+        }
+      }
+    },
     "Speaking" : {
       "comment" : "VoiceOver's word for a person's tile in a call, after their name: they're talking now.",
       "localizations" : {
@@ -10739,6 +10913,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సిస్టమ్"
+          }
+        }
+      }
+    },
+    "call-controls.audio" : {
+      "comment" : "The word under a call's button that opens a menu of where its sound goes, such as the phone's earpiece, its loudspeaker or headphones, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऑडियो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஆடியோ"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆడియో"
           }
         }
       }

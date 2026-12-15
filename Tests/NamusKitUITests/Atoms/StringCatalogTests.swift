@@ -116,7 +116,9 @@ struct StringCatalogTests {
         // A sheet of filters' main button.
         "Show results", "Show %lld results",
         // A profile's section: the button that asks for its hidden details.
-        "Request details"
+        "Request details",
+        // A call's controls; Accept, Decline, Mute and Close are the kit's shared words.
+        "End call", "Speaker", "Camera", "Flip", "Add people", "Call again"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -165,7 +167,9 @@ struct StringCatalogTests {
         // A delivery check's verbs: "Check" and "Change" are nouns too.
         "delivery-check.check": "Check", "delivery-check.change": "Change",
         // A badge on a profile not seen yet: "New" is also a verb's word, as in a new message.
-        "profile-tile.new": "New"
+        "profile-tile.new": "New",
+        // The menu of where a call's sound goes: "Audio" is also a kind of content.
+        "call-controls.audio": "Audio"
     ]
 
     let catalog: StringCatalog

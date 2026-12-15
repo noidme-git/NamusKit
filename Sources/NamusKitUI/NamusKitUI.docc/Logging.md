@@ -87,7 +87,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.transfer-overlay` | ``TransferOverlay`` | `downloadTapped`, `sendTapped`, `cancelTapped` and `retryTapped`; `stateChanged` at debug, a moving transfer once for each quarter; never the file or its size |
 | `ui.send-button` | ``SendButton`` | `sendTapped`, `saveTapped` and `scheduleRequested`; `recordStarted`, with how, `recordLocked`, `recordSent` and `recordCancelled`, with why (`slid`, `dismissed`, `tooShort` or `system`); `tooShort` and `touchCancelled`, a recording whose touch the system took, at warning; `pressAbandoned`, a press that slid off or was taken, at debug; never what's sent |
 | `ui.jump-button` | ``JumpButton`` | `tapped`, with whether there were new items; never how many |
-| `ui.action-tile` | ``ActionTile`` | `tapped`; for a toggle, `toggled` when a person taps it, `changed` whenever its value changes; never its word |
+| `ui.action-tile` | ``ActionTile`` | `tapped`; for a toggle, `toggled` when a person taps it, `changed` whenever its value changes; for a tile that chooses, `chosen` at info, with the choice's position in its menu; never its word |
 | `ui.call-row` | ``CallRow`` | `tapped`, with the call's identifier redacted, and `infoTapped`; never the name, the date or the length |
 | `ui.ongoing-bar` | ``OngoingBar`` | `appeared`, `changed` and `disappeared` at notice, with whether a time runs and whether it can stop; `returnTapped` and `stopTapped` at info; never its words |
 | `ui.phone-field` | ``PhoneField`` | `codeTapped` when a person taps the calling code; `focusChanged`, `invalid` and `valid` as a field's are; never the number or the code |
@@ -140,6 +140,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.safety-menu` | ``SafetyMenu`` | `chosen`, `confirmed`, `cancelled` and `completed` at info, with the action's name, `report` or `block`; `failed` at error, with the action's name and the error's kind; never the person's name, the reason or the details |
 | `ui.profile-photo-gallery` | ``ProfilePhotoGallery`` | `halfTapped` at info, with the side, `leading` or `trailing`; never what's in a photo |
 | `ui.profile-section` | ``ProfileSection`` | `requestTapped` at info, with how many facts are hidden; never the title, the words or a fact |
+| `ui.call-controls` | ``CallControls`` | `tapped` and `toggled` at info, with the control's name and, for a toggle, what it turns to; `audioOutputChosen` at info, with the place's position in the menu; `hidden` and `shown` at debug; never the app's words or a place's identifier |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

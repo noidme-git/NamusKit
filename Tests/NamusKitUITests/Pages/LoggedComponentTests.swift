@@ -220,6 +220,9 @@ enum LoggedComponent: String, CaseIterable {
     case profilePhotoGallery
     /// ``ProfileSection``: a request for its hidden facts, with how many are hidden.
     case profileSection
+    /// ``CallControls``: controls tapped and toggles turned, by name, a place chosen for the sound, by position, and
+    /// the controls hiding and showing again.
+    case callControls
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -326,6 +329,7 @@ enum LoggedComponent: String, CaseIterable {
         case .filterSheet: FilterSheetEvents.category
         case .profilePhotoGallery: ProfilePhotoGalleryEvents.category
         case .profileSection: ProfileSectionEvents.category
+        case .callControls: CallControlsEvents.category
         }
     }
 

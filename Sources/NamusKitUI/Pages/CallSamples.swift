@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components a call and a contact's page are made of: action tiles, a call's header, a calls
-/// list's rows, and a person's tile in a call.
+/// list's rows, a person's tile in a call, and a call's controls.
 enum CallSample: String, CaseIterable {
     case actionTiles
     case actionTilesToggled
@@ -18,6 +18,9 @@ enum CallSample: String, CaseIterable {
     case callRowRepeated
     case participantTile
     case participantTileVideoOff
+    case callControls
+    case callControlsRinging
+    case callControlsOverVideo
 }
 
 /// One of the call samples, drawn with the theme above it.
@@ -92,6 +95,28 @@ struct CallSampleView: View {
         case .participantTileVideoOff:
             ParticipantTile(Self.name, isMuted: true)
                 .frame(width: 160, height: 220)
+        case .callControls:
+            CallControls(
+                [.init(.mute, isOn: true), .init(.speaker), .init(.camera), .init(.addParticipant, isEnabled: false),
+                 .init(.end)]
+            ) { _ in }
+            .frame(width: Self.width)
+        case .callControlsRinging:
+            CallControls([.init(.decline), .init(.answer)]) { _ in }
+                .frame(width: Self.width)
+        case .callControlsOverVideo:
+            MediaBackdrop {
+                CallControls(
+                    [.init(.mute), .init(.speaker), .init(.camera, isOn: true), .init(.flipCamera), .init(.end)],
+                    audioOutputs: [
+                        .init(id: "phone", title: Text(verbatim: "Phone"), systemImage: "iphone"),
+                        .init(id: "headphones", title: Text(verbatim: "Headphones"), systemImage: "headphones",
+                              isChosen: true)
+                    ],
+                    backdrop: .media
+                ) { _ in }
+            }
+            .frame(width: Self.width)
         }
     }
 

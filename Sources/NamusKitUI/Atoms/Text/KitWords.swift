@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Close", "Copy",
-/// "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play", "Pause", "Mute", "Unmute",
-/// "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice message"), shared states
-/// ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "Couldn't do that", "No results") and shared
-/// counts ("3 new", "3 left", "+2", "You can choose up to 5").
+/// The kit's words that more than one of its views says: the names of shared actions ("Accept", "Decline",
+/// "Cancel", "Close", "Copy", "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play",
+/// "Pause", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
+/// message"), shared states ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "Couldn't do that", "No
+/// results") and shared counts ("3 new", "3 left", "+2", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -14,6 +14,33 @@ import SwiftUI
 ///
 /// Pure value code: it writes nothing to the log.
 enum KitWords {
+    /// "Accept": the action that says yes to what another person asked, such as a request to connect, or a call ringing
+    /// here.
+    static var accept: LocalizedStringResource {
+        LocalizedStringResource(
+            "Accept",
+            bundle: #bundle,
+            comment: """
+                The name of a button and an action that say yes to what another person asked: a request they sent, \
+                such as one to connect; and the word under the button that answers a call ringing.
+                """
+        )
+    }
+
+    /// "Decline": the action that says no to what another person asked, such as a request to connect, or a call ringing
+    /// here. A neutral word.
+    static var decline: LocalizedStringResource {
+        LocalizedStringResource(
+            "Decline",
+            bundle: #bundle,
+            comment: """
+                The name of a button and an action that say no to what another person asked: a request they sent, \
+                such as one to connect, and the button that confirms it; and the word under the button that turns \
+                down a call ringing. A neutral word: never one that blames or shames.
+                """
+        )
+    }
+
     /// "Cancel": the action that leaves things as they were, such as the button in a question asked before an action
     /// that's hard to undo or before a link opens, or the action that throws away a recording.
     static var cancel: LocalizedStringResource {
@@ -29,15 +56,15 @@ enum KitWords {
         )
     }
 
-    /// "Close": the X button that closes something shown over the screen, such as a banner or a photo shown full
-    /// screen.
+    /// "Close": the X button that closes something shown over the screen, such as a banner, a photo shown full screen,
+    /// or the screen after a call.
     static var close: LocalizedStringResource {
         LocalizedStringResource(
             "Close",
             bundle: #bundle,
             comment: """
-                The spoken name of an X button that closes what it's on: a banner, or a product's photos shown full \
-                screen.
+                The name of an X button that closes what it's on: spoken, on a banner or a product's photos shown \
+                full screen; and the word under it on the screen after a call ended.
                 """
         )
     }
@@ -163,7 +190,8 @@ enum KitWords {
         )
     }
 
-    /// "Mute": the action that silences something, such as a video's sound or a conversation's notifications.
+    /// "Mute": the action that silences something, such as a video's sound, a conversation's notifications, or the
+    /// person's microphone in a call.
     static var mute: LocalizedStringResource {
         LocalizedStringResource(
             "Mute",
@@ -171,7 +199,8 @@ enum KitWords {
             comment: """
                 The name of a button or an action that silences something: under a video or a piece of audio, it \
                 turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it \
-                silences the conversation's notifications.
+                silences the conversation's notifications; and in a call, the word under the toggle that turns the \
+                person's microphone off and on.
                 """
         )
     }

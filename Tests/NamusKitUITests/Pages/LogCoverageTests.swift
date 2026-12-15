@@ -303,6 +303,7 @@ extension LogCoverageTests {
         case .filterSheet: driveFilterSheet(log)
         case .profilePhotoGallery: driveProfilePhotoGallery(log)
         case .profileSection: driveProfileSection(log)
+        case .callControls: driveCallControls(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

@@ -29,8 +29,8 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` on the theme's floating control surface, or an ``IconTile`` in the tokens' tone, a word in
 ///   the caption text role, a ``Badge``, a progress view in ``RingProgressViewStyle``, and ``TextMarkRoom`` around the
-///   word.
-/// - Used by: an app's contact pages, attach sheets, call controls and product pages.
+///   word; for a tile that chooses, a system `Menu` holding an inline `Picker`.
+/// - Used by: ``CallControls``, and an app's contact pages, attach sheets and product pages.
 public struct ActionTile: View {
     /// What the symbol sits on.
     public enum Style: Sendable, Hashable, CaseIterable {
@@ -42,10 +42,22 @@ public struct ActionTile: View {
         case plain
     }
 
-    /// What a tap does: an action, or flipping a value.
+    /// One of the choices a tile that chooses lists in its menu, such as a place a call's sound can go: what
+    /// identifies it in the selection, its words, and its symbol.
+    struct Choice: Identifiable, Sendable {
+        /// What identifies the choice in the selection. The log never writes it.
+        let id: String
+        /// The choice's words, as the menu lists them.
+        let title: Text
+        /// The SF Symbol beside the words in the menu.
+        let systemImage: String
+    }
+
+    /// What a tap does: an action, flipping a value, or opening a menu of choices.
     private enum Kind {
         case action(() -> Void)
         case toggle(Binding<Bool>)
+        case choice([Choice], selection: Binding<String>)
 
         /// Whether the tile turns something on and off.
         var isToggle: Bool {
@@ -59,6 +71,10 @@ public struct ActionTile: View {
     private let kind: Kind
     private let badgeCount: Int
     private let progress: Double?
+    /// What the tile floats over: the app's content, unless a row of the kit's controls puts it over a picture.
+    private var backdrop = FloatingButtonStyle.Backdrop.content
+    /// A tone the symbol's shape is filled in whatever the tile's state; nil fills it only while a toggle is on.
+    private var fill: Tone?
 
     /// Creates an action tile that runs an action.
     ///
@@ -203,26 +219,55 @@ public struct ActionTile: View {
         progress = nil
     }
 
+    /// Creates a tile that opens a menu of `choices`, with a checkmark on the chosen one, such as where a call's sound
+    /// goes: a row of the kit's controls shows the chosen choice's symbol on it.
+    ///
+    /// - Parameters:
+    ///   - title: Its word.
+    ///   - systemImage: The SF Symbol over the word.
+    ///   - choices: What the menu lists, in order.
+    ///   - selection: The identifier of the chosen choice.
+    init(_ title: Text, systemImage: String, choices: [Choice], selection: Binding<String>) {
+        self.title = title
+        self.systemImage = systemImage
+        style = .circle
+        kind = .choice(choices, selection: selection)
+        badgeCount = 0
+        progress = nil
+    }
+
+    /// The tile as a row of the kit's controls draws it: over `backdrop`, and with its symbol's shape filled in `fill`
+    /// whatever its state, as a call's accept and end are.
+    func drawn(over backdrop: FloatingButtonStyle.Backdrop, fill: Tone? = nil) -> ActionTile {
+        var tile = self
+        tile.backdrop = backdrop
+        tile.fill = fill
+        return tile
+    }
+
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
 
     /// The tile.
     public var body: some View {
+        if case .choice(let choices, let selection) = kind {
+            menu(choices, selection: selection)
+        } else {
+            button
+        }
+    }
+
+    /// A tile that runs an action or flips a value: a button.
+    private var button: some View {
         let isOn = if case .toggle(let isOn) = kind { isOn.wrappedValue } else { false }
-        Button {
+        return Button {
             switch kind {
             case .action(let action): Self.tap(events: ActionTileEvents(log: log), action: action)
             case .toggle(let isOn): ToggleEvents(log: log, category: ActionTileEvents.category).toggle(isOn)
+            case .choice: break
             }
         } label: {
-            ActionTileFace(
-                title: title,
-                systemImage: systemImage,
-                style: style,
-                isOn: isOn,
-                badgeCount: badgeCount,
-                progress: progress
-            )
+            face(isOn: isOn)
         }
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
         .viewAccessibility(ActionTileLook.accessibility(
@@ -237,136 +282,63 @@ public struct ActionTile: View {
         }
     }
 
+    /// A tile that chooses: the system's menu, listing `choices` with a checkmark on the chosen one, and read as a
+    /// button named by the tile's word, with the chosen choice's words as its value.
+    private func menu(_ choices: [Choice], selection: Binding<String>) -> some View {
+        let log = log
+        let choosing = Binding(
+            get: { selection.wrappedValue },
+            set: { id in Self.choose(id, in: choices, selection: selection, events: ActionTileEvents(log: log)) }
+        )
+        return Menu {
+            Picker(selection: choosing) {
+                ForEach(choices) { choice in
+                    Label {
+                        choice.title
+                    } icon: {
+                        Image(systemName: choice.systemImage)
+                    }
+                    .tag(choice.id)
+                }
+            } label: {
+                title
+            }
+            .pickerStyle(.inline)
+        } label: {
+            face(isOn: false)
+        }
+        .menuStyle(.button)
+        .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
+        .viewAccessibility(ActionTileLook.choiceAccessibility(
+            chosen: choices.first { $0.id == selection.wrappedValue }?.title
+        ))
+    }
+
+    /// The tile's symbol on its shape, with its count and ring, and its word under it.
+    private func face(isOn: Bool) -> ActionTileFace {
+        ActionTileFace(
+            title: title,
+            systemImage: systemImage,
+            style: style,
+            isOn: isOn,
+            badgeCount: badgeCount,
+            progress: progress,
+            backdrop: backdrop,
+            fill: fill
+        )
+    }
+
     /// What a tap on an action tile does: writes it, then runs `action`.
     static func tap(events: ActionTileEvents, action: () -> Void) {
         events.tapped()
         action()
     }
-}
 
-/// A tile's symbol on its shape, with its count and ring, and its word under it.
-private struct ActionTileFace: View {
-    let title: Text
-    let systemImage: String
-    let style: ActionTile.Style
-    let isOn: Bool
-    let badgeCount: Int
-    let progress: Double?
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
-    @TextScale(relativeTo: .body) private var textScale
-
-    var body: some View {
-        let tokens = theme.components.actionTile
-        let side = ActionTileLook.growth.scaled(tokens.diameter(in: theme), textScale: textScale)
-        VStack(spacing: tokens.spacing(in: theme)) {
-            ActionTileGlyph(
-                systemImage: systemImage,
-                style: style,
-                isOn: isOn,
-                onTone: tokens.resolvedOnTone,
-                side: side
-            )
-            .overlay {
-                if let progress {
-                    ProgressView(value: min(max(progress, 0), 1))
-                        .progressViewStyle(.ring(tone: tokens.resolvedOnTone))
-                        .viewAccessibility(.hidden)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if badgeCount > 0 {
-                    Badge(count: badgeCount)
-                        .viewAccessibility(.hidden)
-                }
-            }
-            title
-                .textRole(.caption)
-                .multilineTextAlignment(.center)
-                .lineLimit(theme.labelLineLimit)
-                // Its marks pass the symbol above it and the tile's other edges.
-                .textMarkRoom()
-        }
-        .opacity(isEnabled ? 1 : theme.opacities.disabled)
-    }
-}
-
-/// The symbol on its shape: the floating control surface while off, an icon tile in the tone while on, or the symbol
-/// alone.
-private struct ActionTileGlyph: View {
-    let systemImage: String
-    let style: ActionTile.Style
-    let isOn: Bool
-    let onTone: Tone
-    let side: CGFloat
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        let shape = ActionTileLook.shape(style, in: theme)
-        switch (style, isOn) {
-        case (.plain, _):
-            Icon(systemImage: systemImage, coloring: .tone(onTone), textStyle: .title2)
-                .symbolVariant(isOn ? .fill : .none)
-                .frame(minWidth: HitArea.minimumSize, minHeight: HitArea.minimumSize)
-        case (_, false):
-            Icon(systemImage: systemImage, coloring: .accent, textStyle: .title3)
-                .frame(width: side, height: side)
-                .surface(.floatingControl, in: shape, isInteractive: true)
-        case (_, true):
-            IconTile(Icon(systemImage: systemImage, textStyle: .title3), fill: onTone, side: side, shape: shape)
-        }
-    }
-}
-
-/// How an action tile is shaped and grows, and what VoiceOver hears of it: pure value code, which writes nothing to the
-/// log.
-enum ActionTileLook {
-    /// How far the symbol's shape grows with Dynamic Type: up to twice its size.
-    static let growth = DynamicTypeGrowth.twice
-
-    /// The shape the symbol sits on in `style`: a circle, or a square with the theme's medium corners, which the theme
-    /// gives tiles; the symbol alone has none, and takes a circle's for its focus.
-    static func shape(_ style: ActionTile.Style, in theme: ResolvedTheme) -> SurfaceShape {
-        switch style {
-        case .circle, .plain: .circle
-        case .square: .roundedRectangle(radius: theme.corners.medium)
-        }
-    }
-
-    /// What VoiceOver adds to the tile's button, which reads its word: a toggle, selected while it's on; the count;
-    /// how far the task has gone, as a whole percentage.
-    static func accessibility(isToggle: Bool, isOn: Bool, badgeCount: Int, progress: Double?) -> ViewAccessibility {
-        let value: ViewAccessibility.Words? = if let progress {
-            PercentReading.spokenValue(progress)
-        } else if badgeCount > 0 {
-            .formatted(badgeCount, format: IntegerFormatStyle<Int>.number)
-        } else {
-            nil
-        }
-        var accessibility = isToggle ? ViewAccessibility.toggle(isOn: isOn) : ViewAccessibility()
-        accessibility.value = value
-        return accessibility
-    }
-}
-
-/// What an action tile writes to the log, under "ui.action-tile": each tap. Its toggles write through
-/// ``ToggleEvents`` under the same category. Never its word.
-struct ActionTileEvents {
-    private let log: Log
-
-    /// The category its entries carry; a constant, read from anywhere.
-    nonisolated static let category = "ui.action-tile"
-
-    /// Events written to `log`, under the action tile's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// A person tapped the tile.
-    func tapped() {
-        log.info("tapped")
+    /// What choosing `id` in a tile's menu does: writes its place among `choices`, never its words or identifier, then
+    /// sets `selection`.
+    static func choose(_ id: String, in choices: [Choice], selection: Binding<String>, events: ActionTileEvents) {
+        events.chosen(index: choices.firstIndex { $0.id == id })
+        selection.wrappedValue = id
     }
 }
 

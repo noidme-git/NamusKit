@@ -239,6 +239,8 @@ extension Theme {
         public var profileTile = ProfileTileTokens()
         /// How a filter sheet pads and spaces its facets: ``FilterSheet``.
         public var filterSheet = FilterSheetTokens()
+        /// How a call's controls space their tiles and fill the ones that answer and end it: ``CallControls``.
+        public var callControls = CallControlsTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

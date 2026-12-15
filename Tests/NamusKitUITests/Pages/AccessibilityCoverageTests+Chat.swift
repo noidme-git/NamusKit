@@ -88,7 +88,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the call samples.
-    static func callReading(of sample: CallSample) -> Reading {
+    static func callReading(of sample: CallSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .actionTiles, .actionTileSquare, .actionTilePlain:
             actionTile(isToggle: false, isOn: false)
@@ -114,6 +114,15 @@ extension AccessibilityCoverageTests {
                 name: "Ada Lovelace",
                 state: ParticipantTileLook.State(video: .off, isMuted: true)
             ))
+        case .callControls:
+            actionTile(isToggle: true, isOn: true)
+        case .callControlsRinging:
+            actionTile(isToggle: false, isOn: false)
+        case .callControlsOverVideo:
+            .control(
+                name: ActionTileLook.choiceAccessibility(chosen: Text(verbatim: "Headphones")),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
 

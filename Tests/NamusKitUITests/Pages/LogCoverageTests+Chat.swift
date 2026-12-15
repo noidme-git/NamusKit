@@ -53,7 +53,41 @@ extension LogCoverageTests {
             .writes(.callRow)
         case .participantTile, .participantTileVideoOff:
             .silent(.participantTile)
+        case .callControls, .callControlsRinging, .callControlsOverVideo:
+            .writes(.callControls)
         }
+    }
+
+    /// Draws ``CallControls`` over a video as they hide and show again, then taps a control, turns a toggle and
+    /// chooses where the sound goes through the seams their tiles call, and returns what they write.
+    static func driveCallControls(_ log: Log) -> [Written] {
+        let outputs = [
+            CallControls.AudioOutput(id: appText, title: Text(verbatim: appText), systemImage: appText),
+            CallControls.AudioOutput(id: "other", title: Text(verbatim: appText), systemImage: appText, isChosen: true)
+        ]
+        func controls(isShown: Bool) -> some View {
+            CallControls(
+                [.init(.mute), .init(.speaker), .init(.end)],
+                audioOutputs: outputs,
+                backdrop: .media,
+                isShown: .constant(isShown)
+            ) { _ in }
+            .log(log)
+        }
+        let stage = Stage(controls(isShown: true))
+        stage.show(controls(isShown: false))
+        stage.show(controls(isShown: true))
+        let events = CallControlsEvents(log: log)
+        CallControls.tap(.end, events: events) { _ in }
+        CallControls.toggle(.mute, to: true, events: events) { _ in }
+        CallControls.choose(appText, in: outputs, events: events) { _ in }
+        return [
+            Written(.debug, "hidden"),
+            Written(.debug, "shown"),
+            Written(.info, "tapped control=end"),
+            Written(.info, "toggled control=mute isOn=true"),
+            Written(.info, "audioOutputChosen index=0")
+        ]
     }
 
     /// Draws an ``InlineNotice`` with an action, then taps it through the seam its button calls, and returns what it

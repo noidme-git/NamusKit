@@ -128,7 +128,8 @@ extension Theme.Components {
         Registered("requestActionBar", \.requestActionBar) { $0.overridden(by: $1) },
         Registered("requestRow", \.requestRow) { $0.overridden(by: $1) },
         Registered("profileTile", \.profileTile) { $0.overridden(by: $1) },
-        Registered("filterSheet", \.filterSheet) { $0.overridden(by: $1) }
+        Registered("filterSheet", \.filterSheet) { $0.overridden(by: $1) },
+        Registered("callControls", \.callControls) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

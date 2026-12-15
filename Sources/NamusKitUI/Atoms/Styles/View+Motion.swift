@@ -17,8 +17,8 @@ extension View {
     /// for people who turned motion down, so give the view ``SwiftUI/View/motionTransition(_:)``.
     ///
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
-    /// - Used by: ``RatingPicker``, ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
-    ///   `selectableRow(isSelecting:isSelected:)`, and an app's own changes.
+    /// - Used by: ``CallControls``, ``RatingPicker``, ``SendButton``, ``ShutterButton``, ``StatusTimeline``,
+    ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, and an app's own changes.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
     }
@@ -38,7 +38,7 @@ extension View {
     /// takes ``SwiftUI/View/motion(_:value:)``.
     ///
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
-    /// - Used by: ``JumpButton``, ``ReactionPicker``, ``TypingIndicator``, `concealed(_:label:)`,
+    /// - Used by: ``CallControls``, ``JumpButton``, ``ReactionPicker``, ``TypingIndicator``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`, and an app's views that come
     ///   and go.
     public func motionTransition(_ transition: some Transition) -> some View {

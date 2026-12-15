@@ -105,6 +105,7 @@ extension Theme.Components {
     ///   - requestRow: How a request's row spaces its parts and sizes its picture.
     ///   - profileTile: How a profile's tile pads its words and shapes its photo.
     ///   - filterSheet: How a filter sheet pads and spaces its facets.
+    ///   - callControls: How a call's controls space their tiles and fill the ones that answer and end it.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -208,7 +209,8 @@ extension Theme.Components {
         requestActionBar: RequestActionBarTokens = RequestActionBarTokens(),
         requestRow: RequestRowTokens = RequestRowTokens(),
         profileTile: ProfileTileTokens = ProfileTileTokens(),
-        filterSheet: FilterSheetTokens = FilterSheetTokens()
+        filterSheet: FilterSheetTokens = FilterSheetTokens(),
+        callControls: CallControlsTokens = CallControlsTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -313,5 +315,6 @@ extension Theme.Components {
         self.requestRow = requestRow
         self.profileTile = profileTile
         self.filterSheet = filterSheet
+        self.callControls = callControls
     }
 }

@@ -84,20 +84,9 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
                     """
             )
         case .accept:
-            LocalizedStringResource(
-                "Accept",
-                bundle: #bundle,
-                comment: "The button and action that accept a request another person sent, such as one to connect."
-            )
+            KitWords.accept
         case .decline:
-            LocalizedStringResource(
-                "Decline",
-                bundle: #bundle,
-                comment: """
-                    The button and action that decline a request another person sent, such as one to connect, and the \
-                    button that confirms it. A neutral word: never one that blames or shames.
-                    """
-            )
+            KitWords.decline
         case .withdraw:
             LocalizedStringResource(
                 "Withdraw",
