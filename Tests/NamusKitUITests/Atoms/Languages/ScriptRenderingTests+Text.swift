@@ -277,8 +277,9 @@ enum TextScripts {
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         try expectInside(view, textSize: textSize, locale: sample.nativeDigits, name, sourceLocation: sourceLocation)
+        let answer = try drawsNativeDigitsWhileCounting(view, sample: sample, textSize: textSize)
         let isNative = try #require(
-            try drawsNativeDigitsWhileCounting(view, sample: sample, textSize: textSize),
+            answer as Bool?,
             "\(name): a second turned during every try",
             sourceLocation: sourceLocation
         )
