@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The kit's shared things, states and counts: "Voice message", "Couldn't play", "Unavailable", "Unlimited", "Unread",
-/// "Pinned", "No results", "3 of 5", "3 new", "3 left" and "You can choose up to 5". Each is declared here once, as
-/// the shared actions are beside the type, so it keeps one entry in the kit's catalogue.
+/// "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left" and "You can choose up to 5". Each is declared here
+/// once, as the shared actions are beside the type, so it keeps one entry in the kit's catalogue.
 extension KitWords {
     /// "Voice message": a recorded spoken clip, as Voice Control names its player, and as a quote of one or a list
     /// row names what it holds.
@@ -59,6 +59,22 @@ extension KitWords {
         )
         words.locale = locale
         return String(localized: words)
+    }
+
+    /// "3 chosen": how many options are chosen, in the form the language gives that number: under the title of a long
+    /// list people search, in a filter, and as VoiceOver's value for such a list, or a list of people, where any number
+    /// may be chosen.
+    static func chosen(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) chosen",
+            bundle: #bundle,
+            comment: """
+                How many options are chosen, such as 3 chosen: under the title of a long list people search and \
+                choose from, such as languages, in a filter or a preference, where tapping it opens the list; and \
+                VoiceOver's value for such a list, or a list of people to choose, where any number may be chosen. The \
+                one form is for a single option.
+                """
+        )
     }
 
     /// "Unavailable": something people can't buy or choose now, such as a price out of stock or a saved address the

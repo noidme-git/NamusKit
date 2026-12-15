@@ -82,7 +82,7 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
                 }
             }
         }
-        .viewAccessibility(SearchableChoiceListLook.accessibility(title: title))
+        .viewAccessibility(SearchableChoiceListLook.accessibility(title: title, selection: selection))
         .haptic(.warning, trigger: refusals)
         .onAppear {
             let events = Events(log: log)

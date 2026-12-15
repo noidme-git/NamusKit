@@ -31,11 +31,12 @@ import SwiftUI
 /// - Interactions: typing in the search; a tap on a row chooses or clears its person; the button on a chosen face
 ///   takes them out; "Clear all".
 ///
-/// VoiceOver reads the list as a container named by its title, then the count and "Clear all", a button for each person
-/// chosen, named "Remove" and their name, the search, and each row as one button, the name, the line about them and why
-/// they can't be chosen, heard as selected while they're chosen. The chosen faces and their names aren't read, as their
-/// buttons name them. Each row shows the theme's focus ring under a keyboard and takes taps across its whole width, at
-/// least the theme's row height tall. Its spacing comes from ``PeoplePickerTokens``.
+/// VoiceOver reads the list as a container named by its title, with how many are chosen, such as "3 chosen", where
+/// there's no limit, then the count and "Clear all", a button for each person chosen, named "Remove" and their name,
+/// the search, and each row as one button, the name, the line about them and why they can't be chosen, heard as
+/// selected while they're chosen. The chosen faces and their names aren't read, as their buttons name them. Each row
+/// shows the theme's focus ring under a keyboard and takes taps across its whole width, at least the theme's row
+/// height tall. Its spacing comes from ``PeoplePickerTokens``.
 ///
 /// It writes to the log under "ui.people-picker": at notice how many people it has as it appears; at info each person
 /// chosen or cleared in the rows and each taken out with the button on their face, by their place among the app's

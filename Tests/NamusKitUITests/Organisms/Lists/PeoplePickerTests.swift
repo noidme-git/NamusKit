@@ -129,12 +129,15 @@ struct PeoplePickerTests {
 
     @Test("VoiceOver reads a container named by the title, each person as one button, and each chosen as Remove, name")
     func words() throws {
-        let container = SearchableChoiceListLook.accessibility(title: Text(verbatim: "Forward to"))
+        let chosen = HeldValue<Set<String>>(["asha"])
+        let container = SearchableChoiceListLook.accessibility(
+            title: Text(verbatim: "Forward to"),
+            selection: .multiple(chosen.binding, limit: nil)
+        )
         #expect(container.element == .container)
         #expect(AccessibilityWords(container).label == "Forward to")
         let remove = PeoplePickerLook.removeButton(name: "Asha Rao") {}
         #expect(AccessibilityWords(remove.accessibility).label == "Remove Asha Rao")
-        let chosen = HeldValue<Set<String>>(["asha"])
         let picker = PeoplePicker(Text(verbatim: "Forward to"), people: Self.people, selection: chosen.binding)
             .frame(width: 360, height: 560)
         let applied = AppliedAccessibilityReading.values(in: picker)
@@ -142,6 +145,25 @@ struct PeoplePickerTests {
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 3, isTakingTaps: false)))
+    }
+
+    /// With no limit nothing said how many were chosen: the "3 of 5" beside the title shows only under a limit.
+    @Test("Where any number may be chosen, VoiceOver hears how many are as the list's value; a limit's count says it")
+    func chosenCount() {
+        func value(_ selection: OptionSelection<String>) -> String? {
+            let list = SearchableChoiceListLook.accessibility(title: Text(verbatim: "Forward to"), selection: selection)
+            return AccessibilityWords(list).value
+        }
+        #expect(value(.multiple(.constant(["asha", "ravi", "meera"]), limit: nil)) == "3 chosen")
+        #expect(value(.multiple(.constant(["asha"]), limit: nil)) == "1 chosen")
+        #expect(value(.multiple(.constant([]), limit: nil)) == nil, "no one chosen")
+        #expect(value(.multiple(.constant(["asha", "ravi"]), limit: 5)) == nil, "2 of 5 beside the title says it")
+        #expect(value(.single(.constant("asha"))) == nil, "the one chosen is heard as selected in its row")
+        let chosen = HeldValue<Set<String>>(["asha", "meera"])
+        let picker = PeoplePicker(Text(verbatim: "Forward to"), people: Self.people, selection: chosen.binding)
+            .frame(width: 360, height: 560)
+        let applied = AppliedAccessibilityReading.values(in: picker)
+        #expect(applied.contains { $0.element == .container && AccessibilityWords($0).value == "2 chosen" })
     }
 
     @Test("It writes how many people it shows as it appears, how many are chosen as that changes, and nothing found")

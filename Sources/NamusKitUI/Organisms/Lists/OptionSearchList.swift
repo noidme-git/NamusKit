@@ -31,10 +31,11 @@ import SwiftUI
 ///   unavailable options.
 /// - Interactions: typing in the search; a tap on a row chooses or clears it; "Clear all".
 ///
-/// VoiceOver reads the list as a container named by its title, then the count and "Clear all", the search, and each
-/// row as one button, its words then why it can't be chosen, heard as selected while it's chosen. Each row shows the
-/// theme's focus ring under a keyboard and takes taps across its whole width, at least the theme's row height tall.
-/// Its spacing comes from ``OptionSearchListTokens``.
+/// VoiceOver reads the list as a container named by its title, with how many are chosen, such as "3 chosen", where
+/// several may be with no limit, then the count and "Clear all", the search, and each row as one button, its words
+/// then why it can't be chosen, heard as selected while it's chosen. Each row shows the theme's focus ring under a
+/// keyboard and takes taps across its whole width, at least the theme's row height tall. Its spacing comes from
+/// ``OptionSearchListTokens``.
 ///
 /// It writes to the log under "ui.option-search-list": at notice how many options it has as it appears; at info each
 /// option a person chooses or clears, by its place among the app's options, one that stands alone chosen, and "Clear

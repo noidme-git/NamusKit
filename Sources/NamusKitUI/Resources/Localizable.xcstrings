@@ -803,7 +803,7 @@
       }
     },
     "%lld chosen" : {
-      "comment" : "Under the title of a long list people search and choose from, such as languages, in a filter or a preference: how many options in it are chosen, such as 3. Tapping it opens the list.",
+      "comment" : "How many options are chosen, such as 3 chosen: under the title of a long list people search and choose from, such as languages, in a filter or a preference, where tapping it opens the list; and VoiceOver's value for such a list, or a list of people to choose, where any number may be chosen. The one form is for a single option.",
       "localizations" : {
         "en" : {
           "variations" : {

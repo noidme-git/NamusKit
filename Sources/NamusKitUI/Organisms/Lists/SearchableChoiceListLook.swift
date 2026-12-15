@@ -36,9 +36,17 @@ struct SearchableChoiceListRow<Option: SearchableOption>: Identifiable {
 /// What a list people search shows for what's typed, what its taps do, and what VoiceOver hears of it: the one place
 /// for each, whichever list it is.
 enum SearchableChoiceListLook {
-    /// What VoiceOver hears of the list: a container named by its title, whose search and rows keep their own elements.
-    static func accessibility(title: Text) -> ViewAccessibility {
-        ViewAccessibility(element: .container, label: .words(.given(title)))
+    /// What VoiceOver hears of the list: a container named by its title, whose search and rows keep their own
+    /// elements, with how many `selection` holds as its value, such as "3 chosen", where any number may be chosen and
+    /// some are. Under a limit, the header's "3 of 5" says it; and one chosen alone is heard as selected in its row.
+    static func accessibility(title: Text, selection: OptionSelection<String>) -> ViewAccessibility {
+        let count = selection.chosen.count
+        let isCounted = selection.allowsMultiple && selection.limit == nil && count > 0
+        return ViewAccessibility(
+            element: .container,
+            label: .words(.given(title)),
+            value: isCounted ? .kit(KitWords.chosen(count)) : nil
+        )
     }
 
     /// The rows shown for `query`, in the app's order: every option that stands alone, so it can always be chosen,

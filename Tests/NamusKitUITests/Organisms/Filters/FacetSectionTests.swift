@@ -161,7 +161,7 @@ struct FacetSectionTests {
         #expect(FacetSectionLook.summary(chosen: ["hindi", "tamil"], options: options) == .several(2))
         #expect(FacetSectionLook.summary(chosen: ["gone"], options: options) == .none, "an option it doesn't have")
         #expect(String(localized: FacetSectionLook.noneWords) == "None")
-        #expect(String(localized: FacetSectionLook.chosenWords(2)) == "2 chosen")
+        #expect(String(localized: KitWords.chosen(2)) == "2 chosen")
     }
 
     @Test("VoiceOver hears the facet as a heading, Clear while it has a choice, and the controls named by the facet")
@@ -237,8 +237,8 @@ extension FacetSectionTests {
     )
     func chosenPlurals(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(FacetSectionLook.chosenWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(FacetSectionLook.chosenWords(5), in: locale) == reading.five)
+        #expect(BuiltStrings.string(KitWords.chosen(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(KitWords.chosen(5), in: locale) == reading.five)
     }
 
     @Test(

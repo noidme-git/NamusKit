@@ -150,7 +150,10 @@ extension AccessibilityCoverageTests {
         case .filterBar:
             .element(FilterBarLook.filtersAccessibility(applied: 2))
         case .optionSearchList:
-            .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue")))
+            .element(SearchableChoiceListLook.accessibility(
+                title: Text(verbatim: "Mother tongue"),
+                selection: .multiple(.constant(["hindi", "tamil"]), limit: 3)
+            ))
         case .optionSearchListSingle:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
         case .variantPicker, .variantPickerMissing:

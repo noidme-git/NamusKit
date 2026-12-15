@@ -21,7 +21,7 @@ enum FacetSectionLook {
             switch self {
             case .none: Text(FacetSectionLook.noneWords)
             case .one(let title): title
-            case .several(let count): Text(FacetSectionLook.chosenWords(count))
+            case .several(let count): Text(KitWords.chosen(count))
             }
         }
 
@@ -30,7 +30,7 @@ enum FacetSectionLook {
             switch self {
             case .none: .kit(FacetSectionLook.noneWords)
             case .one(let title): .given(title)
-            case .several(let count): .kit(FacetSectionLook.chosenWords(count))
+            case .several(let count): .kit(KitWords.chosen(count))
             }
         }
     }
@@ -143,18 +143,6 @@ enum FacetSectionLook {
             comment: """
                 Under the title of a long list people search and choose from, such as languages, in a filter or a \
                 preference: nothing in it is chosen yet. Tapping it opens the list.
-                """
-        )
-    }
-
-    /// "3 chosen": how many of a searchable facet's options are chosen, in the form the number needs.
-    static func chosenWords(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(count) chosen",
-            bundle: #bundle,
-            comment: """
-                Under the title of a long list people search and choose from, such as languages, in a filter or a \
-                preference: how many options in it are chosen, such as 3. Tapping it opens the list.
                 """
         )
     }

@@ -38,7 +38,11 @@ extension AccessibilityCoverageTests {
                 label: nil
             ))
         case .peoplePicker:
-            .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Add members")))
+            // Under its limit, the count beside the title says how many are chosen, so the list has no value.
+            .element(SearchableChoiceListLook.accessibility(
+                title: Text(verbatim: "Add members"),
+                selection: .multiple(.constant([]), limit: 3)
+            ))
         }
     }
 
