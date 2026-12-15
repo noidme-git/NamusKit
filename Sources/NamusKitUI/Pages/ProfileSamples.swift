@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row, a profile's tile, and the safety menu.
+/// its row, a profile's tile and photo gallery, and the safety menu.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -12,6 +12,8 @@ enum ProfileSample: String, CaseIterable {
     case profileTile
     case profileTileHidden
     case safetyMenu
+    case profilePhotoGallery
+    case profilePhotoGalleryConcealed
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -30,6 +32,13 @@ struct ProfileSampleView: View {
         highlights: [Highlight(Text(verbatim: "Liked you"), systemImage: "heart")]
     )
     private static let tileWidth: CGFloat = 180
+    private static let galleryWidth: CGFloat = 300
+    private static let galleryHeight: CGFloat = 420
+    /// A visible photo, with no loader in the gallery, and a concealed one.
+    private static let photos: [ProfileSummary.Photo] = [
+        .visible(id: "first", image: ImageReference(id: "first")),
+        .concealed(id: "second", preview: nil)
+    ]
 
     var body: some View {
         // The samples' words are shown as they are, so they never reach the kit's String Catalog.
@@ -82,6 +91,18 @@ struct ProfileSampleView: View {
                 block: {},
                 more: { Button(String("Hide profile"), systemImage: "eye.slash") {} }
             )
+        case .profilePhotoGallery:
+            ProfilePhotoGallery(Self.photos, selection: .constant(0))
+                .frame(width: Self.galleryWidth, height: Self.galleryHeight)
+        case .profilePhotoGalleryConcealed:
+            ProfilePhotoGallery(
+                Self.photos,
+                selection: .constant(1),
+                access: .locked,
+                message: Text(verbatim: "Asha shares her photos on request"),
+                requestTitle: Text(verbatim: "Request photos")
+            ) {}
+            .frame(width: Self.galleryWidth, height: Self.galleryHeight)
         }
     }
 }

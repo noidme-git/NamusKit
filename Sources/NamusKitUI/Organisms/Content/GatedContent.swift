@@ -40,7 +40,8 @@ import SwiftUI
 ///
 /// - Made of: the concealment of `concealed(_:label:)` over the app's content, an ``Icon`` of a lock and the message in
 ///   a text role, and a button in ``SecondaryButtonStyle``, on the theme's card surface.
-/// - Used by: an app's profiles, contact details, likes and photos shown only once allowed.
+/// - Used by: ``ProfilePhotoGallery``'s concealed photos, and an app's profiles, contact details, likes and photos
+///   shown only once allowed.
 public struct GatedContent<Content: View>: View {
     private let state: GateState
     private let reason: GateReason

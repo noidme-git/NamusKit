@@ -303,6 +303,7 @@ extension WebsiteGalleryTests {
         "setting.themePicker", "setting.themePickerDark",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
-        "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu"
+        "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu",
+        "profile.profilePhotoGallery", "profile.profilePhotoGalleryConcealed"
     ]
 }

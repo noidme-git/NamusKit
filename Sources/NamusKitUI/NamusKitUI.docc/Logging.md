@@ -138,6 +138,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.request-row` | ``RequestRow`` | `opened` at info; `tapped` at info, with the action's name; `declineConfirmed` and `declineCancelled` at info; each with the request's identifier redacted; never the name, the words or when it came |
 | `ui.profile-tile` | ``ProfileTile`` | `opened` at info, with the profile's identifier redacted; never the name |
 | `ui.safety-menu` | ``SafetyMenu`` | `chosen`, `confirmed`, `cancelled` and `completed` at info, with the action's name, `report` or `block`; `failed` at error, with the action's name and the error's kind; never the person's name, the reason or the details |
+| `ui.profile-photo-gallery` | ``ProfilePhotoGallery`` | `halfTapped` at info, with the side, `leading` or `trailing`; never what's in a photo |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

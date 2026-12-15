@@ -301,6 +301,7 @@ extension LogCoverageTests {
         case .profileTile: driveProfileTile(log)
         case .safetyMenu: driveSafetyMenu(log)
         case .filterSheet: driveFilterSheet(log)
+        case .profilePhotoGallery: driveProfilePhotoGallery(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

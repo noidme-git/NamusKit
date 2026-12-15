@@ -15,6 +15,8 @@ extension LogCoverageTests {
             .writes(.profileTile)
         case .safetyMenu:
             .writes(.safetyMenu)
+        case .profilePhotoGallery, .profilePhotoGalleryConcealed:
+            .writes(.profilePhotoGallery)
         }
     }
 
@@ -65,5 +67,23 @@ extension LogCoverageTests {
         )
         _ = SafetyMenuLook.choose(.report, events: SafetyMenuEvents(log: log))
         return [Written(.info, "chosen action=report")]
+    }
+
+    /// Draws a ``ProfilePhotoGallery``, then taps its photo's trailing half through the seam the half calls, and
+    /// returns what it writes.
+    static func driveProfilePhotoGallery(_ log: Log) -> [Written] {
+        let photos: [ProfileSummary.Photo] = [
+            .visible(id: appText, image: ImageReference(id: appText)),
+            .concealed(id: "second", preview: nil)
+        ]
+        _ = Stage(ProfilePhotoGallery(photos, selection: .constant(0)).frame(width: 300, height: 400).log(log))
+        var selection = 0
+        ProfilePhotoGalleryLook.tap(
+            .trailing,
+            selection: &selection,
+            count: photos.count,
+            events: ProfilePhotoGalleryEvents(log: log)
+        )
+        return [Written(.info, "halfTapped side=trailing")]
     }
 }

@@ -584,3 +584,4 @@ it's made of and what uses it.
 - ``RequestRow``
 - ``ProfileTile``
 - ``SafetyMenu``
+- ``ProfilePhotoGallery``
