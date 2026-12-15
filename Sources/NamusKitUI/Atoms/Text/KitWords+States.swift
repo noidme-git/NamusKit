@@ -154,15 +154,31 @@ extension KitWords {
         )
     }
 
-    /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions or a
-    /// product's colours.
+    /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions, a
+    /// product's colours, or the people in a call past the tiles its grid has room for.
     static func overflow(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "+\(count)",
             bundle: #bundle,
             comment: """
                 A count of the things there's no room to show, after those shown, such as +2: the chip after a \
-                message's reactions, and the count after the colours shown on a product's card.
+                message's reactions, the count after the colours shown on a product's card, and the tile after the \
+                people a call's grid has room for.
+                """
+        )
+    }
+
+    /// "3 more people": how many people there are past those shown, in the form the language gives that number, such
+    /// as past the faces in a row of overlapping faces, or past the tiles a call's grid has room for. Words of their
+    /// own, not a count's "3 more", since the languages say people with a noun of their own.
+    static func morePeople(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) more people",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's words for how many more people there are than those shown, such as 3 more people: after \
+                the names of the people whose faces show in a row of overlapping faces, and for the tile after the \
+                people a call's grid has room for. The one form is for a single person.
                 """
         )
     }

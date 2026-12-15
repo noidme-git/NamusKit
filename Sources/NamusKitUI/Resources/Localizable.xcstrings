@@ -1188,7 +1188,7 @@
       }
     },
     "%lld more people" : {
-      "comment" : "VoiceOver's words after the names of the people whose faces show in a row of overlapping faces: how many more people there are, such as 3 more people. The one form is for a single person.",
+      "comment" : "VoiceOver's words for how many more people there are than those shown, such as 3 more people: after the names of the people whose faces show in a row of overlapping faces, and for the tile after the people a call's grid has room for. The one form is for a single person.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2510,7 +2510,7 @@
       }
     },
     "+%lld" : {
-      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, and the count after the colours shown on a product's card.",
+      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, and the tile after the people a call's grid has room for.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -8926,6 +8926,35 @@
         }
       }
     },
+    "Shows everyone again" : {
+      "comment" : "VoiceOver's hint on the tile of the person shown large in a call: activating it shows everyone's tiles at one size again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows everyone again"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सभी को फिर से दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைவரையும் மீண்டும் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అందరినీ మళ్లీ చూపిస్తుంది"
+          }
+        }
+      }
+    },
     "Shows the details" : {
       "comment" : "VoiceOver's hint for a step of an order's history with details: activating it shows them.",
       "localizations" : {
@@ -8980,6 +9009,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ధర వివరాలను చూపిస్తుంది"
+          }
+        }
+      }
+    },
+    "Shows this person large" : {
+      "comment" : "VoiceOver's hint on a person's tile in a call: activating it shows that person, or the screen they share, large, with everyone else small under them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows this person large"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इस व्यक्ति को बड़ा दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த நபரைப் பெரிதாகக் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ వ్యక్తిని పెద్దగా చూపిస్తుంది"
           }
         }
       }

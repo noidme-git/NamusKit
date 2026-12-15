@@ -55,6 +55,8 @@ extension LogCoverageTests {
             .silent(.participantTile)
         case .callControls, .callControlsRinging, .callControlsOverVideo:
             .writes(.callControls)
+        case .participantGridOneToOne, .participantGrid, .participantGridFocused:
+            .writes(.participantGrid)
         }
     }
 
@@ -87,6 +89,40 @@ extension LogCoverageTests {
             Written(.info, "tapped control=end"),
             Written(.info, "toggled control=mute isOn=true"),
             Written(.info, "audioOutputChosen index=0")
+        ]
+    }
+
+    /// Draws a ``ParticipantGrid`` one to one, moves your tile to another corner, lays out more people, then shows a
+    /// person large and everyone again through the seam its tiles call, and returns what it writes.
+    static func driveParticipantGrid(_ log: Log) -> [Written] {
+        struct Person: Identifiable {
+            let id: String
+        }
+        let others = [Person(id: appText), Person(id: appText + "2"), Person(id: appText + "3")]
+        func grid(_ count: Int, corner: ScreenCorner) -> some View {
+            ParticipantGrid(
+                Array(others.prefix(count)),
+                you: Person(id: appText + "you"),
+                focused: .constant(nil),
+                yourCorner: .constant(corner)
+            ) {
+                ParticipantTile($0.id)
+            }
+            .log(log)
+        }
+        let stage = Stage(grid(1, corner: .bottomTrailing))
+        stage.show(grid(1, corner: .topLeading))
+        stage.show(grid(3, corner: .topLeading))
+        let events = ParticipantGridEvents(log: log)
+        let focused = HeldValue<String?>(nil)
+        ParticipantGridLook.tap(appText, at: 0, focused: focused.binding, events: events)
+        ParticipantGridLook.tap(appText, at: 0, focused: focused.binding, events: events)
+        return [
+            Written(.debug, "layout count=2 arrangement=oneToOne"),
+            Written(.info, "selfMoved corner=topLeading"),
+            Written(.debug, "layout count=4 arrangement=grid"),
+            Written(.info, "pinned index=0"),
+            Written(.info, "unpinned")
         ]
     }
 

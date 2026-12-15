@@ -123,6 +123,16 @@ extension AccessibilityCoverageTests {
                 name: ActionTileLook.choiceAccessibility(chosen: Text(verbatim: "Headphones")),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .participantGridOneToOne, .participantGrid:
+            .control(
+                name: ParticipantGridLook.tileAccessibility(isFocused: false),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .participantGridFocused:
+            .control(
+                name: ParticipantGridLook.tileAccessibility(isFocused: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
 

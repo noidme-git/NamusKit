@@ -4,7 +4,7 @@ import SwiftUI
 /// "Cancel", "Close", "Copy", "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play",
 /// "Pause", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
 /// message"), shared states ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "Couldn't do that", "No
-/// results") and shared counts ("3 new", "3 left", "+2", "You can choose up to 5").
+/// results") and shared counts ("3 new", "3 left", "+2", "3 more people", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.

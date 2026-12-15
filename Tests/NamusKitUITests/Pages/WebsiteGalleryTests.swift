@@ -292,6 +292,7 @@ extension WebsiteGalleryTests {
         "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",
         "call.callRowRepeated", "call.participantTile", "call.participantTileVideoOff",
         "call.callControls", "call.callControlsRinging", "call.callControlsOverVideo",
+        "call.participantGridOneToOne", "call.participantGrid", "call.participantGridFocused",
         "measure.completenessCard", "measure.completenessCardComplete", "measure.dataTable",
         "measure.dataTableUnits", "measure.thresholdNote", "measure.thresholdNoteReached",
         "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",

@@ -241,6 +241,9 @@ extension Theme {
         public var filterSheet = FilterSheetTokens()
         /// How a call's controls space their tiles and fill the ones that answer and end it: ``CallControls``.
         public var callControls = CallControlsTokens()
+        /// How a call's grid of people spaces its tiles and sizes your own and the row under someone shown large:
+        /// ``ParticipantGrid``.
+        public var participantGrid = ParticipantGridTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

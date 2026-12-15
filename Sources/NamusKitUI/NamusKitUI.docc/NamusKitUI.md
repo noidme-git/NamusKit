@@ -290,6 +290,7 @@ it's made of and what uses it.
 - ``ProfileTileTokens``
 - ``FilterSheetTokens``
 - ``CallControlsTokens``
+- ``ParticipantGridTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -554,6 +555,7 @@ it's made of and what uses it.
 - ``ParticipantTile``
 - ``ParticipantVideo``
 - ``CallControls``
+- ``ParticipantGrid``
 
 ### Organisms: measures and tables
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components a call and a contact's page are made of: action tiles, a call's header, a calls
-/// list's rows, a person's tile in a call, and a call's controls.
+/// list's rows, a person's tile in a call, a call's controls, and a call's grid of people.
 enum CallSample: String, CaseIterable {
     case actionTiles
     case actionTilesToggled
@@ -21,6 +21,9 @@ enum CallSample: String, CaseIterable {
     case callControls
     case callControlsRinging
     case callControlsOverVideo
+    case participantGridOneToOne
+    case participantGrid
+    case participantGridFocused
 }
 
 /// One of the call samples, drawn with the theme above it.
@@ -34,6 +37,9 @@ struct CallSampleView: View {
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     private static let width: CGFloat = 320
+    /// The people in the grid's samples, besides you.
+    private static let people = ["Ada Lovelace", "Grace Hopper", "Katherine Johnson", "Alan Turing", "Mary Jackson"]
+        .map(SamplePerson.init)
 
     var body: some View {
         switch sample {
@@ -117,7 +123,22 @@ struct CallSampleView: View {
                 ) { _ in }
             }
             .frame(width: Self.width)
+        case .participantGridOneToOne:
+            grid(1)
+        case .participantGrid:
+            grid(5)
+        case .participantGridFocused:
+            grid(4, focused: Self.people[1].id)
         }
+    }
+
+    /// A call's grid of the first `count` people and you, with the one whose id is `focused` large, as tall as half a
+    /// phone.
+    private func grid(_ count: Int, focused: String? = nil) -> some View {
+        ParticipantGrid(Array(Self.people.prefix(count)), you: SamplePerson(id: "You"), focused: .constant(focused)) {
+            ParticipantTile($0.id, isPinned: $0.id == focused)
+        }
+        .frame(width: Self.width, height: 420)
     }
 
     /// A row for `call`, as wide as a calls list.
@@ -125,4 +146,9 @@ struct CallSampleView: View {
         CallRow(call, onCall: {}, onInfo: {})
             .frame(width: Self.width)
     }
+}
+
+/// A person in the grid's samples, known by their name.
+private struct SamplePerson: Identifiable {
+    let id: String
 }

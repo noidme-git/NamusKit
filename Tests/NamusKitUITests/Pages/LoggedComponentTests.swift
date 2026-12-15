@@ -223,6 +223,9 @@ enum LoggedComponent: String, CaseIterable {
     /// ``CallControls``: controls tapped and toggles turned, by name, a place chosen for the sound, by position, and
     /// the controls hiding and showing again.
     case callControls
+    /// ``ParticipantGrid``: how it arranges the people, with how many tiles, a person shown large, by position, and
+    /// everyone shown again, and the corner your tile moves to.
+    case participantGrid
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -330,6 +333,7 @@ enum LoggedComponent: String, CaseIterable {
         case .profilePhotoGallery: ProfilePhotoGalleryEvents.category
         case .profileSection: ProfileSectionEvents.category
         case .callControls: CallControlsEvents.category
+        case .participantGrid: ParticipantGridEvents.category
         }
     }
 
