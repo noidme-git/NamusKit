@@ -81,15 +81,10 @@ extension SyntaxTree {
         else { return text(index) }
         return "\"" + value.parts.map { part in
             switch part {
-            case .text(let text): Self.escaped(text)
+            case .text(let text): LiteralSpelling.segment(text)
             case .interpolation(let path): "{" + path + "}"
             }
         }.joined() + "\""
-    }
-
-    /// A text segment's characters, put in NFC, with the escapes 6.9 writes in a string.
-    private static func escaped(_ text: String) -> String {
-        LiteralSpelling.segment(text)
     }
 
     /// The indexes of the nodes that stand directly in the node at `index`.
