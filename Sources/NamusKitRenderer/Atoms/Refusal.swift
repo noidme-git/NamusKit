@@ -30,6 +30,8 @@ public enum Refusal: String, Error, Hashable, Sendable, CaseIterable {
     case permissionDenied
     /// It runs one call at a time, and one is still running.
     case busy
-    /// The renderer doesn't run it in this version, such as an effect a later version brings.
+    /// The renderer can't make the call: the app gave no seam for it, such as a backend client for `api.send`, a share
+    /// sheet for `share.show`, an opener for a link into the app, or a requester to ask for a permission with; or the
+    /// app has stopped running.
     case unavailable
 }

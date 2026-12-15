@@ -2,6 +2,7 @@ import Foundation
 import NamusKitAPI
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitRendererTesting
 import NamusKitTesting
 import Testing
 @testable import NamusKitRenderer

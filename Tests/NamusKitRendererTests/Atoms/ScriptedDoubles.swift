@@ -11,25 +11,28 @@ enum BuiltInFailure: Error {
     case notDrawn
 }
 
-/// A backend client a test scripts: it records each request and answers with the body given for its endpoint, or
-/// holds the requests to the endpoints it's told to hold open, ignoring cancellation, as a backend that never answers
-/// does.
+/// A backend client a test scripts: it records each request and answers at once with the body given for its endpoint,
+/// or fails it as unanswered. A backend that doesn't answer until the test says so is ``HeldBackends``.
 final class ScriptedBackends: BackendClient, Sendable {
     struct Unanswered: Error {}
 
+    private struct Waiter {
+        let endpoint: QualifiedName
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
     private struct State {
         var requests: [BackendRequest] = []
-        var waiters: [(endpoint: QualifiedName, count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-        var held: [CheckedContinuation<Void, Never>] = []
+        var lastID: UInt64 = 0
+        var waiters: [UInt64: Waiter] = [:]
     }
 
     private let answers: [QualifiedName: Data]
-    private let holding: Set<QualifiedName>
     private let state = Mutex(State())
 
-    init(answers: [QualifiedName: Data], holding: Set<QualifiedName> = []) {
+    init(answers: [QualifiedName: Data]) {
         self.answers = answers
-        self.holding = holding
     }
 
     var requests: [BackendRequest] { state.withLock { $0.requests } }
@@ -38,42 +41,35 @@ final class ScriptedBackends: BackendClient, Sendable {
         let ready = state.withLock { state -> [CheckedContinuation<Void, Never>] in
             state.requests.append(request)
             let count = state.requests.count { $0.endpoint == request.endpoint }
-            let isReady = { (waiter: (endpoint: QualifiedName, count: Int, continuation: CheckedContinuation<Void, Never>)) in
-                waiter.endpoint == request.endpoint && waiter.count <= count
-            }
-            let ready = state.waiters.filter(isReady).map(\.continuation)
-            state.waiters.removeAll(where: isReady)
-            return ready
+            let ready = state.waiters.filter { $0.value.endpoint == request.endpoint && $0.value.count <= count }
+            for id in ready.keys { state.waiters[id] = nil }
+            return ready.values.map(\.continuation)
         }
         for waiter in ready { waiter.resume() }
-        if holding.contains(request.endpoint) {
-            // Doesn't answer until released, and ignores cancellation, so only the renderer's deadline ends the wait.
-            await withCheckedContinuation { continuation in
-                state.withLock { $0.held.append(continuation) }
-            }
-        }
         guard let answer = answers[request.endpoint] else { throw Unanswered() }
         return answer
     }
 
-    /// Lets every held request end, unanswered.
-    func release() {
-        let held = state.withLock { state in
-            defer { state.held.removeAll() }
-            return state.held
-        }
-        for continuation in held { continuation.resume() }
-    }
-
-    /// Returns once `count` requests have been sent to `endpoint`.
+    /// Returns once `count` requests have been sent to `endpoint`, or at once when the waiting task is cancelled, so a
+    /// suite's time limit fails a test whose request never came instead of hanging it.
     func waitForRequests(to endpoint: QualifiedName, count: Int) async {
-        await withCheckedContinuation { continuation in
-            let ready = state.withLock { state -> Bool in
-                guard state.requests.count(where: { $0.endpoint == endpoint }) < count else { return true }
-                state.waiters.append((endpoint, count, continuation))
-                return false
+        let id = state.withLock { state in
+            state.lastID += 1
+            return state.lastID
+        }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let isReady = state.withLock { state -> Bool in
+                    guard !Task.isCancelled, state.requests.count(where: { $0.endpoint == endpoint }) < count else {
+                        return true
+                    }
+                    state.waiters[id] = Waiter(endpoint: endpoint, count: count, continuation: continuation)
+                    return false
+                }
+                if isReady { continuation.resume() }
             }
-            if ready { continuation.resume() }
+        } onCancel: {
+            state.withLock { $0.waiters.removeValue(forKey: id) }?.continuation.resume()
         }
     }
 }
@@ -153,7 +149,8 @@ final class ScriptedDataSources: DataSourceLoader, Sendable {
         var cancelledReloads = 0
         var holdsReloads = false
         var heldReloads: [Int: CheckedContinuation<Void, Never>] = [:]
-        var waiters: [(condition: @Sendable (State) -> Bool, continuation: CheckedContinuation<Void, Never>)] = []
+        var lastWaiter: UInt64 = 0
+        var waiters: [UInt64: (condition: @Sendable (State) -> Bool, continuation: CheckedContinuation<Void, Never>)] = [:]
     }
 
     private let state = Mutex(State())
@@ -224,14 +221,24 @@ final class ScriptedDataSources: DataSourceLoader, Sendable {
     func waitForReloads(_ count: Int) async { await wait { $0.reloads >= count } }
     func waitForCancelledReloads(_ count: Int) async { await wait { $0.cancelledReloads >= count } }
 
+    /// Returns once `condition` holds, or at once when the waiting task is cancelled, so a suite's time limit fails a
+    /// test whose request, reload or end never came instead of hanging it.
     private func wait(until condition: @escaping @Sendable (State) -> Bool) async {
-        await withCheckedContinuation { continuation in
-            let ready = state.withLock { state -> Bool in
-                guard !condition(state) else { return true }
-                state.waiters.append((condition, continuation))
-                return false
+        let id = state.withLock { state in
+            state.lastWaiter += 1
+            return state.lastWaiter
+        }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let isReady = state.withLock { state -> Bool in
+                    guard !Task.isCancelled, !condition(state) else { return true }
+                    state.waiters[id] = (condition, continuation)
+                    return false
+                }
+                if isReady { continuation.resume() }
             }
-            if ready { continuation.resume() }
+        } onCancel: {
+            state.withLock { $0.waiters.removeValue(forKey: id) }?.continuation.resume()
         }
     }
 
@@ -241,13 +248,9 @@ final class ScriptedDataSources: DataSourceLoader, Sendable {
         let (result, ready) = state.withLock { state -> (Output, [CheckedContinuation<Void, Never>]) in
             let result = body(&state)
             let snapshot = state
-            var ready: [CheckedContinuation<Void, Never>] = []
-            state.waiters.removeAll { waiter in
-                guard waiter.condition(snapshot) else { return false }
-                ready.append(waiter.continuation)
-                return true
-            }
-            return (result, ready)
+            let ready = state.waiters.filter { $0.value.condition(snapshot) }
+            for id in ready.keys { state.waiters[id] = nil }
+            return (result, ready.values.map(\.continuation))
         }
         for continuation in ready { continuation.resume() }
         return result

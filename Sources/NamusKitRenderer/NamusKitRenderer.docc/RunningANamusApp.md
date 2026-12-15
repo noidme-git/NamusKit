@@ -133,21 +133,30 @@ refuses the call as `notUserAction`, since the person declined nothing, and in a
 the call is cancelled. A person who declines the prompt refuses the call as `permissionDenied` too, by their own
 choice, so with no `catch` nothing is shown. A system that couldn't ask fails it.
 
-Work outside the app has a timeout on the app's clock: a capability the one its registration states, or the limits'
-`capabilityTimeout` when it states none; a reload, a load of more rows and a fetch of the remote settings the limits'
-`loadTimeout`; and any of them that reads an endpoint declaring a `timeout`, that one. Once it passes, the call fails,
-its `catch` runs, and its node is free again. A capability that runs one call at a time keeps its slot until the call
-really ends, so a second call is refused as busy meanwhile, and a result that comes after the timeout is dropped and
-noted. So is one that comes after its list was cancelled, as when the person left the screen, though no timeout
-passed. A capability that waits on the person, such as a purchase whose system sheet they're reading, may state it
-has no timeout: its call then ends only as the work ends or as its list is cancelled.
+Every wait an action makes has a bound. Work outside the app has a timeout on the app's clock: a capability the one
+its registration states, or the limits' `capabilityTimeout` when it states none, which also bounds reading the status
+of a permission and your ``InAppLinkOpener`` opening a link; a reload, a load of more rows and a fetch of the remote
+settings the limits' `loadTimeout`; and any of them that reads an endpoint declaring a `timeout`, that one. Once it
+passes, the call fails, its `catch` runs, and its node is free again. A capability that runs one call at a time keeps
+its slot until the call really ends, so a second call is refused as busy meanwhile, and a result that comes after the
+timeout is dropped and noted. So is one that comes after its list was cancelled, as when the person left the screen,
+though no timeout passed. A wait on the person has no timeout, so they're never hurried: a permission's prompt, the
+share sheet, a link's question and the system opening the link, and a capability that waits on the person, such as a
+purchase whose system sheet they're reading, which states it has no timeout. Each ends when the person answers, or at
+once when its screen leaves, even when your seam goes on showing its question.
 
 A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
-`actionsPerRun` actions, and yields to the screen as it goes. A run its budget ends stops where it is, as a cancelled
-one does: no `then`, `catch` or `finally` runs after, so a definition mustn't count on its `finally` to undo state in
-a run that long. A control's `change` list runs only from a person's edit that changed the state it's bound to, never
-from a `state.set`, so two fields can't feed each other, and never for an edit that set the value already held, as
-a picker's when the person picks the option already chosen.
+`actionsPerRun` actions and their `timePerRun` on the app's clock, less the time it waits on the person, and yields to
+the screen as it goes. The renderer's own Try Again is a run too. Each wait for work outside the app ends by the time
+its run has left at the latest, as cancelled, so a time limit longer than `timePerRun` is never reached in a run: the
+renderer notes each such limit once, at warning, as it starts the app. A run its budget ends stops where it is, as a
+cancelled one does: no `then`, `catch` or `finally` runs after, so a definition mustn't count on its `finally` to
+undo state in a run that long. The log says so once, at warning, naming the bound the run reached, `actionsPerRun` or
+`timePerRun`, and the screen says the action didn't work, unless the run's list runs as its screen leaves.
+
+A control's `change` list runs only from a person's edit that changed the state it's bound to, never from a
+`state.set`, so two fields can't feed each other, and never for an edit that set the value already held, as a
+picker's when the person picks the option already chosen.
 
 The renderer provides these capabilities itself, each through a seam in the configuration, and refuses each as
 unavailable when the seam is missing:
@@ -161,10 +170,10 @@ unavailable when the seam is missing:
 - `permission.request` asks for a permission through your ``PermissionRequester``.
 
 `link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (``RouteLinkOpener`` goes
-through NamusKitApp's `AppModel`), or, once the person confirms, outside it through SwiftUI's `openURL`. The question
-names the host the link really reaches, as NamusKitUI's `LinkDestination` reads it: in its ASCII form, so an
-internationalised look-alike can't pass for a trusted name, and an IPv4 address written in shorthand as its dotted
-quad.
+through NamusKitApp's `AppModel`), refused as unavailable when you gave none, or, once the person confirms, outside it
+through SwiftUI's `openURL`. The question names the host the link really reaches, as NamusKitUI's `LinkDestination`
+reads it: in its ASCII form, so an internationalised look-alike can't pass for a trusted name, and an IPv4 address
+written in shorthand as its dotted quad.
 
 NamusKitLanguage's specification states these run-time rules (the budget, the timeouts, when `change` runs and when
 a source is asked again) for every renderer, in
@@ -217,7 +226,7 @@ The renderer writes through the `Log` in its configuration, under "renderer" and
 - "renderer.backends": each request ``APIBackendClient`` sends, by endpoint and backend, at debug; a request to a
   backend it has no client for, at error;
 - "renderer": the run starting, stopping and ending for good, at debug; the device going online or offline, at
-  notice; a timeout the limits give to a capability the app doesn't declare, at warning;
+  notice; each time limit longer than `timePerRun`, once as the app starts, at warning;
 - "renderer.host": loading the app.
 
 It never writes a value, a word or an argument: identifiers, counts, kinds and paths only.

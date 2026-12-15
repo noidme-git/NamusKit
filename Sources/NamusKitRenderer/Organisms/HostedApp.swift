@@ -153,7 +153,7 @@ public final class HostedApp {
 
     /// A run of `app` for a host to draw, keeping its state where the hosted app does, which a data wipe reaches
     /// while it lasts.
-    func runtime(for app: ValidatedApp) -> AppRuntime {
+    package func runtime(for app: ValidatedApp) -> AppRuntime {
         let runtime = AppRuntime(app: app, configuration: configuration, keptState: keptState)
         runs.removeAll { $0.runtime == nil }
         runs.append(WeakRuntime(runtime: runtime))

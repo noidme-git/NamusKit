@@ -137,4 +137,21 @@ import Testing
             }
         }
     }
+
+    /// An evaluation says the steps it took: one a node for a formula with a value, no more for one that fails on the
+    /// way, and the value `evaluate` gives.
+    @Test(arguments: (0..<4).map(UInt64.init))
+    func anEvaluationSaysItTookOneStepANode(seed: UInt64) throws {
+        var generator = SplitMix(state: seed)
+        for _ in 0..<250 {
+            let term = Self.fittingTerm(depth: 5, using: &generator)
+            let formula = try Formula(parsing: term.description)
+            let evaluation = FormulaEvaluator().evaluation(of: formula, in: EvaluationScope())
+            switch term.reference {
+            case .success: #expect(evaluation.steps == term.nodes, "\(term)")
+            case .failure: #expect(evaluation.steps <= term.nodes, "\(term)")
+            }
+            #expect(evaluation.value == Self.evaluate(term, steps: Limits.standard.formulaSteps), "\(term)")
+        }
+    }
 }

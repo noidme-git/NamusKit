@@ -20,13 +20,13 @@ import Observation
 ///
 /// It writes under "renderer": at debug its start and stop, its end for good, its clock, and each screen's session
 /// made or let go, by the screen's identifier; at notice each theme chosen, and the device going online or offline; at
-/// warning a theme refused or made with fallback colours, and a timeout the limits give to a capability the app
-/// doesn't declare.
+/// warning a theme refused or made with fallback colours, and, once as it's made, each time limit longer than the
+/// limits' `timePerRun`, which no wait in a run reaches.
 @MainActor
 @Observable
-final class AppRuntime {
+package final class AppRuntime {
     /// The app.
-    @ObservationIgnored let app: ValidatedApp
+    @ObservationIgnored package let app: ValidatedApp
     /// What the app gave the renderer.
     @ObservationIgnored let configuration: RendererConfiguration
     /// The records and enumerations values are checked against.
@@ -45,11 +45,14 @@ final class AppRuntime {
     /// The signed remote settings; nil when the app lets nothing change remotely or reaches no backend.
     @ObservationIgnored private(set) var remoteSettings: RemoteSettings?
     /// The read-only context formulas read under `env`.
-    @ObservationIgnored let environment: EnvironmentModel
+    @ObservationIgnored package let environment: EnvironmentModel
     /// Where the person is.
     @ObservationIgnored let navigation: NavigationModel
     /// Computes formulas, held to the app's step budget.
     @ObservationIgnored let evaluator: FormulaEvaluator
+    /// The formulas evaluated and the steps they took, counted while a test or a tool measures the work drawing takes;
+    /// nil, and nothing counted, otherwise.
+    @ObservationIgnored package var evaluationCount: EvaluationCount?
     /// Spaces out repeated log lines.
     @ObservationIgnored let throttle: LogThrottle
     /// The log, under "renderer".
@@ -58,7 +61,7 @@ final class AppRuntime {
     @ObservationIgnored private(set) var runner: ActionRunner!
 
     /// The theme chosen with `theme.choose`, or the manifest's default.
-    private(set) var themeID: Identifier
+    package private(set) var themeID: Identifier
     /// The theme the app wears now.
     private(set) var theme: Theme = .glass
     /// Hands a link that leads out of the app to the system; the host sets it from SwiftUI's `openURL`.
@@ -138,6 +141,7 @@ final class AppRuntime {
             remoteSettings?.restore()
         }
         for root in navigation.roots.values { prepare(root) }
+        noteTimeLimitsLongerThanARun()
     }
 
     isolated deinit {
@@ -174,7 +178,7 @@ final class AppRuntime {
     /// The session of `instance`, made the first time it's prepared: its state at its initial values, and its data
     /// sources listening while the runtime runs. Nil for a native screen, which holds no session.
     @discardableResult
-    func prepare(_ instance: ScreenInstance) -> ScreenSession? {
+    package func prepare(_ instance: ScreenInstance) -> ScreenSession? {
         if let session = sessions[instance.id] { return session }
         guard let definition = app.screens[instance.screen] else { return nil }
         var initial: [Identifier: Value] = [:]
@@ -325,7 +329,7 @@ final class AppRuntime {
 
     /// Runs the app while its host shows: moves `env.now` on with the app's clock, and starts every live screen's
     /// sources again, until ``stop()``.
-    func start() {
+    package func start() {
         guard !isRunning, !isEnded else { return }
         isRunning = true
         for root in navigation.roots.values { prepare(root) }

@@ -23,16 +23,35 @@ public struct FormulaEvaluator: Sendable {
         self.limits = limits
     }
 
+    /// One evaluation: its value, or why it has none, and the steps it took.
+    package struct Evaluation: Sendable {
+        /// The value, or ``LanguageError/formulaUnavailable(_:)`` with the reason there's none.
+        package let value: Result<Value, LanguageError>
+        /// The steps it took from the budget: the whole budget when it ran out.
+        package let steps: Int
+    }
+
     /// The value of `formula` in `scope`.
     ///
     /// - Throws: ``LanguageError/formulaUnavailable(_:)`` with the reason the formula has no value.
     public func evaluate(_ formula: Formula, in scope: EvaluationScope) throws(LanguageError) -> Value {
-        var run = FormulaEvaluation(scope: scope, budget: limits.formulaSteps)
-        do {
-            return try run.value(of: formula.syntax)
-        } catch {
-            throw .formulaUnavailable(error)
+        switch evaluation(of: formula, in: scope).value {
+        case .success(let value): value
+        case .failure(let error): throw error
         }
+    }
+
+    /// The value of `formula` in `scope`, or why it has none, with the steps it took: what a renderer counts when the
+    /// work drawing takes is measured.
+    package func evaluation(of formula: Formula, in scope: EvaluationScope) -> Evaluation {
+        var run = FormulaEvaluation(scope: scope, budget: limits.formulaSteps)
+        let value: Result<Value, LanguageError>
+        do {
+            value = .success(try run.value(of: formula.syntax))
+        } catch {
+            value = .failure(.formulaUnavailable(error))
+        }
+        return Evaluation(value: value, steps: limits.formulaSteps - run.budget)
     }
 
     /// Whether `formula` is true in `scope`; false when it has no value or isn't a Boolean, as an `if` counts it.

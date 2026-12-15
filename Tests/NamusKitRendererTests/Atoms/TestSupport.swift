@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import Observation
 import NamusKitLanguage
+import NamusKitRendererTesting
 import NamusKitTesting
 import NamusKitUI
 import SwiftUI
@@ -13,36 +14,12 @@ import Testing
 
 // MARK: Registrations
 
-/// What the tests and the two example projects register beside the renderer, as kits and an app would: two
-/// example-only components, three capabilities, two providers and a shop's own enumeration.
+/// What the tests register beside the renderer, as kits and an app would: the example apps' registrations
+/// (NamusKitRendererTesting's `ExampleRegistrations`), an app's own tile, and a capability that saves a note.
 enum TestRegistrations {
-    /// Whether a product can be had: a shop's own enumeration, registered with the component that shows it.
-    static let availability = EnumerationType(
-        "Availability",
-        cases: ["inStock", "limited", "outOfStock", "unavailableHere"]
-    )
-
-    /// The adapters for the example-only components: a product's image, drawn as a placeholder (tests load no
-    /// images), and its availability, drawn with NamusKitUI's stock status; and an app's own tile.
+    /// The renderer's components with the example apps' and an app's own tile.
     static func adapters() throws -> ComponentAdapters {
-        var adapters = ComponentAdapters()
-        try adapters.add(ComponentAdapter(
-            ComponentSchema("ProductImage", properties: [.value("image", .image, isRequired: true)])
-        ) { node in
-            let label: String? = if case .record(let image)? = node.properties["image"],
-                                    case .string(let text)? = image["label"] { text } else { nil }
-            ImagePlaceholder(.empty, accessibilityLabel: label.map { Text($0) })
-        })
-        try adapters.add(ComponentAdapter(
-            ComponentSchema(
-                "AvailabilityText",
-                properties: [.value("status", .named("Availability"), isRequired: true)]
-            )
-        ) { node in
-            if let status = StandardValues.stockStatus(node.properties.string("status"), remaining: nil) {
-                StockStatusText(status)
-            }
-        })
+        var adapters = try ExampleRegistrations.adapters()
         try adapters.add(ComponentAdapter(
             ComponentSchema(
                 "app.Tile",
@@ -55,151 +32,34 @@ enum TestRegistrations {
         return adapters
     }
 
-    /// The capabilities, each recording its calls into `recorder`.
-    static func capabilities(_ recorder: CapabilityRecorder) -> [NamusKitLanguage.Capability] {
-        [
-            NamusKitLanguage.Capability(
-                "message.send",
-                parameters: [
-                    ParameterDeclaration("conversationID", .id),
-                    ParameterDeclaration("text", .string, isSensitive: true)
-                ],
-                effects: [.communication]
-            ) { invocation in
-                try await recorder.call("message.send", invocation.arguments)
-            },
-            NamusKitLanguage.Capability(
-                "conversation.markRead",
-                parameters: [ParameterDeclaration("conversationID", .id)],
-                effects: [.storage],
-                trigger: .anyEvent
-            ) { invocation in
-                try await recorder.call("conversation.markRead", invocation.arguments)
-            },
-            NamusKitLanguage.Capability(
-                "note.save",
-                parameters: [ParameterDeclaration("text", .string)],
-                result: .integer,
-                resultSensitivity: .followsArguments,
-                effects: [.storage],
-                trigger: .anyEvent
-            ) { invocation in
-                try await recorder.call("note.save", invocation.arguments)
-            }
-        ]
+    /// A capability that saves a note, recording its calls into `recorder`.
+    static func noteSave(_ recorder: CapabilityRecorder) -> NamusKitLanguage.Capability {
+        NamusKitLanguage.Capability(
+            "note.save",
+            parameters: [ParameterDeclaration("text", .string)],
+            result: .integer,
+            resultSensitivity: .followsArguments,
+            effects: [.storage],
+            trigger: .anyEvent
+        ) { invocation in
+            try await recorder.call("note.save", invocation.arguments)
+        }
     }
 
-    static let conversationRow = RecordType("ConversationRow", fields: [
-        RecordType.Field("id", .id),
-        RecordType.Field("title", .string, isSensitive: true),
-        RecordType.Field("colorSeed", .string),
-        RecordType.Field("isGroup", .bool),
-        RecordType.Field("lastText", .optional(.string), isSensitive: true),
-        RecordType.Field("lastDate", .optional(.date)),
-        RecordType.Field("lastStatus", .optional(.named("DeliveryStatus"))),
-        RecordType.Field("unreadCount", .integer),
-        RecordType.Field("isMuted", .bool),
-        RecordType.Field("isPinned", .bool)
-    ])
-
-    static let messageRow = RecordType("MessageRow", fields: [
-        RecordType.Field("id", .id),
-        RecordType.Field("text", .string, isSensitive: true),
-        RecordType.Field("isOutgoing", .bool),
-        RecordType.Field("sentDate", .date),
-        RecordType.Field("status", .optional(.named("DeliveryStatus"))),
-        RecordType.Field("isEdited", .bool)
-    ])
-
-    /// The message providers the chat example reads. The renderer asks its own data loader, so their feeds are
-    /// never read here.
-    static let providers: [DataProvider] = [
-        DataProvider("messages.conversations", item: conversationRow, isLive: true) { _ in
-            AsyncThrowingStream { $0.finish() }
-        },
-        DataProvider(
-            "messages.timeline",
-            parameters: [ParameterDeclaration("conversationID", .id)],
-            item: messageRow,
-            isLive: true,
-            isPaged: true
-        ) { _ in
-            AsyncThrowingStream { $0.finish() }
-        }
-    ]
-
-    /// Every registration: the renderer's components through `adapters`, and the test's own.
+    /// Every registration: the renderer's components through `adapters`, the example apps' with their capabilities
+    /// recording into `recorder`, and the test's own.
     static func registry(
         adapters: ComponentAdapters,
         recorder: CapabilityRecorder,
         adding extra: @Sendable (inout Registry) -> Void = { _ in }
     ) -> Registry {
-        var registry = Registry()
-        adapters.register(into: &registry)
-        registry.add(availability)
-        for capability in capabilities(recorder) { registry.add(capability) }
-        for provider in providers { registry.add(provider) }
+        var registry = ExampleRegistrations.registry(adapters: adapters) { name, arguments in
+            try await recorder.call(name, arguments)
+        }
+        registry.add(noteSave(recorder))
         extra(&registry)
         return registry
     }
-}
-
-/// Records each capability call, and lets a test hold calls open or make them fail.
-actor CapabilityRecorder {
-    /// One call: the capability and its arguments.
-    struct Call: Equatable {
-        let name: String
-        let arguments: [Identifier: Value]
-    }
-
-    private(set) var calls: [Call] = []
-    private var failures: [String: any Error] = [:]
-    private var holding: Set<String> = []
-    private var held: [CheckedContinuation<Void, Never>] = []
-    private var heldWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-    private var result: Value = .null
-
-    /// Makes calls of `name` throw `error`.
-    func fail(_ name: String, with error: any Error = RecordedFailure()) { failures[name] = error }
-
-    /// Holds calls of `name` open until ``release()``.
-    func hold(_ name: String) { holding.insert(name) }
-
-    /// Makes calls return `value`.
-    func returns(_ value: Value) { result = value }
-
-    /// Lets every held call finish.
-    func release() {
-        holding.removeAll()
-        let waiting = held
-        held.removeAll()
-        for call in waiting { call.resume() }
-    }
-
-    /// How many calls are held open now.
-    var heldCount: Int { held.count }
-
-    /// Returns once `count` calls are held open.
-    func waitUntilHeld(_ count: Int) async {
-        guard held.count < count else { return }
-        await withCheckedContinuation { heldWaiters.append((count, $0)) }
-    }
-
-    func call(_ name: String, _ arguments: [Identifier: Value]) async throws -> Value {
-        calls.append(Call(name: name, arguments: arguments))
-        if holding.contains(name) {
-            await withCheckedContinuation { continuation in
-                held.append(continuation)
-                let ready = heldWaiters.filter { $0.count <= held.count }
-                heldWaiters.removeAll { $0.count <= held.count }
-                for waiter in ready { waiter.continuation.resume() }
-            }
-        }
-        if let error = failures[name] { throw error }
-        return result
-    }
-
-    struct RecordedFailure: Error {}
 }
 
 // MARK: Projects
@@ -279,61 +139,6 @@ struct MiniProject {
     }
 }
 
-/// The example projects in docs/namus/examples, read as files.
-enum ExampleProjects {
-    /// The package's root, four folders up from this file.
-    static let root = URL(filePath: #filePath)
-        .deletingLastPathComponent() // Atoms
-        .deletingLastPathComponent() // NamusKitRendererTests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent()
-
-    /// The examples' names.
-    static let names = ["shop", "chat"]
-
-    /// The files of the example `name`, by path in its folder.
-    static func contents(_ name: String) throws -> [String: Data] {
-        let folder = root.appending(path: "docs/namus/examples").appending(path: name)
-        var contents: [String: Data] = [:]
-        let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey])
-        while let url = enumerator?.nextObject() as? URL {
-            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
-            let path = String(url.standardizedFileURL.path.dropFirst(folder.standardizedFileURL.path.count + 1))
-            contents[path] = try Data(contentsOf: url)
-        }
-        return contents
-    }
-
-    /// The example's words, read from its String Catalog, in every locale it translates into.
-    ///
-    /// An in-memory table holds one format a key, with no plural rules, so a key that varies (by plural, by device)
-    /// is read in its `other` form, the one every variation has.
-    static func strings(_ contents: [String: Data]) throws -> InMemoryStringTable {
-        let catalog = try #require(contents["Namus.xcstrings"])
-        let object = try #require(try JSONSerialization.jsonObject(with: catalog) as? [String: Any])
-        let strings = object["strings"] as? [String: Any] ?? [:]
-        var formats: [String: [String: String]] = [:]
-        for (key, entry) in strings {
-            let localizations = (entry as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
-            for (locale, localization) in localizations {
-                if let value = format(of: localization) { formats[locale, default: [:]][key] = value }
-            }
-        }
-        return InMemoryStringTable(formats)
-    }
-
-    /// The format a localization (or one of its variations) holds: its string unit, or its variations' `other` form.
-    private static func format(of localization: Any) -> String? {
-        guard let members = localization as? [String: Any] else { return nil }
-        if let unit = members["stringUnit"] as? [String: Any], let value = unit["value"] as? String { return value }
-        let variations = members["variations"] as? [String: Any] ?? [:]
-        for kind in variations.keys.sorted() {
-            if let other = (variations[kind] as? [String: Any])?["other"], let value = format(of: other) { return value }
-        }
-        return nil
-    }
-}
-
 // MARK: Loading
 
 /// Loads projects through `AppLoader`, as an app does, from a bundle written to a temporary folder.
@@ -349,23 +154,10 @@ enum TestLoader {
         var files = contents
         files[Lockfile.fileName] = nil
         files[Lockfile.fileName] = Lockfile().contents(for: files)
-        let root = FileManager.default.temporaryDirectory.appending(path: "renderer-tests-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let folder = root.appending(path: AppLoader.defaultFolder)
-        for (path, data) in files {
-            let url = folder.appending(path: path)
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try data.write(to: url)
-        }
-        let bundle = try #require(Bundle(url: root))
         let vocabulary = Vocabulary(
             registry: TestRegistrations.registry(adapters: adapters, recorder: recorder, adding: extra)
         )
-        let loader = AppLoader(vocabulary: vocabulary, configuration: .debug, clock: ManualClock())
-        return try await loader.load(from: bundle)
+        return try await TestBundle.load(files, vocabulary: vocabulary, clock: ManualClock())
     }
 }
 
@@ -385,8 +177,8 @@ struct TestRun {
     /// The app's clock, which the test moves by hand.
     let clock: ManualClock
 
-    /// The start of every test's clock.
-    nonisolated static let startDate = Date(timeIntervalSince1970: 1_767_225_600)
+    /// The start of every test's clock: when the sample messages were sent, so they read as sent just now.
+    nonisolated static let startDate = ChatContent.sentDate
 
     /// A log writing every level to `sink`, then to `signal` when there is one, with a redactor.
     static func log(_ sink: InMemoryLogSink, signal: LogSignal? = nil) -> Log {
@@ -538,7 +330,8 @@ struct TestRun {
         )
     }
 
-    /// Runs the list `node` holds for `event` in `session` and waits for it to end. Returns whether it ran.
+    /// Runs the list `node` holds for `event` in `session` and waits for it to end, or until the waiting task is
+    /// cancelled, as ``ended(_:)`` does. Returns whether it ran and ended.
     @discardableResult
     func run(
         _ event: Identifier,
@@ -547,8 +340,25 @@ struct TestRun {
         isUserAction: Bool = true
     ) async -> Bool {
         guard let task = start(event, on: node, in: session, isUserAction: isUserAction) else { return false }
-        await task.value
-        return true
+        return await ended(task)
+    }
+
+    /// Returns whether `task` ended, waiting until it does, or until the waiting task is cancelled, as the suite's
+    /// time limit cancels it: awaiting a task's value alone would hang a test whose task never ends.
+    func ended(_ task: Task<Void, Never>) async -> Bool {
+        await Self.ended(task)
+    }
+
+    /// ``ended(_:)``, for a test with no run at hand.
+    static func ended(_ task: Task<Void, Never>) async -> Bool {
+        let (ends, end) = AsyncStream<Void>.makeStream()
+        let watcher = Task {
+            await task.value
+            end.finish()
+        }
+        for await _ in ends {}
+        watcher.cancel()
+        return !Task.isCancelled
     }
 
     /// Returns once `condition` holds, woken by the observed state it reads changing, never by polling. A condition
@@ -613,51 +423,4 @@ final class LinkRecorder: InAppLinkOpener {
         inside.append(url)
         return opensInside
     }
-}
-
-/// A record of an example's product, as the shop's `Product` type describes it.
-enum ShopContent {
-    static func product(title: Value = .string("Steel bottle"), rating: Value = .null) -> Value {
-        var fields: [String: Value] = [
-            "id": .string("p-1"),
-            "brand": .string("Brand"),
-            "image": .null,
-            "price": .money(amount: Decimal(string: "499.00") ?? 0, currencyCode: "INR"),
-            "originalPrice": .money(amount: Decimal(string: "599.00") ?? 0, currencyCode: "INR"),
-            "rating": rating,
-            "stock": .record(["status": .string("inStock"), "remaining": .null, "isAvailable": .bool(true)])
-        ]
-        fields["title"] = title == .null ? nil : title
-        return .record(fields)
-    }
-
-    static let rows: Value = .list([
-        .record(["id": .string("p-1"), "title": .string("Steel bottle"),
-                 "price": .money(amount: Decimal(string: "499.00") ?? 0, currencyCode: "INR")]),
-        .record(["id": .string("p-2"), "title": .string("Lunch box"),
-                 "price": .money(amount: Decimal(string: "0") ?? 0, currencyCode: "INR")])
-    ])
-}
-
-/// Records of the chat example's providers.
-enum ChatContent {
-    static let conversations: Value = .list([
-        .record([
-            "id": .string("c-1"), "title": .string("Family"), "colorSeed": .string("c-1"), "isGroup": .bool(true),
-            "lastText": .string("See you soon"), "lastDate": .date(TestRun.startDate),
-            "lastStatus": .string("read"), "unreadCount": .integer(2), "isMuted": .bool(false),
-            "isPinned": .bool(true)
-        ])
-    ])
-
-    static let timeline: Value = .list([
-        .record([
-            "id": .string("m-1"), "text": .string("Hello"), "isOutgoing": .bool(false),
-            "sentDate": .date(TestRun.startDate), "status": .null, "isEdited": .bool(false)
-        ]),
-        .record([
-            "id": .string("m-2"), "text": .string("Hi there"), "isOutgoing": .bool(true),
-            "sentDate": .date(TestRun.startDate), "status": .string("delivered"), "isEdited": .bool(false)
-        ])
-    ])
 }

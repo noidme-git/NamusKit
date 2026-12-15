@@ -23,11 +23,11 @@ public struct ResolvedNode: Sendable {
     /// The node's properties.
     public let properties: ResolvedProperties
     /// Where the node is in its screen, as a JSON Pointer into its file.
-    let path: JSONPointer
+    package let path: JSONPointer
     /// The node as the definition holds it.
-    let node: Node
+    package let node: Node
     /// The names a `ForEach` or a fragment brings into scope here.
-    let locals: LocalScope
+    package let locals: LocalScope
     /// Draws what the node holds and runs its events.
     let actions: NodeActions
 
@@ -79,7 +79,7 @@ struct NodeActions: Sendable {
 }
 
 /// The names a `ForEach` or a fragment brings into scope for the nodes inside it.
-struct LocalScope: Hashable, Sendable {
+package struct LocalScope: Hashable, Sendable {
     /// The current element of each enclosing `ForEach`, by the name its `as` gives.
     var elements: [Identifier: Value] = [:]
     /// The index of the innermost `ForEach`'s current element.
@@ -92,4 +92,7 @@ struct LocalScope: Hashable, Sendable {
     /// What tells the rows of each enclosing `ForEach` apart, outermost first, so a row's events run apart from its
     /// siblings'. Held in memory only, never logged: keys come from content.
     var rowKeys: [String] = []
+
+    /// No names: a screen's own tree.
+    package init() {}
 }

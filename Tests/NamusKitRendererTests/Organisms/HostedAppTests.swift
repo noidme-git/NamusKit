@@ -75,7 +75,7 @@ struct HostedAppTests {
         await disappear?.value
         clock.advance(by: RendererLimits.standard.keptStateDelay * 2)
         // The save the write started has ended, so nothing can land after the checks below.
-        await save.value
+        #expect(await TestRun.ended(save))
 
         #expect(disappear == nil)
         #expect(runtime.appState.pendingSave == nil)
@@ -132,7 +132,7 @@ struct HostedAppTests {
             throw LanguageError.invalid([])
         }
         let task = try #require(hosted.retry())
-        await task.value
+        #expect(await TestRun.ended(task))
         #expect(await attempts.count == 2)
     }
 
@@ -154,7 +154,7 @@ struct HostedAppTests {
             return
         }
         #expect(attempt == 2)
-        await task.value
+        #expect(await run.ended(task))
         await run.recorder.release()
         #expect(session.store.value(of: "saved") == .integer(0))
         run.runtime.start()
@@ -178,7 +178,7 @@ struct HostedAppTests {
             return
         }
         #expect(hosted.retry() == nil)
-        await first.value
+        #expect(await TestRun.ended(first))
         #expect(await attempts.count == 2)
     }
 }

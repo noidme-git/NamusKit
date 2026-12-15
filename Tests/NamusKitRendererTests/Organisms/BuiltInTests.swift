@@ -59,33 +59,6 @@ struct BuiltInTests {
         #expect(request.maximumResponseBytes == limit)
     }
 
-    @Test func anEndpointCallWithNoBackendClientIsRefusedAndItsCatchRuns() async throws {
-        let (run, session, button) = try await SystemFixture.productScreen(backends: nil)
-        await run.run("tap", on: button, in: session)
-        #expect(session.alert == "addFailed")
-        #expect(run.entries("renderer.actions").contains { $0.message == "Refused api.send: unavailable" })
-    }
-
-    /// A backend that never answers: once the deadline passes the call fails, its catch runs, and its node takes the
-    /// next tap.
-    @Test func anEndpointThatNeverAnswersFailsAtTheDeadline() async throws {
-        var limits = RendererLimits.standard
-        limits.capabilityTimeout = .seconds(5)
-        let backends = ScriptedBackends(answers: [:], holding: ["shop.addToCart"])
-        let (run, session, button) = try await SystemFixture.productScreen(backends: backends, limits: limits)
-        let task = try #require(run.start("tap", on: button, in: session))
-        await backends.waitForRequests(to: "shop.addToCart", count: 1)
-        run.clock.advance(by: .seconds(5))
-        await task.value
-        #expect(session.alert == "addFailed")
-        #expect(run.entries("renderer.actions").contains { $0.level == .error && $0.message == "api.send failed: shop.addToCart didn't answer within 5.0 seconds" })
-        session.alert = nil
-        let again = try #require(run.start("tap", on: button, in: session))
-        await backends.waitForRequests(to: "shop.addToCart", count: 2)
-        backends.release()
-        await again.value
-    }
-
     // MARK: Timeouts
 
     /// An exclusive capability that never returns: at its timeout the call fails and its node takes the next tap, but
@@ -99,13 +72,13 @@ struct BuiltInTests {
         let first = try #require(run.start("tap", on: buttons[0], in: session))
         await run.recorder.waitUntilHeld(1)
         run.clock.advance(by: .seconds(2))
-        await first.value
+        #expect(await run.ended(first))
         #expect(session.store.value(of: "outcome") == .string("caught"))
         #expect(run.runtime.runner.runningExclusive == ["message.send"])
 
         session.store.set(.string(""), at: "outcome")
         let second = try #require(run.start("tap", on: buttons[0], in: session))
-        await second.value
+        #expect(await run.ended(second))
         #expect(session.store.value(of: "outcome") == .string("caught"))
         #expect(await run.recorder.calls.count == 1)
         #expect(run.entries("renderer.actions").contains { $0.level == .warning && $0.message == "Refused message.send: busy" })
@@ -138,7 +111,7 @@ struct BuiltInTests {
         let task = try #require(run.start("tap", on: button, in: session))
         await gate.waitUntilHeld(1)
         run.clock.advance(by: .seconds(2))
-        await task.value
+        #expect(await run.ended(task))
         #expect(session.store.value(of: "outcome") == .string("caught"))
         #expect(run.entries("renderer.actions").contains { $0.level == .error && $0.message == "report.export failed: it didn't end within 2.0 seconds" })
         await gate.release()
@@ -172,7 +145,7 @@ struct BuiltInTests {
         await gate.waitUntilHeld(1)
         run.clock.advance(by: .seconds(60 * 60))
         await gate.release()
-        await task.value
+        #expect(await run.ended(task))
         #expect(session.store.value(of: "outcome") == .string("ended"))
         #expect(run.entries("renderer.actions").contains { $0.level == .info && $0.message == "checkout.pay succeeded" })
         #expect(!run.entries("renderer.actions").contains { $0.message.hasPrefix("checkout.pay failed") })
@@ -204,19 +177,6 @@ struct BuiltInTests {
         #expect(session.store.value(of: "outcome") == .string("refused"))
     }
 
-    @Test func aPermissionRequestSucceedsOnceGrantedAndIsUnavailableWithNoRequester() async throws {
-        let permissions = ScriptedPermissions(statuses: [.camera: .authorized], answers: [:])
-        let (granted, grantedSession, grantedButtons) = try await SystemFixture.screen { $0.permissions = permissions }
-        await granted.run("tap", on: grantedButtons[1], in: grantedSession)
-        #expect(grantedSession.store.value(of: "outcome") == .string("granted"))
-        #expect(permissions.asked.isEmpty)
-
-        let (none, noneSession, noneButtons) = try await SystemFixture.screen { _ in }
-        await none.run("tap", on: noneButtons[1], in: noneSession)
-        #expect(noneSession.store.value(of: "outcome") == .string("refused"))
-        #expect(none.entries("renderer.actions").contains { $0.message == "Refused permission.request: unavailable" })
-    }
-
     /// How a permission was refused decides what a tap with no `catch` shows. Declined at the prompt the tap showed, the
     /// person chose it, so nothing is, as when they cancel. Refused before any prompt, as one declined before or one
     /// Screen Time doesn't allow, the screen says the action isn't available, so the tap never ends in silence. A `catch`
@@ -243,20 +203,24 @@ struct BuiltInTests {
         #expect(caughtSession.store.value(of: "outcome") == .string("permissionDenied"))
     }
 
-    /// `limited` grants a permission as `authorized` does; `denied` and `restricted` refuse it without asking, as the
-    /// system won't ask again; a system that couldn't ask fails the action.
+    /// A permission's status decides a capability's call (button 0, which scans with the camera) and a request for the
+    /// permission (button 1) alike: `authorized` and `limited` grant it without asking; `denied` and `restricted`
+    /// refuse it without asking, as the system won't ask again; a system that couldn't ask fails the action.
     @Test(arguments: [
-        (PermissionStatus.limited, "scanned", false),
-        (PermissionStatus.denied, "permissionDenied", false),
-        (PermissionStatus.restricted, "permissionDenied", false),
-        (PermissionStatus.notDetermined, "failed", true)
+        (PermissionStatus.authorized, ["scanned", "granted"], false),
+        (PermissionStatus.limited, ["scanned", "granted"], false),
+        (PermissionStatus.denied, ["permissionDenied", "permissionDenied"], false),
+        (PermissionStatus.restricted, ["permissionDenied", "permissionDenied"], false),
+        (PermissionStatus.notDetermined, ["failed", "failed"], true)
     ])
-    func aPermissionsStatusDecidesTheCall(_ status: PermissionStatus, outcome: String, asks: Bool) async throws {
-        let permissions = ScriptedPermissions(statuses: [.camera: status], answers: [:], failsToAsk: status == .notDetermined)
-        let (run, session, buttons) = try await SystemFixture.screen { $0.permissions = permissions }
-        await run.run("tap", on: buttons[0], in: session)
-        #expect(session.store.value(of: "outcome") == .string(outcome))
-        #expect(permissions.asked == (asks ? [.camera] : []))
+    func aPermissionsStatusDecidesTheCall(_ status: PermissionStatus, outcomes: [String], asks: Bool) async throws {
+        for (button, outcome) in outcomes.enumerated() {
+            let permissions = ScriptedPermissions(statuses: [.camera: status], answers: [:], failsToAsk: status == .notDetermined)
+            let (run, session, buttons) = try await SystemFixture.screen { $0.permissions = permissions }
+            #expect(await run.run("tap", on: buttons[button], in: session))
+            #expect(session.store.value(of: "outcome") == .string(outcome), "button \(button)")
+            #expect(permissions.asked == (asks ? [.camera] : []), "button \(button)")
+        }
     }
 
     /// A permission never asked for isn't one the person declined. From an event no person started it refuses the
@@ -276,19 +240,13 @@ struct BuiltInTests {
         #expect(run.entries("renderer.actions").contains { $0.message == logged })
     }
 
-    @Test func sharingOffersTheWordsOrTheLinkToTheShareSheet() async throws {
+    /// `share.show` offers words, in the person's language, as it offers a link (see ``BuiltInEffectTests``).
+    @Test func sharingOffersTheWordsToTheShareSheet() async throws {
         let sharing = ScriptedSharing(shares: true)
         let (run, session, buttons) = try await SystemFixture.screen { $0.sharing = sharing }
-        await run.run("tap", on: buttons[2], in: session)
-        await run.run("tap", on: buttons[3], in: session)
+        #expect(await run.run("tap", on: buttons[2], in: session))
         #expect(session.store.value(of: "outcome") == .string("shared"))
-        #expect(sharing.shared == [.text("Home"), .link(try #require(URL(string: "https://help.example.com/articles/a-1")))])
-    }
-
-    @Test func aShareSheetThePersonClosesIsCancelled() async throws {
-        let (run, session, buttons) = try await SystemFixture.screen { $0.sharing = ScriptedSharing(shares: false) }
-        await run.run("tap", on: buttons[2], in: session)
-        #expect(session.store.value(of: "outcome") == .string("cancelled"))
+        #expect(sharing.shared == [.text("Home")])
     }
 
     // MARK: The network
