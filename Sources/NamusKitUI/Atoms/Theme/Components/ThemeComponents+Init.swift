@@ -96,6 +96,11 @@ extension Theme.Components {
     ///   - productGallery: How a product's gallery spaces its pages and its strip of small pictures.
     ///   - reviewRow: How a review's row spaces its parts and draws its photos.
     ///   - facetSection: How a facet's section spaces its heading and its control.
+    ///   - cardStack: How a deck of cards insets the stamp a drag shows.
+    ///   - quoteBar: How the bar above a composer spaces its quote and its close button.
+    ///   - ongoingBar: How the bar for something still going on spaces its parts.
+    ///   - personTitle: How a person's title sizes its avatar and spaces its parts.
+    ///   - participantTile: How a call's tile insets its parts and sizes its avatar.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -190,7 +195,12 @@ extension Theme.Components {
         deliveryCheck: DeliveryCheckTokens = DeliveryCheckTokens(),
         productGallery: ProductGalleryTokens = ProductGalleryTokens(),
         reviewRow: ReviewRowTokens = ReviewRowTokens(),
-        facetSection: FacetSectionTokens = FacetSectionTokens()
+        facetSection: FacetSectionTokens = FacetSectionTokens(),
+        cardStack: CardStackTokens = CardStackTokens(),
+        quoteBar: QuoteBarTokens = QuoteBarTokens(),
+        ongoingBar: OngoingBarTokens = OngoingBarTokens(),
+        personTitle: PersonTitleTokens = PersonTitleTokens(),
+        participantTile: ParticipantTileTokens = ParticipantTileTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -286,5 +296,10 @@ extension Theme.Components {
         self.productGallery = productGallery
         self.reviewRow = reviewRow
         self.facetSection = facetSection
+        self.cardStack = cardStack
+        self.quoteBar = quoteBar
+        self.ongoingBar = ongoingBar
+        self.personTitle = personTitle
+        self.participantTile = participantTile
     }
 }

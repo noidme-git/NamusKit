@@ -221,6 +221,16 @@ extension Theme {
         public var reviewRow = ReviewRowTokens()
         /// How a facet's section spaces its heading and its control: ``FacetSection``.
         public var facetSection = FacetSectionTokens()
+        /// How a deck of cards insets the stamp a drag shows: ``CardStack``.
+        public var cardStack = CardStackTokens()
+        /// How the bar above a composer spaces its quote and its close button: ``QuoteBar``.
+        public var quoteBar = QuoteBarTokens()
+        /// How the bar for something still going on spaces its parts: ``OngoingBar``.
+        public var ongoingBar = OngoingBarTokens()
+        /// How a person's title sizes its avatar and spaces its parts: ``PersonTitle``.
+        public var personTitle = PersonTitleTokens()
+        /// How a call's tile insets its parts and sizes its avatar: ``ParticipantTile``.
+        public var participantTile = ParticipantTileTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
