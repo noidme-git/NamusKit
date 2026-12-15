@@ -98,13 +98,17 @@ extension ActionRunner {
     }
 
     /// Loads `source` again when the person taps the renderer's own Try Again, under a failed source the definition
-    /// gave no `failed` slot.
+    /// gave no `failed` slot. The tap is a run of its own, held to its budget as an action's run is: when the run's
+    /// time cuts the reload, the run ends there and says so, in the log and on the screen.
     ///
     /// - Returns: The task loading it, or nil when the screen has gone.
     @discardableResult
     func retry(_ source: Identifier, in session: ScreenSession) -> Task<Void, Never>? {
         guard let origin = newRun(in: session, isUserAction: true) else { return nil }
-        let task = session.run(origin.list) { [self] in _ = await load(source, more: false, from: origin) }
+        let task = session.run(origin.list) { [self] in
+            _ = await load(source, more: false, from: origin)
+            _ = goesOnAfterAWait(origin)
+        }
         if task != nil { log.info("Ran retry on \(public: source)") }
         return task
     }

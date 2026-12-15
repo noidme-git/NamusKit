@@ -20,8 +20,8 @@ import Observation
 ///
 /// It writes under "renderer": at debug its start and stop, its end for good, its clock, and each screen's session
 /// made or let go, by the screen's identifier; at notice each theme chosen, and the device going online or offline; at
-/// warning a theme refused or made with fallback colours, and a timeout the limits give to a capability the app
-/// doesn't declare.
+/// warning a theme refused or made with fallback colours, and, once as it's made, each time limit longer than the
+/// limits' `timePerRun`, which no wait in a run reaches.
 @MainActor
 @Observable
 package final class AppRuntime {
@@ -141,6 +141,7 @@ package final class AppRuntime {
             remoteSettings?.restore()
         }
         for root in navigation.roots.values { prepare(root) }
+        noteTimeLimitsLongerThanARun()
     }
 
     isolated deinit {

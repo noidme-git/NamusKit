@@ -49,7 +49,8 @@ public struct RendererLimits: Hashable, Sendable {
     /// its actions, less the time it waits on the person, who is never hurried: a permission's prompt, the share sheet,
     /// a link's question and a capability that states no timeout. Each wait for work outside the app ends by then at
     /// the latest, whatever its own time limit, and the run ends, logged, at the step where its time is spent, so a run
-    /// of many waits can't keep its node busy for hours.
+    /// of many waits can't keep its node busy for hours. A time limit longer than this is one no wait in a run reaches,
+    /// so the renderer notes each at warning as it starts the app.
     public var timePerRun: Duration = .seconds(600) {
         didSet { Self.hold(timePerRun, atMost: \.timePerRun) }
     }
@@ -133,6 +134,25 @@ public struct RendererLimits: Hashable, Sendable {
     /// or else `fallback`.
     func timeout(forEndpoint name: QualifiedName, in app: ValidatedApp, otherwise fallback: Duration) -> Duration {
         app.endpoint(named: name)?.timeout ?? fallback
+    }
+
+    /// The time limits longer than ``timePerRun``, which no wait in a run reaches, since the run's end cuts the wait
+    /// first, each by what it bounds and how long it is: ``capabilityTimeout`` and ``loadTimeout``, then the `timeout`
+    /// of each of `app`'s endpoints, then that of each capability `app` declares that states one of its own, each in
+    /// name order. A wait on the person has no time limit, and is never one of them.
+    func timeLimitsLongerThanARun(in app: ValidatedApp) -> [(what: String, limit: Duration)] {
+        var limits = [(what: "capabilityTimeout", limit: capabilityTimeout), (what: "loadTimeout", limit: loadTimeout)]
+        for (namespace, file) in app.dataFiles.sorted(by: { $0.key < $1.key }) {
+            for (member, endpoint) in file.endpoints.sorted(by: { $0.key < $1.key }) {
+                guard let timeout = endpoint.timeout else { continue }
+                limits.append((what: "The endpoint \(namespace).\(member)'s timeout", limit: timeout))
+            }
+        }
+        for name in app.manifest.capabilities.sorted() {
+            guard case .after(let timeout) = app.vocabulary.capabilities[name]?.timeout else { continue }
+            limits.append((what: "The capability \(name)'s timeout", limit: timeout))
+        }
+        return limits.filter { $0.limit > timePerRun }
     }
 
     /// Stops the program when `value`, a count, a size or a time limit, is more than its standard `bound`.

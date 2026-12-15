@@ -147,11 +147,12 @@ once when its screen leaves, even when your seam goes on showing its question.
 
 A run is bounded however its lists fan out: one event's list, with every list it runs, takes at most the limits'
 `actionsPerRun` actions and their `timePerRun` on the app's clock, less the time it waits on the person, and yields to
-the screen as it goes. Each wait for work outside the app ends by the time its run has left at the latest, as
-cancelled. A run its budget ends stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
-after, so a definition mustn't count on its `finally` to undo state in a run that long. The log says so once, at
-warning, naming the bound the run reached, `actionsPerRun` or `timePerRun`, and the screen says the action didn't
-work, unless the run's list runs as its screen leaves.
+the screen as it goes. The renderer's own Try Again is a run too. Each wait for work outside the app ends by the time
+its run has left at the latest, as cancelled, so a time limit longer than `timePerRun` is never reached in a run: the
+renderer notes each such limit once, at warning, as it starts the app. A run its budget ends stops where it is, as a
+cancelled one does: no `then`, `catch` or `finally` runs after, so a definition mustn't count on its `finally` to
+undo state in a run that long. The log says so once, at warning, naming the bound the run reached, `actionsPerRun` or
+`timePerRun`, and the screen says the action didn't work, unless the run's list runs as its screen leaves.
 
 A control's `change` list runs only from a person's edit that changed the state it's bound to, never from a
 `state.set`, so two fields can't feed each other, and never for an edit that set the value already held, as a
@@ -225,7 +226,7 @@ The renderer writes through the `Log` in its configuration, under "renderer" and
 - "renderer.backends": each request ``APIBackendClient`` sends, by endpoint and backend, at debug; a request to a
   backend it has no client for, at error;
 - "renderer": the run starting, stopping and ending for good, at debug; the device going online or offline, at
-  notice; a timeout the limits give to a capability the app doesn't declare, at warning;
+  notice; each time limit longer than `timePerRun`, once as the app starts, at warning;
 - "renderer.host": loading the app.
 
 It never writes a value, a word or an argument: identifiers, counts, kinds and paths only.

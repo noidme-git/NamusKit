@@ -185,6 +185,13 @@ final class ActionRunner {
         return isLive(origin) && goesOn(origin, budget.takeAction())
     }
 
+    /// Whether the run `origin` belongs to goes on once an effect it waited for has ended: it's live, and has time
+    /// left. A run whose time the wait spent ends here, and says so, as ``goesOn(_:_:)`` does, so a run its time cut
+    /// short never ends in silence, whatever would have come next.
+    func goesOnAfterAWait(_ origin: Origin) -> Bool {
+        isLive(origin) && goesOn(origin, origin.budget.nextStep())
+    }
+
     /// Whether `step` lets the run `origin` belongs to go on. A budget spent now ends the run where it is: it writes so
     /// at warning, once, naming the bound it reached as ``RendererLimits`` does, `actionsPerRun` or `timePerRun`, a
     /// token that stays the same whatever the bound's value, and has the screen say the action didn't work, so a run
@@ -305,7 +312,7 @@ final class ActionRunner {
     /// redacted as the validator proved. With no `catch`, the screen shows the outcome's ``Outcome/notice``, the
     /// renderer's own words, when it has one.
     private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
-        guard isLive(origin), goesOn(origin, origin.budget.nextStep()) else { return }
+        guard goesOnAfterAWait(origin) else { return }
         var inner = origin
         switch outcome {
         case .succeeded(let value):

@@ -75,13 +75,14 @@ struct WaitBoundTests {
         "screens/next.namus.json": MiniProject.screen("next", extra: #""data": { "items": { "source": "wait.items" } }, "on": { "disappear": \#(Effect.keep.list) },"#, body: #"{ "type": "VStack", "children": [ \#(buttons.joined(separator: ", ")) ] }"#)
     ])
 
-    /// A run of ``project`` with every seam held open by `held`, the standard capability timeout at 5 seconds and the
-    /// load time at 7, on its screen pushed over home, or presented over it, and that screen's buttons. Only the clock's
-    /// tick sleeps on the clock yet.
-    static func start(_ held: Held, presented: Bool = false) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
+    /// A run of ``project`` with every seam held open by `held`, the standard capability timeout at 5 seconds, the
+    /// load time at 7 and a run's time of `timePerRun`, on its screen pushed over home, or presented over it, and that
+    /// screen's buttons. Only the clock's tick sleeps on the clock yet.
+    static func start(_ held: Held, presented: Bool = false, timePerRun: Duration = RendererLimits.standard.timePerRun) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
         var limits = RendererLimits.standard
         limits.capabilityTimeout = .seconds(5)
         limits.loadTimeout = .seconds(7)
+        limits.timePerRun = timePerRun
         let allowed: Set<QualifiedName> = ["work.run", "purchase.buy", "camera.scan", "checkout.pay", "draft.keep", "api.send", "link.open", "permission.request", "share.show"]
         let run = try await TestRun.start(project, allowing: allowed, limits: limits, configure: { configuration in
             configuration.data = held.data
