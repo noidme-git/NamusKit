@@ -33,7 +33,7 @@ extension View {
     /// itself.
     ///
     /// - Made of: a gradient behind the view, dark enough for white text at the theme's text contrast.
-    /// - Used by: ``ParticipantTile``, and an app's words over photos.
+    /// - Used by: ``ParticipantTile``, ``ProfileTile``, and an app's words over photos.
     ///
     /// - Parameter edge: The picture's edge the words sit along, where the scrim is darkest.
     public func legibilityScrim(edge: VerticalEdge) -> some View {

@@ -103,6 +103,7 @@ extension Theme.Components {
     ///   - participantTile: How a call's tile insets its parts and sizes its avatar.
     ///   - requestActionBar: How a request's action bar spaces its summary.
     ///   - requestRow: How a request's row spaces its parts and sizes its picture.
+    ///   - profileTile: How a profile's tile pads its words and shapes its photo.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -204,7 +205,8 @@ extension Theme.Components {
         personTitle: PersonTitleTokens = PersonTitleTokens(),
         participantTile: ParticipantTileTokens = ParticipantTileTokens(),
         requestActionBar: RequestActionBarTokens = RequestActionBarTokens(),
-        requestRow: RequestRowTokens = RequestRowTokens()
+        requestRow: RequestRowTokens = RequestRowTokens(),
+        profileTile: ProfileTileTokens = ProfileTileTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -307,5 +309,6 @@ extension Theme.Components {
         self.participantTile = participantTile
         self.requestActionBar = requestActionBar
         self.requestRow = requestRow
+        self.profileTile = profileTile
     }
 }

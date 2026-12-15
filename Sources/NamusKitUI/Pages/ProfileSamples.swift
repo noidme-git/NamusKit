@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row.
+/// its row, and a profile's tile.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -9,6 +9,8 @@ enum ProfileSample: String, CaseIterable {
     case requestActionBarAccepted
     case requestRowReceived
     case requestRowSent
+    case profileTile
+    case profileTileHidden
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -19,7 +21,14 @@ struct ProfileSampleView: View {
     /// Monday, 30 November 2026: a fixed time, so the samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     /// A person with a photo check and no photo, so the sample needs no loader.
-    private static let asha = ProfileSummary(id: "sample", name: "Asha", age: 29, verifications: [.photo])
+    private static let asha = ProfileSummary(
+        id: "sample",
+        name: "Asha",
+        age: 29,
+        verifications: [.photo],
+        highlights: [Highlight(Text(verbatim: "Liked you"), systemImage: "heart")]
+    )
+    private static let tileWidth: CGFloat = 180
 
     var body: some View {
         // The samples' words are shown as they are, so they never reach the kit's String Catalog.
@@ -57,6 +66,12 @@ struct ProfileSampleView: View {
                 detail: Text(verbatim: "Asked to see your photos")
             ) {} perform: { _ in }
             .frame(width: Self.barWidth)
+        case .profileTile:
+            ProfileTile(Self.asha, isNew: true) {}
+                .frame(width: Self.tileWidth)
+        case .profileTileHidden:
+            ProfileTile(Self.asha, isConcealed: true) {}
+                .frame(width: Self.tileWidth)
         }
     }
 }

@@ -210,6 +210,8 @@ enum LoggedComponent: String, CaseIterable {
     /// ``RequestRow``: the row opened, and actions tapped by name, a decline confirmed or cancelled, each with the
     /// request redacted.
     case requestRow
+    /// ``ProfileTile``: a tap that opens it, the profile redacted.
+    case profileTile
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -311,6 +313,7 @@ enum LoggedComponent: String, CaseIterable {
         case .personTitle: PersonTitleEvents.category
         case .requestActionBar: RequestActionBarEvents.category
         case .requestRow: RequestRowEvents.category
+        case .profileTile: ProfileTileEvents.category
         }
     }
 

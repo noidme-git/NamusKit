@@ -235,6 +235,8 @@ extension Theme {
         public var requestActionBar = RequestActionBarTokens()
         /// How a request's row spaces its parts and sizes its picture: ``RequestRow``.
         public var requestRow = RequestRowTokens()
+        /// How a profile's tile pads its words and shapes its photo: ``ProfileTile``.
+        public var profileTile = ProfileTileTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

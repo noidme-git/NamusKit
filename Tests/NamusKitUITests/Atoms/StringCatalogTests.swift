@@ -108,7 +108,9 @@ struct StringCatalogTests {
         "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen",
         // A request's bar: where it stands, its actions, the question before declining, and a failure.
         "Request sent", "Accepted", "Declined", "Expired", "Send request", "Accept", "Decline", "Withdraw", "Remind",
-        "Decline this request?", "Couldn't do that. Try again."
+        "Decline this request?", "Couldn't do that. Try again.",
+        // A profile's tile kept hidden.
+        "Hidden profile"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -157,7 +159,9 @@ struct StringCatalogTests {
         // A delivery check's verbs: "Check" and "Change" are nouns too.
         "delivery-check.check": "Check", "delivery-check.change": "Change",
         // A person's name and age, whose punctuation may differ from a table cell's or a message's author's.
-        "profile-summary.name-age %@ %@": "%@, %@"
+        "profile-summary.name-age %@ %@": "%@, %@",
+        // A badge on a profile not seen yet: "New" is also a verb's word, as in a new message.
+        "profile-tile.new": "New"
     ]
 
     let catalog: StringCatalog

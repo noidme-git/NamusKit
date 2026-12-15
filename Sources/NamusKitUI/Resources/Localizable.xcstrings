@@ -5022,6 +5022,35 @@
         }
       }
     },
+    "Hidden profile" : {
+      "comment" : "A person's tile in a grid of profiles, such as those who liked the person, while the app keeps the profile hidden: shown under a lock in place of the name and photo, and read by VoiceOver.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden profile"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "छिपी प्रोफ़ाइल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறைக்கப்பட்ட சுயவிவரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దాచిన ప్రొఫైల్"
+          }
+        }
+      }
+    },
     "Hide password" : {
       "comment" : "The spoken name of the eye button in a password field that hides the password again.",
       "localizations" : {
@@ -11474,6 +11503,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@, %@"
+          }
+        }
+      }
+    },
+    "profile-tile.new" : {
+      "comment" : "A badge over the photo on a person's tile in a grid of profiles: the person using the app hasn't seen this profile there yet. An adjective, as in a new match.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नई"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புதியது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కొత్తది"
           }
         }
       }

@@ -298,6 +298,7 @@ extension LogCoverageTests {
         case .personTitle: drivePersonTitle(log)
         case .requestActionBar: driveRequestActionBar(log)
         case .requestRow: driveRequestRow(log)
+        case .profileTile: driveProfileTile(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

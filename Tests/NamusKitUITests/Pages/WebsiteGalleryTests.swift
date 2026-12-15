@@ -302,6 +302,7 @@ extension WebsiteGalleryTests {
         "media.mediaThumbnailViewOnce", "media.zoomableImage",
         "setting.themePicker", "setting.themePickerDark",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
-        "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent"
+        "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
+        "profile.profileTile", "profile.profileTileHidden"
     ]
 }

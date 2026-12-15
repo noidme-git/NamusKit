@@ -11,6 +11,8 @@ extension LogCoverageTests {
             .writes(.requestActionBar)
         case .requestRowReceived, .requestRowSent:
             .writes(.requestRow)
+        case .profileTile, .profileTileHidden:
+            .writes(.profileTile)
         }
     }
 
@@ -36,5 +38,13 @@ extension LogCoverageTests {
         _ = Stage(RequestActionBar(status: .received) { _ in }.frame(width: 360).log(log))
         _ = RequestActionBarLook.tap(.accept, events: RequestActionBarEvents(log: log))
         return [Written(.debug, "status status=received"), Written(.info, "tapped action=accept")]
+    }
+
+    /// Draws a ``ProfileTile``, then opens it through the seam its button calls, and returns what it writes.
+    static func driveProfileTile(_ log: Log) -> [Written] {
+        let profile = ProfileSummary(id: appText, name: appText, age: 30)
+        _ = Stage(ProfileTile(profile, isNew: true) {}.frame(width: 180).log(log))
+        ProfileTileLook.open(profile.id, events: ProfileTileEvents(log: log)) {}
+        return [Written(.info, "opened id=<redacted>")]
     }
 }
