@@ -107,4 +107,31 @@ extension ScriptRenderingMoleculeTests {
             #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
         }
     }
+
+    /// A countdown's digits are the system's timer, counted as it's drawn, so its check compares the native drawing
+    /// with drawings in Latin digits made just before and just after it, which must match
+    /// (``TextScripts/drawsNativeDigitsWhileCounting(_:sample:textSize:)``).
+    @Test(
+        "A countdown's time left is drawn in the script's own digits, running and ending soon, inside its frame",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func countdownText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let endedText = Text(verbatim: sample.label)
+        // Two hours, fourteen minutes and nine seconds left; then half an hour, inside the last hour it warns in.
+        let left: [(String, TimeInterval)] = [("running", 8_049), ("ending soon", 1_800)]
+        for (name, seconds) in left {
+            let countdown = CountdownText(until: .now.addingTimeInterval(seconds), endedText: endedText)
+            try TextScripts.expectNativeDigitsWhileCounting(countdown, sample: sample, textSize: textSize, name)
+        }
+        // With Differentiate Without Color, an hourglass leads the time once it's ending soon.
+        let soon = CountdownText(until: .now.addingTimeInterval(1_800), endedText: endedText)
+        let marked = try ScriptDrawing.draw(
+            soon.textMarkRoom(),
+            textSize: textSize,
+            locale: sample.nativeDigits,
+            differentiatesWithoutColor: true
+        )
+        #expect(marked.pixels.isVisible(inside: marked.frame), "ending soon, with its hourglass: draws")
+        #expect(!marked.overflows, "ending soon, with its hourglass: drawn outside its frame")
+    }
 }
