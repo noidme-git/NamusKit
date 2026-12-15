@@ -30,12 +30,40 @@ struct FormatCommandTests {
     }
 
     @Test func aFileInTheFormatIsNotWritten() {
-        let canonical = ReadOnlyFiles(files: MemoryFileSystem(["A.nms": "screen A() {\n  title: \"A\"\n}\n"]))
+        // Each file's writes are refused, so only a file the command writes is reported.
+        let canonical = MemoryFileSystem(["A.nms": "screen A() {\n  title: \"A\"\n}\n"], refusingWritesTo: ["A.nms"])
         #expect(FormatCommand(fileSystem: canonical).run(paths: ["A.nms"], check: false, json: false)
             == CommandResult(output: "", errorOutput: "", status: 0))
-        let written = ReadOnlyFiles(files: MemoryFileSystem(["A.nms": "screen A( ) {\n  title: \"A\"\n}\n"]))
+        let written = MemoryFileSystem(["A.nms": "screen A( ) {\n  title: \"A\"\n}\n"], refusingWritesTo: ["A.nms"])
         #expect(FormatCommand(fileSystem: written).run(paths: ["A.nms"], check: false, json: false)
-            == CommandResult(output: "", errorOutput: "namus: can't write A.nms: the files are read-only\n", status: 2))
+            == CommandResult(output: "", errorOutput: "namus: can't write A.nms: the disk refused it\n", status: 2))
+    }
+
+    @Test func aFileThatCantBeWrittenIsReportedAndTheRunGoesOn() {
+        // B's write is refused: A's error is still reported, C is still written, and the status says a write failed.
+        let files = MemoryFileSystem([
+            "shop/A.nms": "screen A( ) {\n  state x integer\n}\n",
+            "shop/B.nms": "screen B( ) {}\n",
+            "shop/C.nms": "screen C( ) {}\n"
+        ], refusingWritesTo: ["shop/B.nms"])
+        let result = FormatCommand(fileSystem: files).run(paths: ["shop"], check: false, json: false)
+        #expect(result == CommandResult(
+            output: "A.nms:2:11: error N1030 unexpectedToken: Expected `:`, found `integer`.\n",
+            errorOutput: "namus: can't write shop/B.nms: the disk refused it\n",
+            status: 2))
+        #expect(files.text(of: "shop/A.nms") == "screen A( ) {\n  state x integer\n}\n")
+        #expect(files.text(of: "shop/B.nms") == "screen B( ) {}\n")
+        #expect(files.text(of: "shop/C.nms") == "screen C() {}\n")
+    }
+
+    @Test func aFileAnEditorSavedAfterItWasReadKeepsTheEditorsText() {
+        // The canonical form of the text read would replace the text the editor saved since, so the write is refused.
+        let saved = "screen A( ) {\n  title: \"Saved\"\n}\n"
+        let files = MemoryFileSystem(["A.nms": "screen A( ) {}\n"], savedAfterRead: ["A.nms": saved])
+        let result = FormatCommand(fileSystem: files).run(paths: ["A.nms"], check: false, json: false)
+        #expect(result == CommandResult(
+            output: "", errorOutput: "namus: can't write A.nms: it changed while it was formatted\n", status: 2))
+        #expect(files.text(of: "A.nms") == saved)
     }
 
     @Test func checkReportsTheFirstLineThatDiffersAndWritesNothing() {
@@ -152,17 +180,5 @@ struct FormatCommandTests {
         #expect(result.errorOutput == "")
         #expect(result.status == 1)
         #expect(files.text(of: "A.nms") == written)
-    }
-}
-
-/// Files a command can read but never write, so a test sees that nothing was written.
-private struct ReadOnlyFiles: FileSystem, FileWriting {
-    let files: MemoryFileSystem
-
-    func kind(of path: String) -> FileKind? { files.kind(of: path) }
-    func entries(ofFolder path: String) throws -> [String] { try files.entries(ofFolder: path) }
-    func bytes(of path: String, upTo limit: Int) throws -> [UInt8] { try files.bytes(of: path, upTo: limit) }
-    func write(_ bytes: [UInt8], to path: String) throws(WriteRefusal) {
-        throw WriteRefusal(reason: "the files are read-only")
     }
 }

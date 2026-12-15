@@ -17,12 +17,17 @@ struct LocalFileSystemWritingTests {
         try body(folder)
     }
 
+    /// Writes `type A {}` to the file at `path`, over the text it starts with.
+    private static func writeNewText(to path: String) throws(WriteRefusal) {
+        try LocalFileSystem().write(Array("type A {}\n".utf8), to: path, replacing: Array(written.utf8))
+    }
+
     @Test func aWriteThroughALinkKeepsTheLinkTheFileAndItsPermissions() throws {
         try Self.withFolder { folder in
             let files = FileManager.default
             try files.setAttributes([.posixPermissions: 0o640], ofItemAtPath: folder + "/A.nms")
             try files.createSymbolicLink(atPath: folder + "/B.nms", withDestinationPath: folder + "/A.nms")
-            try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/B.nms")
+            try Self.writeNewText(to: folder + "/B.nms")
             #expect(try String(contentsOfFile: folder + "/A.nms", encoding: .utf8) == "type A {}\n")
             #expect(try files.destinationOfSymbolicLink(atPath: folder + "/B.nms") == folder + "/A.nms")
             let permissions = try files.attributesOfItem(atPath: folder + "/A.nms")[.posixPermissions] as? Int
@@ -35,7 +40,7 @@ struct LocalFileSystemWritingTests {
             let path = folder + "/A.nms"
             let reader = try #require(FileHandle(forReadingAtPath: path))
             defer { try? reader.close() }
-            try LocalFileSystem().write(Array("type A {}\n".utf8), to: path)
+            try Self.writeNewText(to: path)
             #expect(try reader.readToEnd() == Data(Self.written.utf8))
             #expect(try String(contentsOfFile: path, encoding: .utf8) == "type A {}\n")
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["A.nms"])
@@ -47,11 +52,58 @@ struct LocalFileSystemWritingTests {
         try Self.withFolder { folder in
             try FileManager.default.linkItem(atPath: folder + "/A.nms", toPath: folder + "/B.nms")
             #expect(throws: WriteRefusal(reason: "another hard link names it, and that link would keep the old text")) {
-                try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/A.nms")
+                try Self.writeNewText(to: folder + "/A.nms")
             }
             #expect(try String(contentsOfFile: folder + "/A.nms", encoding: .utf8) == Self.written)
             #expect(try String(contentsOfFile: folder + "/B.nms", encoding: .utf8) == Self.written)
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder).sorted() == ["A.nms", "B.nms"])
+        }
+    }
+
+    @Test func aFileTheUserMadeReadOnlyIsRefusedAndLeftAsItIs() throws {
+        // Replacing a file needs only its folder's permission, so the writer checks the file's own.
+        try Self.withFolder { folder in
+            let path = folder + "/A.nms"
+            try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: path)
+            #expect(throws: WriteRefusal(reason: "it is read-only")) {
+                try Self.writeNewText(to: path)
+            }
+            #expect(try String(contentsOfFile: path, encoding: .utf8) == Self.written)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["A.nms"])
+        }
+    }
+
+    @Test func aFileChangedAfterItWasReadIsRefusedAndKeepsTheChange() throws {
+        // An editor saved the file in place after the command read it: the canonical form of the text read would
+        // replace the text saved since.
+        try Self.withFolder { folder in
+            let path = folder + "/A.nms"
+            let saved = "screen A( ) {\n  title: \"Saved\"\n}\n"
+            let handle = try #require(FileHandle(forWritingAtPath: path))
+            try handle.truncate(atOffset: 0)
+            try handle.write(contentsOf: Data(saved.utf8))
+            try handle.close()
+            #expect(throws: WriteRefusal(reason: "it changed while it was formatted")) {
+                try Self.writeNewText(to: path)
+            }
+            #expect(try String(contentsOfFile: path, encoding: .utf8) == saved)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["A.nms"])
+        }
+    }
+
+    @Test func aFileAnotherFileTookThePlaceOfAfterItWasReadIsRefused() throws {
+        // An editor saved the file by writing a new file and renaming it over the old one, which still holds the
+        // text read: the name now names other bytes.
+        try Self.withFolder { folder in
+            let path = folder + "/A.nms"
+            let saved = "screen A( ) {\n  title: \"Saved\"\n}\n"
+            try Data(saved.utf8).write(to: URL(filePath: folder + "/.A.saved"))
+            #expect(rename(folder + "/.A.saved", path) == 0)
+            #expect(throws: WriteRefusal(reason: "it changed while it was formatted")) {
+                try Self.writeNewText(to: path)
+            }
+            #expect(try String(contentsOfFile: path, encoding: .utf8) == saved)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["A.nms"])
         }
     }
 
@@ -60,7 +112,7 @@ struct LocalFileSystemWritingTests {
             let path = folder + "/A.nms"
             let mark = Array("kept".utf8)
             #expect(setxattr(path, "com.example.mark", mark, mark.count, 0, 0) == 0)
-            try LocalFileSystem().write(Array("type A {}\n".utf8), to: path)
+            try Self.writeNewText(to: path)
             var read = [UInt8](repeating: 0, count: 16)
             let count = getxattr(path, "com.example.mark", &read, read.count, 0, 0)
             #expect(count == mark.count)
@@ -74,7 +126,7 @@ struct LocalFileSystemWritingTests {
             try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
             defer { try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
             #expect(throws: WriteRefusal(reason: "making a file beside it failed: Permission denied")) {
-                try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/A.nms")
+                try Self.writeNewText(to: folder + "/A.nms")
             }
             #expect(try String(contentsOfFile: folder + "/A.nms", encoding: .utf8) == Self.written)
             #expect(try files.contentsOfDirectory(atPath: folder) == ["A.nms"])
@@ -84,10 +136,10 @@ struct LocalFileSystemWritingTests {
     @Test func aWriteToAPathThatNamesNoFileFails() throws {
         try Self.withFolder { folder in
             #expect(throws: WriteRefusal(reason: "it names no file")) {
-                try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder + "/Missing.nms")
+                try Self.writeNewText(to: folder + "/Missing.nms")
             }
             #expect(throws: WriteRefusal(reason: "it names no file")) {
-                try LocalFileSystem().write(Array("type A {}\n".utf8), to: folder)
+                try Self.writeNewText(to: folder)
             }
             #expect(!FileManager.default.fileExists(atPath: folder + "/Missing.nms"))
         }

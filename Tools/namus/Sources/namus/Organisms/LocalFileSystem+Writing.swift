@@ -6,22 +6,29 @@ extension LocalFileSystem: FileWriting {
     /// one. The new text is written to a file of its own beside the file, which then takes its place; a failed write
     /// leaves the file as it was and removes the file beside it. A link is followed to the file it names, and the
     /// link stays. The file keeps its owner and group, its permissions, its access control list and its extended
-    /// attributes. A file that another hard link names is refused, since replacing it would leave that link with the
-    /// old text.
+    /// attributes.
+    ///
+    /// Refused: a file another hard link names, since replacing it would leave that link with the old text; a file
+    /// that may not be written, though its folder may; and a file that no longer holds `original` just before it is
+    /// replaced, or that another file has taken the place of, as when an editor saved it after it was read.
     ///
     /// The file beside it is named after it with a leading `.`, so a folder walk skips it if the tool is stopped
     /// before it takes the file's place.
-    func write(_ bytes: [UInt8], to path: String) throws(WriteRefusal) {
+    func write(_ bytes: [UInt8], to path: String, replacing original: [UInt8]) throws(WriteRefusal) {
         guard let resolved = realpath(path, nil) else { throw .namesNoFile }
         let target = String(cString: resolved)
         free(resolved)
-        let original = open(target, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard original >= 0 else { throw .failed("reading it", errno) }
-        defer { close(original) }
+        let opened = open(target, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard opened >= 0 else { throw .failed("reading it", errno) }
+        defer { close(opened) }
         var info = stat()
-        guard fstat(original, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw .namesNoFile }
+        guard fstat(opened, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw .namesNoFile }
         guard info.st_nlink == 1 else {
             throw WriteRefusal(reason: "another hard link names it, and that link would keep the old text")
+        }
+        guard faccessat(AT_FDCWD, target, W_OK, AT_EACCESS) == 0 else {
+            let code = errno
+            throw [EACCES, EPERM, EROFS].contains(code) ? .readOnly : .failed("checking it may be written", code)
         }
         let folder = (target as NSString).deletingLastPathComponent
         let name = (target as NSString).lastPathComponent
@@ -35,8 +42,9 @@ extension LocalFileSystem: FileWriting {
             if !isInPlace { unlink(temporary) }
         }
         guard Self.writeAll(bytes, to: replacement) else { throw .failed("writing the new text", errno) }
-        try Self.keep(info, of: original, on: replacement)
+        try Self.keep(info, of: opened, on: replacement)
         guard fsync(replacement) == 0 else { throw .failed("writing the new text", errno) }
+        guard Self.isUnchanged(target, opened: opened, info: info, holding: original) else { throw .changed }
         guard rename(temporary, target) == 0 else { throw .failed("putting the new text in its place", errno) }
         isInPlace = true
     }
@@ -56,6 +64,29 @@ extension LocalFileSystem: FileWriting {
         }
     }
 
+    /// Whether `target` still names the file `opened` is open on, `info` being its status then, and that file still
+    /// holds `original`, no more and no less.
+    private static func isUnchanged(_ target: String, opened: Int32, info: stat, holding original: [UInt8]) -> Bool {
+        var now = stat()
+        guard stat(target, &now) == 0, now.st_dev == info.st_dev, now.st_ino == info.st_ino else { return false }
+        return contents(of: opened, upTo: original.count + 1) == original
+    }
+
+    /// At most `limit` bytes from the start of the file `descriptor` is open on, or nil when the disk refuses.
+    private static func contents(of descriptor: Int32, upTo limit: Int) -> [UInt8]? {
+        var bytes = [UInt8](repeating: 0, count: limit)
+        var count = 0
+        while count < limit {
+            let got = bytes.withUnsafeMutableBytes { buffer in
+                pread(descriptor, buffer.baseAddress! + count, limit - count, off_t(count))
+            }
+            if got < 0, errno == EINTR { continue }
+            guard got > 0 else { return got == 0 ? Array(bytes.prefix(count)) : nil }
+            count += got
+        }
+        return bytes
+    }
+
     /// Writes all of `bytes` to the file `descriptor` is open on; false when the disk refuses.
     private static func writeAll(_ bytes: [UInt8], to descriptor: Int32) -> Bool {
         var written = 0
@@ -72,6 +103,12 @@ extension LocalFileSystem: FileWriting {
 private extension WriteRefusal {
     /// The path names nothing, or something other than a file.
     static let namesNoFile = WriteRefusal(reason: "it names no file")
+
+    /// The file may not be written: its permissions, a lock, or a read-only disk.
+    static let readOnly = WriteRefusal(reason: "it is read-only")
+
+    /// The file holds other bytes than those read, or another file has taken its place.
+    static let changed = WriteRefusal(reason: "it changed while it was formatted")
 
     /// A step of the write the disk refused, with the system's words for why: `code` is the error number it gave.
     static func failed(_ step: String, _ code: Int32) -> WriteRefusal {
