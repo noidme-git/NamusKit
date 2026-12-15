@@ -233,6 +233,8 @@ extension Theme {
         public var participantTile = ParticipantTileTokens()
         /// How a request's action bar spaces its summary: ``RequestActionBar``.
         public var requestActionBar = RequestActionBarTokens()
+        /// How a request's row spaces its parts and sizes its picture: ``RequestRow``.
+        public var requestRow = RequestRowTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

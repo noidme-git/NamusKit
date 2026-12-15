@@ -56,18 +56,10 @@ enum RequestActionBarLook {
     /// save toggle stays a toggle.
     static let summaryAccessibility = ViewAccessibility(element: .container, sortPriority: 1)
 
-    /// What a tap on `action` leads to.
-    enum Tap: Hashable {
-        /// Ask the person first: declining.
-        case confirm
-        /// Perform it at once.
-        case run
-    }
-
     /// What a tap on `action` does: writes it to `events`, then asks first for declining and runs the rest.
-    static func tap(_ action: RequestAction, events: RequestActionBarEvents) -> Tap {
+    static func tap(_ action: RequestAction, events: RequestActionBarEvents) -> RequestAction.Tap {
         events.tapped(action)
-        return action == .decline ? .confirm : .run
+        return action.tap
     }
 
     /// Performs `action` through the app's `perform`, and whether it went through: a failure is written to `events`.
@@ -107,18 +99,6 @@ enum RequestActionBarLook {
         var words = failedWords
         words.locale = locale
         announcer.announce(String(localized: words))
-    }
-
-    /// "Decline this request?": the question the bar asks before declining.
-    static var declineQuestion: LocalizedStringResource {
-        LocalizedStringResource(
-            "Decline this request?",
-            bundle: #bundle,
-            comment: """
-                The title of the dialog that asks before declining a request another person sent, such as one to \
-                connect, with the buttons Decline and Cancel. Neutral: never blames or shames either person.
-                """
-        )
     }
 
     /// "Couldn't do that. Try again.": what the bar says, and VoiceOver hears, when the app couldn't perform an

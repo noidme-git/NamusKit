@@ -132,7 +132,7 @@ struct RequestActionBarTests {
         Look.announceFailure(in: Self.english, through: Announcer { heard.announce($0) })
         #expect(heard.words == ["Couldn't do that. Try again."])
         #expect(String(localized: Look.failedWords) == "Couldn't do that. Try again.")
-        #expect(String(localized: Look.declineQuestion) == "Decline this request?")
+        #expect(String(localized: RequestAction.declineQuestion) == "Decline this request?")
     }
 
     @Test("VoiceOver reads the summary's parts first, each its own element, so the save toggle stays a toggle")

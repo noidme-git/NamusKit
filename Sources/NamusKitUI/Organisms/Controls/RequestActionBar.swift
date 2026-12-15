@@ -96,22 +96,11 @@ public struct RequestActionBar: View {
     public var body: some View {
         let events = RequestActionBarEvents(log: log)
         bar(events: events)
-            .confirmationDialog(
-                Text(RequestActionBarLook.declineQuestion),
-                isPresented: $isConfirmingDecline,
-                titleVisibility: .visible
-            ) {
-                Button(role: .destructive) {
-                    events.declineConfirmed()
-                    start(.decline, events: events)
-                } label: {
-                    Text(RequestAction.decline.title)
-                }
-                Button(role: .cancel) {
-                    events.declineCancelled()
-                } label: {
-                    Text(KitWords.cancel)
-                }
+            .confirmsDecline(isPresented: $isConfirmingDecline) {
+                events.declineConfirmed()
+                start(.decline, events: events)
+            } cancel: {
+                events.declineCancelled()
             }
             .haptic(.success, trigger: completions)
             .haptic(.warning, trigger: failures)

@@ -55,7 +55,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case media(MediaSample)
     /// A sample of a component an app's settings are made of: the theme picker.
     case setting(SettingSample)
-    /// A sample of a component about people's profiles and the requests between them: a request's action bar.
+    /// A sample of a component about people's profiles and the requests between them: a request's action bar and
+    /// its row.
     case profile(ProfileSample)
 
     static var allCases: [ComponentSample] {

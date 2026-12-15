@@ -11449,6 +11449,35 @@
         }
       }
     },
+    "profile-summary.name-age %@ %@" : {
+      "comment" : "A person's name, then their age in years, as a profile's row or tile shows them, such as Asha, 29.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, %@"
+          }
+        }
+      }
+    },
     "recording audio…" : {
       "comment" : "A conversation's row, in place of its last message, while the other person records a voice clip.",
       "localizations" : {

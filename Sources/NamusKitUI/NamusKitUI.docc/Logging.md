@@ -134,6 +134,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.facet-section` | ``FacetSection`` | `changed` at debug, each time the facet's choice changes; `cleared` at info; `listShown` and `listDismissed` at notice, as a searchable facet's long list shows and goes; each with the facet's identifier redacted; its heading, chips, slider, ratings and list write their own; never a title, an option or a value |
 | `ui.product-gallery` | ``ProductGallery`` | `thumbnailTapped` and `videoTapped` at info, with the picture's index; `fullScreenShown` at notice, with the index, and `fullScreenDismissed` at notice; its pages, indicator, pictures and zoom write their own; never a picture's identifier or what it shows |
 | `ui.request-action-bar` | ``RequestActionBar`` | `tapped` at info, with the action's name, and `declineConfirmed` and `declineCancelled`; `status` at debug, with where the request stands, as it appears and as it changes; `failed` at error, with the action's name and the error's kind; never who the request is with |
+| `ui.request-row` | ``RequestRow`` | `opened` at info; `tapped` at info, with the action's name; `declineConfirmed` and `declineCancelled` at info; each with the request's identifier redacted; never the name, the words or when it came |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

@@ -207,6 +207,9 @@ enum LoggedComponent: String, CaseIterable {
     /// ``RequestActionBar``: where the request stands, taps on its actions by name, a decline confirmed or cancelled;
     /// performing and failing are driven by its tests.
     case requestActionBar
+    /// ``RequestRow``: the row opened, and actions tapped by name, a decline confirmed or cancelled, each with the
+    /// request redacted.
+    case requestRow
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -307,6 +310,7 @@ enum LoggedComponent: String, CaseIterable {
         case .ongoingBar: OngoingBarEvents.category
         case .personTitle: PersonTitleEvents.category
         case .requestActionBar: RequestActionBarEvents.category
+        case .requestRow: RequestRowEvents.category
         }
     }
 

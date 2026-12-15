@@ -155,7 +155,9 @@ struct StringCatalogTests {
         "thread-action.pin": "Pin", "thread-action.unpin": "Unpin", "thread-action.archive": "Archive",
         "thread-row.authored %@ %@": "%@: %@",
         // A delivery check's verbs: "Check" and "Change" are nouns too.
-        "delivery-check.check": "Check", "delivery-check.change": "Change"
+        "delivery-check.check": "Check", "delivery-check.change": "Change",
+        // A person's name and age, whose punctuation may differ from a table cell's or a message's author's.
+        "profile-summary.name-age %@ %@": "%@, %@"
     ]
 
     let catalog: StringCatalog

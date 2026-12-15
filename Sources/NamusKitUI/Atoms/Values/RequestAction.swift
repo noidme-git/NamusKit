@@ -33,6 +33,32 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
         }
     }
 
+    /// What choosing an action leads to.
+    enum Tap: Hashable {
+        /// Ask the person first: declining.
+        case confirm
+        /// Perform it at once.
+        case run
+    }
+
+    /// What choosing the action leads to, from a bar, a row, a swipe or VoiceOver: declining asks first; the rest
+    /// run at once.
+    var tap: Tap {
+        self == .decline ? .confirm : .run
+    }
+
+    /// "Decline this request?": the question a request's bar and row ask before declining.
+    static var declineQuestion: LocalizedStringResource {
+        LocalizedStringResource(
+            "Decline this request?",
+            bundle: #bundle,
+            comment: """
+                The title of the dialog that asks before declining a request another person sent, such as one to \
+                connect, with the buttons Decline and Cancel. Neutral: never blames or shames either person.
+                """
+        )
+    }
+
     /// The symbol a row's swipe button and its menu show beside the action's name.
     var systemImage: String {
         switch self {

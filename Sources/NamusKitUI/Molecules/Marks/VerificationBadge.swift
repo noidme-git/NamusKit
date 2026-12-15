@@ -29,8 +29,8 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, and a `Button` when it
 ///   explains.
-/// - Used by: ``ReviewRow``, for a verified purchase, ``SecurityCodeCard``, once its code is verified, and an app's
-///   profiles and sellers.
+/// - Used by: ``RequestRow``, beside the person's name, ``ReviewRow``, for a verified purchase, ``SecurityCodeCard``,
+///   once its code is verified, and an app's profiles and sellers.
 public struct VerificationBadge: View {
     private let kind: VerificationKind
     private let showsCaption: Bool

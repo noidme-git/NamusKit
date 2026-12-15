@@ -9,7 +9,24 @@ extension LogCoverageTests {
         switch sample {
         case .requestActionBarNotSent, .requestActionBarReceived, .requestActionBarSent, .requestActionBarAccepted:
             .writes(.requestActionBar)
+        case .requestRowReceived, .requestRowSent:
+            .writes(.requestRow)
         }
+    }
+
+    /// Draws a ``RequestRow`` for a request received, then opens it and taps Accept through the seams its button and
+    /// its Accept call, and returns what it writes.
+    static func driveRequestRow(_ log: Log) -> [Written] {
+        let profile = ProfileSummary(id: appText, name: appText, age: 30)
+        _ = Stage(
+            RequestRow(profile, status: .received, date: .now, detail: Text(verbatim: appText)) {} perform: { _ in }
+                .frame(width: 360)
+                .log(log)
+        )
+        let events = RequestRowEvents(log: log)
+        RequestRowLook.open(profile.id, events: events) {}
+        _ = RequestRowLook.choose(.accept, id: profile.id, events: events)
+        return [Written(.info, "opened id=<redacted>"), Written(.info, "tapped action=accept id=<redacted>")]
     }
 
     /// Draws a ``RequestActionBar`` for a request received, which writes where it stands, then taps Accept through

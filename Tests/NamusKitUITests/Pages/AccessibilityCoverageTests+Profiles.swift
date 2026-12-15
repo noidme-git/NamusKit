@@ -8,6 +8,12 @@ extension AccessibilityCoverageTests {
         case .requestActionBarNotSent, .requestActionBarReceived, .requestActionBarSent, .requestActionBarAccepted:
             // Where the request stands and the save toggle first, each its own element; then the buttons.
             .element(RequestActionBarLook.summaryAccessibility)
+        case .requestRowReceived:
+            // "Unread" read first; Accept and Decline follow as buttons of their own.
+            .element(RequestRowLook.newAccessibility)
+        case .requestRowSent:
+            // One button, with Withdraw and Remind among its actions.
+            .element(RequestRowLook.openAccessibility(named: [.withdraw, .remind]))
         }
     }
 }
