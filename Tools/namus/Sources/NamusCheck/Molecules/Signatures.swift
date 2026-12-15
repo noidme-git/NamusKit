@@ -79,4 +79,10 @@ struct Signatures: Sendable {
     var entries: [EntryWord: [String]] = [:]
     /// The capabilities the manifest's `needs` names (8.8.1).
     var needs: Set<String> = []
+    /// The manifest's `locales`, each a plain string, in order.
+    var locales: [String] = []
+    /// The manifest's `sourceLocale`, when it is a plain string.
+    var sourceLocale: String?
+    /// The project's catalog, when the manifest names one the project holds and it reads as JSON (8.7.3).
+    var catalog: Catalog?
 }

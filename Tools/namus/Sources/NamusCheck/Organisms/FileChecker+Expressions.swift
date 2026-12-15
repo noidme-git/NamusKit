@@ -30,7 +30,7 @@ extension FileChecker {
     /// Whether `typed`, the value of `node`, is accepted where `expected` is expected; reports why not. In a text
     /// place, an expression that gives a constant string is N0404 first (8.7.1).
     mutating func accept(_ typed: Typed, at node: SyntaxNode, as expected: StaticType, in scope: LocalScope) -> Bool {
-        if expected.unwrapped == .text, reportConstantString(node) { return false }
+        if expected.unwrapped == .text, !textPlace(typed, at: node) { return false }
         guard let actual = typed.type else {
             if expected.isOptional { return true }
             report(.typeMismatch, at: node.span, rule: "8.5.4", "`null` stands where a value is required.")
@@ -119,18 +119,24 @@ extension FileChecker {
         }
     }
 
-    /// A string literal: outside a text place, one with an interpolation is N1201 (8.7.2); its interpolations
-    /// bound; and where an `id` is expected, held to the id rule (8.5.4).
+    /// A string literal: outside a text place, one with an interpolation is N1201 (8.7.2); in one, its
+    /// interpolations bound and each a value a person can read, and the words it lowers to (8.7.3); and where an
+    /// `id` is expected, held to the id rule (8.5.4).
     mutating func string(_ token: Token, expecting wanted: StaticType?, in scope: LocalScope) -> Typed? {
         guard let value = tree.value(ofString: token) else { return nil }
         if wanted != .text, reportInterpolation(in: value) { return nil }
-        var isWhole = true
-        for part in value.parts {
-            guard case .interpolation(let path, let range) = part else { continue }
-            isWhole = false
-            interpolation(path, at: range, in: scope)
+        var kinds: [Placeholder.Kind] = []
+        for case .interpolation(let path, let range) in value.parts {
+            guard let typed = interpolation(path, at: range, in: scope),
+                  let kind = placeholderKind(of: typed, at: tree.source.span(range), in: scope) else { return nil }
+            kinds.append(kind)
         }
-        guard isWhole, let text = value.plainText else { return Typed(wanted == .text ? .text : .string) }
+        let words = wanted == .text ? declarationName.map { Words(value.parts, kinds: kinds, declaration: $0) } : nil
+        guard let text = value.plainText else {
+            var typed = Typed(.text)
+            typed.words = words
+            return typed
+        }
         if wanted == .id {
             guard IDRule.isID(text) else {
                 report(.typeMismatch, at: span(token), rule: "8.5.4", found: self.text(token), "An id is 1 to 128 "
@@ -139,14 +145,17 @@ extension FileChecker {
             }
             return Typed(.id, constant: true, literal: .string(text))
         }
-        return Typed(wanted == .text ? .text : .string, constant: true, literal: .string(text))
+        var typed = Typed(wanted == .text ? .text : .string, constant: true, literal: .string(text))
+        typed.words = words
+        return typed
     }
 
-    /// Binds an interpolation's path, written at `range`: its first name, then each field (8.4.2).
-    private mutating func interpolation(_ path: String, at range: Range<Int>, in scope: LocalScope) {
+    /// Binds an interpolation's path, written at `range`: its first name, then each field (8.4.2). Gives its value,
+    /// or nil when an error stopped it.
+    private mutating func interpolation(_ path: String, at range: Range<Int>, in scope: LocalScope) -> Typed? {
         let first = path.prefix { $0 != "." && $0 != "[" }
         let firstSpan = tree.source.span(range.lowerBound..<range.lowerBound + first.utf8.count)
-        guard var current = nameMeaning(String(first), at: firstSpan, in: scope) else { return }
+        guard var current = nameMeaning(String(first), at: firstSpan, in: scope) else { return nil }
         var offset = range.lowerBound + first.utf8.count
         var rest = path.dropFirst(first.count)
         while let next = rest.first {
@@ -154,18 +163,23 @@ extension FileChecker {
                 let index = rest.prefix { $0 != "]" }
                 rest = rest.dropFirst(index.count + 1)
                 offset += index.utf8.count + 1
-                guard case .value(let typed) = current, case .list(let element)? = typed.type else { return }
+                guard case .value(let typed) = current, case .list(let element)? = typed.type else { return nil }
                 current = .value(Typed(element))
                 continue
             }
             let field = rest.dropFirst().prefix { $0 != "." && $0 != "[" }
             let fieldSpan = tree.source.span(offset + 1..<offset + 1 + field.utf8.count)
             guard let found = memberMeaning(of: current, String(field), at: fieldSpan, baseSpan: firstSpan,
-                                            in: scope) else { return }
+                                            in: scope) else { return nil }
             current = found
             rest = rest.dropFirst(field.count + 1)
             offset += field.utf8.count + 1
         }
+        guard case .value(let typed) = current else {
+            report(.typeMismatch, at: tree.source.span(range), rule: "8.7.2", "`\(path)` names no value.")
+            return nil
+        }
+        return typed
     }
 
     // MARK: - Names and paths

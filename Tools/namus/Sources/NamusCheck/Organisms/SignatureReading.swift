@@ -169,6 +169,8 @@ struct SignatureReading {
                 let own = member.ownTokens
                 guard own.count >= 2, let word = EntryWord(rawValue: tree.text(own[0])) else { continue }
                 signatures.entries[word, default: []].append(tree.text(own[1]))
+            case .property:
+                localeProperty(member, in: tree, into: &signatures)
             case .clause where MemberTable.kind(of: member, in: tree) == .needs:
                 for name in member.nodes where name.kind == .qualifiedName {
                     signatures.needs.insert(name.qualifiedName(in: tree))
@@ -179,7 +181,23 @@ struct SignatureReading {
         }
     }
 
-    /// The theme files and the settings file's values.
+    /// The manifest's `locales` or `sourceLocale`, when `property` is one of them, each a plain string.
+    private func localeProperty(_ property: SyntaxNode, in tree: SyntaxTree, into signatures: inout Signatures) {
+        func plain(_ node: SyntaxNode?) -> String? {
+            guard let node, node.kind == .literalExpression, let token = node.tokens.first else { return nil }
+            return tree.value(ofString: token)?.plainText
+        }
+        switch property.ownTokens.first.map(tree.text) {
+        case "locales"?:
+            signatures.locales = property.nodes.last?.nodes.compactMap(plain) ?? []
+        case "sourceLocale"?:
+            signatures.sourceLocale = plain(property.nodes.last)
+        default:
+            break
+        }
+    }
+
+    /// The theme files, the settings file's values and the catalog.
     private func resources(_ project: ReadProject, into signatures: inout Signatures) {
         signatures.themes = project.resources.compactMap { file in
             guard file.path.hasPrefix("themes/"), file.path.hasSuffix(".namus.json") else { return nil }
@@ -189,6 +207,10 @@ struct SignatureReading {
         if case .named(let name) = layout.settings,
            let file = project.resources.first(where: { $0.path == name + ".namus.json" }) {
             signatures.settings = SettingsValues.read(file.bytes)
+        }
+        if case .named(let name) = layout.stringTable,
+           let file = project.resources.first(where: { $0.path == name + ".xcstrings" }) {
+            signatures.catalog = Catalog.read(file.bytes)
         }
     }
 

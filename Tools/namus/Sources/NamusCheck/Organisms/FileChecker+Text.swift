@@ -13,14 +13,19 @@ extension FileChecker {
         case null
     }
 
-    /// N0404 at `node`, a value in a text place, when it gives a constant string and isn't a string literal on its
-    /// own (8.7.1): no translation reaches it. Whether it was reported.
-    mutating func reportConstantString(_ node: SyntaxNode) -> Bool {
+    /// A value in a text place, `typed` the value of `node` (8.7.1): a string literal on its own is words, which are
+    /// kept (8.7.3); any other expression that gives a constant string is N0404 at the expression, since no
+    /// translation reaches it. Whether the value stands there, as far as this rule says.
+    mutating func textPlace(_ typed: Typed, at node: SyntaxNode) -> Bool {
         let inner = Self.unparenthesized(node)
-        guard stringToken(inner) == nil, constancy(of: inner) == .string else { return false }
+        if let token = stringToken(inner) {
+            if let words = typed.words { keepWords(words, of: span(token), heldBy: inner) }
+            return true
+        }
+        guard constancy(of: inner) == .string else { return true }
         report(.textNeedsWords, at: node.span, rule: "8.7.1", "No translation reaches a string an expression "
                + "chooses. Choose between words with `if` in the view, each a string literal on its own.")
-        return true
+        return false
     }
 
     /// N1201 at the first `{` of `value`, the value of a string literal outside a text place, when it has an
@@ -35,9 +40,11 @@ extension FileChecker {
         return false
     }
 
-    /// The title of an alert button, the string literal `token`: a text place (8.7.1).
-    mutating func buttonTitle(_ token: Token, in scope: LocalScope) {
-        _ = string(token, expecting: .text, in: scope)
+    /// The title of `button`, an alert button, the string literal `token`: a text place (8.7.1), whose words are
+    /// kept (8.7.3).
+    mutating func buttonTitle(_ token: Token, of button: SyntaxNode, in scope: LocalScope) {
+        guard let words = string(token, expecting: .text, in: scope)?.words else { return }
+        keepWords(words, of: span(token), heldBy: button)
     }
 
     /// What `node` gives, as 8.7.1 counts it: a string literal, `null`, or a `? :` whose two branches, or a `??`

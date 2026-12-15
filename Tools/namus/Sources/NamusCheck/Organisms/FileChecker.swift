@@ -24,6 +24,8 @@ struct FileChecker {
     var declaration: [String: Symbol] = [:]
     /// The kind of the declaration being checked.
     var declarationKind: DeclarationKind?
+    /// The name of the declaration being checked, which the keys of its words begin with (8.7.3).
+    var declarationName: String?
     /// Where the names that something reads are declared, by offset in this file, for 8.4.5.
     var reads: Set<Int> = []
     /// The bounds of each refined state of the declaration being checked (8.5.3).
@@ -200,6 +202,8 @@ struct Typed: Sendable {
     var literal: Literal?
     /// The name or path it reads, such as `name` or `order.note`, for narrowing (8.5.8).
     var path: String?
+    /// The words it lowers to, when it is a string literal in a text place (8.7.3).
+    var words: Words?
     /// Whether it is a source's value, which has the fields of a source (8.4.2).
     var isSource = false
 

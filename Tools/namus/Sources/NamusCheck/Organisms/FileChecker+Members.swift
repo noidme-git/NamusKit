@@ -28,6 +28,7 @@ extension FileChecker {
         }
         declaration = [:]
         declarationKind = kind
+        declarationName = node.declaredName(in: tree).map(text)
         stateBounds = [:]
         actionFacts = [:]
         personsActions = PersonsActions()
@@ -244,7 +245,7 @@ extension FileChecker {
         let buttons = items.filter { $0.kind == .alertButton }
         for button in buttons {
             if let title = button.ownTokens.first(where: { $0.kind == .stringLiteral }) {
-                buttonTitle(title, in: scope)
+                buttonTitle(title, of: button, in: scope)
             }
             actionBlock(button.node(.block), runFrom: .event(isPersonsAction: true), in: scope)
         }

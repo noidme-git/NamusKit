@@ -12,8 +12,13 @@ package struct CheckedModel: Sendable {
 
         /// The ID of `node`, in `tree`.
         init(_ node: SyntaxNode, in tree: SyntaxTree) {
-            file = tree.source.path
-            index = node.index
+            self.init(file: tree.source.path, index: node.index)
+        }
+
+        /// The ID of the node at `index` of the tree of the file at `file`.
+        init(file: String, index: Int) {
+            self.file = file
+            self.index = index
         }
     }
 
@@ -23,4 +28,18 @@ package struct CheckedModel: Sendable {
     package internal(set) var marks: [NodeID: Mark] = [:]
     /// What each name and path the check bound resolves to (8.4).
     package internal(set) var resolutions: [NodeID: Resolution] = [:]
+    /// The words of each string literal on its own in a text place (8.7.3), by the node that holds it: the literal
+    /// expression, or the alert button whose title it is.
+    package private(set) var words: [NodeID: Words] = [:]
+    /// The format string of each key the words have.
+    private var formats: [String: String] = [:]
+
+    /// Keeps `words`, held by the node `id`; false when another literal derived its key from another format string,
+    /// which breaks the rule of one text per key (8.7.3).
+    mutating func addWords(_ words: Words, at id: NodeID) -> Bool {
+        self.words[id] = words
+        if let format = formats[words.key] { return format == words.format }
+        formats[words.key] = words.format
+        return true
+    }
 }
