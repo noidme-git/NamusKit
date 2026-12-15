@@ -140,6 +140,7 @@ extension ScriptRenderingMoleculeTests {
             try ScriptDrawing.draw(stamp(Text(verbatim: word)), textSize: textSize, width: width)
         }
         let narrow = try drawn(sample.label)
+        #expect(narrow.frame.height <= line.frame.height, "wrapped at \(width) points")
         #expect(!narrow.overflows, "drawn outside the stamp at \(width) points")
         // Cut short, the word and the word with more after it end alike, in an ellipsis; shrunk, they differ.
         #expect(ScriptDrawing.differ(narrow, try drawn(sample.label + "W")), "cut short at \(width) points")
