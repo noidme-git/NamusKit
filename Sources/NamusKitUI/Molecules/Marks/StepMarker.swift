@@ -74,7 +74,8 @@ public struct StepMarker: View {
 
 /// A step marker's size.
 enum StepMarkerMetrics {
-    /// The diameter at the default text size: room for a two-digit number in the caption style.
+    /// The diameter at the default text size: room for a two-digit number in the caption style. Like that text, it's
+    /// the same at every density.
     static let diameter: CGFloat = 24
     /// How far a marker grows with Dynamic Type: with the text, up to twice its size, as indicator dots do.
     static let growth = DynamicTypeGrowth.twice
