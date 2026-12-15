@@ -197,8 +197,7 @@ extension FileChecker {
                 continue
             }
             if let hidden = hidden(symbol.name, in: LocalScope()) {
-                report(.shadowedName, at: span, rule: "8.4.4", found: symbol.name,
-                       "`\(symbol.name)` hides \(hidden), which is visible here. Choose another name.")
+                reportHiding(symbol.name, at: span, hidden)
             }
             declaration[symbol.name] = symbol
         }

@@ -142,7 +142,8 @@ extension FileChecker {
     private mutating func pathCallee(_ names: [Token], at place: CalleePlace, in scope: LocalScope) -> Callee? {
         let first = names[0]
         let firstName = text(first)
-        guard lookup(firstName, in: scope) != nil || global(firstName) != nil else {
+        let known = knownByPlace(firstName)
+        guard known != nil || lookup(firstName, in: scope) != nil || global(firstName) != nil else {
             let libraries = Array(context.scope.libraries.keys)
             if place == .sourceValue {
                 reportUnknown(.unknownEndpoint, firstName, at: span(first), among: libraries, "among the library files")
@@ -153,7 +154,8 @@ extension FileChecker {
             }
             return nil
         }
-        guard var meaning = nameMeaning(firstName, at: span(first), in: scope) else { return nil }
+        guard var meaning = known.map(Meaning.namespace) ?? nameMeaning(firstName, at: span(first), in: scope)
+        else { return nil }
         for name in names.dropFirst() {
             guard let next = memberMeaning(of: meaning, text(name), at: span(name), baseSpan: span(first), in: scope)
             else { return nil }

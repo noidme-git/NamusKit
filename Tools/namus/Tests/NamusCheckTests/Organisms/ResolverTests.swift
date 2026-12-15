@@ -39,6 +39,30 @@ struct ResolverTests {
         #expect(found.candidates.isEmpty)
     }
 
+    /// N1103 gives the hidden name as a related location when the file declares it, and none for a root (8.4.4).
+    @Test func aNameThatHidesAnotherIsN1103WithTheHiddenNameRelatedWhenAFileDeclaresIt() throws {
+        let tags = "screen Tags(items: list<string> plain) {\n  for items in items key items {\n    Text(items)\n"
+            + "  }\n}\n"
+        let hiding = try #require(checked(withCorpus(["Tags.nms": tags])).firstError)
+        #expect(written(hiding) == "N1103 Tags.nms 2:7")
+        #expect(hiding.related.map(\.file) == ["Tags.nms"])
+        let roots = "screen Roots() {\n  state env: bool plain = false\n\n  if env {\n    Text(\"On\")\n  }\n}\n"
+        let root = try #require(checked(withCorpus(["Roots.nms": roots])).firstError)
+        #expect(written(root) == "N1103 Roots.nms 2:9")
+        #expect(root.related.isEmpty)
+    }
+
+    /// The effect areas, the first names of capabilities and the library files are known by their place (8.4.1): a
+    /// parameter or a state with the same name hides nothing and reads as itself, and `x.e(…)` still calls the
+    /// effect.
+    @Test func aNameBesideAnEffectAreaHidesNothing() {
+        let manifest = corpusManifest.replacingOccurrences(of: "  theme: \"plain\"\n",
+                                                           with: "  theme: \"plain\"\n\n  needs share.show\n")
+        let look = "screen Look(link: string plain) {\n  state share: bool plain = false\n\n  action send() {\n"
+            + "    share = true\n    await share.show(text: link)\n  }\n\n  Button(\"Send\") { on tap { send() } }\n}\n"
+        #expect(firstError(withCorpus(["app.nms": manifest, "Look.nms": look])) == nil)
+    }
+
     @Test func aLambdaParameterThatHidesAStateIsN1103() {
         let files = withCorpus([
             "Picks.nms": "screen Picks(items: list<string> plain) {\n  state chosen: string plain = \"\"\n\n"
