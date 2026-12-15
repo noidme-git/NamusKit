@@ -18,7 +18,8 @@ struct DocumentationTests {
         }
     }
 
-    /// A public view, style, shape or modifier, and the doc comment above its declaration.
+    /// A public view, style, shape or modifier, or an internal part of the kit, and the doc comment above its
+    /// declaration.
     struct Component {
         /// Its name: a type's, or a modifier's, whose overloads share it.
         let name: String
@@ -61,13 +62,43 @@ struct DocumentationTests {
                 guard let name = componentName(declaredBy: lines[index...end].joined(separator: " ")) else {
                     return nil
                 }
-                let above = lines[..<index].reversed().prefix { line in
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    return trimmed.hasPrefix("///") || trimmed.hasPrefix("@")
-                }
-                return Component(name: name, documentation: above.reversed().joined(separator: "\n"), path: file.path)
+                return Component(name: name, documentation: documentation(above: index, in: lines), path: file.path)
             }
         }
+    }
+
+    /// The kit's internal types and modifiers whose doc comment has a "Used by" line: parts kept inside the kit, each
+    /// line held to the code as a public component's is. A part with no such line isn't read.
+    static func internalParts() throws -> [Component] {
+        try KitSources.files(withExtension: "swift").flatMap { file in
+            let lines = file.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            return lines.indices.compactMap { index -> Component? in
+                guard let name = internalPartName(declaredBy: lines[index]) else { return nil }
+                let part = Component(name: name, documentation: documentation(above: index, in: lines), path: file.path)
+                return part.documentation.contains("/// - Used by: ") ? part : nil
+            }
+        }
+    }
+
+    /// The name the first line of an internal declaration gives it: a type's, declared at the top level of a file
+    /// with no access level, or a method's, declared in an extension; nil for anything else.
+    static func internalPartName(declaredBy line: String) -> String? {
+        if let match = line.firstMatch(of: /^(?:final )?(?:struct|enum|class|actor) (\w+)/) {
+            return String(match.output.1)
+        }
+        if let match = line.firstMatch(of: /^    func (\w+)/) {
+            return String(match.output.1)
+        }
+        return nil
+    }
+
+    /// The doc comment above the declaration that starts at `lines[index]`, with the attributes between them.
+    static func documentation(above index: Int, in lines: [String]) -> String {
+        let above = lines[..<index].reversed().prefix { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            return trimmed.hasPrefix("///") || trimmed.hasPrefix("@")
+        }
+        return above.reversed().joined(separator: "\n")
     }
 
     /// The protocols that make a type a component: views, the shapes they draw and the styles of system controls.
