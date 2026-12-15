@@ -236,7 +236,7 @@ struct ToastTests {
     }
 
     @Test(
-        "A title in Hindi, Tamil and Telugu shows whole beside its action, at every text size, on a narrow phone",
+        "A title in Hindi, Tamil and Telugu shows whole with its action, at every text size, on a narrow phone",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
