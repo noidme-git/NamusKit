@@ -1,3 +1,5 @@
+import NamusSyntax
+
 /// The capabilities of 0.1 §8 as a source uses them (spec 8.11.2, 8.12): the built-in four, and those the vocabulary
 /// registers. The manifest's `needs` names each one a call uses; the built-in four, and a registered one whose
 /// registration says so, run only from a person's own action.
@@ -7,7 +9,7 @@ enum Capabilities {
 
     /// The areas of 0.1's own actions, where nothing registers a capability: the effect areas of the language, and
     /// `api`, whose `api.send` an endpoint's call runs.
-    private static let reservedAreas = EffectArea.names.union(["api"])
+    private static let reservedAreas = BuiltInEffect.areas.union(["api"])
 
     /// The capability `run` uses, if any: `api.send` for an endpoint, a built-in one by its name, and a registered
     /// one, which is in no reserved area.

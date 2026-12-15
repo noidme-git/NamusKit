@@ -37,4 +37,17 @@ public enum BuiltInEffect: String, CaseIterable, Sendable {
     public init?(area: String, name: String) {
         self.init(rawValue: area + "." + name)
     }
+
+    /// The effect area, its first name, such as `navigate`.
+    public var area: String {
+        String(rawValue.prefix { $0 != "." })
+    }
+
+    /// The effect's own name, its second, such as `back`.
+    public var name: String {
+        String(rawValue.drop { $0 != "." }.dropFirst())
+    }
+
+    /// The effect areas: the first name of each effect. Each is a name the language keeps (spec 8.3).
+    public static let areas = Set(allCases.map(\.area))
 }

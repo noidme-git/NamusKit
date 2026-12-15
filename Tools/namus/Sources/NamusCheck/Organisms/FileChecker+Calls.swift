@@ -25,7 +25,7 @@ enum Callee: Sendable {
         case .function(let name): .function(name)
         case .action(let name): .action(name)
         case .effect(let name):
-            if EffectArea(rawValue: String(name.prefix { $0 != "." })) == nil {
+            if BuiltInEffect(rawValue: name) == nil {
                 .capability(name)
             } else {
                 .effect(name)
@@ -148,7 +148,7 @@ extension FileChecker {
             if place == .sourceValue {
                 reportUnknown(.unknownEndpoint, firstName, at: span(first), among: libraries, "among the library files")
             } else {
-                let names = EffectArea.allCases.map(\.rawValue) + context.vocabulary.capabilityFirstNames + libraries
+                let names = Array(BuiltInEffect.areas.union(context.vocabulary.capabilityFirstNames).union(libraries))
                 reportUnknown(.unknownName, firstName, at: span(first), among: names,
                               "among the effect areas, the capabilities and the library files")
             }

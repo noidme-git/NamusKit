@@ -7,7 +7,7 @@ import NamusSyntax
 /// elsewhere; only the rules skip such a file.
 enum Declarations {
     /// The lower names the language keeps (8.3): the roots and the effect areas of 8.4.1.
-    static let keptNames: Set<String> = Root.names.union(EffectArea.names)
+    static let keptNames: Set<String> = Root.names.union(BuiltInEffect.areas)
 
     /// Collects `project`'s declarations, with `vocabulary`'s TypeNames taken first.
     static func collect(

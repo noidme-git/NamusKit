@@ -206,8 +206,8 @@ extension FileChecker {
         }
         guard names.count == 2 else { return nil }
         let name = names.joined(separator: ".")
-        if let area = EffectArea(rawValue: names[0]) {
-            return Effects.byArea[area]?[names[1]] == nil ? nil : .effect(name)
+        if BuiltInEffect.areas.contains(names[0]) {
+            return BuiltInEffect(rawValue: name) == nil ? nil : .effect(name)
         }
         if context.vocabulary.capabilities.contains(where: { $0.name == name }) { return .effect(name) }
         guard context.signatures.endpoints[names[0]]?[names[1]]?.hasBackend == true else { return nil }
@@ -221,9 +221,8 @@ extension FileChecker {
         case .action:
             return false
         case .effect(let name):
-            let parts = name.split(separator: ".").map(String.init)
-            guard let area = EffectArea(rawValue: parts[0]) else { return true }
-            return Effects.byArea[area]?[parts[1]]?.finishesLater ?? false
+            if let effect = BuiltInEffect(rawValue: name) { return effect.finishesLater }
+            return !BuiltInEffect.areas.contains(String(name.prefix { $0 != "." }))
         case .endpoint:
             return true
         }

@@ -323,9 +323,9 @@ extension FileChecker {
         case .root(let root):
             return rootMember(root, field, at: span).map(Meaning.value)
         case .effectArea(let area):
-            let effects = Effects.byArea[area] ?? [:]
-            if effects[field] != nil { return .namespace(.effect(area.rawValue + "." + field)) }
-            reportUnknown(.unknownName, field, at: span, among: Array(effects.keys), "in `\(area.rawValue)`")
+            if let effect = BuiltInEffect(area: area, name: field) { return .namespace(.effect(effect.rawValue)) }
+            let names = BuiltInEffect.allCases.filter { $0.area == area }.map(\.name)
+            reportUnknown(.unknownName, field, at: span, among: names, "in `\(area)`")
         case .capabilities(let first):
             let names = context.vocabulary.capabilities.map(\.name).filter { $0.hasPrefix(first + ".") }
             if names.contains(first + "." + field) { return .namespace(.effect(first + "." + field)) }

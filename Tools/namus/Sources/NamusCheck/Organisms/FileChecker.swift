@@ -84,7 +84,7 @@ struct FileChecker {
     /// The root, effect area, capabilities' first name or library file `name` is (8.4.1), if any.
     private func namespace(_ name: String) -> Namespace? {
         if let root = Root(rawValue: name) { return .root(root) }
-        if let area = EffectArea(rawValue: name) { return .effectArea(area) }
+        if BuiltInEffect.areas.contains(name) { return .effectArea(name) }
         if context.vocabulary.capabilityFirstNames.contains(name) { return .capabilities(name) }
         if context.scope.libraries[name] != nil { return .library(name) }
         return nil

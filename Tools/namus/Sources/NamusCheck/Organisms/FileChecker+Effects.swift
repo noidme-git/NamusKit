@@ -148,9 +148,8 @@ extension FileChecker {
     mutating func effectArguments(
         _ name: String, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
     ) -> StaticType? {
-        let parts = name.split(separator: ".").map(String.init)
         let values = arguments?.nodes.filter { $0.kind == .argument } ?? []
-        guard let area = EffectArea(rawValue: parts[0]), let effect = Effects.byArea[area]?[parts[1]] else {
+        guard let effect = BuiltInEffect(rawValue: name) else {
             let capability = context.vocabulary.capabilities.first { $0.name == name }
             let parameters = capability?.parameters.map {
                 CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
@@ -166,7 +165,7 @@ extension FileChecker {
 
     /// The argument values `values` of a built-in effect that takes `arguments` (8.11.2).
     private mutating func builtInArguments(
-        _ arguments: Effects.Arguments, _ values: [SyntaxNode], in scope: LocalScope
+        _ arguments: BuiltInEffect.Arguments, _ values: [SyntaxNode], in scope: LocalScope
     ) {
         guard let first = values.first else { return }
         switch arguments {
@@ -215,7 +214,9 @@ extension FileChecker {
     }
 
     /// The argument of `state.reset`, `alert.show`, `data.reload` or `data.loadMore`: a member of the declaration.
-    private mutating func memberArgument(_ node: SyntaxNode, _ kind: Effects.Arguments, in scope: LocalScope) {
+    private mutating func memberArgument(
+        _ node: SyntaxNode, _ kind: BuiltInEffect.Arguments, in scope: LocalScope
+    ) {
         guard node.kind == .nameExpression, let token = node.tokens.first else {
             _ = value(node, in: scope)
             return
