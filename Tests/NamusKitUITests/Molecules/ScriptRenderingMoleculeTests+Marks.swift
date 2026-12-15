@@ -184,4 +184,32 @@ extension ScriptRenderingMoleculeTests {
             #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
         }
     }
+
+    @Test(
+        "A primary, secondary and floating button's label shows whole on it, and wraps whole in a narrow space",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func buttonLabels(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try Self.checkButtonLabel(.primary, sample: sample, textSize: textSize)
+        try Self.checkButtonLabel(.secondary, sample: sample, textSize: textSize)
+        try Self.checkButtonLabel(.floating, sample: sample, textSize: textSize)
+    }
+
+    /// Checks `sample`'s label whole on a button in `style`, at its own width; and its title, several words, at its
+    /// own width and wrapped in a label's narrow space.
+    private static func checkButtonLabel(
+        _ style: some ButtonStyle,
+        sample: ScriptSample,
+        textSize: DynamicTypeSize
+    ) throws {
+        try ScriptRenderingTests.checkTitle(sample.label, textSize: textSize) { label in
+            Button {} label: { label }
+                .buttonStyle(style)
+        }
+        let width = ScriptRenderingTests.labelWidth
+        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width) { label in
+            Button {} label: { label }
+                .buttonStyle(style)
+        }
+    }
 }
