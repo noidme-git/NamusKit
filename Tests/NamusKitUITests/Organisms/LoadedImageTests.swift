@@ -216,6 +216,18 @@ struct LoadedImageTests {
         #expect(words.contains { $0.value == "Couldn't load" })
     }
 
+    @Test("Inside a control, a failed image is the placeholder alone, read as the image, with no retry of its own")
+    func failedInsideControl() {
+        let label = Text(verbatim: "Navy check")
+        let placeholder = AppliedAccessibilityReading.values(
+            in: LoadedImageFailed(failure: .placeholder, label: label) {}
+        )
+        #expect(placeholder.contains(ImagePlaceholder.Reason.failed.accessibility(label: label)))
+        #expect(!placeholder.contains(LoadedImageLook.retryAccessibility), "no button of its own to try again")
+        let alone = AppliedAccessibilityReading.values(in: LoadedImageFailed(failure: .retry, label: label) {})
+        #expect(alone.contains(LoadedImageLook.retryAccessibility), "on its own, it offers to try again")
+    }
+
     @Test(
         "Concealed, without a loader and failed, it draws inside its frame in both directions, in every theme",
         arguments: Theme.Family.allCases, ComponentDirection.directions

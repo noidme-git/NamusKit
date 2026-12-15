@@ -92,6 +92,34 @@ struct SwatchPickerTests {
         try drawn.activate { $0.activation == ViewAccessibility.ActionValue(1) }
     }
 
+    @Test("A pattern that fails to load shows the failed placeholder, with no retry of its own; a tap still chooses it")
+    func failedPattern() async throws {
+        let log = ComponentLog()
+        let chosen = HeldValue<String?>(nil)
+        let name = Text(verbatim: "Navy check")
+        let pattern = SwatchPicker.Option(
+            id: "check",
+            name: name,
+            fill: .image(ImageReference(id: "check-pattern", accessibilityLabel: name))
+        )
+        let drawn = DrawnAccessibility(
+            SwatchPicker(String("Pattern"), options: [pattern], selection: chosen.binding)
+                .imageLoader(FakeImageLoader(.failure))
+                .log(log.log)
+        )
+        let failed = ImagePlaceholder.Reason.failed.accessibility(label: name)
+        // The load runs in the image's task, which a yield lets finish; the next drawing shows how it ended.
+        for _ in 0..<20 where !drawn.applied.contains(failed) {
+            await Task.yield()
+            drawn.redraw()
+        }
+        try #require(drawn.applied.contains(failed), "the pattern's load failed, and the swatch shows so")
+        #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button of its own to try again")
+        try drawn.activate { $0.activation == ViewAccessibility.ActionValue(0) }
+        #expect(chosen.value == "check", "a tap on the swatch is the picker's, and chooses it")
+        #expect(log.written.contains(LogCoverageTests.Written(.info, "chosen index=0")))
+    }
+
     @Test(
         "The swatches run from the leading edge, the first before the second, in every theme and direction",
         arguments: Theme.Family.allCases, ComponentDirection.directions

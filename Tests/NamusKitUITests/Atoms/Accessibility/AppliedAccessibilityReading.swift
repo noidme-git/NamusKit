@@ -63,6 +63,12 @@ final class DrawnAccessibility {
         recording.performers.map(\.accessibility)
     }
 
+    /// Draws the view again, as a screen's next update does: after its tasks have changed its state, such as an
+    /// image's load that finished.
+    func redraw() {
+        _ = renderer.cgImage
+    }
+
     /// Swipes up, for `.increment`, or down on the first adjustable element whose value `matches`.
     func adjust(
         _ direction: AccessibilityAdjustmentDirection,

@@ -44,6 +44,7 @@ public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
     private let contentMode: ContentMode
+    private let failure: LoadedImageFailure
 
     /// Creates a loaded image.
     ///
@@ -53,9 +54,21 @@ public struct LoadedImage: View {
     ///     hidden; none by default.
     ///   - contentMode: Whether the image fills its frame, cropped, or fits inside it: fills by default.
     public init(_ reference: ImageReference?, preview: ImageReference? = nil, contentMode: ContentMode = .fill) {
+        self.init(reference, preview: preview, contentMode: contentMode, failure: .retry)
+    }
+
+    /// Creates a loaded image whose failed load shows as `failure` says: the kit's own views that draw an image inside
+    /// a control of theirs show the placeholder alone, so the control keeps every tap.
+    init(
+        _ reference: ImageReference?,
+        preview: ImageReference? = nil,
+        contentMode: ContentMode = .fill,
+        failure: LoadedImageFailure
+    ) {
         self.reference = reference
         self.preview = preview
         self.contentMode = contentMode
+        self.failure = failure
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -102,7 +115,7 @@ public struct LoadedImage: View {
                 .viewAccessibility(LoadedImageLook.imageAccessibility(label: reference?.accessibilityLabel))
                 .transition(.opacity)
         case .failed:
-            LoadedImageRetryButton(label: reference?.accessibilityLabel) {
+            LoadedImageFailed(failure: failure, label: reference?.accessibilityLabel) {
                 LoadedImageLook.retry(attempt: $attempt, events: LoadedImageEvents(log: log))
             }
         case .loading:
@@ -183,6 +196,35 @@ struct LoadedImageConcealedPreview: View {
             .aspectRatio(contentMode: contentMode)
             .frame(width: size.width, height: size.height)
             .concealed(true, label: Text(ConcealedLook.hidden))
+    }
+}
+
+/// What a loaded image shows once its load fails.
+enum LoadedImageFailure: Hashable {
+    /// The failed placeholder as a button that tries loading it again: an image on its own.
+    case retry
+    /// The failed placeholder alone, read as the image it stands for: an image drawn inside a control, such as a
+    /// pattern's swatch in a picker's button, where a button of its own would take the control's taps.
+    case placeholder
+}
+
+/// A loaded image that failed, as `failure` says: the failed placeholder as a button that tries loading it again, or
+/// the placeholder alone, read with the image's label and "Couldn't load".
+struct LoadedImageFailed: View {
+    /// What the failure shows.
+    let failure: LoadedImageFailure
+    /// The image's label, from its reference; nil for a decorative image.
+    let label: Text?
+    /// What a tap on the retry button does: load it again.
+    let retry: () -> Void
+
+    var body: some View {
+        switch failure {
+        case .retry:
+            LoadedImageRetryButton(label: label, retry: retry)
+        case .placeholder:
+            ImagePlaceholder(.failed, accessibilityLabel: label)
+        }
     }
 }
 
