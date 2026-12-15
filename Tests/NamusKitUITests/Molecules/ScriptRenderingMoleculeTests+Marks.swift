@@ -108,4 +108,26 @@ extension ScriptRenderingMoleculeTests {
             issue.comments.contains { $0.rawValue.hasPrefix("drawn outside the view") }
         }
     }
+
+    /// A stamp's word takes one line and shrinks, to half its size, to fit a card narrower than it, so a long word
+    /// shows whole: in three quarters of its own width it has to shrink, and less than half as much as it may.
+    @Test(
+        "A swipe stamp's word shows whole inside its outline, at its own width and shrunk on a card narrower than it",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func swipeStamp(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        func stamp(_ word: Text) -> SwipeStamp {
+            SwipeStamp(word, tone: .success, progress: 1)
+        }
+        try ScriptRenderingTests.checkTitle(sample.label, textSize: textSize) { stamp($0) }
+        let line = try ScriptDrawing.draw(stamp(Text(verbatim: sample.label)), textSize: textSize)
+        let width = CGFloat(line.frame.width / ScriptDrawing.scale) * 3 / 4
+        func drawn(_ word: String) throws -> ScriptDrawing.Drawn {
+            try ScriptDrawing.draw(stamp(Text(verbatim: word)), textSize: textSize, width: width)
+        }
+        let narrow = try drawn(sample.label)
+        #expect(!narrow.overflows, "drawn outside the stamp at \(width) points")
+        // Cut short, the word and the word with more after it end alike, in an ellipsis; shrunk, they differ.
+        #expect(ScriptDrawing.differ(narrow, try drawn(sample.label + "W")), "cut short at \(width) points")
+    }
 }
