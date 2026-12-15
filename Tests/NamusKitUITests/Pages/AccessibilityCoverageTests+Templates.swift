@@ -7,7 +7,8 @@ extension AccessibilityCoverageTests {
     static func templateReading(of sample: TemplateSample) -> Reading {
         switch sample {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
-             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate, .formTemplate:
+             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate, .formTemplate,
+             .searchTemplate, .searchTemplateIdle:
             .element(TemplateFrameLook.frame)
         }
     }

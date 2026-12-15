@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
-/// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; and a form with
-/// a field in error.
+/// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
+/// field in error; and a search, with results and before anything is typed.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -16,6 +16,8 @@ enum TemplateSample: String, CaseIterable {
     case infoTemplate
     case settingsTemplate
     case formTemplate
+    case searchTemplate
+    case searchTemplateIdle
 }
 
 /// The fields of the form sample.
@@ -110,7 +112,7 @@ struct TemplateSampleView: View {
                 ActionBar(primary: BarAction(Text(verbatim: "Continue")) { flow.next() })
             }
             .frame(width: Self.width, height: Self.height)
-        case .infoTemplate, .settingsTemplate, .formTemplate:
+        case .infoTemplate, .settingsTemplate, .formTemplate, .searchTemplate, .searchTemplateIdle:
             pageSample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -175,6 +177,26 @@ struct TemplateSampleView: View {
             } bar: { form in
                 ActionBar(primary: BarAction(Text(verbatim: "Save")) { form.save() })
             } save: {}
+        case .searchTemplate:
+            SearchTemplate(text: .constant("lamp")) {
+                Section {
+                    ListRow(Text(verbatim: "Desk lamp"), subtitle: Text(verbatim: "Delivered"))
+                    ListRow(Text(verbatim: "Floor lamp"), subtitle: Text(verbatim: "In your wishlist"))
+                } header: {
+                    SectionHeader(Text(verbatim: "Orders"), count: 2)
+                }
+            }
+        case .searchTemplateIdle:
+            SearchTemplate(text: .constant("")) {
+                EmptyView()
+            } suggestions: {
+                Section {
+                    SearchSuggestionRow("desk lamp", kind: .recent, index: 0) {}
+                    SearchSuggestionRow("running shoes", kind: .recent, index: 1) {}
+                } header: {
+                    SectionHeader(Text(verbatim: "Recent"))
+                }
+            }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate:
             // Drawn by the body itself.

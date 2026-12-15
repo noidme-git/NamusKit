@@ -13,6 +13,7 @@ extension LogCoverageTests {
         case .infoTemplate: .writes(.infoTemplate)
         case .settingsTemplate: .writes(.settingsTemplate)
         case .formTemplate: .writes(.formTemplate)
+        case .searchTemplate, .searchTemplateIdle: .writes(.searchTemplate)
         }
     }
 
@@ -231,4 +232,41 @@ extension LogCoverageTests {
         ]
     }
 
+    /// Draws a ``SearchTemplate`` with nothing typed, then with results, then finding nothing, then gone; then
+    /// chooses a scope and opens a result through the seams its scope bar and rows call.
+    static func driveSearchTemplate(_ log: Log) -> [Written] {
+        func search(_ query: String, _ phase: ContentPhase, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                SearchTemplate(text: .constant(query), phase: phase) {
+                    Section {
+                        Text(verbatim: appText)
+                    } header: {
+                        Text(verbatim: appText)
+                    }
+                } suggestions: {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(search("", .loaded))
+        stage.show(search(appText, .loaded))
+        stage.show(search(appText, .empty))
+        stage.show(search(appText, .empty, isShown: false))
+        let events = SearchTemplateEvents(log: log)
+        events.scopeChosen(index: 1)
+        events.resultOpened(TemplateRowPosition(section: 0, index: 1))
+        // The search's first step is written as it's first drawn, before the frame writes that it appeared.
+        return [
+            Written(.debug, "searchPhase phase=idle"),
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "searchPhase phase=results"),
+            Written(.notice, "phaseChanged phase=empty"),
+            Written(.debug, "searchPhase phase=noResults"),
+            Written(.notice, "disappeared"),
+            Written(.info, "scopeChosen index=1"),
+            Written(.info, "resultOpened section=0 index=1")
+        ]
+    }
 }
