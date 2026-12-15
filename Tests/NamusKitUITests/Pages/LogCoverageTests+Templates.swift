@@ -3,7 +3,8 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the template samples writes.
+    // swiftlint:disable cyclomatic_complexity
+    /// What one of the template samples writes: one case for each template, which a lookup would hide.
     static func templateDuty(of sample: TemplateSample) -> Duty {
         switch sample {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty: .writes(.listTemplate)
@@ -16,8 +17,10 @@ extension LogCoverageTests {
         case .searchTemplate, .searchTemplateIdle: .writes(.searchTemplate)
         case .outcomeTemplate: .writes(.outcomeTemplate)
         case .signInTemplate: .writes(.signInTemplate)
+        case .callTemplate: .writes(.callTemplate)
         }
     }
+    // swiftlint:enable cyclomatic_complexity
 
     // MARK: - Driving the templates, as ``drive(_:into:)`` asks
 
@@ -327,6 +330,38 @@ extension LogCoverageTests {
             Written(.warning, "rejected step=identifier reason=consentMissing"),
             Written(.warning, "rejected step=code reason=wrongCode"),
             Written(.error, "failed step=code error=SignInTestFailure.offline")
+        ]
+    }
+
+    /// Draws a ``CallTemplate`` ringing out, then connected, then made small and full again, then gone.
+    static func driveCallTemplate(_ log: Log) -> [Written] {
+        func call(_ phase: CallPhase, isMinimized: Bool = false, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                CallTemplate(phase: phase, isMinimized: .constant(isMinimized)) {
+                    Text(verbatim: appText)
+                } header: {
+                    Text(verbatim: appText)
+                } minimizedTile: {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 844)
+            }
+            .log(log)
+        }
+        let stage = Stage(call(.outgoing))
+        stage.show(call(.connected))
+        stage.show(call(.connected, isMinimized: true))
+        stage.show(call(.connected))
+        stage.show(call(.connected, isShown: false))
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "callPhase phase=outgoing"),
+            Written(.notice, "callPhase phase=connected"),
+            Written(.notice, "minimized"),
+            Written(.notice, "disappeared"),
+            Written(.notice, "restored"),
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "disappeared")
         ]
     }
 }

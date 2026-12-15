@@ -276,6 +276,7 @@ extension LogCoverageTests {
         case .searchTemplate: driveSearchTemplate(log)
         case .outcomeTemplate: driveOutcomeTemplate(log)
         case .signInTemplate: driveSignInTemplate(log)
+        case .callTemplate: driveCallTemplate(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

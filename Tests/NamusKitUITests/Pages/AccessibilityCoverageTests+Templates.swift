@@ -8,7 +8,7 @@ extension AccessibilityCoverageTests {
         switch sample {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate, .formTemplate,
-             .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate:
+             .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate:
             .element(TemplateFrameLook.frame)
         }
     }

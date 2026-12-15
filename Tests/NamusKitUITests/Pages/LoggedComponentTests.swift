@@ -160,6 +160,8 @@ enum LoggedComponent: String, CaseIterable {
     case outcomeTemplate
     /// ``SignInTemplate``: its phase, each step it shows, each submit, each refusal with its reason, and each failure.
     case signInTemplate
+    /// ``CallTemplate``: its phase as it appears and goes, each phase of the call, and the call made small and full.
+    case callTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -239,6 +241,7 @@ enum LoggedComponent: String, CaseIterable {
         case .searchTemplate: SearchTemplateEvents.category
         case .outcomeTemplate: OutcomeTemplateEvents.category
         case .signInTemplate: SignInTemplateEvents.category
+        case .callTemplate: CallTemplateEvents.category
         }
     }
 

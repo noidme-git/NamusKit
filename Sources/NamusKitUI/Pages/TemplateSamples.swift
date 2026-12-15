@@ -3,7 +3,7 @@ import SwiftUI
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
-/// field in error; a search, with results and before anything is typed; an order's outcome; and a sign-in.
+/// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; and a call.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -20,6 +20,7 @@ enum TemplateSample: String, CaseIterable {
     case searchTemplateIdle
     case outcomeTemplate
     case signInTemplate
+    case callTemplate
 }
 
 /// The fields of the form sample.
@@ -117,7 +118,7 @@ struct TemplateSampleView: View {
         case .infoTemplate, .settingsTemplate, .formTemplate, .searchTemplate, .searchTemplateIdle:
             pageSample
                 .frame(width: Self.width, height: Self.height)
-        case .outcomeTemplate, .signInTemplate:
+        case .outcomeTemplate, .signInTemplate, .callTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -203,7 +204,8 @@ struct TemplateSampleView: View {
                 }
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
-             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate:
+             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
+             .callTemplate:
             // Drawn by the body itself or as a screen.
             EmptyView()
         }
@@ -242,6 +244,18 @@ struct TemplateSampleView: View {
             } bar: { signIn in
                 ActionBar(primary: BarAction(Text(verbatim: "Continue")) { signIn.submit() })
             } submit: { _ in }
+        case .callTemplate:
+            CallTemplate(phase: .connected) {
+                HStack {
+                    IconButton(String("Mute"), systemImage: "mic.slash.fill") {}
+                    IconButton(String("Camera"), systemImage: "video.fill") {}
+                    IconButton(String("End"), systemImage: "phone.down.fill", role: .destructive) {}
+                }
+            } header: {
+                CallHeader("Asha Rao", status: Text(verbatim: "Connected"))
+            } corner: {
+                Avatar("You", size: .large)
+            }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle:

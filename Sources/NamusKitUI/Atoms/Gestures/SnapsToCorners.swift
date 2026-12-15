@@ -36,7 +36,8 @@ extension View {
     /// would rest on top of each other.
     ///
     /// - Made of: a drag, the area's size, and the theme's spacing, motion and selection haptic.
-    /// - Used by: your own camera over a call's video, a participant grid's own tile, and a call made small.
+    /// - Used by: ``CallTemplate``'s own camera and minimized tile, and an app's own camera over a call's video, a
+    ///   participant grid's own tile, and a call made small.
     ///
     /// - Parameters:
     ///   - allowed: The corners the view may rest in: all four by default.
