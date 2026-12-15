@@ -2,6 +2,7 @@ import Foundation
 import NamusKitLanguage
 import NamusKitRenderer
 import NamusKitUI
+import SwiftUI
 
 /// A text outline of what a screen draws now: each node the renderer resolves, with its properties, modifiers and
 /// accessibility, in the order it draws them.
@@ -16,36 +17,33 @@ import NamusKitUI
 /// ```
 @MainActor
 public struct RenderTree {
-    /// What an outline is drawn under: the environment formulas read, and the theme family its first line names.
+    /// What an outline is drawn under: the values of SwiftUI's environment formulas read under `env`, as a host would
+    /// hold them.
+    ///
+    /// They reach formulas as a host's do, so whether text is at an accessibility size follows from the text size.
+    /// An outline is drawn at full motion and in a compact width. It names the theme's tokens, never colours or
+    /// shapes, so it's the same in every theme family, and its first line names the theme the app wears.
     public struct Settings: Hashable, Sendable {
-        /// The theme family the outline names; nil for the theme the app wears.
-        public var family: Theme.Family?
-        /// What formulas read as `env.layoutDirection`: `leftToRight` or `rightToLeft`.
-        public var layoutDirection: String
-        /// What formulas read as `env.colorScheme`: `light` or `dark`.
-        public var colorScheme: String
-        /// What formulas read as `env.dynamicTypeSize`, such as `large` or `accessibility5`.
-        public var dynamicTypeSize: String
-        /// What formulas read as `env.isAccessibilitySize`: whether text is at an accessibility size.
-        public var isAccessibilitySize: Bool
-        /// What formulas read as `env.locale`, such as `en`.
-        public var locale: String
+        /// What formulas read as `env.layoutDirection`.
+        public var layoutDirection: LayoutDirection
+        /// What formulas read as `env.colorScheme`.
+        public var colorScheme: ColorScheme
+        /// The text size: what formulas read as `env.dynamicTypeSize`, and as `env.isAccessibilitySize` whether it's
+        /// one of the accessibility sizes.
+        public var dynamicTypeSize: DynamicTypeSize
+        /// What formulas read as `env.locale`, by its identifier.
+        public var locale: Locale
 
-        /// The settings given, and otherwise English, left to right, light and the default text size, in the theme the
-        /// app wears.
+        /// The settings given, and otherwise left to right, light, the default text size and English.
         public init(
-            family: Theme.Family? = nil,
-            layoutDirection: String = "leftToRight",
-            colorScheme: String = "light",
-            dynamicTypeSize: String = "large",
-            isAccessibilitySize: Bool = false,
-            locale: String = "en"
+            layoutDirection: LayoutDirection = .leftToRight,
+            colorScheme: ColorScheme = .light,
+            dynamicTypeSize: DynamicTypeSize = .large,
+            locale: Locale = Locale(identifier: "en")
         ) {
-            self.family = family
             self.layoutDirection = layoutDirection
             self.colorScheme = colorScheme
             self.dynamicTypeSize = dynamicTypeSize
-            self.isAccessibilitySize = isAccessibilitySize
             self.locale = locale
         }
     }
@@ -106,15 +104,22 @@ public struct RenderTree {
         sensitiveArguments: Set<Identifier>,
         settings: Settings
     ) async -> (lines: [String], work: Work) {
-        apply(settings)
+        runtime.environment.follow(EnvironmentSnapshot(
+            locale: settings.locale,
+            layoutDirection: settings.layoutDirection,
+            colorScheme: settings.colorScheme,
+            dynamicTypeSize: settings.dynamicTypeSize,
+            reduceMotion: false,
+            horizontalSizeClass: .compact
+        ))
         let instance = ScreenInstance(screen: screen, arguments: arguments, sensitiveArguments: sensitiveArguments)
         guard let definition = runtime.app.screens[screen], let session = runtime.prepare(instance) else {
-            return ([header(settings), "fallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)"], Work())
+            return ([header, "fallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)"], Work())
         }
         await runtime.settle(session)
         runtime.evaluationCount = EvaluationCount()
         defer { runtime.evaluationCount = nil }
-        var drawing = Drawing(context: ScreenContext(runtime: runtime, session: session), lines: [header(settings)])
+        var drawing = Drawing(context: ScreenContext(runtime: runtime, session: session), lines: [header])
         drawing.draw(definition)
         var work = drawing.work
         if let count = runtime.evaluationCount {
@@ -126,19 +131,11 @@ public struct RenderTree {
         return (drawing.lines, work)
     }
 
-    private func apply(_ settings: Settings) {
+    /// The outline's first line: the theme the app wears, and what formulas read of the environment it's drawn under.
+    private var header: String {
         let environment = runtime.environment
-        environment.layoutDirection = settings.layoutDirection
-        environment.colorScheme = settings.colorScheme
-        environment.dynamicTypeSize = settings.dynamicTypeSize
-        environment.isAccessibilitySize = settings.isAccessibilitySize
-        environment.locale = settings.locale
-    }
-
-    private func header(_ settings: Settings) -> String {
-        let family = settings.family.map(\.rawValue) ?? runtime.themeID.rawValue
-        return "theme=\(family) direction=\(settings.layoutDirection) scheme=\(settings.colorScheme) "
-            + "type=\(settings.dynamicTypeSize) locale=\(settings.locale)"
+        return "theme=\(runtime.themeID.rawValue) direction=\(environment.layoutDirection) "
+            + "scheme=\(environment.colorScheme) type=\(environment.dynamicTypeSize) locale=\(environment.locale)"
     }
 
     // MARK: Describing

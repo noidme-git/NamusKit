@@ -51,8 +51,9 @@ import Testing
 }
 ```
 
-``RenderTree/Settings`` outlines the same screen right to left, at the largest text size, in another locale or under
-another theme family, as formulas read them from `env`.
+``RenderTree/Settings`` outlines the same screen right to left, dark, at the largest text size or in another locale,
+in SwiftUI's own values, which reach formulas under `env` as a host's environment does. An outline names the theme's
+tokens, never colours or shapes, so it's the same in every theme family.
 
 ## Topics
 

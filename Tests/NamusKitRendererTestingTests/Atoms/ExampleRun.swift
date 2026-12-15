@@ -4,6 +4,7 @@ import NamusKitRenderer
 import NamusKitRendererTesting
 import NamusKitTesting
 import NamusKitUI
+import SwiftUI
 import Testing
 
 /// One screen of an example app, with what it's shown with.
@@ -35,15 +36,13 @@ struct ExampleScreen: CustomTestStringConvertible, Sendable {
         )
     ]
 
-    /// What each screen's golden outlines it under, in order: every theme family, each as written, right to left and
-    /// at the largest accessibility size.
-    static let settings: [RenderTree.Settings] = Theme.Family.allCases.flatMap { family in
-        [
-            RenderTree.Settings(family: family),
-            RenderTree.Settings(family: family, layoutDirection: "rightToLeft"),
-            RenderTree.Settings(family: family, dynamicTypeSize: "accessibility5", isAccessibilitySize: true)
-        ]
-    }
+    /// What each screen's golden outlines it under, in order: as written, right to left and at the largest
+    /// accessibility size.
+    static let settings = [
+        RenderTree.Settings(),
+        RenderTree.Settings(layoutDirection: .rightToLeft),
+        RenderTree.Settings(dynamicTypeSize: .accessibility5)
+    ]
 }
 
 /// The example apps run as a host runs them, with every source loaded from the sample content and the capabilities

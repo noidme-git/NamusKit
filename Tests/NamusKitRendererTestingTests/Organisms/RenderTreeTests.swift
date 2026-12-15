@@ -6,8 +6,9 @@ import NamusKitUI
 import SwiftUI
 import Testing
 
-/// The two example apps' screens, as outlines pinned in goldens and as drawings, in every theme family, right to left
-/// and at the largest accessibility size. Images are placeholders: tests load none.
+/// The two example apps' screens, as outlines pinned in goldens and as drawings, right to left and at the largest
+/// accessibility size, the drawings in every theme family too: an outline names tokens, never colours or shapes, so
+/// it's the same in each. Images are placeholders: tests load none.
 ///
 /// The outlines come through the entry a tool uses, ``RenderTree/init(app:configuration:)``, so what a tool sees is
 /// what the goldens pin. A golden that doesn't exist yet is written and the test fails once, so a new golden is always
