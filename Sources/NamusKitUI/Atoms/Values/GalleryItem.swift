@@ -48,6 +48,23 @@ public struct GalleryItem: Sendable, Hashable, Identifiable {
     }
 }
 
+extension GalleryItem {
+    /// What opening an item does.
+    enum Opening: Equatable {
+        /// Asks the app to play the video.
+        case playVideo
+        /// Shows the pictures full screen, from this one.
+        case showFullScreen
+    }
+
+    /// What opening it does, wherever a person opens it, a gallery's page or a review's photo: a video plays where the
+    /// app can play it (`canPlayVideo`); a photo, or a video the app doesn't play, shows full screen, the video as its
+    /// frame.
+    func opening(canPlayVideo: Bool) -> Opening {
+        kind.isVideo && canPlayVideo ? .playVideo : .showFullScreen
+    }
+}
+
 extension GalleryItem.Kind {
     /// Its kit word, "Photo" or "Video".
     var words: LocalizedStringResource {

@@ -135,7 +135,7 @@ struct ReviewRowEvents {
 struct ReviewRowMetrics: Hashable {
     /// The space between the row's parts: its heading, its words, its photos and its buttons.
     let spacing: CGFloat
-    /// The side of each of its photos.
+    /// The side of each of its photos, never under the minimum tap area.
     let photoSide: CGFloat
     /// The space between its photos.
     let photoSpacing: CGFloat
@@ -143,7 +143,7 @@ struct ReviewRowMetrics: Hashable {
     /// The metrics of a row with `tokens` in `theme`.
     init(_ tokens: ReviewRowTokens, in theme: ResolvedTheme) {
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
-        photoSide = TokenSafety.spacing(tokens.photoSide, in: theme, standard: theme.sizes.controlSide(.large))
+        photoSide = ThumbnailStripLook.side(tokens.photoSide, in: theme)
         photoSpacing = TokenSafety.spacing(tokens.photoSpacing, in: theme, standard: theme.spacing.xSmall)
     }
 }

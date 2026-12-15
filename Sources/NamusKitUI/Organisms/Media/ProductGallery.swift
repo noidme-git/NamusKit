@@ -21,12 +21,15 @@ import SwiftUI
 /// ```
 ///
 /// - States: one picture or many; a photo or a video; shown full screen; hidden pictures, which show a lock.
-/// - Interactions: a swipe across the pages; a tap on the indicator or a small picture; a tap on a page, or VoiceOver's
-///   activation, opens a photo full screen or plays a video; pinch, double tap, pan and swipe down full screen.
+/// - Interactions: a swipe across the pages; a tap on the indicator or a small picture, either of which plays the
+///   theme's selection haptic as it changes the page, while the strip scrolls to keep the picture showing in view; a
+///   tap on a page, or VoiceOver's activation, opens a photo full screen or plays a video; pinch, double tap, pan and
+///   swipe down full screen.
 ///
-/// VoiceOver reads the pages as a group named "Photos", holding the page showing, read as its kind, "Photo", or
-/// "Video, 42 seconds", as a button; then the indicator, "Page, 2 of 7"; then each small picture as a button, by its
-/// image's own label or its kind, with its place, "2 of 7", the one showing as selected. Full screen, the picture is
+/// VoiceOver reads the pages as a group named "Photos", holding the page showing as a button, read by its kind, then
+/// its image's label, why it doesn't show yet and a video's length: "Photo, Front of the shoe", "Video, 42 seconds",
+/// "Photo, Hidden"; then the indicator, "Page, 2 of 7"; then each small picture as a button read the same way, with
+/// its place, "Photo, Front of the shoe, 2 of 7", the one showing as selected. Full screen, the picture is
 /// adjustable to zoom and Escape closes it. The space between the pages and the strip, and the strip's pictures, come
 /// from ``ProductGalleryTokens``; the strip scrolls sideways and starts at the leading edge, so it mirrors in
 /// right-to-left languages, as the pages do.
@@ -62,6 +65,8 @@ public struct ProductGallery: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var isFullScreen = false
+    /// The pages a person moved to with a tap on a small picture, which the selection haptic follows.
+    @State private var moves = PositionMoves()
 
     /// The pages, the strip and, while open, the photos full screen.
     public var body: some View {
@@ -71,7 +76,9 @@ public struct ProductGallery: View {
         VStack(spacing: metrics.spacing) {
             Carousel(Text(ProductGalleryLook.titleWords), items, selection: selection) { item in
                 MediaThumbnail(item.image, preview: item.preview, kind: item.kind) {
-                    open(item, events: events)
+                    ProductGalleryLook.open(item, in: items, onPlayVideo: onPlayVideo, events: events) {
+                        isFullScreen = true
+                    }
                 }
             }
             if items.count > 1 {
@@ -81,10 +88,11 @@ public struct ProductGallery: View {
                     side: metrics.thumbnailSide,
                     spacing: metrics.thumbnailSpacing
                 ) { index in
-                    ProductGalleryLook.tapThumbnail(index, selection: selection, events: events)
+                    ProductGalleryLook.tapThumbnail(index, selection: selection, events: events, moves: &moves)
                 }
             }
         }
+        .haptic(.selection, trigger: moves)
         .presentsFullScreen(isPresented: $isFullScreen) {
             events.fullScreenDismissed()
         } content: {
@@ -95,23 +103,10 @@ public struct ProductGallery: View {
                 thumbnailSpacing: metrics.thumbnailSpacing,
                 spacing: metrics.spacing
             ) { index in
-                ProductGalleryLook.tapThumbnail(index, selection: selection, events: events)
+                ProductGalleryLook.tapThumbnail(index, selection: selection, events: events, moves: &moves)
             } close: {
                 isFullScreen = false
             }
-        }
-    }
-
-    /// What a tap on `item`'s page does: plays a video where the app can, else shows the photos full screen.
-    private func open(_ item: GalleryItem, events: ProductGalleryEvents) {
-        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
-        switch ProductGalleryLook.opening(item, canPlayVideo: onPlayVideo != nil) {
-        case .playVideo:
-            events.videoTapped(index: index)
-            onPlayVideo?(index)
-        case .showFullScreen:
-            events.fullScreenShown(index: index)
-            isFullScreen = true
         }
     }
 }

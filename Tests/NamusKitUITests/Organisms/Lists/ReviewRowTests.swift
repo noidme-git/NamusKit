@@ -110,8 +110,11 @@ struct ReviewRowTests {
         #expect(applied.contains(
             RatingIndicatorLook.accessibility(ReviewRowLook.rating(of: Self.review), style: .symbols)
         ))
-        #expect(applied.contains(ThumbnailStripLook.accessibility(Self.photos[0], at: 0, of: 2, isSelected: false)))
-        #expect(applied.contains(ThumbnailStripLook.accessibility(Self.photos[1], at: 1, of: 2, isSelected: false)))
+        let labelled = ThumbnailStripLook.accessibility(Self.reading(0), at: 0, of: 2, isSelected: false)
+        #expect(AccessibilityWords(labelled).label == "Photo")
+        #expect(AccessibilityWords(labelled).value == "The shirt, worn, 1 of 2")
+        #expect(applied.contains(labelled))
+        #expect(applied.contains(ThumbnailStripLook.accessibility(Self.reading(1), at: 1, of: 2, isSelected: false)))
         #expect(applied.contains(ChipToggle.accessibility(isOn: false)))
         // Without the app's binding, as on the person's own review, there's no Helpful.
         let own = AppliedAccessibilityReading.values(in: ReviewRow(Self.review).frame(width: 360))
@@ -123,8 +126,15 @@ struct ReviewRowTests {
     func openPhoto() throws {
         let log = ComponentLog()
         let drawn = DrawnAccessibility(ReviewRow(Self.review).frame(width: 360).log(log.log))
-        try drawn.activate { $0 == ThumbnailStripLook.accessibility(Self.photos[1], at: 1, of: 2, isSelected: false) }
+        try drawn.activate {
+            $0 == ThumbnailStripLook.accessibility(Self.reading(1), at: 1, of: 2, isSelected: false)
+        }
         #expect(log.written.contains(Written(.info, "photoOpened review=<redacted> index=1")))
+    }
+
+    /// How the photo at `index` reads as drawn in the tests, where there's no loader: by its image's label alone.
+    static func reading(_ index: Int) -> GalleryItemReading {
+        GalleryItemReading(photos[index], stage: .loading, hasLoader: false)
     }
 
     @Test(
@@ -156,13 +166,16 @@ struct ReviewRowTests {
         }
     }
 
-    @Test("Its spacing and its photos come from its tokens, over the theme's")
+    @Test("Its spacing and photos come from its tokens over the theme's, the photos never under the minimum tap area")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
         let standard = ReviewRowMetrics(ReviewRowTokens(), in: theme)
         #expect(standard.spacing == theme.spacing.small)
-        #expect(standard.photoSide == theme.sizes.controlSide(.large))
+        #expect(standard.photoSide == ThumbnailStripLook.side(nil, in: theme))
+        #expect(standard.photoSide >= HitArea.minimumSize)
         #expect(standard.photoSpacing == theme.spacing.xSmall)
+        // A side under the minimum tap area is drawn at it, as the gallery's small pictures are: one rule for both.
+        #expect(ReviewRowMetrics(ReviewRowTokens(photoSide: 20), in: theme).photoSide == HitArea.minimumSize)
         let custom = ReviewRowMetrics(ReviewRowTokens(spacing: 10, photoSide: 72, photoSpacing: 4), in: theme)
         #expect(custom.spacing == TokenSafety.length((10 * theme.density.scale).rounded()))
         #expect(custom.photoSide == TokenSafety.length((72 * theme.density.scale).rounded()))

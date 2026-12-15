@@ -23,11 +23,12 @@ import SwiftUI
 ///   Report.
 ///
 /// VoiceOver reads the rating, the title, the writer, the date and the badge as one heading, so the headings rotor
-/// moves from review to review; then the words whole, each photo as a button with its place, "2 of 3", the count,
-/// Helpful as a toggle, and Report. Each control is its own element, which Voice Control and Full Keyboard Access reach
-/// by its name. The words wrap at every text size, the parts under the rating and the buttons wrap onto the next line
-/// where they don't fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. Its
-/// spacing and its photos come from ``ReviewRowTokens`` and the theme.
+/// moves from review to review; then the words whole; each photo as a button read as a gallery's small picture is,
+/// by its kind, its image's label and its place, "Photo, The shirt, worn, 2 of 3"; the count, Helpful as a toggle,
+/// and Report. Each control is its own element, which Voice Control and Full Keyboard Access reach by its name. The
+/// words wrap at every text size, the parts under the rating and the buttons wrap onto the next line where they don't
+/// fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. Its spacing and its photos
+/// come from ``ReviewRowTokens`` and the theme.
 ///
 /// It writes to the log under "ui.review-row", at info: a person turning Helpful on or off, opening a photo, with its
 /// index, and tapping Report, each with the review's identifier redacted. Never its words, its writer or its photos.

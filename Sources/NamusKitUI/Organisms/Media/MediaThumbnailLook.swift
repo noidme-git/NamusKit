@@ -67,21 +67,18 @@ enum MediaThumbnailLook {
         }
     }
 
-    /// What VoiceOver hears of a thumbnail of `kind` showing its picture as `picture` reads it: one button, by its
-    /// kind, then the picture's label and why it doesn't show yet, and a video's length in words, as "Video, A beach,
-    /// 1 minute, 2 seconds"; with "Try Again" among its actions once the picture failed to load.
+    /// What VoiceOver hears of a thumbnail of `kind` showing its picture as `picture` reads it: one button, read as
+    /// ``GalleryItemReading`` reads a photo or a video, as "Video, A beach, 1 minute, 2 seconds"; with "Try Again"
+    /// among its actions once the picture failed to load.
     static func accessibility(kind: GalleryItem.Kind, picture: LoadedImageReading) -> ViewAccessibility {
-        var words = picture.words
-        if case .video(let length?) = kind {
-            words.append(Text(length, format: DurationFormat.spokenStyle))
-        }
+        let reading = GalleryItemReading(kind: kind, picture: picture)
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.kit(kind.words)),
-            value: SpokenList.joined(words).map { .given($0) },
+            label: .words(reading.label),
+            value: SpokenList.joined(reading.words).map { .given($0) },
             traits: .isButton,
             activation: ViewAccessibility.ActionValue(Action.open),
-            actions: picture.actions(retry: Action.retry)
+            actions: reading.actions(retry: Action.retry)
         )
     }
 

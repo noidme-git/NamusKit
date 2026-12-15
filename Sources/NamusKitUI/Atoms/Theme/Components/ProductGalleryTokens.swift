@@ -13,7 +13,8 @@ import SwiftUI
 public struct ProductGalleryTokens: Sendable, Hashable {
     /// The space between the pages and the strip. Nil: the theme's small space.
     public var spacing: CGFloat?
-    /// The side of each small picture in the strip. Nil: the side of the theme's large controls.
+    /// The side of each small picture in the strip. Nil: the side of the theme's large controls. Either way it's never
+    /// drawn under ``HitArea/minimumSize``, since each picture is a button.
     public var thumbnailSide: CGFloat?
     /// The space between the small pictures. Nil: the theme's extra-small space.
     public var thumbnailSpacing: CGFloat?

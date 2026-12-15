@@ -127,10 +127,11 @@ extension LogCoverageTests {
         _ = Stage(ProductGallery(items, selection: .constant(0)).frame(width: 300, height: 400).log(log))
         let events = ProductGalleryEvents(log: log)
         let selection = HeldValue(0)
-        ProductGalleryLook.tapThumbnail(1, selection: selection.binding, events: events)
-        events.fullScreenShown(index: 1)
+        var moves = PositionMoves()
+        ProductGalleryLook.tapThumbnail(1, selection: selection.binding, events: events, moves: &moves)
+        ProductGalleryLook.open(items[1], in: items, onPlayVideo: nil, events: events) {}
         events.fullScreenDismissed()
-        events.videoTapped(index: 1)
+        ProductGalleryLook.open(items[1], in: items, onPlayVideo: { _ in }, events: events, showFullScreen: {})
         return [
             Written(.info, "thumbnailTapped index=1"),
             Written(.notice, "fullScreenShown index=1"),
