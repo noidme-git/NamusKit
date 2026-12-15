@@ -110,6 +110,9 @@ extension AccessibilityCoverageTests {
         case .productGallery:
             // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
             .element(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords)))
+        case .mediaMosaic, .mediaMosaicThree:
+            // A group named by the album, "6 photos and videos"; in it each tile's own button, then "2 more".
+            .element(MediaMosaicLook.accessibility(MediaSampleView.album(sample == .mediaMosaic ? 6 : 3)))
         case .mediaViewer, .mediaViewerViewOnce:
             // One container, which VoiceOver's escape closes; its bars' buttons are read by their names, and its
             // pages are a group named Photos and videos.

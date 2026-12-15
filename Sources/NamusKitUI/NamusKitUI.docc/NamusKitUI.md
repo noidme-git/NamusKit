@@ -297,6 +297,7 @@ it's made of and what uses it.
 - ``PreferenceFormTokens``
 - ``ComposerTokens``
 - ``FileCardTokens``
+- ``MediaMosaicTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -562,6 +563,7 @@ it's made of and what uses it.
 - ``ProductGallery``
 - ``MediaViewer``
 - ``MediaViewerAction``
+- ``MediaMosaic``
 
 ### Organisms: calls
 

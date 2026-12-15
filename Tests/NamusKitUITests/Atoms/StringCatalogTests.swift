@@ -134,7 +134,9 @@ struct StringCatalogTests {
         // A composer's attach button.
         "Attach",
         // A message's bubble.
-        "Forwarded", "Forwarded many times"
+        "Forwarded", "Forwarded many times",
+        // An album's name.
+        "%lld photos", "%lld videos", "%lld photos and videos"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

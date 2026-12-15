@@ -38,6 +38,7 @@ extension LogCoverageTests {
         case .zoomableImage: .writes(.zoomableImage)
         case .productGallery: .writes(.productGallery)
         case .mediaViewer, .mediaViewerViewOnce: .writes(.mediaViewer)
+        case .mediaMosaic, .mediaMosaicThree: .writes(.mediaMosaic)
         }
     }
 
@@ -167,6 +168,14 @@ extension LogCoverageTests {
             Written(.info, "actionTapped kind=message"),
             Written(.info, "actionTapped kind=add")
         ]
+    }
+
+    /// Draws an album of six, then opens its third item through the seam its tiles call, and returns what it writes.
+    static func driveMediaMosaic(_ log: Log) -> [Written] {
+        let open: (Int) -> Void = { _ in }
+        _ = Stage(MediaMosaic(MediaSampleView.album(6), onOpen: open).frame(width: 240).log(log))
+        MediaMosaicLook.open(2, events: MediaMosaicEvents(log: log), onOpen: open)
+        return [Written(.info, "opened index=2")]
     }
 
     /// Draws a ``FileCard`` waiting to download, then opens it through the seam its tap calls, and returns what it

@@ -256,6 +256,8 @@ extension Theme {
         public var composer = ComposerTokens()
         /// How a file's card spaces its symbol, its name and its transfer's control.
         public var fileCard = FileCardTokens()
+        /// How an album of photos and videos spaces its tiles.
+        public var mediaMosaic = MediaMosaicTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

@@ -239,6 +239,8 @@ enum LoggedComponent: String, CaseIterable {
     case bubble
     /// ``FileCard``: a tap that opens the file.
     case fileCard
+    /// ``MediaMosaic``: a tap on a tile, with its position.
+    case mediaMosaic
     /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
     /// their kind.
     case mediaViewer
@@ -356,28 +358,9 @@ enum LoggedComponent: String, CaseIterable {
         case .composer: ComposerEvents.category
         case .bubble: BubbleEvents.category
         case .fileCard: FileCardEvents.category
+        case .mediaMosaic: MediaMosaicEvents.category
         case .mediaViewer: MediaViewerEvents.category
         }
-    }
-
-    /// Every category the kit's sources declare with `static let category = "…"`, read from the files.
-    static func declaredCategories() throws -> Set<String> {
-        let sources = URL(filePath: #filePath)
-            .deletingLastPathComponent() // Pages
-            .deletingLastPathComponent() // NamusKitUITests
-            .deletingLastPathComponent() // Tests
-            .deletingLastPathComponent()
-            .appending(path: "Sources/NamusKitUI")
-        var categories = Set<String>()
-        let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
-        while let file = files?.nextObject() as? URL {
-            guard file.pathExtension == "swift" else { continue }
-            let text = try String(contentsOf: file, encoding: .utf8)
-            for match in text.matches(of: #/static let category = "([^"]*)"/#) {
-                categories.insert(String(match.output.1))
-            }
-        }
-        return categories
     }
 }
 

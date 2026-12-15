@@ -1111,7 +1111,7 @@
       }
     },
     "%lld more" : {
-      "comment" : "VoiceOver's reading of the chip after a message's reactions that counts the ones there's no room for, such as 2 more. The one form is for a single reaction.",
+      "comment" : "VoiceOver's reading of a count of the things there's no room to show, such as 2 more: the chip after a message's reactions, and the count over the last tile of an album of photos and videos. The one form is for a single one.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1835,6 +1835,160 @@
         }
       }
     },
+    "%lld photos" : {
+      "comment" : "VoiceOver's name for photos sent together as an album in a conversation, read before each photo: 4 photos. Always two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటో"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటోలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos and videos" : {
+      "comment" : "VoiceOver's name for photos and videos sent together as an album in a conversation, read before each of them: 5 photos and videos. Always two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo or video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos and videos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो या वीडियो"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो और वीडियो"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படம் அல்லது வீடியோ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படங்கள் மற்றும் வீடியோக்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటో లేదా వీడియో"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటోలు మరియు వీడియోలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld ratings" : {
       "comment" : "VoiceOver's reading of how many people rated something, after its average: 1,204 ratings.",
       "localizations" : {
@@ -2220,6 +2374,83 @@
         }
       }
     },
+    "%lld videos" : {
+      "comment" : "VoiceOver's name for videos sent together as an album in a conversation, read before each video: 2 videos. Always two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld videos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld वीडियो"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld वीडियो"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld வீடியோ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld வீடியோக்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వీడియో"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వీడియోలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld votes" : {
       "comment" : "How many votes one option in a poll has, shown beside its bar and read by VoiceOver, such as 4 votes. The one form is for a single vote.",
       "localizations" : {
@@ -2510,7 +2741,7 @@
       }
     },
     "+%lld" : {
-      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, and the tile after the people a call's grid has room for.",
+      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, the tile after the people a call's grid has room for, and the count over the last tile of an album of photos and videos.",
       "localizations" : {
         "en" : {
           "variations" : {

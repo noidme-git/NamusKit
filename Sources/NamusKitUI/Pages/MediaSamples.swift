@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
-/// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; and photos full
-/// screen, with their bars, and a view-once photo alone.
+/// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; photos full screen,
+/// with their bars, and a view-once photo alone; and albums of three and of six.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -21,6 +21,8 @@ enum MediaSample: String, CaseIterable {
     case productGallery
     case mediaViewer
     case mediaViewerViewOnce
+    case mediaMosaic
+    case mediaMosaicThree
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -74,6 +76,9 @@ struct MediaSampleView: View {
         case .mediaViewerViewOnce:
             MediaViewer(Self.viewerItems, selection: .constant(1), actions: Self.viewerActions) {}
                 .frame(width: Self.width, height: Self.width * 16 / 9)
+        case .mediaMosaic, .mediaMosaicThree:
+            MediaMosaic(Self.album(sample == .mediaMosaic ? 6 : 3)) { _ in }
+                .frame(width: Self.width)
         }
     }
 
@@ -102,6 +107,17 @@ struct MediaSampleView: View {
         ),
         MediaViewerItem(GalleryItem(id: "once", image: ImageReference(id: "sample-once")), access: .viewOnce)
     ]
+    /// An album of `count` items sent together: photos, and a video third.
+    static func album(_ count: Int) -> [GalleryItem] {
+        (0..<count).map { index in
+            GalleryItem(
+                id: "album-\(index)",
+                image: ImageReference(id: "sample-album-\(index)"),
+                kind: index == 2 ? video : .photo
+            )
+        }
+    }
+
     /// Forward, which a view-once photo doesn't offer, and Delete.
     private static let viewerActions = [
         MediaViewerAction(Text(verbatim: "Forward"), kind: .forward, systemImage: "arrowshape.turn.up.right") { _ in },

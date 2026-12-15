@@ -190,7 +190,7 @@ enum ReactionStripLook {
 
     /// What VoiceOver hears of "+2": "2 more", a button where the app shows them all.
     static func overflowAccessibility(_ count: Int, isButton: Bool) -> ViewAccessibility {
-        let words = ViewAccessibility.Words.kit(more(count))
+        let words = ViewAccessibility.Words.kit(KitWords.more(count))
         return ViewAccessibility(
             element: .ignoringParts,
             label: .words(words),
@@ -221,18 +221,6 @@ enum ReactionStripLook {
             comment: """
                 VoiceOver's value for a reaction under a message that the person reading gave too: how many gave it, \
                 such as 3, including you. The one form is for the person alone.
-                """
-        )
-    }
-
-    /// "2 more", as VoiceOver reads it.
-    static func more(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(count) more",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's reading of the chip after a message's reactions that counts the ones there's no room \
-                for, such as 2 more. The one form is for a single reaction.
                 """
         )
     }

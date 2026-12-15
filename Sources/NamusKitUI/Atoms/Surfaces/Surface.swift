@@ -45,7 +45,7 @@ extension View {
     ///   ``CodeField``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``,
     ///   ``FacetSection``, ``FactList``, ``FilterBar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``,
     ///   ``GatedContent``, ``HistogramRow``, ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``,
-    ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
+    ///   ``MediaControls``, ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
     ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``,
     ///   ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``,
     ///   ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``, ``SearchField``,
