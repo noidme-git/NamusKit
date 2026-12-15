@@ -8271,6 +8271,35 @@
         }
       }
     },
+    "place-picker-template.recentre" : {
+      "comment" : "The name of a button over a map that moves the map back to where the person is now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show My Location"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मेरी लोकेशन दिखाएं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எனது இருப்பிடத்தைக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నా లొకేషన్ చూపించు"
+          }
+        }
+      }
+    },
     "quantity-stepper.remove" : {
       "comment" : "The name of a stepper's trash button, and of its action, which removes the line, as from a cart.",
       "localizations" : {

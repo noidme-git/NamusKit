@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 /// The drives of the templates that take the screen for one purpose: an outcome, a sign-in, a call, a deck of
-/// cards, a conversation, an onboarding, a lock, a code to share and photos about to be sent.
+/// cards, a conversation, an onboarding, a lock, a code to share, photos about to be sent and a place picker.
 extension LogCoverageTests {
     /// Draws an ``OutcomeTemplate`` pending, then settled, then gone; then refreshes it through the seam its wait
     /// calls.
@@ -279,6 +279,36 @@ extension LogCoverageTests {
             Written(.info, "optionToggled index=0 isOn=true"),
             Written(.info, "itemRemoved index=1"),
             Written(.info, "sendTapped count=2")
+        ]
+    }
+
+    /// Draws a ``PlacePickerTemplate``, then gone; then chooses a place and a live length and recentres, through the
+    /// seams its proxy and its recentre button call.
+    static func drivePlacePickerTemplate(_ log: Log) -> [Written] {
+        func picker(isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                PlacePickerTemplate {
+                    Text(verbatim: appText)
+                } places: { _ in
+                    Text(verbatim: appText)
+                } recentre: {}
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(picker())
+        stage.show(picker(isShown: false))
+        let events = PlacePickerTemplateEvents(log: log)
+        let proxy = PlacePickerProxy(isSearching: false, events: events, choose: { _ in }, chooseLiveLength: { _ in })
+        proxy.choose(2)
+        proxy.chooseLiveLength(1)
+        PlacePickerTemplateLook.recentre(events: events) {}
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "disappeared"),
+            Written(.info, "placeChosen index=2"),
+            Written(.info, "liveLengthChosen index=1"),
+            Written(.info, "recentred")
         ]
     }
 }

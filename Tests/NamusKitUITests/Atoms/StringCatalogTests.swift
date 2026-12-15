@@ -110,7 +110,9 @@ struct StringCatalogTests {
         "outcome-template.success": "Success", "outcome-template.failure": "Failed",
         "outcome-template.pending": "Pending",
         // A sign-in's line under its consent checkbox after a refused submit.
-        "sign-in-template.consent-needed": "Agree to continue."
+        "sign-in-template.consent-needed": "Agree to continue.",
+        // A place picker's button that moves its map back to where people are.
+        "place-picker-template.recentre": "Show My Location"
     ]
 
     let catalog: StringCatalog

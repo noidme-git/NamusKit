@@ -283,6 +283,7 @@ extension LogCoverageTests {
         case .lockTemplate: driveLockTemplate(log)
         case .shareCodeTemplate: driveShareCodeTemplate(log)
         case .mediaSendTemplate: driveMediaSendTemplate(log)
+        case .placePickerTemplate: drivePlacePickerTemplate(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
