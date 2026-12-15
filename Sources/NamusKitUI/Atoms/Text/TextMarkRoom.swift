@@ -27,7 +27,7 @@ import SwiftUI
 ///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider``, ``ChipGroup``,
 ///   ``SearchSuggestionRow``, ``TimestampLine``, ``CallHeader``, ``ActionTile``, ``CapacityGaugeStyle``,
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
-///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker`` and ``FilterBar``.
+///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar`` and ``OptionSearchList``.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set

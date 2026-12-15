@@ -1,0 +1,47 @@
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    /// Draws an ``OptionSearchList`` with a search that finds nothing, changes its selection as the app would, then
+    /// chooses, refuses and clears through the seams its rows and its "Clear all" call, and returns what it writes.
+    static func driveOptionSearchList(_ log: Log) -> [Written] {
+        let options = [
+            FilterFacet.Option(id: appText, title: Text(verbatim: appText), isExclusive: true),
+            FilterFacet.Option(id: "b", title: Text(verbatim: appText), searchTerms: [appText]),
+            FilterFacet.Option(id: "c", title: Text(verbatim: appText), searchTerms: [appText])
+        ]
+        func list(_ chosen: Set<String>) -> some View {
+            OptionSearchList(
+                title: Text(verbatim: appText),
+                options: options,
+                selection: .multiple(.constant(chosen), limit: nil),
+                query: "zz"
+            )
+            .frame(width: 320, height: 480)
+            .log(log)
+        }
+        let stage = Stage(list(["b"]))
+        stage.show(list(["b", "c"]))
+        let chosen = HeldValue<Set<String>>(["b"])
+        let selection = OptionSelection.multiple(chosen.binding, limit: 2)
+        let events = OptionSearchListEvents(log: log)
+        OptionSearchListLook.toggle("c", at: 2, selection: selection, options: options, events: events)
+        OptionSearchListLook.toggle(appText, at: 0, selection: selection, options: options, events: events)
+        OptionSearchListLook.toggle("b", at: 1, selection: selection, options: options, events: events)
+        let full = HeldValue<Set<String>>(["b"])
+        let capped = OptionSelection.multiple(full.binding, limit: 1)
+        OptionSearchListLook.toggle("c", at: 2, selection: capped, options: options, events: events)
+        OptionSearchListLook.clearAll(.multiple(full.binding, limit: nil), events: events)
+        return [
+            Written(.notice, "shown count=3"),
+            Written(.debug, "nothingFound"),
+            Written(.debug, "chosenCount count=2"),
+            Written(.info, "toggled index=2 isOn=true"),
+            Written(.info, "exclusiveChosen index=0"),
+            Written(.info, "toggled index=1 isOn=true"),
+            Written(.warning, "limitReached limit=1"),
+            Written(.info, "cleared count=1")
+        ]
+    }
+}

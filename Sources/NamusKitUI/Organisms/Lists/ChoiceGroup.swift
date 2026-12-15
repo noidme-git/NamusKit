@@ -223,7 +223,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
             isSelected: isSelected,
             style: selection.allowsMultiple ? .multiple : .single,
             disabledReason: reason,
-            isTakingTaps: ChoiceGroupLook.isTakingTaps(
+            isTakingTaps: ChoiceRowLook.isTakingTaps(
                 isEnabled: reason == nil,
                 isSelected: isSelected,
                 allowsMultiple: selection.allowsMultiple
@@ -271,13 +271,6 @@ enum ChoiceGroupLook {
     /// What VoiceOver hears of the group: a container named by its title, whose rows keep their own elements.
     static func accessibility(title: Text) -> ViewAccessibility {
         ViewAccessibility(element: .container, label: .words(.given(title)))
-    }
-
-    /// Whether a row takes taps: one that can be chosen always does; one that can't only while it's chosen where
-    /// several may be, so a person can clear it, though not choose it again. Where one is chosen, a tap on the chosen
-    /// row changes nothing, so a disabled one takes none.
-    static func isTakingTaps(isEnabled: Bool, isSelected: Bool, allowsMultiple: Bool) -> Bool {
-        isEnabled || (allowsMultiple && isSelected)
     }
 
     /// What a tap on the row for option `id`, at `index`, does: where one may be chosen, chooses it; where several,

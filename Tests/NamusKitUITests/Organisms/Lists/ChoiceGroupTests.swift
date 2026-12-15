@@ -68,10 +68,10 @@ struct ChoiceGroupTests {
             LogCoverageTests.Written(.info, "chosen index=1"),
             LogCoverageTests.Written(.info, "cleared index=2")
         ])
-        #expect(ChoiceGroupLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: true))
-        #expect(!ChoiceGroupLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: false))
-        #expect(!ChoiceGroupLook.isTakingTaps(isEnabled: false, isSelected: false, allowsMultiple: true))
-        #expect(ChoiceGroupLook.isTakingTaps(isEnabled: true, isSelected: false, allowsMultiple: false))
+        #expect(ChoiceRowLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: true))
+        #expect(!ChoiceRowLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: false))
+        #expect(!ChoiceRowLook.isTakingTaps(isEnabled: false, isSelected: false, allowsMultiple: true))
+        #expect(ChoiceRowLook.isTakingTaps(isEnabled: true, isSelected: false, allowsMultiple: false))
     }
 
     @Test("VoiceOver reads a container named by the title, and each row as one button, selected while it's chosen")

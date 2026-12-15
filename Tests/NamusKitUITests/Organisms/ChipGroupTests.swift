@@ -118,10 +118,9 @@ struct ChipGroupTests {
     @Test("A refusal at the limit is announced in the kit's words, in the app's language")
     func announcement() {
         let heard = HeardAnnouncements()
-        ChipGroupLook.announceRefusal(
-            limit: 3,
-            locale: Locale(identifier: "en_IN"),
-            announcer: Announcer { heard.announce($0) }
+        OptionSelection<String>.Outcome.refused(limit: 3).announce(
+            in: Locale(identifier: "en_IN"),
+            through: Announcer { heard.announce($0) }
         )
         #expect(heard.words == ["You can choose up to 3"])
     }
@@ -146,8 +145,8 @@ struct ChipGroupTests {
     )
     func limitPlurals(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(ChipGroupLook.limitWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(ChipGroupLook.limitWords(5), in: locale) == reading.five)
+        #expect(BuiltStrings.string(KitWords.choiceLimit(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(KitWords.choiceLimit(5), in: locale) == reading.five)
     }
 
     @Test(

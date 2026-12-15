@@ -141,6 +141,9 @@ enum LoggedComponent: String, CaseIterable {
     case themePicker
     /// ``ChoiceGroup``: rows chosen and cleared, the selection, and disabled rows shown.
     case choiceGroup
+    /// ``OptionSearchList``: how many options it shows, options chosen and cleared, refusals at the limit, "Clear all",
+    /// how many are chosen, and a search that finds nothing.
+    case optionSearchList
     /// ``FactList``: all the facts shown.
     case factList
     /// ``PriceBreakdown``: how many lines it shows, and the details hidden or shown.
@@ -233,6 +236,7 @@ enum LoggedComponent: String, CaseIterable {
         case .shutterButton: ShutterButtonEvents.category
         case .themePicker: ThemePickerEvents.category
         case .choiceGroup: ChoiceGroupEvents.category
+        case .optionSearchList: OptionSearchListEvents.category
         case .factList: FactListEvents.category
         case .priceBreakdown: PriceBreakdownEvents.category
         case .ratingBreakdown: RatingBreakdownEvents.category

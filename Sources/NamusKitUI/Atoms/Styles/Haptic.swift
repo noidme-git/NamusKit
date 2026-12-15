@@ -17,9 +17,9 @@ extension View {
     ///
     /// - Made of: the system's sensory feedback, at the strength the theme gives the event.
     /// - Used by: ``ActionTile``, ``ChipGroup``, ``ChipToggleStyle``, ``CopyableText``, ``NumberPad``,
-    ///   ``PageIndicator``, ``PollOptionRow``, ``QuantityStepper``, ``RangeSlider``, ``RatingPicker``,
-    ///   ``ReactionPicker``, ``SelectionMarkToggleStyle``, ``SendButton``, ``ShutterButton``, ``SuggestionChips``,
-    ///   ``SwatchPicker``, ``SwipeActionBar``, ``SymbolToggleStyle``, ``VoiceClipPlayer``,
+    ///   ``OptionSearchList``, ``PageIndicator``, ``PollOptionRow``, ``QuantityStepper``, ``RangeSlider``,
+    ///   ``RatingPicker``, ``ReactionPicker``, ``SelectionMarkToggleStyle``, ``SendButton``, ``ShutterButton``,
+    ///   ``SuggestionChips``, ``SwatchPicker``, ``SwipeActionBar``, ``SymbolToggleStyle``, ``VoiceClipPlayer``,
     ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `holdAction(duration:progress:label:perform:)`,
     ///   `snapsToCorners(allowed:corner:)`, and an app's own controls.
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {

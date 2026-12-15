@@ -94,7 +94,7 @@ public struct FilterBar<Sort: View>: View {
                         Button {
                             FilterBarLook.clearAll(selection, events: FilterBarEvents(log: log))
                         } label: {
-                            Text(FilterBarLook.clearAllWords)
+                            Text(KitWords.clearAll)
                         }
                         .buttonStyle(TextButtonStyle())
                     }
@@ -152,15 +152,6 @@ enum FilterBarLook {
             "Filters",
             bundle: #bundle,
             comment: "The name of the button above results that opens the filters people narrow them by."
-        )
-    }
-
-    /// "Clear all": the button that removes every filter.
-    static var clearAllWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Clear all",
-            bundle: #bundle,
-            comment: "The button after the filters applied to results that removes every one of them."
         )
     }
 

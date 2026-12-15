@@ -4,7 +4,8 @@ import SwiftUI
 /// "Height").
 ///
 /// The app decides the facets, their options and their counts; the kit only shows them and keeps what the person
-/// chose in a ``FilterSelection``. It does no searching, ranking or matching.
+/// chose in a ``FilterSelection``. It doesn't search results, rank or match them: the one thing it finds is an option
+/// in a long list a person searches, by the words the app gives it (``Option/searchTerms``).
 ///
 /// ```swift
 /// FilterFacet(id: "colour", title: Text("Colour"), kind: .options([
@@ -13,8 +14,8 @@ import SwiftUI
 /// ], allowsMultiple: true))
 /// FilterFacet(id: "language", title: Text("Mother tongue"), kind: .options([
 ///     .init(id: "any", title: Text("Doesn't matter"), isExclusive: true),
-///     .init(id: "hindi", title: Text("Hindi")),
-///     .init(id: "tamil", title: Text("Tamil")),
+///     .init(id: "hindi", title: Text("Hindi"), searchTerms: ["Hindi", "हिन्दी"]),
+///     .init(id: "tamil", title: Text("Tamil"), searchTerms: ["Tamil", "தமிழ்"]),
 /// ], allowsMultiple: true, isSearchable: true))
 /// FilterFacet(id: "price", title: Text("Price"), kind: .range(0...20_000, step: 500, format: .currency(code: "INR")))
 /// FilterFacet(id: "height", title: Text("Height"), kind: .range(140...200, step: 1,
@@ -26,7 +27,8 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
     public enum Kind: Sendable, Equatable {
         /// A list of options: one of them, or any number where `allowsMultiple` is true. Where `isSearchable` is
         /// true, the list is too long to show as chips, such as hundreds of communities or languages, and shows as a
-        /// list the person can search instead.
+        /// list the person can search instead, an ``OptionSearchList``, which finds each option by its
+        /// ``Option/searchTerms``.
         case options([Option], allowsMultiple: Bool, isSearchable: Bool = false)
         /// A span of numbers inside the bounds given, moved in steps of `step` from the lower bound (any amount when
         /// nil) and read as `format` says.
@@ -55,6 +57,11 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         /// ``FilterSelection/toggleOption(_:in:)``). It's a choice like any other: it counts as one, and the app's
         /// query decides what it means.
         public var isExclusive: Bool
+        /// The words a person may type to find the option in a list they search (``OptionSearchList``), such as its
+        /// name, and its name in another script or spelling: "Tamil", "தமிழ்". They're matched whatever their case,
+        /// accents or character widths, and never shown or written to a log. None, the default, where the option
+        /// isn't searched for; one that stands alone shows whatever is searched.
+        public var searchTerms: [String]
 
         /// Creates an option.
         ///
@@ -64,12 +71,21 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         ///   - count: How many results it would show; none by default.
         ///   - isEnabled: Whether people can choose it now; true by default.
         ///   - isExclusive: Whether it stands alone, clearing the others; false by default.
-        public init(id: String, title: Text, count: Int? = nil, isEnabled: Bool = true, isExclusive: Bool = false) {
+        ///   - searchTerms: The words a person may type to find it in a list they search; none by default.
+        public init(
+            id: String,
+            title: Text,
+            count: Int? = nil,
+            isEnabled: Bool = true,
+            isExclusive: Bool = false,
+            searchTerms: [String] = []
+        ) {
             self.id = id
             self.title = title
             self.count = count
             self.isEnabled = isEnabled
             self.isExclusive = isExclusive
+            self.searchTerms = searchTerms
         }
     }
 

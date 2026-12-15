@@ -196,6 +196,8 @@ extension Theme {
         public var mediaControls = MediaControlsTokens()
         /// How far zoomable images magnify: ``ZoomableImage``.
         public var zoomableImage = ZoomableImageTokens()
+        /// How lists people search lay out their title, search and rows.: ``OptionSearchList``.
+        public var optionSearchList = OptionSearchListTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

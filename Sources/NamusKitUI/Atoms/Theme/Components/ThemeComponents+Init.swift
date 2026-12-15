@@ -84,6 +84,7 @@ extension Theme.Components {
     ///   - mediaThumbnail: How photo and video thumbnails look.
     ///   - mediaControls: How a video's or a piece of audio's controls are laid out and step.
     ///   - zoomableImage: How far zoomable images magnify.
+    ///   - optionSearchList: How lists people search lay out their title, search and rows..
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -166,7 +167,8 @@ extension Theme.Components {
         linkCard: LinkCardTokens = LinkCardTokens(),
         mediaThumbnail: MediaThumbnailTokens = MediaThumbnailTokens(),
         mediaControls: MediaControlsTokens = MediaControlsTokens(),
-        zoomableImage: ZoomableImageTokens = ZoomableImageTokens()
+        zoomableImage: ZoomableImageTokens = ZoomableImageTokens(),
+        optionSearchList: OptionSearchListTokens = OptionSearchListTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -250,5 +252,6 @@ extension Theme.Components {
         self.mediaThumbnail = mediaThumbnail
         self.mediaControls = mediaControls
         self.zoomableImage = zoomableImage
+        self.optionSearchList = optionSearchList
     }
 }

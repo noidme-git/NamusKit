@@ -300,10 +300,10 @@ public struct ChipGroup<Accessory: View>: View {
                     options: options,
                     events: ChipGroupEvents(log: log)
                 )
-                if case .refused(let limit) = outcome {
+                if case .refused = outcome {
                     refusals += 1
-                    ChipGroupLook.announceRefusal(limit: limit, locale: locale, announcer: announcer)
                 }
+                outcome.announce(in: locale, through: announcer)
             }
         )
     }
@@ -326,28 +326,6 @@ enum ChipGroupLook {
     /// "3 of 5": how many are chosen of the most that may be.
     static func count(_ chosen: Int, of limit: Int) -> Text {
         KitWords.part(Text(chosen, format: .number), of: Text(limit, format: .number))
-    }
-
-    /// Tells VoiceOver that an option wasn't chosen because `limit` are already: "You can choose up to 3", in
-    /// `locale`, through `announcer`: the environment's, which is the system's unless a test puts its own.
-    @MainActor
-    static func announceRefusal(
-        limit: Int,
-        locale: Locale,
-        announcer: Announcer
-    ) {
-        var words = limitWords(limit)
-        words.locale = locale
-        announcer.announce(String(localized: words))
-    }
-
-    /// "You can choose up to 5": what VoiceOver announces when a tap past the limit is refused.
-    static func limitWords(_ limit: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "You can choose up to \(limit)",
-            bundle: #bundle,
-            comment: "Announced when someone tries to choose more options than a group of chips allows."
-        )
     }
 }
 

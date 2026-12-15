@@ -268,6 +268,7 @@ it's made of and what uses it.
 - ``MediaThumbnailTokens``
 - ``MediaControlsTokens``
 - ``ZoomableImageTokens``
+- ``OptionSearchListTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -449,6 +450,7 @@ it's made of and what uses it.
 - ``RatingBreakdown``
 - ``ChipGroup``
 - ``ChoiceGroup``
+- ``OptionSearchList``
 - ``PaymentMethodRow``
 - ``SwatchPicker``
 - ``SwatchPicker/Option``

@@ -36,7 +36,7 @@ import SwiftUI
 ///
 /// - Made of: a `TextField` laid out as a field, an ``Icon`` before it, and an ``IconButton`` to clear it, or a
 ///   `ProgressView` in ``RingProgressViewStyle`` while the app searches.
-/// - Used by: an app's filters, pickers and lists that search a part of a screen.
+/// - Used by: ``OptionSearchList``, and an app's filters, pickers and lists that search a part of a screen.
 public struct SearchField: View {
     private let prompt: Text
     private let text: Binding<String>

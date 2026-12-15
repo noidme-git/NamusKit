@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
-/// the filter token, the sort menu, a poll's options, suggestion chips and the hold-to-confirm button.
+/// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button and the lists people
+/// choose from.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -22,6 +23,8 @@ enum InputSample: String, CaseIterable {
     case swatchPicker
     case swatchPickerOverflow
     case filterBar
+    case optionSearchList
+    case optionSearchListSingle
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -136,6 +139,17 @@ struct InputSampleView: View {
                 SortMenu(options: Self.orders, selection: .constant("relevance"))
             }
             .frame(width: 360)
+        case .optionSearchList:
+            OptionSearchList(
+                Text(verbatim: "Mother tongue"),
+                options: Self.languages,
+                selection: .constant(["hindi", "tamil"]),
+                limit: 3
+            )
+            .frame(width: 320, height: 400)
+        case .optionSearchListSingle:
+            OptionSearchList(Text(verbatim: "Country"), options: Self.countries, selection: .constant("india"))
+                .frame(width: 320, height: 320)
         }
     }
 
@@ -176,6 +190,18 @@ struct InputSampleView: View {
             FilterFacet.Option(id: "blue", title: Text(verbatim: "Blue"))
         ], allowsMultiple: true)),
         FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
+    ]
+    static let languages = [
+        FilterFacet.Option(id: "any", title: Text(verbatim: "Doesn't matter"), isExclusive: true),
+        FilterFacet.Option(id: "hindi", title: Text(verbatim: "Hindi"), searchTerms: ["Hindi", "हिन्दी"]),
+        FilterFacet.Option(id: "tamil", title: Text(verbatim: "Tamil"), count: 120, searchTerms: ["Tamil", "தமிழ்"]),
+        FilterFacet.Option(id: "telugu", title: Text(verbatim: "Telugu"), searchTerms: ["Telugu", "తెలుగు"]),
+        FilterFacet.Option(id: "konkani", title: Text(verbatim: "Konkani"), isEnabled: false, searchTerms: ["Konkani"])
+    ]
+    static let countries = [
+        FilterFacet.Option(id: "bangladesh", title: Text(verbatim: "Bangladesh"), searchTerms: ["Bangladesh"]),
+        FilterFacet.Option(id: "india", title: Text(verbatim: "India"), searchTerms: ["India", "भारत"]),
+        FilterFacet.Option(id: "nepal", title: Text(verbatim: "Nepal"), searchTerms: ["Nepal"])
     ]
     static var filters: FilterSelection {
         var selection = FilterSelection()

@@ -57,8 +57,8 @@ extension ChoosableOption {
 /// What a view that chooses among options chooses into: several, up to a limit where there is one, or one.
 ///
 /// The one place a tap on an option becomes a change of the app's selection, by the rule
-/// ``ChoosableOption/chosen(afterToggling:in:options:allowsMultiple:)``: ``ChipGroup`` and ``ChoiceGroup`` choose
-/// through it, and write what it says happened to their own logs.
+/// ``ChoosableOption/chosen(afterToggling:in:options:allowsMultiple:)``: ``ChipGroup``, ``ChoiceGroup`` and
+/// ``OptionSearchList`` choose through it, and write what it says happened to their own logs.
 enum OptionSelection<ID: Hashable> {
     /// Several options, up to `limit` where there is one.
     case multiple(Binding<Set<ID>>, limit: Int?)
@@ -113,5 +113,30 @@ enum OptionSelection<ID: Hashable> {
         case .single(let one): one.wrappedValue = after.first
         }
         return .changed
+    }
+
+    /// Clears every option chosen, as "Clear all" does, and returns how many were.
+    @discardableResult
+    func removeAll() -> Int {
+        let count = chosen.count
+        switch self {
+        case .multiple(let set, _) where count > 0: set.wrappedValue = []
+        case .single(let one) where count > 0: one.wrappedValue = nil
+        default: break
+        }
+        return count
+    }
+}
+
+extension OptionSelection.Outcome {
+    /// Tells VoiceOver why a tap chose nothing, where it was refused at the limit: "You can choose up to 3", in
+    /// `locale`, through `announcer`, the environment's unless a test puts its own. Any other outcome is heard on the
+    /// option itself, as it's chosen or not.
+    @MainActor
+    func announce(in locale: Locale, through announcer: Announcer) {
+        guard case .refused(let limit) = self else { return }
+        var words = KitWords.choiceLimit(limit)
+        words.locale = locale
+        announcer.announce(String(localized: words))
     }
 }

@@ -147,7 +147,7 @@
       }
     },
     "%@ of %@" : {
-      "comment" : "A part of a whole, each already written as the language writes it: how many options are chosen of the most that may be, beside a group of chips or a list of people, such as 3 of 5; or VoiceOver's value for the slider under a video or a piece of audio, where it's playing of its whole length, such as 12 seconds of 1 minute, 2 seconds.",
+      "comment" : "A part of a whole, each already written as the language writes it: how many options are chosen of the most that may be, beside a group of chips, a long list people search or a list of people, such as 3 of 5; or VoiceOver's value for the slider under a video or a piece of audio, where it's playing of its whole length, such as 12 seconds of 1 minute, 2 seconds.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2753,7 +2753,7 @@
       }
     },
     "Clear all" : {
-      "comment" : "The button after the filters applied to results that removes every one of them.",
+      "comment" : "The button that clears every choice at once: after the filters applied to results, which removes every one of them; or beside the title of a long list people search and choose from, such as languages, which clears every option chosen.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4743,6 +4743,35 @@
         }
       }
     },
+    "No results" : {
+      "comment" : "Shown under the search of a long list people choose from, such as languages, countries or contacts, when nothing in it matches what they typed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No results"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कोई नतीजा नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முடிவுகள் இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫలితాలు లేవు"
+          }
+        }
+      }
+    },
     "None left" : {
       "comment" : "Beside an allowance such as likes or contacts a person may view, and read by VoiceOver: all of it is used until it renews.",
       "localizations" : {
@@ -6208,6 +6237,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కొత్తదానికి వెళ్లండి"
+          }
+        }
+      }
+    },
+    "Search" : {
+      "comment" : "Shown in the search field above a long list people choose from, such as languages, countries or contacts, until they type.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "खोजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தேடுக"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వెతకండి"
           }
         }
       }
@@ -8001,7 +8059,7 @@
       }
     },
     "You can choose up to %lld" : {
-      "comment" : "Announced when someone tries to choose more options than a group of chips allows.",
+      "comment" : "Announced when someone tries to choose more options than allowed, in a group of chips or a long list people search, such as You can choose up to 5.",
       "localizations" : {
         "en" : {
           "variations" : {

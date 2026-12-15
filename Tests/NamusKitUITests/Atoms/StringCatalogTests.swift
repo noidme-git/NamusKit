@@ -71,7 +71,9 @@ struct StringCatalogTests {
         // Quotes, link previews and thumbnails.
         "Replying to %@", "Original message not found", "Remove preview", "View once", "Opened",
         // Media controls.
-        "Playback position", "Mute", "Unmute", "Picture in Picture"
+        "Playback position", "Mute", "Unmute", "Picture in Picture",
+        // Lists people search.
+        "Search", "No results"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

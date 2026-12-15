@@ -267,6 +267,7 @@ extension LogCoverageTests {
         case .shutterButton: driveShutterButton(log)
         case .themePicker: driveThemePicker(log)
         case .choiceGroup: driveChoiceGroup(log)
+        case .optionSearchList: driveOptionSearchList(log)
         case .factList: driveFactList(log)
         case .priceBreakdown: drivePriceBreakdown(log)
         case .ratingBreakdown: driveRatingBreakdown(log)

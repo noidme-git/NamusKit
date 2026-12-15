@@ -3,8 +3,8 @@ import SwiftUI
 /// One row people choose among others: a button holding a ``SelectionMark`` at its leading edge and the app's
 /// content, with why it can't be chosen under it where it can't.
 ///
-/// The kit's one selectable row: ``ChoiceGroup`` draws each of its rows with it. It draws no surface and writes
-/// nothing: the list around it does.
+/// The kit's one selectable row: ``ChoiceGroup`` and ``OptionSearchList`` draw each of their rows with it. It draws no
+/// surface and writes nothing: the list around it does.
 ///
 /// A row that can't be chosen is dimmed, all but its reason, which keeps the contrast of the secondary text role. A
 /// chosen row shows its mark filled and VoiceOver hears it as selected, so being chosen never shows by colour alone.
@@ -77,8 +77,15 @@ struct ChoiceRow<Content: View>: View {
     }
 }
 
-/// What VoiceOver hears of a row people choose.
+/// What VoiceOver hears of a row people choose, and when it takes taps.
 enum ChoiceRowLook {
+    /// Whether a row takes taps: one that can be chosen always does; one that can't only while it's chosen where
+    /// several may be, so a person can clear it, though not choose it again. Where one is chosen, a tap on the chosen
+    /// row changes nothing, so a disabled one takes none.
+    static func isTakingTaps(isEnabled: Bool, isSelected: Bool, allowsMultiple: Bool) -> Bool {
+        isEnabled || (allowsMultiple && isSelected)
+    }
+
     /// One button, read by its content and its reason as a button reads its label: "Selected" while it's chosen, and,
     /// while it takes taps, activated by its `index`, so VoiceOver's double tap chooses it as a tap does.
     static func accessibility(isSelected: Bool, index: Int, isTakingTaps: Bool) -> ViewAccessibility {

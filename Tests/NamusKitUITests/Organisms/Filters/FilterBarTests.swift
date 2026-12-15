@@ -80,7 +80,7 @@ struct FilterBarTests {
     @Test("VoiceOver hears the filters button with how many apply, each token's remove button, and Clear all")
     func words() {
         #expect(String(localized: FilterBarLook.filtersWords) == "Filters")
-        #expect(String(localized: FilterBarLook.clearAllWords) == "Clear all")
+        #expect(String(localized: KitWords.clearAll) == "Clear all")
         #expect(AccessibilityWords(FilterBarLook.filtersAccessibility(applied: 3)).value == "3 applied")
         #expect(FilterBarLook.filtersAccessibility(applied: 0).value == nil, "nothing applied says nothing")
         let applied = AppliedAccessibilityReading.values(

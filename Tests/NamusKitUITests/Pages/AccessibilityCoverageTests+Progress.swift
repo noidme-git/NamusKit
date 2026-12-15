@@ -145,6 +145,10 @@ extension AccessibilityCoverageTests {
             .element(SwatchPickerLook.overflowAccessibility(1))
         case .filterBar:
             .element(FilterBarLook.filtersAccessibility(applied: 2))
+        case .optionSearchList:
+            .element(OptionSearchListLook.accessibility(title: Text(verbatim: "Mother tongue")))
+        case .optionSearchListSingle:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
