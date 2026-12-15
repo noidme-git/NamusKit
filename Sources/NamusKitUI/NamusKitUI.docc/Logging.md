@@ -147,6 +147,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.recording-bar` | ``RecordingBar`` | `appeared` and `changed` at debug, with the phase, `held`, `locked` or `paused`, and `disappeared`; at info `deleteTapped`, `pauseTapped`, `resumeTapped` and `sendTapped`, Send with the band of the length; never the recording, its levels or its exact length |
 | `ui.composer` | ``Composer`` | `focusChanged` at debug, as every field writes it; `accessory` and `recording` at debug, shown or not; `attachTapped` and `cameraTapped` at info; `readOnly` at notice, on or off; never the draft, its length, or what the accessory or the reason say |
 | `ui.bubble` | ``Bubble`` | `appeared` at debug, with its side, `leading` or `trailing`, and its place in its run; `retryTapped` and `quoteTapped` at info; never the message, its sender, its time or its quote |
+| `ui.file-card` | ``FileCard`` | `opened` at info; its transfer's control writes as the transfer overlay; never the file's name, type or size |
 | `ui.media-viewer` | ``MediaViewer`` | `shown` at notice, with the index and the count, and `dismissed` at notice, with how, `closeButton`, `picture` or `escape`; `chromeToggled` at info, with whether the bars show; `actionTapped` at info, with the action's kind and the index; `page` at debug, with the index it rested on; its pages, photos and caption write their own; never an item's words, its identifier or what it shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an

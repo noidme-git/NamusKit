@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components for what people share or check with each other: a place, a contact
-/// someone shared and a security code two people compare.
+/// someone shared, a document and a security code two people compare.
 enum ShareSample: String, CaseIterable {
     case placeRow
     case placeRowCurrentLocation
@@ -11,6 +11,8 @@ enum ShareSample: String, CaseIterable {
     case securityCodeCard
     case securityCodeCardVerified
     case securityCodeCardChanged
+    case fileCard
+    case fileCardOnDevice
 }
 
 /// One of the sharing samples, drawn with the theme above it.
@@ -23,6 +25,9 @@ struct ShareSampleView: View {
     static let hereName = Text(verbatim: "Current location")
     private static let code = "37281 04815 99210 66473 12058 74391"
     private static let payload = "sample-pairing-payload"
+    static let fileName = "Lease agreement.pdf"
+    static let fileDetail = Text(verbatim: "PDF · 12 pages · 2.4 MB")
+    private static let nothing = {}
 
     var body: some View {
         switch sample {
@@ -59,6 +64,15 @@ struct ShareSampleView: View {
         case .securityCodeCardChanged:
             SecurityCodeCard(code: Self.code, payload: Self.payload, status: .changed) {} onMarkVerified: {}
                 .frame(width: Self.width)
+        case .fileCard, .fileCardOnDevice:
+            FileCard(
+                Self.fileName,
+                detail: Self.fileDetail,
+                systemImage: "doc.richtext",
+                transfer: sample == .fileCard ? .notStarted(byteCount: 2_400_000) : .complete,
+                onOpen: Self.nothing
+            )
+            .frame(width: Self.width)
         }
     }
 }

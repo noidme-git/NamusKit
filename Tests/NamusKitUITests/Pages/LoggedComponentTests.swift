@@ -233,11 +233,12 @@ enum LoggedComponent: String, CaseIterable {
     case profileCard
     /// ``RecordingBar``: its phase as it shows and changes, and each button, Send with a band of the length.
     case recordingBar
-    /// ``Composer``: its field's focus, attach and the camera tapped, the accessory and a recording coming and going,
-    /// and whether it's read only.
+    /// ``Composer``: its field's focus, Attach, Camera, its accessory and recording shown, and read only.
     case composer
     /// ``Bubble``: its side and place in its run as it appears, Try Again, and a tap on its quote.
     case bubble
+    /// ``FileCard``: a tap that opens the file.
+    case fileCard
     /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
     /// their kind.
     case mediaViewer
@@ -354,6 +355,7 @@ enum LoggedComponent: String, CaseIterable {
         case .recordingBar: RecordingBarEvents.category
         case .composer: ComposerEvents.category
         case .bubble: BubbleEvents.category
+        case .fileCard: FileCardEvents.category
         case .mediaViewer: MediaViewerEvents.category
         }
     }

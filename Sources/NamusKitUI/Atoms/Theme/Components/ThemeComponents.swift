@@ -254,6 +254,8 @@ extension Theme {
         public var preferenceForm = PreferenceFormTokens()
         /// How a composer pads and spaces its parts, and how many lines its field grows to.
         public var composer = ComposerTokens()
+        /// How a file's card spaces its symbol, its name and its transfer's control.
+        public var fileCard = FileCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

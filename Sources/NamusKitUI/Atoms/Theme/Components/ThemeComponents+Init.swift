@@ -113,6 +113,7 @@ extension Theme.Components {
     ///   - mediaViewer: A media viewer's bars.
     ///   - preferenceForm: A form of preferences.
     ///   - composer: How a composer pads and spaces its parts, and how many lines its field grows to.
+    ///   - fileCard: How a file's card spaces its parts.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -223,7 +224,8 @@ extension Theme.Components {
         recordingBar: RecordingBarTokens = RecordingBarTokens(),
         mediaViewer: MediaViewerTokens = MediaViewerTokens(),
         preferenceForm: PreferenceFormTokens = PreferenceFormTokens(),
-        composer: ComposerTokens = ComposerTokens()
+        composer: ComposerTokens = ComposerTokens(),
+        fileCard: FileCardTokens = FileCardTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -335,5 +337,6 @@ extension Theme.Components {
         self.mediaViewer = mediaViewer
         self.preferenceForm = preferenceForm
         self.composer = composer
+        self.fileCard = fileCard
     }
 }

@@ -33,11 +33,12 @@ import SwiftUI
 /// each change of state, a moving transfer once for each quarter of its progress; never the file, its name or its
 /// size.
 ///
-/// Don't use it for a transfer that shows no picture, such as a file in a list: give that row its own progress.
+/// Don't put it over a file that shows no picture: ``FileCard`` draws the same control beside the file's name, without
+/// the shade.
 ///
 /// - Made of: an ``IconButton`` to start, stop or try again, a progress view with ``RingProgressViewStyle``, and the
 ///   size in a text role, on the theme's surface over media.
-/// - Used by: ``MediaThumbnail``, and an app's photos, videos and files in conversations.
+/// - Used by: ``FileCard``, ``MediaThumbnail``, and an app's photos and videos in conversations.
 public struct TransferOverlay: View {
     /// Which way a file goes.
     public enum Direction: Sendable, Hashable, CaseIterable {
@@ -52,6 +53,7 @@ public struct TransferOverlay: View {
     private let onStart: () -> Void
     private let onCancel: () -> Void
     private let onRetry: () -> Void
+    private var backdrop = TransferBackdrop.media
 
     /// Creates a transfer overlay.
     ///
@@ -102,7 +104,7 @@ public struct TransferOverlay: View {
                         IconButton(
                             title: Text(button.name),
                             systemImage: button.systemImage,
-                            style: .floating(over: .media),
+                            style: backdrop.buttonStyle,
                             role: nil
                         ) {
                             tap(button.action)
@@ -113,8 +115,7 @@ public struct TransferOverlay: View {
                             .textLook(TextLook(.caption, usesMonospacedDigits: true, coloring: .inherited))
                     }
                 }
-                .padding(theme.spacing.xSmall)
-                .surface(.overlayOnMedia, in: theme.corners.control)
+                .modifier(TransferShade(isShaded: backdrop.isShaded))
                 .controlSize(tokens.resolvedControlSize)
                 .viewAccessibility(look.accessibility) { (action: TransferOverlayLook.Action) in
                     tap(action)
@@ -127,6 +128,13 @@ public struct TransferOverlay: View {
                     phaseChanged(from: previous, to: phase)
                 }
         }
+    }
+
+    /// The overlay drawn on `backdrop`: over media, as it is by default, or on a card, such as a file's.
+    func drawn(on backdrop: TransferBackdrop) -> TransferOverlay {
+        var drawn = self
+        drawn.backdrop = backdrop
+        return drawn
     }
 
     /// What a tap on the button does: writes it, then runs it.
@@ -160,6 +168,23 @@ public struct TransferOverlay: View {
     ) {
         events.tapped(action, direction: direction)
         run(action)
+    }
+}
+
+/// The theme's shade over media around the control, so it reads on any picture; nothing on a card.
+private struct TransferShade: ViewModifier {
+    let isShaded: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    func body(content: Content) -> some View {
+        if isShaded {
+            content
+                .padding(theme.spacing.xSmall)
+                .surface(.overlayOnMedia, in: theme.corners.control)
+        } else {
+            content
+        }
     }
 }
 

@@ -299,7 +299,7 @@ extension WebsiteGalleryTests {
         "measure.dataTableUnits", "measure.thresholdNote", "measure.thresholdNoteReached",
         "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
         "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
-        "share.sharedContactCardKnown", "share.sharedContactCardYou",
+        "share.sharedContactCardKnown", "share.sharedContactCardYou", "share.fileCard", "share.fileCardOnDevice",
         "media.carousel", "media.carouselSegments", "media.productGallery", "media.mediaControls",
         "media.mediaControlsFailed",
         "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",

@@ -54,6 +54,9 @@ extension AccessibilityCoverageTests {
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged:
             // A group named Security code: the warning banner, the QR code, the code's groups, the mark, the buttons.
             .element(SecurityCodeCardLook.accessibility)
+        case .fileCard, .fileCardOnDevice:
+            // One button by the file's name, its line as the value; the download beside it is the overlay's own.
+            .element(FileCardLook.accessibility(name: ShareSampleView.fileName, detail: ShareSampleView.fileDetail))
         }
     }
 

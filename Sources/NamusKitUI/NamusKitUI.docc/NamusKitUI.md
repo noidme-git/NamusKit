@@ -296,6 +296,7 @@ it's made of and what uses it.
 - ``MediaViewerTokens``
 - ``PreferenceFormTokens``
 - ``ComposerTokens``
+- ``FileCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -549,6 +550,7 @@ it's made of and what uses it.
 - ``Bubble``
 - ``BubbleSender``
 - ``BubbleForwarding``
+- ``FileCard``
 
 ### Organisms: media
 

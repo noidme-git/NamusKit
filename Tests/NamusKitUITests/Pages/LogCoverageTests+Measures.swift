@@ -22,6 +22,7 @@ extension LogCoverageTests {
         case .placeRow, .placeRowCurrentLocation: .writes(.placeRow)
         case .sharedContactCard, .sharedContactCardKnown, .sharedContactCardYou: .writes(.sharedContactCard)
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
+        case .fileCard, .fileCardOnDevice: .writes(.fileCard)
         }
     }
 
@@ -166,6 +167,17 @@ extension LogCoverageTests {
             Written(.info, "actionTapped kind=message"),
             Written(.info, "actionTapped kind=add")
         ]
+    }
+
+    /// Draws a ``FileCard`` waiting to download, then opens it through the seam its tap calls, and returns what it
+    /// writes.
+    static func driveFileCard(_ log: Log) -> [Written] {
+        _ = Stage(
+            FileCard(appText, detail: Text(verbatim: appText), transfer: .notStarted(byteCount: 1), onOpen: {})
+                .log(log)
+        )
+        FileCardLook.open(events: FileCardEvents(log: log)) {}
+        return [Written(.info, "opened")]
     }
 
     /// Draws a ``SecurityCodeCard`` whose code has changed, then verified, then changed again, then takes it away, and
