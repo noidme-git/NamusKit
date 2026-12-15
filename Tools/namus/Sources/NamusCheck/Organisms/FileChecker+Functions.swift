@@ -18,12 +18,16 @@ extension FileChecker {
         case "isEmpty":
             guard let typed = value(arguments[0], in: scope), let type = present(typed, at: arguments[0], in: scope)
             else { return nil }
-            guard type.isList || type == .string else { return mismatch(arguments[0], "a list or a string") }
+            guard type.isList || type == .string else {
+                return mismatch(arguments[0], "a list or a string", rule: "8.5.6")
+            }
             return Typed(.bool)
         case "min", "max", "abs", "clamp":
-            return sameType(arguments, among: Self.numeric, expecting: expected, in: scope).map { Typed($0) }
+            return sameType(arguments, among: Self.numeric, expecting: expected, rule: "8.5.6", in: scope)
+                .map { Typed($0) }
         case "round", "floor", "ceil":
-            return sameType(arguments, among: [.number, .decimal], expecting: expected, in: scope).map { Typed($0) }
+            return sameType(arguments, among: [.number, .decimal], expecting: expected, rule: "8.5.6", in: scope)
+                .map { Typed($0) }
         case "length", "isBlank", "search", "startsWith":
             for argument in arguments where place(argument, as: .string, in: scope) == nil { return nil }
             return Typed(name == "length" ? .integer : .bool)
@@ -31,7 +35,8 @@ extension FileChecker {
             for argument in arguments where place(argument, as: .date, in: scope) == nil { return nil }
             return Typed(.bool)
         case "ratio":
-            guard sameType(arguments, among: [.number, .money], expecting: nil, in: scope) != nil else { return nil }
+            guard sameType(arguments, among: [.number, .money], expecting: nil, rule: "8.5.6", in: scope) != nil
+            else { return nil }
             return Typed(.optional(.number))
         case "money", "date", "verbatim":
             return literalFunction(name, arguments, in: scope)
@@ -44,7 +49,7 @@ extension FileChecker {
     private mutating func listFunction(_ name: String, _ arguments: [SyntaxNode], in scope: LocalScope) -> Typed? {
         guard let typed = value(arguments[0], in: scope), let type = present(typed, at: arguments[0], in: scope)
         else { return nil }
-        guard case .list(let element) = type else { return mismatch(arguments[0], "a list") }
+        guard case .list(let element) = type else { return mismatch(arguments[0], "a list", rule: "8.5.6") }
         switch name {
         case "count": return Typed(.integer)
         case "first", "last": return Typed(.optional(element))
@@ -81,7 +86,7 @@ extension FileChecker {
         default:
             guard let typed = value(arguments[0], in: scope) else { return nil }
             guard case .string(let words)? = typed.literal else {
-                return mismatch(arguments[0], "a string literal with no interpolation")
+                return mismatch(arguments[0], "a string literal with no interpolation", rule: "8.5.6")
             }
             if !(1...200).contains(words.unicodeScalars.count) {
                 report(.outOfRange, at: arguments[0].span, rule: "8.10.1", step: .intermediateRepresentation,
@@ -105,7 +110,9 @@ extension FileChecker {
         _ node: SyntaxNode, parameter: StaticType, of elements: Sensitivity, as results: Set<StaticType>,
         in scope: LocalScope
     ) -> StaticType? {
-        guard node.kind == .lambda else { return mismatch(node, "a lambda, such as `x => x.isOn`").flatMap(\.type) }
+        guard node.kind == .lambda else {
+            return mismatch(node, "a lambda, such as `x => x.isOn`", rule: "8.5.6").flatMap(\.type)
+        }
         let names = node.ownTokens.prefix { $0.kind != .punctuator(.fatArrow) }.filter { $0.kind == .name }
         guard names.count == 1, let name = names.first, let body = node.nodes.last else {
             reportLater("a lambda with two parameters", at: node.span)
@@ -116,14 +123,17 @@ extension FileChecker {
         guard let typed = value(body, expecting: results.count == 1 ? results.first : nil, in: inner),
               let type = present(typed, at: body, in: inner) else { return nil }
         guard results.contains(type) else {
-            return mismatch(body, results.map { Self.written($0) }.sorted().joined(separator: " or ")).flatMap(\.type)
+            let names = results.map { Self.written($0) }.sorted().joined(separator: " or ")
+            return mismatch(body, names, rule: "8.5.6").flatMap(\.type)
         }
         return type
     }
 
-    /// The values of `arguments`, all of one type among `allowed`, literals adapting to the others (8.5.5).
+    /// The values of `arguments`, all of one type among `allowed`, literals adapting to the others (8.5.5); a value
+    /// of another type is N0401 by the rule of `rule`, the section of the function or the operator that takes them.
     mutating func sameType(
-        _ arguments: [SyntaxNode], among allowed: Set<StaticType>, expecting expected: StaticType?, in scope: LocalScope
+        _ arguments: [SyntaxNode], among allowed: Set<StaticType>, expecting expected: StaticType?, rule: String,
+        in scope: LocalScope
     ) -> StaticType? {
         var values: [(node: SyntaxNode, typed: Typed)] = []
         for argument in arguments {
@@ -131,18 +141,19 @@ extension FileChecker {
                                     in: scope) else { return nil }
             values.append((argument, typed))
         }
-        return unify(values, among: allowed, in: scope)
+        return unify(values, among: allowed, rule: rule, in: scope)
     }
 
     /// The one type of `values`, checked already, which must be among `allowed`: the type of the first that is no
-    /// literal, which the literals adapt to (8.5.4, 8.5.5).
+    /// literal, which the literals adapt to (8.5.4, 8.5.5). One of another type is N0401 by the rule of `rule`.
     mutating func unify(
-        _ values: [(node: SyntaxNode, typed: Typed)], among allowed: Set<StaticType>, in scope: LocalScope
+        _ values: [(node: SyntaxNode, typed: Typed)], among allowed: Set<StaticType>, rule: String,
+        in scope: LocalScope
     ) -> StaticType? {
         guard let target = values.first(where: { $0.typed.literal == nil }) ?? values.first else { return nil }
         guard let type = target.typed.type, allowed.contains(type.unwrapped) else {
             let names = allowed.map { Self.written($0) }.sorted().joined(separator: ", ")
-            return mismatch(target.node, "one of \(names)").flatMap(\.type)
+            return mismatch(target.node, "one of \(names)", rule: rule).flatMap(\.type)
         }
         let wanted = type.unwrapped
         for (node, typed) in values {
@@ -177,8 +188,8 @@ extension FileChecker {
         return nil
     }
 
-    /// N0401 at `node`, which isn't `what`, by the rule of `rule`; nil.
-    mutating func mismatch(_ node: SyntaxNode, _ what: String, rule: String = "8.5.6") -> Typed? {
+    /// N0401 at `node`, which isn't `what`, by the rule of `rule`: the section that defines the place (7.1); nil.
+    mutating func mismatch(_ node: SyntaxNode, _ what: String, rule: String) -> Typed? {
         report(.typeMismatch, at: node.span, rule: rule, "This takes \(what).")
         return nil
     }

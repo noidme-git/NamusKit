@@ -53,7 +53,7 @@ extension FileChecker {
         case .stringLiteral:
             _ = place(value, as: .string, in: scope)
         case .url:
-            url(value, in: scope)
+            url(value, rule: table.rule, in: scope)
         case .stringLiterals:
             _ = place(value, as: .list(.string), in: scope)
         case .named(let what):
@@ -65,9 +65,9 @@ extension FileChecker {
         case .screenName:
             screenName(value, in: scope)
         case .map(let values):
-            map(value, of: values, in: scope)
+            map(value, of: values, rule: table.rule, in: scope)
         case .record(let record):
-            builtInRecord(value, record, in: scope)
+            builtInRecord(value, record, rule: table.rule, in: scope)
         case .later(let construct):
             reportLater(construct, at: span(name))
         }
@@ -76,7 +76,7 @@ extension FileChecker {
     /// A list literal of names given by strings, each as ``stringName(_:_:)`` checks it.
     private mutating func stringNames(_ node: SyntaxNode, _ what: StringName) {
         guard node.kind == .listLiteral else {
-            _ = mismatch(node, "a list of string literals")
+            _ = mismatch(node, "a list of string literals", rule: what.rule)
             return
         }
         for element in node.nodes { stringName(element, what) }
@@ -86,7 +86,7 @@ extension FileChecker {
     /// `what`. Another value is `what`'s code at the literal, with the names as candidates when `what` has them.
     mutating func stringName(_ node: SyntaxNode, _ what: StringName) {
         guard let name = plainString(node) else {
-            _ = mismatch(node, "a string literal with no interpolation")
+            _ = mismatch(node, "a string literal with no interpolation", rule: what.rule)
             return
         }
         let names = switch what {
@@ -100,16 +100,19 @@ extension FileChecker {
                       what.place)
     }
 
-    /// A map literal (8.8.1, 8.8.5): each key a string literal, each value as the table says.
-    private mutating func map(_ node: SyntaxNode, of values: PropertyTables.MapValue, in scope: LocalScope) {
+    /// A map literal (8.8.1, 8.8.5): each key a string literal, each value as the table says, whose section `rule` a
+    /// value of the wrong form names.
+    private mutating func map(
+        _ node: SyntaxNode, of values: PropertyTables.MapValue, rule: String, in scope: LocalScope
+    ) {
         guard node.kind == .mapLiteral else {
-            _ = mismatch(node, "a map literal")
+            _ = mismatch(node, "a map literal", rule: rule)
             return
         }
         for entry in node.nodes where entry.kind == .mapEntry && entry.nodes.count == 2 {
             let (key, value) = (entry.nodes[0], entry.nodes[1])
             guard stringToken(key) != nil else {
-                _ = mismatch(key, "a string literal")
+                _ = mismatch(key, "a string literal", rule: rule)
                 continue
             }
             switch values {
@@ -119,7 +122,7 @@ extension FileChecker {
                 queryValue(value, in: scope)
             case .parameterName:
                 guard value.kind == .nameExpression, let token = value.tokens.first else {
-                    _ = mismatch(value, "the name of a parameter")
+                    _ = mismatch(value, "the name of a parameter", rule: rule)
                     continue
                 }
                 if parameterName(text(token), at: span(token), in: scope) {
@@ -144,7 +147,7 @@ extension FileChecker {
     /// A value of an endpoint's `query` (8.8.5): a fixed string, or one interpolation that names a parameter.
     private mutating func queryValue(_ node: SyntaxNode, in scope: LocalScope) {
         guard let token = stringToken(node), let value = tree.value(ofString: token) else {
-            _ = mismatch(node, "a string literal")
+            _ = mismatch(node, "a string literal", rule: "8.8.5")
             return
         }
         guard value.plainText == nil else { return }
@@ -157,10 +160,10 @@ extension FileChecker {
     }
 
     /// A link's `url` or an endpoint's `path` (8.8.1, 8.8.5): a string literal whose interpolations each name a
-    /// parameter.
-    private mutating func url(_ node: SyntaxNode, in scope: LocalScope) {
+    /// parameter; another value is N0401 by the rule of `rule`, its table's section.
+    private mutating func url(_ node: SyntaxNode, rule: String, in scope: LocalScope) {
         guard let token = stringToken(node), let value = tree.value(ofString: token) else {
-            _ = mismatch(node, "a string literal")
+            _ = mismatch(node, "a string literal", rule: rule)
             return
         }
         for case .interpolation(let path, let range) in value.parts {
@@ -179,11 +182,14 @@ extension FileChecker {
         return true
     }
 
-    /// A call of a built-in record, its fields labelled (8.5.1).
-    private mutating func builtInRecord(_ node: SyntaxNode, _ record: BuiltInRecord, in scope: LocalScope) {
+    /// A call of a built-in record, its fields labelled (8.5.1); another value is N0401 by the rule of `rule`, the
+    /// section of the table whose property takes it.
+    private mutating func builtInRecord(
+        _ node: SyntaxNode, _ record: BuiltInRecord, rule: String, in scope: LocalScope
+    ) {
         guard node.kind == .callExpression, let calleeNode = node.nodes.first,
               calleeNode.tokens.count == 1, calleeNode.tokens.first.map(text) == record.rawValue else {
-            _ = mismatch(node, "`\(record.rawValue)(…)`")
+            _ = mismatch(node, "`\(record.rawValue)(…)`", rule: rule)
             return
         }
         let fields = (PropertyTables.records[record] ?? []).map {

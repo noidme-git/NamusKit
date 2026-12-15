@@ -25,7 +25,7 @@ extension FileChecker {
     mutating func matchView(_ node: SyntaxNode, in scope: LocalScope) {
         guard let subject = node.nodes.first, let typed = value(subject, in: scope) else { return }
         guard let matched = matched(typed) else {
-            _ = mismatch(subject, "a source or a value of an enumeration")
+            _ = mismatch(subject, "a source or a value of an enumeration", rule: "8.10.5")
             return
         }
         let isSource = isSourceMatch(node)

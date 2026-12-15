@@ -173,7 +173,7 @@ extension FileChecker {
     /// is N0111 at the literal, found at step 5 (8.12).
     private mutating func permission(_ node: SyntaxNode) {
         guard let name = plainString(node) else {
-            _ = mismatch(node, "a string literal with no interpolation")
+            _ = mismatch(node, "a string literal with no interpolation", rule: "8.11.2")
             return
         }
         guard !Effects.permissions.contains(name) else { return }

@@ -39,8 +39,11 @@ enum PropertyTables {
         case parameterName
     }
 
-    /// A table of properties: the value each takes, and those that every declaration or entry of the table gives.
+    /// A table of properties: the section that defines it, the value each takes, and those that every declaration or
+    /// entry of the table gives.
     struct Table: Sendable {
+        /// The section that defines the table, which a value of the wrong form names as its rule (7.1).
+        let rule: String
         /// The value each property takes, by its name.
         let values: [String: Value]
         /// The properties that are always required (8.8): one that is missing is N0403.
@@ -48,7 +51,7 @@ enum PropertyTables {
     }
 
     /// The properties of the manifest (8.8.1). `edition` and `root` are required by rules of their own.
-    static let manifest = Table(values: [
+    static let manifest = Table(rule: "8.8.1", values: [
         "edition": .typed(.integer, constant: true), "sourceLocale": .stringLiteral, "locales": .stringLiterals,
         "stringTable": .stringLiteral, "theme": .named(.theme), "themeChoices": .namedList(.theme),
         "root": .rootScreen, "imageHosts": .stringLiterals, "settings": .named(.settingsFile)
@@ -56,39 +59,40 @@ enum PropertyTables {
 
     /// The properties of each entry word of the manifest (8.8.1).
     static let entries: [String: Table] = [
-        "tab": Table(values: [
+        "tab": Table(rule: "8.8.1", values: [
             "title": .typed(.text, constant: false), "systemImage": .stringLiteral, "root": .rootScreen,
             "badge": .typed(.optional(.integer), constant: false),
             "role": .typed(.builtInEnumeration(.tabRole), constant: true)
         ], required: ["root", "systemImage", "title"]),
-        "backend": Table(values: [
+        "backend": Table(rule: "8.8.1", values: [
             "baseURL": .stringLiteral, "route": .typed(.builtInEnumeration(.route), constant: true),
             "credential": .stringLiteral, "writeBudget": .record(.writeBudget),
             "allowsSensitive": .typed(.bool, constant: true)
         ], required: ["baseURL", "route"]),
-        "link": Table(values: [
+        "link": Table(rule: "8.8.1", values: [
             "url": .url, "params": .map(.linkParameter),
             "opens": .typed(.builtInEnumeration(.linkDestination), constant: true)
         ], required: ["url"]),
-        "deepLink": Table(values: ["screen": .screenName, "confirm": .typed(.text, constant: false)],
-                          required: ["screen"])
+        "deepLink": Table(rule: "8.8.1", values: [
+            "screen": .screenName, "confirm": .typed(.text, constant: false)
+        ], required: ["screen"])
     ]
 
     /// The properties of a screen (8.8.2).
-    static let screen = Table(values: [
+    static let screen = Table(rule: "8.8.2", values: [
         "title": .typed(.text, constant: false),
         "titleDisplay": .typed(.builtInEnumeration(.titleDisplay), constant: true),
         "search": .record(.search), "componentTokens": .later("`componentTokens`")
     ], required: [])
 
     /// The properties of an alert (8.8.2, 8.11).
-    static let alert = Table(values: [
+    static let alert = Table(rule: "8.8.2", values: [
         "title": .typed(.text, constant: false), "message": .typed(.text, constant: false),
         "style": .typed(.builtInEnumeration(.alertStyle), constant: true)
     ], required: ["title"])
 
     /// The properties of an endpoint (8.8.5). Which of them each endpoint takes is ``endpointUses``.
-    static let endpoint = Table(values: [
+    static let endpoint = Table(rule: "8.8.5", values: [
         "backend": .typed(.entries(.backend), constant: true), "provider": .named(.provider),
         "socket": .typed(.entries(.backend), constant: true), "bundled": .stringLiteral,
         "method": .typed(.builtInEnumeration(.method), constant: true), "path": .url,

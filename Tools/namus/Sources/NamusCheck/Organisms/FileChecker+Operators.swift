@@ -24,7 +24,8 @@ extension FileChecker {
         case .doubleEquals, .notEquals:
             return equality(left, right, in: scope)
         case .lessThan, .lessThanOrEquals, .greaterThan, .greaterThanOrEquals:
-            return sameType([left, right], among: Self.ordered, expecting: nil, in: scope).map { _ in Typed(.bool) }
+            return sameType([left, right], among: Self.ordered, expecting: nil, rule: "8.5.5", in: scope)
+                .map { _ in Typed(.bool) }
         case .plus, .minus:
             let wanted = expected.flatMap { Self.additive.contains($0) ? $0 : nil }
             guard let first = value(left, expecting: wanted, in: scope) else { return nil }
@@ -34,13 +35,16 @@ extension FileChecker {
                 return Typed(.date)
             }
             guard let second = value(right, expecting: wanted, in: scope) else { return nil }
-            return unify([(left, first), (right, second)], among: Self.additive, in: scope).map { Typed($0) }
+            return unify([(left, first), (right, second)], among: Self.additive, rule: "8.5.5", in: scope)
+                .map { Typed($0) }
         case .asterisk:
             return product(left, right, expecting: expected, in: scope)
         case .slash:
-            return sameType([left, right], among: Self.numeric, expecting: expected, in: scope).map { Typed($0) }
+            return sameType([left, right], among: Self.numeric, expecting: expected, rule: "8.5.5", in: scope)
+                .map { Typed($0) }
         case .percent:
-            return sameType([left, right], among: [.integer], expecting: nil, in: scope).map { Typed($0) }
+            return sameType([left, right], among: [.integer], expecting: nil, rule: "8.5.5", in: scope)
+                .map { Typed($0) }
         default:
             return nil
         }
@@ -112,7 +116,7 @@ extension FileChecker {
                   accept(counted, at: count.0, as: .integer, in: scope) else { return nil }
             return Typed(.money)
         }
-        return unify([(left, first), (right, second)], among: Self.numeric, in: scope).map { Typed($0) }
+        return unify([(left, first), (right, second)], among: Self.numeric, rule: "8.5.5", in: scope).map { Typed($0) }
     }
 
     /// `!` and prefix `-` (8.5.5).
@@ -125,7 +129,7 @@ extension FileChecker {
             return nil
         }
         guard Self.numeric.union([.duration]).contains(type) else {
-            return mismatch(operand, "a number or a duration")
+            return mismatch(operand, "a number or a duration", rule: "8.5.5")
         }
         return Typed(type, constant: Self.isNegatedLiteral(node), literal: typed.literal)
     }
@@ -170,7 +174,7 @@ extension FileChecker {
         let parts = node.nodes
         guard parts.count == 2, let typed = value(parts[0], in: scope),
               let type = present(typed, at: parts[0], in: scope) else { return nil }
-        guard case .list(let element) = type else { return mismatch(parts[0], "a list") }
+        guard case .list(let element) = type else { return mismatch(parts[0], "a list", rule: "8.5.5") }
         return place(parts[1], as: .integer, in: scope).map { _ in Typed(element) }
     }
 
