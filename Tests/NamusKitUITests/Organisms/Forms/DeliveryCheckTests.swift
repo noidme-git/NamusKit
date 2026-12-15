@@ -160,22 +160,15 @@ struct DeliveryCheckTests {
         #expect(!free.contains(PriceFormat.amountAccessibility(Price(amount: 0, currencyCode: "INR"))))
     }
 
-    @Test("Drawn, a check that ends with an estimate announces it, even the same one again")
-    func announcesOutcome() {
-        let heard = HeardAnnouncements()
-        let log = ComponentLog()
-        func check(_ estimate: DeliveryEstimate?) -> some View {
-            DeliveryCheck(postalCode: .constant(Self.code), estimate: estimate) { _ in }
-                .environment(\.announcer, Announcer { heard.announce($0) })
-                .environment(\.locale, Locale(identifier: "en"))
-                .frame(width: 360)
-                .log(log.log)
-        }
-        let stage = Stage(check(nil))
-        stage.show(check(Self.deliverable))
-        #expect(heard.words == ["Delivery available"])
-        let own = log.sink.entries.filter { $0.category == DeliveryCheckEvents.category }.map(Written.init)
-        #expect(own == [Written(.info, "result deliverable=true payOnDelivery=true")])
+    /// "Deliver to 560001" was read as five hundred sixty thousand and one.
+    @Test("VoiceOver reads the code checked a character at a time, never as a number")
+    func deliverToSpelled() {
+        let spelled = Text("Deliver to \(Text(verbatim: Self.code).speechSpellsOutCharacters())", bundle: .module)
+        #expect(DeliveryCheckLook.deliverTo(Self.code) == spelled)
+        let unspelled = Text("Deliver to \(Text(verbatim: Self.code))", bundle: .module)
+        #expect(DeliveryCheckLook.deliverTo(Self.code) != unspelled, "the comparison tells them apart")
+        #expect(DeliveryCheckLook.deliverToAccessibility(Self.code) == .reading(.given(spelled)))
+        #expect(DeliveryCheckLook.deliverTo(Self.code).spokenWords == "Deliver to 560001")
     }
 
     @Test("Its words are the kit's")
@@ -190,7 +183,6 @@ struct DeliveryCheckTests {
         #expect(String(localized: DeliveryCheckLook.arrivesWords) == "Arrives")
         #expect(String(localized: DeliveryCheckLook.feeWords) == "Delivery fee")
         #expect(String(localized: DeliveryCheckLook.payOnDeliveryWords) == "Pay on delivery")
-        #expect(String(localized: DeliveryCheckLook.deliverTo(Self.code)) == "Deliver to 560001")
     }
 
     @Test(

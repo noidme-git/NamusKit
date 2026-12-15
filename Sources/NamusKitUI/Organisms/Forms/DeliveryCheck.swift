@@ -4,13 +4,16 @@ import SwiftUI
 /// A postal code field that checks whether, when and for how much a product can be delivered there.
 ///
 /// People type a code and tap Check, or press Return. Where the app's `isValid` refuses the code, the field takes
-/// danger's edge and says "Enter a valid postal code". Otherwise the app's `check` runs: the button gives way to a
-/// spinner, the field waits, and VoiceOver announces "In progress"; a check still running when the view goes away is
-/// cancelled. The app then passes its ``DeliveryEstimate``: where it delivers, the arrival, the fee, "Free" for none,
-/// and whether payment on delivery is taken show as facts; where it doesn't, "Not available here"; the app's notes
-/// follow either way. VoiceOver announces "Delivery available" or "Delivery not available here" as each check ends,
-/// even the same as the last. Where `check` throws, as when the network fails, the field says "Couldn't check delivery.
-/// Try again." With an estimate shown, the code shows as "Deliver to 560001" with Change, which brings the field back.
+/// danger's edge, says "Enter a valid postal code" and plays the theme's warning haptic. Otherwise the app's `check`
+/// runs: the button gives way to a spinner, the field waits, and VoiceOver announces "In progress"; a check still
+/// running when the view goes away is cancelled. The app then passes its ``DeliveryEstimate``: where it delivers, the
+/// arrival, the fee, "Free" for none, and whether payment on delivery is taken show as facts; where it doesn't, "Not
+/// available here"; the app's notes follow either way. VoiceOver announces "Delivery available" or "Delivery not
+/// available here" as each check ends, even the same as the last; an estimate the app passes with no check, such as one
+/// it kept for a saved address, shows without an announcement. Where `check` throws, as when the network fails, the
+/// field says "Couldn't check delivery. Try again." With an estimate shown, the code it answers shows as "Deliver to
+/// 560001" with Change, which brings the field back; where the app sets another code, the field and Check come back in
+/// place of the estimate, which answers the old one.
 ///
 /// ```swift
 /// DeliveryCheck(postalCode: $postalCode, estimate: delivery.estimate, isValid: { $0.count == 6 }, check: { code in
@@ -22,20 +25,21 @@ import SwiftUI
 /// - Interactions: type, Check or Return, Change.
 ///
 /// VoiceOver reads the field as a text field, by the app's label or "Postal code", the Check button by its title, "In
-/// progress" while the app checks, and the facts as label and value; the outcome is announced. At accessibility text
-/// sizes the button goes under the field. Every part starts at the leading edge, so it mirrors in right-to-left
-/// languages. The space between its parts comes from ``DeliveryCheckTokens``.
+/// progress" while the app checks, the code checked a character at a time, never as a number, and the facts as label
+/// and value; the outcome is announced. At accessibility text sizes the button goes under the field. Every part starts
+/// at the leading edge, so it mirrors in right-to-left languages. The space between its parts comes from
+/// ``DeliveryCheckTokens``.
 ///
-/// It writes to the log under "ui.delivery-check": at info Check and Change when a person taps them, and each outcome,
-/// with whether it delivers and takes payment on delivery; at debug a check starting; at warning a code the app's rule
-/// refuses; at error a `check` that threw, with the error's summary. Never the postal code. Its field writes its focus
-/// and validity under "ui.field".
+/// It writes to the log under "ui.delivery-check": at info Check and Change when a person taps them, and the outcome as
+/// each check ends, with whether it delivers and takes payment on delivery; at debug a check starting; at warning a
+/// code the app's rule refuses; at error a `check` that threw, with the error's summary. Never the postal code. Its
+/// field writes its focus and validity under "ui.field".
 ///
 /// Don't use it for a whole address: that's the app's address form, and an ``AddressCard`` to show one.
 ///
 /// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)`, a button in ``SecondaryButtonStyle``, a
 ///   spinner while it checks, ``FactRow``s, a ``StockStatusText``, errors in the ``CaptionLabelStyle`` with an
-///   ``Icon``, and Change in the ``TextButtonStyle``.
+///   ``Icon``, Change in the ``TextButtonStyle``, and the theme's warning haptic for a refused code.
 /// - Used by: an app's product pages and checkout.
 public struct DeliveryCheck: View {
     private let postalCode: Binding<String>
@@ -72,64 +76,58 @@ public struct DeliveryCheck: View {
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @FocusState private var isFocused: Bool
-    /// The code the app is checking; nil while no check runs.
-    @State private var checking: String?
-    /// Whether the last code tapped was refused by the app's rule.
-    @State private var isInvalid = false
-    /// Whether the last check threw.
-    @State private var didFail = false
-    /// Whether the person asked to change the code checked, which brings the field back.
-    @State private var isEditing = false
-    /// How many checks have ended without throwing: each one's outcome is told, even the same as the last.
-    @State private var finishedChecks = 0
+    /// Where the check is: the code it checks, the last error, Change, the checks that ended and the code they answer.
+    @State private var progress = DeliveryCheckProgress()
 
     /// The check.
     public var body: some View {
         let metrics = DeliveryCheckMetrics(theme.components.deliveryCheck, in: theme)
         let events = DeliveryCheckEvents(log: log)
+        let code = DeliveryCheckLook.trimmed(postalCode.wrappedValue)
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            if estimate == nil || isEditing || checking != nil {
+            if progress.showsEntry(hasEstimate: estimate != nil, code: code) {
                 entry(metrics: metrics, events: events)
-                if isInvalid {
+                if progress.isInvalid {
                     error(DeliveryCheckLook.invalidWords)
-                } else if didFail {
+                } else if progress.didFail {
                     error(DeliveryCheckLook.failedWords)
                 }
             } else {
-                checked(metrics: metrics, events: events)
+                checked(code, metrics: metrics, events: events)
             }
-            if let estimate, !isEditing {
+            if let estimate, progress.showsEstimate(code: code) {
                 DeliveryCheckEstimate(estimate: estimate)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: checking) {
-            guard let code = checking else { return }
+        .haptic(.warning, trigger: progress.refusals)
+        .task(id: progress.checking) {
+            guard let checking = progress.checking else { return }
             let outcome = await DeliveryCheckLook.run(
                 check,
-                code: code,
+                code: checking,
                 events: events,
                 locale: locale,
                 announcer: announcer
             )
-            guard outcome != .cancelled else { return }
-            didFail = outcome == .failed
-            if outcome == .finished {
-                isEditing = false
-                finishedChecks += 1
-            }
-            checking = nil
+            progress.end(outcome, of: checking)
         }
-        .onChange(of: DeliveryCheckMoment(estimate: estimate, finishedChecks: finishedChecks)) {
-            // The app's estimate changes while its check runs; the check's end tells it once.
-            guard checking == nil, let estimate else { return }
+        .onChange(of: progress.finishedChecks) {
+            // Each check that ends tells the app's estimate, even the same as the last; one the app changes on its
+            // own tells nothing.
+            guard let estimate else { return }
             DeliveryCheckLook.tell(estimate, events: events, locale: locale, announcer: announcer)
+        }
+        .onChange(of: estimate != nil, initial: true) { _, hasEstimate in
+            // An estimate the app shows with no check answers the code it shows with.
+            if hasEstimate {
+                progress.estimateShown(for: code)
+            }
         }
         .onChange(of: postalCode.wrappedValue) {
             // The person typing takes the last error away; the app setting the code doesn't.
             if isFocused {
-                isInvalid = false
-                didFail = false
+                progress.typed()
             }
         }
     }
@@ -138,6 +136,8 @@ public struct DeliveryCheck: View {
     private func entry(metrics: DeliveryCheckMetrics, events: DeliveryCheckEvents) -> some View {
         let line = theme.sideBySideLayout(spacing: metrics.spacing, stackedSpacing: metrics.spacing)
         let name = label ?? Text(DeliveryCheckLook.postalCodeWords)
+        let isChecking = progress.checking != nil
+        let checkAccessibility = DeliveryCheckLook.checkAccessibility(isChecking: isChecking)
         return line {
             TextField(text: postalCode, prompt: name) {
                 name
@@ -147,45 +147,52 @@ public struct DeliveryCheck: View {
             .autocorrectionDisabled()
             .submitLabel(.done)
             .onSubmit { startChecking(events: events) }
-            .disabled(checking != nil)
-            .fieldSurface(isFocused: isFocused, isInvalid: isInvalid)
+            .disabled(isChecking)
+            .fieldSurface(isFocused: isFocused, isInvalid: progress.isInvalid)
             .frame(maxWidth: .infinity)
             Button {
                 startChecking(events: events)
             } label: {
                 ZStack {
                     Text(DeliveryCheckLook.checkWords)
-                        .opacity(checking == nil ? 1 : 0)
-                    if checking != nil {
+                        .opacity(isChecking ? 0 : 1)
+                    if isChecking {
                         ProgressView()
                     }
                 }
             }
             .buttonStyle(.secondary)
-            .disabled(checking != nil || DeliveryCheckLook.trimmed(postalCode.wrappedValue).isEmpty)
-            .viewAccessibility(DeliveryCheckLook.checkAccessibility(isChecking: checking != nil))
+            .disabled(isChecking || DeliveryCheckLook.trimmed(postalCode.wrappedValue).isEmpty)
+            .viewAccessibility(checkAccessibility) { (_: DeliveryCheckLook.Action) in
+                startChecking(events: events)
+            }
         }
     }
 
-    /// The code checked, "Deliver to 560001", with Change.
-    private func checked(metrics: DeliveryCheckMetrics, events: DeliveryCheckEvents) -> some View {
+    /// The `code` checked, "Deliver to 560001", with Change.
+    private func checked(_ code: String, metrics: DeliveryCheckMetrics, events: DeliveryCheckEvents) -> some View {
         let line = theme.sideBySideLayout(spacing: metrics.spacing, stackedSpacing: metrics.spacing)
+        let change = {
+            DeliveryCheckLook.change(events: events)
+            progress.change()
+            isFocused = true
+        }
         return line {
             Label {
-                Text(DeliveryCheckLook.deliverTo(DeliveryCheckLook.trimmed(postalCode.wrappedValue)))
+                DeliveryCheckLook.deliverTo(code)
             } icon: {
                 Icon(systemImage: DeliveryCheckLook.deliverToSymbol, coloring: .inherited)
             }
             .textRole(.body)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                DeliveryCheckLook.change(events: events)
-                isEditing = true
-                isFocused = true
-            } label: {
+            .viewAccessibility(DeliveryCheckLook.deliverToAccessibility(code))
+            Button(action: change) {
                 Text(DeliveryCheckLook.changeWords)
             }
             .buttonStyle(TextButtonStyle())
+            .viewAccessibility(DeliveryCheckLook.changeAccessibility) { (_: DeliveryCheckLook.Action) in
+                change()
+            }
         }
     }
 
@@ -201,31 +208,15 @@ public struct DeliveryCheck: View {
 
     /// Starts checking the typed code, where the app's rule takes it and no check is running.
     private func startChecking(events: DeliveryCheckEvents) {
-        guard checking == nil else { return }
-        switch DeliveryCheckLook.tapCheck(
+        guard progress.checking == nil else { return }
+        progress.begin(DeliveryCheckLook.tapCheck(
             code: postalCode.wrappedValue,
             isValid: isValid,
             events: events,
             locale: locale,
             announcer: announcer
-        ) {
-        case .nothing:
-            break
-        case .invalid:
-            isInvalid = true
-            didFail = false
-        case .checking(let code):
-            isInvalid = false
-            didFail = false
-            checking = code
-        }
+        ))
     }
-}
-
-/// What a delivery check tells when it changes: the app's estimate, and how many checks have ended.
-private struct DeliveryCheckMoment: Equatable {
-    let estimate: DeliveryEstimate?
-    let finishedChecks: Int
 }
 
 /// The app's estimate under a delivery check: its facts where it delivers, "Not available here" where it doesn't, then

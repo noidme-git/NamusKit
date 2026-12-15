@@ -7,6 +7,14 @@ import SwiftUI
 /// ``run(_:code:events:locale:announcer:)``, ``tell(_:events:locale:announcer:)`` and ``change(events:)``, which
 /// write to the log and announce. None writes the postal code.
 enum DeliveryCheckLook {
+    /// What VoiceOver's activation of a delivery check's buttons asks for, as a tap does.
+    enum Action: Hashable, Sendable {
+        /// Check the code typed.
+        case check
+        /// Bring the field back to change the code checked.
+        case change
+    }
+
     /// What a tap on Check starts.
     enum Start: Equatable {
         /// Nothing: no code typed.
@@ -130,9 +138,22 @@ enum DeliveryCheckLook {
         return facts
     }
 
-    /// What VoiceOver hears of the Check button: "In progress" as its value while the app checks.
+    /// What VoiceOver hears of the Check button: "In progress" as its value while the app checks. Activating it
+    /// checks, as a tap does.
     static func checkAccessibility(isChecking: Bool) -> ViewAccessibility {
-        ViewAccessibility(value: isChecking ? InProgressAnnouncement.value : nil)
+        ViewAccessibility(
+            value: isChecking ? InProgressAnnouncement.value : nil,
+            activation: ViewAccessibility.ActionValue(Action.check)
+        )
+    }
+
+    /// What VoiceOver hears of Change: its title, as the system reads a button. Activating it brings the field back, as
+    /// a tap does.
+    static let changeAccessibility = ViewAccessibility(activation: ViewAccessibility.ActionValue(Action.change))
+
+    /// What VoiceOver hears of the code checked: "Deliver to", then `code` a character at a time, as one element.
+    static func deliverToAccessibility(_ code: String) -> ViewAccessibility {
+        .reading(.given(deliverTo(code)))
     }
 }
 

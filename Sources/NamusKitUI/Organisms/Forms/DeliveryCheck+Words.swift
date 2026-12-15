@@ -122,10 +122,11 @@ extension DeliveryCheckLook {
         )
     }
 
-    /// "Deliver to 560001": the postal code checked, shown with Change.
-    static func deliverTo(_ code: String) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "Deliver to \(code)",
+    /// "Deliver to 560001": the postal code checked, shown with Change. VoiceOver reads the code a character at a
+    /// time, as a code is read, never as a number.
+    static func deliverTo(_ code: String) -> Text {
+        Text(
+            "Deliver to \(Text(verbatim: code).speechSpellsOutCharacters())",
             bundle: #bundle,
             comment: "The postal code a product's delivery was checked for, beside a Change button: Deliver to 560001."
         )

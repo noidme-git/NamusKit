@@ -100,10 +100,12 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``DeliveryCheck`` for a code given as the app's text, then shows the app's estimate, and taps Check with
-    /// a refused code and a taken one, runs a check that fails, and taps Change, through the seams its button, its
-    /// task and its Change button call, and returns what it writes.
+    /// Draws a ``DeliveryCheck`` for a code given as the app's text, without an estimate and with the app's, which
+    /// shows untold, then taps Check with a refused code and a taken one, runs a check that fails, ends one with the
+    /// app's estimate and taps Change, through the seams its button, its task and its Change button call, and returns
+    /// what it writes.
     static func driveDeliveryCheck(_ log: Log) -> [Written] {
+        let estimate = DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)
         func check(_ estimate: DeliveryEstimate?) -> some View {
             DeliveryCheck(postalCode: .constant(appText), estimate: estimate) { _ in }
                 .environment(\.announcer, Announcer { _ in })
@@ -111,7 +113,7 @@ extension LogCoverageTests {
                 .log(log)
         }
         let stage = Stage(check(nil))
-        stage.show(check(DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)))
+        stage.show(check(estimate))
         let events = DeliveryCheckEvents(log: log)
         let quiet = Announcer { _ in }
         let english = Locale(identifier: "en")
@@ -130,13 +132,14 @@ extension LogCoverageTests {
             announcer: quiet
         )
         events.checkFailed(DeliveryCheckFailure.offline)
+        DeliveryCheckLook.tell(estimate, events: events, locale: english, announcer: quiet)
         DeliveryCheckLook.change(events: events)
         return [
-            Written(.info, "result deliverable=true payOnDelivery=true"),
             Written(.warning, "invalidFormat"),
             Written(.info, "checkTapped"),
             Written(.debug, "checking"),
             Written(.error, "checkFailed error=DeliveryCheckFailure.offline"),
+            Written(.info, "result deliverable=true payOnDelivery=true"),
             Written(.info, "changeTapped")
         ]
     }
