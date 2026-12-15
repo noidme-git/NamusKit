@@ -106,6 +106,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.grid-template` | ``GridTemplate`` | a list template's entries, without `rowCount`; `columns` at debug, with how many columns it lays out |
 | `ui.detail-template` | ``DetailTemplate`` | `appeared`, `phaseChanged`, `disappeared`, `failedShown` and `refreshPulled`, as a list template's; `sectionVisible`, with the section's position from 0, the first time each section comes into view |
 | `ui.step-flow-template` | ``StepFlowTemplate`` | `appeared` and `disappeared`; `navigated`, with the steps it moved from and to, numbered from 1; `stepBlocked` at warning, with the step people tried to go on from |
+| `ui.settings-template` | ``SettingsTemplate`` | `appeared`, `phaseChanged`, `disappeared` and `failedShown`, as a list template's; `rowTapped` at info, with the positions of the row's section and of the row in it, from 0; `searched` at debug, with how many rows a search found, as it starts and each time that changes; never what was typed |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles

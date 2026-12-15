@@ -10,6 +10,7 @@ extension LogCoverageTests {
         case .gridTemplate, .gridTemplateLoading: .writes(.gridTemplate)
         case .detailTemplate: .writes(.detailTemplate)
         case .stepFlowTemplate: .writes(.stepFlowTemplate)
+        case .settingsTemplate: .writes(.settingsTemplate)
         }
     }
 
@@ -137,4 +138,35 @@ extension LogCoverageTests {
             Written(.warning, "stepBlocked step=2")
         ]
     }
+
+    /// Draws a ``SettingsTemplate`` with its three rows, then searched down to one, then gone; then taps a row through
+    /// the seam its rows' buttons call.
+    static func driveSettingsTemplate(_ log: Log) -> [Written] {
+        func settings(query: String, rows: Int, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                SettingsTemplate(searchText: .constant(query)) {
+                    Section {
+                        ForEach(0..<rows, id: \.self) { row in
+                            Text(verbatim: "\(appText) \(row)")
+                        }
+                    } header: {
+                        Text(verbatim: appText)
+                    }
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(settings(query: "", rows: 3))
+        stage.show(settings(query: appText, rows: 1))
+        stage.show(settings(query: appText, rows: 1, isShown: false))
+        SettingsTemplateEvents(log: log).rowTapped(TemplateRowPosition(section: 0, index: 2))
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "searched resultCount=1"),
+            Written(.notice, "disappeared"),
+            Written(.info, "rowTapped section=0 index=2")
+        ]
+    }
+
 }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
-/// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; and
-/// a flow of steps on its second step, with its progress and bar.
+/// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
+/// flow of steps on its second step, with its progress and bar; and a settings page.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -12,6 +12,7 @@ enum TemplateSample: String, CaseIterable {
     case gridTemplateLoading
     case detailTemplate
     case stepFlowTemplate
+    case settingsTemplate
 }
 
 /// One of the template samples, drawn a phone's width with the theme above it.
@@ -99,6 +100,40 @@ struct TemplateSampleView: View {
                 ActionBar(primary: BarAction(Text(verbatim: "Continue")) { flow.next() })
             }
             .frame(width: Self.width, height: Self.height)
+        case .settingsTemplate:
+            pageSample
+                .frame(width: Self.width, height: Self.height)
+        }
+    }
+
+    /// The samples of the templates that draw the app's sections.
+    @ViewBuilder
+    private var pageSample: some View {
+        switch sample {
+        case .settingsTemplate:
+            SettingsTemplate {
+                Section {
+                    ListRow(Text(verbatim: "Notifications")) {
+                        IconTile(Icon(systemImage: "bell.badge.fill"), fill: .danger)
+                    }
+                    ListRow(Text(verbatim: "Privacy")) {
+                        IconTile(Icon(systemImage: "hand.raised.fill"), fill: .accent)
+                    }
+                }
+                Section {
+                    Toggle(isOn: .constant(true)) { ListRow(Text(verbatim: "Read receipts")) }
+                } footer: {
+                    Text(verbatim: "Turn off to keep others from seeing when you've read their messages.")
+                }
+            } header: {
+                ListRow(Text(verbatim: "Asha Rao"), subtitle: Text(verbatim: "Available")) {
+                    Avatar("Asha Rao", size: .large)
+                }
+            }
+        case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
+             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate:
+            // Drawn by the body itself.
+            EmptyView()
         }
     }
 

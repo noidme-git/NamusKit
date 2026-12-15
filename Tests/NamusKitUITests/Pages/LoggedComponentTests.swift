@@ -147,6 +147,8 @@ enum LoggedComponent: String, CaseIterable {
     case detailTemplate
     /// ``StepFlowTemplate``: its phase, each move between steps, and each try to go on from a step that won't let it.
     case stepFlowTemplate
+    /// ``SettingsTemplate``: its phase, a failure shown, each tap on a row, and how many rows a search found.
+    case settingsTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -220,6 +222,7 @@ enum LoggedComponent: String, CaseIterable {
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category
         case .stepFlowTemplate: StepFlowTemplateEvents.category
+        case .settingsTemplate: SettingsTemplateEvents.category
         }
     }
 
