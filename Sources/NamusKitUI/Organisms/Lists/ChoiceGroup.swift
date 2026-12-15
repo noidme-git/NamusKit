@@ -363,20 +363,6 @@ enum ChoiceGroupLook {
     }
 }
 
-/// A choice group's spacing where it's drawn: its tokens over the theme's.
-struct ChoiceGroupMetrics: Hashable {
-    /// The space under the title, and between each row's mark and its content.
-    let spacing: CGFloat
-    /// The space around each row's content, inside the card.
-    let padding: CGFloat
-
-    /// The metrics of a choice group with `tokens` in `theme`.
-    init(_ tokens: ChoiceGroupTokens, in theme: ResolvedTheme) {
-        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
-        padding = TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.medium)
-    }
-}
-
 #Preview("Choice group") {
     struct Slot: Identifiable {
         let id: String
