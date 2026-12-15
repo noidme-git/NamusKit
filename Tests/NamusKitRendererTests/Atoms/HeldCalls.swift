@@ -163,18 +163,3 @@ final class HeldLinks: InAppLinkOpener {
         (try? await opens.call()) ?? false
     }
 }
-
-extension TestRun {
-    /// Returns whether `task` ended, waiting until it does, or until the waiting task is cancelled, as the suite's
-    /// time limit cancels it: awaiting a task's value alone would hang a test whose list never ends.
-    func ended(_ task: Task<Void, Never>) async -> Bool {
-        let (ends, end) = AsyncStream<Void>.makeStream()
-        let watcher = Task {
-            await task.value
-            end.finish()
-        }
-        for await _ in ends {}
-        watcher.cancel()
-        return !Task.isCancelled
-    }
-}

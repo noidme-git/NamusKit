@@ -205,7 +205,7 @@ struct LogCoverageTests {
         await run.recorder.waitUntilHeld(1)
         await run.run("tap", on: buttons[5], in: session)
         await run.recorder.release()
-        await held.value
+        #expect(await run.ended(held))
         run.links.opensInside = false
         await run.run("tap", on: buttons[3], in: session)
         expectEntry(run, .warning, "renderer.actions", "Refused link.open: notUserAction")

@@ -88,7 +88,7 @@ struct ActionTests {
         #expect(session.notice == .unavailable)
         #expect(run.entries("renderer.actions").contains { $0.message == "Refused message.send: busy" })
         await run.recorder.release()
-        await first.value
+        #expect(await run.ended(first))
         #expect(await run.recorder.calls.count == 1)
     }
 
@@ -120,7 +120,7 @@ struct ActionTests {
         #expect(run.start("tap", on: buttons[1], in: session) == nil)
         #expect(run.entries("renderer.actions").contains { $0.level == .debug && $0.message.hasPrefix("Dropped tap") })
         await run.recorder.release()
-        await first.value
+        #expect(await run.ended(first))
         #expect(await run.recorder.calls.count == 1)
         #expect(run.start("tap", on: buttons[1], in: session) != nil)
     }
@@ -134,7 +134,7 @@ struct ActionTests {
         #expect(session.pendingLink?.destination.host == "help.example.com")
         #expect(run.links.outside.isEmpty)
         session.answerPendingLink(true)
-        await task.value
+        #expect(await run.ended(task))
         #expect(run.links.outside == [URL(string: "https://help.example.com/articles/a-1")])
         #expect(state("outcome", in: session) == .string("opened"))
     }
@@ -144,7 +144,7 @@ struct ActionTests {
         let task = try #require(run.start("tap", on: buttons[2], in: session))
         await run.until { session.pendingLink != nil }
         session.answerPendingLink(false)
-        await task.value
+        #expect(await run.ended(task))
         #expect(run.links.outside.isEmpty)
         #expect(state("outcome", in: session) == .string("declined"))
         #expect(session.notice == nil)
@@ -180,7 +180,7 @@ struct ActionTests {
         let option = try #require(session.definition?.alerts["confirmSend"]?.options.first)
         let task = try #require(run.runtime.runner.choose(option, in: session))
         #expect(session.alert == nil)
-        await task.value
+        #expect(await run.ended(task))
         #expect(await run.recorder.calls.map(\.name) == ["message.send"])
     }
 }
@@ -238,7 +238,7 @@ struct LinkHostTests {
         await run.until { session.pendingLink != nil }
         #expect(session.pendingLink?.destination.host == "127.0.0.1")
         session.answerPendingLink(false)
-        await task.value
+        #expect(await run.ended(task))
         #expect(run.links.outside.isEmpty)
     }
 }

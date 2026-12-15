@@ -69,7 +69,7 @@ struct LifetimeTests {
         goBack(run)
         #expect(session.isStopped)
         await run.recorder.release()
-        await task.value
+        #expect(await run.ended(task))
         #expect(run.runtime.appState.value(of: "flag") == .bool(false))
         #expect(run.runtime.navigation.paths[NavigationModel.stackID]?.isEmpty == true)
         #expect(run.entries("renderer.actions").contains { $0.level == .debug && $0.message.hasPrefix("Ended an action list") })
@@ -90,7 +90,7 @@ struct LifetimeTests {
         let task = try #require(run.start("tap", on: buttons[1], in: session))
         await run.until { session.pendingLink != nil }
         goBack(run)
-        await task.value
+        #expect(await run.ended(task))
         #expect(session.pendingLink == nil)
         #expect(run.links.outside.isEmpty)
         #expect(run.runtime.appState.value(of: "flag") == .bool(false))
@@ -101,7 +101,7 @@ struct LifetimeTests {
         let (session, _) = try await startOnNext(run)
         goBack(run)
         let task = try #require(run.runtime.runner.start(.disappear, of: session))
-        await task.value
+        #expect(await run.ended(task))
         #expect(run.runtime.appState.value(of: "left") == .bool(true))
         #expect(run.runtime.navigation.paths[NavigationModel.stackID]?.isEmpty == true)
         #expect(run.entries("renderer.actions").contains { $0.level == .warning && $0.message == "Skipped navigating: the list runs as its screen leaves" })
@@ -112,7 +112,7 @@ struct LifetimeTests {
         let (session, _) = try await startOnNext(run)
         #expect(run.runtime.navigation.push(ScreenInstance(screen: "home")))
         let task = try #require(run.runtime.runner.start(.disappear, of: session))
-        await task.value
+        #expect(await run.ended(task))
         #expect(!session.isStopped)
         #expect(run.runtime.appState.value(of: "left") == .bool(true))
         #expect(run.runtime.navigation.paths[NavigationModel.stackID]?.map(\.screen) == ["next", "home"])
@@ -160,8 +160,8 @@ struct LifetimeTests {
         #expect(session.run(RunningList(isLeaving: true)) {} == nil)
         leavingEnd.finish()
         stayingEnd.finish()
-        await leaving.value
-        await staying.value
+        #expect(await run.ended(leaving))
+        #expect(await run.ended(staying))
     }
 
     @Test func aHostLetGoWhileACapabilityRunsEndsTheListQuietly() async throws {
@@ -183,7 +183,7 @@ struct LifetimeTests {
         }
         #expect(released == nil)
         await recorder.release()
-        await task.value
+        #expect(await TestRun.ended(task))
         #expect(await recorder.calls.map(\.name) == ["note.save"])
     }
 
@@ -213,7 +213,7 @@ struct LifetimeTests {
         #expect(released == nil, sourceLocation: sourceLocation)
         #expect(task.isCancelled, sourceLocation: sourceLocation)
         await recorder.release()
-        await task.value
+        #expect(await TestRun.ended(task), sourceLocation: sourceLocation)
     }
 
     @Test func lettingTheRuntimeGoCancelsAListStillRunningAfterItTookItsOwnScreenAway() async throws {
@@ -263,7 +263,7 @@ struct LifetimeTests {
         let cell = try #require(session.sources["products"])
         cell.report(.failed())
         let task = try #require(run.runtime.runner.retry("products", in: session))
-        await task.value
+        #expect(await run.ended(task))
         await run.until { cell.state.phase == .loaded }
         #expect(run.entries("renderer.actions").contains { $0.level == .info && $0.message == "Ran retry on products" })
     }
@@ -272,7 +272,7 @@ struct LifetimeTests {
         let run = try await Self.shop()
         let session = try await run.top()
         let task = try #require(run.runtime.runner.retry("missing", in: session))
-        await task.value
+        #expect(await run.ended(task))
         #expect(run.entries("renderer.data").contains { $0.level == .warning && $0.message == "Source missing can't reload: it isn't listening" })
     }
 }

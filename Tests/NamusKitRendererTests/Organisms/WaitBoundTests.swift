@@ -20,7 +20,7 @@ struct WaitBoundTests {
     /// clears it in its `finally`, and writes how its wait ended to `app.outcome`: `done`, or the `error.kind` its
     /// `catch` reads. The last two take their own screen away first, by going back or by dismissing it.
     enum Effect: Int, CaseIterable {
-        case work, purchase, send, reload, scan, openInApp, askPermission, share, openOutside, pay, keep
+        case work, purchase, send, fetch, reload, scan, openInApp, askPermission, share, openOutside, pay, keep
         case backThenPay, dismissThenPay
 
         /// The effect's members, besides its `then`, `catch` and `finally`.
@@ -29,6 +29,7 @@ struct WaitBoundTests {
             case .work: #""do": "work.run""#
             case .purchase: #""do": "purchase.buy""#
             case .send: #""do": "api.send", "endpoint": "wait.save""#
+            case .fetch: #""do": "api.send", "endpoint": "wait.fetch""#
             case .reload: #""do": "data.reload", "source": "items""#
             case .scan: #""do": "camera.scan""#
             case .openInApp: #""do": "link.open", "link": "order", "with": { "orderID": "o-1" }"#
@@ -70,7 +71,7 @@ struct WaitBoundTests {
         "state": { "outcome": { "type": "string", "initial": "" }, "busy": { "type": "bool", "initial": false } }
         """#),
         "themes/brand.namus.json": MiniProject.theme,
-        "data/wait.namus.json": #"{ "namus": "0.1", "kind": "data", "id": "wait", "endpoints": { "save": { "backend": "api", "method": "GET", "path": ["items"], "response": "string", "timeout": "PT3S" } }, "sources": { "items": { "provider": "messages.conversations" } } }"#,
+        "data/wait.namus.json": #"{ "namus": "0.1", "kind": "data", "id": "wait", "endpoints": { "save": { "backend": "api", "method": "GET", "path": ["items"], "response": "string", "timeout": "PT3S" }, "fetch": { "backend": "api", "method": "GET", "path": ["items"], "response": "string" } }, "sources": { "items": { "provider": "messages.conversations" } } }"#,
         "screens/home.namus.json": MiniProject.screen("home", body: #"{ "type": "Spacer" }"#),
         "screens/next.namus.json": MiniProject.screen("next", extra: #""data": { "items": { "source": "wait.items" } }, "on": { "disappear": \#(Effect.keep.list) },"#, body: #"{ "type": "VStack", "children": [ \#(buttons.joined(separator: ", ")) ] }"#)
     ])
@@ -127,6 +128,8 @@ struct WaitBoundTests {
         case exclusiveCapability
         /// `api.send` to an endpoint with a `timeout` of its own.
         case endpoint
+        /// `api.send` to an endpoint that states no `timeout`: the standard one.
+        case standardEndpoint
         /// `data.reload` of a source: the load time.
         case reload
         /// The status of a capability's permission, which the system never gives: the standard time.
@@ -141,6 +144,7 @@ struct WaitBoundTests {
             case .capability: .work
             case .exclusiveCapability: .purchase
             case .endpoint: .send
+            case .standardEndpoint: .fetch
             case .reload: .reload
             case .permissionStatus: .scan
             case .inAppLink: .openInApp
@@ -149,7 +153,7 @@ struct WaitBoundTests {
 
         var limit: Duration {
             switch self {
-            case .capability, .permissionStatus, .inAppLink: .seconds(5)
+            case .capability, .standardEndpoint, .permissionStatus, .inAppLink: .seconds(5)
             case .exclusiveCapability: .seconds(2)
             case .endpoint: .seconds(3)
             case .reload: .seconds(7)
@@ -162,6 +166,7 @@ struct WaitBoundTests {
             case .capability: ("renderer.actions", "work.run failed: it didn't end within 5.0 seconds")
             case .exclusiveCapability: ("renderer.actions", "purchase.buy failed: it didn't end within 2.0 seconds")
             case .endpoint: ("renderer.actions", "api.send failed: wait.save didn't answer within 3.0 seconds")
+            case .standardEndpoint: ("renderer.actions", "api.send failed: wait.fetch didn't answer within 5.0 seconds")
             case .reload: ("renderer.data", "Source items failed to reload: it didn't end within 7.0 seconds")
             case .permissionStatus: ("renderer.actions", "camera.scan failed: the camera permission's status didn't come within 5.0 seconds")
             case .inAppLink: ("renderer.actions", "link.open failed: no route opened the link order within 5.0 seconds")
@@ -173,7 +178,7 @@ struct WaitBoundTests {
             switch self {
             case .capability: await held.work.waitForArrivals(count)
             case .exclusiveCapability: await held.purchase.waitForArrivals(count)
-            case .endpoint: await held.backends.calls.waitForArrivals(count)
+            case .endpoint, .standardEndpoint: await held.backends.calls.waitForArrivals(count)
             case .reload: await held.data.reloads.waitForArrivals(count)
             case .permissionStatus: await held.permissions.statuses.waitForArrivals(count)
             case .inAppLink: await held.links.opens.waitForArrivals(count)

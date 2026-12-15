@@ -53,7 +53,7 @@ extension LogCoverageTests {
         let task = try #require(late.start("tap", on: save, in: session))
         await late.recorder.waitUntilHeld(1)
         late.clock.advance(by: .seconds(1))
-        await task.value
+        #expect(await late.ended(task))
         await late.recorder.release()
         expectEntry(late, .error, "renderer.actions", "note.save failed: it didn't end within 1.0 seconds")
         await late.until(logged: { $0.level == .warning && $0.message == "note.save succeeded after its timeout: its result was dropped" })
@@ -70,7 +70,7 @@ extension LogCoverageTests {
         let task = try #require(run.start("tap", on: save, in: session))
         await run.recorder.waitUntilHeld(1)
         run.hosted.eraseKeptState()
-        await task.value
+        #expect(await run.ended(task))
         await run.recorder.release()
         await run.until(logged: { $0.message.hasPrefix("note.save succeeded after") || $0.message.hasPrefix("note.save ended after") })
         expectEntry(run, .info, "renderer.actions", "note.save was cancelled")
@@ -113,7 +113,7 @@ extension LogCoverageTests {
         await run.clock.waitForSleepers(count: sleeping + 1)
         let settling = try #require(timeline.settling)
         run.clock.advance(by: RendererLimits.standard.sourceArgumentsDelay)
-        await settling.value
+        #expect(await run.ended(settling))
         await loader.waitForRequests(3)
         loader.send(.loaded(.list([SourceListenerTests.message("m-1", text: "Hello \u{202E}secret")])), on: 2)
         await run.until { session.sources["timeline"]?.state.value == .list([]) }

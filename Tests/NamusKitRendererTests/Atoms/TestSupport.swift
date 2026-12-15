@@ -62,64 +62,6 @@ enum TestRegistrations {
     }
 }
 
-/// Records each capability call, and lets a test hold calls open or make them fail.
-actor CapabilityRecorder {
-    /// One call: the capability and its arguments.
-    struct Call: Equatable {
-        let name: String
-        let arguments: [Identifier: Value]
-    }
-
-    private(set) var calls: [Call] = []
-    private var failures: [String: any Error] = [:]
-    private var holding: Set<String> = []
-    private var held: [CheckedContinuation<Void, Never>] = []
-    private var heldWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-    private var result: Value = .null
-
-    /// Makes calls of `name` throw `error`.
-    func fail(_ name: String, with error: any Error = RecordedFailure()) { failures[name] = error }
-
-    /// Holds calls of `name` open until ``release()``.
-    func hold(_ name: String) { holding.insert(name) }
-
-    /// Makes calls return `value`.
-    func returns(_ value: Value) { result = value }
-
-    /// Lets every held call finish.
-    func release() {
-        holding.removeAll()
-        let waiting = held
-        held.removeAll()
-        for call in waiting { call.resume() }
-    }
-
-    /// How many calls are held open now.
-    var heldCount: Int { held.count }
-
-    /// Returns once `count` calls are held open.
-    func waitUntilHeld(_ count: Int) async {
-        guard held.count < count else { return }
-        await withCheckedContinuation { heldWaiters.append((count, $0)) }
-    }
-
-    func call(_ name: String, _ arguments: [Identifier: Value]) async throws -> Value {
-        calls.append(Call(name: name, arguments: arguments))
-        if holding.contains(name) {
-            await withCheckedContinuation { continuation in
-                held.append(continuation)
-                let ready = heldWaiters.filter { $0.count <= held.count }
-                heldWaiters.removeAll { $0.count <= held.count }
-                for waiter in ready { waiter.continuation.resume() }
-            }
-        }
-        if let error = failures[name] { throw error }
-        return result
-    }
-
-    struct RecordedFailure: Error {}
-}
-
 // MARK: Projects
 
 /// A project held in memory, as path and JSON text, with a String Catalog of ``words``.
@@ -388,7 +330,8 @@ struct TestRun {
         )
     }
 
-    /// Runs the list `node` holds for `event` in `session` and waits for it to end. Returns whether it ran.
+    /// Runs the list `node` holds for `event` in `session` and waits for it to end, or until the waiting task is
+    /// cancelled, as ``ended(_:)`` does. Returns whether it ran and ended.
     @discardableResult
     func run(
         _ event: Identifier,
@@ -397,8 +340,25 @@ struct TestRun {
         isUserAction: Bool = true
     ) async -> Bool {
         guard let task = start(event, on: node, in: session, isUserAction: isUserAction) else { return false }
-        await task.value
-        return true
+        return await ended(task)
+    }
+
+    /// Returns whether `task` ended, waiting until it does, or until the waiting task is cancelled, as the suite's
+    /// time limit cancels it: awaiting a task's value alone would hang a test whose task never ends.
+    func ended(_ task: Task<Void, Never>) async -> Bool {
+        await Self.ended(task)
+    }
+
+    /// ``ended(_:)``, for a test with no run at hand.
+    static func ended(_ task: Task<Void, Never>) async -> Bool {
+        let (ends, end) = AsyncStream<Void>.makeStream()
+        let watcher = Task {
+            await task.value
+            end.finish()
+        }
+        for await _ in ends {}
+        watcher.cancel()
+        return !Task.isCancelled
     }
 
     /// Returns once `condition` holds, woken by the observed state it reads changing, never by polling. A condition

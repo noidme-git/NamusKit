@@ -176,8 +176,7 @@ enum SystemFixture {
     /// A run of the shop example on its product screen, with `backends` answering, and its add button; its
     /// `addToCart` endpoint declares `maxResponseBytes` when it's given.
     static func productScreen(
-        backends: ScriptedBackends?,
-        limits: RendererLimits = .standard,
+        backends: ScriptedBackends,
         maxResponseBytes: Int? = nil
     ) async throws -> (TestRun, ScreenSession, ResolvedNode) {
         var contents = try ExampleProjects.contents("shop")
@@ -196,8 +195,7 @@ enum SystemFixture {
             contents: contents,
             strings: try ExampleProjects.strings(contents),
             allowing: ["api.send"],
-            data: ["shop.product": [.loaded(ShopContent.product())], "shop.products": [.loaded(ShopContent.rows)]],
-            limits: limits
+            data: ["shop.product": [.loaded(ShopContent.product())], "shop.products": [.loaded(ShopContent.rows)]]
         ) { $0.backends = backends }
         let product = ScreenInstance(screen: "product", arguments: ["productID": .string("p-1")])
         #expect(run.runtime.navigation.push(product))
