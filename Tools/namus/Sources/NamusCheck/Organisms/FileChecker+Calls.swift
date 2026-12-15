@@ -60,6 +60,9 @@ struct CallParameter: Sendable {
     let input: Vocabulary.Input
     /// Where its value goes, which says whether it takes a sensitive one (8.6).
     var sink = FlowSink.open
+    /// The place of 8.9.1 its argument stands in when the argument is a call that draws a view rather than a value:
+    /// the `fallback` modifier's (8.9.3). Nil for a value.
+    var drawnAt: TypeNamePlace?
 }
 
 extension FileChecker {
@@ -261,8 +264,13 @@ extension FileChecker {
         }
     }
 
-    /// Holds an argument's or a property's value to its parameter (8.9.2, CheckValue).
+    /// Holds an argument's or a property's value to its parameter (8.9.2, CheckValue). An argument that draws a view
+    /// is the call 8.9.1 says it is.
     mutating func checkValue(_ node: SyntaxNode, for parameter: CallParameter, in scope: LocalScope) {
+        if let place = parameter.drawnAt {
+            drawnArgument(node, at: place, in: scope)
+            return
+        }
         if parameter.input == .binding {
             guard node.kind == .bindingReference else {
                 report(.bindingRequired, at: node.span, rule: "8.9.2", "This parameter takes a binding to a state: "

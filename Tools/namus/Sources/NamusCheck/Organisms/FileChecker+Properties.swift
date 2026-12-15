@@ -61,9 +61,9 @@ extension FileChecker {
         case .namedList(let what):
             stringNames(value, what)
         case .rootScreen:
-            rootScreen(value)
+            rootScreen(value, in: scope)
         case .screenName:
-            screenName(value)
+            screenName(value, in: scope)
         case .map(let values):
             map(value, of: values, in: scope)
         case .record(let record):
@@ -195,77 +195,42 @@ extension FileChecker {
                        closing: arguments?.ownTokens.last.map(span) ?? calleeNode.span, in: scope)
     }
 
-    /// A screen call (8.9.1): a screen of the project or a native screen, with its arguments.
+    /// The argument of `navigate.push` or `navigate.present` (8.11.2): a call of a screen or a native screen (8.9.1),
+    /// with its arguments.
     mutating func screenCall(_ node: SyntaxNode, in scope: LocalScope) {
         guard node.kind == .callExpression, let calleeNode = node.nodes.first, calleeNode.kind == .nameExpression,
               let token = calleeNode.tokens.first else {
-            _ = mismatch(node, "a call of a screen, such as `Home()`")
+            _ = mismatch(node, "a call of a screen, such as `Home()`", rule: "8.11.2")
             return
         }
-        guard let parameters = screen(calleeNode) else { return }
+        guard let parameters = screen(calleeNode, at: .navigation, in: scope) else { return }
         let arguments = node.node(.arguments)
         checkArguments(arguments, of: parameters, forAtomOrComponent: false,
                        closing: arguments?.ownTokens.last.map(span) ?? span(token), in: scope)
     }
 
-    /// A root (8.8.1): a call, with no arguments, of a screen with no parameters, which is shown with none. Any other
-    /// call is N0401 at the value.
-    private mutating func rootScreen(_ node: SyntaxNode) {
+    /// A root (8.8.1): a call, with no arguments, of a screen with no parameters, which is shown with none (8.9.1).
+    /// Any other call is N0401 at the value.
+    private mutating func rootScreen(_ node: SyntaxNode, in scope: LocalScope) {
         let form = "a call, with no arguments, of a screen with no parameters, such as `Home()`"
         guard node.kind == .callExpression, let calleeNode = node.nodes.first, calleeNode.kind == .nameExpression
         else {
-            _ = mismatch(node, form)
+            _ = mismatch(node, form, rule: "8.8.1")
             return
         }
-        guard let parameters = screen(calleeNode) else { return }
+        guard let parameters = screen(calleeNode, at: .root, in: scope) else { return }
         let arguments = node.node(.arguments)?.nodes.filter { $0.kind == .argument } ?? []
         if !arguments.isEmpty || !parameters.isEmpty {
-            _ = mismatch(node, form)
+            _ = mismatch(node, form, rule: "8.8.1")
         }
     }
 
-    /// A screen's name, written without arguments.
-    private mutating func screenName(_ node: SyntaxNode) {
+    /// A deep link's `screen` (8.8.1): a screen's name, written without arguments (8.9.1).
+    private mutating func screenName(_ node: SyntaxNode, in scope: LocalScope) {
         guard node.kind == .nameExpression, node.tokens.count == 1 else {
-            _ = mismatch(node, "a screen's name")
+            _ = mismatch(node, "a screen's name", rule: "8.8.1")
             return
         }
-        _ = screen(node)
-    }
-
-    /// The parameters of the screen the name `node` names, whose resolution the model keeps; nil, after N0301, when
-    /// it names none.
-    mutating func screen(_ node: SyntaxNode) -> [CallParameter]? {
-        guard let token = node.tokens.first else { return nil }
-        guard let screen = screen(named: text(token)) else {
-            reportUnknownScreen(text(token), at: span(token))
-            return nil
-        }
-        model.resolutions[CheckedModel.NodeID(node, in: tree)] = screen.resolution
-        return screen.parameters
-    }
-
-    /// The screen `name` names where 8.9.1 takes one, of the project or native, with its parameters; nil when there
-    /// is none.
-    func screen(named name: String) -> (resolution: Resolution, parameters: [CallParameter])? {
-        if context.scope.types[name]?.kind == .screen {
-            return (.screen(name), parameters(of: context.signatures.parameters[name] ?? []))
-        }
-        guard let native = context.vocabulary.nativeScreen(named: name) else { return nil }
-        return (.nativeScreen(native.id), native.parameters.map {
-            CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
-                          input: $0.input, sink: Self.sink(of: $0))
-        })
-    }
-
-    /// N0301 about `name`, where a screen is taken (8.4.3).
-    private mutating func reportUnknownScreen(_ name: String, at span: SourceSpan) {
-        if global(name) != nil {
-            report(.unknownScreen, at: span, rule: "8.9.1", found: name, "`\(name)` isn't a screen.")
-            return
-        }
-        let screens = context.scope.types.values.filter { $0.kind == .screen }.map(\.name)
-            + context.vocabulary.nativeScreens.map(\.typeName)
-        reportUnknown(.unknownScreen, name, at: span, among: screens, "among the screens")
+        _ = screen(node, at: .deepLink, in: scope)
     }
 }

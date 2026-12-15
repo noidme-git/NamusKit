@@ -10,4 +10,23 @@ enum NamedType: Hashable, Sendable {
     case atom(String)
     /// A record or an enumeration type, of the project or of the vocabulary.
     case type(String)
+
+    /// What it names, as a message says it.
+    var kind: String {
+        switch self {
+        case .screen: "a screen"
+        case .nativeScreen: "a native screen"
+        case .component: "a component"
+        case .atom: "an atom"
+        case .type: "a type"
+        }
+    }
+
+    /// Whether it names a screen of the project or a native screen.
+    var isScreen: Bool {
+        switch self {
+        case .screen, .nativeScreen: true
+        case .component, .atom, .type: false
+        }
+    }
 }

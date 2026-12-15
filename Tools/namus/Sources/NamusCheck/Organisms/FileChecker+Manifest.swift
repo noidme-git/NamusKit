@@ -126,13 +126,13 @@ extension FileChecker {
     }
 
     /// A deep link's pattern, the string literal `token`, whose interpolations each name a parameter of the link's
-    /// `screen` (8.8.1): another is N0407, with the parameters as candidates. At step 5, a pattern that names one
-    /// twice, names one whose type has no place in a URL, or leaves out one that isn't optional is N0607 at the
-    /// pattern (8.12), as 0.1 §9 holds a deep link.
+    /// `screen` (8.8.1), the screen its check kept in the model: another is N0407, with the parameters as candidates.
+    /// At step 5, a pattern that names one twice, names one whose type has no place in a URL, or leaves out one that
+    /// isn't optional is N0607 at the pattern (8.12), as 0.1 §9 holds a deep link.
     private mutating func deepLinkPattern(_ token: Token, screen: SyntaxNode?) {
-        guard let screen, screen.kind == .nameExpression, let name = screen.tokens.first.map(text),
-              let parameters = self.screen(named: name)?.parameters, let value = tree.value(ofString: token)
-        else { return }
+        guard let screen, case .screen(let name)? = model.resolutions[CheckedModel.NodeID(screen, in: tree)],
+              let value = tree.value(ofString: token) else { return }
+        let parameters = parameters(of: context.signatures.parameters[name] ?? [])
         var named: [CallParameter] = []
         for case .interpolation(let path, let range) in value.parts {
             guard let parameter = parameters.first(where: { $0.name == path }) else {

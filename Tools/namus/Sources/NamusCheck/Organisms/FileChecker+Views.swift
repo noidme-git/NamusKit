@@ -22,6 +22,8 @@ extension FileChecker {
                      labelled("hidden", .bool), labelled("isHeader", .bool), labelled("combine", .bool),
                      labelled("sortPriority", .integer, constant: true)],
             "disabled": [positional("value", .bool)],
+            "fallback": [CallParameter(name: "view", type: nil, isPositional: true, isRequired: true, input: .value,
+                                       drawnAt: .fallback)],
             "frame": [labelled("width", .builtInEnumeration(.sizing), constant: true),
                       labelled("height", .builtInEnumeration(.sizing), constant: true),
                       labelled("alignment", .builtInEnumeration(.frameAlignment), constant: true)],
@@ -99,43 +101,64 @@ extension FileChecker {
         }
     }
 
-    /// A call of an atom or a component in a view (8.9.1).
+    /// A view statement's call of an atom or a component (8.9.1), and its modifiers (8.9.3).
     mutating func viewCall(_ node: SyntaxNode, in scope: LocalScope) {
         guard let calleeNode = node.node(.callee) else { return }
         let names = calleeNode.ownTokens.filter { $0.kind == .name }
         guard let last = names.last else { return }
-        let closing = node.node(.arguments)?.ownTokens.last.map(span) ?? span(last)
         guard names.count == 1 else {
             reportLater("a qualified component name", at: calleeNode.span)
             return
         }
-        let name = text(last)
-        if let atom = context.vocabulary.atoms.first(where: { $0.name == name }) {
-            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .atom(name)
-            checkArguments(node.node(.arguments), of: Self.parameters(of: atom), forAtomOrComponent: true,
-                           closing: closing, in: scope)
+        guard drawnCall(node, callee: calleeNode, name: last, at: .view, in: scope) else { return }
+        modifiers(node.nodes.filter { $0.kind == .modifier }, in: scope)
+    }
+
+    /// The argument of a parameter whose argument draws a view at `place`: the `fallback` modifier's one view call
+    /// (8.9.3). A call of one name is checked as a view statement's call is (8.9.1), and one of a qualified TypeName
+    /// is chapter 10's, as in a view. Any other argument is an expression, whose own rules give its first error
+    /// (8.5.6), and a value is N0401.
+    mutating func drawnArgument(_ node: SyntaxNode, at place: TypeNamePlace, in scope: LocalScope) {
+        if node.kind == .callExpression, let callee = node.nodes.first, let names = Self.names(of: callee),
+           let last = names.last, names.count == 1 || text(last).first?.isUppercase == true {
+            if names.count == 1 {
+                _ = drawnCall(node, callee: callee, name: last, at: place, in: scope)
+            } else {
+                reportLater("a qualified component name", at: callee.span)
+            }
+            return
+        }
+        guard value(node, in: scope) != nil else { return }
+        _ = mismatch(node, "a call of an atom or a component, such as `ProgressView()`", rule: "8.9.3")
+    }
+
+    /// The call `node` of an atom or a component where a view is drawn, at `place` (8.9.1), its callee the node
+    /// `callee` holding the one name `name`. An atom's call matches its parameters (8.9.2), fills its block and gets
+    /// a name for VoiceOver (8.10.1); a component's matches its parameters and draws what decides it (8.6), and a
+    /// block on it is chapter 10's. False when the callee names neither, which is reported.
+    private mutating func drawnCall(
+        _ node: SyntaxNode, callee: SyntaxNode, name: Token, at place: TypeNamePlace, in scope: LocalScope
+    ) -> Bool {
+        let arguments = node.node(.arguments)
+        let closing = arguments?.ownTokens.last.map(span) ?? span(name)
+        switch typeNameCall(name, callee: callee, at: place, in: scope) {
+        case .atom(let atomName)?:
+            guard let atom = context.vocabulary.atoms.first(where: { $0.name == atomName }) else { return false }
+            checkArguments(arguments, of: Self.parameters(of: atom), forAtomOrComponent: true, closing: closing,
+                           in: scope)
             callBlock(node.node(.callBlock), of: atom, in: scope)
-            accessibleName(of: node, atom, at: calleeNode.span)
-        } else if let declared = context.scope.types[name], declared.kind == .component {
-            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .component(name)
-            checkArguments(node.node(.arguments), of: parameters(of: context.signatures.parameters[name] ?? []),
+            accessibleName(of: node, atom, at: callee.span)
+        case .component(let component)?:
+            checkArguments(arguments, of: parameters(of: context.signatures.parameters[component] ?? []),
                            forAtomOrComponent: true, closing: closing, in: scope)
-            decideComponent(name, at: calleeNode.span, in: scope)
+            decideComponent(component, at: callee.span, in: scope)
             if let block = node.node(.callBlock), let open = block.tokens.first {
                 reportLater("a block on a call of a component", at: span(open))
             }
-        } else if context.scope.types[name]?.kind == .screen
-                    || context.vocabulary.nativeScreen(named: name) != nil {
-            report(.wrongCallee, at: calleeNode.span, rule: "8.9.1", "A screen isn't drawn inside another view: "
-                   + "open it with `navigate.push(\(name)())`.")
-            return
-        } else {
-            let components = context.scope.types.values.filter { $0.kind == .component }.map(\.name)
-            reportUnknown(.unknownComponent, name, at: span(last), among: context.vocabulary.atoms.map(\.name)
-                          + components, "among the atoms and components")
-            return
+        default:
+            return false
         }
-        modifiers(node.nodes.filter { $0.kind == .modifier }, in: scope)
+        return true
     }
 
     /// The parameters of an atom (8.9.2): its one unlabelled property first, then the others.
@@ -271,12 +294,6 @@ extension FileChecker {
         let modifier = text(name)
         if modifier == "componentTokens" {
             reportLater("`componentTokens`", at: span(name))
-            return
-        }
-        if modifier == "fallback" {
-            for argument in node.node(.arguments)?.nodes ?? [] where argument.kind == .argument {
-                if let call = argument.nodes.first { _ = value(call, in: scope) }
-            }
             return
         }
         guard let parameters = Self.modifierParameters[modifier] else {
