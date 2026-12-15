@@ -56,12 +56,12 @@ public struct ZoomableImage: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var zoom = ZoomGeometry.fit
-    /// The size the picture is drawn at, fitting the frame, as its image tells once it shows: what a zoom keeps to.
-    @State private var pictureSize: CGSize?
     /// The pinch in progress: its last magnification and the band it began in; nil between pinches.
     @State private var pinch: ZoomGesture?
     /// The drag in progress: its last translation and the band it began in; nil between drags.
     @State private var drag: ZoomGesture?
+    /// The size the picture is drawn at, fitting the frame, as its image tells once it shows: what a zoom keeps to.
+    @State private var pictureSize: CGSize?
     /// Whether a pinch is in progress: it turns false whenever one ends, also where the system cancelled it.
     @GestureState private var isPinching = false
     /// Whether a drag is in progress: it turns false whenever one ends, also where the system cancelled it.
