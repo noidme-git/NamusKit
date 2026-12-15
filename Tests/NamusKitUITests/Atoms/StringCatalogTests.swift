@@ -73,7 +73,11 @@ struct StringCatalogTests {
         // Media controls.
         "Playback position", "Mute", "Unmute", "Picture in Picture",
         // Lists people search, and lists of what happened.
-        "Search", "No results", "Unread"
+        "Search", "No results", "Unread",
+        // The screen before a system permission.
+        "Continue", "Open Settings", "It's turned off. You can turn it on in Settings.",
+        "Only part of it is allowed. You can allow more in Settings.",
+        "This device doesn't allow it, so it can't be turned on here."
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

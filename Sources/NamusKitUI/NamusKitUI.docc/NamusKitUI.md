@@ -466,6 +466,7 @@ it's made of and what uses it.
 
 - ``FormField``
 - ``FeatureRow``
+- ``PermissionPrompt``
 - ``GatedContent``
 
 ### Organisms: entry, feedback and people

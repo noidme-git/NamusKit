@@ -2955,6 +2955,35 @@
         }
       }
     },
+    "Continue" : {
+      "comment" : "The button on a screen that explains why an app wants the camera, photos, contacts or location, which goes on to the system's own question. It never says Allow: the system's question does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जारी रखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொடர்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కొనసాగించండి"
+          }
+        }
+      }
+    },
     "Copied" : {
       "comment" : "What VoiceOver announces once a coupon code, an ID or a link is copied to the pasteboard.",
       "localizations" : {
@@ -4144,6 +4173,35 @@
         }
       }
     },
+    "It's turned off. You can turn it on in Settings." : {
+      "comment" : "Under the reasons on a screen that explains why an app wants the camera, photos, contacts or location, once the person has said no: where they can change that.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's turned off. You can turn it on in Settings."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह बंद है। आप इसे सेटिंग्स में चालू कर सकते हैं।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இது முடக்கப்பட்டுள்ளது. அமைப்புகளில் இதை இயக்கலாம்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇది ఆఫ్‌లో ఉంది. మీరు దీన్ని సెట్టింగ్‌లలో ఆన్ చేయవచ్చు."
+          }
+        }
+      }
+    },
     "Learn more" : {
       "comment" : "A button after a short note under a setting or a form; it opens a sheet with the full explanation.",
       "localizations" : {
@@ -4961,6 +5019,64 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Only part of it is allowed. You can allow more in Settings." : {
+      "comment" : "Under the reasons on a screen that explains why an app wants something, such as the person's photos, when they allowed only some of it: where they can allow more.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only part of it is allowed. You can allow more in Settings."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इसका केवल एक हिस्सा अनुमत है। आप सेटिंग्स में और अनुमति दे सकते हैं।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இதன் ஒரு பகுதி மட்டுமே அனுமதிக்கப்பட்டுள்ளது. அமைப்புகளில் மேலும் அனுமதிக்கலாம்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దీనిలో కొంత భాగానికి మాత్రమే అనుమతి ఉంది. మీరు సెట్టింగ్‌లలో మరింత అనుమతించవచ్చు."
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "comment" : "The button on a screen that explains why an app wants something the person turned off, which opens the app's page in the Settings app, where they can turn it on.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सेटिंग्स खोलें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அமைப்புகளைத் திற"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సెట్టింగ్‌లను తెరవండి"
           }
         }
       }
@@ -7213,6 +7329,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ కోడ్ చెల్లదు"
+          }
+        }
+      }
+    },
+    "This device doesn't allow it, so it can't be turned on here." : {
+      "comment" : "Under the reasons on a screen that explains why an app wants something, such as the camera, when Screen Time or whoever manages the device doesn't allow it, and the person can't change that.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device doesn't allow it, so it can't be turned on here."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह डिवाइस इसकी अनुमति नहीं देता, इसलिए इसे यहाँ चालू नहीं किया जा सकता।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்தச் சாதனம் இதை அனுமதிக்காததால், இங்கே இதை இயக்க முடியாது."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ పరికరం దీన్ని అనుమతించదు, కాబట్టి దీన్ని ఇక్కడ ఆన్ చేయలేరు."
           }
         }
       }

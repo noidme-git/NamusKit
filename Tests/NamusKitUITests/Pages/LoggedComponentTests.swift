@@ -146,6 +146,8 @@ enum LoggedComponent: String, CaseIterable {
     case optionSearchList
     /// ``NotificationRow``: an entry opened or deleted, its identifier redacted.
     case notificationRow
+    /// ``PermissionPrompt``: the status it shows with and its changes, Continue and Open Settings.
+    case permissionPrompt
     /// ``FactList``: all the facts shown.
     case factList
     /// ``PriceBreakdown``: how many lines it shows, and the details hidden or shown.
@@ -240,6 +242,7 @@ enum LoggedComponent: String, CaseIterable {
         case .choiceGroup: ChoiceGroupEvents.category
         case .optionSearchList: OptionSearchListEvents.category
         case .notificationRow: NotificationRowEvents.category
+        case .permissionPrompt: PermissionPromptEvents.category
         case .factList: FactListEvents.category
         case .priceBreakdown: PriceBreakdownEvents.category
         case .ratingBreakdown: RatingBreakdownEvents.category

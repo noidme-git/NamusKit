@@ -87,6 +87,8 @@ extension AccessibilityCoverageTests {
             .element(NotificationRowLook.unreadAccessibility)
         case .notificationRowRead:
             .element(NotificationRowLook.accessibility(canDelete: true))
+        case .permissionPrompt, .permissionPromptDenied:
+            .element(PermissionPromptLook.titleAccessibility)
         }
     }
 }
@@ -123,6 +125,8 @@ extension LogCoverageTests {
             .writes(.linkConfirmation)
         case .notificationRow, .notificationRowRead:
             .writes(.notificationRow)
+        case .permissionPrompt, .permissionPromptDenied:
+            .writes(.permissionPrompt)
         }
     }
 }

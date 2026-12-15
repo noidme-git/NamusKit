@@ -65,3 +65,27 @@ extension LogCoverageTests {
         ]
     }
 }
+
+extension LogCoverageTests {
+    /// Draws a ``PermissionPrompt`` before the system asked, then after a no, and runs Open Settings through the seam
+    /// its button calls, and returns what it writes. Continue's seam is async, so its test drives it.
+    static func drivePermissionPrompt(_ log: Log) -> [Written] {
+        func prompt(_ status: PermissionStatus) -> some View {
+            PermissionPrompt(Text(verbatim: appText), systemImage: "camera.fill", status: status) {
+                Text(verbatim: appText)
+            } request: {
+            } openSettings: {
+            }
+            .frame(width: 360, height: 640)
+            .log(log)
+        }
+        let stage = Stage(prompt(.notDetermined))
+        stage.show(prompt(.denied))
+        PermissionPromptLook.openSettings(status: .denied, events: PermissionPromptEvents(log: log)) {}
+        return [
+            Written(.notice, "shown status=notDetermined"),
+            Written(.debug, "statusChanged from=notDetermined to=denied"),
+            Written(.info, "settingsTapped status=denied")
+        ]
+    }
+}

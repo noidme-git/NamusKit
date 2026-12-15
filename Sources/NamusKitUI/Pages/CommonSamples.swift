@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components every kind of app shows: the footnote, the feature row, gated content, the sponsored
-/// mark, the banner's bar style, links that ask before they open and an entry in a list of what happened.
+/// mark, the banner's bar style, links that ask before they open, an entry in a list of what happened and the screen
+/// before a system permission.
 enum CommonSample: String, CaseIterable {
     case footnote
     case footnoteLearnMore
@@ -16,6 +17,8 @@ enum CommonSample: String, CaseIterable {
     case linkConfirmation
     case notificationRow
     case notificationRowRead
+    case permissionPrompt
+    case permissionPromptDenied
 }
 
 /// One of the common samples, drawn with the theme above it.
@@ -114,6 +117,24 @@ struct CommonSampleView: View {
             } onDelete: {
             }
             .frame(width: Self.width)
+        case .permissionPrompt:
+            permissionPrompt(.notDetermined)
+        case .permissionPromptDenied:
+            permissionPrompt(.denied)
         }
+    }
+
+    /// The screen before the camera's permission, with `status`.
+    private func permissionPrompt(_ status: PermissionStatus) -> some View {
+        PermissionPrompt(Text(verbatim: "Take photos and videos"), systemImage: "camera.fill", status: status) {
+            FeatureRow(
+                Text(verbatim: "Share a moment"),
+                detail: Text(verbatim: "Send photos the moment you take them."),
+                systemImage: "photo"
+            )
+        } request: {
+        } openSettings: {
+        }
+        .frame(width: Self.width, height: 520)
     }
 }
