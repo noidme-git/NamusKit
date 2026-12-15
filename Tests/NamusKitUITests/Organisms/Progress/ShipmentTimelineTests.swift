@@ -310,4 +310,23 @@ extension ShipmentTimelineTests {
         #expect(announced.count == 1, "as it arrived, and not again as it's drawn again")
         #expect(Self.own(log).filter { $0.level == .warning }.count == 1, "its problem written once")
     }
+
+    /// The tracking was drawn straight on the screen, where the catalogue draws it on a card.
+    @Test("It's drawn on the theme's card: the space above its parts shows the card's colour")
+    func card() throws {
+        let look = SurfaceLook(SurfaceRequest(role: .card), in: Theme.solid, appearance: .light)
+        guard case .color(let card)? = look.fill else {
+            Issue.record("The solid theme's card has a colour of its own")
+            return
+        }
+        let view = ShipmentTimeline(Self.delivered, arrival: Text(verbatim: "Delivered"))
+            .frame(width: 360)
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+        let pixels = try #require(OffscreenDrawing.image(of: view, scale: 2).flatMap(Pixels.init))
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        let padding = ShipmentTimelineMetrics(ShipmentTimelineTokens(), in: theme).padding
+        // At 2 pixels to the point, the middle of the padding is as many pixels down as the padding has points.
+        #expect(pixels.shows(card, column: pixels.width / 2, row: Int(padding)))
+    }
 }
