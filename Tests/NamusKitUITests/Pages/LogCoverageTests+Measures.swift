@@ -23,6 +23,7 @@ extension LogCoverageTests {
         case .sharedContactCard, .sharedContactCardKnown, .sharedContactCardYou: .writes(.sharedContactCard)
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
         case .fileCard, .fileCardOnDevice: .writes(.fileCard)
+        case .pollCard, .pollCardResults: .writes(.pollCard)
         }
     }
 
@@ -176,6 +177,24 @@ extension LogCoverageTests {
         _ = Stage(MediaMosaic(MediaSampleView.album(6), onOpen: open).frame(width: 240).log(log))
         MediaMosaicLook.open(2, events: MediaMosaicEvents(log: log), onOpen: open)
         return [Written(.info, "opened index=2")]
+    }
+
+    /// Draws a poll with its results, then votes, takes a vote back and opens View votes through the seams they call,
+    /// and returns what it writes.
+    static func drivePollCard(_ log: Log) -> [Written] {
+        let options = ShareSampleView.pollOptions(hasResults: true)
+        let vote: (PollOption.ID) -> Void = { _ in }
+        _ = Stage(PollCard(Text(verbatim: appText), options: options, total: 4, onVote: vote).log(log))
+        let events = PollCardEvents(log: log)
+        PollCardLook.tap(options[1], index: 1, events: events, onVote: vote)
+        PollCardLook.tap(options[0], index: 0, events: events, onVote: vote)
+        PollCardLook.viewVotes(events: events) {}
+        return [
+            Written(.debug, "results shown=true"),
+            Written(.info, "voted index=1"),
+            Written(.info, "unvoted index=0"),
+            Written(.info, "viewVotesTapped")
+        ]
     }
 
     /// Draws a ``FileCard`` waiting to download, then opens it through the seam its tap calls, and returns what it

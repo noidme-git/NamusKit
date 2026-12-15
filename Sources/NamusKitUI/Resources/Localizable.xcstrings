@@ -7843,6 +7843,35 @@
         }
       }
     },
+    "Poll closed" : {
+      "comment" : "Small words under a poll's question once it has closed: no one can vote or change a vote.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poll closed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पोल बंद हो गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வாக்கெடுப்பு முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పోల్ ముగిసింది"
+          }
+        }
+      }
+    },
     "Postal code" : {
       "comment" : "The name of a field on a product's page where the person types the postal code, such as a PIN code, of where they want it delivered, to check whether and when it can be.",
       "localizations" : {
@@ -9028,6 +9057,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "భద్రతా కోడ్"
+          }
+        }
+      }
+    },
+    "Select one" : {
+      "comment" : "Small words under a poll's question where people vote for one of its options.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select one"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एक चुनें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒன்றைத் தேர்ந்தெடுக்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఒకటి ఎంచుకోండి"
+          }
+        }
+      }
+    },
+    "Select one or more" : {
+      "comment" : "Small words under a poll's question where people may vote for several of its options.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select one or more"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एक या अधिक चुनें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒன்று அல்லது அதற்கு மேல் தேர்ந்தெடுக்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఒకటి లేదా అంతకంటే ఎక్కువ ఎంచుకోండి"
           }
         }
       }
@@ -11154,6 +11241,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ప్రొఫైల్ చూడండి"
+          }
+        }
+      }
+    },
+    "View votes" : {
+      "comment" : "The button under a poll's results in a conversation or a group that shows who voted for each option.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View votes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वोट देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வாக்குகளைக் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఓట్లను చూడండి"
           }
         }
       }

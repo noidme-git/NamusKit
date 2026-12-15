@@ -258,6 +258,8 @@ extension Theme {
         public var fileCard = FileCardTokens()
         /// How an album of photos and videos spaces its tiles.
         public var mediaMosaic = MediaMosaicTokens()
+        /// How a poll's card spaces its question, what may be chosen, its options and View votes.
+        public var pollCard = PollCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

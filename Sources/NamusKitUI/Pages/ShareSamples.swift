@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components for what people share or check with each other: a place, a contact
-/// someone shared, a document and a security code two people compare.
+/// someone shared, a document, a poll and a security code two people compare.
 enum ShareSample: String, CaseIterable {
     case placeRow
     case placeRowCurrentLocation
@@ -13,6 +13,8 @@ enum ShareSample: String, CaseIterable {
     case securityCodeCardChanged
     case fileCard
     case fileCardOnDevice
+    case pollCard
+    case pollCardResults
 }
 
 /// One of the sharing samples, drawn with the theme above it.
@@ -28,6 +30,17 @@ struct ShareSampleView: View {
     static let fileName = "Lease agreement.pdf"
     static let fileDetail = Text(verbatim: "PDF · 12 pages · 2.4 MB")
     private static let nothing = {}
+    static let pollQuestion = Text(verbatim: "Where shall we meet?")
+    private static let vote: (PollOption.ID) -> Void = { _ in }
+
+    /// Two options, with their votes and the person's choice where the results show.
+    static func pollOptions(hasResults: Bool) -> [PollOption] {
+        [
+            PollOption(id: "station", title: Text(verbatim: "The station"), voteCount: hasResults ? 3 : nil,
+                       isChosen: hasResults),
+            PollOption(id: "cafe", title: Text(verbatim: "The café"), voteCount: hasResults ? 1 : nil)
+        ]
+    }
 
     var body: some View {
         switch sample {
@@ -71,6 +84,17 @@ struct ShareSampleView: View {
                 systemImage: "doc.richtext",
                 transfer: sample == .fileCard ? .notStarted(byteCount: 2_400_000) : .complete,
                 onOpen: Self.nothing
+            )
+            .frame(width: Self.width)
+        case .pollCard, .pollCardResults:
+            let hasResults = sample == .pollCardResults
+            PollCard(
+                Self.pollQuestion,
+                options: Self.pollOptions(hasResults: hasResults),
+                total: hasResults ? 4 : 0,
+                allowsMultiple: hasResults,
+                onVote: Self.vote,
+                onViewVotes: hasResults ? Self.nothing : nil
             )
             .frame(width: Self.width)
         }

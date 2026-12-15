@@ -20,7 +20,7 @@ extension View {
     ///   ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``, ``MatchHighlightText``,
     ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``ParticipantGrid``, ``PaymentMethodRow``, ``PeoplePicker``,
-    ///   ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollOptionRow``, ``PreferenceForm``,
+    ///   ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``, ``PreferenceForm``,
     ///   ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``, ``ProfileTile``,
     ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBar``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
     ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,

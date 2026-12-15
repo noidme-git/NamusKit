@@ -57,6 +57,9 @@ extension AccessibilityCoverageTests {
         case .fileCard, .fileCardOnDevice:
             // One button by the file's name, its line as the value; the download beside it is the overlay's own.
             .element(FileCardLook.accessibility(name: ShareSampleView.fileName, detail: ShareSampleView.fileDetail))
+        case .pollCard, .pollCardResults:
+            // A group named by the question; in it each option's own button, then View votes.
+            .element(PollCardLook.accessibility(question: ShareSampleView.pollQuestion))
         }
     }
 

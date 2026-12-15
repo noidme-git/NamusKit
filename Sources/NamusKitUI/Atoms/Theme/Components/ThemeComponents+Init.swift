@@ -115,6 +115,7 @@ extension Theme.Components {
     ///   - composer: How a composer pads and spaces its parts, and how many lines its field grows to.
     ///   - fileCard: How a file's card spaces its parts.
     ///   - mediaMosaic: How an album of photos and videos spaces its tiles.
+    ///   - pollCard: How a poll's card spaces its parts.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -227,7 +228,8 @@ extension Theme.Components {
         preferenceForm: PreferenceFormTokens = PreferenceFormTokens(),
         composer: ComposerTokens = ComposerTokens(),
         fileCard: FileCardTokens = FileCardTokens(),
-        mediaMosaic: MediaMosaicTokens = MediaMosaicTokens()
+        mediaMosaic: MediaMosaicTokens = MediaMosaicTokens(),
+        pollCard: PollCardTokens = PollCardTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -341,5 +343,6 @@ extension Theme.Components {
         self.composer = composer
         self.fileCard = fileCard
         self.mediaMosaic = mediaMosaic
+        self.pollCard = pollCard
     }
 }

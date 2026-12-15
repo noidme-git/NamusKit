@@ -241,6 +241,8 @@ enum LoggedComponent: String, CaseIterable {
     case fileCard
     /// ``MediaMosaic``: a tap on a tile, with its position.
     case mediaMosaic
+    /// ``PollCard``: votes and votes taken back, with the option's place, View votes, and whether results show.
+    case pollCard
     /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
     /// their kind.
     case mediaViewer
@@ -359,6 +361,7 @@ enum LoggedComponent: String, CaseIterable {
         case .bubble: BubbleEvents.category
         case .fileCard: FileCardEvents.category
         case .mediaMosaic: MediaMosaicEvents.category
+        case .pollCard: PollCardEvents.category
         case .mediaViewer: MediaViewerEvents.category
         }
     }

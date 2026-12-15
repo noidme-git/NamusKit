@@ -298,6 +298,7 @@ it's made of and what uses it.
 - ``ComposerTokens``
 - ``FileCardTokens``
 - ``MediaMosaicTokens``
+- ``PollCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -552,6 +553,7 @@ it's made of and what uses it.
 - ``BubbleSender``
 - ``BubbleForwarding``
 - ``FileCard``
+- ``PollCard``
 
 ### Organisms: media
 

@@ -312,6 +312,7 @@ extension LogCoverageTests {
         case .bubble: driveBubble(log)
         case .fileCard: driveFileCard(log)
         case .mediaMosaic: driveMediaMosaic(log)
+        case .pollCard: drivePollCard(log)
         case .mediaViewer: driveMediaViewer(log)
         }
     }
