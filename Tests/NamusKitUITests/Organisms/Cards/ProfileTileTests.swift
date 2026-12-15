@@ -105,10 +105,12 @@ struct ProfileTileTests {
         let standard = ProfileTileMetrics(ProfileTileTokens(), in: theme)
         #expect(standard.padding == theme.spacing.small)
         #expect(standard.spacing == theme.spacing.xxSmall)
-        #expect(standard.photoAspectRatio == 3.0 / 4.0)
+        // Typed, since two float literals divided compare as Doubles through AnyHashable, never equal to a CGFloat.
+        #expect(standard.photoAspectRatio == CGFloat(3) / 4)
         let custom = ProfileTileMetrics(ProfileTileTokens(padding: 20, photoAspectRatio: 1), in: theme)
         #expect(custom.padding == TokenSafety.length((20 * theme.density.scale).rounded()))
         #expect(custom.photoAspectRatio == 1)
-        #expect(ProfileTileMetrics(ProfileTileTokens(photoAspectRatio: -2), in: theme).photoAspectRatio == 3.0 / 4.0)
+        let unusable = ProfileTileMetrics(ProfileTileTokens(photoAspectRatio: -2), in: theme)
+        #expect(unusable.photoAspectRatio == CGFloat(3) / 4)
     }
 }
