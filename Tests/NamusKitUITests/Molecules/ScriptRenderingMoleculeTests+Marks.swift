@@ -130,4 +130,22 @@ extension ScriptRenderingMoleculeTests {
         // Cut short, the word and the word with more after it end alike, in an ellipsis; shrunk, they differ.
         #expect(ScriptDrawing.differ(narrow, try drawn(sample.label + "W")), "cut short at \(width) points")
     }
+
+    @Test(
+        "A watermark's words, tiled across a view, draw inside it",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func watermark(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        for words in [sample.label, sample.title] {
+            // A clear view, so all that's drawn is the mark.
+            let picture = Color.clear.frame(width: Self.photo.width, height: Self.photo.height)
+            let drawn = try ScriptDrawing.draw(picture.watermark(Text(verbatim: words)), textSize: textSize)
+            #expect(drawn.pixels.isVisible(inside: drawn.frame), "the words draw: \(words)")
+            #expect(!drawn.overflows, "drawn outside the view: \(words)")
+        }
+    }
+
+    /// The size of the photo the overlays are drawn over, in points: as wide as a narrow phone shows a photo in a
+    /// card, and less tall.
+    static let photo = CGSize(width: 320, height: 240)
 }
