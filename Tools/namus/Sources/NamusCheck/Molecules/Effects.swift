@@ -34,7 +34,7 @@ enum Effects {
     struct Effect: Hashable, Sendable {
         /// What it takes.
         let arguments: Arguments
-        /// Whether it finishes later, written `try await`.
+        /// Whether it finishes later, written `await`.
         let finishesLater: Bool
         /// Its result, when it has one.
         let result: StaticType?

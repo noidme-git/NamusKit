@@ -41,7 +41,7 @@ struct ActionRuleTests {
 
     // MARK: - 8.11.2 Effects
 
-    @Test func tryAwaitOnAnEffectThatFinishesAtOnceIsN1206AtTheCallee() {
+    @Test func awaitOnAnEffectThatFinishesAtOnceIsN1206AtTheCallee() {
         let back = action("    await navigate.back()\n")
         #expect(error(back) == "N1206 " + at("navigate.back", in: back))
         let call = action("    isOn = false\n", named: "stop") + action("    await stop()\n")
@@ -51,13 +51,32 @@ struct ActionRuleTests {
         #expect(error(shown) == "N1206 " + at("alert.show", in: shown))
     }
 
-    @Test func anEffectThatFinishesLaterWrittenWithoutTryAwaitIsN1206AtTheCallee() {
+    @Test func anEffectThatFinishesLaterWrittenWithoutAwaitIsN1206AtTheCallee() {
         let bare = action("    receipts.first()\n")
         #expect(error(bare) == "N1206 " + at("receipts.first", in: bare))
-        let tryOnly = action("    try receipts.first()\n")
-        #expect(error(tryOnly) == "N1206 " + at("receipts.first", in: tryOnly))
-        let awaitOnly = action("    await permission.request(.camera)\n")
-        #expect(error(awaitOnly) == "N1206 " + at("permission.request", in: awaitOnly))
+    }
+
+    /// `await` alone marks an effect that finishes later (8.11.2): a request, a permission, a reload.
+    @Test func awaitAloneMarksAnEffectThatFinishesLater() {
+        #expect(error(action("    await receipts.first()\n")) == nil)
+        #expect(error(action("    await permission.request(.camera)\n")) == nil)
+        #expect(error("  state total: integer plain = 0\n"
+            + action("    let r = await receipts.first()\n    total = r.count\n")) == nil)
+    }
+
+    /// `try` before `await` adds nothing: the compiler reads `try await E` as `await E` (8.11.2, 6.2).
+    @Test func tryBeforeAwaitIsReadAsAwait() {
+        #expect(error(action("    try await receipts.first()\n")) == nil)
+        let back = action("    try await navigate.back()\n")
+        #expect(error(back) == "N1206 " + at("navigate.back", in: back))
+    }
+
+    /// `try` without `await` marks nothing, whether the effect finishes later or at once (8.11.2).
+    @Test func tryWithoutAwaitIsN1206AtTheCallee() {
+        let later = action("    try receipts.first()\n")
+        #expect(error(later) == "N1206 " + at("receipts.first", in: later))
+        let atOnce = action("    try navigate.back()\n")
+        #expect(error(atOnce) == "N1206 " + at("navigate.back", in: atOnce))
     }
 
     @Test func tryWithAQuestionMarkIsD32AtTheTry() {
@@ -103,17 +122,17 @@ struct ActionRuleTests {
         #expect(error(empty) == "N1901 " + at("do {", in: empty))
     }
 
-    @Test func anEffectThatFinishesLaterOutsideItsShapesIsD32AtTheTry() {
+    @Test func anEffectThatFinishesLaterOutsideItsShapesIsD32AtItsAwait() {
         let inIf = action("    if isOn {\n      await receipts.first()\n    }\n")
-        #expect(error(inIf) == "N1901 " + at("try", in: inIf))
+        #expect(error(inIf) == "N1901 " + at("await", in: inIf))
         let second = action("    do {\n      await receipts.first()\n      await receipts.second()\n"
             + "    } catch {\n      failed = true\n    }\n")
-        #expect(error(second) == "N1901 " + at("try", 2, in: second))
+        #expect(error(second) == "N1901 " + at("await", 2, in: second))
         let inCatch = action("    do {\n      await receipts.first()\n    } catch {\n"
             + "      await receipts.second()\n    }\n")
-        #expect(error(inCatch) == "N1901 " + at("try", 2, in: inCatch))
+        #expect(error(inCatch) == "N1901 " + at("await", 2, in: inCatch))
         let assigned = action("    failed = await permission.request(.camera)\n")
-        #expect(error(assigned) == "N1901 " + at("try", in: assigned))
+        #expect(error(assigned) == "N1901 " + at("await", in: assigned))
     }
 
     @Test func anEmptyCatchIsD42AtTheCatch() {

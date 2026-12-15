@@ -1,16 +1,16 @@
 import NamusSyntax
 
-// Effects (spec 8.11.2): what a call statement runs, `try await` written exactly on an effect that finishes later,
-// and each effect's arguments and result.
+// Effects (spec 8.11.2): what a call statement runs, `await` written exactly on an effect that finishes later, and
+// each effect's arguments and result.
 
 extension FileChecker {
     /// A call statement (8.11.2): an action, or an effect that finishes at once. One that finishes later without
-    /// `try await` is N1206 at the callee. Whether the statements after it lower into its `then`.
+    /// `await` is N1206 at the callee. Whether the statements after it lower into its `then`.
     mutating func callStatement(_ call: SyntaxNode, at place: ActionPlace, in scope: LocalScope) -> Bool {
         guard call.kind == .callExpression, let calleeNode = call.nodes.first,
               let run = statementCallee(calleeNode, in: scope) else { return false }
         let later = finishesLater(run)
-        if later { reportAwaitMismatch(at: calleeNode, finishesLater: true) }
+        if later { reportAwaitMismatch(at: calleeNode, finishesLater: true, written: .none) }
         runArguments(run, call.node(.arguments), at: calleeNode, in: scope)
         return later && place.allowsLaterEffect
     }
@@ -26,10 +26,11 @@ extension FileChecker {
         var opensThen: Bool
     }
 
-    /// An effect call written with `try` or `await` (8.11.2, 8.11.3). `try?` is D32 at the `try`. `try await` on an
-    /// effect that finishes at once, or anything but `try await` on one that finishes later, is N1206 at the callee.
-    /// An effect that finishes later where the place takes none is outside the shapes of 8.11.3: D32 at its first
-    /// word. Nil when the effect is a construct of chapter 10, or its callee runs nothing.
+    /// An effect call written with `try` or `await` (8.11.2, 8.11.3). `try?` is D32 at the `try`. `await` marks an
+    /// effect that finishes later, and `try await` is read as `await`; `await` on one that finishes at once, no
+    /// `await` on one that finishes later, and `try` without `await` are N1206 at the callee. An effect that
+    /// finishes later where the place takes none is outside the shapes of 8.11.3: D32 at its first word. Nil when
+    /// the effect is a construct of chapter 10, or its callee runs nothing.
     mutating func effectStatement(
         _ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope
     ) -> CheckedEffect? {
@@ -42,9 +43,9 @@ extension FileChecker {
         guard let call = node.node(.callExpression), let calleeNode = call.nodes.first,
               let run = statementCallee(calleeNode, in: scope) else { return nil }
         let later = finishesLater(run)
-        let written = node.ownTokens.map(text)
-        if written != ["try", "await"] || !later {
-            reportAwaitMismatch(at: calleeNode, finishesLater: later)
+        let written = effectWords(of: node)
+        if !written.awaits || !later {
+            reportAwaitMismatch(at: calleeNode, finishesLater: later, written: written)
         } else if !place.allowsLaterEffect {
             reportLater("an effect that finishes later outside the shapes of 8.11.3", at: span(word))
             readNames(in: node, in: scope)
@@ -69,11 +70,31 @@ extension FileChecker {
                              opensThen: later && place.allowsLaterEffect)
     }
 
-    /// N1206 at `callee`: an effect that finishes later is written `try await`, and only such an effect (8.11.2).
-    mutating func reportAwaitMismatch(at callee: SyntaxNode, finishesLater: Bool) {
-        report(.awaitMismatch, at: callee.span, rule: "8.11.2", finishesLater
-               ? "This effect finishes later: write `try await` before it."
-               : "This finishes at once: write it without `try` and `await`.")
+    /// The words an effect call is written with, before its callee (5.7).
+    struct EffectWords {
+        /// Whether `try` is written.
+        let tries: Bool
+        /// Whether `await` is written.
+        let awaits: Bool
+
+        /// Neither word, as in a call statement.
+        static let none = EffectWords(tries: false, awaits: false)
+    }
+
+    /// The words the effect call `node` is written with.
+    func effectWords(of node: SyntaxNode) -> EffectWords {
+        let words = node.ownTokens.map(text)
+        return EffectWords(tries: words.contains(Keyword.try.rawValue), awaits: words.contains(Keyword.await.rawValue))
+    }
+
+    /// N1206 at `callee` (8.11.2): an effect that finishes later is written `await`, and only such an effect; `try`
+    /// without `await` marks nothing. `written` says which words the call has.
+    mutating func reportAwaitMismatch(at callee: SyntaxNode, finishesLater: Bool, written: EffectWords) {
+        let alone = written.tries && !written.awaits ? "`try` alone marks nothing. " : ""
+        let words = [written.tries ? "`try`" : nil, written.awaits ? "`await`" : nil].compactMap(\.self)
+        report(.awaitMismatch, at: callee.span, rule: "8.11.2", alone + (finishesLater
+               ? "This effect finishes later: write `await` before it."
+               : "This finishes at once: write it without \(words.joined(separator: " and "))."))
     }
 
     /// What the callee of an action statement runs (8.11.2), with a name nothing declares reported as 8.4.3 says.

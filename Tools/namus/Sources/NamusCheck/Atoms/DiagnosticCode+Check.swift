@@ -172,7 +172,7 @@ extension DiagnosticCode {
     static let notAssignable = Self(1204, "notAssignable")
     /// N1205: an effect outside an action statement.
     static let effectOutsideAction = Self(1205, "effectOutsideAction")
-    /// N1206: `try await` on an effect that finishes at once, or none on one that finishes later.
+    /// N1206: `await` on an effect that finishes at once, none on one that finishes later, or `try` without `await`.
     static let awaitMismatch = Self(1206, "awaitMismatch")
     /// N1207: a translation whose placeholders don't fit its text.
     static let placeholderMismatch = Self(1207, "placeholderMismatch")
