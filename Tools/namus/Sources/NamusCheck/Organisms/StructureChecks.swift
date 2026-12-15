@@ -10,7 +10,7 @@ enum StructureChecks {
         for tree in readable {
             let declarations = tree.root.declarations
             let name = SourceFileName(path: tree.source.path)
-            let kind = FileKind(name: name.fileName, first: declarations.first.flatMap { DeclarationKind($0.kind) })
+            let kind = FileKind(name: name.fileName, kinds: declarations.compactMap { DeclarationKind($0.kind) })
             fileKind(tree, kind, declarations, into: &findings)
             fileName(tree, name, kind, declarations, into: &findings)
             duplicateImports(tree, into: &findings)
@@ -41,8 +41,9 @@ enum StructureChecks {
         _ tree: SyntaxTree, _ kind: FileKind, _ declarations: [SyntaxNode], into findings: inout Findings
     ) {
         let misfit = kind.takesImports ? nil : tree.root.imports.first.map { $0.spanWithoutLineEnd(in: tree) }
+        let first = declarations.first.flatMap { DeclarationKind($0.kind) }
         let declaration = declarations.enumerated().first { position, node in
-            DeclarationKind(node.kind).map { !kind.fits($0, at: position) } ?? false
+            DeclarationKind(node.kind).map { !kind.fits($0, at: position, after: first) } ?? false
         }
         guard let span = misfit ?? declaration?.element.span else { return }
         findings.report(Diagnostic(
@@ -57,8 +58,9 @@ enum StructureChecks {
         case .app: "`app.nms` holds one `app` declaration and no import."
         case .package: "`package.nms` holds one `package` declaration and no import."
         case .test: "a test file holds imports and `test` declarations."
-        case .declaration: "a file with a screen, a component or a prompt holds that one declaration. Move this "
-            + "one to a file of its own."
+        case .declaration: "a file with a screen, a component or a prompt holds that one declaration first, and "
+            + "after a screen or a component only its own `type` and `enum` declarations. Move this one to a file "
+            + "of its own, or a library file."
         case .library: "a library file holds `type`, `enum`, `func`, `model` and `endpoint` declarations. Move "
             + "this one to a file of its own."
         }
@@ -73,8 +75,9 @@ enum StructureChecks {
             "A file's base name is a name of 1 to \(SourceFileName.longestName) ASCII letters and digits."
         } else if kind == .test, name.base == "app" || name.base == "package" {
             "The base names `app` and `package` belong to the manifests."
-        } else if kind == .declaration, let declared = declarations.first?.declaredName(in: tree),
-                  tree.text(declared) != name.base {
+        } else if kind == .declaration, let declared = declarations.first(where: { node in
+                      DeclarationKind(node.kind).map(FileKind.drawing.contains) == true
+                  })?.declaredName(in: tree), tree.text(declared) != name.base {
             "A file with a screen, a component or a prompt is named for it: `\(tree.text(declared)).nms`."
         } else if kind == .library, !SourceFileName.isLowerName(name.base) {
             "A library file's base name starts with a lower case letter, such as `\(name.base.lowercased()).nms`."

@@ -249,7 +249,7 @@ extension FileChecker {
         }
         if let global = global(name) { return global }
         if name.first?.isUppercase == true {
-            reportUnknown(.unknownType, name, at: span, among: context.types.typeNames, "where a type is written")
+            reportUnknownType(name, at: span)
         } else {
             reportUnknown(.unknownName, name, at: span, among: visibleValues(in: scope), "here")
         }

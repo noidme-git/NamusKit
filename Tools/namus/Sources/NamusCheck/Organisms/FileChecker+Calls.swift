@@ -126,8 +126,7 @@ extension FileChecker {
         case nil: break
         }
         if name.first?.isUppercase == true {
-            reportUnknown(.unknownType, name, at: span(token), among: context.types.typeNames,
-                          "where a type is written")
+            reportUnknownType(name, at: span(token))
         } else if place == .statement {
             let actions = declaration.values.filter { if case .action = $0.resolution { true } else { false } }
             reportUnknown(.unknownActionList, name, at: span(token), among: actions.map(\.name),

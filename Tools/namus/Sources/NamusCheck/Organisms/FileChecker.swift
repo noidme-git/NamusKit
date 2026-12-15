@@ -95,7 +95,7 @@ struct FileChecker {
 
     /// What the TypeName `name` names (8.4.1), if anything.
     private func namedType(_ name: String) -> NamedType? {
-        if let declared = context.scope.types[name] {
+        if let declared = context.scope.type(name, in: tree.source.path) {
             switch declared.kind {
             case .screen: return .screen(name)
             case .component: return .component(name)
@@ -104,7 +104,7 @@ struct FileChecker {
         }
         if context.vocabulary.atoms.contains(where: { $0.name == name }) { return .atom(name) }
         if context.vocabulary.nativeScreen(named: name) != nil { return .nativeScreen(name) }
-        if context.types.typeNames.contains(name) { return .type(name) }
+        if context.types.typeNames(in: tree.source.path).contains(name) { return .type(name) }
         return nil
     }
 
@@ -172,6 +172,18 @@ struct FileChecker {
     ) {
         findings.report(Diagnostic(code, file: tree.source.path, at: .span(span), rule: rule, found: found,
                                    candidates: candidates, message: message), at: step)
+    }
+
+    /// N0312 at `span` for the TypeName `name`, which names nothing this file sees (8.4.3). Another file's own type
+    /// is no candidate, and the message names that file (8.4.1).
+    mutating func reportUnknownType(_ name: String, at span: SourceSpan) {
+        if let message = context.scope.ownTypeMessage(name, in: tree.source.path) {
+            let candidates = Candidates(for: name, among: context.types.typeNames(in: tree.source.path))
+            report(.unknownType, at: span, rule: "8.4.1", found: name, candidates: candidates.names, message)
+            return
+        }
+        reportUnknown(.unknownType, name, at: span, among: context.types.typeNames(in: tree.source.path),
+                      "where a type is written")
     }
 
     /// Reports a name nothing declares: `code` at `span`, with the candidates among `names` (7.5).

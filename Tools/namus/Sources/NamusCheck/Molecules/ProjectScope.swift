@@ -26,10 +26,15 @@ struct LibraryFile: Sendable {
 }
 
 /// What the project's scope holds (spec 8.4.1): its screens, components, records and enumerations by TypeName,
-/// each library file by its base name, and the manifest.
+/// each library file by its base name, and the manifest. A declaration file's own types are TypeNames of the project
+/// that only their own file sees.
 struct ProjectScope: Sendable {
-    /// Screens, components, records and enumerations, by TypeName.
+    /// Screens, components, records and enumerations, by TypeName, own types included.
     var types: [String: Declared] = [:]
+    /// The own types of the declaration files (5.2), each by its TypeName to the paths of the files that declare
+    /// it: one, or more when a second file declares it again (N0318), so that each still sees its own. A TypeName
+    /// whose first declaration is no own type has no entry.
+    var ownTypes: [String: Set<String>] = [:]
     /// The library files, by base name.
     var libraries: [String: LibraryFile] = [:]
     /// The manifest's `app` declaration.
@@ -39,4 +44,21 @@ struct ProjectScope: Sendable {
     var screens: [String: Declared] { types.filter { $0.value.kind == .screen } }
     /// The components of the project, by name.
     var components: [String: Declared] { types.filter { $0.value.kind == .component } }
+
+    /// Whether the file at `path` sees the TypeName `name` (8.4.1): every one but another file's own type.
+    func sees(_ name: String, in path: String) -> Bool {
+        ownTypes[name].map { $0.contains(path) } ?? true
+    }
+
+    /// What N0312 says of `name` in the file at `path` when it is another file's own type (8.4.1), or nil.
+    func ownTypeMessage(_ name: String, in path: String) -> String? {
+        guard let files = ownTypes[name], !files.contains(path), let file = files.min() else { return nil }
+        return "`\(name)` is an own type of `\(file)`, which only that file sees. To name it here, declare it in a "
+            + "library file."
+    }
+
+    /// The declaration the TypeName `name` names where the file at `path` sees it, if any.
+    func type(_ name: String, in path: String) -> Declared? {
+        sees(name, in: path) ? types[name] : nil
+    }
 }

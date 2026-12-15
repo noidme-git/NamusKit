@@ -34,27 +34,62 @@ enum Declarations {
         let kept: Set<String>
         /// The ids of the screens and of the components so far, in lower case, each to its name.
         var ids: [DeclarationKind: [String: String]] = [:]
-        /// The ids of the library files so far, in lower case, each to its path.
-        var libraryIDs: [String: String] = [:]
+        /// The ids of the data files so far, in lower case, each to the path of the file that writes it: a library
+        /// file's, and a declaration file's with own types (9.5.4).
+        var dataIDs: [String: String] = [:]
 
         mutating func add(_ tree: SyntaxTree, into findings: inout Findings) {
             let declarations = tree.root.declarations
             let name = SourceFileName(path: tree.source.path)
             var members: [String: Declared] = [:]
+            let fileKind = FileKind(name: name.fileName, kinds: declarations.compactMap { DeclarationKind($0.kind) })
+            var drawn: Declared?
+            var firstOwnType: Token?
             for node in declarations {
                 guard let kind = DeclarationKind(node.kind), let token = node.declaredName(in: tree) else { continue }
                 let declared = Declared(kind: kind, name: tree.text(token), node: node, tree: tree)
                 switch kind {
-                case .screen, .component, .record, .enumeration: declareType(declared, at: token, into: &findings)
+                case .screen, .component, .record, .enumeration:
+                    let isFirst = !taken.contains(declared.name)
+                    declareType(declared, at: token, into: &findings)
+                    if kind == .screen || kind == .component { drawn = drawn ?? declared }
+                    if fileKind == .declaration, kind == .record || kind == .enumeration {
+                        addOwnType(declared, isFirst: isFirst)
+                        firstOwnType = firstOwnType ?? token
+                    }
                 case .endpoint, .function: declareMember(declared, at: token, in: &members, into: &findings)
                 case .app: scope.app = scope.app ?? declared
                 default: break
                 }
             }
-            let first = declarations.first.flatMap { DeclarationKind($0.kind) }
-            if FileKind(name: name.fileName, first: first) == .library {
+            if fileKind == .library {
                 addLibrary(String(name.base), tree, members, into: &findings)
+            } else if let drawn, let firstOwnType {
+                addOwnTypes(of: drawn, at: firstOwnType, into: &findings)
             }
+        }
+
+        /// Records `declared` as an own type of its file (8.4.1): the first declaration of its name, or one that
+        /// declares another file's own type again (N0318), which its own file still sees.
+        private mutating func addOwnType(_ declared: Declared, isFirst: Bool) {
+            if isFirst {
+                scope.ownTypes[declared.name] = [declared.file]
+            } else {
+                scope.ownTypes[declared.name]?.insert(declared.file)
+            }
+        }
+
+        /// A declaration file's own types write a data file with the id of its screen or component (9.5.4), which
+        /// no other data file has: N0318 at its first own type's name when one does.
+        private mutating func addOwnTypes(of drawn: Declared, at first: Token, into findings: inout Findings) {
+            let id = Declarations.id(of: drawn.name)
+            if let other = dataIDs[id.lowercased()] {
+                findings.report(duplicate(drawn.tree, first, "The own types of `\(drawn.name)` write the data file "
+                    + "`\(id)`, and `\(other)` writes one with the same id when letter case is ignored. Rename one, "
+                    + "or move the types into a library file."))
+                return
+            }
+            dataIDs[id.lowercased()] = drawn.file
         }
 
         /// One name, one declaration, and one file per id, for a screen, a component, a record or an enumeration.
@@ -95,12 +130,12 @@ enum Declarations {
                 findings.report(firstTokenError(tree, .reservedName, "`\(base)` is a name the language keeps for a "
                     + "root, an effect area or a capability. Rename the file."))
             }
-            if let first = libraryIDs[base.lowercased()] {
+            if let first = dataIDs[base.lowercased()] {
                 findings.report(firstTokenError(tree, .duplicateName, "Its id is the same as `\(first)`'s when "
                     + "letter case is ignored, and the two would write one file of the bundle. Rename one."))
                 return
             }
-            libraryIDs[base.lowercased()] = tree.source.path
+            dataIDs[base.lowercased()] = tree.source.path
             scope.libraries[base] = LibraryFile(base: base, tree: tree, members: members)
         }
 

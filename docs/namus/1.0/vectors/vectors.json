@@ -6427,7 +6427,7 @@
     "file": "SignIn.nms",
     "span": {
      "start": 0,
-     "end": 4,
+     "end": 48,
      "line": 1,
      "column": 1
     }
@@ -6448,9 +6448,9 @@
     "code": "N1045",
     "file": "SignIn.nms",
     "span": {
-     "start": 79,
-     "end": 87,
-     "line": 7,
+     "start": 129,
+     "end": 224,
+     "line": 12,
      "column": 1
     }
    },

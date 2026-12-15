@@ -7,14 +7,11 @@ struct StructureCheckTests {
 
     // MARK: - N1045: a file's declarations fit its kind
 
-    @Test func aSecondDeclarationInADeclarationFileIsN1045AtIt() {
-        let text = Self.screen + "type Product {\n  id: id plain\n}\n"
+    /// A declaration file holds one screen, component or prompt; a second is N1045 at it. Its own types follow it,
+    /// and an own type before it is N1045 too (OwnTypeTests).
+    @Test func aSecondScreenInADeclarationFileIsN1045AtIt() {
+        let text = Self.screen + "screen Other() {\n  Text(\"Other\")\n}\n"
         #expect(firstError(withCorpus(["Extra.nms": text])) == "N1045 Extra.nms 4:1")
-    }
-
-    @Test func aScreenInALibraryFileIsN1045AtIt() {
-        let text = "type Product {\n  id: id plain\n}\n" + Self.screen
-        #expect(firstError(withCorpus(["shop.nms": text])) == "N1045 shop.nms 4:1")
     }
 
     @Test func aManifestHoldsOnlyTheApp() {
