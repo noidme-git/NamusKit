@@ -16,7 +16,8 @@ struct RunWalkAndBoundsTests {
 
     @Test func theWalkCountsARunAsTheRunnerRunsIt() async throws {
         // The shop's Add to Cart button: its `run`, then the list it runs, one deeper: a write, the request, the
-        // longer of `then` (two writes) and `catch` (an alert), and `finally` (a write).
+        // longer of `then` (two writes) and `catch` (an alert), and `finally` (a write). ExampleAppTests drives this
+        // run through the runner at these counts and one below them.
         #expect(RunWalk(app: try await ExampleRun.app("shop")).worst == RunWalk.Run(actions: 6, depth: 1))
         // The chat's Send button: a write, the capability, `then` or `catch` (one each), and `finally`.
         #expect(RunWalk(app: try await ExampleRun.app("chat")).worst == RunWalk.Run(actions: 4, depth: 0))
@@ -42,5 +43,39 @@ struct RunWalkAndBoundsTests {
             let below = ProjectCheck(vocabulary: vocabulary, limits: limits, configuration: .debug)
             #expect(!below.validate(projectAt: ExampleProjects.folder("shop"), checksLock: false).isValid, "\(name)")
         }
+    }
+}
+
+/// The walk's own check: the actions it reaches, counted against the actions the definition files write.
+extension RunWalk {
+    /// Every action the app's screens hold, once each: in every list a run starts with, every named list, and the
+    /// `then`, `catch` and `finally` in them.
+    var actionCount: Int {
+        app.screens.values.reduce(0) { total, screen in
+            total + (Self.entries(of: screen) + Array(screen.actionLists.values)).reduce(0) { $0 + Self.count($1) }
+        }
+    }
+
+    /// The actions `list` holds, its `then`, `catch` and `finally` included.
+    static func count(_ list: [Action]) -> Int {
+        list.reduce(0) { $0 + 1 + count($1.onSuccess) + count($1.onFailure) + count($1.onCompletion) }
+    }
+
+    /// The actions definition files write, read from the JSON itself rather than the model the walk reads: every `do`
+    /// that names an effect. An alert option's `do` holds a list, not a name, and isn't one.
+    static func writtenActions(in contents: [String: Data]) throws -> Int {
+        var count = 0
+        func visit(_ value: Any) {
+            if let object = value as? [String: Any] {
+                if object["do"] is String { count += 1 }
+                object.values.forEach(visit)
+            } else if let array = value as? [Any] {
+                array.forEach(visit)
+            }
+        }
+        for (path, data) in contents where path.hasSuffix(".namus.json") {
+            visit(try JSONSerialization.jsonObject(with: data))
+        }
+        return count
     }
 }

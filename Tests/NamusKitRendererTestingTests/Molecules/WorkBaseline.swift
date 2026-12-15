@@ -10,7 +10,8 @@ import NamusKitRendererTesting
 /// counts the nodes drawn, the rows of each list and each formula's steps (``RenderTree``). Lowering each of the
 /// language's bounds on a copy, as an app may, finds the least the checker accepts an example at, which is the most the
 /// example takes of it (``LoweredBounds``). Walking the action lists as the runner runs them finds the longest run and
-/// the deepest chain of named lists (``RunWalk``). Counts only, never times: every run on every Mac measures the same.
+/// the deepest chain of named lists (``RunWalk``), and the renderer's tests drive that run through the runner at those
+/// counts and one below them. Counts only, never times: every run on every Mac measures the same.
 struct WorkBaseline: Codable, Equatable {
     /// What one example takes.
     struct Example: Codable, Equatable {
