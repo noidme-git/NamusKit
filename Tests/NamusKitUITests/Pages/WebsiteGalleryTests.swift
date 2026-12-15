@@ -258,7 +258,7 @@ extension WebsiteGalleryTests {
         "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
         "form.formFieldOverLimit", "form.formFieldSecure",
         "common.featureRow", "common.featureRowPlain", "common.gatedContentLocked", "common.gatedContentRequested",
-        "common.gatedContentUnlocked",
+        "common.gatedContentUnlocked", "common.notificationRow", "common.notificationRowRead",
         "entry.codeField", "entry.codeFieldAlphanumeric", "entry.codeFieldInvalid", "entry.codeFieldTyped",
         "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
         "entry.numberPadLocked",

@@ -85,6 +85,7 @@ extension Theme.Components {
     ///   - mediaControls: How a video's or a piece of audio's controls are laid out and step.
     ///   - zoomableImage: How far zoomable images magnify.
     ///   - optionSearchList: How lists people search lay out their title, search and rows..
+    ///   - notificationRow: How the entries of a list of what happened lay out..
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -168,7 +169,8 @@ extension Theme.Components {
         mediaThumbnail: MediaThumbnailTokens = MediaThumbnailTokens(),
         mediaControls: MediaControlsTokens = MediaControlsTokens(),
         zoomableImage: ZoomableImageTokens = ZoomableImageTokens(),
-        optionSearchList: OptionSearchListTokens = OptionSearchListTokens()
+        optionSearchList: OptionSearchListTokens = OptionSearchListTokens(),
+        notificationRow: NotificationRowTokens = NotificationRowTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -253,5 +255,6 @@ extension Theme.Components {
         self.mediaControls = mediaControls
         self.zoomableImage = zoomableImage
         self.optionSearchList = optionSearchList
+        self.notificationRow = notificationRow
     }
 }

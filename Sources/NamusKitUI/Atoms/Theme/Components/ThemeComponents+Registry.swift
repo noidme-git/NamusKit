@@ -108,7 +108,8 @@ extension Theme.Components {
         Registered("mediaThumbnail", \.mediaThumbnail) { $0.overridden(by: $1) },
         Registered("mediaControls", \.mediaControls) { $0.overridden(by: $1) },
         Registered("zoomableImage", \.zoomableImage) { $0.overridden(by: $1) },
-        Registered("optionSearchList", \.optionSearchList) { $0.overridden(by: $1) }
+        Registered("optionSearchList", \.optionSearchList) { $0.overridden(by: $1) },
+        Registered("notificationRow", \.notificationRow) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

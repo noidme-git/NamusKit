@@ -52,7 +52,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the common samples.
-    static func commonReading(of sample: CommonSample) -> Reading {
+    static func commonReading(of sample: CommonSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .footnote:
             .system("A footnote's words read themselves, as the system reads text")
@@ -83,6 +83,10 @@ extension AccessibilityCoverageTests {
             .element(Banner<EmptyView>.accessibility)
         case .linkConfirmation:
             .addsNothing("It only decides what a tapped link does; the words and link read as the system reads them")
+        case .notificationRow:
+            .element(NotificationRowLook.unreadAccessibility)
+        case .notificationRowRead:
+            .element(NotificationRowLook.accessibility(canDelete: true))
         }
     }
 }
@@ -117,6 +121,8 @@ extension LogCoverageTests {
             .writes(.banner)
         case .linkConfirmation:
             .writes(.linkConfirmation)
+        case .notificationRow, .notificationRowRead:
+            .writes(.notificationRow)
         }
     }
 }

@@ -41,14 +41,16 @@ enum KitWords {
         )
     }
 
-    /// "Delete": the action that deletes something people saved, such as a recent search or a saved address.
+    /// "Delete": the action that deletes something people saved or were sent, such as a recent search, a saved address
+    /// or a notification.
     static var delete: LocalizedStringResource {
         LocalizedStringResource(
             "Delete",
             bundle: #bundle,
             comment: """
-                The name of the action that deletes a recent search from the list under a search field; and the menu \
-                item and action on a saved address that removes it.
+                The name of the action that deletes a recent search from the list under a search field; the menu \
+                item and action on a saved address that removes it; and the swipe button and action that delete an \
+                entry from a list of notifications.
                 """
         )
     }

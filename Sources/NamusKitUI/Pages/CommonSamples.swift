@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components every kind of app shows: the footnote, the feature row, gated content, the sponsored
-/// mark, the banner's bar style and links that ask before they open.
+/// mark, the banner's bar style, links that ask before they open and an entry in a list of what happened.
 enum CommonSample: String, CaseIterable {
     case footnote
     case footnoteLearnMore
@@ -14,6 +14,8 @@ enum CommonSample: String, CaseIterable {
     case sponsoredMarkPlain
     case bannerBar
     case linkConfirmation
+    case notificationRow
+    case notificationRowRead
 }
 
 /// One of the common samples, drawn with the theme above it.
@@ -21,6 +23,8 @@ struct CommonSampleView: View {
     let sample: CommonSample
 
     private static let width: CGFloat = 340
+    /// When the sample entries happened: a fixed day, so the gallery draws the same words each time.
+    private static let notified = Date(timeIntervalSince1970: 1_796_000_000)
     /// A link in words, as a message might hold one.
     static let linkedWords = (try? AttributedString(markdown: "Read [the guide](https://example.com/guide) first."))
         ?? AttributedString("Read the guide first.")
@@ -90,6 +94,26 @@ struct CommonSampleView: View {
             Text(Self.linkedWords)
                 .textRole(.body)
                 .confirmsOpeningLinks(LinkConfirmation.always)
+        case .notificationRow:
+            NotificationRow(
+                Text(verbatim: "Asha accepted your interest"),
+                id: "1",
+                date: Self.notified,
+                isUnread: true,
+                thumbnail: ImageReference(id: "photo")
+            ) {
+                Avatar("Asha")
+            } onOpen: {
+            } onDelete: {
+            }
+            .frame(width: Self.width)
+        case .notificationRowRead:
+            NotificationRow(Text(verbatim: "Your order has shipped"), id: "2", date: Self.notified, isUnread: false) {
+                IconTile(Icon(systemImage: "shippingbox.fill"), fill: .accent)
+            } onOpen: {
+            } onDelete: {
+            }
+            .frame(width: Self.width)
         }
     }
 }

@@ -45,3 +45,23 @@ extension LogCoverageTests {
         ]
     }
 }
+
+extension LogCoverageTests {
+    /// Draws a ``NotificationRow``, then opens and deletes it through the seams its tap and its Delete action call,
+    /// and returns what it writes.
+    static func driveNotificationRow(_ log: Log) -> [Written] {
+        _ = Stage(
+            NotificationRow(Text(verbatim: appText), id: appText, date: .now, isUnread: true) {
+                Text(verbatim: appText)
+            } onOpen: {}
+            .log(log)
+        )
+        let events = NotificationRowEvents(log: log)
+        NotificationRowLook.open(appText, events: events) {}
+        NotificationRowLook.delete(appText, events: events) {}
+        return [
+            Written(.info, "opened id=<redacted>"),
+            Written(.info, "deleted id=<redacted>")
+        ]
+    }
+}

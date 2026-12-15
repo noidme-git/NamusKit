@@ -198,6 +198,8 @@ extension Theme {
         public var zoomableImage = ZoomableImageTokens()
         /// How lists people search lay out their title, search and rows.: ``OptionSearchList``.
         public var optionSearchList = OptionSearchListTokens()
+        /// How the entries of a list of what happened lay out.: ``NotificationRow``.
+        public var notificationRow = NotificationRowTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
