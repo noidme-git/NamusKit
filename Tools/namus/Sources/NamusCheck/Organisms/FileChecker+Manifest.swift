@@ -26,7 +26,7 @@ extension FileChecker {
         entriesOnce(entries)
         needsOnce(needs)
         sourceLocaleListed(given)
-        manifestBounds(given, entries: entries, needs: needs)
+        manifestBounds(given, entries: entries, needs: needs, appName: node.declaredName(in: tree))
         guard let name = node.declaredName(in: tree) else { return }
         requireProperties(PropertyTables.manifest.required, of: given, at: span(name), rule: "8.8.1",
                           what: "the manifest")

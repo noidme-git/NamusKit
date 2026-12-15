@@ -53,6 +53,27 @@ struct DeclarationRuleTests {
         #expect(manifestError(manifest("  sourceLocale: \"en\"\n", "")) == "N0403 app.nms 1:5")
     }
 
+    /// The smallest app writes `edition`, `sourceLocale`, `theme`, and `root` (8.8.1): `locales` is then
+    /// `[sourceLocale]`, `stringTable` the app's name, and the catalog file may be left out (8.7.3).
+    @Test func theSmallestAppIsThreeFiles() {
+        let app = "app Hello {\n  edition: 1\n  root: Home()\n  sourceLocale: \"en\"\n  theme: \"plain\"\n}\n"
+        var files = withCorpus(["app.nms": app])
+        files["Corpus.xcstrings"] = nil
+        #expect(firstError(files) == nil)
+    }
+
+    /// A property left out takes its value, checked as if written there with the span of the app's name: an app
+    /// whose name is no string table's is N0109 at the name, at step 5 (8.8.1, 8.12).
+    @Test func aStringTableLeftOutIsTheAppsNameCheckedAtTheName() {
+        let name = "Corpus" + String(repeating: "x", count: 27)
+        let app = manifest("app Corpus", "app \(name)").replacingOccurrences(of: "  stringTable: \"Corpus\"\n",
+                                                                           with: "")
+        var files = withCorpus(["app.nms": app])
+        files["Corpus.xcstrings"] = nil
+        #expect(firstError(files) == "N0109 app.nms 1:5")
+        #expect(manifestError(manifest("  stringTable: \"Corpus\"\n", "")) == nil)
+    }
+
     @Test func aRootAndTabsAreN1109AtTheFirstTokenOfWhicheverComesSecond() {
         let tab = "\n  tab home {\n    root: Home()\n    systemImage: \"house\"\n    title: \"Home\"\n  }\n"
         let tabSecond = manifest("  theme: \"plain\"\n", "  theme: \"plain\"\n" + tab)
