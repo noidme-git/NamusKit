@@ -1,5 +1,0 @@
-screen Hello() {
-  body {
-    Text("Hello")
-  }
-}

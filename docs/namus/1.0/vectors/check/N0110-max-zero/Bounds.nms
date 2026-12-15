@@ -1,7 +1,5 @@
 screen Bounds() {
   state name: string max 0 plain = ""
 
-  body {
-    Text("Bounds")
-  }
+  Text("Bounds")
 }

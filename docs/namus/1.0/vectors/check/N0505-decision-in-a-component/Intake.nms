@@ -1,5 +1,3 @@
 screen Intake(visit: string sensitive) {
-  body {
-    Gate(visit: visit)
-  }
+  Gate(visit: visit)
 }

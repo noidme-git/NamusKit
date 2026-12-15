@@ -1,13 +1,11 @@
 screen Empty() {
-  body {
-    ScrollView() {
-      EmptyState("Nothing here") {
-        on tap {
-          refresh()
-        }
-        slot actions {
-          Button("Retry")
-        }
+  ScrollView() {
+    EmptyState("Nothing here") {
+      on tap {
+        refresh()
+      }
+      slot actions {
+        Button("Retry")
       }
     }
   }

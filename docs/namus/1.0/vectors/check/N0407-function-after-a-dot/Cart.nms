@@ -1,0 +1,5 @@
+screen Cart(items: list<string> plain) {
+  if items.count > 0 {
+    Text("Cart")
+  }
+}

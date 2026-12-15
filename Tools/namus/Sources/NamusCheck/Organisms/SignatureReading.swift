@@ -202,6 +202,7 @@ struct SignatureReading {
                 break
             }
         }
+        if !signatures.localesWritten, let source = signatures.sourceLocale { signatures.locales = [source] }
     }
 
     /// An entry of the manifest, by its word and name; a backend that says `allowsSensitive: true` takes sensitive
@@ -227,6 +228,7 @@ struct SignatureReading {
         switch property.ownTokens.first.map(tree.text) {
         case "locales"?:
             signatures.locales = property.nodes.last?.nodes.compactMap(plain) ?? []
+            signatures.localesWritten = true
         case "sourceLocale"?:
             signatures.sourceLocale = plain(property.nodes.last)
         case "themeChoices"?:

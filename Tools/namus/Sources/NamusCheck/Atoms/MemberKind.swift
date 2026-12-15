@@ -34,13 +34,11 @@ enum MemberKind: Hashable, Sendable {
     case alert
     /// `preview`.
     case preview
-    /// `body`.
-    case body
     /// `toolbar`.
     case toolbar
     /// `bottom`.
     case bottom
-    /// A view statement among members: a component's root view.
+    /// A view statement among members: part of a screen's or a component's root view.
     case view
     /// `says`.
     case says

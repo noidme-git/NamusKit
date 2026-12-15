@@ -3,18 +3,15 @@ import Testing
 
 /// The structure checks of 5.2 and 5.4, which a compiler applies after parsing, and the text rule of 4.11.6.
 struct StructureCheckTests {
-    private static let screen = "screen Extra() {\n  body {\n    Text(\"Extra\")\n  }\n}\n"
+    private static let screen = "screen Extra() {\n  Text(\"Extra\")\n}\n"
 
     // MARK: - N1045: a file's declarations fit its kind
 
-    @Test func aSecondDeclarationInADeclarationFileIsN1045AtIt() {
-        let text = Self.screen + "type Product {\n  id: id plain\n}\n"
-        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1045 Extra.nms 6:1")
-    }
-
-    @Test func aScreenInALibraryFileIsN1045AtIt() {
-        let text = "type Product {\n  id: id plain\n}\n" + Self.screen
-        #expect(firstError(withCorpus(["shop.nms": text])) == "N1045 shop.nms 4:1")
+    /// A declaration file holds one screen, component or prompt; a second is N1045 at it. Its own types follow it,
+    /// and an own type before it is N1045 too (OwnTypeTests).
+    @Test func aSecondScreenInADeclarationFileIsN1045AtIt() {
+        let text = Self.screen + "screen Other() {\n  Text(\"Other\")\n}\n"
+        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1045 Extra.nms 4:1")
     }
 
     @Test func aManifestHoldsOnlyTheApp() {
@@ -65,13 +62,37 @@ struct StructureCheckTests {
         ("  event done()\n", "2:3")
     ])
     func aMemberTheDeclarationDoesNotTakeIsN1048AtItsFirstToken(member: String, place: String) {
-        let text = "screen Keep() {\n" + member + "  body {\n    Text(\"Keep\")\n  }\n}\n"
+        let text = "screen Keep() {\n" + member + "  Text(\"Keep\")\n}\n"
         #expect(firstError(withCorpus(["Keep.nms": text])) == "N1048 Keep.nms \(place)")
     }
 
     @Test func aPropertyInAComponentIsN1048() {
-        let text = "molecule Card() {\n  title: \"Card\"\n  Text(\"Card\")\n}\n"
+        let text = "component Card() {\n  title: \"Card\"\n  Text(\"Card\")\n}\n"
         #expect(firstError(withCorpus(["Card.nms": text])) == "N1048 Card.nms 2:3")
+    }
+
+    // MARK: - N1053: actions run from events
+
+    /// The screen `Notes`, with the state `saved` and the action `save`, then `views` as its root view.
+    private static func notes(_ views: String) -> [String: String] {
+        withCorpus(["Notes.nms": "screen Notes() {\n  state saved: bool plain = false\n\n  action save() {\n"
+            + "    saved = true\n  }\n\n" + views + "}\n"])
+    }
+
+    /// The errors of `files`, as each is written.
+    private static func errors(_ files: [String: String]) -> [String] {
+        checked(files).diagnostics.filter { $0.severity == .error }.map(written)
+    }
+
+    /// A slot placement whose name is an action of its declaration is N1053 at the name, a structure check (5.6).
+    /// The place it stands in is checked as if it were not there, and a place it leaves with no view is not
+    /// reported: the screen's root view, a call's content, a stack's children.
+    @Test func anActionWhereAViewGoesIsN1053AtItsNameAlone() {
+        #expect(Self.errors(Self.notes("  Button(\"Save\") {\n    save()\n  }\n")) == ["N1053 Notes.nms 9:5"])
+        #expect(Self.errors(Self.notes("  save()\n")) == ["N1053 Notes.nms 8:3"])
+        #expect(Self.errors(Self.notes("  VStack {\n    Text(\"Notes\")\n    save()\n  }\n"))
+            == ["N1053 Notes.nms 10:5"])
+        #expect(Self.errors(Self.notes("  Button(\"Save\") {\n    on tap { save() }\n  }\n")).isEmpty)
     }
 
     // MARK: - N1006: the text rule
@@ -82,15 +103,15 @@ struct StructureCheckTests {
         ("()", "Text(\"\\u{0007}\")")
     ])
     func aLiteralThatBreaksTheTextRuleIsN1006AtTheLiteral(parameters: String, call: String) {
-        let text = "screen Extra\(parameters) {\n  body {\n    \(call)\n  }\n}\n"
-        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1006 Extra.nms 3:10")
+        let text = "screen Extra\(parameters) {\n  \(call)\n}\n"
+        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1006 Extra.nms 2:8")
     }
 
     @Test func aLongLiteralCountsEachInterpolationAsOneCharacter() {
         let fits = String(repeating: "a", count: 4_095)
-        let text = "screen Extra(name: string plain) {\n  body {\n    Text(\"\(fits){name}\")\n  }\n}\n"
+        let text = "screen Extra(name: string plain) {\n  Text(\"\(fits){name}\")\n}\n"
         #expect(firstError(withCorpus(["Extra.nms": text])) == nil)
         let long = text.replacing("{name}", with: "{name}b")
-        #expect(firstError(withCorpus(["Extra.nms": long])) == "N1006 Extra.nms 3:10")
+        #expect(firstError(withCorpus(["Extra.nms": long])) == "N1006 Extra.nms 2:8")
     }
 }

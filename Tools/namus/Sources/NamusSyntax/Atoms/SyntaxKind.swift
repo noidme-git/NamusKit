@@ -2,8 +2,8 @@
 /// the parser skipped after a syntax error.
 ///
 /// A node is named for its production. A few productions that only choose between others (`Value`,
-/// `ArgumentValue`, `PropertyValue`, `TypeExpression`, `ElseBranch`, `Literal`) and single words (`Level`, `Region`,
-/// `Mark`, `CaseName`, `ForNames`) have no node of their own: their tokens and nodes stand in the node that holds
+/// `ArgumentValue`, `PropertyValue`, `TypeExpression`, `ElseBranch`, `Literal`) and single words (`Region`, `Mark`,
+/// `CaseName`, `ForNames`) have no node of their own: their tokens and nodes stand in the node that holds
 /// them. A brace-delimited list that the grammar writes inline, such as a record's fields, gets a node of its own,
 /// so every list of lines is one node.
 public enum SyntaxKind: Hashable, Sendable, CaseIterable {
@@ -18,7 +18,7 @@ public enum SyntaxKind: Hashable, Sendable, CaseIterable {
 
     /// `screen`, a type name, parameters and a member block.
     case screenDeclaration
-    /// `molecule`, `organism` or `template`, a type name, type parameters, parameters and a member block.
+    /// `component`, a type name, type parameters, parameters and a member block.
     case componentDeclaration
     /// `model`, a type name and a member block.
     case modelDeclaration
@@ -63,7 +63,7 @@ public enum SyntaxKind: Hashable, Sendable, CaseIterable {
     case stateMember
     /// `derived`, a name, `:`, a ``typeSpec``, `=` and an expression.
     case derivedMember
-    /// `source`, a name, `:`, a ``typeSpec``, `=` and an expression.
+    /// `source`, a name, `:` and a ``typeSpec`` when the type is written, `=` and an expression.
     case sourceMember
     /// `event`, a name and parameters.
     case eventMember
@@ -79,7 +79,7 @@ public enum SyntaxKind: Hashable, Sendable, CaseIterable {
     case alertBlock
     /// `button`, a string, a role, and a block.
     case alertButton
-    /// `body`, `toolbar` or `bottom`, and a block of views.
+    /// `toolbar` or `bottom`, and a block of views.
     case regionMember
     /// `preview`, a string and a block of views.
     case previewMember

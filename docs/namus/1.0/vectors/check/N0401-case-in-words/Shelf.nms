@@ -1,0 +1,5 @@
+screen Shelf() {
+  state status: Availability plain = .inStock
+
+  Text("Stock: {status}")
+}

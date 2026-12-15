@@ -1,5 +1,3 @@
 screen Token() {
-  body {
-    Text("eyJhbGciOiJIUzI1NiJ9.e30.abcdef")
-  }
+  Text("eyJhbGciOiJIUzI1NiJ9.e30.abcdef")
 }

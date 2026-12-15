@@ -1,5 +1,3 @@
 screen Visit() {
-  body {
-    Text("https://cdn.shop-example.com/v2/Catalog/Items/9876/")
-  }
+  Text("https://cdn.shop-example.com/v2/Catalog/Items/9876/")
 }

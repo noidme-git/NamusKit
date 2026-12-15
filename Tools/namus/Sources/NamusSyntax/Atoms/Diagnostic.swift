@@ -109,4 +109,16 @@ public struct Diagnostic: Hashable, Sendable {
         self.fix = fix
         self.message = message
     }
+
+    /// The same diagnostic with `fix`, for a fix that is known only after the problem is reported.
+    package func fixed(by fix: Fix) -> Self {
+        Self(code, severity, file: file, at: location, rule: rule, found: found, candidates: candidates,
+             related: related, fix: fix, message: message)
+    }
+
+    /// The same diagnostic with `severity`, for a code whose severity the build decides (7.3).
+    package func with(_ severity: Severity) -> Self {
+        Self(code, severity, file: file, at: location, rule: rule, found: found, candidates: candidates,
+             related: related, fix: fix, message: message)
+    }
 }

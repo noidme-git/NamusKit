@@ -4,7 +4,7 @@ import NamusSyntax
 enum DeclarationKind: Hashable, Sendable {
     /// `screen`.
     case screen
-    /// `molecule`, `organism` or `template`.
+    /// `component`.
     case component
     /// `model`.
     case model

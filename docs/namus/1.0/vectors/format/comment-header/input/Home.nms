@@ -4,7 +4,5 @@
 
 // The home screen.
 screen Home() {
-  body {
-    Text("Home")
-  }
+  Text("Home")
 }

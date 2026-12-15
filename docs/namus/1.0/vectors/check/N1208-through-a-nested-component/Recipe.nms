@@ -1,0 +1,3 @@
+screen Recipe() {
+  Card(title: "Dinner")
+}

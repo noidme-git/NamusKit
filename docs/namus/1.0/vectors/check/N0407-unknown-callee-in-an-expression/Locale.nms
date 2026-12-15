@@ -1,5 +1,3 @@
 screen Locale() {
-  body {
-    Text(evn.locale(1))
-  }
+  Text(evn.locale(1))
 }

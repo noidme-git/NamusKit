@@ -1,5 +1,3 @@
-screen Greeting(name: string? plain) {
-  body {
-    Text(name)
-  }
+screen Greeting(name: string? sensitive) {
+  Text(name)
 }

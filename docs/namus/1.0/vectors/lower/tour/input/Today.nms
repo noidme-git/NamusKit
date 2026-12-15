@@ -1,0 +1,6 @@
+screen Today() {
+  HStack(spacing: .large) {
+    Figure(value: 8000, measure: .steps)
+    Figure(value: 45, measure: .minutes)
+  }
+}

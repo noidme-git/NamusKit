@@ -1,7 +1,0 @@
-screen Note() {
-  body {
-    Text("Note")
-      .a11y(isHeader: true)
-      .padding(.small)
-  }
-}

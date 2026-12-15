@@ -1,11 +1,9 @@
 screen Share() {
-  state note: string plain = ""
+  state headline: string plain = ""
 
   on appear {
-    try await share.show(text: note)
+    await share.show(text: headline)
   }
 
-  body {
-    Text(note)
-  }
+  Text(headline)
 }

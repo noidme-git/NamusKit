@@ -1,0 +1,3 @@
+component Next() {
+  Button("Next") { on tap { navigate.push(Step(number: 2)) } }
+}

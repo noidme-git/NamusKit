@@ -106,11 +106,14 @@ struct Signatures: Sendable {
     var needs: Set<String> = []
     /// The backend entries with `allowsSensitive: true`, which take sensitive values (8.6).
     var sensitiveBackends: Set<String> = []
-    /// The manifest's `locales`, each a plain string, in order.
+    /// The manifest's `locales`, each a plain string, in order; `[sourceLocale]` when it is left out (8.8.1).
     var locales: [String] = []
+    /// Whether the manifest writes `locales`.
+    var localesWritten = false
     /// The manifest's `sourceLocale`, when it is a plain string.
     var sourceLocale: String?
-    /// The project's catalog, when the manifest names one the project holds and it reads as JSON (8.7.3).
+    /// The project's catalog, when the project holds the one the manifest names, by `stringTable` or by the app's
+    /// name, and it reads as JSON (8.7.3). A project with no catalog file reads it as the empty catalog.
     var catalog: Catalog?
 }
 

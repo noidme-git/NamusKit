@@ -2,9 +2,9 @@ import NamusKitLanguage
 import NamusSyntax
 
 // Action statements (spec 8.11): each name bound and each value typed; an effect stands only as a statement, written
-// `try await` exactly when it finishes later (8.11.2); and the rules of 8.11.3 on blocks: what an assignment may
-// write, no empty block, the shapes of an effect that finishes later, a block that runs whole, which effect's value a
-// name reads, and how deep lists nest.
+// `await` exactly when it finishes later (8.11.2); and the rules of 8.11.3 on blocks: what an assignment may write, no
+// empty block, the shapes of an effect that finishes later, a block that runs whole, which effect's value a name
+// reads, and how deep lists nest.
 
 extension FileChecker {
     /// Checks the block of an `action`, an `on` handler or an alert button (8.11.1), whose list is at depth 1 and
@@ -124,7 +124,7 @@ extension FileChecker {
         return CheckedStatement()
     }
 
-    /// `let n = try await E`: a result name, which must be read (8.4.5), of the effect's result type. A `let` of an
+    /// `let n = await E`: a result name, which must be read (8.4.5), of the effect's result type. A `let` of an
     /// expression is D31.
     private mutating func letStatement(
         _ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope
@@ -145,7 +145,7 @@ extension FileChecker {
     // MARK: - Assignments
 
     /// An assignment `x = e` (8.11.3): `x` a state, and `e` accepted as its type. An effect that finishes later is
-    /// written in the shapes of 8.11.3, and an assignment is none of them: D32 at its `try`.
+    /// written in the shapes of 8.11.3, and an assignment is none of them: D32 at its first word.
     private mutating func assignment(_ node: SyntaxNode, in scope: LocalScope) {
         let parts = node.nodes
         guard parts.count == 2, let names = Self.names(of: parts[0]) else { return }
@@ -232,27 +232,28 @@ extension FileChecker {
         report(.notAssignable, at: target.span, rule: "8.11.3", "Only a state can be assigned, and \(why).")
     }
 
-    /// `x = try await E` (8.11.3): `try await` held to the effect as 8.11.2 says, and an effect that finishes later
-    /// D32 at the `try`, since an assignment is none of its shapes.
+    /// `x = await E` (8.11.3): the words held to the effect as 8.11.2 says, and an effect that finishes later,
+    /// written `await`, D32 at its first word, since an assignment is none of its shapes.
     private mutating func assignedEffect(_ node: SyntaxNode, in scope: LocalScope) {
         guard let word = node.ownTokens.first else { return }
+        let written = effectWords(of: node)
         guard !Self.isOptionalTry(node), let call = node.node(.callExpression), let calleeNode = call.nodes.first,
-              let run = statementCallee(calleeNode, in: scope), !finishesLater(run) else {
+              let run = statementCallee(calleeNode, in: scope), !(finishesLater(run) && written.awaits) else {
             reportLater(Self.isOptionalTry(node) ? "`try?`"
                         : "an effect that finishes later outside the shapes of 8.11.3", at: span(word))
             readNames(in: node, in: scope)
             return
         }
-        reportAwaitMismatch(at: calleeNode, finishesLater: false)
+        reportAwaitMismatch(at: calleeNode, finishesLater: finishesLater(run), written: written)
         runArguments(run, call.node(.arguments), at: calleeNode, in: scope)
     }
 
-    /// `x = E` (8.11.2), where `E` runs an action or an effect: one that finishes later without `try await` is
-    /// N1206, and one that finishes at once gives no value, which no state accepts (N0401).
+    /// `x = E` (8.11.2), where `E` runs an action or an effect: one that finishes later without `await` is N1206,
+    /// and one that finishes at once gives no value, which no state accepts (N0401).
     private mutating func assignedCall(_ call: SyntaxNode, at callee: SyntaxNode, in scope: LocalScope) {
         guard let run = statementCallee(callee, in: scope) else { return }
         if finishesLater(run) {
-            reportAwaitMismatch(at: callee, finishesLater: true)
+            reportAwaitMismatch(at: callee, finishesLater: true, written: .none)
         } else {
             report(.typeMismatch, at: call.span, rule: "8.11.3", "This gives no value to assign.")
         }

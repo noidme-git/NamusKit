@@ -1,5 +1,0 @@
-endpoint send(text: string plain) -> integer plain {
-  backend: .api
-  method: .post
-  path: "posts"
-}

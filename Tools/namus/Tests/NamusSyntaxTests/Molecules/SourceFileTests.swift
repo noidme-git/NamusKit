@@ -9,10 +9,10 @@ struct SourceFileTests {
     }
 
     @Test func aLineStartsAfterEachLineFeed() {
-        let file = SourceFile(path: "A.nms", text: "screen A() {\n  body {}\n}\n")
-        let body = file.span(15..<19)
-        #expect((body.line, body.column) == (2, 3))
-        let brace = file.span(23..<24)
+        let file = SourceFile(path: "A.nms", text: "screen A() {\n  Text(\"a\")\n}\n")
+        let view = file.span(15..<19)
+        #expect((view.line, view.column) == (2, 3))
+        let brace = file.span(25..<26)
         #expect((brace.line, brace.column) == (3, 1))
     }
 

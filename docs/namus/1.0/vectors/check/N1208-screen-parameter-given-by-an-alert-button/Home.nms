@@ -1,0 +1,3 @@
+screen Home() {
+  Button("Help") { on tap { navigate.push(Help(topic: "Privacy")) } }
+}

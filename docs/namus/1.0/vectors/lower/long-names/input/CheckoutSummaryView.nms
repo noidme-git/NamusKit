@@ -1,11 +1,9 @@
 screen CheckoutSummaryView() {
   state quantityOfItemsInBasketForCheckout2: integer plain = 1
 
-  body {
-    VStack {
-      Text("Pay now")
-      Text("{quantityOfItemsInBasketForCheckout2} items")
-      Stepper("Items", value: $quantityOfItemsInBasketForCheckout2)
-    }
+  VStack {
+    Text("Pay now")
+    Text("{quantityOfItemsInBasketForCheckout2} items")
+    Stepper("Items", value: $quantityOfItemsInBasketForCheckout2)
   }
 }

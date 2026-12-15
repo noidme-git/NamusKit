@@ -4,7 +4,7 @@ import Testing
 /// A project's folder and its files (spec 8.3): a manifest at the top, source files anywhere but the resource
 /// folders, and resource files where the 0.1 format puts them. Anything else is refused, about the whole file.
 struct ProjectFilesTests {
-    private static let home = "screen Home() {\n  body {\n    Text(\"Home\")\n  }\n}\n"
+    private static let home = "screen Home() {\n  Text(\"Home\")\n}\n"
 
     @Test func aProjectWithoutAManifestIsN0201AboutTheWholeFile() {
         #expect(firstError(["Home.nms": Self.home]) == "N0201 app.nms the whole file")
@@ -45,7 +45,7 @@ struct ProjectFilesTests {
     ])
     func resourceFilesSourceFilesAndHiddenFilesAreNotN0202(path: String) {
         let text = path.hasSuffix(".nms") && !path.contains("/.") && !path.hasPrefix(".")
-            ? "screen Extra() {\n  body {\n    Text(\"Extra\")\n  }\n}\n"
+            ? "screen Extra() {\n  Text(\"Extra\")\n}\n"
             : "{}"
         #expect(firstError(withCorpus([path: text])) == nil)
     }

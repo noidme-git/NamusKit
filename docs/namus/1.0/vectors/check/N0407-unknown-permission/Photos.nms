@@ -1,0 +1,7 @@
+screen Photos() {
+  action ask() {
+    await permission.request(.photos)
+  }
+
+  Button("Allow") { on tap { ask() } }
+}

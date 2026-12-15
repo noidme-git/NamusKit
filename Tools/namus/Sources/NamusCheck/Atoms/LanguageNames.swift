@@ -11,27 +11,3 @@ enum Root: String, CaseIterable, Sendable {
     /// Every root's name.
     static let names = Set(allCases.map(\.rawValue))
 }
-
-/// An effect area of the language (spec 8.4.1, 8.11.2): a name visible everywhere, whose effects are called only in
-/// an action.
-enum EffectArea: String, CaseIterable, Sendable {
-    /// `alert`.
-    case alert
-    /// `data`.
-    case data
-    /// `link`.
-    case link
-    /// `navigate`.
-    case navigate
-    /// `permission`.
-    case permission
-    /// `share`.
-    case share
-    /// `state`.
-    case state
-    /// `theme`.
-    case theme
-
-    /// Every effect area's name.
-    static let names = Set(allCases.map(\.rawValue))
-}

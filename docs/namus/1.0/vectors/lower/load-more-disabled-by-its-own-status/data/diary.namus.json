@@ -1,0 +1,1 @@
+{"endpoints":{"entries":{"backend":"api","method":"GET","path":["entries"],"response":"list<string>","sensitive":true}},"id":"diary","kind":"data","namus":"0.1","sources":{"entries":{"endpoint":"entries","pageSize":20,"sensitive":true}}}

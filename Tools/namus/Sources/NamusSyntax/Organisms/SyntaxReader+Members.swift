@@ -19,6 +19,10 @@ extension SyntaxReader {
             unexpected(at: first, expected: "a member", itemStart: true)
             return
         }
+        if isKeyword(.body, at: first), isPunctuator(.openBrace, at: second) {
+            bodyBlock()
+            return
+        }
         if isMemberKeyword(first), let keyword = keyword(first), memberKeyword(keyword, takes: second) {
             keywordMember(keyword)
             return
@@ -34,6 +38,26 @@ extension SyntaxReader {
         } else {
             unexpected(at: first, expected: "a member", itemStart: true, identifierOK: true)
         }
+    }
+
+    /// The Identifier `body` and `{` at the start of a member (the member table of 5.11): N1051, with the span of
+    /// `body`, found at the `{`, since a root view is written bare (5.4). The word is skipped and its block is read as
+    /// the views it holds, so reading goes on after it. Once the block's `}` is read, the error gets the fix that
+    /// unwraps the block, where ``BodyBlockFix`` finds it certain.
+    private mutating func bodyBlock() {
+        let word = position
+        let index = errors.count
+        report(.bodyBlock, tokens[word].range, detectedAt: word + 1, rule: "5.4", found: text(word),
+               message: "A root view is written bare, without `body { }`. Write the views of the block directly "
+                + "among the members, one level out.")
+        let reported = errors.count > index
+        let marker = builder.start()
+        advance()
+        builder.finish(marker, as: .error)
+        guard let close = block(.view), reported,
+              let fix = BodyBlockFix.fix(in: lexed.source, word: tokens[word], open: tokens[word + 1],
+                                         close: tokens[close]) else { return }
+        attach(fix, toErrorAt: index)
     }
 
     /// The rows of the member table for an Identifier: by the token after it.
@@ -87,7 +111,7 @@ extension SyntaxReader {
             .name
         case .preview, .example: .string
         case .says, .instructions, .asks: .text
-        case .body, .toolbar, .bottom: .brace
+        case .toolbar, .bottom: .brace
         case .gen: .hash
         case .persist: .stateKeyword
         default: nil
@@ -112,8 +136,8 @@ extension SyntaxReader {
     private mutating func keywordMember(_ keyword: Keyword) {
         switch keyword {
         case .state, .persist: stateMember()
-        case .derived: typedMember(.derivedMember, "the derived value's name")
-        case .source: typedMember(.sourceMember, "the source's name")
+        case .derived: derivedMember()
+        case .source: sourceMember()
         case .event: eventMember()
         case .action: actionMember()
         case .on: onHandler()
@@ -155,12 +179,28 @@ extension SyntaxReader {
         builder.finish(marker, as: .stateMember)
     }
 
-    /// DerivedMember : `derived` Identifier `:` TypeSpec `=` Expression, and SourceMember the same with `source`.
-    private mutating func typedMember(_ kind: SyntaxKind, _ name: String) {
+    /// DerivedMember : `derived` Identifier `:` TypeSpec `=` Expression
+    private mutating func derivedMember() {
         let marker = builder.start()
         advance()
-        typedMemberRest(name)
-        builder.finish(marker, as: kind)
+        typedMemberRest("the derived value's name")
+        builder.finish(marker, as: .derivedMember)
+    }
+
+    /// SourceMember : `source` Identifier ( `:` TypeSpec )? `=` Expression. The type may be left out, since the
+    /// source's endpoint gives it (8.8.6).
+    private mutating func sourceMember() {
+        let marker = builder.start()
+        advance()
+        expectIdentifier("the source's name")
+        if eat(.colon) {
+            typeSpec()
+            expect(.equals)
+        } else if !eat(.equals) {
+            unexpected(expected: "`=` and what the source loads, or `:` and its type")
+        }
+        expression()
+        builder.finish(marker, as: .sourceMember)
     }
 
     /// Identifier `:` TypeSpec `=` Expression, after the member's keyword.

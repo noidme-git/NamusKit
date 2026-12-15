@@ -1,0 +1,5 @@
+screen Feed() {
+  source posts = feeds.posts()
+
+  Text("Feed")
+}

@@ -1,8 +1,8 @@
 import NamusSyntax
 
-/// The structure checks of 5.2 and 5.4, which a compiler applies after parsing (step 1 of 8.1): a file's
-/// declarations fit its kind (N1045), its name fits them (N1046), its imports differ (N1047), and each declaration
-/// holds only the members it takes (N1048). One function per rule.
+/// The structure checks of 5.2, 5.4 and 5.6, which a compiler applies after parsing (step 1 of 8.1): a file's
+/// declarations fit its kind (N1045), its name fits them (N1046), its imports differ (N1047), each declaration
+/// holds only the members it takes (N1048), and no view runs an action (N1053). One function per rule.
 enum StructureChecks {
     /// Applies the checks to every source file of `project` that reads without error.
     static func check(_ project: ReadProject, into findings: inout Findings) {
@@ -10,15 +10,30 @@ enum StructureChecks {
         for tree in readable {
             let declarations = tree.root.declarations
             let name = SourceFileName(path: tree.source.path)
-            let kind = FileKind(name: name.fileName, first: declarations.first.flatMap { DeclarationKind($0.kind) })
+            let kind = FileKind(name: name.fileName, kinds: declarations.compactMap { DeclarationKind($0.kind) })
             fileKind(tree, kind, declarations, into: &findings)
             fileName(tree, name, kind, declarations, into: &findings)
             duplicateImports(tree, into: &findings)
             for declaration in declarations {
                 members(of: declaration, in: tree, into: &findings)
+                actionsInViews(of: declaration, in: tree, into: &findings)
             }
         }
         namesThatDifferOnlyInCase(readable, into: &findings)
+    }
+
+    /// N1053: each slot placement whose name is an action of its declaration, at the name (5.6). A view draws; an
+    /// action runs from an event.
+    private static func actionsInViews(of declaration: SyntaxNode, in tree: SyntaxTree, into findings: inout Findings) {
+        let placements = ActionPlacements(of: declaration, in: tree)
+        for placement in placements.all(in: declaration, of: tree) {
+            guard let name = placement.ownTokens.first else { continue }
+            findings.report(Diagnostic(
+                .actionInView, file: tree.source.path, at: .span(tree.span(name)), rule: "5.6", found: tree.text(name),
+                message: "`\(tree.text(name))` is an action, and an action runs from an event, not in a view. Write "
+                    + "it in an `on` handler of the call: `on tap { \(tree.text(name))() }`."
+            ))
+        }
     }
 
     /// N1045: the first import or declaration that doesn't fit the file's kind.
@@ -26,8 +41,9 @@ enum StructureChecks {
         _ tree: SyntaxTree, _ kind: FileKind, _ declarations: [SyntaxNode], into findings: inout Findings
     ) {
         let misfit = kind.takesImports ? nil : tree.root.imports.first.map { $0.spanWithoutLineEnd(in: tree) }
+        let first = declarations.first.flatMap { DeclarationKind($0.kind) }
         let declaration = declarations.enumerated().first { position, node in
-            DeclarationKind(node.kind).map { !kind.fits($0, at: position) } ?? false
+            DeclarationKind(node.kind).map { !kind.fits($0, at: position, after: first) } ?? false
         }
         guard let span = misfit ?? declaration?.element.span else { return }
         findings.report(Diagnostic(
@@ -42,8 +58,9 @@ enum StructureChecks {
         case .app: "`app.nms` holds one `app` declaration and no import."
         case .package: "`package.nms` holds one `package` declaration and no import."
         case .test: "a test file holds imports and `test` declarations."
-        case .declaration: "a file with a screen, a component or a prompt holds that one declaration. Move this "
-            + "one to a file of its own."
+        case .declaration: "a file with a screen, a component or a prompt holds that one declaration first, and "
+            + "after a screen or a component only its own `type` and `enum` declarations. Move this one to a file "
+            + "of its own, or a library file."
         case .library: "a library file holds `type`, `enum`, `func`, `model` and `endpoint` declarations. Move "
             + "this one to a file of its own."
         }
@@ -58,8 +75,9 @@ enum StructureChecks {
             "A file's base name is a name of 1 to \(SourceFileName.longestName) ASCII letters and digits."
         } else if kind == .test, name.base == "app" || name.base == "package" {
             "The base names `app` and `package` belong to the manifests."
-        } else if kind == .declaration, let declared = declarations.first?.declaredName(in: tree),
-                  tree.text(declared) != name.base {
+        } else if kind == .declaration, let declared = declarations.first(where: { node in
+                      DeclarationKind(node.kind).map(FileKind.drawing.contains) == true
+                  })?.declaredName(in: tree), tree.text(declared) != name.base {
             "A file with a screen, a component or a prompt is named for it: `\(tree.text(declared)).nms`."
         } else if kind == .library, !SourceFileName.isLowerName(name.base) {
             "A library file's base name starts with a lower case letter, such as `\(name.base.lowercased()).nms`."

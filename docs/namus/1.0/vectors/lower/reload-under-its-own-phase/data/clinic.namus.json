@@ -1,1 +1,1 @@
-{"endpoints":{"record":{"backend":"api","method":"GET","path":["record"],"response":"Record"}},"id":"clinic","kind":"data","namus":"0.1","sources":{"record":{"endpoint":"record","sensitive":true}},"types":{"Record":{"note":{"sensitive":true,"type":"string"}}}}
+{"endpoints":{"record":{"backend":"api","method":"GET","path":["record"],"response":"Record","sensitive":true}},"id":"clinic","kind":"data","namus":"0.1","sources":{"record":{"endpoint":"record","sensitive":true}},"types":{"Record":{"note":{"sensitive":true,"type":"string"}}}}

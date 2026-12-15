@@ -1,0 +1,16 @@
+screen SignIn() {
+  state problem: Problem plain = .none
+
+  Text("Sign in")
+}
+
+enum Problem {
+  case none
+  case wrongDetails
+}
+
+endpoint problems() -> list<string> plain {
+  backend: .api
+  method: .get
+  path: "problems"
+}

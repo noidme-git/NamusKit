@@ -1,0 +1,19 @@
+screen Books() {
+  title: "Books"
+
+  source books = library.books()
+
+  on refresh { await data.reload(books) }
+
+  match books {
+    case .loading => ProgressView()
+    case .empty => EmptyState("No books yet")
+    case .failed => Text("Couldn't load the books")
+    case .loaded(shelf) =>
+      List {
+        for book in shelf key book.id {
+          ListRow(book.title)
+        }
+      }
+  }
+}

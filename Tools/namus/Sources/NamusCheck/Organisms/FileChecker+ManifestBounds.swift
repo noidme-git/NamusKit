@@ -12,9 +12,12 @@ extension FileChecker {
     /// The longest a deep link's pattern is, in characters.
     private static let longestPattern = 200
 
-    /// Checks the manifest's values against the bounds of 8.12: `given`, its properties; `entries`, its entries; and
-    /// `needs`, its `needs` clauses.
-    mutating func manifestBounds(_ given: GivenProperties, entries: [SyntaxNode], needs: [SyntaxNode]) {
+    /// Checks the manifest's values against the bounds of 8.12: `given`, its properties; `entries`, its entries;
+    /// `needs`, its `needs` clauses; and `appName`, the app's name, which is the string table when `stringTable` is
+    /// left out, checked as if written there, with the span of the name (8.8.1).
+    mutating func manifestBounds(
+        _ given: GivenProperties, entries: [SyntaxNode], needs: [SyntaxNode], appName: Token?
+    ) {
         if let locales = given.value("locales") {
             stringList(locales, counts: 1...64, form: (Forms.isLocale, "This isn't a locale: 2 or 3 small letters, "
                        + "then a script and a region if any, such as `en`, `hi-IN` or `zh-Hant-TW`."))
@@ -26,9 +29,15 @@ extension FileChecker {
             stringList(hosts, counts: 0...16, form: ({ Forms.isHost(Substring($0)) }, "This isn't a host: two or "
                        + "more labels of small letters, digits and `-`, joined by `.`."))
         }
-        if let table = given.value("stringTable"), let name = plainString(table), !Forms.isStringTable(name) {
-            report(.invalidFormat, at: table.span, rule: "8.12", found: name, step: .intermediateRepresentation,
-                   "A string table's name is a capital letter, then at most 31 letters and digits.")
+        if let table = given.value("stringTable") {
+            if let name = plainString(table), !Forms.isStringTable(name) {
+                report(.invalidFormat, at: table.span, rule: "8.12", found: name, step: .intermediateRepresentation,
+                       "A string table's name is a capital letter, then at most 31 letters and digits.")
+            }
+        } else if let appName, !Forms.isStringTable(text(appName)) {
+            report(.invalidFormat, at: span(appName), rule: "8.12", found: text(appName),
+                   step: .intermediateRepresentation, "With `stringTable` left out, the app's name is the string "
+                   + "table's, which is a capital letter, then at most 31 letters and digits. Write `stringTable`.")
         }
         for entry in entries { entryBounds(entry) }
         for name in needs.flatMap(\.nodes) where name.kind == .qualifiedName

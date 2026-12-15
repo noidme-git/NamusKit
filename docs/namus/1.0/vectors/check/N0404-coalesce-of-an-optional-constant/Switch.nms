@@ -1,7 +1,5 @@
 screen Switch() {
   state isOn: bool plain = false
 
-  body {
-    Text((isOn ? "On" : null) ?? "Off")
-  }
+  Text((isOn ? "On" : null) ?? "Off")
 }

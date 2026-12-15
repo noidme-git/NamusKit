@@ -10,10 +10,10 @@ struct CredentialTests {
     /// The same characters, cut in two by a `/`.
     private static let halves = "aB3dE5fG7hJ9kL1m/nP2qR4sT6uV8wX0y"
 
-    /// The first error of the corpus project with a screen `Show` whose body is `Text(text)` and whose parameters
+    /// The first error of the corpus project with a screen `Show` whose root view is `Text(text)` and whose parameters
     /// are `parameters`.
     private func textError(_ text: String, parameters: String = "") -> String? {
-        firstError(withCorpus(["Show.nms": "screen Show(\(parameters)) {\n  body {\n    Text(\(text))\n  }\n}\n"]))
+        firstError(withCorpus(["Show.nms": "screen Show(\(parameters)) {\n  Text(\(text))\n}\n"]))
     }
 
     /// The first error of the corpus project with `old` replaced by `new` in its manifest.
@@ -22,26 +22,26 @@ struct CredentialTests {
     }
 
     @Test func aBearerTokenInTextIsN0116AtTheLiteral() {
-        #expect(textError("\"Bearer abcdefghijklmnop\"") == "N0116 Show.nms 3:10")
-        #expect(textError("\"the BEARER of this card\"") == "N0116 Show.nms 3:10")
+        #expect(textError("\"Bearer abcdefghijklmnop\"") == "N0116 Show.nms 2:8")
+        #expect(textError("\"the BEARER of this card\"") == "N0116 Show.nms 2:8")
         #expect(textError("\"Bearer\"") == nil)
     }
 
     @Test func aPEMBlockAJSONWebTokenAndAWellKnownPrefixAreN0116() {
-        #expect(textError("\"-----BEGIN CERTIFICATE\"") == "N0116 Show.nms 3:10")
-        #expect(textError("\"eyJaaaaaaaaaa.bbbbbbbbbbbb.cccccccccccc\"") == "N0116 Show.nms 3:10")
+        #expect(textError("\"-----BEGIN CERTIFICATE\"") == "N0116 Show.nms 2:8")
+        #expect(textError("\"eyJaaaaaaaaaa.bbbbbbbbbbbb.cccccccccccc\"") == "N0116 Show.nms 2:8")
         #expect(textError("\"eyJaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbb\"") == nil)
-        let key = "screen Keys() {\n  state key: string plain = \"sk_live_abcdefgh12\"\n\n  body {\n"
-            + "    Text(key)\n  }\n}\n"
+        let key = "screen Keys() {\n  state key: string plain = \"sk_live_abcdefgh12\"\n\n"
+            + "  Text(key)\n}\n"
         #expect(firstError(withCorpus(["Keys.nms": key])) == "N0116 Keys.nms 2:29")
         #expect(textError("\"sk_live_abcdefg\"") == nil)
     }
 
     @Test func aLongRunOfHighEntropyIsN0116AndEntropyIsComparedExactly() {
-        #expect(textError("\"\(Self.random)\"") == "N0116 Show.nms 3:10")
+        #expect(textError("\"\(Self.random)\"") == "N0116 Show.nms 2:8")
         #expect(textError("\"\(Self.random.dropLast())\"") == nil)
         let sixteenTwice = String(Self.random.prefix(16)) + String(Self.random.prefix(16))
-        #expect(textError("\"\(sixteenTwice)\"") == "N0116 Show.nms 3:10")
+        #expect(textError("\"\(sixteenTwice)\"") == "N0116 Show.nms 2:8")
         let fifteenTwiceAndTwo = String(Self.random.prefix(15)) + String(Self.random.prefix(15)) + "aa"
         #expect(textError("\"\(fifteenTwiceAndTwo)\"") == nil)
         #expect(textError("\"\(Self.random.lowercased())\"") == nil)
@@ -50,7 +50,7 @@ struct CredentialTests {
     @Test func anInterpolationCutsTheLiteralIntoRuns() {
         let cut = "\"\(Self.random.prefix(16)){name}\(Self.random.dropFirst(16))\""
         #expect(textError(cut, parameters: "name: string plain") == nil)
-        #expect(textError("\"\(Self.halves)\"") == "N0116 Show.nms 3:10")
+        #expect(textError("\"\(Self.halves)\"") == "N0116 Show.nms 2:8")
     }
 
     @Test func aURLPlaceIsCutAtEachSlash() {

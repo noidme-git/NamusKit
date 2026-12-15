@@ -96,6 +96,8 @@ public enum BuiltInEnumeration: String, CaseIterable, Hashable, Sendable {
     case method = "Method"
     /// The `edges` of the `padding` modifier.
     case paddingEdge = "PaddingEdge"
+    /// The permission `permission.request` asks for; a vocabulary may add permissions.
+    case permission = "Permission"
     /// `navigate.present`'s `style`.
     case presentStyle = "PresentStyle"
     /// A backend's `route`.
@@ -106,7 +108,7 @@ public enum BuiltInEnumeration: String, CaseIterable, Hashable, Sendable {
     case sizing = "Sizing"
     /// The spacings of the theme.
     case spacing = "Spacing"
-    /// The `surface` modifier.
+    /// The `surface` modifier; a vocabulary may add roles.
     case surfaceRole = "SurfaceRole"
     /// A tab's `role`.
     case tabRole = "TabRole"
@@ -115,7 +117,8 @@ public enum BuiltInEnumeration: String, CaseIterable, Hashable, Sendable {
     /// `ToolbarItem`'s `placement`.
     case toolbarPlacement = "ToolbarPlacement"
 
-    /// The enumeration's cases, in the order 8.5.1 lists them.
+    /// The enumeration's own cases, in the order 8.5.1 lists them; ``Vocabulary/cases(of:)`` adds those a
+    /// vocabulary adds.
     public var cases: [String] {
         switch self {
         case .alertStyle: ["alert", "confirmationDialog"]
@@ -127,14 +130,14 @@ public enum BuiltInEnumeration: String, CaseIterable, Hashable, Sendable {
         case .linkParameter: ["id", "string"]
         case .method: ["get", "post", "put", "patch", "delete"]
         case .paddingEdge: ["top", "bottom", "leading", "trailing", "horizontal", "vertical"]
+        case .permission: ["notifications", "location", "camera", "microphone", "contacts", "bluetooth"]
         case .presentStyle: ["sheet", "fullScreen"]
         case .route: ["direct", "private", "switchable"]
         case .scrimEdge: ["top", "bottom"]
         case .sizing: ["fill", "fit"]
         case .spacing: ["xxSmall", "xSmall", "small", "medium", "large", "xLarge", "xxLarge", "xxxLarge"]
         case .surfaceRole:
-            ["background", "card", "field", "chip", "bar", "floatingControl", "sheet", "menu", "overlayOnMedia",
-             "outgoingBubble", "incomingBubble"]
+            ["background", "card", "field", "chip", "bar", "floatingControl", "sheet", "menu", "overlayOnMedia"]
         case .tabRole: ["search"]
         case .titleDisplay: ["inline", "large"]
         case .toolbarPlacement:

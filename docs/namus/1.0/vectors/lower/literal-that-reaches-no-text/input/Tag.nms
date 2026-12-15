@@ -1,0 +1,7 @@
+component Tag(kind: string plain) {
+  VStack {
+    if kind == "vegan" {
+      Text("Vegan")
+    }
+  }
+}

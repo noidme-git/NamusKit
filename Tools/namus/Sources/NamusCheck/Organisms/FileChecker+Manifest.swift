@@ -26,7 +26,7 @@ extension FileChecker {
         entriesOnce(entries)
         needsOnce(needs)
         sourceLocaleListed(given)
-        manifestBounds(given, entries: entries, needs: needs)
+        manifestBounds(given, entries: entries, needs: needs, appName: node.declaredName(in: tree))
         guard let name = node.declaredName(in: tree) else { return }
         requireProperties(PropertyTables.manifest.required, of: given, at: span(name), rule: "8.8.1",
                           what: "the manifest")
@@ -132,7 +132,7 @@ extension FileChecker {
     private mutating func deepLinkPattern(_ token: Token, screen: SyntaxNode?) {
         guard let screen, case .screen(let name)? = model.resolutions[CheckedModel.NodeID(screen, in: tree)],
               let value = tree.value(ofString: token) else { return }
-        let parameters = parameters(of: context.signatures.parameters[name] ?? [])
+        let parameters = parameters(of: name)
         var named: [CallParameter] = []
         for case .interpolation(let path, let range) in value.parts {
             guard let parameter = parameters.first(where: { $0.name == path }) else {

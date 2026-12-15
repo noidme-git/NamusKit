@@ -1,6 +1,4 @@
 screen Glass() {
-  body {
-    Text("Glass")
-      .surface(.glass)
-  }
+  Text("Glass")
+    .surface(.glass)
 }

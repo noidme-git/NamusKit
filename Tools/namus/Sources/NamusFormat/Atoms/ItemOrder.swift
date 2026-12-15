@@ -34,8 +34,19 @@ enum ItemOrder: Hashable {
         rank / 10 != previous / 10
     }
 
-    /// The rank of a member by the table of 6.7, or nil for a statement: in a member block, a component's root
-    /// view (group 8); in a function's block, its statements.
+    /// The ranks of a view call's modifiers, named `names` in source order (6.6): the modifiers a runtime applies,
+    /// in the order it applies them (11.6 rule 7), then `fallback` and `id`, then any other name in code point
+    /// order. Modifiers with one name have one rank, so they keep their order.
+    static func modifierRanks(_ names: [String]) -> [Int] {
+        let others = Set(names).subtracting(appliedModifiers).sorted {
+            $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars)
+        }
+        let rank = Dictionary(uniqueKeysWithValues: (appliedModifiers + others).enumerated().map { ($1, $0) })
+        return names.map { rank[$0] ?? 0 }
+    }
+
+    /// The rank of a member by the table of 6.7, or nil for a statement: in a member block, the root view of a
+    /// screen or a component, first in group 8; in a function's block, its statements.
     private static func memberRank(of kind: SyntaxKind, keyword: String?) -> Int? {
         switch kind {
         case .property: 10
@@ -49,9 +60,9 @@ enum ItemOrder: Hashable {
         case .actionMember: 61
         case .alertMember: 62
         case .entry: 70
-        case .regionMember: keyword == "bottom" ? 83 : keyword == "toolbar" ? 82 : 81
+        case .regionMember: keyword == Keyword.bottom.rawValue ? 82 : 81
         case .previewMember: 90
-        case .promptText: keyword == "asks" ? 101 : 100
+        case .promptText: keyword == Keyword.asks.rawValue ? 101 : 100
         case .says: 110
         case .genRegion: 111
         default: nil
@@ -59,5 +70,15 @@ enum ItemOrder: Hashable {
     }
 
     /// The clauses' ranks: `uses`, `may`, `must`, `never` and `needs` in group 2, `limits` in group 10.
-    private static let clauseRanks = ["uses": 20, "may": 21, "must": 22, "never": 23, "needs": 24, "limits": 102]
+    private static let clauseRanks: [String: Int] = [
+        Keyword.uses.rawValue: 20, Keyword.may.rawValue: 21, Keyword.must.rawValue: 22, Keyword.never.rawValue: 23,
+        Keyword.needs.rawValue: 24, Keyword.limits.rawValue: 102
+    ]
+
+    /// The modifiers a runtime applies around a view, the first applied first (11.6 rule 7), then `fallback`,
+    /// drawn in the view's place, and `id`, which names it.
+    private static let appliedModifiers = [
+        "padding", "frame", "surface", "legibilityScrim", "skeleton", "concealed", "disabled", "privacySensitive",
+        "a11y", "fallback", "id"
+    ]
 }

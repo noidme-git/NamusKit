@@ -1,0 +1,5 @@
+endpoint tags(noteID: id sensitive) -> list<string> sensitive {
+  backend: .vault
+  method: .get
+  path: "notes/{noteID}/tags"
+}

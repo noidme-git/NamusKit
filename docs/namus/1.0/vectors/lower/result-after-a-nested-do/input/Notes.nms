@@ -4,10 +4,10 @@ screen Notes() {
   state failed: bool plain = false
 
   action send() {
-    let a = try await receipts.first()
+    let a = await receipts.first()
     if isOn {
       do {
-        try await receipts.second()
+        await receipts.second()
       } catch {
         failed = true
       }
@@ -15,7 +15,5 @@ screen Notes() {
     total = a.count
   }
 
-  body {
-    Text("{total}")
-  }
+  Text("{total}")
 }

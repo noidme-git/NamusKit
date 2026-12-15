@@ -5,8 +5,9 @@ import NamusSyntax
 
 extension FileChecker {
     /// The kind of the placeholder an interpolation in a text place gives, its value `typed` and its path written at
-    /// `path` (8.7.2): a `bool`, a number, a `string`, an `id`, a `date`, `money` or a case of an enumeration, else
-    /// N0401; and a `T?` proven present, else N0406.
+    /// `path` (8.7.2): a number, a `string`, an `id`, a `date` or `money`, else N0401; and a `T?` proven present,
+    /// else N0406. A `bool` or a case has no words in any locale, so it is N0401 too: words choose with `if` or
+    /// `match`.
     mutating func placeholderKind(of typed: Typed, at path: SourceSpan, in scope: LocalScope) -> Placeholder.Kind? {
         guard var type = typed.type else { return nil }
         if case .optional(let wrapped) = type {
@@ -18,11 +19,16 @@ extension FileChecker {
             type = wrapped
         }
         switch type {
-        case .bool, .integer, .number, .decimal, .string, .id, .date, .money, .enumeration, .builtInEnumeration:
+        case .integer, .number, .decimal, .string, .id, .date, .money:
             return type == .integer ? .integer : .object
+        case .bool, .enumeration, .builtInEnumeration:
+            report(.typeMismatch, at: path, rule: "8.7.2", "A `\(Self.written(type))` has no words in any locale: "
+                   + "shown, it reads the same in every language. Choose the words with `if` or `match`, so each has "
+                   + "its key.")
+            return nil
         default:
-            report(.typeMismatch, at: path, rule: "8.7.2", "Words show a `bool`, a number, a `string`, an `id`, a "
-                   + "`date`, `money` or a case, and this is a `\(Self.written(type))`.")
+            report(.typeMismatch, at: path, rule: "8.7.2", "Words show a number, a `string`, an `id`, a `date` or "
+                   + "`money`, and this is a `\(Self.written(type))`.")
             return nil
         }
     }
@@ -31,6 +37,7 @@ extension FileChecker {
     /// derive one key from two format strings are N1106 at the second; and the catalog's translations are held to
     /// the format string.
     mutating func keepWords(_ words: Words, of literal: SourceSpan, heldBy holder: SyntaxNode) {
+        wordLiterals.insert(literal.start)
         guard model.addWords(words, at: CheckedModel.NodeID(holder, in: tree)) else {
             report(.stringKeyCollision, at: literal, rule: "8.7.3", found: words.key, "Another text of the project "
                    + "derives the key `\(words.key)`. Change one of the texts.")

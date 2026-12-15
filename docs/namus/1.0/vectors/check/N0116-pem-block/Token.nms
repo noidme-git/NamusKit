@@ -1,5 +1,3 @@
 screen Token() {
-  body {
-    Text("-----BEGIN PUBLIC KEY-----")
-  }
+  Text("-----BEGIN PUBLIC KEY-----")
 }

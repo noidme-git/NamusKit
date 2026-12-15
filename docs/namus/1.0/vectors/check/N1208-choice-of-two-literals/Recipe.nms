@@ -1,0 +1,3 @@
+screen Recipe(isVegan: bool plain) {
+  Tag(name: isVegan ? "Vegan" : "Vegetarian")
+}

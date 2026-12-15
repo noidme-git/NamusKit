@@ -1,0 +1,3 @@
+screen Shelf(p: Book plain) {
+  Text(p.title(1))
+}

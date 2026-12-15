@@ -1,0 +1,1 @@
+{"body":{"children":[{"props":{"text":{"string":"journal.t43b7c75d56f0"}},"type":"Text"},{"modifiers":{"disabled":{"=":"!data.entries.hasMore"}},"on":{"tap":[{"do":"data.loadMore","source":"entries"}]},"props":{"title":{"string":"journal.tac8991ef0101"}},"type":"Button"}],"type":"VStack"},"data":{"entries":{"source":"diary.entries"}},"id":"journal","kind":"screen","namus":"0.1"}

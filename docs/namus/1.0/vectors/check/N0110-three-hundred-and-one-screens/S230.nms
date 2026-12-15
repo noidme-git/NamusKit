@@ -1,5 +1,3 @@
 screen S230() {
-  body {
-    Text(verbatim("S"))
-  }
+  Text(verbatim("S"))
 }

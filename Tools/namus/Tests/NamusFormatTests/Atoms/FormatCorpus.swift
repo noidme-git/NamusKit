@@ -94,6 +94,18 @@ enum FormatCorpus {
         Array(try Data(contentsOf: folder.appending(path: "vectors").appending(path: path)))
     }
 
+    /// The modifiers a runtime applies around a view, in the order 6.6 lists them: each name in backticks from the
+    /// start of the sentence that lists them up to `fallback`, which comes after them.
+    static func appliedModifiers() throws -> [String] {
+        let text = try String(contentsOf: folder.appending(path: "SPEC.md"), encoding: .utf8)
+        guard let list = text.range(of: "Modifiers are printed in the order a runtime applies them"),
+              let after = text.range(of: "Then come `fallback`", range: list.upperBound..<text.endIndex) else {
+            return []
+        }
+        return text[list.upperBound..<after.lowerBound].split(separator: "`", omittingEmptySubsequences: false)
+            .enumerated().compactMap { $0.offset.isMultiple(of: 2) ? nil : String($0.element) }
+    }
+
     /// The fenced code blocks of the spec's section whose heading ends with `heading`, each with a final line feed.
     static func codeBlocks(in heading: String) throws -> [String] {
         let text = try String(contentsOf: folder.appending(path: "SPEC.md"), encoding: .utf8)

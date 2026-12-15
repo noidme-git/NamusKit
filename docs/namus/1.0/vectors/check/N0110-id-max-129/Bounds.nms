@@ -1,7 +1,5 @@
 screen Bounds() {
   state picked: id max 129 plain = "p1"
 
-  body {
-    Text("Bounds")
-  }
+  Text("Bounds")
 }

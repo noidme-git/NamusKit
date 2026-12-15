@@ -18,12 +18,15 @@ struct CheckVector: Sendable, CustomTestStringConvertible {
     let comparesCandidates: Bool
     /// The first diagnostic as the vector writes it in JSON.
     let expect: CheckVectors.Expect
+    /// What the project is checked for: a release build when the vector's `build` is `release`, and otherwise a
+    /// debug build (12.1.3).
+    let build: Build
 
     var testDescription: String { id }
 
     /// What the checker gives for the project, written as ``expected`` is.
     func outcome() -> String {
-        let checked = Checker.check(files, with: .conformance)
+        let checked = Checker.check(files, with: .conformance, for: build)
         return checked.firstError.map { written($0, withCandidates: comparesCandidates) } ?? "accepted"
     }
 }
@@ -37,9 +40,11 @@ struct AcceptedProject: Sendable, CustomTestStringConvertible {
 
     var testDescription: String { id }
 
-    /// What the checker gives for the project: `accepted`, or its first diagnostic.
+    /// What the checker gives for the project, checked as a debug build as 12.1.3 puts it together: `accepted`, or
+    /// its first diagnostic.
     func outcome() -> String {
-        Checker.check(files, with: .conformance).firstError.map { written($0, withCandidates: false) } ?? "accepted"
+        Checker.check(files, with: .conformance, for: .debug).firstError.map { written($0, withCandidates: false) }
+            ?? "accepted"
     }
 }
 
@@ -74,6 +79,7 @@ enum CheckVectors {
         let rule: String
         let input: String
         let corpus: Bool?
+        let build: String?
         let expect: Expect
     }
 
@@ -149,7 +155,8 @@ enum CheckVectors {
                 id: entry.id, rule: entry.rule,
                 files: files.map { ProjectFile(path: $0.key, bytes: $0.value) },
                 expected: "\(expect.code ?? "?") \(expect.file ?? "?") \(location)\(candidates)",
-                comparesCandidates: expect.candidates != nil, expect: expect
+                comparesCandidates: expect.candidates != nil, expect: expect,
+                build: entry.build == "release" ? .release : .debug
             )
         }
     }

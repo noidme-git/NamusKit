@@ -1,5 +1,3 @@
 screen S080() {
-  body {
-    Text(verbatim("S"))
-  }
+  Text(verbatim("S"))
 }

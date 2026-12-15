@@ -1,5 +1,3 @@
 screen Escape() {
-  body {
-    Text("a\qb")
-  }
+  Text("a\qb")
 }

@@ -14,6 +14,17 @@ struct ParserTreeTests {
             + "signedNumber)) literalExpression))))")
     }
 
+    @Test func aSourceMayLeaveItsTypeOut() {
+        // B1: the source's endpoint gives its type (5.4, 8.8.6); a type that is written is read as before.
+        #expect(shape(of: "screen A() {\n  source items = shop.items()\n}\n")
+            == "file(screenDeclaration(parameters memberBlock(sourceMember("
+            + "callExpression(memberExpression(nameExpression) arguments)))))")
+        #expect(shape(of: "screen A() {\n  source items: loadable<list<Item>> = shop.items()\n}\n")
+            == "file(screenDeclaration(parameters memberBlock(sourceMember("
+            + "typeSpec(type(typeArguments(type(typeArguments(type))))) "
+            + "callExpression(memberExpression(nameExpression) arguments)))))")
+    }
+
     @Test func aLibraryFileHoldsRecordsEnumerationsAndFunctions() {
         let text = """
             type Product {
@@ -42,7 +53,7 @@ struct ParserTreeTests {
     }
 
     @Test func aViewCallHoldsItsBlockAndAModifierOnTheNextLine() {
-        let text = "molecule Card() {\n  VStack {\n    Text(\"a\")\n      .padding(.small)\n  }\n}\n"
+        let text = "component Card() {\n  VStack {\n    Text(\"a\")\n      .padding(.small)\n  }\n}\n"
         #expect(shape(of: text) == "file(componentDeclaration(parameters memberBlock(viewCall(callee callBlock("
             + "viewCall(callee arguments(argument(literalExpression)) "
             + "modifier(arguments(argument(implicitMemberExpression)))))))))")
@@ -50,7 +61,7 @@ struct ParserTreeTests {
 
     @Test func aMatchHoldsItsArmsAndTheirPatterns() {
         let text = """
-            molecule Status(delivery: Delivery plain) {
+            component Status(delivery: Delivery plain) {
               match delivery {
                 case .sent, .failed(reason) => Text("Sent")
                 case _ => {}
@@ -114,23 +125,26 @@ struct ParserTreeTests {
             + "block(returnStatement(literalExpression)))))))")
     }
 
-    @Test func theSpecsWholeFileExamplesReadWithNoError() throws {
-        let headings = ["5.3 Declarations", "5.6 Views", "5.10 Clauses, prompts, generated code and tests"]
-        let examples = try headings.flatMap { try Specification.examples(in: $0) }
-            .filter { Self.declarationWords.contains(String($0.prefix { $0.isLetter })) }
-        #expect(examples.count == 6)
+    @Test func theSpecsWholeFilesReadWithNoErrorButItsLexicalAndSyntaxCounterExamples() throws {
+        // Every code block of the draft that holds a whole file, from the tour to the appendices, reads with no
+        // error, apart from a counter-example of a lexical or syntax code, which is a vector of its own (12.1.1).
+        // A whole file starts with a declaration's word and ends with the `}` of its last declaration; a block
+        // that shows only a declaration's head, as 6.5 does, is not one.
+        let codes = Set((DiagnosticCode.sourceText + DiagnosticCode.syntax).map(\.description))
+        let starts = Set(Keyword.allCases.filter {
+            $0.positions.contains(.declarationStart) || $0.positions.contains(.packageManifest)
+        }.map(\.rawValue))
+        let files = try Specification.codeBlocksWithTheLineAfter().filter {
+            starts.contains(String($0.text.prefix { $0.isLetter })) && $0.text.hasSuffix("}")
+        }
+        let examples = files.filter { !codes.contains(String($0.lineAfter.prefix(5))) }
+        #expect(examples.count >= 80)
         for example in examples {
-            let path = example.hasPrefix("test") ? "Product.test.nms" : "Example.nms"
-            let tree = parsed(example + "\n", path: path)
-            #expect(tree.errors.isEmpty, "\(tree.errors.map(\.message)) in \(example)")
-            #expect(tree.printed == Array((example + "\n").utf8))
+            let tree = parsed(example.text + "\n", path: "Example.nms")
+            #expect(tree.errors.isEmpty, "\(tree.errors.map(\.message)) in \(example.text)")
+            #expect(tree.printed == Array((example.text + "\n").utf8))
         }
     }
-
-    private static let declarationWords: Set<String> = [
-        "screen", "molecule", "organism", "template", "model", "type", "enum", "func", "prompt", "endpoint", "app",
-        "package", "test"
-    ]
 }
 
 /// What reading gives for a file with errors: the first error by detection point (4.6, 5.12), a whole tree all the
@@ -175,15 +189,23 @@ struct ParserErrorTests {
         ("screen A() {\n  persist for: integer\n}\n", "N1030@23..<26"),
         // An entry's word takes a name next, so a hard keyword there is N1016.
         ("screen A() {\n  title for\n}\n", "N1016@21..<24"),
-        // `body` needs `{` next; `foo` is the first token no row of the member table accepts.
-        ("screen A() {\n  body foo {\n  }\n}\n", "N1030@20..<23"),
+        // `toolbar` needs `{` next; `foo` is the first token no row of the member table accepts.
+        ("screen A() {\n  toolbar foo {\n  }\n}\n", "N1030@23..<26"),
+        // A root view is written bare: `body {` at the start of a member is N1051 at `body` (5.11).
+        ("screen A() {\n  body {\n    Text(\"a\")\n  }\n}\n", "N1051@15..<19"),
+        ("screen A() {\n  title: \"A\"\n  gen @sha256:\(String(repeating: "0f", count: 32)) {\n"
+            + "    body {\n    }\n  }\n}\n", "N1051@111..<115"),
+        // In a block of views the member table doesn't apply: `body` is a slot placement, and `{` can't follow it.
+        ("screen A() {\n  VStack {\n    body {\n    }\n  }\n}\n", "N1030@33..<34"),
+        // A source's name is followed by `=`, or by `:` and its type.
+        ("screen A() {\n  source items shop.items()\n}\n", "N1030@28..<32"),
         // A function's statement never starts with a name.
         ("func f() -> integer {\n  x = 1\n}\n", "N1030@24..<25"),
         ("func f() -> integer {\n  await g()\n}\n", "N1030@24..<29"),
         // A line that starts with `.` in a list of fields, which is neither a view nor a member block.
         ("type T {\n  a: integer plain\n  .b\n}\n", "N1031@30..<31"),
         // N1043 is found at the token after the callee; that a modifier follows on the next line doesn't change it.
-        ("molecule M() {\n  VStack {\n    ProgressView\n      .padding(.small)\n  }\n}\n", "N1043@30..<42"),
+        ("component M() {\n  VStack {\n    ProgressView\n      .padding(.small)\n  }\n}\n", "N1043@31..<43"),
         // `try` inside an expression.
         ("screen A() {\n  action go() {\n    count = f(try g())\n  }\n}\n", "N1039@43..<46"),
         // A conditional can't break after `?`, which ends a statement (4.7): the NEWLINE is what the parser
@@ -198,9 +220,11 @@ struct ParserErrorTests {
         // A17: a lowercase name after `.` ends a line, and step 1 of 5.12 looks at the line after it (the vectors
         // N1038-line-after-a-lowercase-name, N1032-brace-after-a-lowercase-name and
         // N1031-operator-after-a-lowercase-name).
-        ("molecule Card() {\n  VStack {\n    content.padding\n      .padding(.small)\n  }\n}\n", "N1038@55..<56"),
-        ("molecule Card() {\n  VStack {\n    content.padding\n    { }\n  }\n}\n", "N1032@53..<54"),
-        ("molecule Card() {\n  VStack {\n    content.padding\n      + 1\n  }\n}\n", "N1031@55..<56"),
+        ("component Card() {\n  VStack {\n    content.padding\n      .padding(.small)\n  }\n}\n", "N1038@56..<57"),
+        ("component Card() {\n  VStack {\n    content.padding\n    { }\n  }\n}\n", "N1032@54..<55"),
+        ("component Card() {\n  VStack {\n    content.padding\n      + 1\n  }\n}\n", "N1031@56..<57"),
+        // A25 keeps A17's rule: an effect's two names end a line, and the next line starts with `.`.
+        ("screen A() {\n  VStack {\n    navigate.back\n      .padding(.small)\n  }\n}\n", "N1038@48..<49"),
         // An operand expected at a line end (a conditional can't break after `?`, 4.7), before a line that
         // starts with `+`.
         ("func f(a: bool) -> integer {\n  return a ?\n    + 1\n}\n", "N1031@46..<47")
@@ -208,6 +232,52 @@ struct ParserErrorTests {
     func anErrorFoundByLookingThroughALineEndIsRecordedOnce(text: String, error: String) {
         // The item that starts the next line finds the same error again; it is one mistake.
         #expect(parsed(text).errors.map(written) == [error])
+    }
+
+    @Test(arguments: BuiltInEffect.allCases)
+    func aBuiltInEffectWhereAViewGoesIsN1052WithTheSpanOfItsTwoNames(effect: BuiltInEffect) {
+        // A25: a callee of exactly two names that name a built-in effect (8.11.2); the call starts at offset 28.
+        let text = "screen A() {\n  VStack {\n    \(effect.rawValue)()\n  }\n}\n"
+        #expect(firstSyntaxError(text) == "N1052@28..<\(28 + effect.rawValue.utf8.count)")
+    }
+
+    @Test func anEffectWhereAViewGoesSaysWhereItRuns() throws {
+        let error = try #require(parsed("screen A() {\n  Button(\"Back\") {\n    navigate.back()\n  }\n}\n").firstError)
+        #expect(error.code == .effectInView)
+        #expect(error.message == "`navigate.back` is an effect, and an effect runs in an action, from an event, not in "
+            + "a view. Write it in an `on` handler of the call, as in `Button(\"…\") { on tap { navigate.back(…) } }`.")
+    }
+
+    @Test func aStrayModifierInAViewSaysThatACallThereMayBeAnEffect() throws {
+        // 5.12: in A17's place, N1038's message says where an effect or an endpoint call goes.
+        let text = "screen A() {\n  Button(\"Add\") {\n    calendar.add(title: \"Dentist\")\n  }\n}\n"
+        let error = try #require(parsed(text).firstError)
+        #expect(error.code == .strayModifier)
+        #expect(error.message == "`add` after `.` is no component, and a modifier follows only a component call. "
+            + "A slot is drawn by its name alone. If `calendar.add(…)` is an effect or an endpoint call, it runs from "
+            + "an event: write it in an `on` handler, such as `on tap { … }`.")
+    }
+
+    @Test(arguments: [
+        // A token after the effect call (5.7).
+        "screen A() {\n  action go() {\n    total = await shop.total() ?? total\n  }\n}\n",
+        // An effect word inside an expression.
+        "screen A() {\n  action go() {\n    count = f(await g())\n  }\n}\n"
+    ])
+    func anEffectCallInsideMoreSaysThatAwaitStartsIt(text: String) throws {
+        // E1: `await` alone marks a call that finishes later, so the message names `await` only.
+        let error = try #require(parsed(text).firstError)
+        #expect(error.code == .effectNotAlone)
+        #expect(error.message
+            == "An effect call stands alone, and `await` starts it. Name its result with `let`, then use it.")
+    }
+
+    @Test func readingGoesOnAfterABodyBlock() {
+        // N1051 skips `body` and reads its block as views, so a later mistake is found too.
+        let tree = parsed("screen A() {\n  body {\n    Text(\"a\")\n  }\n  state 5: integer plain = 0\n}\n")
+        #expect(tree.errors.map(written) == ["N1051@15..<19", "N1030@48..<49"])
+        #expect(shape(tree.root) == "file(screenDeclaration(parameters memberBlock(error "
+            + "block(viewCall(callee arguments(argument(literalExpression)))) error)))")
     }
 
     @Test func theDeepestNestingAFileMayHaveReadsOnAnyThread() {
@@ -239,8 +309,17 @@ struct ParserErrorTests {
 
     @Test(arguments: [
         "screen A() {\n  state: 5\n}\n",
+        // `body` is an ordinary name: a property's, and an entry's word.
+        "screen A() {\n  body: 5\n}\n",
+        "app A {\n  body home {\n    title: \"Home\"\n  }\n}\n",
         "test \"taps\" {\n  tap Button \"Add\"\n  advance 5s\n  expect shows \"Added\", length <= 280\n}\n",
         "screen A() {\n  on refresh { try await data.reload(items) }\n}\n",
+        // I1: a screen's own types after it, in its file. Which declarations a file holds is a structure check.
+        "screen Order() {\n  state step: Step plain = .cart\n\n  Text(\"Order\")\n}\n\nenum Step {\n  case cart\n"
+            + "  case paid\n}\n\ntype Line {\n  id: id plain\n}\n",
+        // E1: `await` alone, as a statement and as the value of a `let`.
+        "screen A() {\n  on refresh { await data.reload(items) }\n}\n",
+        "screen A() {\n  action go() {\n    let total = await shop.total()\n  }\n}\n",
         "screen A(line: CartLine plain) {\n  action bump() {\n    line = line.with(quantity: 2)\n  }\n}\n",
         "func f(xs: list<list<integer>>, m: map<string, list<integer>>?) -> integer {\n  return 0\n}\n"
     ])

@@ -1,6 +1,4 @@
 screen Extra() {
-  body {
-    Text("Extra")
-  }
+  Text("Extra")
 }
 }

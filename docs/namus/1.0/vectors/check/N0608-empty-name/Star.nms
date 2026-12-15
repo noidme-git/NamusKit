@@ -1,5 +1,3 @@
 screen Star() {
-  body {
-    Icon(systemImage: "star", name: "")
-  }
+  Icon(systemImage: "star", name: "")
 }

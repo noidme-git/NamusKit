@@ -45,7 +45,7 @@ extension FileChecker {
         guard let token = node.tokens.first else { return nil }
         switch typeNameCall(token, callee: node, at: place, in: scope) {
         case .screen(let name)?:
-            return parameters(of: context.signatures.parameters[name] ?? [])
+            return parameters(of: name)
         case .nativeScreen(let typeName)?:
             return context.vocabulary.nativeScreen(named: typeName)?.parameters.map {
                 CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,

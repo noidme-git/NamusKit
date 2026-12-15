@@ -1,12 +1,12 @@
 screen Home() {
   title: "Notes"
 
-  source profile: loadable<Profile> = account.profile()
+  source profile = account.profile()
   state draft: string sensitive = ""
   state saved: bool plain = false
 
   action keep() {
-    try await account.save(note: draft)
+    await account.save(note: draft)
     saved = true
   }
 
@@ -15,32 +15,22 @@ screen Home() {
     saved = false
   }
 
-  body {
-    match profile {
-      case .loading => ProgressView()
-      case .empty => Text("No profile")
-      case .failed => Text("Couldn't load")
-      case .loaded(p) =>
-        VStack {
-          Button("Use my name") {
-            on tap { draft = p.name }
-          }
-          Card(count: 1)
-        }
-    }
+  match profile {
+    case .loading => ProgressView()
+    case .empty => Text("No profile")
+    case .failed => Text("Couldn't load")
+    case .loaded(p) =>
+      VStack {
+        Button("Use my name") { on tap { draft = p.name } }
+        Card(count: 1)
+      }
   }
 
   bottom {
     HStack {
-      Button("Save") {
-        on tap { keep() }
-      }
-      Button("Clear") {
-        on tap { clear() }
-      }
-      Button("Help") {
-        on tap { try await link.open(.help, topic: "notes") }
-      }
+      Button("Save") { on tap { keep() } }
+      Button("Clear") { on tap { clear() } }
+      Button("Help") { on tap { await link.open(.help, topic: "notes") } }
     }
   }
 }

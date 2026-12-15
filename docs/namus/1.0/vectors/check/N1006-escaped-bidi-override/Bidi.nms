@@ -1,5 +1,3 @@
 screen Bidi() {
-  body {
-    Text("abc\u{202e}def")
-  }
+  Text("abc\u{202e}def")
 }

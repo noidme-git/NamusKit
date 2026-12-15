@@ -45,10 +45,10 @@
     "code": "N1004",
     "file": "Menu.nms",
     "span": {
-     "start": 34,
-     "end": 47,
-     "line": 3,
-     "column": 10
+     "start": 23,
+     "end": 36,
+     "line": 2,
+     "column": 8
     }
    }
   },
@@ -106,12 +106,12 @@
    "expect": {
     "outcome": "refused",
     "code": "N1005",
-    "file": "Shop.nms",
+    "file": "Fare.nms",
     "span": {
-     "start": 24,
-     "end": 27,
+     "start": 27,
+     "end": 29,
      "line": 2,
-     "column": 9
+     "column": 12
     }
    }
   },
@@ -129,10 +129,10 @@
     "code": "N1013",
     "file": "Help.nms",
     "span": {
-     "start": 39,
-     "end": 40,
-     "line": 3,
-     "column": 15
+     "start": 28,
+     "end": 29,
+     "line": 2,
+     "column": 13
     }
    }
   },
@@ -150,10 +150,10 @@
     "code": "N1006",
     "file": "Flag.nms",
     "span": {
-     "start": 55,
-     "end": 74,
-     "line": 3,
-     "column": 10
+     "start": 44,
+     "end": 63,
+     "line": 2,
+     "column": 8
     }
    }
   },
@@ -192,8 +192,8 @@
     "code": "N1043",
     "file": "Loading.nms",
     "span": {
-     "start": 36,
-     "end": 48,
+     "start": 37,
+     "end": 49,
      "line": 3,
      "column": 5
     }
@@ -211,11 +211,53 @@
    "expect": {
     "outcome": "refused",
     "code": "N1038",
-    "file": "Note.nms",
+    "file": "Caption.nms",
     "span": {
-     "start": 94,
-     "end": 95,
+     "start": 98,
+     "end": 99,
      "line": 6,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "check-N1053-spec-5-6",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "5.6",
+   "input": "check/N1053-spec-5-6",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1053",
+    "file": "Notes.nms",
+    "span": {
+     "start": 115,
+     "end": 119,
+     "line": 9,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "parse-N1052-spec-5-6",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.6",
+   "input": "parse/N1052-spec-5-6",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1052",
+    "file": "Detail.nms",
+    "span": {
+     "start": 41,
+     "end": 54,
+     "line": 3,
      "column": 5
     }
    }
@@ -256,7 +298,7 @@
     "file": "Cart.nms",
     "span": {
      "start": 95,
-     "end": 98,
+     "end": 100,
      "line": 5,
      "column": 13
     }
@@ -276,8 +318,8 @@
     "code": "N1040",
     "file": "Status.nms",
     "span": {
-     "start": 82,
-     "end": 86,
+     "start": 83,
+     "end": 87,
      "line": 4,
      "column": 5
     }
@@ -360,10 +402,31 @@
     "code": "N1049",
     "file": "Status.nms",
     "span": {
-     "start": 81,
-     "end": 82,
+     "start": 82,
+     "end": 83,
      "line": 3,
      "column": 19
+    }
+   }
+  },
+  {
+   "id": "parse-N1051-spec-5-12",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.12",
+   "input": "parse/N1051-spec-5-12",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1051",
+    "file": "Home.nms",
+    "span": {
+     "start": 18,
+     "end": 22,
+     "line": 2,
+     "column": 3
     }
    }
   },
@@ -452,6 +515,37 @@
    }
   },
   {
+   "id": "check-N0312-spec-8-4-1",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.1",
+   "input": "check/N0312-spec-8-4-1",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0312",
+    "file": "Help.nms",
+    "span": {
+     "start": 21,
+     "end": 28,
+     "line": 1,
+     "column": 22
+    },
+    "candidates": [
+     "Tone",
+     "bool",
+     "money",
+     "number",
+     "TextRole",
+     "date",
+     "image",
+     "integer"
+    ]
+   }
+  },
+  {
    "id": "check-N0407-spec-8-4-3",
    "kind": "check",
    "classes": [
@@ -492,10 +586,10 @@
     "code": "N1103",
     "file": "Tags.nms",
     "span": {
-     "start": 58,
-     "end": 63,
-     "line": 3,
-     "column": 9
+     "start": 47,
+     "end": 52,
+     "line": 2,
+     "column": 7
     }
    }
   },
@@ -508,13 +602,14 @@
    "rule": "8.4.5",
    "input": "check/N1110-spec-8-4-5",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
     "file": "Camera.nms",
     "span": {
-     "start": 180,
-     "end": 185,
+     "start": 175,
+     "end": 180,
      "line": 8,
      "column": 13
     }
@@ -670,10 +765,10 @@
     "code": "N0406",
     "file": "Greeting.nms",
     "span": {
-     "start": 57,
-     "end": 61,
-     "line": 3,
-     "column": 10
+     "start": 50,
+     "end": 54,
+     "line": 2,
+     "column": 8
     }
    }
   },
@@ -733,10 +828,10 @@
     "code": "N0505",
     "file": "Clinic.nms",
     "span": {
-     "start": 151,
-     "end": 157,
-     "line": 7,
-     "column": 18
+     "start": 130,
+     "end": 136,
+     "line": 5,
+     "column": 36
     }
    }
   },
@@ -754,10 +849,10 @@
     "code": "N0505",
     "file": "Intake.nms",
     "span": {
-     "start": 77,
-     "end": 81,
-     "line": 4,
-     "column": 7
+     "start": 64,
+     "end": 68,
+     "line": 3,
+     "column": 5
     }
    }
   },
@@ -775,10 +870,10 @@
     "code": "N0505",
     "file": "Visit.nms",
     "span": {
-     "start": 245,
-     "end": 250,
-     "line": 10,
-     "column": 20
+     "start": 200,
+     "end": 205,
+     "line": 8,
+     "column": 43
     }
    }
   },
@@ -796,10 +891,31 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 152,
-     "end": 167,
+     "start": 126,
+     "end": 141,
      "line": 6,
      "column": 16
+    }
+   }
+  },
+  {
+   "id": "check-N0505-spec-8-6-6",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-spec-8-6-6",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Pharmacy.nms",
+    "span": {
+     "start": 121,
+     "end": 127,
+     "line": 4,
+     "column": 37
     }
    }
   },
@@ -817,10 +933,52 @@
     "code": "N0404",
     "file": "Switch.nms",
     "span": {
-     "start": 70,
-     "end": 89,
-     "line": 5,
-     "column": 10
+     "start": 59,
+     "end": 78,
+     "line": 4,
+     "column": 8
+    }
+   }
+  },
+  {
+   "id": "check-N1208-spec-8-7-1",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-spec-8-7-1",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 30,
+     "end": 37,
+     "line": 2,
+     "column": 13
+    }
+   }
+  },
+  {
+   "id": "check-N0401-spec-8-7-2",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.2",
+   "input": "check/N0401-spec-8-7-2",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Alarm.nms",
+    "span": {
+     "start": 67,
+     "end": 71,
+     "line": 4,
+     "column": 17
     }
    }
   },
@@ -836,12 +994,12 @@
    "expect": {
     "outcome": "refused",
     "code": "N1201",
-    "file": "Greeting.nms",
+    "file": "Welcome.nms",
     "span": {
-     "start": 81,
-     "end": 82,
-     "line": 5,
-     "column": 20
+     "start": 69,
+     "end": 70,
+     "line": 4,
+     "column": 18
     }
    }
   },
@@ -859,10 +1017,10 @@
     "code": "N0116",
     "file": "Token.nms",
     "span": {
-     "start": 35,
-     "end": 60,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 49,
+     "line": 2,
+     "column": 8
     }
    }
   },
@@ -964,10 +1122,31 @@
     "code": "N1107",
     "file": "Feed.nms",
     "span": {
-     "start": 52,
-     "end": 64,
+     "start": 33,
+     "end": 45,
      "line": 2,
-     "column": 37
+     "column": 18
+    }
+   }
+  },
+  {
+   "id": "check-N0505-spec-8-8-6",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.6",
+   "input": "check/N0505-spec-8-8-6",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Note.nms",
+    "span": {
+     "start": 71,
+     "end": 77,
+     "line": 2,
+     "column": 36
     }
    }
   },
@@ -985,11 +1164,35 @@
     "code": "N1107",
     "file": "Loop.nms",
     "span": {
-     "start": 29,
-     "end": 33,
-     "line": 3,
-     "column": 5
+     "start": 18,
+     "end": 22,
+     "line": 2,
+     "column": 3
     }
+   }
+  },
+  {
+   "id": "check-N0402-spec-8-9-2",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.9.2",
+   "input": "check/N0402-spec-8-9-2",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0402",
+    "file": "Notes.nms",
+    "span": {
+     "start": 109,
+     "end": 116,
+     "line": 8,
+     "column": 18
+    },
+    "candidates": [
+     "style"
+    ]
    }
   },
   {
@@ -1006,10 +1209,10 @@
     "code": "N1105",
     "file": "Hello.nms",
     "span": {
-     "start": 49,
-     "end": 56,
-     "line": 3,
-     "column": 24
+     "start": 38,
+     "end": 45,
+     "line": 2,
+     "column": 22
     }
    }
   },
@@ -1027,10 +1230,10 @@
     "code": "N1104",
     "file": "Pad.nms",
     "span": {
-     "start": 72,
-     "end": 79,
-     "line": 5,
-     "column": 8
+     "start": 57,
+     "end": 64,
+     "line": 4,
+     "column": 6
     }
    }
   },
@@ -1048,12 +1251,34 @@
     "code": "N0110",
     "file": "Heading.nms",
     "span": {
-     "start": 87,
-     "end": 90,
-     "line": 4,
-     "column": 43
+     "start": 74,
+     "end": 77,
+     "line": 3,
+     "column": 41
     }
    }
+  },
+  {
+   "id": "check-N0608-spec-8-10-1",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.10.1",
+   "input": "check/N0608-spec-8-10-1",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0608",
+    "file": "Stars.nms",
+    "span": {
+     "start": 19,
+     "end": 31,
+     "line": 2,
+     "column": 3
+    }
+   },
+   "note": "RatingSymbol takes its name for VoiceOver from its a11y modifier only (12.3), and this call has none."
   },
   {
    "id": "check-N1202-spec-8-10-5",
@@ -1069,10 +1294,10 @@
     "code": "N1202",
     "file": "Shirt.nms",
     "span": {
-     "start": 46,
-     "end": 51,
-     "line": 3,
-     "column": 5
+     "start": 35,
+     "end": 40,
+     "line": 2,
+     "column": 3
     }
    }
   },
@@ -1090,10 +1315,10 @@
     "code": "N1206",
     "file": "Back.nms",
     "span": {
-     "start": 71,
-     "end": 84,
-     "line": 4,
-     "column": 26
+     "start": 50,
+     "end": 63,
+     "line": 2,
+     "column": 35
     }
    }
   },
@@ -1132,10 +1357,10 @@
     "code": "N0403",
     "file": "Later.nms",
     "span": {
-     "start": 61,
-     "end": 62,
-     "line": 4,
-     "column": 14
+     "start": 48,
+     "end": 49,
+     "line": 3,
+     "column": 12
     }
    }
   },
@@ -1153,8 +1378,8 @@
     "code": "N0606",
     "file": "Ask.nms",
     "span": {
-     "start": 251,
-     "end": 256,
+     "start": 231,
+     "end": 236,
      "line": 9,
      "column": 5
     }
@@ -1198,7 +1423,28 @@
      "start": 78,
      "end": 88,
      "line": 5,
-     "column": 15
+     "column": 11
+    }
+   }
+  },
+  {
+   "id": "check-N0105-spec-11-7",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "11.7",
+   "input": "check/N0105-spec-11-7",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0105",
+    "file": "Brand.nms",
+    "span": {
+     "start": 33,
+     "end": 47,
+     "line": 2,
+     "column": 17
     }
    }
   },
@@ -1279,10 +1525,10 @@
     "code": "N1901",
     "file": "Two.nms",
     "span": {
-     "start": 44,
-     "end": 48,
-     "line": 4,
-     "column": 5
+     "start": 31,
+     "end": 35,
+     "line": 3,
+     "column": 3
     }
    }
   },
@@ -1321,8 +1567,8 @@
     "code": "N1901",
     "file": "Notes.nms",
     "span": {
-     "start": 152,
-     "end": 153,
+     "start": 144,
+     "end": 145,
      "line": 7,
      "column": 13
     }
@@ -1342,10 +1588,10 @@
     "code": "N1001",
     "file": "Bytes.nms",
     "span": {
-     "start": 39,
-     "end": 40,
-     "line": 3,
-     "column": 14
+     "start": 28,
+     "end": 29,
+     "line": 2,
+     "column": 12
     }
    }
   },
@@ -1365,8 +1611,8 @@
     "span": {
      "start": 65536,
      "end": 65537,
-     "line": 660,
-     "column": 91
+     "line": 659,
+     "column": 6
     }
    }
   },
@@ -1384,10 +1630,10 @@
     "code": "N1003",
     "file": "Trojan.nms",
     "span": {
-     "start": 40,
-     "end": 43,
-     "line": 3,
-     "column": 14
+     "start": 29,
+     "end": 32,
+     "line": 2,
+     "column": 12
     }
    }
   },
@@ -1468,10 +1714,10 @@
     "code": "N1011",
     "file": "Open.nms",
     "span": {
-     "start": 34,
-     "end": 35,
-     "line": 3,
-     "column": 10
+     "start": 23,
+     "end": 24,
+     "line": 2,
+     "column": 8
     }
    }
   },
@@ -1489,10 +1735,10 @@
     "code": "N1012",
     "file": "Escape.nms",
     "span": {
-     "start": 38,
-     "end": 40,
-     "line": 3,
-     "column": 12
+     "start": 27,
+     "end": 29,
+     "line": 2,
+     "column": 10
     }
    }
   },
@@ -1510,10 +1756,10 @@
     "code": "N1014",
     "file": "Block.nms",
     "span": {
-     "start": 35,
-     "end": 38,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 27,
+     "line": 2,
+     "column": 8
     }
    }
   },
@@ -1594,9 +1840,9 @@
     "code": "N1023",
     "file": "Extra.nms",
     "span": {
-     "start": 50,
-     "end": 51,
-     "line": 6,
+     "start": 35,
+     "end": 36,
+     "line": 4,
      "column": 1
     }
    }
@@ -1847,10 +2093,10 @@
     "code": "N1006",
     "file": "Bidi.nms",
     "span": {
-     "start": 34,
-     "end": 50,
-     "line": 3,
-     "column": 10
+     "start": 23,
+     "end": 39,
+     "line": 2,
+     "column": 8
     }
    }
   },
@@ -1910,9 +2156,9 @@
     "code": "N1045",
     "file": "Pair.nms",
     "span": {
-     "start": 49,
-     "end": 98,
-     "line": 7,
+     "start": 34,
+     "end": 68,
+     "line": 5,
      "column": 1
     }
    }
@@ -2059,10 +2305,10 @@
     "code": "N1108",
     "file": "Hide.nms",
     "span": {
-     "start": 89,
-     "end": 98,
-     "line": 6,
-     "column": 8
+     "start": 76,
+     "end": 85,
+     "line": 5,
+     "column": 6
     },
     "candidates": [
      "disabled",
@@ -2090,10 +2336,10 @@
     "code": "N1203",
     "file": "Shirt.nms",
     "span": {
-     "start": 161,
-     "end": 162,
-     "line": 7,
-     "column": 14
+     "start": 142,
+     "end": 143,
+     "line": 6,
+     "column": 12
     }
    },
    "note": "The match is inside a VStack, which takes children, so its arms give that VStack's nodes (8.10.2)."
@@ -2112,10 +2358,10 @@
     "code": "N1202",
     "file": "Roles.nms",
     "span": {
-     "start": 65,
-     "end": 70,
-     "line": 4,
-     "column": 7
+     "start": 52,
+     "end": 57,
+     "line": 3,
+     "column": 5
     }
    },
    "note": "TextRole is an enumeration of the vocabulary, so it is open (G8): the match ends with `case _` even when every case has an arm."
@@ -2134,10 +2380,10 @@
     "code": "N1205",
     "file": "Camera.nms",
     "span": {
-     "start": 34,
-     "end": 52,
-     "line": 3,
-     "column": 8
+     "start": 23,
+     "end": 41,
+     "line": 2,
+     "column": 6
     }
    }
   },
@@ -2258,10 +2504,10 @@
     "code": "N0402",
     "file": "Label.nms",
     "span": {
-     "start": 41,
-     "end": 45,
-     "line": 3,
-     "column": 16
+     "start": 30,
+     "end": 34,
+     "line": 2,
+     "column": 14
     },
     "candidates": [
      "role"
@@ -2309,10 +2555,10 @@
     "code": "N0408",
     "file": "Blank.nms",
     "span": {
-     "start": 66,
-     "end": 72,
-     "line": 5,
-     "column": 8
+     "start": 55,
+     "end": 61,
+     "line": 4,
+     "column": 6
     },
     "candidates": [
      "isBlank",
@@ -2340,10 +2586,10 @@
     "code": "N0409",
     "file": "Abs.nms",
     "span": {
-     "start": 76,
-     "end": 77,
-     "line": 5,
-     "column": 19
+     "start": 65,
+     "end": 66,
+     "line": 4,
+     "column": 17
     }
    }
   },
@@ -2386,10 +2632,10 @@
     "code": "N0416",
     "file": "Count.nms",
     "span": {
-     "start": 88,
-     "end": 93,
-     "line": 5,
-     "column": 29
+     "start": 77,
+     "end": 82,
+     "line": 4,
+     "column": 27
     }
    }
   },
@@ -2407,10 +2653,10 @@
     "code": "N0405",
     "file": "Limit.nms",
     "span": {
-     "start": 74,
-     "end": 80,
-     "line": 3,
-     "column": 29
+     "start": 63,
+     "end": 69,
+     "line": 2,
+     "column": 27
     }
    }
   },
@@ -2470,10 +2716,10 @@
     "code": "N0301",
     "file": "Go.nms",
     "span": {
-     "start": 71,
-     "end": 78,
-     "line": 4,
-     "column": 30
+     "start": 54,
+     "end": 61,
+     "line": 2,
+     "column": 41
     },
     "candidates": [
      "Go",
@@ -2495,10 +2741,10 @@
     "code": "N0311",
     "file": "Gadgets.nms",
     "span": {
-     "start": 32,
-     "end": 38,
-     "line": 3,
-     "column": 5
+     "start": 21,
+     "end": 27,
+     "line": 2,
+     "column": 3
     },
     "candidates": [
      "Badge",
@@ -2526,10 +2772,10 @@
     "code": "N0407",
     "file": "Glass.nms",
     "span": {
-     "start": 60,
-     "end": 65,
-     "line": 4,
-     "column": 17
+     "start": 47,
+     "end": 52,
+     "line": 3,
+     "column": 15
     },
     "candidates": [
      "bar",
@@ -2538,8 +2784,8 @@
      "field",
      "menu",
      "sheet",
-     "background",
-     "overlayOnMedia"
+     "tile",
+     "background"
     ]
    }
   },
@@ -2557,34 +2803,12 @@
     "code": "N0501",
     "file": "Send.nms",
     "span": {
-     "start": 72,
-     "end": 82,
-     "line": 4,
-     "column": 26
+     "start": 51,
+     "end": 61,
+     "line": 2,
+     "column": 36
     }
    }
-  },
-  {
-   "id": "check-N0608-missing-accessible-name",
-   "kind": "check",
-   "classes": [
-    "compiler"
-   ],
-   "rule": "8.10.1",
-   "input": "check/N0608-missing-accessible-name",
-   "corpus": true,
-   "expect": {
-    "outcome": "refused",
-    "code": "N0608",
-    "file": "Stars.nms",
-    "span": {
-     "start": 30,
-     "end": 42,
-     "line": 3,
-     "column": 5
-    }
-   },
-   "note": "RatingSymbol takes its name for VoiceOver from its a11y modifier only (12.3), and this call has none."
   },
   {
    "id": "check-N0702-missing-translation",
@@ -2595,17 +2819,42 @@
    "rule": "8.7.3",
    "input": "check/N0702-missing-translation",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N0702",
-    "file": "Hello.nms",
+    "file": "Home.nms",
     "span": {
-     "start": 35,
-     "end": 42,
-     "line": 3,
-     "column": 10
+     "start": 23,
+     "end": 30,
+     "line": 2,
+     "column": 8
     }
-   }
+   },
+   "note": "In a debug build N0702 is a warning, and the catalog holds the format string, the text of the source locale, as the translation (7.3). The words are in the root screen, so no screen goes unreached, which a release build refuses too (N0601)."
+  },
+  {
+   "id": "check-N0601-unreached-screen-in-a-release-build",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "7.3",
+   "input": "check/N0601-unreached-screen-in-a-release-build",
+   "corpus": true,
+   "build": "release",
+   "expect": {
+    "outcome": "refused",
+    "code": "N0601",
+    "file": "Orphan.nms",
+    "span": {
+     "start": 7,
+     "end": 13,
+     "line": 1,
+     "column": 8
+    }
+   },
+   "note": "No navigation, tab or deep link reaches `Orphan`, so a release build refuses the project at the screen's name (8.12). A debug build only warns, and a runtime that checks as debug does the same (7.3)."
   },
   {
    "id": "check-N0703-translation-without-placeholder",
@@ -2621,10 +2870,10 @@
     "code": "N0703",
     "file": "Left.nms",
     "span": {
-     "start": 68,
-     "end": 82,
-     "line": 5,
-     "column": 10
+     "start": 57,
+     "end": 71,
+     "line": 4,
+     "column": 8
     }
    }
   },
@@ -2642,10 +2891,10 @@
     "code": "N1207",
     "file": "Left.nms",
     "span": {
-     "start": 68,
-     "end": 82,
-     "line": 5,
-     "column": 10
+     "start": 57,
+     "end": 71,
+     "line": 4,
+     "column": 8
     }
    },
    "note": "The format string is `%1$lld left`; the Hindi text has a placeholder at position 1 of the kind `@`."
@@ -2672,23 +2921,23 @@
    }
   },
   {
-   "id": "check-N0403-empty-body",
+   "id": "check-N0403-empty-bottom",
    "kind": "check",
    "classes": [
     "compiler"
    ],
    "rule": "8.10.2",
-   "input": "check/N0403-empty-body",
+   "input": "check/N0403-empty-bottom",
    "corpus": true,
    "expect": {
     "outcome": "refused",
     "code": "N0403",
     "file": "Bare.nms",
     "span": {
-     "start": 23,
-     "end": 24,
-     "line": 2,
-     "column": 8
+     "start": 41,
+     "end": 42,
+     "line": 4,
+     "column": 10
     }
    }
   },
@@ -2706,10 +2955,10 @@
     "code": "N0403",
     "file": "Steps.nms",
     "span": {
-     "start": 79,
-     "end": 80,
-     "line": 5,
-     "column": 20
+     "start": 68,
+     "end": 69,
+     "line": 4,
+     "column": 18
     }
    }
   },
@@ -2727,10 +2976,10 @@
     "code": "N0403",
     "file": "Wide.nms",
     "span": {
-     "start": 55,
-     "end": 56,
-     "line": 4,
-     "column": 14
+     "start": 42,
+     "end": 43,
+     "line": 3,
+     "column": 12
     }
    }
   },
@@ -2748,10 +2997,10 @@
     "code": "N1104",
     "file": "Twice.nms",
     "span": {
-     "start": 55,
-     "end": 59,
-     "line": 3,
-     "column": 30
+     "start": 44,
+     "end": 48,
+     "line": 2,
+     "column": 28
     }
    }
   },
@@ -2811,10 +3060,10 @@
     "code": "N1206",
     "file": "Send.nms",
     "span": {
-     "start": 62,
-     "end": 72,
-     "line": 4,
-     "column": 16
+     "start": 45,
+     "end": 55,
+     "line": 2,
+     "column": 30
     }
    }
   },
@@ -2876,8 +3125,8 @@
     "code": "N1901",
     "file": "Reload.nms",
     "span": {
-     "start": 144,
-     "end": 149,
+     "start": 116,
+     "end": 121,
      "line": 7,
      "column": 7
     }
@@ -2898,8 +3147,8 @@
     "code": "N1901",
     "file": "Ping.nms",
     "span": {
-     "start": 303,
-     "end": 307,
+     "start": 275,
+     "end": 279,
      "line": 14,
      "column": 7
     }
@@ -2915,15 +3164,16 @@
    "rule": "8.4.5",
    "input": "check/N1110-unread-payload-name",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
     "file": "Items.nms",
     "span": {
-     "start": 191,
-     "end": 195,
-     "line": 8,
-     "column": 20
+     "start": 150,
+     "end": 151,
+     "line": 7,
+     "column": 18
     }
    }
   },
@@ -2936,15 +3186,16 @@
    "rule": "8.4.5",
    "input": "check/N1110-unread-position",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
     "file": "Tags.nms",
     "span": {
-     "start": 75,
-     "end": 76,
-     "line": 4,
-     "column": 16
+     "start": 62,
+     "end": 63,
+     "line": 3,
+     "column": 14
     }
    }
   },
@@ -2957,6 +3208,7 @@
    "rule": "8.4.5",
    "input": "check/N1110-unread-result",
    "corpus": true,
+   "build": "release",
    "expect": {
     "outcome": "refused",
     "code": "N1110",
@@ -3027,10 +3279,10 @@
     "code": "N1030",
     "file": "Gate.nms",
     "span": {
-     "start": 70,
-     "end": 71,
-     "line": 5,
-     "column": 12
+     "start": 59,
+     "end": 60,
+     "line": 4,
+     "column": 10
     }
    },
    "others": [
@@ -3038,10 +3290,10 @@
      "code": "N1007",
      "file": "Gate.nms",
      "span": {
-      "start": 75,
-      "end": 76,
-      "line": 6,
-      "column": 5
+      "start": 62,
+      "end": 63,
+      "line": 5,
+      "column": 3
      }
     }
    ],
@@ -3105,10 +3357,10 @@
     "code": "N1043",
     "file": "Loading.nms",
     "span": {
-     "start": 47,
-     "end": 55,
-     "line": 4,
-     "column": 7
+     "start": 34,
+     "end": 42,
+     "line": 3,
+     "column": 5
     }
    }
   },
@@ -3126,8 +3378,8 @@
     "code": "N1038",
     "file": "Card.nms",
     "span": {
-     "start": 40,
-     "end": 41,
+     "start": 41,
+     "end": 42,
      "line": 3,
      "column": 12
     }
@@ -3178,6 +3430,28 @@
    "note": "A property block is neither a [View] block nor a member block."
   },
   {
+   "id": "parse-N1030-body-block-in-an-endpoint",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1030-body-block-in-an-endpoint",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "notes.nms",
+    "span": {
+     "start": 115,
+     "end": 116,
+     "line": 5,
+     "column": 8
+    }
+   },
+   "note": "The member-start table, with its row for `body {` (N1051), applies only in a member block. A line of an endpoint's property block is a Property, so after `body` the parser expects `:`. Write `body: [\"note\": note]`."
+  },
+  {
    "id": "parse-N1030-on-outside-a-call-block",
    "kind": "parse",
    "classes": [
@@ -3191,12 +3465,40 @@
     "code": "N1030",
     "file": "Tap.nms",
     "span": {
-     "start": 28,
-     "end": 30,
+     "start": 30,
+     "end": 32,
      "line": 3,
      "column": 5
     }
-   }
+   },
+   "note": "`bottom` is a [View] block but not the block of a view call, so `on` followed by a name there is N1030 at the `on` (5.11, A22). Among a screen's members, `on tap {}` is an OnHandler instead."
+  },
+  {
+   "id": "check-N0411-tap-on-a-screen",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.2",
+   "input": "check/N0411-tap-on-a-screen",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0411",
+    "file": "Tap.nms",
+    "span": {
+     "start": 20,
+     "end": 23,
+     "line": 2,
+     "column": 6
+    },
+    "candidates": [
+     "appear",
+     "disappear",
+     "refresh"
+    ]
+   },
+   "note": "Among a screen's members, `on tap {}` parses as an OnHandler (5.11). A screen reports only `appear`, `disappear` and `refresh`, so the event is unknown (8.4.3)."
   },
   {
    "id": "parse-N1030-binding-without-a-type",
@@ -3212,10 +3514,10 @@
     "code": "N1030",
     "file": "Toggle.nms",
     "span": {
-     "start": 30,
-     "end": 35,
+     "start": 31,
+     "end": 36,
      "line": 1,
-     "column": 31
+     "column": 32
     }
    },
    "note": "`plain` never names a type (5.5), so after `binding` it is the first token the parser cannot accept."
@@ -3234,10 +3536,10 @@
     "code": "N0308",
     "file": "Counter.nms",
     "span": {
-     "start": 141,
-     "end": 143,
-     "line": 10,
-     "column": 16
+     "start": 124,
+     "end": 126,
+     "line": 8,
+     "column": 28
     },
     "candidates": [
      "add"
@@ -3258,10 +3560,10 @@
     "code": "N0304",
     "file": "Feed.nms",
     "span": {
-     "start": 57,
-     "end": 61,
+     "start": 33,
+     "end": 37,
      "line": 2,
-     "column": 42
+     "column": 18
     },
     "candidates": [
      "feeds"
@@ -3282,23 +3584,23 @@
     "code": "N0407",
     "file": "Back.nms",
     "span": {
-     "start": 61,
-     "end": 68,
-     "line": 4,
-     "column": 16
+     "start": 44,
+     "end": 51,
+     "line": 2,
+     "column": 29
     },
     "candidates": [
      "navigate",
      "alert",
      "data",
+     "calendar",
      "link",
      "state",
      "share",
-     "theme",
-     "permission"
+     "theme"
     ]
    },
-   "note": "The vocabulary of 12.3 registers no capability, and the project has no library file."
+   "note": "The candidates are the effect areas and `calendar`, the first name of the one capability of 12.3; the project has no library file."
   },
   {
    "id": "check-N0303-unknown-source",
@@ -3314,10 +3616,10 @@
     "code": "N0303",
     "file": "Reload.nms",
     "span": {
-     "start": 120,
-     "end": 124,
+     "start": 92,
+     "end": 96,
      "line": 5,
-     "column": 27
+     "column": 23
     },
     "candidates": [
      "posts"
@@ -3338,10 +3640,10 @@
     "code": "N0116",
     "file": "Token.nms",
     "span": {
-     "start": 35,
-     "end": 64,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 53,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "The bearer step of LooksLikeCredential returns true."
@@ -3360,10 +3662,10 @@
     "code": "N0116",
     "file": "Token.nms",
     "span": {
-     "start": 35,
-     "end": 63,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 52,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "The PEM step of LooksLikeCredential returns true."
@@ -3382,10 +3684,10 @@
     "code": "N0116",
     "file": "Token.nms",
     "span": {
-     "start": 35,
-     "end": 68,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 57,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "The JSON Web Token step of LooksLikeCredential returns true."
@@ -3404,10 +3706,10 @@
     "code": "N0116",
     "file": "Token.nms",
     "span": {
-     "start": 35,
-     "end": 74,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 63,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "The high-entropy step of LooksLikeCredential returns true."
@@ -3448,10 +3750,10 @@
     "code": "N0109",
     "file": "Edges.nms",
     "span": {
-     "start": 74,
-     "end": 86,
-     "line": 4,
-     "column": 31
+     "start": 61,
+     "end": 73,
+     "line": 3,
+     "column": 29
     }
    },
    "note": "A rule of the IR (11.10), so step 5 finds it."
@@ -3470,10 +3772,10 @@
     "code": "N0608",
     "file": "Star.nms",
     "span": {
-     "start": 29,
-     "end": 33,
-     "line": 3,
-     "column": 5
+     "start": 18,
+     "end": 22,
+     "line": 2,
+     "column": 3
     }
    }
   },
@@ -3491,10 +3793,10 @@
     "code": "N0703",
     "file": "Left.nms",
     "span": {
-     "start": 100,
-     "end": 124,
-     "line": 6,
-     "column": 10
+     "start": 89,
+     "end": 113,
+     "line": 5,
+     "column": 8
     }
    },
    "note": "The format string is `%1$lld of %2$lld left`; the Hindi text repeats position 1 and leaves out 2."
@@ -3513,10 +3815,10 @@
     "code": "N1207",
     "file": "Left.nms",
     "span": {
-     "start": 68,
-     "end": 82,
-     "line": 5,
-     "column": 10
+     "start": 57,
+     "end": 71,
+     "line": 4,
+     "column": 8
     }
    },
    "note": "The `%` before the space starts no placeholder (8.7.3); a percent sign is written `%%`."
@@ -3535,8 +3837,8 @@
     "code": "N1901",
     "file": "Ping.nms",
     "span": {
-     "start": 373,
-     "end": 377,
+     "start": 345,
+     "end": 349,
      "line": 17,
      "column": 7
     }
@@ -3557,8 +3859,8 @@
     "code": "N1901",
     "file": "Notes.nms",
     "span": {
-     "start": 228,
-     "end": 229,
+     "start": 220,
+     "end": 221,
      "line": 10,
      "column": 15
     }
@@ -3579,10 +3881,10 @@
     "code": "N1901",
     "file": "Tokens.nms",
     "span": {
-     "start": 53,
-     "end": 68,
-     "line": 4,
-     "column": 8
+     "start": 40,
+     "end": 55,
+     "line": 3,
+     "column": 6
     }
    },
    "note": "D44. No other rule applies inside the construct (10.1)."
@@ -3601,10 +3903,10 @@
     "code": "N1901",
     "file": "Lines.nms",
     "span": {
-     "start": 35,
-     "end": 83,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 66,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "A block string literal is a string literal in chapters 8 to 10, and this one holds U+000A (D40)."
@@ -3622,9 +3924,9 @@
     "code": "N1050",
     "file": "Spaces.nms",
     "span": {
-     "start": 27,
-     "end": 47,
-     "line": 3,
+     "start": 18,
+     "end": 36,
+     "line": 2,
      "column": 1
     }
    },
@@ -3644,10 +3946,10 @@
     "code": "N0116",
     "file": "Long.nms",
     "span": {
-     "start": 34,
-     "end": 78,
-     "line": 3,
-     "column": 10
+     "start": 23,
+     "end": 67,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "Text is read, so a long name written in a string literal is refused. The same name as a formula path is never read (lower-long-names)."
@@ -3666,10 +3968,10 @@
     "code": "N0116",
     "file": "Visit.nms",
     "span": {
-     "start": 35,
-     "end": 88,
-     "line": 3,
-     "column": 10
+     "start": 24,
+     "end": 77,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "Only a URL place is cut at each `/`. The same address as a backend's baseURL is accepted (lower-url-paths)."
@@ -3770,8 +4072,8 @@
     "code": "N1016",
     "file": "Card.nms",
     "span": {
-     "start": 41,
-     "end": 44,
+     "start": 42,
+     "end": 45,
      "line": 3,
      "column": 13
     }
@@ -3792,8 +4094,8 @@
     "code": "N1038",
     "file": "Card.nms",
     "span": {
-     "start": 55,
-     "end": 56,
+     "start": 56,
+     "end": 57,
      "line": 4,
      "column": 7
     }
@@ -3857,10 +4159,10 @@
     "code": "N1108",
     "file": "Tokens.nms",
     "span": {
-     "start": 53,
-     "end": 63,
-     "line": 4,
-     "column": 8
+     "start": 40,
+     "end": 50,
+     "line": 3,
+     "column": 6
     },
     "candidates": [
      "componentTokens",
@@ -3911,10 +4213,10 @@
     "code": "N1107",
     "file": "Counter.nms",
     "span": {
-     "start": 97,
-     "end": 102,
-     "line": 6,
-     "column": 16
+     "start": 80,
+     "end": 85,
+     "line": 4,
+     "column": 28
     }
    },
    "note": "`total` is visible, as a state, so it is not an unknown action (N0308)."
@@ -3933,10 +4235,10 @@
     "code": "N1901",
     "file": "Tokens.nms",
     "span": {
-     "start": 53,
-     "end": 68,
-     "line": 4,
-     "column": 8
+     "start": 40,
+     "end": 55,
+     "line": 3,
+     "column": 6
     }
    },
    "others": [
@@ -3944,10 +4246,10 @@
      "code": "N1901",
      "file": "Tokens.nms",
      "span": {
-      "start": 107,
-      "end": 122,
-      "line": 5,
-      "column": 8
+      "start": 92,
+      "end": 107,
+      "line": 4,
+      "column": 6
      }
     }
    ],
@@ -3995,10 +4297,10 @@
     "code": "N0505",
     "file": "Intake.nms",
     "span": {
-     "start": 77,
-     "end": 82,
-     "line": 4,
-     "column": 7
+     "start": 64,
+     "end": 69,
+     "line": 3,
+     "column": 5
     }
    },
    "note": "The block draws Panel, which draws Next, which holds the push: the span is the call of Panel."
@@ -4017,10 +4319,10 @@
     "code": "N0505",
     "file": "Gate.nms",
     "span": {
-     "start": 96,
-     "end": 109,
-     "line": 4,
-     "column": 16
+     "start": 91,
+     "end": 104,
+     "line": 3,
+     "column": 31
     }
    },
    "note": "The decision is in Gate's own root view, so the push keeps its own span."
@@ -4039,8 +4341,8 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 163,
-     "end": 169,
+     "start": 159,
+     "end": 165,
      "line": 8,
      "column": 7
     }
@@ -4061,8 +4363,8 @@
     "code": "N1032",
     "file": "Card.nms",
     "span": {
-     "start": 53,
-     "end": 54,
+     "start": 54,
+     "end": 55,
      "line": 4,
      "column": 5
     }
@@ -4083,8 +4385,8 @@
     "code": "N1031",
     "file": "Card.nms",
     "span": {
-     "start": 55,
-     "end": 56,
+     "start": 56,
+     "end": 57,
      "line": 4,
      "column": 7
     }
@@ -4169,10 +4471,10 @@
     "code": "N0505",
     "file": "Alpha.nms",
     "span": {
-     "start": 76,
-     "end": 84,
-     "line": 4,
-     "column": 7
+     "start": 63,
+     "end": 71,
+     "line": 3,
+     "column": 5
     }
    },
    "others": [
@@ -4180,10 +4482,10 @@
      "code": "N0505",
      "file": "Reminder.nms",
      "span": {
-      "start": 100,
-      "end": 113,
-      "line": 4,
-      "column": 16
+      "start": 95,
+      "end": 108,
+      "line": 3,
+      "column": 31
      }
     }
    ],
@@ -4203,10 +4505,10 @@
     "code": "N0505",
     "file": "One.nms",
     "span": {
-     "start": 74,
-     "end": 78,
-     "line": 4,
-     "column": 7
+     "start": 61,
+     "end": 65,
+     "line": 3,
+     "column": 5
     }
    },
    "others": [
@@ -4214,10 +4516,10 @@
      "code": "N0505",
      "file": "Two.nms",
      "span": {
-      "start": 74,
-      "end": 78,
-      "line": 4,
-      "column": 7
+      "start": 61,
+      "end": 65,
+      "line": 3,
+      "column": 5
      }
     }
    ],
@@ -4237,10 +4539,10 @@
     "code": "N0505",
     "file": "Both.nms",
     "span": {
-     "start": 92,
-     "end": 96,
-     "line": 5,
-     "column": 9
+     "start": 77,
+     "end": 81,
+     "line": 4,
+     "column": 7
     }
    },
    "others": [
@@ -4248,10 +4550,10 @@
      "code": "N0505",
      "file": "Both.nms",
      "span": {
-      "start": 139,
-      "end": 143,
-      "line": 8,
-      "column": 9
+      "start": 118,
+      "end": 122,
+      "line": 7,
+      "column": 7
      }
     }
    ],
@@ -4271,10 +4573,10 @@
     "code": "N0116",
     "file": "Tell.nms",
     "span": {
-     "start": 139,
-     "end": 164,
-     "line": 10,
-     "column": 21
+     "start": 122,
+     "end": 147,
+     "line": 8,
+     "column": 34
     }
    },
    "others": [
@@ -4282,10 +4584,10 @@
      "code": "N1901",
      "file": "Tell.nms",
      "span": {
-      "start": 139,
-      "end": 164,
-      "line": 10,
-      "column": 21
+      "start": 122,
+      "end": 147,
+      "line": 8,
+      "column": 34
      }
     }
    ],
@@ -4305,10 +4607,10 @@
     "code": "N1021",
     "file": "Tell.nms",
     "span": {
-     "start": 139,
-     "end": 155,
-     "line": 10,
-     "column": 21
+     "start": 122,
+     "end": 138,
+     "line": 8,
+     "column": 34
     }
    },
    "others": [
@@ -4316,10 +4618,10 @@
      "code": "N1901",
      "file": "Tell.nms",
      "span": {
-      "start": 139,
-      "end": 155,
-      "line": 10,
-      "column": 21
+      "start": 122,
+      "end": 138,
+      "line": 8,
+      "column": 34
      }
     }
    ],
@@ -4339,10 +4641,10 @@
     "code": "N0407",
     "file": "Tally.nms",
     "span": {
-     "start": 77,
-     "end": 82,
-     "line": 5,
-     "column": 18
+     "start": 66,
+     "end": 71,
+     "line": 4,
+     "column": 16
     },
     "candidates": [
      "count",
@@ -4356,10 +4658,10 @@
      "code": "N1901",
      "file": "Tally.nms",
      "span": {
-      "start": 88,
-      "end": 92,
-      "line": 6,
-      "column": 5
+      "start": 75,
+      "end": 79,
+      "line": 5,
+      "column": 3
      }
     }
    ],
@@ -4457,8 +4759,8 @@
     "code": "N1901",
     "file": "Retry.nms",
     "span": {
-     "start": 294,
-     "end": 301,
+     "start": 286,
+     "end": 293,
      "line": 13,
      "column": 19
     }
@@ -4589,10 +4891,10 @@
     "code": "N1107",
     "file": "Calls.nms",
     "span": {
-     "start": 66,
-     "end": 75,
-     "line": 3,
-     "column": 18
+     "start": 55,
+     "end": 64,
+     "line": 2,
+     "column": 16
     }
    },
    "note": "The file parses (5.9), and a callee is names joined by `.` or an implicit member: a value cannot be called."
@@ -4611,10 +4913,10 @@
     "code": "N1901",
     "file": "Tagged.nms",
     "span": {
-     "start": 60,
-     "end": 61,
-     "line": 3,
-     "column": 17
+     "start": 49,
+     "end": 50,
+     "line": 2,
+     "column": 15
     }
    },
    "note": "D38: the list is a constant, but the call that holds it is not, so the list would be part of a formula, and a formula has no list."
@@ -4633,10 +4935,10 @@
     "code": "N0401",
     "file": "Count.nms",
     "span": {
-     "start": 63,
-     "end": 68,
-     "line": 3,
-     "column": 18
+     "start": 52,
+     "end": 57,
+     "line": 2,
+     "column": 16
     }
    },
    "note": "The left operand of `??` is not optional, so its fallback could never be used."
@@ -4655,10 +4957,10 @@
     "code": "N0407",
     "file": "Count.nms",
     "span": {
-     "start": 64,
-     "end": 69,
-     "line": 3,
-     "column": 18
+     "start": 53,
+     "end": 58,
+     "line": 2,
+     "column": 16
     },
     "candidates": [
      "count",
@@ -5011,10 +5313,10 @@
     "code": "N0110",
     "file": "Brand.nms",
     "span": {
-     "start": 44,
-     "end": 247,
-     "line": 3,
-     "column": 19
+     "start": 33,
+     "end": 236,
+     "line": 2,
+     "column": 17
     }
    },
    "note": "`verbatim(s)` holds 1 to 200 characters, and this one holds 201."
@@ -5055,10 +5357,10 @@
     "code": "N0118",
     "file": "Sum.nms",
     "span": {
-     "start": 98,
-     "end": 359,
-     "line": 6,
-     "column": 8
+     "start": 87,
+     "end": 348,
+     "line": 5,
+     "column": 6
     }
    },
    "note": "`screen.count + 1 + … > 0 && screen.isOn` has 129 syntax nodes: 2 for the path, 2 for each `+ 1`, 2 for `> 0`, and 3 for `&& screen.isOn`."
@@ -5077,10 +5379,10 @@
     "code": "N0118",
     "file": "Deep.nms",
     "span": {
-     "start": 76,
-     "end": 161,
-     "line": 5,
-     "column": 18
+     "start": 65,
+     "end": 150,
+     "line": 4,
+     "column": 16
     }
    },
    "note": "Each argument of a call is one level deeper, so `screen.count` is at depth 17. Parentheses in the source would not count: lowering leaves out those the levels do not need (9.3)."
@@ -5099,10 +5401,10 @@
     "code": "N0118",
     "file": "Long.nms",
     "span": {
-     "start": 49,
-     "end": 555,
-     "line": 3,
-     "column": 8
+     "start": 38,
+     "end": 544,
+     "line": 2,
+     "column": 6
     }
    },
    "note": "The source expression has 506 characters, and the formula it lowers to, `params.tag == '…'`, has 513: the limit applies to the formula."
@@ -5275,10 +5577,10 @@
     "code": "N0401",
     "file": "Open.nms",
     "span": {
-     "start": 88,
-     "end": 93,
-     "line": 4,
-     "column": 43
+     "start": 71,
+     "end": 76,
+     "line": 2,
+     "column": 56
     }
    },
    "note": "The rule holds in every place a literal adapts, an argument included (8.5.4)."
@@ -5374,10 +5676,10 @@
      "code": "N0407",
      "file": "Count.nms",
      "span": {
-      "start": 77,
-      "end": 82,
-      "line": 5,
-      "column": 18
+      "start": 66,
+      "end": 71,
+      "line": 4,
+      "column": 16
      }
     }
    ],
@@ -5529,10 +5831,10 @@
     "code": "N0110",
     "file": "Brand.nms",
     "span": {
-     "start": 44,
-     "end": 46,
-     "line": 3,
-     "column": 19
+     "start": 33,
+     "end": 35,
+     "line": 2,
+     "column": 17
     }
    },
    "note": "`verbatim(s)` holds 1 to 200 characters, and Text needs no name for VoiceOver, so no N0608 comes first."
@@ -5551,10 +5853,10 @@
     "code": "N0118",
     "file": "Track.nms",
     "span": {
-     "start": 90,
-     "end": 271,
-     "line": 5,
-     "column": 14
+     "start": 75,
+     "end": 256,
+     "line": 4,
+     "column": 12
     }
    },
    "note": "The first arm's condition is the `||` of 32 tests, which has more than 128 syntax nodes. The part the innermost arm adds is its patterns, so the span runs from the first pattern to the last."
@@ -5617,10 +5919,10 @@
     "code": "N0401",
     "file": "Pair.nms",
     "span": {
-     "start": 34,
-     "end": 37,
-     "line": 3,
-     "column": 10
+     "start": 23,
+     "end": 26,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "The left operand of `??` is not optional (8.5.5), and an error stops at its expression: no N0404."
@@ -5639,10 +5941,10 @@
     "code": "N0404",
     "file": "Switch.nms",
     "span": {
-     "start": 70,
-     "end": 88,
-     "line": 5,
-     "column": 10
+     "start": 59,
+     "end": 77,
+     "line": 4,
+     "column": 8
     }
    },
    "others": [
@@ -5650,10 +5952,10 @@
      "code": "N0406",
      "file": "Switch.nms",
      "span": {
-      "start": 70,
-      "end": 88,
-      "line": 5,
-      "column": 10
+      "start": 59,
+      "end": 77,
+      "line": 4,
+      "column": 8
      }
     }
    ],
@@ -5673,10 +5975,10 @@
     "code": "N0404",
     "file": "Switch.nms",
     "span": {
-     "start": 70,
-     "end": 99,
-     "line": 5,
-     "column": 10
+     "start": 59,
+     "end": 88,
+     "line": 4,
+     "column": 8
     }
    },
    "note": "Each operand gives a constant string or is null, so the whole gives a constant string."
@@ -5695,13 +5997,35 @@
     "code": "N1107",
     "file": "Locale.nms",
     "span": {
-     "start": 36,
-     "end": 46,
-     "line": 3,
-     "column": 10
+     "start": 25,
+     "end": 35,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "`env.locale` resolves to a value, and no value can be called."
+  },
+  {
+   "id": "check-N1107-field-of-a-parameter-called",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.6",
+   "input": "check/N1107-field-of-a-parameter-called",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1107",
+    "file": "Shelf.nms",
+    "span": {
+     "start": 37,
+     "end": 44,
+     "line": 2,
+     "column": 8
+    }
+   },
+   "note": "`p` is no name known by its place, so it resolves in the scopes, to the parameter, and `p.title` is a field of the record: a value, which no call can call (8.4.2, 8.5.6)."
   },
   {
    "id": "check-N0407-unknown-callee-in-an-expression",
@@ -5717,10 +6041,10 @@
     "code": "N0407",
     "file": "Locale.nms",
     "span": {
-     "start": 36,
-     "end": 39,
-     "line": 3,
-     "column": 10
+     "start": 25,
+     "end": 28,
+     "line": 2,
+     "column": 8
     },
     "candidates": [
      "link",
@@ -5729,11 +6053,11 @@
      "theme",
      "share",
      "state",
-     "navigate",
-     "permission"
+     "calendar",
+     "navigate"
     ]
    },
-   "note": "The first name of a callee of two names takes the callee's row of 8.4.3, whose candidates are the effect areas, and not the values of the last row."
+   "note": "The first name of a callee of two names takes the callee's row of 8.4.3, whose candidates are the effect areas and the first name of each capability, and not the values of the last row."
   },
   {
    "id": "check-N1901-action-parameter-called-without-arguments",
@@ -5800,10 +6124,10 @@
     "code": "N0505",
     "file": "Visit.nms",
     "span": {
-     "start": 277,
-     "end": 288,
-     "line": 10,
-     "column": 30
+     "start": 204,
+     "end": 215,
+     "line": 8,
+     "column": 51
     }
    },
    "note": "The phase of `record` is sensitive, and a reload of another source tells its backend that phase. Only a reload of `record` itself is allowed there (8.6)."
@@ -5883,10 +6207,10 @@
     "code": "N1107",
     "file": "Live.nms",
     "span": {
-     "start": 34,
-     "end": 43,
-     "line": 3,
-     "column": 10
+     "start": 23,
+     "end": 35,
+     "line": 2,
+     "column": 8
     }
    },
    "note": "An endpoint without `backend` is neither an effect (8.11.2) nor a value: only a `source` reads it (8.8.6)."
@@ -5905,13 +6229,13 @@
     "code": "N1107",
     "file": "Offers.nms",
     "span": {
-     "start": 75,
-     "end": 88,
-     "line": 4,
-     "column": 26
+     "start": 54,
+     "end": 67,
+     "line": 2,
+     "column": 37
     }
    },
-   "note": "A bundled endpoint is not an effect, so its call is N1107 with or without `try await`, and no N1206 follows (8.5.6)."
+   "note": "A bundled endpoint is not an effect, so its call is N1107 with or without `await`, and no N1206 follows (8.5.6)."
   },
   {
    "id": "check-N0505-load-more-under-another-sensitive-value",
@@ -5927,10 +6251,10 @@
     "code": "N0505",
     "file": "Journal.nms",
     "span": {
-     "start": 263,
-     "end": 276,
-     "line": 10,
-     "column": 30
+     "start": 206,
+     "end": 219,
+     "line": 8,
+     "column": 44
     }
    },
    "note": "The condition reads the sensitive state `draft` beside the status of `entries`, so it is not made only from `entries`: the next page would tell its backend that `draft` is not empty (8.6)."
@@ -5949,10 +6273,10 @@
     "code": "N0401",
     "file": "Pick.nms",
     "span": {
-     "start": 75,
-     "end": 80,
-     "line": 5,
-     "column": 18
+     "start": 64,
+     "end": 69,
+     "line": 4,
+     "column": 16
     }
    },
    "note": "The literal is an operand of `!=` beside an `id`, so it adapts to `id`, and it is not one."
@@ -6002,6 +6326,951 @@
    "note": "129 Unicode scalars that draw as 128 characters: the last two, U+0078 U+0301, draw as one. An id counts scalars, so this is one too many (8.5.4)."
   },
   {
+   "id": "parse-N1030-level-word-as-a-head",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.3",
+   "input": "parse/N1030-level-word-as-a-head",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1030",
+    "file": "Card.nms",
+    "span": {
+     "start": 0,
+     "end": 8,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "A component is headed `component`, and its level is computed (8.8.3). `molecule`, `organism` and `template` are ordinary Identifiers, so a declaration cannot start with one."
+  },
+  {
+   "id": "parse-N1051-body-block-in-a-component",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1051-body-block-in-a-component",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1051",
+    "file": "Card.nms",
+    "span": {
+     "start": 21,
+     "end": 25,
+     "line": 2,
+     "column": 3
+    }
+   },
+   "note": "The member-start table reads `body` and `{` as N1051 at the start of any member, in a component too."
+  },
+  {
+   "id": "parse-N1051-body-block-before-bottom",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1051-body-block-before-bottom",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1051",
+    "file": "Cart.nms",
+    "span": {
+     "start": 52,
+     "end": 56,
+     "line": 4,
+     "column": 3
+    }
+   },
+   "note": "`bottom` stays a region; only the root view is written bare (5.4)."
+  },
+  {
+   "id": "check-N0401-written-source-type",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.6",
+   "input": "check/N0401-written-source-type",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Feed.nms",
+    "span": {
+     "start": 32,
+     "end": 48,
+     "line": 2,
+     "column": 17
+    }
+   },
+   "note": "The endpoint gives `list<string>`, so the source's type is `loadable<list<string>>`. A written type is checked; the formatter removes it (6.2)."
+  },
+  {
+   "id": "check-N1206-try-without-await",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N1206-try-without-await",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1206",
+    "file": "Back.nms",
+    "span": {
+     "start": 48,
+     "end": 61,
+     "line": 2,
+     "column": 33
+    }
+   },
+   "note": "`try` alone marks nothing: an effect that finishes at once is written bare, and one that finishes later with `await` (8.11.2)."
+  },
+  {
+   "id": "check-N1045-own-type-before-its-screen",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "5.2",
+   "input": "check/N1045-own-type-before-its-screen",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1045",
+    "file": "SignIn.nms",
+    "span": {
+     "start": 0,
+     "end": 48,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "The file holds a screen, so it is a declaration file, and its own types follow the screen (5.2)."
+  },
+  {
+   "id": "check-N1045-endpoint-in-a-declaration-file",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "5.2",
+   "input": "check/N1045-endpoint-in-a-declaration-file",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1045",
+    "file": "SignIn.nms",
+    "span": {
+     "start": 129,
+     "end": 224,
+     "line": 12,
+     "column": 1
+    }
+   },
+   "note": "A declaration file holds its screen and its own types; an endpoint goes in a library file (5.2)."
+  },
+  {
+   "id": "check-N0318-own-type-twice",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.3",
+   "input": "check/N0318-own-type-twice",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0318",
+    "file": "SignIn.nms",
+    "span": {
+     "start": 84,
+     "end": 91,
+     "line": 7,
+     "column": 6
+    }
+   },
+   "note": "Own types are TypeNames of the project, so two files cannot each declare their own `Problem` (8.3). The second in the order of 7.4 is in `SignIn.nms`."
+  },
+  {
+   "id": "check-N0318-own-types-beside-a-library-file",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.3",
+   "input": "check/N0318-own-types-beside-a-library-file",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0318",
+    "file": "help/FAQ.nms",
+    "span": {
+     "start": 77,
+     "end": 82,
+     "line": 7,
+     "column": 6
+    }
+   },
+   "note": "`faq.nms` writes data/faq.namus.json, and the own types of `screen FAQ` write data/fAQ.namus.json (9.5.4): one file where case is ignored. `help/FAQ.nms` comes second in the order of 7.4, so the error is at the name of its first own type."
+  },
+  {
+   "id": "check-N0318-two-library-files-with-one-id",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.3",
+   "input": "check/N0318-two-library-files-with-one-id",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0318",
+    "file": "shop/catalog.nms",
+    "span": {
+     "start": 0,
+     "end": 4,
+     "line": 1,
+     "column": 1
+    }
+   },
+   "note": "Both files have the id `catalog` and would write data/catalog.namus.json; a file's folder plays no part (9.1). The second in the order of 7.4 is `shop/catalog.nms`, at its first token."
+  },
+  {
+   "id": "check-N1208-choice-of-two-literals",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-choice-of-two-literals",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 49,
+     "end": 81,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "A `? :` of two literals gives a constant string (8.7.1), so its words would show untranslated too."
+  },
+  {
+   "id": "check-N1208-through-a-nested-component",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-through-a-nested-component",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 32,
+     "end": 40,
+     "line": 2,
+     "column": 15
+    }
+   },
+   "note": "`title` reaches a text place through `Tag`, whose parameter reaches one in turn (8.7.1)."
+  },
+  {
+   "id": "check-N1208-in-an-interpolation",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-in-an-interpolation",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 30,
+     "end": 37,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "An interpolation in a text place reads `name`, so the parameter reaches the text place (8.7.1)."
+  },
+  {
+   "id": "check-N1208-optional-string-parameter",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-optional-string-parameter",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 30,
+     "end": 37,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "The rule covers a parameter of type `string?` as it does one of type `string` (8.7.1)."
+  },
+  {
+   "id": "check-N1208-screen-parameter-given-by-navigate-push",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-screen-parameter-given-by-navigate-push",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Settings.nms",
+    "span": {
+     "start": 79,
+     "end": 88,
+     "line": 2,
+     "column": 60
+    }
+   },
+   "note": "A screen's `title` is a text place (8.7.1), so `heading` reaches one, and the words given to it would show untranslated. A title cannot choose between words (N0404), so write one screen for each title."
+  },
+  {
+   "id": "check-N1208-screen-parameter-through-a-component",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-screen-parameter-through-a-component",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Saved.nms",
+    "span": {
+     "start": 78,
+     "end": 85,
+     "line": 2,
+     "column": 62
+    }
+   },
+   "note": "`message` reaches a text place through `Tag`, so a screen call given by `navigate.present` gives words to a parameter that reaches one (8.7.1)."
+  },
+  {
+   "id": "check-N1208-component-parameter-given-by-a-handler",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-component-parameter-given-by-a-handler",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Home.nms",
+    "span": {
+     "start": 29,
+     "end": 38,
+     "line": 2,
+     "column": 14
+    }
+   },
+   "note": "The tap handler of `Button` in `Row` shows `Page` with `label`, so `label` reaches `Page`'s title: a declaration's arguments include those of the screen calls an atom call's handler shows (8.7.1)."
+  },
+  {
+   "id": "check-N1208-screen-parameter-given-by-an-alert-button",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-screen-parameter-given-by-an-alert-button",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Home.nms",
+    "span": {
+     "start": 70,
+     "end": 79,
+     "line": 2,
+     "column": 55
+    }
+   },
+   "note": "An alert button of `Help` shows `Page` with `topic`, so `topic` reaches `Page`'s title, and the words `Home` gives it would show untranslated (8.7.1)."
+  },
+  {
+   "id": "check-N1208-literal-beside-a-value",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-literal-beside-a-value",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Story.nms",
+    "span": {
+     "start": 74,
+     "end": 107,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "The value can give the literal `\"Breaking\"` as well as `section`, so when it gives the literal, those words show untranslated (8.7.1). Give `Tag` the choice instead."
+  },
+  {
+   "id": "check-N1208-literal-as-a-fallback",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-literal-as-a-fallback",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Album.nms",
+    "span": {
+     "start": 50,
+     "end": 76,
+     "line": 2,
+     "column": 13
+    }
+   },
+   "note": "A `??` can give its right operand, so the fallback's words reach the text place untranslated (8.7.1). Give `Tag` a `string?` parameter and choose the words there."
+  },
+  {
+   "id": "check-N1208-not-for-a-literal-in-a-condition",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-not-for-a-literal-in-a-condition",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Shelf.nms",
+    "span": {
+     "start": 127,
+     "end": 134,
+     "line": 4,
+     "column": 15
+    }
+   },
+   "note": "The value on line 3 can give `title` or `diet`, never `\"vegan\"`, which only chooses between them, so the first N1208 is on line 4 (8.7.1)."
+  },
+  {
+   "id": "check-N1201-interpolation-given-to-a-string-parameter",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.2",
+   "input": "check/N1201-interpolation-given-to-a-string-parameter",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1201",
+    "file": "Recipe.nms",
+    "span": {
+     "start": 52,
+     "end": 53,
+     "line": 2,
+     "column": 17
+    }
+   },
+   "note": "A parameter is not a text place, so the interpolation is N1201, and the literal, which holds one, gives no N1208 (8.7.1)."
+  },
+  {
+   "id": "check-N0505-disabled-component-call",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "check/N0505-disabled-component-call",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505",
+    "file": "Intake.nms",
+    "span": {
+     "start": 43,
+     "end": 47,
+     "line": 2,
+     "column": 3
+    }
+   },
+   "note": "`disabled` decides the call it modifies, so the tap in `Next` runs only when a visit was given. It pushes `Step`, whose parameter is plain, and the span is the call of `Next` (8.6)."
+  },
+  {
+   "id": "check-N0407-role-the-language-does-not-build-in",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0407-role-the-language-does-not-build-in",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Quote.nms",
+    "span": {
+     "start": 47,
+     "end": 61,
+     "line": 3,
+     "column": 15
+    },
+    "candidates": [
+     "tile",
+     "field",
+     "floatingControl",
+     "menu",
+     "background",
+     "bar",
+     "chip",
+     "overlayOnMedia"
+    ]
+   },
+   "note": "`SurfaceRole` holds no product's roles (P9). A vocabulary may add this one, which IR 0.1 carries (8.12); the vocabulary of 12.3 adds only `tile`."
+  },
+  {
+   "id": "check-N0407-unknown-permission",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0407-unknown-permission",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Photos.nms",
+    "span": {
+     "start": 65,
+     "end": 71,
+     "line": 3,
+     "column": 31
+    },
+    "candidates": [
+     "camera",
+     "contacts",
+     "location",
+     "bluetooth",
+     "calendar",
+     "microphone",
+     "notifications"
+    ]
+   },
+   "note": "A vocabulary may add a permission (8.5.1); the vocabulary of 12.3 adds `calendar`, so the candidates are the six built in and `calendar`."
+  },
+  {
+   "id": "check-N0401-permission-as-a-string",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N0401-permission-as-a-string",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Scan.nms",
+    "span": {
+     "start": 62,
+     "end": 70,
+     "line": 3,
+     "column": 30
+    }
+   },
+   "note": "A permission is a `Permission` case, `.camera`; the string is the spelling of 0.1 (8.11.2)."
+  },
+  {
+   "id": "check-N0415-permission-chosen-by-a-condition",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "check/N0415-permission-chosen-by-a-condition",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0415",
+    "file": "Call.nms",
+    "span": {
+     "start": 81,
+     "end": 112,
+     "line": 3,
+     "column": 30
+    }
+   },
+   "note": "IR 0.1 names the permission and takes no formula there, so the argument is a constant (8.11.2)."
+  },
+  {
+   "id": "check-N0111-added-role-ir-0-1-does-not-carry",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0111-added-role-ir-0-1-does-not-carry",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0111",
+    "file": "Gallery.nms",
+    "span": {
+     "start": 50,
+     "end": 55,
+     "line": 3,
+     "column": 14
+    }
+   },
+   "note": "The vocabulary of 12.3 adds the role `tile`, so it is a case of `SurfaceRole`, but IR 0.1 carries only the roles 8.12 lists (8.5.1)."
+  },
+  {
+   "id": "check-N0111-added-role-in-a-branch",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0111-added-role-in-a-branch",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0111",
+    "file": "Gallery.nms",
+    "span": {
+     "start": 89,
+     "end": 94,
+     "line": 3,
+     "column": 33
+    }
+   },
+   "note": "The rule holds wherever the case is written, a branch of `? :` included, though the branch lowers to a formula and not to a value of its own (8.5.1)."
+  },
+  {
+   "id": "check-N0111-added-permission-ir-0-1-does-not-carry",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.5.1",
+   "input": "check/N0111-added-permission-ir-0-1-does-not-carry",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0111",
+    "file": "Plan.nms",
+    "span": {
+     "start": 62,
+     "end": 71,
+     "line": 3,
+     "column": 30
+    }
+   },
+   "note": "`calendar.add` of 12.3 asks for `calendar`, a permission the vocabulary adds, which IR 0.1 does not carry (8.5.1, 8.12)."
+  },
+  {
+   "id": "check-N0407-unknown-field-of-an-error",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.2",
+   "input": "check/N0407-unknown-field-of-an-error",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Posts.nms",
+    "span": {
+     "start": 116,
+     "end": 122,
+     "line": 7,
+     "column": 14
+    },
+    "candidates": [
+     "kind"
+    ]
+   },
+   "note": "`.failed(e)` names the error, as `catch e` does, and an error's one field is `kind` (8.5.1)."
+  },
+  {
+   "id": "check-N1053-action-as-the-root-view",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "5.6",
+   "input": "check/N1053-action-as-the-root-view",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1053",
+    "file": "Notes.nms",
+    "span": {
+     "start": 94,
+     "end": 98,
+     "line": 8,
+     "column": 3
+    }
+   },
+   "note": "The place it stands in is checked as if it were not there, and a place it leaves with no view is not reported, so the screen has no N0403 (5.6)."
+  },
+  {
+   "id": "check-N1053-action-beside-a-view",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "5.6",
+   "input": "check/N1053-action-beside-a-view",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1053",
+    "file": "Notes.nms",
+    "span": {
+     "start": 125,
+     "end": 129,
+     "line": 10,
+     "column": 5
+    }
+   }
+  },
+  {
+   "id": "parse-N1052-effect-as-the-root-view",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1052-effect-as-the-root-view",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1052",
+    "file": "Leave.nms",
+    "span": {
+     "start": 19,
+     "end": 29,
+     "line": 2,
+     "column": 3
+    }
+   },
+   "note": "At the start of a member, a name and `.` start a view call with a qualified callee, so A25 applies."
+  },
+  {
+   "id": "parse-N1038-slot-named-like-an-effect-area",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1038-slot-named-like-an-effect-area",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1038",
+    "file": "Card.nms",
+    "span": {
+     "start": 39,
+     "end": 40,
+     "line": 3,
+     "column": 10
+    }
+   },
+   "note": "`share.padding` is not a built-in effect, so A17 gives N1038 and not N1052 (A25)."
+  },
+  {
+   "id": "parse-N1038-capability-call-in-a-view",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1038-capability-call-in-a-view",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1038",
+    "file": "Visit.nms",
+    "span": {
+     "start": 59,
+     "end": 60,
+     "line": 3,
+     "column": 13
+    }
+   },
+   "note": "The parser reads no vocabulary, so a capability's effect where a view goes is A17's case: N1038, whose message says to write the call in an `on` handler (5.12, A25)."
+  },
+  {
+   "id": "parse-N1052-effect-without-arguments",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1052-effect-without-arguments",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1052",
+    "file": "Close.nms",
+    "span": {
+     "start": 32,
+     "end": 48,
+     "line": 3,
+     "column": 5
+    }
+   },
+   "note": "A25 applies whatever token follows the effect's second name, as A17 does."
+  },
+  {
+   "id": "parse-N1038-three-names-ending-like-an-effect",
+   "kind": "parse",
+   "classes": [
+    "compiler",
+    "formatter"
+   ],
+   "rule": "5.11",
+   "input": "parse/N1038-three-names-ending-like-an-effect",
+   "expect": {
+    "outcome": "refused",
+    "code": "N1038",
+    "file": "Back.nms",
+    "span": {
+     "start": 41,
+     "end": 42,
+     "line": 3,
+     "column": 15
+    }
+   },
+   "note": "A25 needs a callee of exactly two names. Here A17 finds `back` after the second `.`, so the code is N1038 at that `.`, detected at the `(`."
+  },
+  {
+   "id": "check-N0109-string-table-from-a-long-app-name",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.1",
+   "input": "check/N0109-string-table-from-a-long-app-name",
+   "corpus": false,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0109",
+    "file": "app.nms",
+    "span": {
+     "start": 4,
+     "end": 37,
+     "line": 1,
+     "column": 5
+    }
+   },
+   "note": "Left out, `stringTable` is the app's name, which here has 33 characters, one more than a `stringTable` holds (8.12)."
+  },
+  {
+   "id": "check-N1103-state-named-like-a-root",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.4",
+   "input": "check/N1103-state-named-like-a-root",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1103",
+    "file": "Reader.nms",
+    "span": {
+     "start": 26,
+     "end": 34,
+     "line": 2,
+     "column": 9
+    }
+   },
+   "note": "`settings` is a root, visible everywhere (8.4.1), so the state hides it. A root is declared by no file, so the diagnostic has no related location. A state named like an effect area, such as `theme`, hides nothing (8.3)."
+  },
+  {
+   "id": "check-N0407-function-after-a-dot",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.2",
+   "input": "check/N0407-function-after-a-dot",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0407",
+    "file": "Cart.nms",
+    "span": {
+     "start": 52,
+     "end": 57,
+     "line": 2,
+     "column": 12
+    }
+   },
+   "note": "The last row of 8.4.2's table: a list offers no name after `.`, so there are no candidates, and the message says to write `count(items)`."
+  },
+  {
+   "id": "check-N0401-case-in-words",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.2",
+   "input": "check/N0401-case-in-words",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N0401",
+    "file": "Shelf.nms",
+    "span": {
+     "start": 80,
+     "end": 86,
+     "line": 4,
+     "column": 17
+    }
+   },
+   "note": "A case would show its name, `inStock`, in every locale, so words choose it with `match` (8.7.2)."
+  },
+  {
    "id": "format-spacing",
    "kind": "format",
    "classes": [
@@ -6028,16 +7297,16 @@
    }
   },
   {
-   "id": "format-modifiers-sorted",
+   "id": "format-modifiers-in-apply-order",
    "kind": "format",
    "classes": [
     "formatter"
    ],
    "rule": "6.6",
-   "input": "format/modifiers-sorted/input/Note.nms",
+   "input": "format/modifiers-in-apply-order/input/Note.nms",
    "expect": {
     "outcome": "accepted",
-    "formatted": "format/modifiers-sorted/expected/Note.nms"
+    "formatted": "format/modifiers-in-apply-order/expected/Note.nms"
    }
   },
   {
@@ -6288,6 +7557,19 @@
    }
   },
   {
+   "id": "format-comment-in-empty-arguments",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.2",
+   "input": "format/comment-in-empty-arguments/input/Feed.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/comment-in-empty-arguments/expected/Feed.nms"
+   }
+  },
+  {
    "id": "format-empty-blocks",
    "kind": "format",
    "classes": [
@@ -6324,6 +7606,45 @@
    "expect": {
     "outcome": "accepted",
     "formatted": "format/unicode-16/expected/Accent.nms"
+   }
+  },
+  {
+   "id": "format-source-type-removed",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.2",
+   "input": "format/source-type-removed/input/Feed.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/source-type-removed/expected/Feed.nms"
+   }
+  },
+  {
+   "id": "format-inline-call-block",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.6",
+   "input": "format/inline-call-block/input/Cart.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/inline-call-block/expected/Cart.nms"
+   }
+  },
+  {
+   "id": "format-try-before-await-removed",
+   "kind": "format",
+   "classes": [
+    "formatter"
+   ],
+   "rule": "6.2",
+   "input": "format/try-before-await-removed/input/Cart.nms",
+   "expect": {
+    "outcome": "accepted",
+    "formatted": "format/try-before-await-removed/expected/Cart.nms"
    }
   },
   {
@@ -6671,7 +7992,7 @@
      "screens/posts.namus.json": "lower/failed-payload/screens/posts.namus.json"
     }
    },
-   "note": "A match with a {} arm lowers by step 4b of 9.6; the failed arm's test proves data.posts.error present."
+   "note": "A match with a {} arm lowers by step 4b of 9.6; the failed arm's test proves data.posts.error present, and `e`, the error, lowers to it (9.2)."
   },
   {
    "id": "lower-route-private",
@@ -6862,6 +8183,101 @@
    "note": "The view's decision reaches, through the handler and the action it calls, the if in that action, and through it the write to sensitive state, which the table allows (8.6, at any depth)."
   },
   {
+   "id": "lower-smallest-app",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.1",
+   "input": "lower/smallest-app/input",
+   "corpus": false,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "Hello.xcstrings": "lower/smallest-app/Hello.xcstrings",
+     "app.namus.json": "lower/smallest-app/app.namus.json",
+     "screens/home.namus.json": "lower/smallest-app/screens/home.namus.json"
+    }
+   },
+   "note": "`locales` is `[sourceLocale]` and `stringTable` the app's name when left out, and a project with no catalog file reads it as the empty catalog (8.7.3), so three files make an app."
+  },
+  {
+   "id": "lower-missing-translation-in-a-debug-build",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.7",
+   "input": "lower/missing-translation-in-a-debug-build/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "Corpus.xcstrings": "lower/missing-translation-in-a-debug-build/Corpus.xcstrings"
+    }
+   },
+   "note": "N0702 is a warning in a debug build, and Catalog writes the format string as the translation, so the bundle passes a runtime's release check (7.3, 9.7, step 3). A release build refuses the project."
+  },
+  {
+   "id": "lower-sensitive-safe-path",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/sensitive-safe-path/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/clinic.namus.json": "lower/sensitive-safe-path/data/clinic.namus.json",
+     "screens/booking.namus.json": "lower/sensitive-safe-path/screens/booking.namus.json"
+    }
+   },
+   "note": "The example of 8.6: a sensitive parameter is shown, written to sensitive state, and sent to a backend with `allowsSensitive`, which the table of 0.1 §15 allows."
+  },
+  {
+   "id": "lower-tour",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "1.3",
+   "input": "lower/tour/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/activity.namus.json": "lower/tour/data/activity.namus.json",
+     "data/library.namus.json": "lower/tour/data/library.namus.json",
+     "data/photos.namus.json": "lower/tour/data/photos.namus.json",
+     "fragments/figure.namus.json": "lower/tour/fragments/figure.namus.json",
+     "screens/books.namus.json": "lower/tour/screens/books.namus.json",
+     "screens/photo.namus.json": "lower/tour/screens/photo.namus.json",
+     "screens/today.namus.json": "lower/tour/screens/today.namus.json",
+     "screens/water.namus.json": "lower/tour/screens/water.namus.json"
+    }
+   },
+   "note": "The files of steps 2 to 5 of the tour (1.3), with the corpus manifest and `needs api.send`."
+  },
+  {
+   "id": "lower-names-beside-effect-areas",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.1",
+   "input": "lower/names-beside-effect-areas/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/look.namus.json": "lower/names-beside-effect-areas/screens/look.namus.json"
+    }
+   },
+   "note": "Effect areas and library files are not names in a scope (8.4.1): the parameter `link` and the state `share` hide nothing, `share = true` writes the state, and `share.show(…)` calls the effect."
+  },
+  {
    "id": "lower-decision-through-a-called-do",
    "kind": "lower",
    "classes": [
@@ -6880,6 +8296,60 @@
    "note": "The decision reaches the do in the called action: its endpoint's backend allows sensitive values, and its catch writes sensitive state (8.6, at any depth)."
   },
   {
+   "id": "lower-try-before-await",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.11.2",
+   "input": "lower/try-before-await/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/diary.namus.json": "lower/try-before-await/data/diary.namus.json",
+     "screens/journal.namus.json": "lower/try-before-await/screens/journal.namus.json"
+    }
+   },
+   "note": "The compiler reads `try await E` as `await E`, so the bundle is the one of lower-decision-through-a-called-do, byte for byte (6.2, 9.10)."
+  },
+  {
+   "id": "lower-source-that-sends-a-sensitive-value",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.8.6",
+   "input": "lower/source-that-sends-a-sensitive-value/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/notes.namus.json": "lower/source-that-sends-a-sensitive-value/data/notes.namus.json",
+     "screens/note.namus.json": "lower/source-that-sends-a-sensitive-value/screens/note.namus.json"
+    }
+   },
+   "note": "The source sends a sensitive parameter, and its endpoint's result is marked `sensitive`, so the IR marks the source (8.8.6). With a `plain` result, the argument is N0505 (check-N0505-spec-8-8-6)."
+  },
+  {
+   "id": "lower-own-types",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.5.4",
+   "input": "lower/own-types/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/signIn.namus.json": "lower/own-types/data/signIn.namus.json",
+     "screens/signIn.namus.json": "lower/own-types/screens/signIn.namus.json"
+    }
+   },
+   "note": "The own type of `SignIn.nms` lowers into a data file with the screen's id, which holds only `types` (9.5.4)."
+  },
+  {
    "id": "lower-block-string-initial-value",
    "kind": "lower",
    "classes": [
@@ -6895,6 +8365,40 @@
     }
    },
    "note": "A string literal with no interpolation, a one-line block string included, is a `string` (8.5.4)."
+  },
+  {
+   "id": "lower-words-kept-in-a-state",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "lower/words-kept-in-a-state/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/status.namus.json": "lower/words-kept-in-a-state/screens/status.namus.json"
+    }
+   },
+   "note": "The rule of 8.7.1 covers parameters only: a string literal kept in a state is a value, so the project is accepted and the text place shows it untranslated. This revision states the limit, and M2 plans words kept in a state (1.7, 10.3)."
+  },
+  {
+   "id": "lower-tab-named-settings",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.1",
+   "input": "lower/tab-named-settings/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/preferences.namus.json": "lower/tab-named-settings/screens/preferences.namus.json"
+    }
+   },
+   "note": "A tab's name is in no scope (8.4.1): it is written only as an implicit member, `.settings`, so the tab named `settings` hides nothing, and the project is accepted. Only the screen is compared."
   },
   {
    "id": "check-N0504-mutation-v1",
@@ -7656,6 +9160,47 @@
     "code": "N0318"
    },
    "note": "A case is a name, so a case given twice is N0318, and not the N0109 of a list whose elements must differ."
+  },
+  {
+   "id": "check-N0601-runtime-unreached-screen",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.4",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/orphan.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "",
+        "value": {
+         "body": {
+          "props": {
+           "text": {
+            "verbatim": "Orphan"
+           }
+          },
+          "type": "Text"
+         },
+         "id": "orphan",
+         "kind": "screen",
+         "namus": "0.1"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0601"
+   },
+   "note": "No navigation, tab or deep link reaches the added screen. A runtime vector loads as release (12.1.5), and a release check refuses the bundle (7.3, 0.1 §14)."
   },
   {
    "id": "check-runtime-component-tokens",
@@ -9046,11 +10591,64 @@
    "expect": {
     "outcome": "accepted",
     "files": {
-     "data/journal.namus.json": "lower/load-more-under-its-own-status/data/journal.namus.json",
+     "data/diary.namus.json": "lower/load-more-under-its-own-status/data/diary.namus.json",
      "screens/journal.namus.json": "lower/load-more-under-its-own-status/screens/journal.namus.json"
     }
    },
    "note": "`hasMore` and `isRefreshing` of the sensitive source are sensitive, and its backend takes no sensitive value, yet the block may ask for its next page: the decision is made only from its status values (8.6)."
+  },
+  {
+   "id": "lower-load-more-disabled-by-its-own-status",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.6",
+   "input": "lower/load-more-disabled-by-its-own-status/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "data/diary.namus.json": "lower/load-more-disabled-by-its-own-status/data/diary.namus.json",
+     "screens/journal.namus.json": "lower/load-more-disabled-by-its-own-status/screens/journal.namus.json"
+    }
+   },
+   "note": "The value of `disabled` is a decision over the call it modifies, and it is made only from the status values of `entries`, so the tap may still ask for the next page of `entries` itself (8.6)."
+  },
+  {
+   "id": "lower-permission-request",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "9.8",
+   "input": "lower/permission-request/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/scan.namus.json": "lower/permission-request/screens/scan.namus.json"
+    }
+   },
+   "note": "`.camera`, a case of `Permission`, lowers to the permission's name (9.8)."
+  },
+  {
+   "id": "lower-literal-that-reaches-no-text",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "lower/literal-that-reaches-no-text/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "fragments/tag.namus.json": "lower/literal-that-reaches-no-text/fragments/tag.namus.json",
+     "screens/recipe.namus.json": "lower/literal-that-reaches-no-text/screens/recipe.namus.json"
+    }
+   },
+   "note": "`kind` is read only by a condition, never in a text place, so the literal it is given is a value, not words (8.7.1). The words the component shows are its own, and are translated."
   },
   {
    "id": "lower-id-of-128-non-ascii-scalars",
@@ -9357,6 +10955,47 @@
     "code": "N0801"
    },
    "note": "The one item has no `name`, which `Line` requires, so the list drops it (11.10)."
+  },
+  {
+   "id": "check-runtime-loads-the-shop-bundle",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "9.5.4",
+   "input": "lower/shop",
+   "expect": {
+    "outcome": "accepted"
+   },
+   "note": "Each endpoint of the shop states its result's mark. `addToCart` is `plain` and is sent no sensitive value, so what it gives may go into the plain app state `cartCount` (9.5.4)."
+  },
+  {
+   "id": "check-N0505-runtime-endpoint-without-its-mark",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "9.5.4",
+   "input": "lower/shop",
+   "mutation": {
+    "patches": [
+     {
+      "file": "data/shop.namus.json",
+      "ops": [
+       {
+        "op": "remove",
+        "path": "/endpoints/addToCart/sensitive"
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0505"
+   },
+   "note": "Without its `sensitive` key, what `addToCart` gives is sensitive (0.1 §4), so writing it into the plain app state `cartCount` is refused. 9.5.4 always writes the key."
   }
  ]
 }

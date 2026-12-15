@@ -1,6 +1,8 @@
 extension Vocabulary {
-    /// The vocabulary every conformance vector is built against (spec 12.3), the shop example included. It registers
-    /// no capability, no data provider, no native screen and no record type.
+    /// The vocabulary every conformance vector is built against (spec 12.3), the shop example included. It adds the
+    /// role `tile` to `SurfaceRole`, and the permission `calendar` to `Permission`, which its one capability,
+    /// `calendar.add`, asks for; IR 0.1 carries neither. It registers no data provider, no native screen and no
+    /// record type.
     ///
     /// `namus check` uses it until the tool reads a host's vocabulary file.
     public static let conformance = Vocabulary(
@@ -60,6 +62,13 @@ extension Vocabulary {
             Enumeration("TextRole", cases: ["title", "headline", "body", "secondary", "caption"]),
             Enumeration("Tone", cases: ["info", "success", "warning", "danger"]),
             Enumeration("VerticalAlignment", cases: ["top", "center", "bottom", "firstTextBaseline"])
-        ]
+        ],
+        capabilities: [
+            Capability("calendar.add", parameters: [
+                Parameter("title", .string, isSensitive: true),
+                Parameter("start", .date)
+            ], needsPersonsAction: true, permission: "calendar")
+        ],
+        surfaceRoles: ["tile"]
     )
 }

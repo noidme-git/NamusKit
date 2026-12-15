@@ -1,0 +1,6 @@
+endpoint rate(stars: integer plain) -> integer plain {
+  backend: .api
+  method: .post
+  path: "ratings"
+  body: ["stars": stars]
+}

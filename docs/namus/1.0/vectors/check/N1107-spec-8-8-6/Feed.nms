@@ -1,7 +1,5 @@
 screen Feed() {
-  source posts: loadable<integer> = posting.send(text: "hi")
+  source posts = reviews.rate(stars: 5)
 
-  body {
-    Text("Feed")
-  }
+  Text("Feed")
 }

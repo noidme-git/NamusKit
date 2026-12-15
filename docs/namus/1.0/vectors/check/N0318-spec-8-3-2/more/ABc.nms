@@ -1,5 +1,3 @@
 screen ABc() {
-  body {
-    Text("B")
-  }
+  Text("B")
 }

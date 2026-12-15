@@ -1,8 +1,6 @@
 screen Offer() {
-  body {
-    Text(
-      "Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.",
-      role: .caption,
-    )
-  }
+  Text(
+    "Free delivery on all orders this week. Order within the hour for delivery tomorrow.",
+    role: .caption,
+  )
 }

@@ -1,0 +1,7 @@
+screen Plan() {
+  action ask() {
+    await permission.request(.calendar)
+  }
+
+  Button("Allow") { on tap { ask() } }
+}

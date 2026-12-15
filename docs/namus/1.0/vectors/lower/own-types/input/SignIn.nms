@@ -1,0 +1,15 @@
+screen SignIn() {
+  state problem: Problem plain = .none
+
+  VStack {
+    Text("Sign in")
+    if problem == .wrongDetails {
+      Text("Check your details")
+    }
+  }
+}
+
+enum Problem {
+  case none
+  case wrongDetails
+}

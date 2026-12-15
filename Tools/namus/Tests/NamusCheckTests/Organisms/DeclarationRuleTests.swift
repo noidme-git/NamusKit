@@ -27,12 +27,12 @@ struct DeclarationRuleTests {
     // MARK: - 8.8
 
     @Test func aPropertyGivenTwiceIsN1104AtTheSecondOnesName() {
-        let titles = "screen Titles() {\n  title: \"One\"\n  title: \"Two\"\n\n  body {\n    Text(\"Titles\")\n  }\n}\n"
+        let titles = "screen Titles() {\n  title: \"One\"\n  title: \"Two\"\n\n  Text(\"Titles\")\n}\n"
         #expect(firstError(withCorpus(["Titles.nms": titles])) == "N1104 Titles.nms 3:3")
     }
 
     @Test func anUnknownScreenPropertyListsComponentTokensAmongTheCandidates() {
-        let heading = "screen Heading() {\n  heading: \"Shop\"\n\n  body {\n    Text(\"Shop\")\n  }\n}\n"
+        let heading = "screen Heading() {\n  heading: \"Shop\"\n\n  Text(\"Shop\")\n}\n"
         let first = checked(withCorpus(["Heading.nms": heading])).firstError
         #expect(first.map(written) == "N0402 Heading.nms 2:3")
         #expect(first?.candidates.contains("componentTokens") == true)
@@ -51,6 +51,27 @@ struct DeclarationRuleTests {
     @Test func aRequiredManifestPropertyThatIsMissingIsN0403AtTheAppsName() {
         #expect(manifestError(manifest("  theme: \"plain\"\n", "")) == "N0403 app.nms 1:5")
         #expect(manifestError(manifest("  sourceLocale: \"en\"\n", "")) == "N0403 app.nms 1:5")
+    }
+
+    /// The smallest app writes `edition`, `sourceLocale`, `theme`, and `root` (8.8.1): `locales` is then
+    /// `[sourceLocale]`, `stringTable` the app's name, and the catalog file may be left out (8.7.3).
+    @Test func theSmallestAppIsThreeFiles() {
+        let app = "app Hello {\n  edition: 1\n  root: Home()\n  sourceLocale: \"en\"\n  theme: \"plain\"\n}\n"
+        var files = withCorpus(["app.nms": app])
+        files["Corpus.xcstrings"] = nil
+        #expect(firstError(files) == nil)
+    }
+
+    /// A property left out takes its value, checked as if written there with the span of the app's name: an app
+    /// whose name is no string table's is N0109 at the name, at step 5 (8.8.1, 8.12).
+    @Test func aStringTableLeftOutIsTheAppsNameCheckedAtTheName() {
+        let name = "Corpus" + String(repeating: "x", count: 27)
+        let app = manifest("app Corpus", "app \(name)").replacingOccurrences(of: "  stringTable: \"Corpus\"\n",
+                                                                           with: "")
+        var files = withCorpus(["app.nms": app])
+        files["Corpus.xcstrings"] = nil
+        #expect(firstError(files) == "N0109 app.nms 1:5")
+        #expect(manifestError(manifest("  stringTable: \"Corpus\"\n", "")) == nil)
     }
 
     @Test func aRootAndTabsAreN1109AtTheFirstTokenOfWhicheverComesSecond() {
@@ -108,23 +129,23 @@ struct DeclarationRuleTests {
     }
 
     @Test func anAlertWithNoTitleOrNoButtonIsN0403AtItsName() {
-        let untitled = "screen Ask() {\n  alert gone {\n    message: \"Gone\"\n    button \"OK\"\n  }\n\n  body {\n"
-            + "    Text(\"Ask\")\n  }\n}\n"
+        let untitled = "screen Ask() {\n  alert gone {\n    message: \"Gone\"\n    button \"OK\"\n  }\n\n"
+            + "  Text(\"Ask\")\n}\n"
         #expect(firstError(withCorpus(["Ask.nms": untitled])) == "N0403 Ask.nms 2:9")
-        let buttonless = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n  body {\n"
-            + "    Text(\"Ask\")\n  }\n}\n"
+        let buttonless = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n"
+            + "  Text(\"Ask\")\n}\n"
         #expect(firstError(withCorpus(["Ask.nms": buttonless])) == "N0403 Ask.nms 2:9")
     }
 
     @Test func anAlertWithNoButtonIsAnErrorOfStep3() {
-        let ask = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n  body {\n    Text(\"Ask\")\n  }\n}\n"
-        let later = "screen Zed() {\n  body {\n    Text(cuont)\n  }\n}\n"
+        let ask = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n  Text(\"Ask\")\n}\n"
+        let later = "screen Zed() {\n  Text(cuont)\n}\n"
         #expect(firstError(withCorpus(["Ask.nms": ask, "Zed.nms": later])) == "N0403 Ask.nms 2:9")
     }
 
     @Test func aSecondHandlerOfOneEventIsN1104AtItsEvent() {
         let screen = "screen Twice() {\n  state count: integer plain = 0\n\n  on appear { count = 1 }\n"
-            + "  on appear { count = 2 }\n\n  body {\n    Text(\"Twice\")\n  }\n}\n"
+            + "  on appear { count = 2 }\n\n  Text(\"Twice\")\n}\n"
         #expect(firstError(withCorpus(["Twice.nms": screen])) == "N1104 Twice.nms 5:6")
     }
 
@@ -220,8 +241,49 @@ struct DeclarationRuleTests {
     @Test func aSourceOfAnEndpointThatIsNoSourceEndpointIsN1107AtTheCallee() {
         let posting = "endpoint send(text: string plain) -> integer plain {\n  backend: .api\n  method: .post\n"
             + "  path: \"posts\"\n}\n"
-        let feed = "screen Feed() {\n  source posts: loadable<integer> = posting.send(text: \"hi\")\n\n  body {\n"
-            + "    Text(\"Feed\")\n  }\n}\n"
+        let feed = "screen Feed() {\n  source posts: loadable<integer> = posting.send(text: \"hi\")\n\n"
+            + "  Text(\"Feed\")\n}\n"
         #expect(firstError(withCorpus(["posting.nms": posting, "Feed.nms": feed])) == "N1107 Feed.nms 2:37")
+    }
+
+    /// A library `feeds.nms` with the source endpoint `posts`, which gives `list<string>`.
+    private static let feeds = "endpoint posts() -> list<string> plain {\n  backend: .api\n  method: .get\n"
+        + "  path: \"posts\"\n}\n"
+
+    /// A source's type may be left out (8.8.6): it is `loadable<T>`, with `T` the endpoint's result type, so its
+    /// value is matched and read as the endpoint gives it.
+    @Test func aSourceWhoseTypeIsLeftOutHasTheTypeOfItsEndpoint() {
+        let feed = "screen Feed() {\n  source posts = feeds.posts()\n\n  match posts {\n"
+            + "    case .loaded(rows) =>\n      if count(rows) > 0 {\n        Text(\"Some\")\n      }\n"
+            + "    case _ => ProgressView()\n  }\n}\n"
+        #expect(firstError(withCorpus(["feeds.nms": Self.feeds, "Feed.nms": feed])) == nil)
+    }
+
+    /// A written type MUST be the type the endpoint gives: another is N0401 at the type (8.8.6).
+    @Test func aWrittenSourceTypeThatIsNotTheEndpointsIsN0401AtTheType() {
+        let feed = { (type: String) in
+            "screen Feed() {\n  source posts: \(type) = feeds.posts()\n\n  Text(\"Feed\")\n}\n"
+        }
+        #expect(firstError(withCorpus(["feeds.nms": Self.feeds, "Feed.nms": feed("loadable<string>")]))
+            == "N0401 Feed.nms 2:17")
+        #expect(firstError(withCorpus(["feeds.nms": Self.feeds, "Feed.nms": feed("loadable<list<string>>")])) == nil)
+    }
+
+    /// A source that sends a sensitive value reads a sensitive result (8.8.6): with the endpoint's result marked
+    /// `plain`, each sensitive argument is N0505 at its expression; marked `sensitive`, the project is accepted.
+    @Test func aSourceThatSendsASensitiveValueToAPlainResultIsN0505AtTheArgument() {
+        let manifest = corpusManifest.replacingOccurrences(of: "  backend api {", with: "  backend vault {\n"
+            + "    allowsSensitive: true\n    baseURL: \"https://vault.example.com/v1/\"\n    route: .direct\n  }\n\n"
+            + "  backend api {")
+        let notes = { (mark: String) in
+            "endpoint tags(noteID: id sensitive) -> list<string> \(mark) {\n  backend: .vault\n  method: .get\n"
+                + "  path: \"notes/{noteID}/tags\"\n}\n"
+        }
+        let note = "screen Note(noteID: id sensitive) {\n  source tags = notes.tags(noteID: noteID)\n\n"
+            + "  Text(\"Note\")\n}\n"
+        #expect(firstError(withCorpus(["app.nms": manifest, "notes.nms": notes("plain"), "Note.nms": note]))
+            == "N0505 Note.nms 2:36")
+        #expect(firstError(withCorpus(["app.nms": manifest, "notes.nms": notes("sensitive"), "Note.nms": note]))
+            == nil)
     }
 }

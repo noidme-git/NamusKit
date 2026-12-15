@@ -22,21 +22,15 @@ extension CanonicalFormatTests {
             description: "6.2: an `on` handler's payload names on one line have no trailing comma",
             written: """
                 screen A() {
-                  body {
-                    List(rows) {
-                      on select(item, index,) { open(item) }
-                    }
+                  List(rows) {
+                    on select(item, index,) { open(item) }
                   }
                 }
 
                 """,
             canonical: """
                 screen A() {
-                  body {
-                    List(rows) {
-                      on select(item, index) { open(item) }
-                    }
-                  }
+                  List(rows) { on select(item, index) { open(item) } }
                 }
 
                 """
@@ -45,22 +39,18 @@ extension CanonicalFormatTests {
             description: "6.2: a pattern's names on one line have no trailing comma",
             written: """
                 screen A() {
-                  body {
-                    match phase {
-                      case .failed(reason,) => Text(reason)
-                      case _ => {}
-                    }
+                  match phase {
+                    case .failed(reason,) => Text(reason)
+                    case _ => {}
                   }
                 }
 
                 """,
             canonical: """
                 screen A() {
-                  body {
-                    match phase {
-                      case .failed(reason) => Text(reason)
-                      case _ => {}
-                    }
+                  match phase {
+                    case .failed(reason) => Text(reason)
+                    case _ => {}
                   }
                 }
 

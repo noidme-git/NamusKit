@@ -1,5 +1,6 @@
 /// What the host an app is built for registered (spec 1.6, 8.1): its atoms, with their properties, slots and events;
-/// its enumerations and record types; its capabilities; its data providers; and its native screens.
+/// its enumerations and record types; its capabilities; its data providers; its native screens; and the roles it
+/// adds to `SurfaceRole`.
 ///
 /// The vocabulary is an input of the check, and it only grows (G9): a new version of a host adds names, and never
 /// changes one it has. Its atoms, native screens, record types and enumerations share one set of TypeNames with the
@@ -17,6 +18,9 @@ public struct Vocabulary: Sendable {
     public var providers: [String]
     /// The screens the host draws itself.
     public var nativeScreens: [NativeScreen]
+    /// The roles it adds to the built-in `SurfaceRole`, such as `tile` (8.5.1). The permissions it adds to
+    /// `Permission` are those its capabilities ask for.
+    public var surfaceRoles: [String]
 
     /// A vocabulary of these registrations.
     public init(
@@ -25,7 +29,8 @@ public struct Vocabulary: Sendable {
         records: [Record] = [],
         capabilities: [Capability] = [],
         providers: [String] = [],
-        nativeScreens: [NativeScreen] = []
+        nativeScreens: [NativeScreen] = [],
+        surfaceRoles: [String] = []
     ) {
         self.atoms = atoms
         self.enumerations = enumerations
@@ -33,6 +38,7 @@ public struct Vocabulary: Sendable {
         self.capabilities = capabilities
         self.providers = providers
         self.nativeScreens = nativeScreens
+        self.surfaceRoles = surfaceRoles
     }
 }
 
@@ -187,14 +193,18 @@ extension Vocabulary {
         public var result: StaticType?
         /// Whether it runs only from a person's own action.
         public var needsPersonsAction: Bool
+        /// The permission it asks for, if any (0.1 §13): a case of `Permission`, which the vocabulary adds when the
+        /// language doesn't build it in (8.5.1).
+        public var permission: String?
 
         /// A capability.
         public init(_ name: String, parameters: [Parameter] = [], result: StaticType? = nil,
-                    needsPersonsAction: Bool = false) {
+                    needsPersonsAction: Bool = false, permission: String? = nil) {
             self.name = name
             self.parameters = parameters
             self.result = result
             self.needsPersonsAction = needsPersonsAction
+            self.permission = permission
         }
     }
 

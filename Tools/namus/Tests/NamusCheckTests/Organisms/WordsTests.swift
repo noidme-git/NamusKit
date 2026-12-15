@@ -35,8 +35,8 @@ struct WordsTests {
     }
 
     /// The screen `Left`, which shows `"{count} left"`.
-    private static let left = "screen Left() {\n  state count: integer plain = 3\n\n  body {\n"
-        + "    Text(\"{count} left\")\n  }\n}\n"
+    private static let left = "screen Left() {\n  state count: integer plain = 3\n\n"
+        + "  Text(\"{count} left\")\n}\n"
 
     /// The corpus project in English and Hindi, with the screen `Left` and a catalog that gives the key of
     /// `"{count} left"` the string unit `hindi` in Hindi, if any, and the plural variations `english` in English.
@@ -58,32 +58,32 @@ struct WordsTests {
     }
 
     @Test func everyOtherLocaleTranslatesTheWordsWithTheirPlaceholders() {
-        #expect(firstError(project(hindi: nil)) == "N0702 Left.nms 5:10")
+        #expect(firstError(project(hindi: nil), for: .release) == "N0702 Left.nms 4:8")
         #expect(firstError(project(hindi: "%1$lld बचे")) == nil)
         #expect(firstError(project(hindi: "%lld बचे")) == nil)
-        #expect(firstError(project(hindi: "बचे हुए")) == "N0703 Left.nms 5:10")
-        #expect(firstError(project(hindi: "%1$@ बचे हैं")) == "N1207 Left.nms 5:10")
-        #expect(firstError(project(hindi: "%2$lld बचे")) == "N1207 Left.nms 5:10")
-        #expect(firstError(project(hindi: "%1$lld बचे हैं, 50% छूट")) == "N1207 Left.nms 5:10")
+        #expect(firstError(project(hindi: "बचे हुए")) == "N0703 Left.nms 4:8")
+        #expect(firstError(project(hindi: "%1$@ बचे हैं")) == "N1207 Left.nms 4:8")
+        #expect(firstError(project(hindi: "%2$lld बचे")) == "N1207 Left.nms 4:8")
+        #expect(firstError(project(hindi: "%1$lld बचे हैं, 50% छूट")) == "N1207 Left.nms 4:8")
     }
 
     @Test func aPluralVariationOfTheSourceLocaleHasThePlaceholdersToo() {
         let kept = ["one": "%1$lld item left", "other": "%1$lld items left"]
         #expect(firstError(project(hindi: "%1$lld बचे", english: kept)) == nil)
         let leftOut = ["one": "one item left", "other": "%1$lld items left"]
-        #expect(firstError(project(hindi: "%1$lld बचे", english: leftOut)) == "N0703 Left.nms 5:10")
+        #expect(firstError(project(hindi: "%1$lld बचे", english: leftOut)) == "N0703 Left.nms 4:8")
     }
 
     @Test func anInterpolationInATextPlaceReadsAValueAPersonCanRead() {
         func screen(_ state: String, _ body: String) -> String {
-            "screen Show() {\n  state \(state)\n\n  body {\n\(body)  }\n}\n"
+            "screen Show() {\n  state \(state)\n\n\(body)}\n"
         }
-        let list = screen("items: list<string> plain = []", "    Text(\"{items}\")\n")
+        let list = screen("items: list<string> plain = []", "  Text(\"{items}\")\n")
         #expect(firstError(withCorpus(["Show.nms": list])) == "N0401 Show.nms " + position(of: "items}", in: list))
-        let optional = screen("nick: string? plain = null", "    Text(\"{nick}\")\n")
+        let optional = screen("nick: string? plain = null", "  Text(\"{nick}\")\n")
         #expect(firstError(withCorpus(["Show.nms": optional]))
             == "N0406 Show.nms " + position(of: "nick}", in: optional))
-        let proven = screen("nick: string? plain = null", "    if nick != null {\n      Text(\"{nick}\")\n    }\n")
+        let proven = screen("nick: string? plain = null", "  if nick != null {\n    Text(\"{nick}\")\n  }\n")
         #expect(firstError(withCorpus(["Show.nms": proven])) == nil)
     }
 
