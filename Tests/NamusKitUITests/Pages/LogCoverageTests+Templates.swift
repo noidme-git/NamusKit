@@ -8,6 +8,7 @@ extension LogCoverageTests {
         switch sample {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty: .writes(.listTemplate)
         case .gridTemplate, .gridTemplateLoading: .writes(.gridTemplate)
+        case .detailTemplate: .writes(.detailTemplate)
         }
     }
 
@@ -74,6 +75,37 @@ extension LogCoverageTests {
             Written(.debug, "columns count=4"),
             Written(.notice, "phaseChanged phase=offline"),
             Written(.notice, "disappeared")
+        ]
+    }
+
+    /// Draws a ``DetailTemplate`` loading, then loaded, which brings its one section into view, then gone; then
+    /// pulls it.
+    static func driveDetailTemplate(_ log: Log) -> [Written] {
+        func detail(_ phase: ContentPhase, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                DetailTemplate(phase: phase) {
+                    Section {
+                        Text(verbatim: appText)
+                    } header: {
+                        Text(verbatim: appText)
+                    }
+                } header: {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(detail(.loading))
+        stage.show(detail(.loaded))
+        stage.show(detail(.loaded, isShown: false))
+        DetailTemplateEvents(log: log).refreshPulled()
+        return [
+            Written(.notice, "appeared phase=loading"),
+            Written(.notice, "phaseChanged phase=loaded"),
+            Written(.notice, "sectionVisible index=0"),
+            Written(.notice, "disappeared"),
+            Written(.info, "refreshPulled")
         ]
     }
 }

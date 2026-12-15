@@ -143,6 +143,8 @@ enum LoggedComponent: String, CaseIterable {
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
     case gridTemplate
+    /// ``DetailTemplate``: its phase, a failure shown, pulls, and each section the first time it comes into view.
+    case detailTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -214,6 +216,7 @@ enum LoggedComponent: String, CaseIterable {
         case .themePicker: ThemePickerEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
+        case .detailTemplate: DetailTemplateEvents.category
         }
     }
 

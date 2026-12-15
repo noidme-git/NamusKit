@@ -104,6 +104,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.security-code-card` | ``SecurityCodeCard`` | `changedShown` at warning as a changed code shows; `scanTapped`, `copied` and `markedVerified`; never the code or what the QR code holds |
 | `ui.list-template` | ``ListTemplate`` | `appeared`, `phaseChanged` and `disappeared`, with the phase: `loading`, `loaded`, `empty`, `failed` or `offline`, never an offline phase's date; `failedShown` at warning; `refreshPulled` at info; `loadMoreRequested` at debug, with the request's number; `rowCount` at debug, with how many rows it shows |
 | `ui.grid-template` | ``GridTemplate`` | a list template's entries, without `rowCount`; `columns` at debug, with how many columns it lays out |
+| `ui.detail-template` | ``DetailTemplate`` | `appeared`, `phaseChanged`, `disappeared`, `failedShown` and `refreshPulled`, as a list template's; `sectionVisible`, with the section's position from 0, the first time each section comes into view |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles

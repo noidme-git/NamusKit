@@ -503,3 +503,7 @@ it's made of and what uses it.
 
 - ``ListTemplate``
 - ``GridTemplate``
+
+### Templates: details and flows
+
+- ``DetailTemplate``
