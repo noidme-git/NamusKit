@@ -47,9 +47,10 @@ extension View {
     ///   ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
     ///   ``OptionSearchList``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``,
     ///   ``QuantityStepper``, ``RangeSlider``, ``RatingBreakdown``, ``ReactionPicker``, ``ReviewRow``, ``SearchField``,
-    ///   ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``,
-    ///   ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``, ``VoiceClipPlayer``,
-    ///   `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
+    ///   ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``,
+    ///   ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
+    ///   ``VoiceClipPlayer``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards,
+    ///   panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

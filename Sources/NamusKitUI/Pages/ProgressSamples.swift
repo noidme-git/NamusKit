@@ -26,6 +26,8 @@ struct ProgressSampleView: View {
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
 
+    @State private var loader = SampleImageLoader()
+
     var body: some View {
         switch sample {
         case .pageIndicator:
@@ -54,8 +56,13 @@ struct ProgressSampleView: View {
             StatusTimeline(Self.order)
                 .frame(width: Self.width)
         case .shipmentTimeline:
-            ShipmentTimeline(Self.shipment(delivered: false), arrival: Text(verbatim: "Arriving tomorrow")) {}
-                .frame(width: Self.width)
+            ShipmentTimeline(
+                Self.shipment(delivered: false),
+                arrival: Text(verbatim: "Arriving tomorrow"),
+                items: Self.parcel
+            ) {}
+            .frame(width: Self.width)
+            .imageLoader(loader)
         case .shipmentTimelineDelivered:
             ShipmentTimeline(Self.shipment(delivered: true), arrival: Text(verbatim: "Delivered on 2 December")) {}
                 .frame(width: Self.width)
@@ -95,6 +102,12 @@ struct ProgressSampleView: View {
             )
         ]
     }
+
+    /// The photos of the products in a parcel.
+    static let parcel = [
+        ImageReference(id: "parcel-kettle", accessibilityLabel: Text(verbatim: "Kettle")),
+        ImageReference(id: "parcel-mugs", accessibilityLabel: Text(verbatim: "Two mugs"))
+    ]
 
     /// An order's history, shipped and not yet delivered.
     static var order: [ProgressStep] {
