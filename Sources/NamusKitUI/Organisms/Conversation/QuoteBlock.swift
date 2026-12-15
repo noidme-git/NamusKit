@@ -257,17 +257,10 @@ enum QuoteBlockLook {
         of content: QuoteSummary.Content,
         thumbnail: LoadedImageReading? = nil
     ) -> ViewAccessibility.Words {
-        let shown: [Text]
-        switch content {
-        case .unavailable:
+        guard case .available(let kind, let excerpt, _) = content else {
             return .kit(unavailableWords)
-        case .available(.text, let excerpt?, _):
-            shown = [excerpt]
-        case .available(let kind, let excerpt, _):
-            let detail = excerpt ?? kind.length.map { Text($0, format: DurationFormat.spokenStyle) }
-            shown = [kind.shownWords] + [detail].compactMap { $0 }
         }
-        let words = shown + (thumbnail?.words ?? [])
+        let words = kind.spokenParts(excerpt: excerpt) + (thumbnail?.words ?? [])
         return .given(SpokenList.joined(words) ?? Text(verbatim: ""))
     }
 
