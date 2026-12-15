@@ -211,7 +211,9 @@ struct CallControlsTests {
             try ComponentDirection.expectDraws(
                 CallControls(Self.video, audioOutputs: Self.outputs, backdrop: backdrop) { _ in },
                 width: 390,
-                height: 200,
+                // The lower half of a call screen: room for the row wrapped in two, as the roomier families wrap it,
+                // and for the scrim fading out above it.
+                height: 420,
                 family: family,
                 direction: direction
             )

@@ -96,10 +96,11 @@ struct RatingBreakdownTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        // Room round its card for the shadow the elevated family gives the card surface.
         try ComponentDirection.expectDraws(
-            RatingBreakdown(Self.summary, selection: .constant(5)) {},
-            width: 280,
-            height: 420,
+            RatingBreakdown(Self.summary, selection: .constant(5)) {}.padding(20),
+            width: 320,
+            height: 460,
             family: family,
             direction: direction
         )
