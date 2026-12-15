@@ -67,7 +67,7 @@ struct FormatCommandTests {
     }
 
     @Test func checkReportsTheFirstLineThatDiffersAndWritesNothing() {
-        let written = "screen A() {\n  title: \"A\"\n    body {\n  }\n}\n"
+        let written = "screen A() {\n  title: \"A\"\n    Text(\"a\")\n}\n"
         let files = MemoryFileSystem(["shop/A.nms": written])
         let result = FormatCommand(fileSystem: files).run(paths: ["shop"], check: true, json: false)
         #expect(result == CommandResult(

@@ -1,0 +1,5 @@
+screen Status() {
+  state label: string plain = "Draft"
+
+  Text(label)
+}

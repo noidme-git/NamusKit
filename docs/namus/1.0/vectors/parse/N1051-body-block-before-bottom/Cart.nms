@@ -1,0 +1,11 @@
+screen Cart() {
+  state count: integer plain = 0
+
+  body {
+    Text("{count}")
+  }
+
+  bottom {
+    Text("Total")
+  }
+}

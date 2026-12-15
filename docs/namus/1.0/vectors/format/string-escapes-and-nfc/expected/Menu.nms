@@ -1,7 +1,5 @@
 screen Menu() {
-  body {
-    Text("café")
-    Text("café")
-    Text("ABC")
-  }
+  Text("café")
+  Text("café")
+  Text("ABC")
 }

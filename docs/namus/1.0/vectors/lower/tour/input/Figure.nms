@@ -1,0 +1,9 @@
+component Figure(value: integer plain, measure: Measure plain) {
+  VStack(alignment: .leading) {
+    Text("{value}", role: .headline)
+    match measure {
+      case .steps => Text("steps", role: .caption)
+      case .minutes => Text("minutes", role: .caption)
+    }
+  }
+}

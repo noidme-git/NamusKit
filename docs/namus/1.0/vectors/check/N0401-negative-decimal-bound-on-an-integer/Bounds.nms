@@ -1,7 +1,5 @@
 screen Bounds() {
   state count: integer in -1.5...3 plain = 2
 
-  body {
-    Text("Bounds")
-  }
+  Text("Bounds")
 }

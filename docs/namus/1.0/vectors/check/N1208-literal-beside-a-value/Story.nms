@@ -1,0 +1,3 @@
+screen Story(section: string plain, isBreaking: bool plain) {
+  Tag(name: isBreaking ? "Breaking" : section)
+}

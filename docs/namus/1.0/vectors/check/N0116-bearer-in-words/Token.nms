@@ -1,5 +1,3 @@
 screen Token() {
-  body {
-    Text("Pay the bearer of this card")
-  }
+  Text("Pay the bearer of this card")
 }

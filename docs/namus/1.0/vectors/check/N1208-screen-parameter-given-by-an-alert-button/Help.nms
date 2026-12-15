@@ -1,0 +1,10 @@
+screen Help(topic: string plain) {
+  alert more {
+    title: "More help"
+    button "Open" {
+      navigate.push(Page(heading: topic))
+    }
+  }
+
+  Button("More") { on tap { alert.show(more) } }
+}

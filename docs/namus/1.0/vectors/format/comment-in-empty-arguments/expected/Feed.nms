@@ -1,0 +1,7 @@
+screen Feed() {
+  ScrollView(
+    // posts later
+  ) {
+    Text("Feed")
+  }
+}

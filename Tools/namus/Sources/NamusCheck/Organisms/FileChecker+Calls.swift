@@ -25,7 +25,7 @@ enum Callee: Sendable {
         case .function(let name): .function(name)
         case .action(let name): .action(name)
         case .effect(let name):
-            if EffectArea(rawValue: String(name.prefix { $0 != "." })) == nil {
+            if BuiltInEffect(rawValue: name) == nil {
                 .capability(name)
             } else {
                 .effect(name)
@@ -63,6 +63,8 @@ struct CallParameter: Sendable {
     /// The place of 8.9.1 its argument stands in when the argument is a call that draws a view rather than a value:
     /// the `fallback` modifier's (8.9.3). Nil for a value.
     var drawnAt: TypeNamePlace?
+    /// The screen or the component whose parameter it is, for the rule of 8.7.1; nil for any other's.
+    var declaration: String?
 }
 
 extension FileChecker {
@@ -126,8 +128,7 @@ extension FileChecker {
         case nil: break
         }
         if name.first?.isUppercase == true {
-            reportUnknown(.unknownType, name, at: span(token), among: context.types.typeNames,
-                          "where a type is written")
+            reportUnknownType(name, at: span(token))
         } else if place == .statement {
             let actions = declaration.values.filter { if case .action = $0.resolution { true } else { false } }
             reportUnknown(.unknownActionList, name, at: span(token), among: actions.map(\.name),
@@ -143,18 +144,20 @@ extension FileChecker {
     private mutating func pathCallee(_ names: [Token], at place: CalleePlace, in scope: LocalScope) -> Callee? {
         let first = names[0]
         let firstName = text(first)
-        guard lookup(firstName, in: scope) != nil || global(firstName) != nil else {
+        let known = knownByPlace(firstName)
+        guard known != nil || lookup(firstName, in: scope) != nil || global(firstName) != nil else {
             let libraries = Array(context.scope.libraries.keys)
             if place == .sourceValue {
                 reportUnknown(.unknownEndpoint, firstName, at: span(first), among: libraries, "among the library files")
             } else {
-                let names = EffectArea.allCases.map(\.rawValue) + context.vocabulary.capabilityFirstNames + libraries
+                let names = Array(BuiltInEffect.areas.union(context.vocabulary.capabilityFirstNames).union(libraries))
                 reportUnknown(.unknownName, firstName, at: span(first), among: names,
                               "among the effect areas, the capabilities and the library files")
             }
             return nil
         }
-        guard var meaning = nameMeaning(firstName, at: span(first), in: scope) else { return nil }
+        guard var meaning = known.map(Meaning.namespace) ?? nameMeaning(firstName, at: span(first), in: scope)
+        else { return nil }
         for name in names.dropFirst() {
             guard let next = memberMeaning(of: meaning, text(name), at: span(name), baseSpan: span(first), in: scope)
             else { return nil }
@@ -217,10 +220,12 @@ extension FileChecker {
     // MARK: - Arguments
 
     /// Matches the arguments of a call to `parameters` (8.9.2, CheckArguments), and checks each value.
+    @discardableResult
     mutating func checkArguments(
         _ arguments: SyntaxNode?, of parameters: [CallParameter], forAtomOrComponent: Bool, closing: SourceSpan,
         in scope: LocalScope
-    ) {
+    ) -> [String: Typed] {
+        var given: [String: Typed] = [:]
         var taken: Set<String> = []
         var lastLabelled = -1
         var sawLabel = false
@@ -234,16 +239,16 @@ extension FileChecker {
                     let labels = parameters.filter { !$0.isPositional }.map(\.name)
                     let code: DiagnosticCode = forAtomOrComponent ? .unknownProperty : .parameterMismatch
                     reportUnknown(code, name, at: span(label), rule: "8.9.2", among: labels, "among the labels here")
-                    return
+                    return given
                 }
                 if taken.contains(name) {
                     report(.givenTwice, at: span(label), rule: "8.9.2", found: name, "`\(name)` is given already.")
-                    return
+                    return given
                 }
                 if index < lastLabelled {
                     report(.argumentOrder, at: argument.span, rule: "8.9.2", "Labelled arguments are written in "
                            + "the order of the parameters.")
-                    return
+                    return given
                 }
                 lastLabelled = index
                 parameter = parameters[index]
@@ -251,55 +256,63 @@ extension FileChecker {
                 if sawLabel {
                     report(.argumentOrder, at: argument.span, rule: "8.9.2", "An argument without a label comes "
                            + "before the labelled ones.")
-                    return
+                    return given
                 }
                 guard let next = parameters.first(where: { $0.isPositional && !taken.contains($0.name) }) else {
                     report(.wrongArgumentCount, at: argument.span, rule: "8.9.2", "This takes no more arguments "
                            + "without a label.")
-                    return
+                    return given
                 }
                 parameter = next
             }
             taken.insert(parameter.name)
-            checkValue(valueNode, for: parameter, in: scope)
+            given[parameter.name] = checkValue(valueNode, for: parameter, in: scope)
         }
         if let missing = parameters.first(where: { $0.isRequired && !taken.contains($0.name) }) {
             report(.missingProperty, at: closing, rule: "8.9.2", found: missing.name,
                    "`\(missing.name)` is required, and has no argument.")
         }
+        return given
     }
 
     /// Holds an argument's or a property's value to its parameter (8.9.2, CheckValue). An argument that draws a view
-    /// is the call 8.9.1 says it is.
-    mutating func checkValue(_ node: SyntaxNode, for parameter: CallParameter, in scope: LocalScope) {
+    /// is the call 8.9.1 says it is. Gives the value when the parameter takes it.
+    @discardableResult
+    mutating func checkValue(_ node: SyntaxNode, for parameter: CallParameter, in scope: LocalScope) -> Typed? {
         if let place = parameter.drawnAt {
             drawnArgument(node, at: place, in: scope)
-            return
+            return nil
         }
         if parameter.input == .binding {
             guard node.kind == .bindingReference else {
                 report(.bindingRequired, at: node.span, rule: "8.9.2", "This parameter takes a binding to a state: "
                        + "write `$` and the state's name.")
-                return
+                return nil
             }
             binding(node, as: parameter.type, in: scope)
-            return
+            return nil
         }
         guard node.kind != .bindingReference else {
             report(.typeMismatch, at: node.span, rule: "8.9.2", "This parameter takes a value, not a binding.")
-            return
+            return nil
         }
         guard let expected = parameter.type else {
             _ = value(node, in: scope)
-            return
+            return nil
         }
-        guard let typed = value(node, expecting: expected, in: scope) else { return }
+        guard let typed = value(node, expecting: expected, in: scope) else { return nil }
         if parameter.input == .constant, !typed.isConstant {
             report(.constantRequired, at: node.span, rule: "8.5.7", "This takes a constant: a literal, a case, or "
                    + "a list of them.")
-            return
+            return nil
         }
-        if accept(typed, at: node, as: expected, in: scope) { flow(typed, at: node, into: parameter.sink) }
+        guard accept(typed, at: node, as: expected, in: scope) else { return nil }
+        flow(typed, at: node, into: parameter.sink)
+        if let declaration = parameter.declaration {
+            keepArgument(node, to: TextReach.Parameter(declaration: declaration, name: parameter.name),
+                         takesString: expected.unwrapped == .string, in: scope)
+        }
+        return typed
     }
 
     /// A binding reference `$x`, where a binding to a state of `type` is expected (8.9.2).

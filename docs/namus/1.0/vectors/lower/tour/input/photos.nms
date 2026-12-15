@@ -1,0 +1,9 @@
+type Likes {
+  count: integer plain
+}
+
+endpoint like(photoID: id plain) -> Likes plain {
+  backend: .api
+  method: .post
+  path: "photos/{photoID}/like"
+}

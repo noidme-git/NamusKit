@@ -1,5 +1,5 @@
 /// The names an action's effects give (spec 8.11.3), each by the offset where it is declared: the result names of
-/// `let n = try await …` and the names of `catch` blocks visible at a place, and those of them whose reads are D35
+/// `let n = await …` and the names of `catch` blocks visible at a place, and those of them whose reads are D35
 /// there. IR 0.1 has one name for a result and one for an error (9.2), so a name reads its own effect's value only
 /// where `result` or `error` is still that effect's.
 struct EffectNames: Sendable {

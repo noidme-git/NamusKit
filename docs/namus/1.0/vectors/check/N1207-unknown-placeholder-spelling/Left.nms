@@ -1,7 +1,5 @@
 screen Left() {
   state count: integer plain = 3
 
-  body {
-    Text("{count} left")
-  }
+  Text("{count} left")
 }

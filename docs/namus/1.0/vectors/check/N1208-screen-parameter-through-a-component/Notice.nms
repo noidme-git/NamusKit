@@ -1,0 +1,3 @@
+screen Notice(message: string plain) {
+  Tag(name: message)
+}

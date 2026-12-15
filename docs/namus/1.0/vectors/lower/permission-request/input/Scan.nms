@@ -1,0 +1,10 @@
+screen Scan() {
+  state isAllowed: bool plain = false
+
+  action ask() {
+    let granted = await permission.request(.camera)
+    isAllowed = granted
+  }
+
+  Button("Scan") { on tap { ask() } }
+}

@@ -31,10 +31,9 @@ enum MemberTable {
         .handler: Row(takenBy: [.screen, .component], atMostOne: false),
         .alert: Row(takenBy: [.screen, .component], atMostOne: false),
         .preview: Row(takenBy: [.screen, .component], atMostOne: false),
-        .body: Row(takenBy: [.screen], atMostOne: true),
         .toolbar: Row(takenBy: [.screen], atMostOne: true),
         .bottom: Row(takenBy: [.screen], atMostOne: true),
-        .view: Row(takenBy: [.component], atMostOne: true),
+        .view: Row(takenBy: [.screen, .component], atMostOne: false),
         .says: Row(takenBy: viewHolders.union([.function]), atMostOne: true),
         .gen: Row(takenBy: viewHolders.union([.function]), atMostOne: true),
         .instructions: Row(takenBy: [.prompt], atMostOne: true),
@@ -69,5 +68,5 @@ enum MemberTable {
     private static let clauseKinds: [String: MemberKind] = [
         "uses": .uses, "may": .may, "must": .must, "never": .never, "needs": .needs, "limits": .limits
     ]
-    private static let regionKinds: [String: MemberKind] = ["body": .body, "toolbar": .toolbar, "bottom": .bottom]
+    private static let regionKinds: [String: MemberKind] = ["toolbar": .toolbar, "bottom": .bottom]
 }

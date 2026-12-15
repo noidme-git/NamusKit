@@ -1,0 +1,1 @@
+{"body":{"props":{"text":{"=":"screen.label"}},"type":"Text"},"id":"status","kind":"screen","namus":"0.1","state":{"label":{"initial":"Draft","type":"string"}}}

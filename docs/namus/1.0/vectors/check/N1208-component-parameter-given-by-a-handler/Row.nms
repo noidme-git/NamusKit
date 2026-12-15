@@ -1,0 +1,3 @@
+component Row(label: string plain) {
+  Button("Open") { on tap { navigate.push(Page(heading: label)) } }
+}

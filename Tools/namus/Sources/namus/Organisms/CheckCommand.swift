@@ -5,10 +5,10 @@ import NamusSyntax
 /// and reports their diagnostics. ``SourceFiles`` lists and reads the files.
 ///
 /// A folder is a project's folder (spec 8.3): every file in it and in the folders inside it, names that start with
-/// `.` left out, is checked as chapter 8 says, with the vocabulary of 12.3 until the tool reads a host's vocabulary
-/// file. A source file given by its path is read alone, for its lexical and syntax errors. A path that names
-/// nothing, a file given by a path that doesn't end in `.nms`, or a file the command can't read, stops the run
-/// before anything is reported.
+/// `.` left out, is checked as chapter 8 says, as a debug build (7.3), with the vocabulary of 12.3 until the tool
+/// reads a host's vocabulary file. A source file given by its path is read alone, for its lexical and syntax
+/// errors. A path that names nothing, a file given by a path that doesn't end in `.nms`, or a file the command
+/// can't read, stops the run before anything is reported.
 struct CheckCommand {
     /// Where the files are read from.
     let fileSystem: any FileSystem
@@ -25,7 +25,7 @@ struct CheckCommand {
                     let project = try sources.map { source throws(SourceFiles.Refusal) in
                         ProjectFile(path: source.inFolder, bytes: try files.bytes(of: source))
                     }
-                    let checked = Checker.check(project, with: .conformance)
+                    let checked = Checker.check(project, with: .conformance, for: .debug)
                     diagnostics += checked.diagnostics.map { $0.filed(under: prefix) }
                 case .file(let source):
                     let file = SourceFile(path: source.reported, bytes: try files.bytes(of: source))

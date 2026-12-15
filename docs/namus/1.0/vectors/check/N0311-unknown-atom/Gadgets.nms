@@ -1,5 +1,3 @@
 screen Gadgets() {
-  body {
-    Gadget()
-  }
+  Gadget()
 }

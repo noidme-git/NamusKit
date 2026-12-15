@@ -1,0 +1,11 @@
+screen Journal() {
+  source entries = diary.entries()
+  state draft: string sensitive = ""
+
+  VStack {
+    Text("Journal")
+    if entries.hasMore && draft != "" {
+      Button("Load more") { on tap { await data.loadMore(entries) } }
+    }
+  }
+}

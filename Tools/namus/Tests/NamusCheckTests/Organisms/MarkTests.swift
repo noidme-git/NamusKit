@@ -11,8 +11,8 @@ struct MarkTests {
 
     @Test func theSpanOfAMissingMarkLeavesOutTheRefinement() {
         let files = withCorpus([
-            "Order.nms": "screen Order() {\n  state quantity: integer in 1...20 = 1\n\n  body {\n    Text(\"Order\")\n"
-                + "  }\n}\n"
+            "Order.nms": "screen Order() {\n  state quantity: integer in 1...20 = 1\n\n  Text(\"Order\")\n"
+                + "}\n"
         ])
         let first = checked(files).firstError
         #expect(first.map(written) == "N0901 Order.nms 2:19")
@@ -20,12 +20,12 @@ struct MarkTests {
     }
 
     @Test func everyParameterAndEveryEndpointResultTakesAMark() {
-        let screen = "screen Step(number: integer) {\n  body {\n    Text(\"Step\")\n  }\n}\n"
-        let component = "molecule Pill(count: integer) {\n  Text(\"Pill\")\n}\n"
+        let screen = "screen Step(number: integer) {\n  Text(\"Step\")\n}\n"
+        let component = "component Pill(count: integer) {\n  Text(\"Pill\")\n}\n"
         let parameter = "endpoint post(id: id) -> integer plain {\n  backend: .api\n  method: .get\n  path: \"x\"\n}\n"
         let result = "endpoint post(id: id plain) -> integer {\n  backend: .api\n  method: .get\n  path: \"x\"\n}\n"
         #expect(firstError(withCorpus(["Step.nms": screen])) == "N0901 Step.nms 1:21")
-        #expect(firstError(withCorpus(["Pill.nms": component])) == "N0901 Pill.nms 1:22")
+        #expect(firstError(withCorpus(["Pill.nms": component])) == "N0901 Pill.nms 1:23")
         #expect(firstError(withCorpus(["posts.nms": parameter])) == "N0901 posts.nms 1:19")
         #expect(firstError(withCorpus(["posts.nms": result])) == "N0901 posts.nms 1:32")
     }
@@ -49,8 +49,8 @@ struct MarkTests {
 
     @Test func aMarkOnASourceIsN0902AtTheMark() {
         let feeds = "endpoint posts() -> list<string> plain {\n  backend: .api\n  method: .get\n  path: \"posts\"\n}\n"
-        let feed = "screen Feed() {\n  source posts: loadable<list<string>> sensitive = feeds.posts()\n\n  body {\n"
-            + "    Text(\"Feed\")\n  }\n}\n"
+        let feed = "screen Feed() {\n  source posts: loadable<list<string>> sensitive = feeds.posts()\n\n"
+            + "  Text(\"Feed\")\n}\n"
         let first = checked(withCorpus(["feeds.nms": feeds, "Feed.nms": feed])).firstError
         #expect(first.map(written) == "N0902 Feed.nms 2:40")
         #expect(first?.found == "sensitive")

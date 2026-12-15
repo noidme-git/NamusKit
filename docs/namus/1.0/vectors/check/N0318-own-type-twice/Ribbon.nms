@@ -1,0 +1,7 @@
+component Ribbon() {
+  Text("New")
+}
+
+enum Problem {
+  case none
+}

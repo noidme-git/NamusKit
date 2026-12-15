@@ -1,0 +1,4 @@
+endpoint feed() -> string plain {
+  socket: .api
+  path: "feed"
+}

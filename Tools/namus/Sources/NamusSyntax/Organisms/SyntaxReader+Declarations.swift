@@ -35,7 +35,7 @@ extension SyntaxReader {
         let kind: SyntaxKind
         switch keyword(position) {
         case .screen?: kind = .screenDeclaration
-        case .molecule?, .organism?, .template?: kind = .componentDeclaration
+        case .component?: kind = .componentDeclaration
         case .model?: kind = .modelDeclaration
         case .type?: kind = .recordDeclaration
         case .enum?: kind = .enumDeclaration
@@ -87,7 +87,7 @@ extension SyntaxReader {
         memberBlock()
     }
 
-    /// ComponentDeclaration : Level TypeName TypeParameters? Parameters MemberBlock
+    /// ComponentDeclaration : `component` TypeName TypeParameters? Parameters MemberBlock
     private mutating func componentDeclaration() {
         expectTypeName("the component's name, such as `PriceBlock`")
         if isPunctuator(.lessThan, at: position) { typeParameters() }

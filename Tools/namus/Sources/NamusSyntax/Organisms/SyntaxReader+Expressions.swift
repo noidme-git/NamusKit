@@ -228,9 +228,7 @@ extension SyntaxReader {
     /// starts. Each `try` or `await` right after it starts an effect call inside that one; the run is read in a loop
     /// and its calls finished from the innermost out, so no bracket need bound how long it is.
     private mutating func effectInExpression() {
-        report(.effectNotAlone, tokens[position].range, detectedAt: position, rule: "5.7", found: text(position),
-               message: "`try` and `await` start an effect call, which stands alone. Name its result with `let`, "
-                + "then use it.")
+        effectNotAlone(word: position, detectedAt: position)
         var markers: [SyntaxTreeBuilder.Marker] = []
         repeat {
             markers.append(builder.start())

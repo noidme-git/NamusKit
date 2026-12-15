@@ -1,0 +1,10 @@
+screen Journal() {
+  source entries = diary.entries()
+  state hasOlder: bool plain = false
+
+  action check() {
+    hasOlder = entries.hasMore
+  }
+
+  Button("Check") { on tap { check() } }
+}

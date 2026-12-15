@@ -16,25 +16,11 @@ import Testing
         ExampleProjects.root.appending(path: "docs/namus/1.0/vectors/lower").appending(path: name)
     }
 
-    /// Whether `error` is the one refusal the lowered shop is known to meet: its endpoints carry no `sensitive` key,
-    /// so what `addToCart` gives back is personal data here, and its `then` puts it in state that isn't sensitive.
-    static func isTheShopsKnownRefusal(_ error: Diagnostic) -> Bool {
-        error.code == .sensitiveFlow && error.file == "screens/product.namus.json"
-            && error.pointer.description == "/actions/addToCart/1/then/0/value"
-    }
-
-    /// A lowered project has no errors. The shop's one known refusal is let through until the lowering writes each
-    /// endpoint's mark, as 1.0 requires every endpoint to state one; any other error fails, and so does a shop with
-    /// none, so the exception goes as soon as the lowering is fixed.
+    /// A lowered project has no errors. Each endpoint states its result's mark as its `sensitive` key, as the 1.0
+    /// lowering writes it, so what `api.send` gives back is personal data only where that mark makes it so.
     @Test(arguments: names)
     func aLoweredProjectIsValid(name: String) {
         let errors = check.validate(projectAt: Self.folder(name)).errors
-        withKnownIssue("The lowering writes no endpoint's `sensitive` key") {
-            #expect(errors.map(\.description) == [])
-        } when: {
-            name == "shop"
-        } matching: { _ in
-            errors.count == 1 && errors.allSatisfy(Self.isTheShopsKnownRefusal)
-        }
+        #expect(errors.map(\.description) == [])
     }
 }

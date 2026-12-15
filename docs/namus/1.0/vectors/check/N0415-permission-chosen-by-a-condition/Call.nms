@@ -1,0 +1,7 @@
+screen Call(isVideo: bool plain) {
+  action ask() {
+    await permission.request(isVideo ? .camera : .microphone)
+  }
+
+  Button("Allow") { on tap { ask() } }
+}

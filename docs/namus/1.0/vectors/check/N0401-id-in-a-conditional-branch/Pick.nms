@@ -6,9 +6,5 @@ screen Pick() {
     picked = isOn ? "p 1" : "p2"
   }
 
-  body {
-    Button("Pick") {
-      on tap { pick() }
-    }
-  }
+  Button("Pick") { on tap { pick() } }
 }

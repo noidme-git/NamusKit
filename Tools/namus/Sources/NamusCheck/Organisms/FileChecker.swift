@@ -45,10 +45,19 @@ struct FileChecker {
     var decisions = DecisionGraph()
     /// The sources of the declaration being checked whose requests may carry a sensitive value (8.6).
     var sensitiveRequests: Set<String> = []
+    /// The slot placements of the declaration being checked that name its actions: N1053, which the structure
+    /// checks report, and as if not there for every other rule (5.6).
+    var actionPlacements = ActionPlacements.none
     /// What the components of the file hold, and the component calls its sensitive decisions draw (8.6).
     var components = ComponentDecisions()
     /// The bundled content the sources of the file read (8.8.5).
     var bundledReads: Set<EndpointSignature.Bundled> = []
+    /// Where each string literal of the file that is words starts: the catalog carries words, so the IR's
+    /// clean-text rule never sees them (11.7).
+    var wordLiterals: Set<Int> = []
+    /// The parameters the text places of the file read, and the arguments its declarations give to parameters of
+    /// components and screens (8.7.1).
+    var textReach = TextReach()
 
     /// A check of `tree`, which adds to `findings` and `model`.
     init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {
@@ -59,11 +68,12 @@ struct FileChecker {
         heights = NodeHeights(tree)
     }
 
-    /// Checks every declaration of the file.
+    /// Checks every declaration of the file, then the strings it gives the IR as they are written.
     mutating func checkFile() {
         for node in tree.root.declarations {
             checkDeclaration(node)
         }
+        reportTextTheIRRefuses()
     }
 
     // MARK: - Names
@@ -81,10 +91,19 @@ struct FileChecker {
         return namedType(name).map(Meaning.typeName)
     }
 
+    /// The effect area, capabilities' first name or library file that `name` is as the first name of a callee of
+    /// two or more names (8.4.1). These are known by their place, before any name of a scope, so a state or a
+    /// parameter with the same name hides nothing there. Nil for any other name, a root included.
+    func knownByPlace(_ name: String) -> Namespace? {
+        guard let namespace = namespace(name) else { return nil }
+        if case .root = namespace { return nil }
+        return namespace
+    }
+
     /// The root, effect area, capabilities' first name or library file `name` is (8.4.1), if any.
     private func namespace(_ name: String) -> Namespace? {
         if let root = Root(rawValue: name) { return .root(root) }
-        if let area = EffectArea(rawValue: name) { return .effectArea(area) }
+        if BuiltInEffect.areas.contains(name) { return .effectArea(name) }
         if context.vocabulary.capabilityFirstNames.contains(name) { return .capabilities(name) }
         if context.scope.libraries[name] != nil { return .library(name) }
         return nil
@@ -92,7 +111,7 @@ struct FileChecker {
 
     /// What the TypeName `name` names (8.4.1), if anything.
     private func namedType(_ name: String) -> NamedType? {
-        if let declared = context.scope.types[name] {
+        if let declared = context.scope.type(name, in: tree.source.path) {
             switch declared.kind {
             case .screen: return .screen(name)
             case .component: return .component(name)
@@ -101,7 +120,7 @@ struct FileChecker {
         }
         if context.vocabulary.atoms.contains(where: { $0.name == name }) { return .atom(name) }
         if context.vocabulary.nativeScreen(named: name) != nil { return .nativeScreen(name) }
-        if context.types.typeNames.contains(name) { return .type(name) }
+        if context.types.typeNames(in: tree.source.path).contains(name) { return .type(name) }
         return nil
     }
 
@@ -127,23 +146,29 @@ struct FileChecker {
                 report(.duplicateName, at: span, rule: "8.4.4", found: symbol.name,
                        "The scope has `\(symbol.name)` already.")
             } else if let hidden = hidden(symbol.name, in: scope) {
-                report(.shadowedName, at: span, rule: "8.4.4", found: symbol.name,
-                       "`\(symbol.name)` hides \(hidden), which is visible here. Choose another name.")
+                reportHiding(symbol.name, at: span, hidden)
             }
         }
         return scope.adding(symbols)
     }
 
-    /// What `name` would hide where `scope` is, said for a message, or nil.
-    func hidden(_ name: String, in scope: LocalScope) -> String? {
-        if scope.lookup(name) != nil || declaration[name] != nil { return "a name of an enclosing scope" }
-        switch global(name) {
-        case .namespace(.root)?: return "the root `\(name)`"
-        case .namespace(.effectArea)?: return "the effect area `\(name)`"
-        case .namespace(.capabilities)?: return "a capability's first name"
-        case .namespace(.library)?: return "the library file `\(name)`"
-        default: return nil
+    /// What `name` would hide where `scope` is (8.4.4), said for a message, with where this file declares it, or
+    /// nil. The effect areas, the first names of capabilities and the library files are known by their place and
+    /// are no names of a scope (8.4.1), so a name hides none of them.
+    func hidden(_ name: String, in scope: LocalScope) -> (what: String, declaredAt: SourceSpan?)? {
+        if let symbol = scope.lookup(name) ?? declaration[name] {
+            return ("a name of an enclosing scope", symbol.declaredAt)
         }
+        return Root(rawValue: name) == nil ? nil : ("the root `\(name)`", nil)
+    }
+
+    /// N1103 at `span`, the name `name` that hides `hidden`, with the hidden name as a related location when this
+    /// file declares it (8.4.4).
+    mutating func reportHiding(_ name: String, at span: SourceSpan, _ hidden: (what: String, declaredAt: SourceSpan?)) {
+        let related = hidden.declaredAt.map { [Diagnostic.Related(file: tree.source.path, location: .span($0),
+                                                                  note: "the name it hides")] } ?? []
+        report(.shadowedName, at: span, rule: "8.4.4", found: name, related: related,
+               "`\(name)` hides \(hidden.what), which is visible here. Choose another name.")
     }
 
     /// N1110 for each name of `symbols` that 8.4.5 says must be read and that nothing read. A name that an expression
@@ -165,10 +190,22 @@ struct FileChecker {
     /// Reports `code` at `span` of this file.
     mutating func report(
         _ code: DiagnosticCode, at span: SourceSpan, rule: String, found: String? = nil, candidates: [String] = [],
-        step: Step = .source, _ message: String
+        related: [Diagnostic.Related] = [], step: Step = .source, _ message: String
     ) {
         findings.report(Diagnostic(code, file: tree.source.path, at: .span(span), rule: rule, found: found,
-                                   candidates: candidates, message: message), at: step)
+                                   candidates: candidates, related: related, message: message), at: step)
+    }
+
+    /// N0312 at `span` for the TypeName `name`, which names nothing this file sees (8.4.3). Another file's own type
+    /// is no candidate, and the message names that file (8.4.1).
+    mutating func reportUnknownType(_ name: String, at span: SourceSpan) {
+        if let message = context.scope.ownTypeMessage(name, in: tree.source.path) {
+            let candidates = Candidates(for: name, among: context.types.typeNames(in: tree.source.path))
+            report(.unknownType, at: span, rule: "8.4.1", found: name, candidates: candidates.names, message)
+            return
+        }
+        reportUnknown(.unknownType, name, at: span, among: context.types.typeNames(in: tree.source.path),
+                      "where a type is written")
     }
 
     /// Reports a name nothing declares: `code` at `span`, with the candidates among `names` (7.5).

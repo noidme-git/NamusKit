@@ -1,0 +1,10 @@
+type Book {
+  id: id plain
+  title: string plain
+}
+
+endpoint books() -> list<Book> plain {
+  backend: .api
+  method: .get
+  path: "books"
+}

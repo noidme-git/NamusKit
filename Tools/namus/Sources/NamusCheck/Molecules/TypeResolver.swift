@@ -171,7 +171,8 @@ struct TypeResolver: Sendable {
     /// The record or enumeration a name of the project or of the vocabulary names; N0312 when it names none.
     private func declared(_ written: Written, in tree: SyntaxTree, into findings: inout Findings) -> StaticType? {
         let name = written.name
-        if let declared = scope.types[name], declared.kind == .record || declared.kind == .enumeration {
+        if let declared = scope.type(name, in: tree.source.path),
+           declared.kind == .record || declared.kind == .enumeration {
             return declared.kind == .record ? .record(name) : .enumeration(name)
         }
         if vocabulary.records.contains(where: { $0.name == name }) { return .record(name) }
@@ -192,13 +193,18 @@ struct TypeResolver: Sendable {
     }
 
     /// N0312 about `name`: with no candidates when something else declares it (7.5), and with the types otherwise.
+    /// Another file's own type is no candidate, and the message names that file (8.4.1).
     private func unknown(_ name: String, at word: Token, in tree: SyntaxTree) -> Diagnostic {
         let span = tree.span(word)
+        let candidates = Candidates(for: name, among: typeNames(in: tree.source.path))
+        if let message = scope.ownTypeMessage(name, in: tree.source.path) {
+            return Diagnostic(.unknownType, file: tree.source.path, at: .span(span), rule: "8.4.1", found: name,
+                              candidates: candidates.names, message: message)
+        }
         if let what = whatElse(name) {
             return Diagnostic(.unknownType, file: tree.source.path, at: .span(span), rule: "8.5.2", found: name,
                               message: "`\(name)` is \(what), not a type.")
         }
-        let candidates = Candidates(for: name, among: typeNames)
         return Diagnostic(
             .unknownType, file: tree.source.path, at: .span(span), rule: "8.5.2", found: name,
             candidates: candidates.names,
@@ -206,11 +212,13 @@ struct TypeResolver: Sendable {
         )
     }
 
-    /// The names a type can be written with (8.4.3): the names of 4.10.5 other than `map` and `result`, and the
-    /// records and enumerations of the project and of the vocabulary.
-    var typeNames: [String] {
+    /// The names a type can be written with in the file at `path` (8.4.3): the names of 4.10.5 other than `map`
+    /// and `result`, and the records and enumerations of the project that the file sees and of the vocabulary.
+    func typeNames(in path: String) -> [String] {
         Array(Self.builtIns.keys)
-            + scope.types.values.filter { $0.kind == .record || $0.kind == .enumeration }.map(\.name)
+            + scope.types.values.filter { declared in
+                (declared.kind == .record || declared.kind == .enumeration) && scope.sees(declared.name, in: path)
+            }.map(\.name)
             + vocabulary.records.map(\.name) + vocabulary.enumerations.map(\.name)
     }
 

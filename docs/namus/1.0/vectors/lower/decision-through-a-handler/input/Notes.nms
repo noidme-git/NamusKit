@@ -7,11 +7,7 @@ screen Notes(note: string sensitive) {
     }
   }
 
-  body {
-    if note != "" {
-      Button("Save") {
-        on tap { save() }
-      }
-    }
+  if note != "" {
+    Button("Save") { on tap { save() } }
   }
 }

@@ -120,13 +120,14 @@ struct ParserPropertyTests {
         }
     }
 
-    /// Where a run of tokens is put: at the top of a file, or in a member list, a block of statements, a view's
-    /// body, an expression, a type or a call's arguments.
+    /// Where a run of tokens is put: at the top of a file, or in a member list, a block of statements, a view call's
+    /// block, a region's block, an expression, a type or a call's arguments.
     private static let contexts: [(before: String, after: String)] = [
         ("", ""),
         ("screen A() {\n  ", "\n}\n"),
         ("screen A() {\n  action go() {\n    ", "\n  }\n}\n"),
-        ("screen A() {\n  body {\n    ", "\n  }\n}\n"),
+        ("screen A() {\n  VStack {\n    ", "\n  }\n}\n"),
+        ("screen A() {\n  bottom {\n    ", "\n  }\n}\n"),
         ("func f(a: integer) -> integer {\n  return ", "\n}\n"),
         ("type A {\n  items: ", " plain\n}\n"),
         ("func f(a: integer) -> integer {\n  return f(", ")\n}\n")
@@ -163,24 +164,8 @@ struct ParserPropertyTests {
         (0..<Int.random(in: 0...64, using: &random)).map { _ in UInt8.random(in: 0...255, using: &random) }
     }
 
-    /// The source files of the vectors (spec 12.1) and of the shop example, each with its bytes.
-    private static let sourceFiles: [(path: String, bytes: [UInt8])] = {
-        let folders = ["vectors", "examples/shop"].map { Specification.folder.appending(path: $0) }
-        var files: [(path: String, bytes: [UInt8])] = []
-        for folder in folders {
-            let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
-            while let url = walk?.nextObject() as? URL {
-                guard url.pathExtension == "nms", let data = try? Data(contentsOf: url) else { continue }
-                files.append((String(url.path.dropFirst(Specification.folder.path.count + 1)), Array(data)))
-            }
-        }
-        return files.sorted { $0.path < $1.path }
-    }()
-
     /// The source files that read with no error, which mutations start from.
-    private static let validFiles: [[UInt8]] = sourceFiles.map(\.bytes).filter {
-        Parser.parse(SourceFile(path: "Any.nms", bytes: $0)).errors.isEmpty
-    }
+    private static let validFiles: [[UInt8]] = SourceCorpus.validFiles.map(\.bytes)
 
     /// A valid file broken by one to three edits at its tokens: one taken out, written twice, swapped with the next,
     /// or replaced by a piece, or a piece put before it.
@@ -235,9 +220,9 @@ struct ParserPropertyTests {
 
     // MARK: - The corpus
 
-    @Test func everyVectorInputAndTheShopExampleReadsWholeAndPrintsBack() throws {
-        try #require(Self.sourceFiles.count > 600)
-        for file in Self.sourceFiles {
+    @Test func everyVectorInputAndExampleReadsWholeAndPrintsBack() throws {
+        try #require(SourceCorpus.files.count > 600)
+        for file in SourceCorpus.files {
             #expect(Self.violation(file.bytes) == nil, "\(file.path)")
         }
     }
@@ -248,13 +233,15 @@ struct ParserPropertyTests {
     /// tree it makes is, or how long it runs.
     enum Chain: String, CaseIterable, Sendable {
         case conditionalsInTheirTrueBranch, conditionalsInTheirFalseBranch, coalescing, elseIfs, typeArguments
-        case awaits, tries, prefixes, additions, members, calls, indexes, modifiers, commentedCoalescing
+        case awaits, tries, prefixes, additions, members, calls, indexes, modifiers, regionModifiers
+        case commentedCoalescing
 
         /// The file, as many repeats as fit in the size limit.
         var file: [UInt8] {
             let function = "func f(a: integer?) -> integer {\n  return "
             let action = "screen A() {\n  action go() {\n    "
-            let view = "screen A() {\n  body {\n    "
+            let view = "screen A() {\n  VStack {\n    "
+            let region = "screen A() {\n  bottom {\n    "
             let elseIf = " else if a {\n      go()\n    }"
             return switch self {
             case .conditionalsInTheirTrueBranch: Self.filled(function, "a ? ", "1", " : 2", "\n}\n")
@@ -270,6 +257,7 @@ struct ParserPropertyTests {
             case .calls: Self.filled(function + "f", "()", "", "", "\n}\n")
             case .indexes: Self.filled(function + "a", "[0]", "", "", "\n}\n")
             case .modifiers: Self.filled(view + "Text(\"a\")", "\n      .bold()", "", "", "\n  }\n}\n")
+            case .regionModifiers: Self.filled(region + "Text(\"a\")", "\n      .bold()", "", "", "\n  }\n}\n")
             case .commentedCoalescing: Self.filled(function + "f(", "a ?? // note\n", "1", "", ")\n}\n")
             }
         }

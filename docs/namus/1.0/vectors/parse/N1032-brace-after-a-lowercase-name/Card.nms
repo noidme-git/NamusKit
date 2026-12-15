@@ -1,4 +1,4 @@
-molecule Card() {
+component Card() {
   VStack {
     content.padding
     { }

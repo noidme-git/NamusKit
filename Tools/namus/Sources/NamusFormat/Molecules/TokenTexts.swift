@@ -7,8 +7,8 @@ struct TokenTexts {
     private(set) var texts: [String]
     /// The lines of each block string's value, by token.
     private(set) var blockLines: [Int: [String]] = [:]
-    /// Whether each token is printed: line ends, the end of the file, a CommaList's trailing comma and an empty
-    /// argument list before a call's block are not (6.2). A broken bracket list prints a comma after each element.
+    /// Whether each token is printed: line ends, the end of the file and what 6.2 leaves out (``SecondSpellings``)
+    /// are not. A broken bracket list prints a comma after each element.
     private(set) var isPrinted: [Bool]
     /// Whether a space comes before each printed token when it follows the printed token before it on a line.
     private(set) var spaceBefore: [Bool]
@@ -18,9 +18,6 @@ struct TokenTexts {
     private var blockStringsBefore: [Int]
     /// For each token, the first printed token at it or after it.
     private var nextPrinted: [Int]
-
-    /// The brackets that close a CommaList.
-    private static let closingBrackets: Set<Punctuator?> = [.closeParenthesis, .closeBracket, .greaterThan]
 
     init(tree: LayoutTree, gaps: Gaps) {
         let count = tree.tokens.count
@@ -42,28 +39,8 @@ struct TokenTexts {
             default: texts[index] = tree.text(index)
             }
         }
-        for node in tree.nodes.indices where ProductionRule(tree.kind(node)).isCommaList {
-            if let comma = Self.trailingComma(of: node, in: tree) { isPrinted[comma] = false }
-        }
-        for node in tree.nodes.indices where tree.kind(node) == .viewCall {
-            let children = tree.childNodes(node)
-            guard children.contains(where: { tree.kind($0) == .callBlock }),
-                  let arguments = children.first(where: { tree.kind($0) == .arguments }),
-                  tree.childNodes(arguments).isEmpty,
-                  !gaps.hasComments(after: tree.nodes[arguments].first, through: tree.nodes[arguments].last)
-            else { continue }
-            for token in tree.nodes[arguments].first...tree.nodes[arguments].last { isPrinted[token] = false }
-        }
+        for token in SecondSpellings.leftOut(in: tree, gaps: gaps) { isPrinted[token] = false }
         measure(tree)
-    }
-
-    /// The comma just before the closing bracket of the CommaList `node`, when it has one. A FunctionType's `)` is
-    /// followed by its `->` and result type, so the closing bracket is the last one among the node's own tokens.
-    private static func trailingComma(of node: Int, in tree: LayoutTree) -> Int? {
-        guard let closing = tree.childTokens(node).last(where: { closingBrackets.contains(tree.punctuator($0)) })
-        else { return nil }
-        let beforeClosing = tree.token(before: closing)
-        return tree.punctuator(beforeClosing) == .comma ? beforeClosing : nil
     }
 
     /// Works out the spaces and the running widths.

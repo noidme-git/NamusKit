@@ -30,14 +30,301 @@ A **compiler** checks a project and writes an **IR bundle**: the format of Namus
 describes. A **runtime** on the device loads the bundle, verifies it again, and draws the screens with the
 host app's native components. A **formatter** prints every source file in one canonical layout.
 
-### 1.2 What this document is for
+New to Namus? Start with the short tour (1.3).
+
+### 1.2 Terms
+
+| Term | Meaning |
+|---|---|
+| project | the files a compiler checks together: a manifest and the source files it covers |
+| app | a project whose manifest is `app.nms` |
+| package | a project whose manifest is `package.nms`, used by other projects |
+| manifest | the source file that describes a project: for an app, `app.nms`, with its name, edition, locales, first screen, backends and the capabilities it needs (8.8.1) |
+| source file | a file with the extension `.nms` |
+| declaration file | a source file that holds one screen, one component or one prompt, with a screen's or a component's own types (5.2) |
+| library file | a source file of `type`, `enum`, `func`, `model` and `endpoint` declarations, which every file of the project can name (5.2, 8.3) |
+| declaration | a top-level construct of a source file: a screen, component, model, record type, enumeration, function, prompt, endpoint, manifest or test |
+| member | a construct directly inside a declaration's braces, such as a property, a state, an action or a clause |
+| statement | a construct inside a block of a view, an action, a function or a test |
+| expression | a pure computation of a value |
+| screen | a declaration headed `screen`: one page of an app, with its state, sources, actions, alerts and root view (8.8.2) |
+| component | a declaration headed `component`: a view that screens and other components call by name; its level is computed (8.8.3) |
+| root view | the view statements among the members of a screen or a component: what it draws (5.4) |
+| view | what draws: a call of an atom or a component, or an `if`, `for` or `match` that chooses such calls (8.10) |
+| modifier | `.name(…)` after a view call, which changes how that view is drawn, such as `.padding(.small)` (8.9.3) |
+| own type | a record or an enumeration declared after the screen or component of a declaration file, and seen only in that file (5.2, 8.4.1) |
+| record | a type with named fields, declared with `type` (8.8.4) |
+| enumeration | a type with a fixed list of cases, declared with `enum` (8.8.4) |
+| state | a value that a screen or the app keeps, declared with `state`, which actions and bindings change (5.4, 8.11.3) |
+| atom | a component drawn by the host's native code and registered with the runtime |
+| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; record and enumeration types; and the cases it adds to `SurfaceRole` and `Permission` (8.1, 8.5.1) |
+| action | a named block of statements that runs when something happens; the only place an effect occurs |
+| effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
+| event | something that happens to a view or a screen, such as `tap` or `appear`, which an `on` handler handles (8.8.2, 8.10.1) |
+| endpoint | a declaration that says where data comes from: a request to a backend, a data provider or bundled content (8.8.5) |
+| mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
+| edition | the integer in a manifest that says which edition of the language its files are written in (2.5) |
+| IR | the intermediate representation: the JSON files of the 0.1 format that a compiler writes and a runtime loads (chapter 11) |
+| IR bundle | the files a compiler writes and a runtime loads |
+| capability | an effect the host registers, such as adding an event to a calendar (0.1 §13, 8.11.2) |
+| slot | a named place in an atom or a component where the caller puts views (5.6) |
+| binding | a reference to a state that the callee may write, written `$x` (5.9) |
+| fragment | the IR form of a component (0.1 §6, 9.5.3) |
+| words | text for people: a string literal in a text place, translated through the String Catalog (8.7) |
+| catalog | the String Catalog `<stringTable>.xcstrings`, which holds the words of each locale (8.7.3) |
+| theme | a resource file of the 0.1 format, `themes/<id>.namus.json`, that sets the colours, fonts and sizes the screens use (0.1 §1, §7) |
+| data source | a screen's `source` member: values it loads, in one of four phases (8.8.6). "Source" alone, as in "source file", means the `.nms` text |
+| host | the app that embeds the runtime and registers atoms, capabilities and backends |
+
+### 1.3 A short tour
+
+This section is informative. It shows the language in seven short steps, with code from several kinds of
+app, and names the sections that hold the rules. The atoms it calls, such as `Text`, `Button` and
+`Stepper`, are those of the vocabulary of the vectors (12.3); an app calls the atoms its host registers.
+The vector `lower-smallest-app` holds the files of step 1, and `lower-tour` those of steps 2 to 5, each
+with the IR it lowers to (12.1.4).
+
+**1. A first app.** The smallest app is three files (8.8.1). The manifest, `app.nms`, names the app and its
+first screen:
+
+```
+app Hello {
+  edition: 1
+  root: Home()
+  sourceLocale: "en"
+  theme: "plain"
+}
+```
+
+The screen, `Home.nms`, draws one view, its root view (8.10.2):
+
+```
+screen Home() {
+  Text("Hello")
+}
+```
+
+The third file is the theme, `themes/plain.namus.json`, which sets every colour, font and size (1.7). A
+string literal in a view is words: the compiler gives it a key in the catalog, which holds its translation
+for each locale (8.7).
+
+**2. State and an action.** A habit tracker counts glasses of water. `Water.nms`:
+
+```
+screen Water() {
+  title: "Water"
+
+  state glasses: integer plain = 0
+
+  action drink() {
+    glasses = glasses + 1
+  }
+
+  VStack(spacing: .medium) {
+    Text("{glasses} glasses today", role: .title)
+    Button("Drink a glass") { on tap { drink() } }
+    Stepper("Glasses", value: $glasses, minimum: 0)
+  }
+  .padding(.medium)
+}
+```
+
+- A `state` keeps a value while the screen is shown. It writes its type and its mark: `plain`, since a count
+  of glasses is not personal data (8.6). It starts from a constant (8.5.7).
+- An `action` changes state. It runs from a handler such as `on tap { … }`: an action called where a view
+  goes is an error (5.6). In an action, `if` has no `else` yet (1.5).
+- `{glasses}` puts a value into the words (8.7.2). The catalog gives each locale its plural forms (8.7.3).
+- `$glasses` is a binding: the stepper changes the state itself (5.9).
+- Sizes come from the theme: `.padding(.medium)` takes one of its spacings, and `.frame(width: .fill)` fills
+  the space the view is given. Neither takes a number (8.9.3).
+- `namus fmt` prints the members in a fixed order: properties, then state, then actions, then the root view
+  (6.7).
+
+**3. A component.** A fitness app shows a figure and what it measures, on more than one screen. A type that
+several files use goes in a library file (5.2). `activity.nms`:
+
+```
+enum Measure {
+  case steps
+  case minutes
+}
+```
+
+`Figure.nms`:
+
+```
+component Figure(value: integer plain, measure: Measure plain) {
+  VStack(alignment: .leading) {
+    Text("{value}", role: .headline)
+    match measure {
+      case .steps => Text("steps", role: .caption)
+      case .minutes => Text("minutes", role: .caption)
+    }
+  }
+}
+```
+
+`Today.nms`:
+
+```
+screen Today() {
+  HStack(spacing: .large) {
+    Figure(value: 8000, measure: .steps)
+    Figure(value: 45, measure: .minutes)
+  }
+}
+```
+
+- A screen calls a component by its name, from any file of the project (8.4.1, 8.8.3). `import` comes in a
+  later milestone (D1).
+- A `match` over an enumeration has an arm for each case, or a `case _` (8.10.5). A case has no words of its
+  own, so the arms choose them (8.7.2).
+- A parameter of a component takes a value, not words: a string literal passed to a `string` parameter would
+  never be translated (8.7.1). An enumeration, such as `measure`, lets the component choose its words.
+
+**4. Data from a server.** A reading app lists books. A library file declares a record, with `type`, and an
+endpoint. `library.nms`:
+
+```
+type Book {
+  id: id plain
+  title: string plain
+}
+
+endpoint books() -> list<Book> plain {
+  backend: .api
+  method: .get
+  path: "books"
+}
+```
+
+`Books.nms`:
+
+```
+screen Books() {
+  title: "Books"
+
+  source books = library.books()
+
+  on refresh { await data.reload(books) }
+
+  match books {
+    case .loading => ProgressView()
+    case .empty => EmptyState("No books yet")
+    case .failed => Text("Couldn't load the books")
+    case .loaded(shelf) =>
+      List {
+        for book in shelf key book.id {
+          ListRow(book.title)
+        }
+      }
+  }
+}
+```
+
+- Each field of a record has a type and a mark (8.8.4), and no default value (5.3). An endpoint says where
+  data comes from: here a `get` request to the backend `api`, an entry of the manifest (8.8.1, 8.8.5).
+- A `source` reads an endpoint. Its phase is `.loading`, `.empty`, `.failed` or `.loaded`, and a `match` over
+  it has an arm for each phase (8.10.5). Each arm holds one view (8.10.2). When a value its arguments read
+  changes, the source asks again (11.6, rule 8).
+- In a view, `for` needs `key`, which tells the rows apart (8.10.4). A value from content, such as
+  `book.title`, is shown as it is (8.7.1).
+- `on refresh` handles the screen's refresh event (8.8.2). `data.reload` finishes later, so it is written
+  with `await` (8.11.2).
+
+**5. An action that waits.** A photo app lets a person like a photo. Its manifest adds `needs api.send`,
+since an action sends a request (8.8.1). `photos.nms`:
+
+```
+type Likes {
+  count: integer plain
+}
+
+endpoint like(photoID: id plain) -> Likes plain {
+  backend: .api
+  method: .post
+  path: "photos/{photoID}/like"
+}
+```
+
+`Photo.nms`:
+
+```
+screen Photo(photoID: id plain) {
+  state likes: integer plain = 0
+  state isSending: bool plain = false
+
+  action like() {
+    isSending = true
+    do {
+      let total = await photos.like(photoID: photoID)
+      likes = total.count
+    } catch {
+      alert.show(likeFailed)
+    } finally {
+      isSending = false
+    }
+  }
+
+  alert likeFailed {
+    title: "Couldn't like the photo"
+    message: "Check your connection and try again."
+    button "OK"
+  }
+
+  VStack(spacing: .small) {
+    if likes > 0 {
+      Text("{likes} likes")
+    } else {
+      Text("No likes yet")
+    }
+    Button("Like") { on tap { like() } }
+      .disabled(isSending)
+  }
+}
+```
+
+- `await` marks an effect that finishes later, such as a request (8.11.2). Outside a `do`, the statements
+  after it run only if it succeeds; if it fails, the action ends and the runtime shows its own words
+  (8.11.3).
+- In a `do`, a failure runs the `catch` block, and `finally` runs after either. `let total = await …` names
+  the result for the statements after it. `catch e { … }` names the error, and `e.kind` is its `ErrorKind`,
+  such as `.offline` (8.5.1). A second request in the same `do` needs a `do` and a `catch` of its own
+  (8.11.3).
+- `alert.show(likeFailed)` shows an alert of the screen. It finishes at once, so it takes no `await`
+  (8.11.2). An alert has a `title`, an optional `message`, and its buttons. A button's block holds action
+  statements, with no `on tap` (8.8.2).
+- In a view, `if` takes `else` and `else if` (8.10.3).
+
+**6. Moving between screens.** `navigate.push(Photo(photoID: photo.id))` opens a screen,
+`navigate.present(Filters(), style: .sheet)` shows one as a sheet, and `navigate.back()` and
+`navigate.dismiss()` close them (8.11.2). A screen gives no value back yet (1.7): screens that share a value
+keep it in app state, `app.x` (8.8.1).
+
+**7. Personal data.** Mark a value `sensitive` when it is, or may be, personal data, such as a name, a
+message or a health record. The compiler then keeps it out of plain state, links, and backends that do not
+take sensitive values (8.6). The example in 8.6 shows such a value on its safe path.
+
+**Other everyday forms.**
+
+| To | Write | Rules |
+|---|---|---|
+| combine conditions | `a && b`, `a \|\| b`, `!a` | 8.5.5 |
+| show a value that may be missing | `if note != null { Text(note) }` | 8.5.8 |
+| give a view a name for VoiceOver | `.a11y(label: "Close")`, with `hint`, `value`, `hidden`, `isHeader`, `combine` and `sortPriority` beside it | 8.9.3, 8.10.1 |
+| put views in a slot of an atom | `slot actions { … }` in the call's block, beside its `on` handlers | 5.6, 8.10.1 |
+| add a button to the toolbar | `toolbar { … }` with a `ToolbarItem(placement: .primaryAction) { … }` for each item; the placements are the cases of `ToolbarPlacement` | 8.5.1, 8.8.2 |
+| style an atom | a property the atom takes, such as `Button("Save", style: .primary)`; the modifiers are a fixed list | 8.9.3, 12.3 |
+| share a type between files | a library file of `type`, `enum` and `endpoint` declarations | 5.2, 8.3 |
+
+### 1.4 What this document is for
 
 This document defines the language precisely enough that a person who reads only this document can build a
 conforming compiler, formatter or runtime. Two conforming implementations agree on every input: they accept
 and refuse the same files, report the same first error at the same place, print the same canonical format
 and write the same IR.
 
-### 1.3 Scope
+### 1.5 Scope
 
 This revision of the draft defines:
 
@@ -52,25 +339,67 @@ named after the first milestone of the reference implementation. Chapter 10 list
 grammar accepts, and says what a compiler of this revision does with it. Later revisions move constructs
 from chapter 10 into chapters 8 and 9.
 
+**What M1 cannot write yet.** Each row names something that chapter 10 keeps for a later milestone, and how
+to write the same thing in M1 meanwhile. This table is informative. 1.7 lists five more needs, which no row
+of chapter 10 names, each with its milestone; the row of words passed to a screen is one of them.
+
+| To write | In M1, write instead | Comes in |
+|---|---|---|
+| two views where one view goes, such as a root view | one container that holds them, such as `VStack { … }` | M2 (D25) |
+| a component that takes content or a slot, or a block or a handler on its call | parameters for the values it shows; draw what varies in the screen | M2 (D19, D26, D27) |
+| words passed to a component | an enumeration parameter whose cases the component turns into its own words, with a `match` inside a container; or the value the words are built from, such as a name from content (8.7.1) | M2 (D24) |
+| words passed to a screen | one screen for each set of words, or an enumeration parameter whose cases the screen turns into words in its views; its `title` cannot choose between words (N0404) | M2 (1.7) |
+| a component's own state, sources, actions or alerts | keep them in the screen, and pass the component the values it shows | M2 (D12) |
+| a component that reports an event or changes state through a binding, and a handler that names an event's payload | draw the control in the screen, with its handler, or its binding `$x`, there | M2 (D11, D17, D20) |
+| `derived` | the expression itself, where it is read | M2 (D10) |
+| `else` in an action | `x = c ? a : b`, when both branches set one state; otherwise `if c { … }`, then `if !c { … }`, when the first block changes nothing that `c` reads | M2 (D30) |
+| `match`, `return`, or a `let` of an expression, in an action | an `if` for each case, when no block changes the value matched; an `if` around the statements after the `return`; the expression itself, where the name is read | M2 (D31) |
+| `for` in an action | nothing yet: an action runs no loop | M2 (D31) |
+| assigning a field of a state, `cart.count = 1` | a state of its own for each value that changes | M2 (D34) |
+| an action with parameters | a state that the action reads, set just before the call | M2 (D29) |
+| a parameter with a default value | the argument, at every call | M2 (D18) |
+| a function | the expression itself, with the built-in functions (8.5.6) | M2 (D5) |
+| a refinement anywhere but on a `state`, such as `max 160` on a parameter, and `max` on a `list` | the refinement on the `state` that holds the value, such as `state bio: string max 160 sensitive = ""`: each value written to the state is checked (8.5.3) | M2 (D23) |
+| building a record in an expression, such as `Filter(lowest: low, highest: high)`, and `.with(…)` | a state for each field, passed on one by one: as the parameters of a screen, or of an endpoint whose `body` names them (8.8.5) | M2 (D37) |
+| an effect that finishes later outside the two shapes of 8.11.3, such as in a `catch` or an `if` block, or after the first effect of a `do`; a `do` around no such effect; `try?` | a call of an action that holds the effect at its top level; in a `do`, a nested `do` with a `catch` of its own for each effect after the first; no `do` where nothing waits; for `try?`, a `do` whose `catch` keeps the failure in a state, such as `failed = true` | M3 (D32) |
+| an empty `catch` block | a `catch` block that handles the failure, such as `alert.show(saveFailed)`; or no `do`, so the runtime shows its own words (8.11.3) | M3 (D42) |
+| in the block of an action `if`, a statement after a statement that waits | an action that holds the statement that waits and those after it, called as the last statement of the block (8.11.3) | M3 (D43) |
+| contracts, examples and tests | nothing yet | M3 (D4, D14, D15) |
+| a list in another order, such as sorted by price | the order the endpoint gives: let the endpoint take the order as a parameter | a later revision: no built-in function sorts a list |
+
+**Limits that come from IR 0.1.** Some rules hold only because IR 0.1, the format this revision lowers to
+(11.1), cannot carry the construct. A later revision lifts each one when the IR it lowers to can. This table
+is informative.
+
+| To write | Why IR 0.1 cannot carry it | In M1, write instead | Comes in |
+|---|---|---|---|
+| a `for` element named `data`, `error`, `index`, `it`, `params`, `result` or `screen` | a formula reads these names as its roots (0.1 §4) | another name: `for found in results key found.id` | M3 (D28) |
+| inside a nested `for`, the position of an enclosing one | IR 0.1 names every position `index` (9.6) | draw the inner list in a component that takes the outer position as a parameter | M3 (D28) |
+| a result name read after a later effect that waits | a `then` list has one `result`, that of its own action (11.6, rule 6) | write the value into a state before the next effect, and read the state | M3 (D35) |
+| a line break or a tab in a string | 0.1 §2 refuses control characters in every string of a definition file (11.7) | one `Text` per line, in a `VStack` | M3 (D40) |
+| a list of lists, or of optional values | a type of the 0.1 schemas has no such list (11.1) | a list of records, each with a list field | M3 (D45) |
+| more than four effects that wait, one after another, in one block | each next step goes in the `then` list of the one before, and lists nest at most 4 deep (0.1 §16) | an action for the rest: a call starts its list at depth 1 (8.11.3) | a later IR version |
+
 Run-time behaviour is the behaviour the 0.1 format defines, with the changes chapter 11 states.
 
-### 1.4 Design principles
+### 1.6 Design principles
 
 These principles decide every case this document does not foresee. Such a case is a defect in this
 document: report it, and until it is fixed, follow the principles.
 
 | # | Principle | What it settles |
 |---|---|---|
-| P1 | **One way per concern.** Where two spellings mean the same, the formatter prints one of them. Where two spellings could mean different things, the language accepts one and refuses the other. | Whether to allow a second form. |
-| P2 | **Unknown words are errors.** A word the compiler does not know is an error that names the nearest valid words. It is never ignored and never replaced by a default. | Typos that would do nothing. |
+| P1 | **One way per concern.** Where two spellings mean the same, either the formatter prints one of them, or the language refuses the other with an error that says how to write the one. Where two spellings could mean different things, the language accepts one and refuses the other. | Whether to allow a second form. |
+| P2 | **Unknown names are errors.** A name the compiler does not know is an error that names the nearest valid names. It is never ignored and never replaced by a default. | Typos that would do nothing. |
 | P3 | **Source declares; the host provides.** Components drawn by native code (atoms), capabilities and backends are registered by the host app in its native code. No construct in a source file creates one. | Whether a file can add a verb, an atom or a capability. |
 | P4 | **Pure code, named effects.** Expressions and functions have no effects. Effects are a closed list the host registers, and they occur only in actions. | Where an effect may be written. |
 | P5 | **Every bound is finite.** No limit is zero, infinite or "unlimited". Each is a positive integer with a ceiling set by the language version. | Settings that switch a limit off. |
 | P6 | **Safe to paste.** Braces close what they open. Indentation carries no meaning. No character in a source file reorders the text around it. No character is hidden, except the joiners, variation selectors and tag characters that writing needs inside a string literal, each beside a drawn character (4.3, 4.11.6). | Text that reads one way and parses another. |
 | P7 | **Familiar to read, simple to parse.** Views are calls with trailing blocks, and modifiers go on the lines below. The parser decides each construct from at most three tokens and never backtracks. | Syntax that needs backtracking. |
 | P8 | **The device verifies again.** The runtime checks every bundle before it uses it. It recomputes every fact the compiler derived, and takes only the author's declarations as given (11.4). | Compiler defects becoming device defects. |
+| P9 | **No product's rules.** The language holds no idea that only some kinds of app need. Such an idea, such as a chat bubble, a stock level or a delivery state, is a type, a case or a role that a vocabulary registers (G9), as in 0.1 §3. | Whether a built-in type, case or role may belong to one kind of app. |
 
-### 1.5 What the language does not do
+### 1.7 What the language does not do
 
 These are choices, not gaps.
 
@@ -81,32 +410,30 @@ These are choices, not gaps.
   between functions, and between components, form no cycle.
 - A screen sets no colours, fonts, sizes or radii. The theme owns them.
 - Keywords are English words. In version 1.0, diagnostics are written in English.
-- Names are ASCII. Text for people (string literals) and comments may use any script, Indic scripts
-  included (4.5).
+- Names are ASCII. Text for people (string literals) and comments may use any script, right-to-left and
+  Indic scripts included (4.5).
 
-### 1.6 Terms
+**Planned for later milestones.** These five are limits of this revision, not choices. Each is planned in
+a topic of 10.3, with the milestone given here. Until then, write what the item says.
 
-| Term | Meaning |
-|---|---|
-| project | the files a compiler checks together: a manifest and the source files it covers |
-| app | a project whose manifest is `app.nms` |
-| package | a project whose manifest is `package.nms`, used by other projects |
-| source file | a file with the extension `.nms` |
-| declaration | a top-level construct of a source file: a screen, component, model, record type, enumeration, function, prompt, endpoint, manifest or test |
-| member | a construct directly inside a declaration's braces, such as a property, a state, an action or a clause |
-| statement | a construct inside a block of a view, an action, a function or a test |
-| expression | a pure computation of a value |
-| component | a declaration headed `molecule`, `organism` or `template`; the head word is its level |
-| atom | a component drawn by the host's native code and registered with the runtime |
-| vocabulary | what the host registered, as the compiler reads it: atoms with their properties, slots and events; capabilities; data providers; native screens; and record and enumeration types (8.1) |
-| action | a named block of statements that runs when something happens; the only place an effect occurs |
-| effect | an operation whose result is seen outside the evaluation, such as a network call, a navigation or an alert |
-| mark | `sensitive` or `plain`, written after a type to say whether its values are personal data |
-| edition | the integer in a manifest that says which edition of the language its files are written in (2.5) |
-| IR bundle | the files a compiler writes and a runtime loads |
-| host | the app that embeds the runtime and registers atoms, capabilities and backends |
+- Until M3, no construct runs when a value changes. A state changes only by an action or a binding, so the
+  action that changes it does what follows; a control that changes a state through a binding reports an
+  event when its vocabulary gives it one (8.10.1). A source asks again when its arguments change (11.6,
+  rule 8).
+- Until M3, a screen gives no value back to the screen that showed it. A value two screens share is app
+  state, `app.x` (8.8.1), which each of them reads and writes.
+- Until M2, a state starts from a constant (8.5.7). A state that starts from a parameter, from `env.now` or
+  from loaded data is set by an action: in `on appear`, or in the handler of the control that starts the
+  work.
+- Until M2, a screen takes no words from the screen that shows it. A `string` parameter that reaches a text
+  place takes no string literal (N1208, 8.7.1), and no parameter has the type `text`. Write one screen for
+  each set of words, or give the screen an enumeration parameter whose cases it turns into words in its
+  views.
+- Until M2, words kept in a `string` state show untranslated: a string literal that a state starts from, or
+  that an action writes into one, is a value (8.7.1). Keep an enumeration in the state, and choose the words
+  in the view with `if` or `match`.
 
-### 1.7 How to read this document
+### 1.8 How to read this document
 
 2.2 says which text is normative. An **example** shows a valid input. A **counter-example** shows the
 smallest invalid input for a rule, with the diagnostic it must give; every counter-example is also a
@@ -125,7 +452,7 @@ and only when, they appear in all capitals, as shown here.
 
 ### 2.2 Normative text
 
-Everything in chapters 2 to 12 is normative except examples, counter-examples, notes (1.7) and the
+Everything in chapters 2 to 12 is normative except examples, counter-examples, notes (1.8) and the
 sections marked informative. A rule given as a grammar production, an algorithm or a table binds as much
 as a sentence with MUST.
 
@@ -411,13 +738,11 @@ Counter-example: variation selectors in a comment.
 ```
 screen Note() {
   // Draft︀︁︂
-  body {
-    Text("Note")
-  }
+  Text("Note")
 }
 ```
 
-N1003 at line 2, column 11.
+N1003 at line 2, column 11. Write `// Draft`.
 
 ### 4.4 Normalization
 
@@ -435,19 +760,17 @@ Counter-example: the value ends with U+0065 followed by U+0301, which NFC compos
 
 ```
 screen Menu() {
-  body {
-    Text("cafe\u{301}")
-  }
+  Text("cafe\u{301}")
 }
 ```
 
-N1004 at line 3, column 10. `namus fmt` rewrites the literal to `"café"`.
+N1004 at line 2, column 8. `namus fmt` rewrites the literal to `"café"`. Write `Text("café")`.
 
-### 4.5 Text in Indic scripts
+### 4.5 Text in any script
 
-- String literals and comments may hold text in any script. For Indic scripts this includes the letters,
-  the vowel signs, the virama, the nukta and the other combining marks. None of these is a default-ignorable
-  code point, so 4.3 does not touch them.
+- String literals and comments may hold text in any script, written raw in the order it is read. For Indic
+  scripts this includes the letters, the vowel signs, the virama, the nukta and the other combining marks.
+  None of these is a default-ignorable code point, so 4.3 does not touch them.
 - U+200C and U+200D change how letters join, for example to keep a half form in Devanagari. They are allowed
   raw in string literals. Comments refuse them (4.3): a comment never reaches a person's screen, so it gives
   up the joiners and in exchange holds no invisible character at all.
@@ -456,6 +779,12 @@ N1004 at line 3, column 10. `namus fmt` rewrites the literal to `"café"`.
   QA) becomes U+0915 U+093C, and likewise U+0959..U+095F. Bengali, Gurmukhi and Odia have letters of the same
   kind. In Tamil, a vowel sign typed in two parts, U+0BC6 U+0BBE, becomes U+0BCA. A keyboard that writes the
   other form gives N1004, and `namus fmt` fixes it.
+- Right-to-left text, such as Arabic or Hebrew, is written raw too. The direction marks U+200E
+  (LEFT-TO-RIGHT MARK), U+200F (RIGHT-TO-LEFT MARK) and U+061C (ARABIC LETTER MARK) are refused raw (4.2),
+  because nothing shows them, so a string that needs one writes it as an escape, such as `\u{200f}`. In a
+  text place (8.7.1) the value passes the text rule (4.11.6) where 0.1 §3 allows a mark, and the mark
+  reaches the catalog. In any other string, such as `verbatim(…)`, the value reaches the IR, which refuses
+  every mark: N0105 (11.7).
 - Names stay ASCII (4.9). Text for people goes in string literals.
 - Columns and widths count Unicode scalar values (3.6). A conjunct written with three code points counts as
   three columns.
@@ -515,7 +844,7 @@ screen Title() {
 }
 ```
 
-N1011 at line 2, column 17.
+N1011 at line 2, column 17. Write one closed string: `title: "Shop Home"`.
 
 ### 4.7 Line ends, brackets and the NEWLINE token
 
@@ -566,6 +895,7 @@ screen Cart() {
 ```
 
 N1022 at line 1, column 15. The parser also fails at the end of the file; the lexical error comes first (4.6).
+Write the closing `}` on the line after the state.
 
 ### 4.8 Comments
 
@@ -626,12 +956,13 @@ version can widen the set of name characters (G1); it could never narrow it.
 Counter-examples:
 
 ```
-screen Shop() {
-  state कीमत: money plain = money(0.00, "INR")
+screen Fare() {
+  state preço: money plain = money(0.00, "BRL")
 }
 ```
 
-N1005 at line 2, column 9.
+N1005 at line 2, column 12: an accented letter is not ASCII either. Write
+`state price: money plain = money(0.00, "BRL")`.
 
 ```
 screen Shop() {
@@ -639,7 +970,7 @@ screen Shop() {
 }
 ```
 
-N1019 at line 2, column 13.
+N1019 at line 2, column 13. Write `state unitPrice: integer plain = 1`.
 
 ### 4.10 Keywords
 
@@ -661,8 +992,8 @@ Identifier, so a field may be named `state` and a parameter `key`.
 
 | Position | Words |
 |---|---|
-| start of a declaration | `app` `endpoint` `enum` `func` `import` `model` `molecule` `organism` `prompt` `public` `screen` `template` `test` `type` |
-| start of a member | `action` `alert` `asks` `body` `bottom` `derived` `event` `example` `gen` `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses` |
+| start of a declaration | `app` `component` `endpoint` `enum` `func` `import` `model` `prompt` `public` `screen` `test` `type` |
+| start of a member | `action` `alert` `asks` `bottom` `derived` `event` `example` `gen` `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses` |
 | in a parameter list | `slot` |
 | in the block of a view call (an atom or a component) | `on` `slot` |
 | in an alert | `button` `role` |
@@ -701,7 +1032,7 @@ super  switch  this  throw  trait  unsafe  var  where  while  with  yield
 | G6 | Removing a construct, or changing its meaning, needs a new edition and a tool that rewrites files mechanically. |
 | G7 | Keywords are English words in every edition. |
 | G8 | An enumeration may gain cases. The built-in enumerations of 8.5.1 and the enumerations of a vocabulary are **open**: a `match` over one ends with `case _`, even when it matches every case (8.10.5), so a new case refuses no file. The enumerations a project declares, and the phases of a source, are closed. |
-| G9 | A vocabulary only adds. A new version of a host or a kit adds atoms, optional properties, slots, events, capabilities, providers, native screens, types and cases. It changes nothing it already declares: it never removes, renames or reorders a name, and never changes a type or a mark, whether a property is required or constant, which property is written without a label, whether an atom needs a name for VoiceOver and where it takes it from, or whether an event is a person's action. So the order of labelled arguments (8.9.2) holds. An added name can meet a name the project declares: that is N0318, N0319 or N1103 at the project's name, and the project renames its own. This is the one way a vocabulary update can refuse a project that built before it. |
+| G9 | A vocabulary only adds. A new version of a host or a kit adds atoms, optional properties, slots, events, capabilities, providers, native screens, types, and cases: to its own enumerations, and to the built-in ones that 8.5.1 opens to it. It changes nothing it already declares: it never removes, renames or reorders a name, and never changes a type or a mark, whether a property is required or constant, which property is written without a label, whether an atom needs a name for VoiceOver and where it takes it from, or whether an event is a person's action. So the order of labelled arguments (8.9.2) holds. An added name can meet a name the project declares: that is N0318, N0319 or N1103 at the project's name, and the project renames its own. This is the one way a vocabulary update can refuse a project that built before it. |
 
 #### 4.10.5 Built-in type names
 
@@ -807,13 +1138,11 @@ Counter-example: a brace that does not start a path.
 
 ```
 screen Help() {
-  body {
-    Text("Use {} for a set")
-  }
+  Text("Use {} for a set")
 }
 ```
 
-N1013 at line 3, column 15.
+N1013 at line 2, column 13. Write `Text("Use \{} for a set")`.
 
 #### 4.11.5 Block string literals
 
@@ -897,13 +1226,11 @@ Counter-example: a variation selector directly after an interpolation.
 
 ```
 screen Flag(country: string plain) {
-  body {
-    Text("{country}\u{fe0f}")
-  }
+  Text("{country}\u{fe0f}")
 }
 ```
 
-N1006 at line 3, column 10.
+N1006 at line 2, column 8. Write `Text("{country}")`: a selector goes inside the value it follows.
 
 Note: the 0.1 format's clean-text rule (section 2) refuses control characters, line feed included, in the
 strings of a definition file. Chapter 11 says how version 1.0 carries a literal whose value holds one.
@@ -913,8 +1240,8 @@ strings of a definition file. Chapter 11 says how version 1.0 carries a literal 
 There is no money token and no date token. A money value and a date value are written as calls of built-in
 functions with literal arguments:
 
-- `money(499.00, "INR")`: an amount, as a decimal or integer literal, and an ISO 4217 currency code, as a
-  string literal of three capital letters.
+- `money(12.50, "EUR")`: an amount, as a decimal or integer literal, and an ISO 4217 currency code, as a
+  string literal of three capital letters. `money(1200, "JPY")` writes the amount as an integer literal.
 - `date("2026-12-11T09:30:00Z")`: a date and time with an offset, in the form RFC 3339 defines.
 
 The syntactic grammar reads both as ordinary calls (5.9). Chapter 8 says when such a call is a constant and
@@ -972,17 +1299,17 @@ Punctuator :: one of
 
 The lexer refuses these characters and sequences, each with a fix:
 
-| Written | Error | Fix |
-|---|---|---|
-| `;` | N1007 | Remove it. A line end ends a statement. |
-| `'` | N1007 | Strings use double quotes. |
-| `&` or `\|` alone | N1007 | Write `&&` or `\|\|`. |
-| `#`, `` ` ``, `~`, `^`, or `\` outside a string | N1007 | Remove it. |
-| `?.` | N1017 | There is no optional chaining. Check for `null` first, for example `x != null ? x.y : fallback`. For a conditional, put a space after `?`. |
-| `++` or `--` | N1017 | Write `x = x + 1`. For two minus signs, write `a - -b`. |
-| `+=`, `-=`, `*=`, `/=` or `%=` | N1017 | Write `x = x + y`. |
-| `===` or `!==` | N1017 | Write `==` or `!=`. |
-| `..`, not part of `...` | N1017 | A range is written `1...20`. |
+| Written | Error | Why | Fix |
+|---|---|---|---|
+| `;` | N1007 | A line end already ends a statement (P1). | Remove it. |
+| `'` | N1007 | One quote mark for strings (P1). | Strings use double quotes. |
+| `&` or `\|` alone | N1007 | There are no bit operations, so one of them is a typo. | Write `&&` or `\|\|`. |
+| `#`, `` ` ``, `~`, `^`, or `\` outside a string | N1007 | None of them means anything. | Remove it. |
+| `?.` | N1017 | It would clash with a conditional whose first branch is an implicit member: `c ?.a : .b`. | There is no optional chaining. Check for `null` first, for example `x != null ? x.y : fallback`. For a conditional, put a space after `?`. |
+| `++` or `--` | N1017 | State changes only by `=` (8.11.3), so every change reads the same way. | Write `x = x + 1`. For two minus signs, write `a - -b`. |
+| `+=`, `-=`, `*=`, `/=` or `%=` | N1017 | As for `++`. | Write `x = x + y`. |
+| `===` or `!==` | N1017 | There is one equality (8.5.5). | Write `==` or `!=`. |
+| `..`, not part of `...` | N1017 | A range has one token. | A range is written `1...20`. |
 
 ### 4.13 Lexical limits
 
@@ -1044,7 +1371,7 @@ Four contexts change what a statement may be:
 
 | Context | Where | What its statements do |
 |---|---|---|
-| `[View]` | `body`, `toolbar`, `bottom`, `preview`, a component's root, and every block inside them | describe what is drawn |
+| `[View]` | the root view of a screen or a component, `toolbar`, `bottom`, `preview`, and every block inside them | describe what is drawn |
 | `[Action]` | an `action`, an `on` handler, an alert `button`, and every block inside them | change state and run effects |
 | `[Func]` | a `func` body and every block inside it | compute a value |
 | `[Test]` | a `test` body | drive a screen and check it |
@@ -1063,8 +1390,8 @@ Import : `import` Identifier StringLiteral NEWLINE
 - An import gives a module a name in this file: `import ui "acme/ui"`. The name is required, so no rule
   derives a name from a path. Chapter 10 says what the string names.
 - The kind of a file follows from its name: `app.nms`, `package.nms`, or a name that ends in `.test.nms`. Any
-  other file is a declaration file if its first declaration is a `screen`, a component or a `prompt`, and a
-  library file otherwise.
+  other file is a declaration file if it holds a `screen`, a component or a `prompt`, and a library file
+  otherwise.
 - The rules of this section are structure checks: the compiler applies them after parsing, and the formatter
   does not (2.3).
 
@@ -1073,16 +1400,17 @@ Import : `import` Identifier StringLiteral NEWLINE
 | `app.nms` | exactly one `app` declaration, and no import | |
 | `package.nms` | exactly one `package` declaration, and no import | |
 | `X.test.nms` | imports, then one or more `test` declarations | X is a valid base name |
-| declaration file | imports, then exactly one `screen`, `molecule`, `organism`, `template` or `prompt` declaration | the base name is the declaration's name: `Product.nms` holds `screen Product`, `summarise.nms` holds `prompt summarise` |
+| declaration file | imports, then exactly one `screen`, `component` or `prompt` declaration; after a `screen` or a `component`, any number of `type` and `enum` declarations, its **own types** | the base name is the name of its `screen`, `component` or `prompt`: `Product.nms` holds `screen Product`, `summarise.nms` holds `prompt summarise` |
 | library file | imports, then one or more `type`, `enum`, `func`, `model` and `endpoint` declarations, in any mix | the base name is a lower name: `shop.nms` |
 
 - A file's base name is its name without `.nms`, or without `.test.nms` for a test file. It is a Name of 1 to
   48 characters (4.9). The base names `app` and `package` belong to the manifests.
-- A file whose declarations do not fit its kind is N1045.
-- A declaration file whose base name is not its declaration's name, a library file whose base name is not a
-  LowerName, a base name that is not a valid Name, and two files in one folder whose names differ only in
-  letter case, are N1046. Of two names that differ only in case, the error is on the one that comes second in
-  code point order.
+- A file whose declarations do not fit its kind is N1045. So is an own type before its screen or component,
+  and a `func`, `model` or `endpoint` in a declaration file: such a declaration goes in a library file.
+- A declaration file whose base name is not the name of its `screen`, `component` or `prompt`, a library file
+  whose base name is not a LowerName, a base name that is not a valid Name, and two files in one folder whose
+  names differ only in letter case, are N1046. Of two names that differ only in case, the error is on the one
+  that comes second in code point order.
 - Two imports with the same path, or the same name, in one file are N1047.
 
 Note: names that differ only in case are refused because common file systems store them as one file.
@@ -1104,8 +1432,7 @@ DeclarationBody :
   - PackageDeclaration
   - TestDeclaration
 ScreenDeclaration : `screen` TypeName Parameters MemberBlock
-ComponentDeclaration : Level TypeName TypeParameters? Parameters MemberBlock
-Level : one of `molecule` `organism` `template`
+ComponentDeclaration : `component` TypeName TypeParameters? Parameters MemberBlock
 ModelDeclaration : `model` TypeName MemberBlock
 RecordDeclaration : `type` TypeName TypeParameters? `{` LinesOf(Field)? `}`
 Field : Identifier `:` TypeSpec
@@ -1129,17 +1456,17 @@ TestDeclaration : `test` StringLiteral Block[Test]
 - Every declaration that is called or shown has a parameter list, even an empty one: `screen Home() { … }`.
 - `public` makes a declaration visible outside its module (chapter 10). Without it, a declaration is private
   to its module.
-- A component's head word is its level. Chapter 10 says what each level may hold.
+- A component's level is not written. The checker computes it (8.8.3).
 - An enumeration case with a payload names each payload field: `case failed(reason: ErrorKind)`.
 
 Example: a library file.
 
 ```
-type Product {
+type Stay {
   id: id plain
-  title: string plain
+  guest: string sensitive
+  nights: integer plain
   price: money plain
-  originalPrice: money? plain
 }
 
 enum Delivery {
@@ -1182,7 +1509,7 @@ PropertyValue :
 PropertyBlock : `{` LinesOf(Property)? `}`
 StateMember : `persist`? `state` Identifier `:` TypeSpec `=` Expression
 DerivedMember : `derived` Identifier `:` TypeSpec `=` Expression
-SourceMember : `source` Identifier `:` TypeSpec `=` Expression
+SourceMember : `source` Identifier ( `:` TypeSpec )? `=` Expression
 EventMember : `event` Identifier Parameters
 ActionMember : `action` Identifier Parameters Block[Action]
 OnHandler : `on` Identifier PayloadNames? Block[Action]
@@ -1193,32 +1520,32 @@ AlertItem :
   - AlertButton
 AlertButton : `button` StringLiteral ( `role` `.` Identifier )? Block[Action]?
 RegionMember : Region Block[View]
-Region : one of `body` `toolbar` `bottom`
+Region : one of `toolbar` `bottom`
 PreviewMember : `preview` StringLiteral Block[View]
 Entry : EntryWord EntryName PropertyBlock
 EntryWord : Identifier but not MemberKeyword
 EntryName :
   - Identifier
   - StringLiteral
-MemberKeyword : one of `action` `alert` `asks` `body` `bottom` `derived` `event` `example` `gen`
-  `instructions` `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state`
-  `toolbar` `uses`
+MemberKeyword : one of `action` `alert` `asks` `bottom` `derived` `event` `example` `gen` `instructions`
+  `limits` `may` `must` `needs` `never` `on` `persist` `preview` `says` `source` `state` `toolbar` `uses`
 ```
 
 - A state always has an initial value. There is no default (P2).
-- `persist` keeps an app state from one run of the app to the next (chapter 10).
+- `persist` keeps an app state from one run of the app to the next (8.8.1, 11.6 rule 9).
 - A property's name, and the values it takes, come from its declaration's table of properties (chapters 8
   and 10): a screen's `title`, an alert's `title` and `message`, a manifest's `edition`. An unknown property
   name is an error (P2), never ignored.
 - An entry is a named group of properties in a manifest, such as `backend shop { … }` or `tab home { … }`.
   Its word comes from the manifest's table of entry words, not from the grammar (G4).
 - An `on` handler names an event and, optionally, names for the event's payload values, in order.
-- A view statement among members is a component's root view (5.6).
+- The view statements among the members of a screen or a component are its **root view** (5.6): what it
+  draws. The root view is written bare. `body { … }` around it is N1051 (5.12).
 
 Which members each declaration takes is a structure check. A member a declaration does not take, or more of
 one member than the last column allows, is N1048.
 
-| Member | `screen` | `molecule` `organism` `template` | `model` | `func` | `prompt` | `app` | `package` | At most |
+| Member | `screen` | `component` | `model` | `func` | `prompt` | `app` | `package` | At most |
 |---|---|---|---|---|---|---|---|---|
 | Property | yes | | | | | yes | yes | |
 | `uses` | yes | yes | yes | yes | | | | one |
@@ -1231,8 +1558,8 @@ one member than the last column allows, is N1048.
 | `state` | yes | yes | yes | | | yes | | |
 | `persist state` | | | | | | yes | | |
 | `on`, `alert`, `preview` | yes | yes | | | | | | |
-| `body`, `toolbar`, `bottom` | yes | | | | | | | one each |
-| view statement | | yes | | | | | | one |
+| `toolbar`, `bottom` | yes | | | | | | | one each |
+| view statement | yes | yes | | | | | | |
 | `says`, `gen` | yes | yes | yes | yes | | | | one each |
 | `instructions`, `asks`, `limits` | | | | | yes | | | one each |
 | Entry | | | | | | yes | yes | |
@@ -1296,7 +1623,7 @@ screen Tags() {
 }
 ```
 
-N1041 at line 2, column 26.
+N1041 at line 2, column 26. Write `state tags: list<string> plain = []`.
 
 ### 5.6 Views
 
@@ -1327,20 +1654,26 @@ Modifier : NEWLINE? `.` Identifier Arguments
   another slot. `on event { … }` handles an event the callee reports.
 - Inside a component, a slot placement draws what the caller gave for that slot: `trailing`, or
   `row(item: product)` for a slot with parameters.
+- **Rule: actions run from events.** A view draws; it runs nothing. A slot placement whose name is the name
+  of an `action` of its declaration, such as `save()` in `Button("Save") { save() }`, is N1053, a structure
+  check (5.12), with the span of the name. The place it stands in is checked as if it were not there,
+  except that a place it leaves with no view is not reported as empty. No other rule applies to it, and it
+  is not D19. The fix wraps the line in `on tap { … }`: a call's events are handled in its block.
+- A built-in effect where a view goes, such as `navigate.back()`, is N1052 (A25).
 - A modifier follows a view call, or another modifier of the same call, on the same line or on the next
   one. A line that starts with `.` anywhere else is N1038 in a `[View]` block or a member block, and N1031
   elsewhere (5.12).
-- A component sets no colours, fonts, sizes or radii (1.5). The vocabulary has no modifier for them, so
+- A component sets no colours, fonts, sizes or radii (1.7). The vocabulary has no modifier for them, so
   writing one is an unknown name (P2).
 
 Example: a component with a root view, a condition and a modifier.
 
 ```
-molecule PriceBlock(price: money plain, original: money? plain) {
+component PriceBlock(price: money plain, original: money? plain) {
   HStack(alignment: .firstTextBaseline, spacing: .small) {
     PriceText(price, emphasis: .prominent)
     if original != null {
-      OriginalPriceText(original, caption: "MRP")
+      OriginalPriceText(original, caption: "Was")
     }
   }
   .a11y(combine: true)
@@ -1350,19 +1683,19 @@ molecule PriceBlock(price: money plain, original: money? plain) {
 Counter-example: a component named without arguments or a block.
 
 ```
-molecule Loading() {
+component Loading() {
   VStack {
     ProgressView
   }
 }
 ```
 
-N1043 at line 3, column 5.
+N1043 at line 3, column 5. Write `ProgressView()`.
 
 Counter-example: a modifier after an `if`, not after a component call.
 
 ```
-molecule Note(text: string plain) {
+component Caption(text: string plain) {
   VStack {
     if text != "" {
       Text(text)
@@ -1372,7 +1705,37 @@ molecule Note(text: string plain) {
 }
 ```
 
-N1038 at line 6, column 5.
+N1038 at line 6, column 5. Write `.padding(.small)` after `Text(text)`, inside the `if`.
+
+Counter-example: an action called where a view goes.
+
+```
+screen Notes() {
+  state saved: bool plain = false
+
+  action save() {
+    saved = true
+  }
+
+  Button("Save") {
+    save()
+  }
+}
+```
+
+N1053 at line 9, column 5. Write `Button("Save") { on tap { save() } }`.
+
+Counter-example: an effect called where a view goes.
+
+```
+screen Detail() {
+  Button("Back") {
+    navigate.back()
+  }
+}
+```
+
+N1052 at line 3, column 5. Write `Button("Back") { on tap { navigate.back() } }`.
 
 ### 5.7 Actions
 
@@ -1406,9 +1769,11 @@ DoStatement : `do` Block[Action] `catch` Identifier? Block[Action] ( `finally` B
   and no index: `isAdding = true`, `app.cartCount = receipt.lineCount`. Any other left side is N1042, with
   the span of the whole left side.
 - An effect call stands alone. It is a whole statement, the whole value of a `let`, or the whole right side
-  of an assignment: name the result first (`let receipt = try await shop.addToCart(…)`), then use it. A token
+  of an assignment: name the result first (`let receipt = await shop.addToCart(…)`), then use it. A token
   after the effect call other than the end of the statement is N1039, and so is `try` or `await` inside an
-  expression, as in `f(try g())`.
+  expression, as in `f(await g())`.
+- `await` marks a call that finishes later (8.11.2). A `try` before `await` adds nothing: the compiler reads
+  `try await E` as `await E`, and the formatter removes the `try` (6.2). `try?` is chapter 10's (D32).
 - `catch` may name the error it catches: `catch error { … }`. The name is written exactly when the block
   reads it (8.4.5), so a block that does not read the error is `catch { … }`.
 - `else`, `catch` and `finally` follow the closing `}` on the same line. At the start of a line they are N1032.
@@ -1420,7 +1785,7 @@ Example:
 action addToCart() {
   isAdding = true
   do {
-    let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
+    let receipt = await shop.addToCart(productID: productID, quantity: quantity)
     app.cartCount = receipt.lineCount
   } catch {
     alert.show(addFailed)
@@ -1447,22 +1812,22 @@ screen Counter() {
 }
 ```
 
-N1032 at line 8, column 5.
+N1032 at line 8, column 5. Write `} else {` on one line.
 
 Counter-example: an effect call inside a larger expression.
 
 ```
 screen Cart() {
-  state total: money plain = money(0, "INR")
+  state total: money plain = money(0, "EUR")
 
   action refresh() {
-    total = try await shop.total() ?? total
+    total = await shop.total() ?? total
   }
 }
 ```
 
-N1039 at line 5, column 13. Write `let fresh = try await shop.total()` on one line and `total = fresh` on
-the next.
+N1039 at line 5, column 13. Write `let fresh = await shop.total()` on one line and `total = fresh` on the
+next.
 
 ### 5.8 Functions and control flow
 
@@ -1511,8 +1876,8 @@ Example: a `match` in a view.
 ```
 match product {
   case .loading => ProgressView()
-  case .empty => EmptyState(title: "Nothing here")
-  case .failed => EmptyState(title: "Couldn't load")
+  case .empty => EmptyState("Nothing here")
+  case .failed => EmptyState("Couldn't load")
   case .loaded(p) =>
     ScrollView {
       Text(p.title, role: .title)
@@ -1523,7 +1888,7 @@ match product {
 Counter-example: an arm with no statement.
 
 ```
-molecule Status(delivery: Delivery) {
+component Status(delivery: Delivery) {
   match delivery {
     case .sending =>
     case .sent => Text("Sent")
@@ -1614,8 +1979,9 @@ Precedence, loosest first, and associativity:
 - An expression has no effect (P4). `try` and `await` occur only in an effect call (5.7).
 - `[]` is an empty list and `[:]` an empty map. `["a": 1]` is a map; `[1, 2]` is a list.
 - `p.with(price: x)` is a copy of the record `p` with the named fields replaced.
-- A lambda is only an argument: `filter(items, x => x.price > limit)`, `sort(items, (a, b) => a.price <
-  b.price)`. Its body is an expression.
+- A lambda is only an argument: `filter(items, x => x.price > limit)`, `any(items, x => x.isNew)`. Its body
+  is an expression. A lambda may take two parameters, `(a, b) => a.price < b.price`, but no built-in
+  function of this revision takes such a lambda (D36).
 - A binding reference passes a state that the callee may write: `Stepper("Quantity", value: $quantity)`. It
   occurs only as an argument or as a property value.
 - An implicit member, such as `.title` or `.failed(reason: .offline)`, is a case of the enumeration the
@@ -1693,7 +2059,7 @@ Statement[Test] :
 - A clause states a contract on its declaration, whoever wrote the body (chapter 10). `uses` lists what the
   body may draw or call. `may` lists the effects it may run; there is no wildcard. `must` and `never` state
   checks. `needs` lists the capabilities of a manifest. `limits` bounds a run-time prompt.
-- A phrase is a check word followed by its operands: `contain Button`, `shows "MRP"`, `length <= 280`. The
+- A phrase is a check word followed by its operands: `contain Button`, `shows "Was"`, `length <= 280`. The
   grammar accepts any word and any operands. Chapter 10 lists the check words and the operands each takes
   (G4).
 - An example gives inputs with `given` and checks with `expect`. Examples run (chapter 10).
@@ -1704,13 +2070,13 @@ Statement[Test] :
 Example: a drafted component. The hash is made up.
 
 ```
-molecule PriceBlock(price: money plain, original: money? plain) {
+component PriceBlock(price: money plain, original: money? plain) {
   uses PriceText, OriginalPriceText, Badge
   never contain Button
 
   example "discounted" {
-    given price: money(499.00, "INR"), original: money(799.00, "INR")
-    expect shows "MRP", shows Badge
+    given price: money(12.50, "EUR"), original: money(20.00, "EUR")
+    expect shows "Was", shows Badge
   }
 
   says """
@@ -1765,7 +2131,9 @@ Example: an app manifest, `app.nms`. Its property and entry names come from the 
 ```
 app Shop {
   edition: 1
-  locales: ["en", "hi", "ta", "te"]
+  locales: ["en", "ar", "de", "ja"]
+  sourceLocale: "en"
+  theme: "plain"
 
   needs camera
 
@@ -1780,6 +2148,7 @@ app Shop {
 
   backend shop {
     baseURL: "https://api.example.com/v1/"
+    route: .direct
   }
 }
 ```
@@ -1793,7 +2162,9 @@ common part, such as an expression statement, the parser reads that part once an
 
 Note: an implementation can check the claim with a test generated from the grammar.
 
-**The start of a member.** The first row that matches applies.
+**The start of a member.** The table applies to the lines of a MemberBlock, and the first row that matches
+applies. A line of a PropertyBlock, the block of an endpoint or an entry, is always a Property, so no row
+applies there: `body {` in an endpoint is N1030 at the `{`, where a `:` was expected.
 
 | First token | Second token | Member |
 |---|---|---|
@@ -1801,7 +2172,8 @@ Note: an implementation can check the claim with a test generated from the gramm
 | `.` | | N1038 |
 | a binary operator, `?` or `:` | | N1031 |
 | `persist` | `state` | StateMember |
-| a MemberKeyword | the token its production expects next: a name, a reserved word or a hard keyword after `state`, `derived`, `source`, `event`, `action`, `on`, `alert`, `uses`, `may`, `must`, `never`, `needs`, `limits`; a string after `preview` and `example`; a string or a block string after `says`, `instructions` and `asks`; `{` after `body`, `toolbar`, `bottom`; a GenHash after `gen` | that member; a reserved word or hard keyword in the name's place is then N1015 or N1016 |
+| the Identifier `body` | `{` | N1051 |
+| a MemberKeyword | the token its production expects next: a name, a reserved word or a hard keyword after `state`, `derived`, `source`, `event`, `action`, `on`, `alert`, `uses`, `may`, `must`, `never`, `needs`, `limits`; a string after `preview` and `example`; a string or a block string after `says`, `instructions` and `asks`; `{` after `toolbar` and `bottom`; a GenHash after `gen` | that member; a reserved word or hard keyword in the name's place is then N1015 or N1016 |
 | an Identifier | `:` | Property |
 | an Identifier | `(`, `NEWLINE` or `}` | SlotPlacement |
 | an Identifier | `.` | ViewCall with a qualified callee |
@@ -1858,6 +2230,7 @@ Note: an implementation can check the claim with a test generated from the gramm
 | A22 | In a view, is `on` or `slot` a slot placement? | Followed by an Identifier, it starts a handler or a slot fill, which only the block of a view call (an atom or a component) takes. Followed by anything else, it is a slot placement. |
 | A23 | Is `.private` a reserved word? | Not after the `.` of an implicit member or a pattern: there every lowercase name is a case name (5.9). Only a member access, `x.name`, refuses keywords and reserved words. |
 | A24 | Is `{` after `=>` a block? | Only as the empty arm `{}`. Any other token after that `{` is N1049. |
+| A25 | Is `navigate.back()` in a view an effect? | An effect runs only in an action (8.11.2). In A17's place, when the callee has exactly two names, its first name and the lowercase Identifier that A17 finds after its one `.`, and they are the two names of a built-in effect of 8.11.2, such as `navigate.back` or `share.show`, the code is N1052 and not N1038, with the span from the first name to the lowercase Identifier. A callee of three or more names stays N1038, as in `navigate.x.back()`, whose N1038 is at the `.` before `back`. It is detected where A17 detects N1038, and A17's rules for a NEWLINE and for a keyword after the `.` apply to it too. A capability's effect or an endpoint call in that place is N1038: the parser reads no vocabulary and no other file, so N1038's message says where such a call goes (5.12). |
 
 ### 5.12 Syntax diagnostics
 
@@ -1885,7 +2258,8 @@ When the parser cannot accept a token t, the code and its place are found in thi
   states in words: a code found by looking through a NEWLINE (step 1) is detected at the NEWLINE; N1037 at
   the `=>`; N1038 in A17 at the token after the lowercase name; N1039 at the token after the effect call,
   or at a `try` or `await` inside an expression; N1042 at the `=`; N1043 at the token after the callee;
-  N1044 at the token after the Expression; N1049 at the token after the `{`.
+  N1044 at the token after the Expression; N1049 at the token after the `{`; N1051 at the `{` after `body`;
+  N1052 at the token after the effect's second name (A25).
 
 Counter-example: the opening brace of a screen on the line after its head.
 
@@ -1896,12 +2270,12 @@ screen Brace()
 }
 ```
 
-N1032 at line 2, column 1.
+N1032 at line 2, column 1. Write `screen Brace() {` on one line.
 
 Counter-example: an arm in braces.
 
 ```
-molecule Status(delivery: Delivery plain) {
+component Status(delivery: Delivery plain) {
   match delivery {
     case .sent => { Text("Sent") }
     case _ => {}
@@ -1909,7 +2283,25 @@ molecule Status(delivery: Delivery plain) {
 }
 ```
 
-N1049 at line 3, column 19.
+N1049 at line 3, column 19. Write `case .sent => Text("Sent")`.
+
+Counter-example: a root view in a `body` block.
+
+```
+screen Home() {
+  body {
+    Text("Home")
+  }
+}
+```
+
+N1051 at line 2, column 3. The fix gives:
+
+```
+screen Home() {
+  Text("Home")
+}
+```
 
 | Code | Name | Kind | Span | What is wrong, and the fix |
 |---|---|---|---|---|
@@ -1920,9 +2312,9 @@ N1049 at line 3, column 19.
 | N1034 | doublePrefix | syntax | the second prefix | One prefix only. Write `x` for `!!x`. |
 | N1035 | misplacedComment | syntax | the comment | A comment where it cannot be kept (6.8). Move it to its own line. |
 | N1036 | missingLineBreak | syntax | the token that starts the second item | Two members, statements, fields or cases on one line. Put each on its own line. |
-| N1037 | parenthesizedLambda | syntax | from `(` to `=>` | A lambda with one parameter has no parentheses: `x => e`. |
-| N1038 | strayModifier | syntax | the `.` | A modifier follows a component call. |
-| N1039 | effectNotAlone | syntax | the `try` or `await` | An effect call stands alone, and `try` and `await` start it. Name its result with `let`, then use it. |
+| N1037 | parenthesizedLambda | syntax | from `(` to `=>` | A lambda with one parameter has no parentheses: `x => e`. The fix removes them. |
+| N1038 | strayModifier | syntax | the `.` | A modifier follows a component call. In A17's place the message also says that a call `x.e(…)` there may be an effect or an endpoint call, which runs from an event: write it in an `on` handler, such as `on tap { … }`. |
+| N1039 | effectNotAlone | syntax | the `try` or `await` | An effect call stands alone, and `await` starts it. Name its result with `let`, then use it. |
 | N1040 | emptyArm | syntax | the token after `=>` | An arm needs a statement. Write `{}` for an arm that does nothing. |
 | N1041 | typeClose | syntax | the `>=` | In a type, write `> =` with a space. |
 | N1042 | assignmentTarget | syntax | the left side | Only a name, or names joined by `.`, can be assigned. |
@@ -1932,7 +2324,10 @@ N1049 at line 3, column 19.
 | N1046 | fileName | structure | the first token of the file | The file's name does not fit its declaration, is not a valid Name, or differs from another file's name only in case (5.2). |
 | N1047 | duplicateImport | structure | the second import | Two imports with the same path or name. Remove one. |
 | N1048 | notAllowedHere | structure | the member's first token | The declaration does not take this member, takes fewer of it, or `public` stands where it cannot (5.3, 5.4). |
-| N1049 | bracedArm | syntax | the `{` | An arm's statements are not in braces. Write them after `=>` without braces; `{}` alone is the arm that does nothing. |
+| N1049 | bracedArm | syntax | the `{` | An arm's statements are not in braces. Write them after `=>` without braces; `{}` alone is the arm that does nothing. The fix removes the braces. |
+| N1051 | bodyBlock | syntax | the word `body` | A root view is written bare, without `body { }` (5.4). The fix deletes `body`, its `{` and its `}`, and moves the lines between them one level out. |
+| N1052 | effectInView | syntax | the effect's two names, such as `navigate.back` | An effect runs in an action, from an event, not in a view. Write it in an `on` handler of the call: `Button("Back") { on tap { navigate.back() } }`. |
+| N1053 | actionInView | structure | the slot placement's name | An action runs from an event, not in a view (5.6). The fix wraps the line in `on tap { … }`. |
 
 N1015 and N1016 (4.14) are also syntax errors. N1050 belongs to the formatter (6.1).
 
@@ -1951,7 +2346,7 @@ Parse(x) is the syntax tree of x together with its comments (6.8) and the blank 
 | FP1 | Idempotent | fmt(fmt(x)) equals fmt(x), byte for byte. |
 | FP2 | Meaning kept | The syntax tree of fmt(x), without comments, blank lines and positions, equals that of x after the changes listed in 6.2. If x compiles, fmt(x) compiles to the same IR, byte for byte, apart from any source positions the IR records. |
 | FP3 | One printer | fmt(x) equals Print(Parse(x)). The output depends on Parse(x) only, never on any other spacing of x: two files with equal Parse results print the same bytes. |
-| FP4 | Nothing lost | Every comment of x is in fmt(x) once, attached to the same item (6.8), with the same text apart from white space at its end and NFC (4.4). Every literal keeps its value apart from NFC. Every name keeps its spelling. |
+| FP4 | Nothing lost | Every comment of x is in fmt(x) once, attached to the same item (6.8), with the same text apart from white space at its end and NFC (4.4). Every literal keeps its value apart from NFC, and every name keeps its spelling, except in what 6.2 removes. What 6.2 removes holds no comment: item 3 leaves an argument list that holds one, and a comment in what items 7 and 8 remove would stand inside an item, which is N1035 (6.8). |
 
 - These rules define fmt(x) exactly. Two conforming formatters write the same bytes for every x.
 - A file that is not in the canonical format is not an error to the compiler: the compiler accepts every
@@ -1968,10 +2363,15 @@ The formatter changes only these. Each one is a second spelling of one meaning (
 2. Trailing commas: a broken bracket list has one after every element, and a list on one line has none
    (6.5).
 3. An empty argument list before a call block is removed: `ScrollView() { … }` becomes `ScrollView { … }`.
+   An argument list that holds a comment stays, and the comment makes it break (6.5, 6.8).
 4. The order of members (6.7), of the items in a call's block, an alert and an example (6.6), of modifiers
    (6.6) and of imports (6.10).
 5. How a literal is written: escapes, NFC and the unit of a duration (6.9).
 6. The line terminators, which become LF (4.1).
+7. A source's type is removed: `source x: loadable<T> = e` becomes `source x = e`. The type is the one its
+   endpoint gives (8.8.6). The formatter knows no endpoint, so it removes a written type whether or not it is
+   right; the compiler checks a type that is still written.
+8. A `try` directly before `await` is removed: `try await E` becomes `await E` (8.11.2). `try?` stays.
 
 The formatter never changes the order of declarations, statements, arguments, parameters, fields, cases,
 arms, elements, buttons or entries, the digits of a number, the parentheses an author wrote, a name, or
@@ -2000,7 +2400,7 @@ Tokens on one line have one space between them, except:
 |---|---|
 | after `(` and `[`, and before `)`, `]` and `,` | `f(a, b)`, `[1, 2]` |
 | before the `(` of Arguments, Parameters, PayloadNames, PatternNames and a case's fields, and before the `[` of an index | `Text("Hi")`, `screen Home()`, `case failed(reason: ErrorKind)`, `lines[0]` |
-| before and after a `.` that accesses a member: a PostfixOperation, a qualified name or a modifier | `p.title`, `p.with(price: x)`, `shop.Product`, `.lineLimit(2)` |
+| before and after a `.` that accesses a member: a PostfixOperation, a qualified name or a modifier | `p.title`, `p.with(price: x)`, `shop.Product`, `.padding(.small)` |
 | after a `.` that starts an implicit member, a pattern or a button's role; such a `.` has one space before it | `role: .title`, `case .a, .b`, `button "Cancel" role .cancel` |
 | before `:`, except in a conditional | `title: "Home"`, `T: ordered`, `["a": 1]` |
 | inside `<` and `>` and before `<` | `list<Product>`, `first<T: ordered>(items: list<T>)` |
@@ -2084,6 +2484,10 @@ func discounted(
 - An **inline block** is printed on its header's line: `on tap { open(contact) }`. It is used only for the
   block of an `on` handler or an alert `button`, and only when the block holds one statement with no block,
   no modifier, no comment and no broken list, and the line fits in 100.
+- An **inline call block** is printed on its call's line: `Button("Add") { on tap { add() } }`. It is used
+  only when the call's block holds one item, an `on` handler printed with an inline block, no comment stands
+  in the call's block, and the call's line, with its arguments and block, fits in 100. Otherwise the block is
+  printed as above. The call's modifiers then follow one level deeper, by the rule for modifiers below.
 - In a call's block, view statements come first, then slot fills, then `on` handlers. Each kind keeps its
   order.
 - In an alert, properties come before buttons. In an example, `given` lines come before `expect` lines.
@@ -2096,17 +2500,23 @@ follow on their own lines at one more level. An arm that does nothing is `case .
 **Modifiers.**
 
 - Each modifier is on its own line.
-- Modifiers are sorted by name, in code point order; two with the same name keep their order. They are
-  keyed, not ordered (chapter 8): a sorted list shows that order means nothing.
+- Modifiers are printed in the order a runtime applies them (11.6, rule 7), the first applied first:
+  `padding`, `frame`, `surface`, `legibilityScrim`, `skeleton`, `concealed`, `disabled`,
+  `privacySensitive`, `a11y`. Then come `fallback` and `id`, which are not applied around the view, and
+  then any other name, in code point order. Two with the same name keep their order.
+- So the text reads from the view outwards: `.padding(.medium)` above `.surface(.card)` means the card
+  holds the padding. Modifiers are keyed, not ordered (8.9.3): the order a source writes them in has no
+  effect, so the formatter prints the one that shows what a runtime does.
 - If the last line of the call starts with its closing `}` or `)`, its modifiers are at the call's indent.
   Otherwise they are one level deeper.
 
 ```
 VStack {
   Text(product.title, role: .title)
-    .lineLimit(2)
+    .a11y(isHeader: true)
 }
 .padding(.medium)
+.surface(.card)
 ```
 
 **Blank lines.** No line is blank except where these rules put one, and no two blank lines are adjacent.
@@ -2140,7 +2550,7 @@ diffs; the order of statements is behaviour, so it never changes.
 | 5 | `source`, `state` and `persist state`, `derived` |
 | 6 | `on`, `action`, `alert` |
 | 7 | entries |
-| 8 | a component's root view, `body`, `toolbar`, `bottom` |
+| 8 | the root view, `toolbar`, `bottom` |
 | 9 | `preview` |
 | 10 | `instructions`, `asks`, `limits` |
 | 11 | `says`, `gen` |
@@ -2184,7 +2594,7 @@ Every other comment attaches to one item, by the first rule that applies:
    comments print on their own lines, directly above the item, at its indent. A blank line between two of
    them is kept as one, except in a broken list (6.6); a blank line between the last of them and the item is
    removed. A leading comment moves with its item when 6.6 or 6.7 reorders: a comment above a modifier stays
-   above that modifier after sorting.
+   above that modifier after reordering.
 3. **Dangling.** An own-line comment with no next item in its list prints after the last item, at the
    indent of the list's items, with one blank line before it if the source had one, except in a broken list
    (6.6). In a bracket list it makes the list break.
@@ -2194,7 +2604,7 @@ Every other comment attaches to one item, by the first rule that applies:
    expression.
 5. **After a call.** A trailing comment after the last token of a view call's arguments or block, when
    modifiers follow it, attaches to that view call. It prints at the end of the line that holds that token,
-   so it stays there when the modifiers below it are sorted.
+   so it stays there when the modifiers below it are reordered.
 6. **Trailing.** A trailing comment after any other token attaches to the innermost item that ends at that
    token, or at the `,` after it. It prints at the end of that item's last line.
 
@@ -2208,9 +2618,7 @@ Example: comments with a blank line before the first declaration form the header
 
 // The home screen.
 screen Home() {
-  body {
-    Text("Home")
-  }
+  Text("Home")
 }
 ```
 
@@ -2221,9 +2629,7 @@ comments lead the declaration and the file has no header:
 // Shop screens.
 // The home screen.
 screen Home() {
-  body {
-    Text("Home")
-  }
+  Text("Home")
 }
 ```
 
@@ -2299,16 +2705,14 @@ Example: a file as written.
 import shop "acme/shop"
 import format "acme/format"
 screen Product(productID: id plain) {
-  body {
-    ScrollView() {
-      Text(product.title,role:.title).lineLimit(2)
-      Text(format.price(product.price), role: .headline)
-      Text("Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.", role: .caption) // promise
-    }
+  ScrollView() {
+    Text(product.title,role:.title).padding(.small)
+    Text(format.price(product.price), role: .headline)
+    Text("Free delivery on all orders this week. Order within the hour for delivery tomorrow.", role: .caption) // promise
   }
   state quantity: integer in 1...20 plain = 1
   title: "Product"
-  source product: Product = shop.product(id: productID)
+  source product: loadable<Product> = shop.product(id: productID)
   action addToCart() {
     isAdding = true
     do {
@@ -2335,14 +2739,14 @@ import shop "acme/shop"
 screen Product(productID: id plain) {
   title: "Product"
 
-  source product: Product = shop.product(id: productID)
+  source product = shop.product(id: productID)
   state quantity: integer in 1...20 plain = 1
   state isAdding: bool plain = false
 
   action addToCart() {
     isAdding = true
     do {
-      let receipt = try await shop.addToCart(productID: productID, quantity: quantity)
+      let receipt = await shop.addToCart(productID: productID, quantity: quantity)
       app.cartCount = receipt.lineCount
     } catch {
       alert.show(addFailed)
@@ -2356,23 +2760,22 @@ screen Product(productID: id plain) {
     button "OK"
   }
 
-  body {
-    ScrollView {
-      Text(product.title, role: .title)
-        .lineLimit(2)
-      Text(format.price(product.price), role: .headline)
-      Text(
-        "Free delivery on orders over 499 rupees. Order within the hour for delivery tomorrow.",
-        role: .caption,
-      ) // promise
-    }
+  ScrollView {
+    Text(product.title, role: .title)
+      .padding(.small)
+    Text(format.price(product.price), role: .headline)
+    Text(
+      "Free delivery on all orders this week. Order within the hour for delivery tomorrow.",
+      role: .caption,
+    ) // promise
   }
 }
 ```
 
 What changed: the imports are sorted and a blank line follows them; the members are in group order (6.7);
-`ScrollView()` lost its empty `()`; the modifier is on its own line; the long call broke at its argument
-list and kept its trailing comment; the `finally` block and the alert are on lines of their own.
+the source lost its type; `try` before `await` is gone; `ScrollView()` lost its empty `()`; the modifier is
+on its own line; the long call broke at its argument list and kept its trailing comment; the `finally` block
+and the alert are on lines of their own.
 
 ### 6.12 Format diagnostics
 
@@ -2438,10 +2841,14 @@ A **Span** is an object with four integers, counted as 3.6 defines:
 - An **error** refuses the project. A compiler that reports one writes no IR. A runtime that reports one
   loads nothing from the bundle.
 - A **warning** says that something is likely wrong. The project is still accepted, and the IR is the same
-  as without the warning.
-- Each code has one severity, stated where the code is defined. One code differs by build, as in 0.1 §14:
-  N0601 is an error when the compiler builds for release and a warning otherwise. A runtime always checks as
-  a release build.
+  as without the warning, except that a debug build writes the format string (the text of the source
+  locale) as each missing translation (8.7.3), so the bundle still passes a runtime's check.
+- Each code has one severity, stated where the code is defined. Three codes differ by build: N0601, as in
+  0.1 §14, N0702 and N1110 are errors when the compiler builds for release and warnings otherwise. A
+  release build of a runtime checks as release, whatever it is asked; a debug build checks as its host asks
+  (0.1 §14). So a text not yet translated (N0702), a name not yet read (N1110) and a screen nothing reaches
+  (N0601) all let a debug build run: the debug build fills the translation, no name reaches the IR, and a
+  runtime that checks as debug warns of the screen as the compiler did. A release build refuses each of them.
 - No option, setting or annotation changes a severity or hides a diagnostic.
 
 ### 7.4 Order
@@ -2528,10 +2935,10 @@ A code is `N`, two digits for its group and two digits for its place in the grou
 | N0101 to N0801 | 0.1 §14, with the IR rules of chapter 11 |
 | N0901 to N0902 | 8.13 |
 | N1001 to N1023 | 4.14 |
-| N1030 to N1049 | 5.12 |
+| N1030 to N1049, N1051 to N1053 | 5.12 |
 | N1050 | 6.12 |
 | N1101 to N1110 | 8.13 |
-| N1201 to N1207 | 8.13 |
+| N1201 to N1208 | 8.13 |
 | N1901 | 10.1 |
 
 Each table gives the code, its name, its kind, its span and its fix. This chapter does not repeat them.
@@ -2613,16 +3020,19 @@ count for the first-error rule of 2.3 are those of steps 1 to 3 when any file ha
 otherwise. The first diagnostic of a refused project is the first error of the first file, in the order of
 7.4, that has an error that counts.
 
-**The vocabulary** (1.6) is an input of the check. It holds what the host registered, as 0.1 §13 lists:
+**The vocabulary** (1.2) is an input of the check. It holds what the host registered, as 0.1 §13 lists:
 atoms with their properties, slots and events; capabilities; data providers; native screens; record and
-enumeration types. For each atom it also says which one property, if any, is written without a label (8.9.2).
+enumeration types. For each atom it also says which one property, if any, is written without a label (8.9.2),
+and it lists the roles it adds to `SurfaceRole` and the permissions it adds to `Permission` (8.5.1). An atom
+whose registration names no such property has none: each of its properties is written with its label.
 How a compiler obtains the vocabulary is outside this document. It MUST be the vocabulary of the host the
 bundle is built for.
 
-**Counter-examples.** A counter-example in this chapter that shows one file is checked as a debug build of
-a project that holds that file and the corpus files: this manifest, a screen `Home`, the theme `plain` and
-the catalog `Corpus.xcstrings`. Chapter 12 gives these files and the vocabulary of the corpus, which
-registers every atom a counter-example calls. A counter-example that shows several files names each one.
+**Counter-examples.** A counter-example in this chapter that shows one file is checked as a debug build, or as
+a release build where it says so, of a project that holds that file and the corpus files: this manifest, a
+screen `Home`, the theme `plain` and the catalog `Corpus.xcstrings`. Chapter 12 gives these files and the
+vocabulary of the corpus, which registers every atom a counter-example calls. A counter-example that shows
+several files names each one.
 
 ```
 app Corpus {
@@ -2657,9 +3067,9 @@ The M1 subset is the set of constructs whose meaning this revision defines. Each
 | Construct | Rules | What it expresses in 0.1 |
 |---|---|---|
 | the manifest `app.nms`: properties, `needs`, `state`, `persist state`, and the entries `tab`, `backend`, `link` and `deepLink` | 8.8.1 | the manifest (§5) |
-| `screen` with parameters, properties, `state`, `source`, `action`, `on`, `alert`, `body`, `toolbar` and `bottom` | 8.8.2 | a screen (§6) |
-| `molecule`, `organism` and `template` with value parameters and one root view | 8.8.3 | a fragment (§6) |
-| `type` and `enum` without type parameters, and cases without payloads | 8.8.4 | records and enumerations (§9) |
+| `screen` with parameters, properties, `state`, `source`, `action`, `on`, `alert`, a root view, `toolbar` and `bottom` | 8.8.2 | a screen (§6) |
+| `component` with value parameters and one root view | 8.8.3 | a fragment (§6) |
+| `type` and `enum` without type parameters, and cases without payloads, in a library file or as own types (5.2) | 8.8.4 | records and enumerations (§9) |
 | `endpoint`, and `source` members that call one | 8.8.5, 8.8.6 | endpoints and sources (§9) |
 | calls of atoms and components, modifiers, and `if`, `for` and `match` in views | 8.9, 8.10 | nodes (§7) |
 | the action statements of 8.11 | 8.11 | actions (§8) |
@@ -2675,10 +3085,10 @@ revision gives for it.
 A project of this revision is an app. Its folder holds:
 
 - `app.nms`, the manifest. A project without one is N0201. An `app.nms` in any other folder is N0202.
-- declaration files of screens and components, and library files of `type`, `enum` and `endpoint`
-  declarations (5.2). A source file may be in the project's folder or in a folder inside it, other than the
-  folders `themes`, `data` and `fixtures` at the top of the project. A `.nms` file anywhere inside those
-  three is N0202, with no span (7.1): it is never read. A source file's folder plays no part in what it
+- declaration files of screens and components, with their own types, and library files of `type`, `enum` and
+  `endpoint` declarations (5.2). A source file may be in the project's folder or in a folder inside it, other
+  than the folders `themes`, `data` and `fixtures` at the top of the project. A `.nms` file anywhere inside
+  those three is N0202, with no span (7.1): it is never read. A source file's folder plays no part in what it
   means (9.1);
 - **resource files**, in the 0.1 format: `themes/<id>.namus.json`, the settings file the manifest names,
   the String Catalog `<stringTable>.xcstrings`, bundled content `data/<name>.json`, and the folder
@@ -2690,6 +3100,10 @@ Any other file, except a hidden one, is N0202 (0.1 §1).
 atoms, native screens, record types and enumeration types of the vocabulary, share one set of TypeNames. A
 TypeName declared twice is N0318 at the second name, in the order of 7.4. Two declarations of one library
 file with the same lower name are N0318 in the same way.
+
+So a record and the screen that shows it need two names. Choose one way for a project and keep to it. The
+shop example (12.5) names the screen after the thing, `Product`, and the record after what it holds,
+`ProductDetail`.
 
 Counter-example: `catalog.nms`.
 
@@ -2703,22 +3117,22 @@ type Product {
 }
 ```
 
-N0318 at line 5, column 6.
+N0318 at line 5, column 6. Write one `type Product` that holds both fields.
 
-**Rule: one file per id.** Each screen, component and library file writes one file of the bundle, named by
-its id (9.1). Two screens, two components or two library files whose ids are the same when ASCII letter case
-is ignored are N0318 at the second, in the order of 7.4: at its name for a screen or a component, and at its
-first token for a library file. So `screen Abc` and `screen ABc` are refused in any two folders: they would
-write `screens/abc.namus.json` and `screens/aBc.namus.json`, which a file system that ignores case keeps as
-one file. So are `catalog.nms` and `shop/catalog.nms`, which would both write `data/catalog.namus.json`.
+**Rule: one file per id.** Each screen, component and library file writes one file of the bundle, named by its
+id (9.1), and a declaration file with own types writes a data file too, with the id of its screen or component
+(9.5.4). Two screens, two components or two data files whose ids are the same when ASCII letter case is
+ignored are N0318 at the second, in the order of 7.4: at its name for a screen or a component, at its first
+token for a library file, and at the name of its first own type for a declaration file. So `screen Abc` and
+`screen ABc` are refused in any two folders: they would write `screens/abc.namus.json` and
+`screens/aBc.namus.json`, which a file system that ignores case keeps as one file. So are `catalog.nms` and
+`shop/catalog.nms`, which would both write `data/catalog.namus.json`.
 
 Counter-example: two files. `Abc.nms`:
 
 ```
 screen Abc() {
-  body {
-    Text("A")
-  }
+  Text("A")
 }
 ```
 
@@ -2726,17 +3140,19 @@ screen Abc() {
 
 ```
 screen ABc() {
-  body {
-    Text("B")
-  }
+  Text("B")
 }
 ```
 
-N0318 in `more/ABc.nms` at line 1, column 8.
+N0318 in `more/ABc.nms` at line 1, column 8. Rename one of the two, so the names differ by more than case.
 
-**Rule: names the language keeps.** The lower names of 8.4.1's first two rows (the roots and the effect
-areas), and the first name of every capability in the vocabulary, are kept. A library file whose base name is
-one of them is N0319, with the span of the file's first token.
+**Rule: names the language keeps.** The roots `app`, `settings` and `env`, the effect areas (8.4.1), and the
+first name of every capability in the vocabulary are kept. A library file whose base name is one of them is
+N0319, with the span of the file's first token: `share.show(…)` could then call the file or the effect. A
+state, a parameter or any other name may still take the name of an effect area or the first name of a
+capability: these are known only by their place, so they hide nothing (8.4.1). The roots are names in the
+language's scope, so a state, a parameter or any other name of a scope (8.4.1) that is `app`, `settings` or
+`env` hides one, which is N1103 (8.4.4).
 
 Counter-example: `share.nms`.
 
@@ -2746,7 +3162,7 @@ type Post {
 }
 ```
 
-N0319 at line 1, column 1.
+N0319 at line 1, column 1. Name the file for what it holds, such as `posts.nms`.
 
 ### 8.4 Names and scopes
 
@@ -2757,28 +3173,74 @@ A scope is a set of names. Scopes nest. The table lists them from the outermost.
 | Scope | Names it holds | Where they are visible |
 |---|---|---|
 | the language | the roots `app`, `settings` and `env` | everywhere |
-| the language | the effect areas `alert`, `data`, `link`, `navigate`, `permission`, `share`, `state` and `theme` | everywhere; an effect is called only in an action (8.11.2) |
-| the vocabulary | atoms, native screens, record and enumeration types, and the first name of each capability | everywhere |
-| the project | screens, components, records and enumerations; each library file, by its base name | everywhere |
+| the vocabulary | atoms, native screens, and record and enumeration types | everywhere |
+| the project | screens, components, and the records and enumerations of library files | everywhere |
+| a declaration file | its own types (5.2) | in that file |
 | a declaration | its parameters, and its `state`, `source`, `action` and `alert` members | in the declaration |
 | an endpoint | its parameters | in its property block |
 | a `for` | its element name and its position name | in its `key` expression and its block |
 | a `match` arm | its payload name | in the arm's statements |
 | a lambda | its parameter | in its body |
-| an effect result | the name of `let n = try await …` | in the statements after it, to the end of its block |
+| an effect result | the name of `let n = await …` | in the statements after it, to the end of its block |
 | a `catch` | its name, if it has one | in the `catch` block |
 
 Where D35 applies, a result name or a `catch` name is still visible and resolves, and reading it is N1901
 (10.2): the read is chapter 10's, not an unknown name.
 
-Built-in functions (8.5.6) are not names in a scope. They are recognised by their name in the callee of a
-call, and a declaration or member may have the same name. So `count(xs)` inside an expression always calls
-the function. A call statement `n()` in an action runs the action `n` when the declaration has one.
-Otherwise:
+An own type is one of the project's TypeNames (8.3), so no other declaration may take its name, but only its
+own file sees it. Another file that names it is N0312, and the type is not among the candidates there
+(8.4.3). The message says which file declares it: to share it, move it into a library file. A value of an own
+type may still reach another file without its name being written, as `.new` does in `Badge(kind: .new)`.
+
+Counter-example: two files. `SignIn.nms`:
+
+```
+screen SignIn() {
+  state problem: Problem plain = .none
+
+  Text("Sign in")
+}
+
+enum Problem {
+  case none
+  case wrongDetails
+}
+```
+
+`Help.nms`:
+
+```
+screen Help(problem: Problem plain) {
+  Text("Help")
+}
+```
+
+N0312 in `Help.nms` at line 1, column 22. `Problem` is an own type of `SignIn.nms`. Declare `enum Problem` in
+a library file, such as `account.nms`, so both screens can name it.
+
+**Entry names.** The name of a manifest's entry, a tab, a backend or a link (8.8.1), is in no scope. It is
+written only as an implicit member where its word is expected, such as `.settings` in
+`navigate.tab(.settings)` (8.4.3). So it hides nothing, and nothing hides it: with `tab settings`, the root
+`settings` still reads the settings file.
+
+**Names known by their place.** These are not names in a scope:
+
+- the built-in functions (8.5.6), recognised by their name in a callee of one name, `count(xs)`;
+- the **effect areas**, the first names of the built-in effects of 8.11.2: `alert`, `data`, `link`,
+  `navigate`, `permission`, `share`, `state` and `theme`;
+- the first name of each capability in the vocabulary;
+- each library file, by its base name.
+
+The last three are recognised as the first name of a callee of two or more names, `x.e(…)`, and of a
+`source` value `l.e(…)`, and nowhere else. So a declaration, a member or any other name may have the same
+name, and hides nothing (8.4.4): with `state theme: string plain = "dark"`, `theme` is the state and
+`theme.choose("night")` still calls the effect. Adding a library file never breaks a name another file
+declares. So `count(xs)` inside an expression always calls the function. A call statement `n()` in an action
+runs the action `n` when the declaration has one. Otherwise:
 
 - When `n` is a built-in function, or a name visible there that is not an action, such as a state, a
-  parameter, a source, a root or an effect area, the statement is N1107, with the span of `n`: a function
-  as a statement does nothing (8.11.2), and a value cannot be run.
+  parameter, a source or a root, the statement is N1107, with the span of `n`: a function as a statement
+  does nothing (8.11.2), and a value cannot be run.
 - When `n` is neither, it is an unknown action, N0308, with the actions of the declaration as candidates
   (8.4.3).
 
@@ -2792,7 +3254,12 @@ Resolve(name, place):
      7.5.
 ```
 
-A path `a.b` resolves `a`, then `b` inside what `a` names:
+A path `a.b` resolves `a`, then `b` inside what `a` names. In a callee of two or more names, `a` is first
+matched against the names known by their place (8.4.1): an effect area, the first name of a capability, or a
+library file. Only when it is none of these is `a` resolved in the scopes, as Resolve does. So
+`env.locale(1)`, and `p.title(1)` with `p` a parameter, name values and are N1107 (8.5.6). A first name that
+neither finds gives the code and the candidates of its row of 8.4.3: N0304 for a `source` value, and N0407
+for any other callee.
 
 | `a` names | `b` names | If there is none |
 |---|---|---|
@@ -2805,6 +3272,11 @@ A path `a.b` resolves `a`, then `b` inside what `a` names:
 | a value of type `money` | `amount` (a `decimal`) or `currency` (a `string`) | N0407 |
 | a value of type `image` | `url` or `label` (each a `string`) | N0407 |
 | a source | `isRefreshing` or `hasMore` (each a `bool`) | N0407 |
+| an error (8.5.1) | `kind` (an `ErrorKind`) | N0407 |
+| any other value, such as a list | nothing | N0407 |
+
+A list has no fields. When the name after its `.` is a built-in function (8.5.6), as in `items.count`, the
+message of N0407 says to call it: `count(items)`.
 
 #### 8.4.3 What an unknown name is reported as
 
@@ -2829,7 +3301,7 @@ CaseName without its `.`; for a name given by a string, the string literal.
 | a source: the argument of `data.reload` or `data.loadMore` | N0303 unknownSource | the sources of the screen |
 | a view call (8.9.1) | N0311 unknownComponent | the atoms of the vocabulary and the components of the project |
 | a screen, where 8.9.1 takes one | N0301 unknownScreen | the screens of the project and the native screens of the vocabulary |
-| a type, and a TypeName in any other place | N0312 unknownType | the names of 4.10.5 other than `map` and `result`, and the records and enumerations of the project and of the vocabulary |
+| a type, and a TypeName in any other place | N0312 unknownType | the names of 4.10.5 other than `map` and `result`, the records and enumerations of the vocabulary, and those of the project that are visible there (8.4.1) |
 | the first name of a `source` value `l.e(…)` | N0304 unknownEndpoint | the library files |
 | the first name of any other callee of two or more names, `x.e(…)`: an effect call, or a call in an expression (8.5.6) | N0407 | the effect areas, the first name of each capability, and the library files |
 | a call statement `a()` | N0308 unknownActionList | the actions of the declaration |
@@ -2847,34 +3319,43 @@ screen Counter() {
     count = cuont + 1
   }
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }
 ```
 
 N0407 at line 5, column 13. Its candidates are `count`, `env`, `app` and `settings`, in that order (7.10).
+Write `count = count + 1`.
 
 #### 8.4.4 Rule: no name hides another
 
-Two members, parameters or entries of one scope with the same name are N0318 at the second. A name that a
-scope introduces MUST NOT be a name already visible at that place from an enclosing scope; that is N1103 at
-the new name, with the hidden name as a related location. So no name in a file can mean two things, and a
-reader never has to work out which of two declarations a name reads.
+Two members or parameters of one scope, or two entries of one word (8.8.1), with the same name are N0318
+at the second. A name that a scope introduces MUST NOT be a name already visible at that place from an
+enclosing scope; that is N1103 at the new name, with the hidden name as a related location when a file
+declares it. A root or a name of the vocabulary has no such location. So no name in a file can mean two
+things, and a reader never has to work out which of two declarations a name reads.
 
 Counter-example: a `for` name that hides a parameter.
 
 ```
 screen Tags(items: list<string> plain) {
-  body {
-    for items in items key items {
-      Text(items)
-    }
+  for items in items key items {
+    Text(items)
   }
 }
 ```
 
-N1103 at line 3, column 9.
+N1103 at line 2, column 7. Write another name for the element: `for item in items key item`.
+
+Example: a state named as an effect area. The effect areas are not names in a scope (8.4.1), so the state
+hides nothing.
+
+```
+screen Look() {
+  state theme: string plain = "dark"
+
+  Text("{theme}")
+}
+```
 
 #### 8.4.5 Rule: every name is read
 
@@ -2883,15 +3364,19 @@ A name that a statement or a pattern gives only so that something can read it MU
 - the payload name of `.loaded` or `.failed` in a `match` arm;
 - the name of a `catch`;
 - the position name of a `for`;
-- the name of `let n = try await …`.
+- the name of `let n = await …`.
 
 A name that nothing in its scope reads is N1110, with the span of the name. Leave it out: `case .loaded =>`,
-`} catch {`, `for e in xs key k`, `try await E`. So each statement has one spelling, and every name a reader
-sees is used. The grammar requires the element name of a `for` and the parameter of a lambda, so this rule
+`} catch {`, `for e in xs key k`, `await E`. So each statement has one spelling, and every name a reader sees
+is used. The grammar requires the element name of a `for` and the parameter of a lambda, so this rule
 does not apply to them.
 
-Counter-example: a `catch` that names an error it does not read. `app.nms` is the corpus manifest with
-`needs permission.request` added, and `Camera.nms` is:
+N1110 is an error in a release build and a warning in a debug build (7.3), so a block whose name is not
+read yet still runs while it is being written. Its fix (7.6) deletes the name: `(v)` after `.loaded`, the
+name after `catch`, the `, i` of a `for`, or `let n =` before `await`.
+
+Counter-example: a `catch` that names an error it does not read, checked as a release build. `app.nms` is
+the corpus manifest with `needs permission.request` added, and `Camera.nms` is:
 
 ```
 screen Camera() {
@@ -2899,20 +3384,18 @@ screen Camera() {
 
   action ask() {
     do {
-      let granted = try await permission.request("camera")
+      let granted = await permission.request(.camera)
       isAllowed = granted
     } catch error {
       isAllowed = false
     }
   }
 
-  body {
-    Text("Camera")
-  }
+  Text("Camera")
 }
 ```
 
-N1110 in `Camera.nms` at line 8, column 13.
+N1110 in `Camera.nms` at line 8, column 13. Write `} catch {`.
 
 ### 8.5 The type system
 
@@ -2926,11 +3409,14 @@ The built-in types are those of 0.1 §3, with two more that only the language us
 | `list<T>` | a list of `T` | anywhere a type goes; a list of lists or of optional values is chapter 10's (D45) |
 | `T?` | a `T`, or nothing (`null`) | anywhere a type goes, for any `T` that is not optional |
 | `text` | words for a person to read | only as the type of a property of the vocabulary or of a table of this chapter |
-| `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded(T)` or `.failed(ErrorKind)` | only as the type of a `source` |
+| `loadable<T>` | the phase of a source: `.loading`, `.empty`, `.loaded` with a `T`, or `.failed` with an error (below) | only as the type of a `source`, which the source need not write (8.8.6) |
 
 `ErrorKind` is the enumeration of the error kinds a 0.1 runtime gives `error.kind`: `refused`, `cancelled`,
 `failed`, `offline` and `permissionDenied`. Like every built-in enumeration it is open (G8), so a later
-revision may add a kind. `map` and `result` are chapter 10's.
+revision may add a kind. An **error** is what an effect that finishes later, or a source, fails with: a
+value whose one field, `kind`, is an `ErrorKind` (8.4.2). The payload name of `.failed` (8.10.5) and the
+name of a `catch` (8.11.3) each name an error, so both read its kind as `e.kind`. `map` and `result` are
+chapter 10's.
 
 **Built-in records** are records the language declares for the values of a few properties. Their names are
 TypeNames only in the property that takes them, so a project may declare a type with the same name. Their
@@ -2961,18 +3447,27 @@ neither kind is a type that a source can write (8.5.2).
 | `LinkParameter` | `id`, `string` | a link's `params` |
 | `Method` | `get`, `post`, `put`, `patch`, `delete` | an endpoint's `method` |
 | `PaddingEdge` | `top`, `bottom`, `leading`, `trailing`, `horizontal`, `vertical` | the `edges` of the `padding` modifier |
+| `Permission` | `notifications`, `location`, `camera`, `microphone`, `contacts`, `bluetooth`, and the permissions the vocabulary adds | `permission.request` |
 | `PresentStyle` | `sheet`, `fullScreen` | `navigate.present` |
-| `Route` | `direct`, `private`, `switchable` | a backend's `route`, with the meaning 0.1 gives each; `private` never falls back to a direct route |
+| `Route` | `direct`, `private`, `switchable` | a backend's `route`: how its requests travel (11.6, rule 10); `private` never falls back to a direct route |
 | `ScrimEdge` | `top`, `bottom` | the `legibilityScrim` modifier |
 | `Sizing` | `fill`, `fit` | the `width` and `height` of the `frame` modifier |
 | `Spacing` | `xxSmall`, `xSmall`, `small`, `medium`, `large`, `xLarge`, `xxLarge`, `xxxLarge`: the spacings of the theme (0.1 §7) | the `padding` modifier, and atoms of the vocabulary that take a spacing |
-| `SurfaceRole` | `background`, `card`, `field`, `chip`, `bar`, `floatingControl`, `sheet`, `menu`, `overlayOnMedia`, `outgoingBubble`, `incomingBubble` | the `surface` modifier |
+| `SurfaceRole` | `background`, `card`, `field`, `chip`, `bar`, `floatingControl`, `sheet`, `menu`, `overlayOnMedia`, and the roles the vocabulary adds | the `surface` modifier |
 | `TabRole` | `search` | a tab's `role` |
 | `TitleDisplay` | `inline`, `large` | a screen's `titleDisplay` |
 | `ToolbarPlacement` | `primaryAction`, `secondaryAction`, `cancellationAction`, `confirmationAction`, `principal` | `ToolbarItem` |
 
 The entries of the manifest also form enumerations: one case for each `tab`, each `backend` and each `link`,
 named by the entry. So `.home` names a tab where a tab is expected (8.11.2).
+
+**Cases a vocabulary adds.** A vocabulary MAY add roles to `SurfaceRole` and permissions to `Permission`,
+and cases to no other built-in enumeration (G9). A permission it adds is one that a capability it registers
+asks for (0.1 §13). An added case is a case like the others: an implicit member where its enumeration is
+expected, and a candidate where a case is misspelled (8.4.3). IR 0.1 carries only the roles and the
+permissions that 8.12 lists, so an added case it does not carry is N0111, with the span of the implicit
+member from its `.`, wherever the member is written, a branch of `? :` included. This is an error of step 3
+of 8.1.
 
 #### 8.5.2 Type expressions
 
@@ -2992,13 +3487,11 @@ Counter-example: a type nothing declares.
 screen Shirt() {
   state size: Sizes plain = .small
 
-  body {
-    Text("Shirt")
-  }
+  Text("Shirt")
 }
 ```
 
-N0312 at line 2, column 15.
+N0312 at line 2, column 15. Declare `enum Sizes`, with a case `small`, in a library file (8.8.4).
 
 #### 8.5.3 Refinements
 
@@ -3038,13 +3531,11 @@ Counter-example: bounds in the wrong order.
 screen Pages() {
   state page: integer in 5...1 plain = 5
 
-  body {
-    Text("{page}")
-  }
+  Text("{page}")
 }
 ```
 
-N0110 at line 2, column 23.
+N0110 at line 2, column 23. Write `in 1...5`.
 
 Counter-example: an assignment past the bound.
 
@@ -3056,15 +3547,11 @@ screen Order() {
     quantity = 50
   }
 
-  body {
-    Button("Fill") {
-      on tap { fill() }
-    }
-  }
+  Button("Fill") { on tap { fill() } }
 }
 ```
 
-N0417 at line 5, column 16.
+N0417 at line 5, column 16. Write a value from 1 to 20, such as `quantity = 20`.
 
 #### 8.5.4 Values and literals
 
@@ -3100,13 +3587,11 @@ Counter-example: a string where an integer is expected.
 screen Counter() {
   state count: integer plain = "one"
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }
 ```
 
-N0401 at line 2, column 32.
+N0401 at line 2, column 32. Write `state count: integer plain = 1`.
 
 **Rule: an id literal is an id.** A string literal stands as an `id` only when its value is an id of 0.1 §3:
 1 to 128 Unicode scalars, none of them white space, which is a scalar with the property `White_Space` in
@@ -3126,13 +3611,11 @@ Counter-example: an empty id.
 screen Pick() {
   state picked: id plain = ""
 
-  body {
-    Text("Pick")
-  }
+  Text("Pick")
 }
 ```
 
-N0401 at line 2, column 28.
+N0401 at line 2, column 28. For an id not known yet, write `state picked: id? plain = null`.
 
 #### 8.5.5 Operators
 
@@ -3218,7 +3701,7 @@ The functions are the closed list of 0.1 §4, with `count` taking one argument a
   - anything else is N1107. That is a value, since no value can be called: `env.locale(1)`, or `p.title(1)`
     with `p` a parameter. It is also an endpoint without `backend`, which is not an effect:
     `Text(live.feed())` with `feed` a socket endpoint. As an action statement such a call is N1107 too, with
-    or without `try await`, and no N1206 follows.
+    or without `await`, and no N1206 follows.
 - A lambda is allowed only as the argument the table shows. In M1 it has one parameter, and its body does
   not read the parameter of an enclosing lambda (chapter 10).
 - As in 0.1 §4, a text function never gives words to show: `length` and the others read text and give a
@@ -3235,9 +3718,35 @@ A **constant** is an expression whose value is known without running anything:
 - `date(s)` with `s` a string literal that is a date and time with an offset, as RFC 3339 defines;
 - a list literal whose elements are constants.
 
-A place that takes a constant: the initial value of a `state`, the value of a property whose table says
-"constant", and a property of an atom that the vocabulary declares constant (0.1 §7). Anything else there is
-N0415.
+A place that takes a constant: the initial value of a `state`; the value of a property, or of a field of a
+built-in record (8.5.1), whose table says "constant"; a property of an atom that the vocabulary declares
+constant (0.1 §7); and the argument of `permission.request` (8.11.2). Anything else there is N0415. IR 0.1
+writes each of them as a literal, the part of a screen that exists before anything runs, and a compiler
+computes no expression at build time.
+
+So a state cannot yet start from a parameter, from `env.now` or from loaded data (1.7). To start it from a
+parameter or from `env.now`, set it when the screen first appears, and keep a second state that says it is
+set, so the person's changes stay when the screen appears again. To start it from loaded data, set it in the
+handler of the control that starts the edit, in the `.loaded` arm of the source's `match`, where the value
+has a name.
+
+Example: a state that starts from a parameter.
+
+```
+screen Quantity(start: integer plain) {
+  state count: integer plain = 0
+  state isStarted: bool plain = false
+
+  on appear {
+    if !isStarted {
+      count = start
+      isStarted = true
+    }
+  }
+
+  Stepper("Quantity", value: $count)
+}
+```
 
 Counter-example:
 
@@ -3245,13 +3754,11 @@ Counter-example:
 screen Counter() {
   state count: integer plain = 2 * 3
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }
 ```
 
-N0415 at line 2, column 32.
+N0415 at line 2, column 32. Write the value: `state count: integer plain = 6`.
 
 #### 8.5.8 Narrowing
 
@@ -3273,14 +3780,12 @@ block, and 9.6 puts a view's condition on each node, so the check of 8.12 proves
 Counter-example: an optional parameter shown as text.
 
 ```
-screen Greeting(name: string? plain) {
-  body {
-    Text(name)
-  }
+screen Greeting(name: string? sensitive) {
+  Text(name)
 }
 ```
 
-N0406 at line 3, column 10.
+N0406 at line 2, column 8. Write `if name != null { Text(name) }`.
 
 ### 8.6 Marks
 
@@ -3298,8 +3803,11 @@ A missing mark is N0901, with the span of the type: the TypeExpression alone (5.
 after it. A mark on any other type, such as the type of a `source`, is N0902: such a place takes the
 sensitivity of what it reads.
 
-Note: the rule asks for a mark on `bool` and on enumerations too. A later revision may relax it without
-refusing any file that builds today; the opposite change could not be made that way.
+Note: the rule asks for a mark on `bool` and on enumerations too, because a flag or a case can be personal
+data: whether someone has a condition, or which ward they are in. A default would be unsafe (`plain`) or
+would bury the author in errors (`sensitive`), so the author decides once, at each boundary. A later
+revision may relax the rule without refusing any file that builds today; the opposite change could not be
+made that way.
 
 Counter-example: `people.nms`.
 
@@ -3309,7 +3817,7 @@ type Contact {
 }
 ```
 
-N0901 at line 2, column 9.
+N0901 at line 2, column 9. Write `name: string sensitive`.
 
 **What a mark means.**
 
@@ -3325,14 +3833,50 @@ Everything else about sensitivity is as 0.1 §4 and §15 define it: which values
 functions and selections carry it, the rule for rows a sensitive value chose, and the table of where a
 sensitive value may flow. A value that flows where that table refuses it is N0505 (8.12).
 
+Example: personal data on its safe path. A sensitive parameter is shown, written to sensitive state, and sent
+to a backend that takes sensitive values. `app.nms` is the corpus manifest with `needs api.send`, and a
+second backend after `api`: `backend clinic`, with `allowsSensitive: true`, the `baseURL`
+`"https://clinic.example.com/v1/"` and `route: .private`. `clinic.nms`:
+
+```
+type Visit {
+  id: id plain
+}
+
+endpoint book(patient: string sensitive) -> Visit sensitive {
+  backend: .clinic
+  method: .post
+  path: "visits"
+  body: ["patient": patient]
+}
+```
+
+`Booking.nms`:
+
+```
+screen Booking(patient: string sensitive) {
+  state booked: string sensitive = ""
+
+  action confirm() {
+    booked = patient
+    await clinic.book(patient: patient)
+  }
+
+  VStack {
+    Text(patient)
+    Button("Book") { on tap { confirm() } }
+  }
+}
+```
+
 **Rule: every value of a sensitive source is sensitive.** A source `x` gives its result, the payload of
-`.loaded`, and four **status values**: its phase, which a `match` over `x` matches; its error kind, the
-payload of `.failed`; `x.hasMore`; and `x.isRefreshing` (8.4.2). When the source is sensitive (8.8.6), all
-five are. A status value tells something of the sensitive result: whether it is there, empty or failed, why
-it failed, whether more of it follows, or whether it is being fetched again, as `isEmpty(rows)` on the same
-rows would. The IR makes only the result sensitive (11.10), so the compiler holds the status values to the
-rules of a sensitive value itself, as errors of step 3 of 8.1: one that flows where the table of 0.1 §15
-refuses a sensitive value is N0505, with the span of the expression whose value flows, and a decision that
+`.loaded`, and four **status values**: its phase, which a `match` over `x` matches; its error, the payload of
+`.failed`, with the error's kind; `x.hasMore`; and `x.isRefreshing` (8.4.2). When the source is sensitive
+(8.8.6), all five are. A status value tells something of the sensitive result: whether it is there, empty or
+failed, why it failed, whether more of it follows, or whether it is being fetched again, as `isEmpty(rows)` on
+the same rows would. The IR makes only the result sensitive (11.10), so the compiler holds the status values
+to the rules of a sensitive value itself, as errors of step 3 of 8.1: one that flows where the table of 0.1
+§15 refuses a sensitive value is N0505, with the span of the expression whose value flows, and a decision that
 reads one is sensitive (below). A runtime does not apply this (11.4).
 
 **Rule: a decision carries its sensitivity.** A write or an effect that runs only when a sensitive value says
@@ -3341,7 +3885,9 @@ decides sensitive.
 
 - A **decision** is the condition of an action `if`; the condition of a view `if`, which decides its block
   and its `else` block; the value a `match` over an enumeration matches, which decides each of its arms;
-  and the phase of the source that a `match` over a source matches, which decides each of its arms. A
+  the phase of the source that a `match` over a source matches, which decides each of its arms; and the
+  value of a `disabled` modifier, which decides the call it modifies, with that call's block. A disabled
+  node takes no input, so its handlers run, and its bindings change, only when that value lets them. A
   condition or a value is sensitive as 0.1 §4 and the rule above say, and so is the phase of a sensitive
   source.
 - A decision is **made only from** a source `s` when it would be plain if the status values of `s` were
@@ -3353,9 +3899,9 @@ decides sensitive.
 - The rows of a `for` follow 0.1's own rule for rows a sensitive value chose (0.1 §4).
 - A sensitive decision decides:
   - in an action `if`: each statement of its block;
-  - in a view: each handler and each binding of each node drawn in its block or arm, at any depth, and
-    through each call of a component drawn there, those that the component's root view draws, at any
-    depth, with those of the components it draws in turn;
+  - in a view: each handler and each binding of each node drawn in what it decides (its block, its arm or
+    the call it modifies), at any depth, and through each call of a component drawn there, those that the
+    component's root view draws, at any depth, with those of the components it draws in turn;
   - through a handler it decides: each statement of the handler;
   - through a call of an action it decides: each statement of that action;
   - through an `alert.show` it decides: each statement of the alert's buttons.
@@ -3366,11 +3912,12 @@ decides sensitive.
   decision. Anything else is N0505. Each decision that decides it gives it a span:
   - when the decision is in the declaration that holds the statement or binding, the span of its left side,
     its binding reference or its callee;
-  - otherwise the statement or binding is in a component that the decision's block or arm draws, and the
-    span is that of the callee of the component call that stands in the block or arm. When components
-    nest, so that the block draws `A` and `A` draws `B`, which holds the statement, the span is the call of
-    `A`. A decision in a component's own root view is in that component's declaration, so the statements
-    it decides there keep their own spans.
+  - otherwise the statement or binding is in a component drawn in what the decision decides, and the span
+    is that of the callee of the component call that stands there: in the block or arm, or, for
+    `disabled`, the call it modifies or a call in that call's block. When components nest, so that the
+    block draws `A` and `A` draws `B`, which holds the statement, the span is the call of `A`. A decision
+    in a component's own root view is in that component's declaration, so the statements it decides there
+    keep their own spans.
 - **One N0505 for each span.** A statement or binding gives one N0505 for each span its decisions give it,
   and never two with the same span. So a statement that two nested decisions of its own declaration decide
   gives one N0505. A statement in a component gives two, one in each file, when a sensitive `if` of the
@@ -3405,13 +3952,11 @@ screen Health() {
     }
   }
 
-  body {
-    Text("Health")
-  }
+  Text("Health")
 }
 ```
 
-N0505 at line 7, column 7.
+N0505 at line 7, column 7. Write `state flagged: bool sensitive = false`.
 
 Counter-example: a tap that a sensitive condition draws.
 
@@ -3419,35 +3964,27 @@ Counter-example: a tap that a sensitive condition draws.
 screen Clinic(visit: string sensitive) {
   state visits: integer plain = 0
 
-  body {
-    if visit != "" {
-      Button("Log visit") {
-        on tap { visits = visits + 1 }
-      }
-    }
+  if visit != "" {
+    Button("Log visit") { on tap { visits = visits + 1 } }
   }
 }
 ```
 
-N0505 at line 7, column 18.
+N0505 at line 5, column 36. Write `state visits: integer sensitive = 0`.
 
 Counter-example: a tap in a component that a sensitive condition draws. `Step.nms`:
 
 ```
 screen Step(number: integer plain) {
-  body {
-    Text("Step {number}")
-  }
+  Text("Step {number}")
 }
 ```
 
 `Next.nms`:
 
 ```
-molecule Next() {
-  Button("Next") {
-    on tap { navigate.push(Step(number: 2)) }
-  }
+component Next() {
+  Button("Next") { on tap { navigate.push(Step(number: 2)) } }
 }
 ```
 
@@ -3455,16 +3992,14 @@ molecule Next() {
 
 ```
 screen Intake(visit: string sensitive) {
-  body {
-    if visit != "" {
-      Next()
-    }
+  if visit != "" {
+    Next()
   }
 }
 ```
 
-N0505 in `Intake.nms` at line 4, column 7. The screen `Step` learns that the visit was given, and its
-parameter is `plain`.
+N0505 in `Intake.nms` at line 3, column 5. The screen `Step` learns that the visit was given, and its
+parameter is `plain`. Write `screen Step(number: integer sensitive)`.
 
 Counter-example: an arm that tells whether a sensitive result is empty. `clinic.nms`:
 
@@ -3484,26 +4019,23 @@ endpoint record() -> Record sensitive {
 
 ```
 screen Visit() {
-  source record: loadable<Record> = clinic.record()
+  source record = clinic.record()
   state isNew: bool plain = false
 
-  body {
-    match record {
-      case .loading => ProgressView()
-      case .empty =>
-        Button("Start a record") {
-          on tap { isNew = true }
-        }
-      case .failed => Text("Couldn't load")
-      case .loaded(r) => Text(r.note)
-    }
+  match record {
+    case .loading => ProgressView()
+    case .empty =>
+      Button("Start a record") { on tap { isNew = true } }
+    case .failed => Text("Couldn't load")
+    case .loaded(r) => Text(r.note)
   }
 }
 ```
 
-N0505 in `Visit.nms` at line 10, column 20. The plain state `isNew` learns that the record is empty.
+N0505 in `Visit.nms` at line 8, column 43. The plain state `isNew` learns that the record is empty. Write
+`state isNew: bool sensitive = false`.
 
-Counter-example: a status value of a sensitive source written to plain state. `journal.nms`:
+Counter-example: a status value of a sensitive source written to plain state. `diary.nms`:
 
 ```
 endpoint entries() -> list<string> sensitive {
@@ -3518,26 +4050,39 @@ endpoint entries() -> list<string> sensitive {
 
 ```
 screen Journal() {
-  source entries: loadable<list<string>> = journal.entries()
+  source entries = diary.entries()
   state hasOlder: bool plain = false
 
   action check() {
     hasOlder = entries.hasMore
   }
 
-  body {
-    Button("Check") {
-      on tap { check() }
-    }
-  }
+  Button("Check") { on tap { check() } }
 }
 ```
 
-N0505 in `Journal.nms` at line 6, column 16. The plain state `hasOlder` learns whether the sensitive list
-has another page.
+N0505 in `Journal.nms` at line 6, column 16. The plain state `hasOlder` learns whether the sensitive list has
+another page. Write `state hasOlder: bool sensitive = false`.
 
-**Marks and the IR.** Some marks have no place in the IR: the marks on parameters, and `sensitive` on the
-result of an endpoint that an action calls. Nor do the rule for decisions and the sensitive status values
+Counter-example: a tap that a sensitive value disables.
+
+```
+screen Pharmacy(prescription: string sensitive) {
+  state orders: integer plain = 0
+
+  Button("Order refill") { on tap { orders = orders + 1 } }
+    .disabled(prescription == "")
+}
+```
+
+N0505 at line 4, column 37. The tap runs only when a prescription was given, so the plain state `orders`
+learns that it was. Write `state orders: integer sensitive = 0`.
+
+**Marks and the IR.** A `state` or a record field marked `sensitive` has `"sensitive": true` in the IR,
+and one marked `plain` has no such key (9.5). An endpoint's `sensitive` key is `true` or `false`, by the
+mark on its result, and a source that reads a result marked `sensitive` is marked too (9.5.4). So a runtime
+holds what `api.send` gives, and a source, to the meaning the table above gives the mark (0.1 §4, §9). The
+marks on parameters have no place in the IR, nor do the rule for decisions and the sensitive status values
 of a source. The compiler checks them, and the IR does not carry them. A runtime applies the rules of 0.1
 to the declarations the IR does carry, and takes those declarations as the author's (11.4).
 
@@ -3557,14 +4102,16 @@ A value in a text place is one of these:
 | `verbatim(s)`, with `s` a string literal | text shown as it is, never translated, such as a brand | untranslated words |
 | an expression of type `string` or `id` that does not give a constant string | a value from content or state, shown as it is | a formula |
 
-An expression **gives a constant string** when it can give only the values of string literals written in it:
+An expression **gives a constant string** when its words can come only from string literals written in it.
+It is one of these, with a parenthesised expression read as the expression inside:
 
 - a string literal;
 - a `? :` whose two branches each give a constant string or are `null`, not both `null`;
 - a `??` whose two operands each give a constant string or are `null`, not both `null`.
 
 Such an expression in a text place, other than a string literal on its own, is N0404, with the span of the
-expression: no translation reaches it. Choose between words with `if` in the view instead. So
+expression: IR 0.1 gives a text place one key or one formula, and a formula is never translated. Choose
+between words with `if` in the view instead, so that each text has its own key. So
 `isOn ? "On" : null` and `(isOn ? "On" : null) ?? "Off"` are N0404 there too. Where the value may be
 `null`, N0406 (8.5.8) has the same span, and N0404, the lower code, is reported first (2.3). A `??` whose
 left operand is not optional is N0401 at that operand (8.5.5), and an error stops at its expression, so
@@ -3577,13 +4124,91 @@ Counter-example:
 screen Switch() {
   state isOn: bool plain = false
 
-  body {
-    Text(isOn ? "On" : "Off")
+  Text(isOn ? "On" : "Off")
+}
+```
+
+N0404 at line 4, column 8. A root view holds one view (8.10.2), so write the choice inside a container:
+
+```
+screen Switch() {
+  state isOn: bool plain = false
+
+  VStack {
+    if isOn {
+      Text("On")
+    } else {
+      Text("Off")
+    }
   }
 }
 ```
 
-N0404 at line 5, column 10.
+**Rule: no words through a `string` parameter.** An expression **can give** each expression that may be its
+whole value: itself, and for a parenthesised expression, a `? :` or a `??`, also what the expression inside,
+each branch or each operand can give. So `isNew ? name : "New"` can give `name` and `"New"`, and
+`code == "vip" ? a : b` can give `a` and `b`, but not `code` or `"vip"`.
+
+A parameter of a component or a screen **reaches a text place** when a text place of its declaration reads
+it, in its value or in an interpolation, or when the value of one of its declaration's arguments can give it
+and that argument goes to a parameter, of a component or a screen, that reaches a text place in turn. A
+declaration's arguments are all those written in it: those of the calls in its views, and those of the
+screen calls that its actions, `on` handlers (its own or an atom call's) and alert buttons show (8.11.2). A
+component's text places are those of its root view. A screen's are all those it holds, such as its `title`,
+its views and its alerts. Reaching is the least relation these two clauses give, so a parameter reaches a
+text place only through a finite chain of calls: a walk that visits each parameter once finds it, and ends
+even when declarations call one another in a cycle, as screens may and components may not (N0603).
+
+An argument given to a parameter of type `string` or `string?` that reaches a text place is N1208, with the
+span of the argument's value, when the value can give a string literal without an interpolation: the literal
+alone, a choice between literals such as `isVegan ? "Vegan" : "Vegetarian"`, or a literal beside a value,
+such as `isNew ? name : "New"` or `artist ?? "Unknown artist"`. Only a string literal in a text place is
+translated, so the component or the screen would show those words as they are, in every locale (0.1 §6). A
+string literal with an interpolation is N1201 there instead (8.7.2), since a parameter is not a text place.
+Choose the words in the component or the screen that receives them, with an enumeration parameter, or pass
+the value they are built from, such as a name from content; a component may take words once it can take a
+`text` parameter (D24). A screen's `title` cannot choose between words (N0404), so a screen whose callers
+chose its title becomes one screen for each title. 0.1 §6 lets a fragment or a screen show a value given to
+it, so only the compiler applies this rule (11.4).
+
+Counter-example: words passed to a component. `Tag.nms`:
+
+```
+component Tag(name: string plain) {
+  Text(name)
+}
+```
+
+`Recipe.nms`:
+
+```
+screen Recipe() {
+  Tag(name: "Vegan")
+}
+```
+
+N1208 in `Recipe.nms` at line 2, column 13. Write `Text("Vegan")` in the screen, or give `Tag` an enumeration
+parameter and choose its words in its root view.
+
+**Limit: words kept in a state.** The rule covers parameters only. A string literal that a `state` starts
+from, or that an action writes into one, is a value: a text place that reads the state shows it as it is,
+in every locale. This revision does not refuse it, because a `string` state also holds text from content
+and from people, which no locale translates. Until M2, keep an enumeration in the state and choose the words
+in the view with `if` or `match`, each a string literal on its own (1.7).
+
+Example: words kept in a state, which show untranslated.
+
+```
+screen Status() {
+  state label: string plain = "Draft"
+
+  Text(label)
+}
+```
+
+The project is accepted, and `Text` shows `Draft` in every locale. Keep `state isDraft: bool plain = true`
+instead, and choose the words in the view with `if`, each a string literal on its own, so they go through
+the catalog.
 
 #### 8.7.2 Interpolation
 
@@ -3592,25 +4217,46 @@ values 8.8 names: a link's `url`, a deep link's pattern and an endpoint's `path`
 it is N1201, with the span of the first `{`. A string is never built from values: a sentence with values in
 it is words with arguments (0.1 §11).
 
-In a text place, the path is resolved like an expression (8.4). Its type MUST be one of `bool`, `integer`,
-`number`, `decimal`, `string`, `id`, `date`, `money` or an enumeration (N0401), and a `T?` MUST be proven
-present (N0406).
+In a text place, the path is resolved like an expression (8.4). Its type MUST be one of `integer`, `number`,
+`decimal`, `string`, `id`, `date` or `money` (N0401, with the span of the path), and a `T?` MUST be proven
+present (N0406). A runtime writes each value for the person's locale:
+
+- `integer`, `number` and `decimal`: as a number, with the locale's digits and separators;
+- `money`: as an amount of its currency;
+- `date`: as an abbreviated date and a short time;
+- `string` and `id`: as they are, untranslated.
+
+A `bool` or a case of an enumeration has no words in any locale: shown, it would read `true` or `inStock` in
+every language. So it is N0401 there too. Choose the words with `if` or `match` in the view, so each has a
+key. IR 0.1 takes a formula of any type as an argument of words, so only the compiler applies this rule
+(11.4).
+
+Counter-example: a `bool` in words.
+
+```
+screen Alarm() {
+  state isOn: bool plain = false
+
+  Text("Alarm: {isOn}")
+}
+```
+
+N0401 at line 4, column 17. Write the words for each case, as 8.7.1 shows: `Text("Alarm on")` and
+`Text("Alarm off")`, chosen with `if`.
 
 Counter-example: an interpolation in a value that is not text.
 
 ```
-screen Greeting() {
-  state name: string plain = ""
+screen Welcome() {
+  state mode: string plain = ""
 
-  body {
-    if name == "Hi {name}" {
-      Text(name)
-    }
+  if mode == "Hi {mode}" {
+    Text(mode)
   }
 }
 ```
 
-N1201 at line 5, column 20.
+N1201 at line 4, column 18. Write a string with no interpolation, such as `if mode == "guest" {`.
 
 #### 8.7.3 Keys and the catalog
 
@@ -3641,10 +4287,19 @@ again.
 strings are N1106 at the second. This needs two texts whose SHA-256 values share their first 48 bits, so
 this rule has no counter-example.
 
+**The catalog file.** The project's catalog is the file `<stringTable>.xcstrings` (8.3). It may be left out:
+the compiler then reads it as `{"sourceLanguage": sourceLocale, "strings": {}, "version": "1.0"}`, a
+catalog with no translation. An app of one locale needs none. The bundle always holds the catalog the
+compiler writes (9.7), so a compiler never reports N0701; a runtime does, for a bundle without it.
+
 The catalog the compiler writes holds, for each derived key, the format string as the text of the source
 locale (9.7). Every other locale of `locales` MUST have a translation of the key in the project's catalog
-(N0702, 0.1 §11). A translation, and each plural variation below, holds the placeholders of the format
-string:
+(N0702, 0.1 §11). N0702 has the span of the literal, and its message names the locale, the key and the format
+string, so the author can add the entry: `No translation in hi for product.te5b5382e500d, "Quantity: %1$lld".`
+In a debug build N0702 is a warning (7.3): the catalog the compiler writes holds the format string as the
+missing translation, with the state `new` (9.7), so the app shows the format string (the text of the source
+locale) there until the translation comes. A release build refuses the project. A translation, and each plural
+variation below, holds the placeholders of the format string:
 
 - **Placeholders.** A translation is read from its start. `%%` is a literal `%`. Any other `%` starts a
   placeholder: `%`, then a position or nothing, then a kind. A position is a decimal number from 1, with no
@@ -3664,9 +4319,11 @@ Each of these errors has the span of the literal.
 variations in the source locale, and the compiler keeps them (9.7). Each variation MUST have the format
 string's placeholders (N0703, N1207). Write the literal in the form most numbers take: `"{count} items"`.
 
-Note: a key changes whenever its text does, a typo fix included. Each other locale then needs a translation
-of the new key before the project builds again (N0702). Two equal texts in one declaration share one key,
-and so one translation. A later revision may let a literal name its own key.
+Note: a key changes whenever its text does, a typo fix included. Each other locale then needs a translation of
+the new key before a release build passes, and N0702 names that key; a debug build shows the format string
+(the text of the source locale) meanwhile. Two equal texts in one declaration share one key, and so one
+translation. A key is derived, never written, so a text has one spelling (P1); a later revision may let a
+literal name its own key.
 
 #### 8.7.4 Rule: no credential in a string
 
@@ -3771,13 +4428,12 @@ Counter-example:
 
 ```
 screen Token() {
-  body {
-    Text("Bearer abcdefghijklmnop")
-  }
+  Text("Bearer abcdefghijklmnop")
 }
 ```
 
-N0116 at line 3, column 10.
+N0116 at line 2, column 8. Write no secret in the source: a backend's `credential` names one that the host
+supplies (8.8.1).
 
 ### 8.8 Declarations
 
@@ -3793,13 +4449,46 @@ CheckValue (8.9.2).
 |---|---|---|
 | `edition` | the integer literal `1` | yes |
 | `sourceLocale` | a string literal: the locale the source's text literals are written in | yes |
-| `locales` | a list of string literals that holds `sourceLocale` | yes |
-| `stringTable` | a string literal: the name of the catalog | yes |
+| `locales` | a list of string literals that holds `sourceLocale` | no; when left out, `[sourceLocale]` |
+| `stringTable` | a string literal: the name of the catalog | no; when left out, the app's name |
 | `theme` | a string literal: the id of a theme file | yes |
 | `themeChoices` | a list of string literals: theme ids | no |
 | `root` | a call, with no arguments, of a screen with no parameters | either `root` or `tab` entries |
 | `imageHosts` | a list of string literals | no |
 | `settings` | a string literal: the id of the settings file | no |
+
+**The smallest app.** An app writes `edition`, `sourceLocale`, `theme`, and `root` or `tab` entries. A
+property that the table gives a value for when it is left out takes that value, and is checked as if it
+were written there, with the span of the app's name: an app whose name has more than 32 characters is not a
+`stringTable` (8.12), so it writes one. `edition` and `sourceLocale` have no default: a default edition
+would change what old files mean (2.5), and a default locale would guess the author's language. `theme` has
+none either: the theme sets every colour, font and size (1.7), and IR 0.1 requires one. The catalog file may
+be left out (8.7.3). So the smallest app is three files.
+
+Example: the smallest app. `app.nms`:
+
+```
+app Hello {
+  edition: 1
+  root: Home()
+  sourceLocale: "en"
+  theme: "plain"
+}
+```
+
+`Home.nms`:
+
+```
+screen Home() {
+  Text("Hello")
+}
+```
+
+`themes/plain.namus.json`, a theme file of the 0.1 format (0.1 §1):
+
+```
+{ "brand": { "accent": "#1F5FBF" }, "family": "solid", "id": "plain", "kind": "theme", "namus": "0.1" }
+```
 
 **Rule: an edition.** A manifest with no `edition` is N1101, with the span of the app's name. An `edition`
 other than `1` is N1102, with the span of the value. There is no default (2.5).
@@ -3816,7 +4505,7 @@ app Corpus {
 }
 ```
 
-N1101 at line 1, column 5.
+N1101 at line 1, column 5. Write `edition: 1` in the manifest.
 
 **Rule: one navigation.** A manifest has exactly one of a `root` property and `tab` entries. Both are N1109,
 with the span of the first token of whichever comes second: the name `root`, or the word `tab` of the first
@@ -3833,7 +4522,7 @@ Counter-example: `app.nms`.
 ```
 app Corpus {
   edition: 1
-  locales: ["hi"]
+  locales: ["fr"]
   root: Home()
   sourceLocale: "en"
   stringTable: "Corpus"
@@ -3841,7 +4530,7 @@ app Corpus {
 }
 ```
 
-N0109 at line 3, column 12.
+N0109 at line 3, column 12. Write `locales: ["en", "fr"]`.
 
 **Members.** `needs` lists the capabilities the project uses, by their 0.1 names, such as `api.send`,
 `link.open`, `share.show`, `permission.request` or a registered capability's name. A name given twice is
@@ -3861,7 +4550,8 @@ holds app state; `persist state` keeps it between runs (0.1 §6).
 | `deepLink` | a string literal: the URL pattern, whose interpolations name the screen's parameters | `screen` (a screen's name, written without arguments, required), `confirm` (text, no) |
 
 Two entries of one word with the same name are N0318. A map literal is allowed only where a table gives a
-map, as `params` does.
+map, as `params` does. A backend's `route` has no default: it says how the backend's requests travel (11.6,
+rule 10), a privacy choice the author makes once, as a mark is (8.6).
 
 #### 8.8.2 Screens
 
@@ -3880,11 +4570,11 @@ map, as `params` does.
   optional block of action statements (8.11). An alert with no button is N0403, with the span of its name,
   as an error of step 3 of 8.1: lowering would leave out its `buttons` (9.1), which 0.1 requires.
   More than four buttons is N0110, a count that step 5 finds (8.12).
-- `body` is required: a screen without one is N0403 at its name. `body` and `bottom` each hold one view
-  (8.10.2). Each view statement of `toolbar` is a `ToolbarItem(placement: …) { … }` call holding one view;
-  any other is N1107.
+- A screen has a root view (5.4). The root view and `bottom` each hold one view, and a screen with no root
+  view is N0403 (8.10.2). Each view statement of `toolbar` is a `ToolbarItem(placement: …) { … }` call
+  holding one view; any other is N1107.
 
-Counter-example: a screen with no body.
+Counter-example: a screen with no root view.
 
 ```
 screen Blank() {
@@ -3892,14 +4582,19 @@ screen Blank() {
 }
 ```
 
-N0403 at line 1, column 8.
+N0403 at line 1, column 8. Give it a root view, such as `Text("{count}")`.
 
 #### 8.8.3 Components
 
 In M1 a component has value parameters with marks, and one view statement: its root view. It has no other
-members; each other member is chapter 10's. Its level, `molecule`, `organism` or `template`, has no rule in
-this revision (chapter 10). A component may call atoms and other components; how deeply they nest, and that
-they form no cycle, is checked as 0.1 checks fragments (N0603, N0604).
+members; each other member is chapter 10's. A component may call atoms and other components; how deeply they
+nest, and that they form no cycle, is checked as 0.1 checks fragments (N0603, N0604).
+
+**Level.** A component's level is computed, never written. A component whose root view calls no component
+has level 1. Any other component has one more than the highest level of the components called anywhere in
+its root view. Calls form no cycle (N0603), so every component has a level. The level is not a diagnostic,
+no rule reads it, and it does not reach the IR. This document defines no output that lists a project's
+components, so how a tool shows the level is outside it.
 
 #### 8.8.4 Records and enumerations
 
@@ -3921,7 +4616,7 @@ Counter-example: `kinds.nms`.
 enum Kind {}
 ```
 
-N0110 at line 1, column 6.
+N0110 at line 1, column 6. Give it at least one case, such as `case general`.
 
 #### 8.8.5 Endpoints
 
@@ -3970,20 +4665,33 @@ An endpoint says where data comes from. Its parameters and its result type have 
 
 #### 8.8.6 Sources
 
-`source x: loadable<T> = lib.e(args)` gives the screen a source named `x`.
+`source x = lib.e(args)` gives the screen a source named `x`. Its type is `loadable<T>`, with `T` the
+endpoint's result type without its mark.
 
 - The value is a call of a source endpoint (8.8.5) with labelled arguments (8.9.2). A call of any other kind
   is N1107.
-- `T` is the endpoint's result type, without its mark (N0401 otherwise).
-- The type carries no mark (8.6, N0902). A source is sensitive when its endpoint's result is.
+- The type may be written: `source x: loadable<T> = lib.e(args)`. A written type MUST be that type: another
+  is N0401, with the span of the type. It carries no mark (8.6, N0902). The formatter removes it (6.2).
+- A source is **sensitive** when its endpoint's result is marked `sensitive`, and only then. Lowering writes
+  that mark into the source (9.5.4).
+- The arguments are formulas the screen computes. When a value they read changes, the source asks again,
+  once they hold still (11.6, rule 8). So `source results = catalog.search(query: query)` follows the
+  `query` state that a search field changes.
 
-Counter-example: two files. `posting.nms`:
+**Rule: a source that sends a sensitive value reads a sensitive result.** When an argument of the call is
+sensitive, the endpoint's result MUST be marked `sensitive`. Otherwise each sensitive argument is N0505,
+with the span of its expression. By the table of 8.6, the result of a request that sent a sensitive value is
+sensitive whatever its mark. This rule makes the mark say so, so every source whose values are sensitive is
+a marked one, and the IR carries it.
+
+Counter-example: two files. `reviews.nms`:
 
 ```
-endpoint send(text: string plain) -> integer plain {
+endpoint rate(stars: integer plain) -> integer plain {
   backend: .api
   method: .post
-  path: "posts"
+  path: "ratings"
+  body: ["stars": stars]
 }
 ```
 
@@ -3991,15 +4699,45 @@ endpoint send(text: string plain) -> integer plain {
 
 ```
 screen Feed() {
-  source posts: loadable<integer> = posting.send(text: "hi")
+  source posts = reviews.rate(stars: 5)
 
-  body {
-    Text("Feed")
-  }
+  Text("Feed")
 }
 ```
 
-N1107 in `Feed.nms` at line 2, column 37.
+N1107 in `Feed.nms` at line 2, column 18. A source reads; a `post` endpoint is called from an action. Write
+`await reviews.rate(stars: 5)` in an action.
+
+Counter-example: a source that sends a sensitive value and reads a plain result. `app.nms` is the corpus
+manifest with a second backend after `api`: `backend vault`, with `allowsSensitive: true`, the `baseURL`
+`"https://vault.example.com/v1/"` and `route: .direct`.
+
+`notes.nms`:
+
+```
+endpoint tags(noteID: id sensitive) -> list<string> plain {
+  backend: .vault
+  method: .get
+  path: "notes/{noteID}/tags"
+}
+```
+
+`Note.nms`:
+
+```
+screen Note(noteID: id sensitive) {
+  source tags = notes.tags(noteID: noteID)
+
+  Text("Note")
+}
+```
+
+N0505 in `Note.nms` at line 2, column 36. The tags answer a request that sent the sensitive id, so they are
+sensitive (8.6), and the mark says so. Write `-> list<string> sensitive`.
+
+Note: an argument that an endpoint's `path` or `query` holds travels in the request's URL. So a sensitive one
+may reach the logs of the backend, and of the servers in front of it, as well as the code that answers the
+request. A backend's `allowsSensitive: true` accepts that too.
 
 ### 8.9 Calls, arguments and modifiers
 
@@ -4027,13 +4765,11 @@ Counter-example: a screen drawn as a view.
 
 ```
 screen Loop() {
-  body {
-    Loop()
-  }
+  Loop()
 }
 ```
 
-N1107 at line 3, column 5.
+N1107 at line 2, column 3. Show a screen with `navigate.push(…)` from an action (8.11.2), or draw a component.
 
 #### 8.9.2 Rule: arguments match parameters
 
@@ -4088,17 +4824,36 @@ initial value of a `state`, with p taking a constant of the state's type.
 A positional parameter is never given with a label, and labelled arguments are always in declared order. So
 every call has one spelling.
 
+**An event is not an argument.** When step 2.b.i raises N0402 for a label that is `action`, or that starts
+with `on` and an upper-case letter, such as `onClick`, the message also says that a call's events are
+handled in its block, `Button("Save") { on tap { save() } }`, and names the events the callee reports.
+
+Counter-example: an event passed as an argument.
+
+```
+screen Notes() {
+  state saved: bool plain = false
+
+  action save() {
+    saved = true
+  }
+
+  Button("Save", onClick: save)
+}
+```
+
+N0402 at line 8, column 18. The message says that the events of `Button` are handled in its block. Write
+`Button("Save") { on tap { save() } }`.
+
 Counter-example: a label before the positional argument.
 
 ```
 screen Hello() {
-  body {
-    Text(role: .title, "Hello")
-  }
+  Text(role: .title, "Hello")
 }
 ```
 
-N1105 at line 3, column 24.
+N1105 at line 2, column 22. Write `Text("Hello", role: .title)`.
 
 #### 8.9.3 Modifiers
 
@@ -4127,38 +4882,35 @@ key and value it lowers to (9.6):
   N0110. An `id` that is not an identifier (0.1 §2) is N0109. These are rules of the IR (11.10), so step 5
   finds them (8.12), with the span of the argument's value.
 - **Rule: modifiers are keyed.** A call holds each modifier at most once: a second one with the same name is
-  N1104, at its name. Their order means nothing, which is why the formatter sorts them (6.6).
+  N1104, at its name. The order they are written in has no effect: a runtime applies them in one order
+  (11.6, rule 7), and the formatter prints them in that order (6.6).
 - A modifier that is not in the table is N1108, with the table's names as candidates, `componentTokens`
   included.
 - The arguments follow the argument rule (8.9.2).
-- The vocabulary adds no modifier, and no modifier sets a colour, a font, a size or a radius (1.5).
+- The vocabulary adds no modifier, and no modifier sets a colour, a font, a size or a radius (1.7).
 
 Counter-example:
 
 ```
 screen Pad() {
-  body {
-    Text("Hello")
-      .padding(.small)
-      .padding(.large)
-  }
+  Text("Hello")
+    .padding(.small)
+    .padding(.large)
 }
 ```
 
-N1104 at line 5, column 8.
+N1104 at line 4, column 6. Keep one: `.padding(.large)`.
 
 Counter-example: a sort priority out of bounds.
 
 ```
 screen Heading() {
-  body {
-    Text("Shop")
-      .a11y(isHeader: true, sortPriority: 101)
-  }
+  Text("Shop")
+    .a11y(isHeader: true, sortPriority: 101)
 }
 ```
 
-N0110 at line 4, column 43.
+N0110 at line 3, column 41. Write a `sortPriority` from -100 to 100.
 
 ### 8.10 Views
 
@@ -4178,13 +4930,26 @@ N0110 at line 4, column 43.
   characters, so it is N0110 at step 5 (8.12), wherever no N0608 is reported first.
 - A call of a component draws its root view with the arguments given (0.1 §6, fragments). A block, slot
   fills or handlers on a component call are chapter 10's.
+- An action or an effect where a view goes, as in `Button("Save") { save() }`, is N1053 or N1052 (5.6):
+  it runs from an `on` handler.
+
+Counter-example: an atom that gets no name for VoiceOver. `RatingSymbol` takes its name from its `a11y`
+modifier only (12.3).
+
+```
+screen Stars() {
+  RatingSymbol(fill: 1)
+}
+```
+
+N0608 at line 2, column 3. Write `RatingSymbol(fill: 1).a11y(label: "One star")`.
 
 #### 8.10.2 One view
 
-These places hold one view: a slot fill, the block of a `for`, `body`, `bottom`, the block of a
-`ToolbarItem`, and a component's root. After lowering (9.6), the statements there MUST give exactly one node.
-More than one is chapter 10's (D25). None is N0403, with the span of the place's opening `{`, or of the
-component's name for a component with no root view.
+These places hold one view: the root view of a screen or a component, a slot fill, the block of a `for`,
+`bottom` and the block of a `ToolbarItem`. After lowering (9.6), the statements there MUST give exactly one
+node. More than one is chapter 10's (D25). None is N0403, with the span of the place's opening `{`, or of the
+declaration's name for a screen or a component with no root view.
 
 An arm of a `match` over a source holds one view, or is `{}`. An arm that is `{}` draws nothing in its
 cases, and changes how its `match` lowers (9.6, step 4). An arm with statements that give no node is N0403,
@@ -4223,10 +4988,11 @@ The value matched is a source, or a value of an enumeration type (N0401 for anot
 - **Open enumerations.** A `match` over a value of an open enumeration (G8) MUST end with `case _`, even when
   every case is matched: N1202 at `match` otherwise. There, `case _` is never N1203, because it matches the
   cases a later revision or vocabulary adds.
-- For a source of type `loadable<T>`: `.loaded(v)` names its value, a `T`; `.failed(k)` names its error
-  kind, an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern, `.loaded` and
-  `.failed` take one name or none, and a name the arm does not read is N1110 (8.4.5). An arm with several
-  patterns names nothing: a name there, or more than one name, is N0409, with the span of the pattern.
+- For a source of type `loadable<T>`: `.loaded(v)` names its value, a `T`; `.failed(e)` names its error
+  (8.5.1), whose `kind` is an `ErrorKind`; `.loading` and `.empty` take no name. In an arm of one pattern,
+  `.loaded` and `.failed` take one name or none, and a name the arm does not read is N1110 (8.4.5). An arm
+  with several patterns names nothing: a name there, or more than one name, is N0409, with the span of the
+  pattern.
 - An enumeration case of M1 has no payload, so its pattern takes no name (N0409).
 
 Counter-example: two files. `sizes.nms`:
@@ -4242,15 +5008,13 @@ enum Size {
 
 ```
 screen Shirt(size: Size plain) {
-  body {
-    match size {
-      case .small => Text("Small")
-    }
+  match size {
+    case .small => Text("Small")
   }
 }
 ```
 
-N1202 in `Shirt.nms` at line 3, column 5. The message names `.large`.
+N1202 in `Shirt.nms` at line 2, column 3. The message names `.large`. Add `case .large => Text("Large")`.
 
 ### 8.11 Actions
 
@@ -4280,32 +5044,31 @@ capability in the vocabulary. An effect that **finishes later** may fail, and ha
 | `lib.e(…)`, an endpoint with a `backend` | its parameters | yes | the endpoint's result |
 | `link.open(l, …)` | a link, as an implicit member; then the link's parameters, labelled | yes | none |
 | `share.show(text: …)`, `share.show(link: l, …)` | a `string`; or a link and its parameters | yes | none |
-| `permission.request(p)` | a string literal: a permission's name | yes | `bool`: whether it was granted |
+| `permission.request(p)` | a `Permission` case, as an implicit member such as `.camera` | yes | `bool`: whether it was granted |
 | a capability, `c.name(…)` | its parameters, labelled | yes | its declared result |
 
 - **Rule: effects only in actions.** An effect is called only as an action statement: on its own, as the
-  value of `let n = try await …`, or as the right side of an assignment it is the whole of. An effect
+  value of `let n = await …`, or as the right side of an assignment it is the whole of. An effect
   anywhere else, such as inside an expression or a view's argument, is N1205 at the callee. A call of a
   built-in function as a statement does nothing, and is N1107.
-- **Rule: `try await` says it waits.** An effect that finishes later is written `try await E`. One that
-  finishes at once, and an action call, are written without `try` and `await`. Either mistake is N1206 at the
-  callee. `try?` is chapter 10's.
+- **Rule: `await` says it waits.** An effect that finishes later is written `await E`. One that finishes at
+  once, and an action call, are written without `await`. Either mistake is N1206 at the callee, and so is
+  `try` without `await`. `try await E` is read as `await E` (6.2). `try?` is chapter 10's.
 - The capabilities a project uses MUST be in `needs`, and each needs the trigger 0.1 §8 gives it: the four
   built-in ones run only from a person's own action (N0501, N0504; 8.12).
+- **A permission is named.** The argument of `permission.request` takes a constant (8.5.7), since IR 0.1
+  names the permission and takes no formula there (9.8). So a `? :` of two cases there is N0415, and a
+  string literal, the spelling of 0.1, is N0401.
 
 Counter-example: waiting on an effect that finishes at once.
 
 ```
 screen Back() {
-  body {
-    Button("Back") {
-      on tap { try await navigate.back() }
-    }
-  }
+  Button("Back") { on tap { await navigate.back() } }
 }
 ```
 
-N1206 at line 4, column 26.
+N1206 at line 2, column 35. Write `navigate.back()` without `await`.
 
 #### 8.11.3 Statements
 
@@ -4314,7 +5077,7 @@ N1206 at line 4, column 26.
 | `x = e` | `x` is a state of the screen, or `app.x` a state of the manifest. A field of a state is chapter 10's; anything else is N1204. `e` is accepted as the state's type (N0401). |
 | a call | an effect of 8.11.2 or an action call |
 | `if c { … }` | `c` is a `bool` (N0401). See the rule below. |
-| `try await E`, `let n = try await E` | the shapes below |
+| `await E`, `let n = await E` | the shapes below |
 | `do { … } catch n { … } finally { … }` | the shapes below; the name `n` and `finally` are optional |
 | `else` after an `if`; `for`, `match`, `return`, and `let` of an expression | chapter 10's |
 
@@ -4335,11 +5098,11 @@ Between two actions of a list that do not wait, nothing but the list's own write
 **Rule: the shapes of an effect that finishes later.** An effect that finishes later is written in one of two
 shapes. Any other place is chapter 10's.
 
-1. **At the top level** of the block of an `action`, an `on` handler or an alert button: `try await E` or
-   `let n = try await E`. The statements after it, to the end of that block, run only if `E` succeeds. If
+1. **At the top level** of the block of an `action`, an `on` handler or an alert button: `await E` or
+   `let n = await E`. The statements after it, to the end of that block, run only if `E` succeeds. If
    it fails, the action ends and the runtime shows its own words (0.1 §8).
 2. **In a `do` block**: the block's statements before the first effect that finishes later; that effect,
-   `try await E` or `let n = try await E`; then statements in which every effect that finishes later is in a
+   `await E` or `let n = await E`; then statements in which every effect that finishes later is in a
    nested `do` with a `catch`. If `E` fails, the `catch` block runs, with its name, if it has one, bound to the
    error, whose `kind` is an `ErrorKind`. The `finally` block runs after either. A `do` block with no effect
    that finishes later is chapter 10's (D32), and so is an empty `catch` block (D42): 0.1 runs no empty list,
@@ -4379,27 +5142,23 @@ screen Counter(start: integer plain) {
     start = 0
   }
 
-  body {
-    Text("{start}")
-  }
+  Text("{start}")
 }
 ```
 
-N1204 at line 3, column 5.
+N1204 at line 3, column 5. Only state can be assigned: keep the value in a `state` and write that.
 
 Counter-example: a handler that does nothing.
 
 ```
 screen Later() {
-  body {
-    Button("Later") {
-      on tap {}
-    }
+  Button("Later") {
+    on tap {}
   }
 }
 ```
 
-N0403 at line 4, column 14.
+N0403 at line 3, column 12. Leave the handler out, or give it a statement.
 
 Counter-example: a statement after four effects in a row. `app.nms` is the corpus manifest with
 `needs permission.request` added, and `Ask.nms` is:
@@ -4409,23 +5168,20 @@ screen Ask() {
   state asked: bool plain = false
 
   action ask() {
-    try await permission.request("camera")
-    try await permission.request("microphone")
-    try await permission.request("location")
-    try await permission.request("contacts")
+    await permission.request(.camera)
+    await permission.request(.microphone)
+    await permission.request(.location)
+    await permission.request(.contacts)
     asked = true
   }
 
-  body {
-    Button("Ask") {
-      on tap { ask() }
-    }
-  }
+  Button("Ask") { on tap { ask() } }
 }
 ```
 
-N0606 in `Ask.nms` at line 9, column 5. The assignment lowers into the `then` list of the fourth request,
-at depth 5.
+N0606 in `Ask.nms` at line 9, column 5. The assignment lowers into the `then` list of the fourth request, at
+depth 5. Write the last two requests and `asked = true` in an action of their own, and call it after the
+second request: a called action's list starts at depth 1.
 
 ### 8.12 The rules of the IR
 
@@ -4439,11 +5195,11 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | Codes | Span |
 |---|---|
 | N0103 | the first token of the innermost source construct that gave an object or a list inside 48 others; of several, the first in the order of 7.4 |
-| N0104 | the name of the declaration whose file is too large; for a library file, its first token; for the catalog, the manifest's `stringTable` value |
+| N0104 | the name of the declaration whose file is too large; for a library file, its first token; for the catalog, the manifest's `stringTable` value, or the app's name when it is left out |
 | N0105, N0109, N0110, N0111 | the literal or expression that gave the value; for a count, as below |
 | N0118 | the expression; for a condition that lowering built from the enclosing `if` statements and `match` arms (9.6), the part the innermost of them adds: the condition of an `if`, or the patterns of an arm, from the first to the last |
 | N0203 | the app's name |
-| N0301 to N0316 | the name |
+| N0301 to N0316 | the name; for a missing `bundled` file, the string literal (8.8.5) |
 | N0317 | the argument of the second `id` modifier |
 | N0401 to N0417 | the expression or argument |
 | N0501, N0504 | the callee of the effect call |
@@ -4457,7 +5213,6 @@ The compiler reports such an error with the code the 0.1 rule gives, and with a 
 | N0606 | the first token of the first statement that lowers into a list nested too deep (8.11.3) |
 | N0607 | the deep link's pattern |
 | N0608 | the callee of the view call |
-| N0701 | the manifest's `stringTable` value |
 | N0702, N0703 | the string literal |
 | any other code | the innermost source construct that gave the IR value at the rule's pointer |
 
@@ -4486,7 +5241,8 @@ bounds are found at step 3 of 8.1, not at this step:
 - those on the parameters and the values of an endpoint (8.8.5), and on the fields and cases of 8.8.4;
 - a name given twice in `needs`, and a `locales` that does not hold `sourceLocale` (8.8.1);
 - an alert with no button (8.8.2);
-- a string literal where an `id` or an `id?` is expected (8.5.4).
+- a string literal where an `id` or an `id?` is expected (8.5.4);
+- a `SurfaceRole` or `Permission` case that IR 0.1 does not carry (8.5.1).
 
 The span of each diagnostic is as the list above gives it, or, for a code with a row in the first table, as
 that row gives it. In this table and the forms it states, a **letter** is an ASCII letter, `A` to `Z` or `a`
@@ -4513,7 +5269,7 @@ or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not
 | a link's `params` | at most 4 keys, each an identifier | N0110; N0109 |
 | a link's `url` | at most 512 characters: `https://`, a host, then any number of parts, each a `/` and then either URL text or one interpolation that fills the whole part, then an optional `/`; so `/item-{id}` is N0109 | N0110; N0109 |
 | a deep link's pattern | at most 200 characters: a small letter and at most 31 small letters, digits, `+`, `.` and `-`; then `://`; then letters, digits, `/`, `.`, `_`, `-` and interpolations | N0110; N0109 |
-| in one library file: the endpoints with a `backend`; the source endpoints a `source` reads; the `type` and `enum` declarations together, since both lower into one `types` map | at most 64; 64; 64 | N0110 |
+| in one library file: the endpoints with a `backend`; the source endpoints a `source` reads; the `type` and `enum` declarations together, since both lower into one `types` map, and so the own types of one declaration file | at most 64; 64; 64 | N0110 |
 | the endpoints with a `backend` in the project | at most 256 | N0110 |
 | the fields of a `type`, the cases of an `enum` | 8.8.4 | N0110 |
 | an endpoint's `path` | 1 to 8 segments (8.8.5); a fixed one is URL text of at most 64 characters | N0110; N0109 |
@@ -4535,7 +5291,8 @@ or last. **URL text** is one or more letters, digits, `.`, `_`, `~` and `-`, not
 | `verbatim(s)` | 1 to 200 characters | N0110 |
 | a constant list literal | at most 64 elements | N0110 |
 | the `id`, `padding` and `a11y` modifiers | 8.9.3 | N0109; N0110 |
-| `permission.request(p)` | `p` is `notifications`, `location`, `camera`, `microphone`, `contacts` or `bluetooth` | N0111 |
+| a `SurfaceRole` case | one that IR 0.1 carries: one of the nine of 8.5.1, `outgoingBubble` or `incomingBubble` | N0111 |
+| a `Permission` case | one that IR 0.1 carries: `notifications`, `location`, `camera`, `microphone`, `contacts` or `bluetooth` | N0111 |
 | the actions of one list | at most 32 | N0110 |
 | lists inside lists | 8.11.3 | N0606 |
 | an expression that lowers to a formula | 11.10 | N0118 |
@@ -4562,32 +5319,29 @@ screen Notes() {
     copy = draft
   }
 
-  body {
-    Text(copy)
-  }
+  Text(copy)
 }
 ```
 
-N0505 at line 6, column 12.
+N0505 at line 6, column 12. Write `state copy: string sensitive = ""`.
 
 Counter-example: a capability from an event that is not a person's action. `app.nms` is the corpus
 manifest with `needs share.show` added, and `Share.nms` is:
 
 ```
 screen Share() {
-  state note: string plain = ""
+  state headline: string plain = ""
 
   on appear {
-    try await share.show(text: note)
+    await share.show(text: headline)
   }
 
-  body {
-    Text(note)
-  }
+  Text(headline)
 }
 ```
 
-N0504 in `Share.nms` at line 5, column 15.
+N0504 in `Share.nms` at line 5, column 11. Run it from a person's action:
+`Button("Share") { on tap { await share.show(text: headline) } }`.
 
 ### 8.13 Static diagnostics
 
@@ -4604,16 +5358,17 @@ N0504 in `Share.nms` at line 5, column 15.
 | N1107 | wrongCallee | static | the callee | What is called does not fit here, such as a screen drawn as a view or a POST endpoint read as a source. |
 | N1108 | unknownModifier | static | the modifier's name | No such modifier. The message names the nearest. |
 | N1109 | exclusiveProperties | static | the first token of the second property or entry; for a property its endpoint does not take (8.8.5), its name | Two properties or entries exclude each other, or a property does nothing on this endpoint. Keep one, or remove it. |
-| N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `try await E`. |
+| N1110 | unreadName | static | the name | Nothing reads this name. Leave it out: `case .loaded =>`, `} catch {`, `for e in xs key k`, `await E`. A warning in a debug build (7.3). |
 | N1201 | interpolationNotText | static | the first `{` | Interpolation makes words, so it belongs in text. Choose between words with `if`, or pass the value. |
 | N1202 | missingCase | static | the `match` keyword | Not every case is matched, or a match over an open enumeration has no `case _`. Add an arm for each case the message lists, or `case _`. |
 | N1203 | unreachableCase | static | the pattern | An arm above already matches this case. Remove it. |
 | N1204 | notAssignable | static | the left side | Only state can be assigned. |
 | N1205 | effectOutsideAction | static | the callee | An effect runs only as an action statement. Move it into an action. |
-| N1206 | awaitMismatch | static | the callee | Write `try await` for an effect that finishes later, and only for one. |
+| N1206 | awaitMismatch | static | the callee | Write `await` for an effect that finishes later, and only for one. `try` alone marks nothing. |
 | N1207 | placeholderMismatch | static | the string literal | A translation has a placeholder at a position, or of a kind, that the text does not have; a `%` that starts no placeholder; or placeholders both with and without a position (8.7.3). Fix the translation in the catalog. |
+| N1208 | untranslatedWords | static | the argument's value | These words reach a text place through a `string` parameter, so no locale translates them. Choose the words in the component or the screen that receives them, with an enumeration parameter, or pass the value they are built from (8.7.1). |
 
-Every code in this table is an error.
+Every code in this table is an error, except N1110 in a debug build (7.3).
 
 ## 9. Lowering to the IR
 
@@ -4628,14 +5383,15 @@ project and vocabulary (2.3).
 | `app.namus.json` | the manifest (9.5.1) |
 | `screens/<id>.namus.json` | each screen (9.5.2) |
 | `fragments/<id>.namus.json` | each component (9.5.3) |
-| `data/<id>.namus.json` | each library file that declares something (9.5.4) |
+| `data/<id>.namus.json` | each library file that declares something, and each declaration file with own types (9.5.4) |
 | `themes/<id>.namus.json`, the settings file, `data/<name>.json` | the resource files, copied byte for byte |
 | `<stringTable>.xcstrings` | the project's catalog, with the derived keys (9.7) |
 | `namus.lock.json` | the lock (9.9) |
 
 - **Ids.** The id of a declaration named by a TypeName is that name with its first letter made lower case:
   `screen Product` is `screens/product.namus.json`, with the id `product`, and `app Shop` has the id
-  `shop`. The id of a library file is its base name. The folder a source file is in plays no part (8.3).
+  `shop`. The id of a library file is its base name, and the id of the data file of a declaration file's
+  own types is the id of its screen or component. The folder a source file is in plays no part (8.3).
 - **Bytes.** Every JSON file the compiler writes is canonical JSON (11.3), except the resource files: those
   it copies byte for byte, as the author wrote them.
 - **Shapes.** Every definition file holds the keys `namus` (`"0.1"`), `kind` and `id` (0.1 §2); the canonical
@@ -4659,12 +5415,12 @@ A name in an expression lowers to a path of the 0.1 formula language (0.1 §4):
 | a `state` `s` of the manifest: `app.s`, or `s` inside `app.nms` | `app.s` |
 | `x.isRefreshing`, `x.hasMore`, for a source `x` | `data.x.isRefreshing`, `data.x.hasMore` |
 | the payload name of `.loaded` in a `match` over the source `x` | `data.x.value` |
-| the payload name of `.failed` in a `match` over the source `x` | `data.x.error.kind` |
+| the payload name of `.failed` in a `match` over the source `x` | `data.x.error` |
 | `settings.k`, `env.k` | `settings.k`, `env.k` |
 | the element name `e` of a `for` | `e` |
 | the position name of a `for` | `index` |
 | a lambda's parameter | `it` |
-| the result name of `let n = try await …` | `result` |
+| the result name of `let n = await …` | `result` |
 | the name of `catch` | `error` |
 
 A field access `.f` or an index `[i]` that is not part of a row above is written after what it follows, by
@@ -4751,9 +5507,10 @@ Literal(e, T):
      element type of T.
 ```
 
-So `money(499.00, "INR")` lowers to `{"amount": "499.00", "currency": "INR"}`, as 0.1 §3 writes money; `5m`
-to `"PT5M"`; and `90s` to `"PT1M30S"`. The longest duration literal, 35,999,999 seconds (4.11.3), lowers to
-`"PT9999H59M59S"`, which 0.1 reads.
+So `money(12.50, "EUR")` lowers to `{"amount": "12.50", "currency": "EUR"}` and `money(1200, "JPY")` to
+`{"amount": "1200", "currency": "JPY"}`, as 0.1 §3 writes money; `5m` to `"PT5M"`; and `90s` to
+`"PT1M30S"`. The longest duration literal, 35,999,999 seconds (4.11.3), lowers to `"PT9999H59M59S"`,
+which 0.1 reads.
 
 ### 9.5 Declarations
 
@@ -4764,7 +5521,7 @@ to `"PT5M"`; and `90s` to `"PT1M30S"`. The longest duration literal, 35,999,999 
 | 0.1 key | Value |
 |---|---|
 | `minimumRenderer` | `"0.1"` |
-| `strings` | `{"table": stringTable, "locales": locales}` |
+| `strings` | `{"table": stringTable, "locales": locales}`, with the values 8.8.1 gives those left out |
 | `theme` | `{"default": theme, "choices": themeChoices}`; `choices` left out when `themeChoices` is |
 | `navigation` | `{"stack": {"root": the id of root's screen}}`, or `{"tabs": [...]}` with one object per `tab` entry, in source order |
 | `state` | one key per `state`, by name: State(s) below |
@@ -4814,7 +5571,7 @@ State(s):
 | `alerts` | one key per `alert`: `title`, `message` and `style` as given (Text for the first two), and `buttons`: one object per button, in order, with `title`: Text(its title), `role` if given, and `do`: Actions(its block, none) if it has one |
 | `toolbar` | one object per `ToolbarItem`, in order: `{"placement": …, "item": the node of its block}` |
 | `search` | `{"text": the bind of its `text`, "prompt": Text(prompt)}`, if given |
-| `body` | the node of `body` (9.6) |
+| `body` | the node of the root view (9.6) |
 | `bottomBar` | the node of `bottom`, if given |
 
 #### 9.5.3 Components
@@ -4822,9 +5579,11 @@ State(s):
 `fragments/<id>.namus.json` has the kind `fragment`, `params` as a screen's, and `body`: the node of the
 component's root view.
 
-#### 9.5.4 Library files
+#### 9.5.4 Library files and own types
 
-`data/<id>.namus.json` has the kind `data`.
+`data/<id>.namus.json` has the kind `data`. The table gives its keys for a library file. A declaration file
+with own types writes a data file that holds only `types`, from its own types, with the id of its screen or
+component: the own types of `SignIn.nms` go to `data/signIn.namus.json`.
 
 | 0.1 key | Value |
 |---|---|
@@ -4835,8 +5594,11 @@ component's root view.
 An endpoint with a `backend` lowers to: `backend`: the entry's name; `method`: the case's name in capitals
 (`"GET"`); `path`: a list with one item per segment, a string for a fixed segment and `{"param": p}` for an
 interpolation; `params`: one key per parameter, TypeText of its type; `query` and `body` as given, each
-interpolation or parameter name written `{"param": p}`; `response`: TypeText of the result type; and
-`maxResponseBytes`, `isIdempotent` and `timeout` (as Literal gives a duration) as given.
+interpolation or parameter name written `{"param": p}`; `response`: TypeText of the result type;
+`sensitive`: `true` when the result is marked `sensitive` and `false` when it is marked `plain` (8.6); and
+`maxResponseBytes`, `isIdempotent` and `timeout` (as Literal gives a duration) as given. Every result has a
+mark (N0901), so `sensitive` is always written; 0.1 §9 treats an endpoint without it as returning personal
+data to `api.send`.
 
 A source endpoint's source holds one of these, then `cache`, `pageSize` and `sensitive`:
 
@@ -4873,9 +5635,9 @@ Nodes(s, cond):
         the expression `P == "c"`, where P is the formula path `data.x.phase`, a path that only lowering
         writes. So `case .loaded(p) => V` gives the nodes of V with the condition
         `data.x.phase == 'loaded'`, under which 0.1 §4 proves `data.x.value` present, and an arm `{}`
-        gives no node. For an arm `.failed(k)` that names its payload, the test is
+        gives no node. For an arm `.failed(e)` that names its payload, the test is
         `P == "failed" && E != null`, where E is the formula path `data.x.error`, so that 0.1 §4 proves
-        `data.x.error` present where the arm reads `data.x.error.kind`.
+        `data.x.error` present where the arm reads `e`: `e.kind` lowers to `data.x.error.kind`.
   5. Otherwise s is a `match` over a value v of an enumeration. Let out be an empty list. For each arm, in
      order, let m be `v == .c` for an arm of one case `.c`, the `||` of these for an arm of several
      cases, and Not(the `||` of every case the arms above name) for `case _`; append the Nodes of each
@@ -4917,7 +5679,7 @@ Text(e):
 ```
 
 The catalog `<stringTable>.xcstrings` the compiler writes is Catalog(c), where c is the project's catalog
-read as JSON:
+read as JSON, or the empty catalog of 8.7.3 when the project has none:
 
 ```
 Catalog(c):
@@ -4928,7 +5690,10 @@ Catalog(c):
      b. Otherwise let e be c.strings[k]. If e.localizations[sourceLocale] has a member "variations" that
         holds "plural", leave it as it is. Otherwise set e.localizations[sourceLocale] to u, adding
         "localizations" to e if e has none.
-  3. Return c.
+  3. In a debug build, for each derived key k, with its format string f, and each locale l of locales
+     other than sourceLocale: if c.strings[k].localizations has no member l, set it to
+     {"stringUnit": {"state": "new", "value": f}} (8.7.3).
+  4. Return c.
 ```
 
 Catalog changes nothing else: every other member of an entry, every other locale, and every key that is not
@@ -4946,7 +5711,7 @@ Actions(B, cond):
         state's type)}, cond).
      b. If s is `if c { C }`, append the actions of Actions(C, And(cond, c)).
      c. If s is a call of an effect that finishes at once, append Act(Effect(s), cond).
-     d. If s is `try await E` or `let n = try await E`: let a be Effect(E). (Such a statement is at the top
+     d. If s is `await E` or `let n = await E`: let a be Effect(E). (Such a statement is at the top
         level of its block (8.11.3), so cond is none.) If statements follow s in B, set a.then to
         Actions(those statements, none). Append a, and return out.
      e. Otherwise s is `do { D } catch n { C } finally { F }`, with or without the name n and the finally
@@ -4982,7 +5747,7 @@ reads as `error`.
 | `link.open(.l, args)` | `{"do": "link.open", "link": "l", "with": {label: Value(arg)}}` |
 | `share.show(text: t)` | `{"do": "share.show", "text": Value(t)}` |
 | `share.show(link: .l, args)` | `{"do": "share.show", "link": "l", "with": {label: Value(arg)}}` |
-| `permission.request("p")` | `{"do": "permission.request", "permission": "p"}` |
+| `permission.request(.p)` | `{"do": "permission.request", "permission": "p"}` |
 | `c.name(args)`, a capability | `{"do": "c.name", "with": {label: Value(arg)}}` |
 
 `with` is left out when there are no arguments.
@@ -5015,11 +5780,7 @@ screen Counter() {
     }
   }
 
-  body {
-    Button("Added {count}") {
-      on tap { add() }
-    }
-  }
+  Button("Added {count}") { on tap { add() } }
 }
 ```
 
@@ -5087,7 +5848,7 @@ The grammar of chapter 5 covers all of version 1.0. This revision defines the me
   arguments to the parameters compares the call with a construct, so by the rule above it gives no
   diagnostic: the call is accepted, and the project has the N1901 at `k`.
 - N1901 counts as an error of step 3 of 8.1.
-- The milestones M2, M3 and M4 are those of the reference implementation (1.3). A later revision moves each
+- The milestones M2, M3 and M4 are those of the reference implementation (1.5). A later revision moves each
   row into chapters 8 and 9.
 
 Note: this document is a draft. Until version 1.0 is final, a later revision may refuse a project that this
@@ -5100,22 +5861,22 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D1 | `import` | 5.2 | M4 | |
 | D2 | `package.nms` and the `package` declaration | 5.3 | M4 | |
 | D3 | `public` | 5.3 | M4 | |
-| D4 | test files and `test` declarations | 5.3, 5.10 | M2 | |
+| D4 | test files and `test` declarations | 5.3, 5.10 | M3 | |
 | D5 | `func` declarations | 5.3, 5.8 | M2 | |
 | D6 | `model` declarations | 5.3 | M3 | |
 | D7 | `prompt` declarations, with `instructions`, `asks` and `limits` | 5.3, 5.10 | M4 | |
 | D8 | type parameters of a record, an enumeration, a component or a function | 5.3, 5.5 | M2 | the `<` |
 | D9 | an enumeration case with a payload | 5.3 | M2 | the case's `(` |
-| D10 | `derived` | 5.4 | M3 | |
+| D10 | `derived` | 5.4 | M2 | |
 | D11 | `event` | 5.4 | M2 | |
-| D12 | in a component: `state`, `source`, `action`, `on` and `alert` | 5.4 | M3 | |
+| D12 | in a component: `state`, `source`, `action`, `on` and `alert` | 5.4 | M2 | |
 | D13 | `preview` | 5.4 | M3 | |
-| D14 | the clauses `uses`, `may`, `must` and `never` | 5.10 | M2 | |
-| D15 | `example` | 5.10 | M2 | |
+| D14 | the clauses `uses`, `may`, `must` and `never` | 5.10 | M3 | |
+| D15 | `example` | 5.10 | M3 | |
 | D16 | `says`, and `gen` regions with their GenHash | 5.10 | M4 | |
-| D17 | an `on` handler with payload names | 5.4 | M3 | the `(` |
+| D17 | an `on` handler with payload names | 5.4 | M2 | the `(` |
 | D18 | a parameter with a default value | 5.5 | M2 | the `=` |
-| D19 | `slot` parameters, and slot placements | 5.5, 5.6 | M2 | |
+| D19 | `slot` parameters, and slot placements other than those N1053 refuses | 5.5, 5.6 | M2 | |
 | D20 | `binding` in a declared parameter's type | 5.5 | M2 | |
 | D21 | a function type | 5.5 | M2 | |
 | D22 | the types `map` and `result`, a qualified type name, and type arguments on a declared type | 4.10.5, 5.5 | M2 | the type's first token |
@@ -5126,11 +5887,11 @@ revision accepts. From 1.0 on, 2.5 applies.
 | D27 | a block, a slot fill or a handler on a call of a component | 5.6 | M2 | the `{` |
 | D28 | a `for` element named `data`, `error`, `index`, `it`, `params`, `result` or `screen`, and a nested `for` that reads the position name of an enclosing one | 5.8 | M3 | the name |
 | D29 | an `action` with parameters, and an action call with arguments | 5.4 | M2 | the first parameter or argument |
-| D30 | `else` in an action | 5.7 | M3 | the `else` |
-| D31 | `for`, `match`, `return`, and a `let` of an expression, in an action | 5.7, 5.8 | M3 | |
-| D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try`, or the `do` |
-| D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M3 | the `if` |
-| D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M3 | the left side |
+| D30 | `else` in an action | 5.7 | M2 | the `else` |
+| D31 | `for`, `match`, `return`, and a `let` of an expression, in an action | 5.7, 5.8 | M2 | |
+| D32 | an effect that finishes later outside the shapes of 8.11.3, a `do` with none, and `try?` | 5.7 | M3 | the `try` or `await` that starts the effect call, or the `do` |
+| D33 | an action `if` whose block writes, before its last action, a state its condition reads (8.11.3) | 5.7 | M2 | the `if` |
+| D34 | assigning a field of a state, such as `cart.count = 1` | 5.7 | M2 | the left side |
 | D35 | reading a result name after a later effect that finishes later at the top level of the same block, or after the effect of a `do` nested in its scope; reading the name of a `catch` in the `catch` block of a `do` nested in its block (8.11.3) | 5.7 | M3 | the name |
 | D36 | a lambda with two parameters, and a lambda that reads the parameter of an enclosing lambda | 5.9 | M2 | the lambda, or the name read |
 | D37 | building a record of the project in an expression, and `.with(…)` | 5.9 | M2 | the TypeName, or the `with` |
@@ -5146,30 +5907,42 @@ revision accepts. From 1.0 on, 2.5 applies.
 ### 10.3 What the later revisions define
 
 These topics belong to this chapter until a revision defines them. Each is refused by the rows named, and
-each row of 10.2 is in exactly one topic.
+each row of 10.2 is in exactly one topic. A topic may also name a need that no row of 10.2 refuses, because
+no construct writes it yet, or because a rule of chapter 8 refuses it until then. 1.7 lists these needs, and
+what to write meanwhile.
 
-- **Modules and packages** (D1 to D3, M4): what the string of an `import` names, visibility, the package
-  manifest and its `needs`, and what a package may declare.
-- **Component levels** (M2): which of `molecule`, `organism` and `template` may use which. This revision
-  applies no level rule (8.8.3).
-- **Contracts** (D14, M2): what `uses`, `may`, `must` and `never` allow, the check words of a phrase and the
-  operands each takes.
-- **Examples and tests** (D4, D15, M2): how an example runs on the drawn screen, and the steps of a test, such
-  as `render`, `tap` and `advance`.
-- **Functions and generic code** (D5, D8, D18 to D24, D36 to D38, M2): functions, type parameters and their
-  constraint words, lambdas, building records, and maps.
+**Order.** The topics are listed in the order the reference implementation builds them (1.5). M2 makes a
+component as able as a screen: the composable core comes first, before the contracts, examples and tests
+that M3 brings. Until then, 1.5 says what to write in M1 instead.
+
+- **The composable core** (D10 to D12, D17, D19, D20, D24 to D27, D29 to D31, D33, D34, D41, M2): a
+  component's content and slots, with slot fills that name a payload; the events a component reports, and
+  handlers that name an event's payload; bindings; a component's own state, sources, actions and alerts;
+  derived values; text parameters, of components and of screens (a screen's is a need no row refuses: N1208
+  until then, 8.7.1); words kept in a state, which a text place shows untranslated until then (8.7.1); a state
+  that starts from a parameter or another value that is not a constant, which a component's own state needs
+  (N0415 until then, 8.5.7); more than one view where one goes; actions with parameters; every block statement
+  of an action: `else`, `for`, `match`, `return`, a `let` of an expression, assigning a field of a state, and
+  an `if` whose block writes what its condition reads; and named accessibility actions.
+- **Functions and generic code** (D5, D8, D18, D21 to D23, D36 to D38, M2): functions, type parameters and
+  their constraint words, default values, function types, the types `map` and `result`, refinements other
+  than a state's, lambdas, building records, and map and list literals in formulas.
 - **Types and values** (D9, D39, M2; D40, D45, M3): enumeration cases with a payload, a duration in an
   expression that is not a constant, and, with IR 1.0, a string value that holds a tab or a line break and
   a list of lists or of optional values.
-- **Views and components** (D11, D25 to D27, D41, M2): the events a component reports, more than one view
-  where one goes, slot fills with payload names, a block or a handler on a call of a component, and named
-  accessibility actions.
-- **State and actions that last** (D6, D10, D12, D13, D17, D28, D30 to D35, D42, D43, M3; D29, M2): models,
-  `derived`, state per component, actions with parameters and block statements, deadlines, cancellation,
-  and IR 1.0.
 - **Component tokens** (D44, M2): how a vocabulary registers the token groups of a component, what a key of
   `componentTokens` names, and which tokens a screen may set while the theme owns colours, fonts, sizes and
-  radii (1.5).
+  radii (1.7).
+- **Models, previews and effects that wait** (D6, D13, D28, D32, D35, D42, D43, M3): models, previews,
+  the `for` names that the IR keeps for itself, every shape of an effect that finishes later, `try?`,
+  deadlines and cancellation; and two needs that no construct writes yet, a construct that runs when a value
+  changes and a value that a screen gives back, since each runs or finishes later and needs that
+  cancellation.
+- **Contracts, examples and tests** (D4, D14, D15, M3): what `uses`, `may`, `must` and `never` allow, the
+  check words of a phrase and the operands each takes; how an example runs on the drawn screen; and the
+  steps of a test, such as `render`, `tap` and `advance`.
+- **Modules and packages** (D1 to D3, M4): what the string of an `import` names, visibility, the package
+  manifest and its `needs`, and what a package may declare.
 - **Prompts and generated code** (D7, D16, M4): run-time prompts with their `instructions`, `asks` and
   `limits`; `says`; and `gen` regions: what a GenHash covers, how the drafting tool writes it, and the
   record that holds it.
@@ -5193,38 +5966,32 @@ screen Light() {
     }
   }
 
-  body {
-    Text("Light")
-  }
+  Text("Light")
 }
 ```
 
-N1901 at line 7, column 7.
+N1901 at line 7, column 7. Write `isOn = !isOn`.
 
 A refinement on a parameter:
 
 ```
 screen Page(number: integer in 1...99 plain) {
-  body {
-    Text("{number}")
-  }
+  Text("{number}")
 }
 ```
 
-N1901 at line 1, column 29.
+N1901 at line 1, column 29. Write `number: integer plain`.
 
 Two views where one goes:
 
 ```
 screen Two() {
-  body {
-    Text("One")
-    Text("Two")
-  }
+  Text("One")
+  Text("Two")
 }
 ```
 
-N1901 at line 4, column 5.
+N1901 at line 3, column 3. Put them in one container, such as a `VStack`.
 
 A function, in `math.nms`:
 
@@ -5234,7 +6001,7 @@ func double(x: integer) -> integer {
 }
 ```
 
-N1901 at line 1, column 1.
+N1901 at line 1, column 1. Write the formula where its value is needed.
 
 A result read after a later effect. `app.nms` is the corpus manifest with `needs api.send` added, and
 `receipts.nms` is:
@@ -5264,19 +6031,17 @@ screen Notes() {
   state total: integer plain = 0
 
   action send() {
-    let a = try await receipts.first()
-    try await receipts.second()
+    let a = await receipts.first()
+    await receipts.second()
     total = a.count
   }
 
-  body {
-    Text("{total}")
-  }
+  Text("{total}")
 }
 ```
 
-N1901 in `Notes.nms` at line 7, column 13. After `receipts.second()` the IR's `result` is the second
-receipt, so `a` can no longer be lowered (D35).
+N1901 in `Notes.nms` at line 7, column 13. After `receipts.second()` the IR's `result` is the second receipt,
+so `a` can no longer be lowered (D35). Write `total = a.count` before `await receipts.second()`.
 
 ## 11. The IR
 
@@ -5351,21 +6116,23 @@ for the bundle. A failure refuses the whole bundle: nothing of it is used.
 
 Rules for these checks:
 
-- **Release.** A runtime checks as a release build, whatever build it runs in (0.1 §14, 7.3).
+- **Release.** A release build of a runtime checks as release, whatever it is asked; a debug build checks as
+  its host asks (0.1 §14, 7.3).
 - **What a runtime takes as given.** The declarations of the IR are the author's: `sensitive` on a state, a
-  field or a source, a backend's `allowsSensitive`, `capabilities`, `route`, and every other choice a
-  definition writes down. A runtime takes them as given; the app's signature and the lock (11.5) keep them
-  as the compiler wrote them. Every fact the compiler derived from them, such as a type, a sensitivity or a
-  cost, the runtime computes again. IR 0.1 records no such fact. A later IR version that records one MUST
-  also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value differs from the
-  one it computes, and MUST NOT use a recorded value in place of its own.
+  field, a source or an endpoint, a backend's `allowsSensitive`, `capabilities`, `route`, and every other
+  choice a definition writes down. A runtime takes them as given; the app's signature and the lock (11.5)
+  keep them as the compiler wrote them. Every fact the compiler derived from them, such as a type, a
+  sensitivity or a cost, the runtime computes again. IR 0.1 records no such fact. A later IR version that
+  records one MUST also be checked by computing it again: a runtime MUST refuse a bundle whose recorded value
+  differs from the one it computes, and MUST NOT use a recorded value in place of its own.
 - **What only the compiler checks.** A rule that reads what the IR does not carry, such as the marks on
-  parameters and the rule for decisions (8.6), binds the compiler alone. So do the sensitive status values
-  of a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and
-  where they flow, such as a slot of a `DataPhase` node that writes plain state, or a `state.set` that
-  writes `data.x.hasMore` into plain state. A bundle whose declarations were changed consistently, such as
-  `sensitive` removed from both a source and the state it fills, passes these checks; only the signature
-  and the lock stop it.
+  parameters and the rule for decisions (8.6), binds the compiler alone. So do the sensitive status values of
+  a sensitive source (8.6): the IR makes them plain (11.10), so a runtime accepts what they decide and where
+  they flow, such as a slot of a `DataPhase` node that writes plain state, or a `state.set` that writes
+  `data.x.hasMore` into plain state. So does the rule against words through a `string` parameter (8.7.1): 0.1
+  §6 lets a fragment or a screen show a value given to it. So do the types an interpolation may have
+  (8.7.2). A bundle whose declarations were changed consistently, such as `sensitive` removed from both a
+  source and the state it fills, passes these checks; only the signature and the lock stop it.
 - **The running binary's vocabulary.** A bundle that names an atom, a capability, a provider or a native
   screen the binary did not register is refused (N0311, N0502, N0314, N0301).
 - **Limits.** The limits are those of 0.1 §16. A host MAY lower one and MUST NOT raise one (P5, 2.3).
@@ -5380,9 +6147,10 @@ Rules for these checks:
 - The derived keys of the catalog (8.7.3) use SHA-256 to name text, not to protect it. A GenHash (4.11.9)
   is chapter 10's.
 
-### 11.6 Execution rules the lowering relies on
+### 11.6 Execution rules
 
-Chapter 9 depends on these rules. A conforming runtime MUST follow them.
+These rules say what a bundle does while it runs, where the 0.1 document leaves it unstated. Chapter 9
+relies on rules 1 to 7. A conforming runtime MUST follow them all.
 
 1. **A list runs in order.** The actions of a list run one at a time, in order. The next action starts only
    after the previous one has finished, with its `then`, `catch` and `finally`.
@@ -5400,6 +6168,35 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
    `then` list, and its error only to its own `catch` list. So that action's `catch` and `finally` lists
    read the `result` of the list around it, and its `then` and `finally` lists read the `error` of the list
    around it.
+7. **Modifiers apply in one order.** A node's modifiers apply around what its component draws, in this
+   order, from the inside out: `padding`, `frame`, `surface`, `legibilityScrim`, `skeleton`, `concealed`,
+   `disabled`, `privacySensitive`, `a11y`. So the padding lies inside the surface, and a `frame` of `fill`
+   sizes the padded view. The IR writes the modifiers as the keys of one object (9.6), which carry no order,
+   so this order is the only one. `fallback` and `id` are not applied around the view: `fallback` is drawn in
+   its place, and `id` names it (0.1 §7).
+8. **A source asks again when its arguments change.** A source's arguments are formulas, computed in its
+   screen (8.8.6). When a value they read changes, the runtime waits until the arguments have held still for
+   the source delay. If they then differ from those of the request the source holds, it asks again and stops
+   reading the request it replaced. Only the newest request sets the source, so a slow answer to an old
+   request never replaces a newer one. While the runtime waits, the source keeps its phase and its value. If
+   an argument is unavailable, no request is sent, and the source fails with the kind `failed`, keeping its
+   value. The source delay is at least 300 ms. A host MAY raise it, and MUST NOT lower it, as 0.1 §19 holds
+   a renderer's bounds. So a search screen whose source reads the text a person types asks once they pause.
+9. **Kept state is checked again when it is read back.** When an app starts, each value kept for a `persist`
+   state (0.1 §6) is read back through the checks of a write: its type, its bounds and its cases. A value
+   that fails them is dropped, and the state starts from its initial value. So an update that narrows a
+   state's range, or removes a case of its type, never shows a value the new bundle refuses. A runtime MAY
+   log the number of values it dropped. A kept value of a state the bundle no longer declares is never read,
+   and the next save leaves it out.
+10. **A request travels as its backend's route says.** Every request a runtime sends to a backend goes so:
+    - `direct`: over the device's own network.
+    - `private`: only through a route the host provides that hides the device's network address from the
+      backend. When the host has no such route, or it is down, the request fails. It is never sent direct.
+    - `switchable`: as `private` while the person has turned on the host's setting for it, and as `direct`
+      otherwise. The setting is the host's: no source reads or writes it.
+
+    A request that does not reach its backend fails with the kind `offline` while the device has no
+    network, and `failed` otherwise.
 
 ### 11.7 Text the IR can carry
 
@@ -5409,7 +6206,20 @@ Chapter 9 depends on these rules. A conforming runtime MUST follow them.
 - In this revision a string literal whose value holds U+0009, U+000A or U+000D is chapter 10's (D40), in
   every place, text included. IR 1.0 will carry them.
 - Any other character the clean-text rule refuses, such as a bidi control written as an escape (4.11.4),
-  reaches the IR and is refused there: N0105, with the span of the literal (8.12).
+  reaches the IR and is refused there: N0105, with the span of the literal (8.12). A literal in a text place
+  lowers into the catalog (9.7), so a direction mark that the text rule allows reaches people there (4.5).
+
+Counter-example: a direction mark in a string that is not words. `verbatim(s)` lowers to `{"verbatim": …}`,
+which holds the value of `s` in the screen's file (9.7).
+
+```
+screen Brand() {
+  Text(verbatim("\u{200f}Acme"))
+}
+```
+
+N0105 at line 2, column 17. Write `Text("\u{200f}Acme")`: the words go through the catalog, where the mark
+is allowed.
 
 ### 11.8 Source positions
 
@@ -5527,11 +6337,13 @@ a key or a token names is chapter 10's (D44).
 | An enumeration type of a data file (0.1 §9) whose `enum` list holds a case twice, with a pointer to the second. The list declares the cases, and a name declared twice is N0318 (8.4.4, 8.8.4), so this is a rule of names, at step 5, and not N0109 | N0318 |
 | A string, or a key of a map, that does not have the form the pattern of its shape gives, such as a key of a map of component tokens, or the name of a token, that is not an identifier. A string that breaks both its form and its length is N0110 only, as in 8.12: a `baseURL` of more than 512 characters that starts with `http://` is N0110 | N0109 |
 | A `range` on a state whose type, without `?`, is not `integer`, `number` or `decimal`, or on a setting whose type is not `integer` or `number`; a `maxLength` on a state whose type, without `?`, is not `string` or `id`; and `choices` or a `maxLength` on a setting whose type is not `string` | N0109 |
-| A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space`, counted as 8.5.4 counts them. Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, an element of a literal list, or a string literal inside a formula whose type is `id` as rule 2 of 8.7.4 reads a literal's type, from its operator or its place: an operand of `==` or `!=` whose other operand is an `id` or an `id?`, as in `screen.picked == 'p 1'`, a branch of `? :` or the right operand of `??` whose whole is one, or the value of `contains(xs, v)` when `xs` is a `list<id>`. This is what the source literals of 8.5.4 lower to | N0401 |
+| A literal where a value of type `id` or `id?` is expected that is not an id of 0.1 §3: a string of 1 to 128 Unicode scalars, none of them `White_Space`, counted as 8.5.4 counts them. Such a literal may be a state's `initial`, a literal a `state.set` writes, a literal argument, an element of a literal list, or a string literal inside a formula whose type is `id` as item 2 of the list of names in 8.7.4 reads a literal's type, from its operator or its place: an operand of `==` or `!=` whose other operand is an `id` or an `id?`, as in `screen.picked == 'p 1'`, a branch of `? :` or the right operand of `??` whose whole is one, or the value of `contains(xs, v)` when `xs` is a `list<id>`. This is what the source literals of 8.5.4 lower to | N0401 |
 | A formula in a text place (0.1 §7) that gives a constant string, as 8.7.1 defines it for literals, conditionals and `??`, such as `screen.isOn ? 'On' : null`. Where the place requires a value and the formula may give `null`, N0406 has the same pointer, and N0404, the lower code, comes first (7.4) | N0404 |
 
-The 0.1 format also leaves one execution rule unstated: which result and error a `then` or `catch` list
-reads after an action inside it has run. Rule 6 of 11.6 states it.
+The 0.1 format also leaves some execution rules unstated: which result and error a `then` or `catch` list
+reads after an action inside it has run, the order in which a node's modifiers apply, when a source asks
+again, what happens to kept state that no longer fits, and how a request travels on each route. Rules 6 to
+10 of 11.6 state them.
 
 ## 12. Appendices
 
@@ -5562,6 +6374,7 @@ A **vector** is an object:
 | `input` | always | a path from the `vectors` folder: a source file, a project folder, or a bundle folder |
 | `corpus` | `lower` vectors, and `check` vectors of the class `compiler` | `true` when the corpus project (12.2) is added to the input; `false` when it is not |
 | `mutation` | runtime vectors that change the bundle | the change made to the bundle before it is loaded (12.1.5) |
+| `build` | `check` vectors of the class `compiler`, sometimes | `release` when the project is checked as a release build (7.3); left out, it is checked as a debug build |
 | `expect` | always | the outcome |
 | `others` | sometimes | more diagnostics of the same input, for a compiler that reports every error (2.3, item 3) |
 | `note` | sometimes | a sentence for people; it is not part of the outcome |
@@ -5628,8 +6441,8 @@ refused `format` vector is run as `namus fmt --check`.
 
 A `check` vector with the class `compiler` is a project. Its files are the files under `input`, and, when
 `corpus` is `true`, every file of the corpus project (12.2) that the input does not replace with a file of
-the same path. The project is checked as a debug build, with the vocabulary of 12.3, and the first
-diagnostic is compared (2.3, 8.1).
+the same path. The project is checked as a debug build, or as a release build when `build` is `release`,
+with the vocabulary of 12.3, and the first diagnostic is compared (2.3, 8.1).
 
 #### 12.1.4 Lowering vectors
 
@@ -5649,14 +6462,18 @@ is when the vector has no `mutation`. A `mutation` holds:
 - `relock`: `true` if the lock is then written again over the changed files (9.9), `false` if the old lock
   stays.
 
-A runtime MUST give the outcome at load (11.4): refuse the bundle with the code given, or, for an accepted
-outcome, load it with no error. The pointer is not compared.
+A runtime MUST give the outcome at load (11.4), checking as release: refuse the bundle with the code given,
+or, for an accepted outcome, load it with no error. The pointer is not compared.
 
 #### 12.1.6 What no vector can show
 
 N1106 needs two texts whose SHA-256 values share their first 48 bits. No such pair is known, so
 `untestable` lists it. Each other code this document defines has at least one vector. N1047 can only follow
 N1901 in this revision, because every import is D1 (10.2); its vector shows it in `others`.
+
+Rules 7 to 10 of 11.6 say what a runtime does while an app runs: the order its modifiers apply in, when a
+source asks again, how kept state is read back, and how a request travels. A runtime vector gives its
+outcome at load (12.1.5), so no vector shows them. A runtime's own tests do, with a clock they control.
 
 ### 12.2 The corpus project
 
@@ -5667,9 +6484,7 @@ with these files (8.1).
 
 ```
 screen Home() {
-  body {
-    Text(verbatim("Home"))
-  }
+  Text(verbatim("Home"))
 }
 ```
 
@@ -5690,7 +6505,11 @@ corpus has one locale, so the compiler writes every text the source gives, and n
 
 ### 12.3 The vocabulary of the vectors
 
-Every vector, the shop example included, is built against this vocabulary. It registers no capability, no
+Every vector, the shop example included, is built against this vocabulary. It adds the role `tile` to
+`SurfaceRole`, and the permission `calendar` to `Permission`, which its one capability asks for (8.5.1).
+IR 0.1 carries neither, so a project that writes either is N0111. The capability is `calendar.add`: its
+parameters are `title: string`, which takes sensitive values, and `start: date`, which does not; it gives no
+result, runs only from a person's action, and asks for the permission `calendar`. The vocabulary registers no
 data provider, no native screen and no record type. Each property is optional unless marked required.
 "Constant" is as 8.5.7 says.
 

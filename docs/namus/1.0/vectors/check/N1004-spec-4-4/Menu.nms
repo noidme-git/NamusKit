@@ -1,5 +1,3 @@
 screen Menu() {
-  body {
-    Text("cafe\u{301}")
-  }
+  Text("cafe\u{301}")
 }

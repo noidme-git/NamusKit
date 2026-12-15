@@ -4,8 +4,8 @@
 /// makes every ``SourceSpan``, so a span's line and column always match its offsets:
 ///
 /// ```swift
-/// let file = SourceFile(path: "screens/Home.nms", text: "screen Home() {\n  body {}\n}\n")
-/// file.span(18..<22)   // `body`: line 2, column 3
+/// let file = SourceFile(path: "screens/Home.nms", text: "screen Home() {\n  Text(\"Home\")\n}\n")
+/// file.span(18..<22)   // `Text`: line 2, column 3
 /// ```
 public struct SourceFile: Sendable {
     /// The file's path from the project's folder, folders joined by `/`, as diagnostics name it.

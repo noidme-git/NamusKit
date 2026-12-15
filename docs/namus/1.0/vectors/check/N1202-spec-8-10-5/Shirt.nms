@@ -1,7 +1,5 @@
 screen Shirt(size: Size plain) {
-  body {
-    match size {
-      case .small => Text("Small")
-    }
+  match size {
+    case .small => Text("Small")
   }
 }

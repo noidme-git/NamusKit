@@ -1,6 +1,4 @@
 screen Tokens() {
-  body {
-    Text("Tokens")
-      .componentTokens(["chip": ["cornerRadius": 8]])
-  }
+  Text("Tokens")
+    .componentTokens(["chip": ["cornerRadius": 8]])
 }

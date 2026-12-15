@@ -1,5 +1,3 @@
 screen Twice() {
-  body {
-    Text("Hi", role: .title, role: .body)
-  }
+  Text("Hi", role: .title, role: .body)
 }

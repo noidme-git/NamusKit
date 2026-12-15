@@ -13,8 +13,8 @@ struct LocalFileSystemTests {
         }
         defer { try? FileManager.default.removeItem(atPath: folder) }
         let files = SmallProject.files(in: "shop/").merging([
-            "shop/Home.nms": "screen Home() {\n  body {\n    Text(verbatim(\"Home\"))\n  }\n}\n",
-            "shop/screens/A.nms": "screen A() {\n  body {\n    Text(verbatim(\"A\"))\n  }\n}\n"
+            "shop/Home.nms": "screen Home() {\n  Text(verbatim(\"Home\"))\n}\n",
+            "shop/screens/A.nms": "screen A() {\n  Text(verbatim(\"A\"))\n}\n"
         ]) { $1 }
         for (path, text) in files {
             try Data(text.utf8).write(to: URL(filePath: folder + "/" + path))

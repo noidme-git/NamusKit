@@ -1,5 +1,3 @@
 screen Spaces() {
-  body {
-      Text("Spaces")
-  }
+    Text("Spaces")
 }

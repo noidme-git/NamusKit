@@ -1,5 +1,3 @@
 screen Pair() {
-  body {
-    Text("a" ?? "b")
-  }
+  Text("a" ?? "b")
 }

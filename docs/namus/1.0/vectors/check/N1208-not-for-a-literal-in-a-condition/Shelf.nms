@@ -1,0 +1,6 @@
+screen Shelf(diet: string plain, title: string plain) {
+  VStack {
+    Tag(name: diet == "vegan" ? title : diet)
+    Tag(name: "Vegan")
+  }
+}

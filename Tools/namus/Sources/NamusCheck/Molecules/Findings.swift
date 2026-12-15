@@ -4,7 +4,10 @@ import NamusSyntax
 ///
 /// A file with a lexical or syntax error reports that error alone (2.3): once a file's reading error is reported,
 /// nothing else is reported about the file. The rules of the IR (step 5) count only when steps 1 to 3 find no error.
+/// Each diagnostic has the severity the build gives it (7.3), so a warning of a debug build stops nothing.
 struct Findings: Sendable {
+    /// What the project is checked for.
+    let build: Build
     private var source: [Diagnostic] = []
     private var intermediateRepresentation: [Diagnostic] = []
     private var stopped: Set<String> = []
@@ -15,12 +18,18 @@ struct Findings: Sendable {
         if tree.firstError != nil { stopped.insert(tree.source.path) }
     }
 
-    /// Reports `diagnostic`, found by `step`, unless its file stopped at a reading error.
+    /// Findings of a check for `build`.
+    init(build: Build) {
+        self.build = build
+    }
+
+    /// Reports `diagnostic`, found by `step`, with the severity the build gives it, unless its file stopped at a
+    /// reading error.
     mutating func report(_ diagnostic: Diagnostic, at step: Step = .source) {
         guard !stopped.contains(diagnostic.file) else { return }
         switch step {
-        case .source: source.append(diagnostic)
-        case .intermediateRepresentation: intermediateRepresentation.append(diagnostic)
+        case .source: source.append(build.holding(diagnostic))
+        case .intermediateRepresentation: intermediateRepresentation.append(build.holding(diagnostic))
         }
     }
 

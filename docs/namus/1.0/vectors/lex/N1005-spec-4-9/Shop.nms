@@ -1,3 +1,0 @@
-screen Shop() {
-  state कीमत: money plain = money(0.00, "INR")
-}

@@ -1,7 +1,5 @@
 screen Later() {
-  body {
-    Button("Later") {
-      on tap {}
-    }
+  Button("Later") {
+    on tap {}
   }
 }

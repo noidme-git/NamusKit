@@ -39,32 +39,30 @@ struct CheckedModelTests {
 
           action ask() {
             do {
-              let granted = try await permission.request("camera")
+              let granted = await permission.request(.camera)
               shown = granted
             } catch failure {
               offline = failure.kind == .offline
             }
           }
 
-          body {
-            VStack {
-              match posts {
-                case .loading => ProgressView()
-                case .empty => Text(verbatim("None"))
-                case .failed(kind) => Banner("Failed", tone: kind == .offline ? .warning : .danger)
-                case .loaded(rows) =>
-                  List {
-                    for row, position in rows key row {
-                      if position > 0 && any(rows, other => other == row) && posts.hasMore {
-                        Text("{row} {position}")
-                      }
+          VStack {
+            match posts {
+              case .loading => ProgressView()
+              case .empty => Text(verbatim("None"))
+              case .failed(error) => Banner("Failed", tone: error.kind == .offline ? .warning : .danger)
+              case .loaded(rows) =>
+                List {
+                  for row, position in rows key row {
+                    if position > 0 && any(rows, other => other == row) && posts.hasMore {
+                      Text("{row} {position}")
                     }
                   }
-              }
-              if app.unread > 0 && env.isOnline && settings.region == topic && shown {
-                Button("Ask") {
-                  on tap { ask() }
                 }
+            }
+            if app.unread > 0 && env.isOnline && settings.region == topic && shown {
+              Button("Ask") {
+                on tap { ask() }
               }
             }
           }
@@ -87,7 +85,7 @@ struct CheckedModelTests {
         Row("a state of the manifest, as app.s", .memberExpression, "app.unread", .appState("unread")),
         Row("a source's status", .memberExpression, "posts.hasMore", .sourceStatus(source: "posts", field: "hasMore")),
         Row("the payload name of .loaded", .nameExpression, "rows", .loadedPayload(source: "posts")),
-        Row("the payload name of .failed", .nameExpression, "kind", .failedPayload(source: "posts")),
+        Row("the payload name of .failed", .nameExpression, "error", .failedPayload(source: "posts")),
         Row("a value of the settings file", .memberExpression, "settings.region", .setting("region")),
         Row("a value of env", .memberExpression, "env.isOnline", .environment("isOnline")),
         Row("the element name of a for", .nameExpression, "row", .forElement("row")),
@@ -130,8 +128,8 @@ struct CheckedModelTests {
         let manifest = corpusManifest.replacing(
             "  theme: \"plain\"\n", with: "  theme: \"plain\"\n\n  needs clock.read\n"
         )
-        let clock = "screen Clock() {\n  on appear {\n    try await clock.read()\n  }\n\n  body {\n"
-            + "    Text(\"Clock\")\n  }\n}\n"
+        let clock = "screen Clock() {\n  on appear {\n    await clock.read()\n  }\n\n"
+            + "  Text(\"Clock\")\n}\n"
         let project = checked(withCorpus(["app.nms": manifest, "Clock.nms": clock]), vocabulary: vocabulary)
         #expect(project.firstError.map(written) == nil)
         let tree = try #require(project.sources.first { $0.source.path == "Clock.nms" })

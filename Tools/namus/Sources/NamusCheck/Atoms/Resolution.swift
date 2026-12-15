@@ -25,7 +25,7 @@ package enum Resolution: Hashable, Sendable {
     case forPosition
     /// A lambda's parameter, whatever it is named: `it`.
     case lambdaParameter
-    /// The result name of `let n = try await …`, whatever it is named: `result`.
+    /// The result name of `let n = await …`, whatever it is named: `result`.
     case letResult
     /// The name of `catch`, whatever it is named: `error`.
     case catchName

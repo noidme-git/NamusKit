@@ -99,11 +99,9 @@ struct Printer {
         case .lines(let order, _):
             ranked = list.items.map { ($0, order.rank(of: tree.kind($0), keyword: tree.firstWord($0))) }
         case .modifiers:
-            // Sorted by name, in code point order (6.6): a modifier's rank is its name's place among the names.
-            let names = list.items.map { tree.text(tree.content($0).lowerBound + 1).unicodeScalars.map(\.value) }
-            let sorted = Set(names).sorted { $0.lexicographicallyPrecedes($1) }
-            let rank = Dictionary(uniqueKeysWithValues: sorted.enumerated().map { ($1, $0) })
-            ranked = zip(list.items, names).map { ($0, rank[$1] ?? 0) }
+            // A modifier's name is the token after its `.`.
+            let names = list.items.map { tree.text(tree.content($0).lowerBound + 1) }
+            ranked = Array(zip(list.items, ItemOrder.modifierRanks(names)))
         default:
             ranked = list.items.map { ($0, 0) }
         }
@@ -149,8 +147,7 @@ struct Printer {
 
     // MARK: - Items
 
-    /// An item's lines, without its leading comments: the text up to each block's `{` and from its `}`, printed
-    /// by PrintItem, with the block's items between; then a view call's modifiers.
+    /// An item's lines, without its leading comments: the text up to its modifiers, then a view call's modifiers.
     func item(_ node: Int, indent: Int) throws(Misplaced) -> [Line] {
         switch ProductionRule(tree.kind(node)) {
         case .matchArm:
@@ -160,22 +157,32 @@ struct Printer {
         default:
             break
         }
-        let content = tree.content(node)
         let modifiers = lists.modifiers(of: node)
-        let end = modifiers?.start ?? content.upperBound
+        let end = modifiers?.start ?? tree.content(node).upperBound
+        let call: [Line]
+        if let line = try inlineCallLine(node, through: end, indent: indent) {
+            call = [line]
+        } else {
+            call = try blockLines(node, through: end, indent: indent)
+        }
+        guard let modifiers else { return call }
+        // Modifiers stand at the call's indent after a line that starts with its `}` or `)`, else one level deeper.
+        let callEnd = call.last?.text.first
+        let modifierIndent = callEnd == "}" || callEnd == ")" ? indent : indent + 2
+        return call + (try self.lines(of: modifiers, indent: modifierIndent))
+    }
+
+    /// An item's text through `end`, printed by PrintItem up to each block's `{` and from its `}`, with the block's
+    /// items between.
+    private func blockLines(_ node: Int, through end: Int, indent: Int) throws(Misplaced) -> [Line] {
         var lines: [Line] = []
-        var position = content.lowerBound
+        var position = tree.content(node).lowerBound
         for block in blocksOnLines(in: node, through: end) {
             lines += try run(position, tree.nodes[block].first, indent: indent)
             if let list = lists.block(block) { lines += try self.lines(of: list, indent: indent + 2) }
             position = tree.nodes[block].last
         }
-        lines += try run(position, end, indent: indent)
-        guard let modifiers else { return lines }
-        // Modifiers stand at the call's indent after a line that starts with its `}` or `)`, else one level deeper.
-        let callEnd = lines.last?.text.first
-        let modifierIndent = callEnd == "}" || callEnd == ")" ? indent : indent + 2
-        return lines + (try self.lines(of: modifiers, indent: modifierIndent))
+        return lines + (try run(position, end, indent: indent))
     }
 
     /// A match arm (6.6): on one line when its body is one plain statement with no comment and the line fits, else
@@ -207,6 +214,18 @@ struct Printer {
         else { return nil }
         let content = tree.content(node)
         return try oneLine(content.lowerBound, content.upperBound, indent: indent)
+    }
+
+    /// A view call through `end` on one line with its block inline, `Button("Add") { on tap { add() } }`, when the
+    /// block holds one `on` handler printed with an inline block and no comment, and the line fits (6.6).
+    private func inlineCallLine(_ node: Int, through end: Int, indent: Int) throws(Misplaced) -> Line? {
+        guard tree.kind(node) == .viewCall,
+              let block = tree.childNodes(node).first(where: { tree.kind($0) == .callBlock }),
+              let list = lists.block(block), list.items.count == 1, tree.kind(list.items[0]) == .onHandler,
+              !gaps.hasComments(after: list.start, through: list.end),
+              try inlineLine(list.items[0], indent: indent + 2) != nil
+        else { return nil }
+        return try oneLine(tree.content(node).lowerBound, end, indent: indent)
     }
 
     /// Whether a statement holds no block and no modifier.
