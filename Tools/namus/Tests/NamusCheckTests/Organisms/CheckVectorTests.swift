@@ -20,7 +20,9 @@ struct CheckVectorTests {
         "check-N0116-in-a-resource-file": "Resource files are not yet read under the rules of the 0.1 format, with "
             + "pointers (8.3, 8.7.4).",
         "check-N0110-zero-refresh": "Resource files are not yet read under the rules of the 0.1 format, with "
-            + "pointers (8.3): the settings file's `remote.refresh` (11.10)."
+            + "pointers (8.3): the settings file's `remote.refresh` (11.10).",
+        "check-N0601-unreached-screen-in-a-release-build": "Which screens navigation reaches (0.1 §14, 8.12) is "
+            + "not yet computed: the walk over roots, tabs, screen calls and the components each screen draws."
     ]
 
     /// The vectors held to their first diagnostic: all but the pending.

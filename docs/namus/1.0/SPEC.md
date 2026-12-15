@@ -340,14 +340,15 @@ grammar accepts, and says what a compiler of this revision does with it. Later r
 from chapter 10 into chapters 8 and 9.
 
 **What M1 cannot write yet.** Each row names something that chapter 10 keeps for a later milestone, and how
-to write the same thing in M1 meanwhile. This table is informative. 1.7 lists three more needs, which no row
-of chapter 10 names, each with its milestone.
+to write the same thing in M1 meanwhile. This table is informative. 1.7 lists five more needs, which no row
+of chapter 10 names, each with its milestone; the row of words passed to a screen is one of them.
 
 | To write | In M1, write instead | Comes in |
 |---|---|---|
 | two views where one view goes, such as a root view | one container that holds them, such as `VStack { … }` | M2 (D25) |
 | a component that takes content or a slot, or a block or a handler on its call | parameters for the values it shows; draw what varies in the screen | M2 (D19, D26, D27) |
 | words passed to a component | an enumeration parameter whose cases the component turns into its own words, with a `match` inside a container; or the value the words are built from, such as a name from content (8.7.1) | M2 (D24) |
+| words passed to a screen | one screen for each set of words, or an enumeration parameter whose cases the screen turns into words in its views; its `title` cannot choose between words (N0404) | M2 (1.7) |
 | a component's own state, sources, actions or alerts | keep them in the screen, and pass the component the values it shows | M2 (D12) |
 | a component that reports an event or changes state through a binding, and a handler that names an event's payload | draw the control in the screen, with its handler, or its binding `$x`, there | M2 (D11, D17, D20) |
 | `derived` | the expression itself, where it is read | M2 (D10) |
@@ -412,7 +413,7 @@ These are choices, not gaps.
 - Names are ASCII. Text for people (string literals) and comments may use any script, right-to-left and
   Indic scripts included (4.5).
 
-**Planned for later milestones.** These three are limits of this revision, not choices. Each is planned in
+**Planned for later milestones.** These five are limits of this revision, not choices. Each is planned in
 a topic of 10.3, with the milestone given here. Until then, write what the item says.
 
 - Until M3, no construct runs when a value changes. A state changes only by an action or a binding, so the
@@ -424,6 +425,13 @@ a topic of 10.3, with the milestone given here. Until then, write what the item 
 - Until M2, a state starts from a constant (8.5.7). A state that starts from a parameter, from `env.now` or
   from loaded data is set by an action: in `on appear`, or in the handler of the control that starts the
   work.
+- Until M2, a screen takes no words from the screen that shows it. A `string` parameter that reaches a text
+  place takes no string literal (N1208, 8.7.1), and no parameter has the type `text`. Write one screen for
+  each set of words, or give the screen an enumeration parameter whose cases it turns into words in its
+  views.
+- Until M2, words kept in a `string` state show untranslated: a string literal that a state starts from, or
+  that an action writes into one, is a value (8.7.1). Keep an enumeration in the state, and choose the words
+  in the view with `if` or `match`.
 
 ### 1.8 How to read this document
 
@@ -2837,10 +2845,10 @@ A **Span** is an object with four integers, counted as 3.6 defines:
   locale) as each missing translation (8.7.3), so the bundle still passes a runtime's check.
 - Each code has one severity, stated where the code is defined. Three codes differ by build: N0601, as in
   0.1 §14, N0702 and N1110 are errors when the compiler builds for release and warnings otherwise. A
-  runtime always checks as a release build (11.4). So a text not yet translated (N0702) or a name not yet
-  read (N1110) runs in a debug build, since the debug build fills the translation and no name reaches the
-  IR, and a release build refuses it. An unreached screen (N0601) runs in neither: a debug compile only
-  warns, and every runtime then refuses the bundle with N0601.
+  release build of a runtime checks as release, whatever it is asked; a debug build checks as its host asks
+  (0.1 §14). So a text not yet translated (N0702), a name not yet read (N1110) and a screen nothing reaches
+  (N0601) all let a debug build run: the debug build fills the translation, no name reaches the IR, and a
+  runtime that checks as debug warns of the screen as the compiler did. A release build refuses each of them.
 - No option, setting or annotation changes a severity or hides a diagnostic.
 
 ### 7.4 Order
@@ -3143,7 +3151,8 @@ first name of every capability in the vocabulary are kept. A library file whose 
 N0319, with the span of the file's first token: `share.show(…)` could then call the file or the effect. A
 state, a parameter or any other name may still take the name of an effect area or the first name of a
 capability: these are known only by their place, so they hide nothing (8.4.1). The roots are names in the
-language's scope, so a name `app`, `settings` or `env` hides one, which is N1103 (8.4.4).
+language's scope, so a state, a parameter or any other name of a scope (8.4.1) that is `app`, `settings` or
+`env` hides one, which is N1103 (8.4.4).
 
 Counter-example: `share.nms`.
 
@@ -3208,6 +3217,11 @@ screen Help(problem: Problem plain) {
 
 N0312 in `Help.nms` at line 1, column 22. `Problem` is an own type of `SignIn.nms`. Declare `enum Problem` in
 a library file, such as `account.nms`, so both screens can name it.
+
+**Entry names.** The name of a manifest's entry, a tab, a backend or a link (8.8.1), is in no scope. It is
+written only as an implicit member where its word is expected, such as `.settings` in
+`navigate.tab(.settings)` (8.4.3). So it hides nothing, and nothing hides it: with `tab settings`, the root
+`settings` still reads the settings file.
 
 **Names known by their place.** These are not names in a scope:
 
@@ -3314,11 +3328,11 @@ Write `count = count + 1`.
 
 #### 8.4.4 Rule: no name hides another
 
-Two members, parameters or entries of one scope with the same name are N0318 at the second. A name that a
-scope introduces MUST NOT be a name already visible at that place from an enclosing scope; that is N1103 at
-the new name, with the hidden name as a related location when a file declares it. A root or a name of the
-vocabulary has no such location. So no name in a file can mean two things, and a reader never has to work
-out which of two declarations a name reads.
+Two members or parameters of one scope, or two entries of one word (8.8.1), with the same name are N0318
+at the second. A name that a scope introduces MUST NOT be a name already visible at that place from an
+enclosing scope; that is N1103 at the new name, with the hidden name as a related location when a file
+declares it. A root or a name of the vocabulary has no such location. So no name in a file can mean two
+things, and a reader never has to work out which of two declarations a name reads.
 
 Counter-example: a `for` name that hides a parameter.
 
@@ -4175,6 +4189,26 @@ screen Recipe() {
 
 N1208 in `Recipe.nms` at line 2, column 13. Write `Text("Vegan")` in the screen, or give `Tag` an enumeration
 parameter and choose its words in its root view.
+
+**Limit: words kept in a state.** The rule covers parameters only. A string literal that a `state` starts
+from, or that an action writes into one, is a value: a text place that reads the state shows it as it is,
+in every locale. This revision does not refuse it, because a `string` state also holds text from content
+and from people, which no locale translates. Until M2, keep an enumeration in the state and choose the words
+in the view with `if` or `match`, each a string literal on its own (1.7).
+
+Example: words kept in a state, which show untranslated.
+
+```
+screen Status() {
+  state label: string plain = "Draft"
+
+  Text(label)
+}
+```
+
+The project is accepted, and `Text` shows `Draft` in every locale. Keep `state isDraft: bool plain = true`
+instead, and choose the words in the view with `if`, each a string literal on its own, so they go through
+the catalog.
 
 #### 8.7.2 Interpolation
 
@@ -5884,11 +5918,12 @@ that M3 brings. Until then, 1.5 says what to write in M1 instead.
 - **The composable core** (D10 to D12, D17, D19, D20, D24 to D27, D29 to D31, D33, D34, D41, M2): a
   component's content and slots, with slot fills that name a payload; the events a component reports, and
   handlers that name an event's payload; bindings; a component's own state, sources, actions and alerts;
-  derived values; text parameters; a state that starts from a parameter or another value that is not a
-  constant, which a component's own state needs (N0415 until then, 8.5.7); more than one view where one
-  goes; actions with parameters; every block statement of an action: `else`, `for`, `match`, `return`, a
-  `let` of an expression, assigning a field of a state, and an `if` whose block writes what its condition
-  reads; and named accessibility actions.
+  derived values; text parameters, of components and of screens (a screen's is a need no row refuses: N1208
+  until then, 8.7.1); words kept in a state, which a text place shows untranslated until then (8.7.1); a state
+  that starts from a parameter or another value that is not a constant, which a component's own state needs
+  (N0415 until then, 8.5.7); more than one view where one goes; actions with parameters; every block statement
+  of an action: `else`, `for`, `match`, `return`, a `let` of an expression, assigning a field of a state, and
+  an `if` whose block writes what its condition reads; and named accessibility actions.
 - **Functions and generic code** (D5, D8, D18, D21 to D23, D36 to D38, M2): functions, type parameters and
   their constraint words, default values, function types, the types `map` and `result`, refinements other
   than a state's, lambdas, building records, and map and list literals in formulas.
@@ -6081,7 +6116,8 @@ for the bundle. A failure refuses the whole bundle: nothing of it is used.
 
 Rules for these checks:
 
-- **Release.** A runtime checks as a release build, whatever build it runs in (0.1 §14, 7.3).
+- **Release.** A release build of a runtime checks as release, whatever it is asked; a debug build checks as
+  its host asks (0.1 §14, 7.3).
 - **What a runtime takes as given.** The declarations of the IR are the author's: `sensitive` on a state, a
   field, a source or an endpoint, a backend's `allowsSensitive`, `capabilities`, `route`, and every other
   choice a definition writes down. A runtime takes them as given; the app's signature and the lock (11.5)
@@ -6426,8 +6462,8 @@ is when the vector has no `mutation`. A `mutation` holds:
 - `relock`: `true` if the lock is then written again over the changed files (9.9), `false` if the old lock
   stays.
 
-A runtime MUST give the outcome at load (11.4): refuse the bundle with the code given, or, for an accepted
-outcome, load it with no error. The pointer is not compared.
+A runtime MUST give the outcome at load (11.4), checking as release: refuse the bundle with the code given,
+or, for an accepted outcome, load it with no error. The pointer is not compared.
 
 #### 12.1.6 What no vector can show
 

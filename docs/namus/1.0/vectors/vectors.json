@@ -2823,15 +2823,38 @@
    "expect": {
     "outcome": "refused",
     "code": "N0702",
-    "file": "Hello.nms",
+    "file": "Home.nms",
     "span": {
-     "start": 24,
-     "end": 31,
+     "start": 23,
+     "end": 30,
      "line": 2,
      "column": 8
     }
    },
-   "note": "In a debug build N0702 is a warning, and the catalog holds the format string, the text of the source locale, as the translation (7.3)."
+   "note": "In a debug build N0702 is a warning, and the catalog holds the format string, the text of the source locale, as the translation (7.3). The words are in the root screen, so no screen goes unreached, which a release build refuses too (N0601)."
+  },
+  {
+   "id": "check-N0601-unreached-screen-in-a-release-build",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "7.3",
+   "input": "check/N0601-unreached-screen-in-a-release-build",
+   "corpus": true,
+   "build": "release",
+   "expect": {
+    "outcome": "refused",
+    "code": "N0601",
+    "file": "Orphan.nms",
+    "span": {
+     "start": 7,
+     "end": 13,
+     "line": 1,
+     "column": 8
+    }
+   },
+   "note": "No navigation, tab or deep link reaches `Orphan`, so a release build refuses the project at the screen's name (8.12). A debug build only warns, and a runtime that checks as debug does the same (7.3)."
   },
   {
    "id": "check-N0703-translation-without-placeholder",
@@ -8344,6 +8367,40 @@
    "note": "A string literal with no interpolation, a one-line block string included, is a `string` (8.5.4)."
   },
   {
+   "id": "lower-words-kept-in-a-state",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "lower/words-kept-in-a-state/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/status.namus.json": "lower/words-kept-in-a-state/screens/status.namus.json"
+    }
+   },
+   "note": "The rule of 8.7.1 covers parameters only: a string literal kept in a state is a value, so the project is accepted and the text place shows it untranslated. This revision states the limit, and M2 plans words kept in a state (1.7, 10.3)."
+  },
+  {
+   "id": "lower-tab-named-settings",
+   "kind": "lower",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.4.1",
+   "input": "lower/tab-named-settings/input",
+   "corpus": true,
+   "expect": {
+    "outcome": "accepted",
+    "files": {
+     "screens/preferences.namus.json": "lower/tab-named-settings/screens/preferences.namus.json"
+    }
+   },
+   "note": "A tab's name is in no scope (8.4.1): it is written only as an implicit member, `.settings`, so the tab named `settings` hides nothing, and the project is accepted. Only the screen is compared."
+  },
+  {
    "id": "check-N0504-mutation-v1",
    "kind": "check",
    "classes": [
@@ -9103,6 +9160,47 @@
     "code": "N0318"
    },
    "note": "A case is a name, so a case given twice is N0318, and not the N0109 of a list whose elements must differ."
+  },
+  {
+   "id": "check-N0601-runtime-unreached-screen",
+   "kind": "check",
+   "classes": [
+    "runtime"
+   ],
+   "rule": "11.4",
+   "input": "lower/golden",
+   "mutation": {
+    "patches": [
+     {
+      "file": "screens/orphan.namus.json",
+      "ops": [
+       {
+        "op": "add",
+        "path": "",
+        "value": {
+         "body": {
+          "props": {
+           "text": {
+            "verbatim": "Orphan"
+           }
+          },
+          "type": "Text"
+         },
+         "id": "orphan",
+         "kind": "screen",
+         "namus": "0.1"
+        }
+       }
+      ]
+     }
+    ],
+    "relock": true
+   },
+   "expect": {
+    "outcome": "refused",
+    "code": "N0601"
+   },
+   "note": "No navigation, tab or deep link reaches the added screen. A runtime vector loads as release (12.1.5), and a release check refuses the bundle (7.3, 0.1 §14)."
   },
   {
    "id": "check-runtime-component-tokens",

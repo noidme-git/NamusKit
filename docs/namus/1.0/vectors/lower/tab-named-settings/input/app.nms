@@ -1,0 +1,24 @@
+app Corpus {
+  edition: 1
+  locales: ["en"]
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    route: .direct
+  }
+
+  tab home {
+    root: Home()
+    systemImage: "house"
+    title: "Home"
+  }
+
+  tab settings {
+    root: Preferences()
+    systemImage: "gear"
+    title: "Settings"
+  }
+}
