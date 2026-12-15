@@ -107,6 +107,57 @@ extension ScriptRenderingTests {
         try TextScripts.expectNativeDigits(low, sample: sample, textSize: textSize, "only 3 left")
         try TextScripts.expectWhole(low, textSize: textSize, locale: sample.nativeDigits, "only 3 left")
     }
+
+    /// A match counted in characters that ends after a cluster's first one, or starts at its last, would draw one shape
+    /// in two weights: the cluster comes apart into the letters and visible viramas it's made of.
+    @Test(
+        "A match that starts or ends inside a cluster its script draws as one draws the whole cluster in bold",
+        arguments: ClusterSample.all, ScriptRenderingTests.textSizes
+    )
+    func matchHighlightClusters(sample: ClusterSample, textSize: DynamicTypeSize) throws {
+        let locale = Locale(identifier: sample.language)
+        func drawn(_ highlights: [Range<Int>]) throws -> ScriptDrawing.Drawn {
+            let text = MatchHighlightText(sample.words, highlights: highlights)
+            return try TextScripts.expectInside(text, textSize: textSize, locale: locale, "\(highlights)")
+        }
+        let cluster = sample.cluster.count
+        let words = sample.words.count
+        let whole = try drawn([0..<cluster])
+        #expect(ScriptDrawing.differ(whole, try drawn([])), "the match draws in bold")
+        #expect(!ScriptDrawing.differ(try drawn([0..<1]), whole), "a match that ends inside the cluster")
+        let fromInside = try drawn([cluster - 1..<words])
+        #expect(!ScriptDrawing.differ(fromInside, try drawn([0..<words])), "a match that starts inside the cluster")
+    }
+
+    @Test(
+        "Text with a match wraps inside a narrow phone in each script",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func matchHighlightText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let text = MatchHighlightText(sample.title, highlights: [0..<3, 9..<14])
+        let width = Self.narrowWidth
+        try TextScripts.expectInside(text, textSize: textSize, locale: sample.nativeDigits, width: width, "title")
+    }
+}
+
+/// Words that start with a cluster of consonants their script joins with a virama and draws as one shape.
+struct ClusterSample: CustomTestStringConvertible, Sendable {
+    /// The language, as the kit's catalogue names it.
+    let language: String
+    /// The words.
+    let words: String
+    /// The cluster they start with.
+    let cluster: String
+
+    var testDescription: String { language }
+
+    /// Hindi's "क्ष", Tamil's "க்ஷ" and Telugu's "క్ష", each starting a word, with the vowel sign on it: "excuse me",
+    /// "well-being" and "sorry". Swift counts Hindi's and Telugu's as one character, and Tamil's as two.
+    static let all = [
+        ClusterSample(language: "hi", words: "क्षमा करें", cluster: "क्ष"),
+        ClusterSample(language: "ta", words: "க்ஷேமம்", cluster: "க்ஷே"),
+        ClusterSample(language: "te", words: "క్షమించండి", cluster: "క్ష")
+    ]
 }
 
 /// How the script tests check a text atom: drawn inside the room the kit's views keep around words, in a sample's

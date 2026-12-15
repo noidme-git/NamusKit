@@ -42,6 +42,29 @@ struct MatchHighlightTextTests {
         #expect(Self.runs("Crème brûlée", [6..<9]) == ["Crème ", "*brû", "lée"])
     }
 
+    /// Swift counts a consonant and its virama as a character of their own where Unicode doesn't join them to the next
+    /// consonant, as in Tamil, so a match counted in characters could end between consonants drawn as one shape and
+    /// draw the shape in two weights. Hindi's and Telugu's conjuncts are one character to Swift, and stay whole.
+    @Test("A match that starts or ends inside consonants a virama joins into one shape takes in the whole shape")
+    func clusters() {
+        #expect(Self.runs("க்ஷேமம்", [0..<1]) == ["*க்ஷே", "மம்"])
+        #expect(Self.runs("க்ஷேமம்", [1..<3]) == ["*க்ஷேம", "ம்"])
+        #expect(Self.runs("ஸ்ரீமதி", [0..<1]) == ["*ஸ்ரீ", "மதி"])
+        #expect(Self.runs("க்ஷேமம்", [0..<1, 1..<2]) == ["*க்ஷே", "மம்"])
+        #expect(Self.runs("क्षमा", [0..<1]) == ["*क्ष", "मा"])
+        #expect(Self.runs("स्त्री", [0..<1]) == ["*स्त्री"])
+        #expect(Self.runs("क्\u{200D}षमा", [0..<1]) == ["*क्\u{200D}ष", "मा"])
+        #expect(Self.runs("క్షమ", [0..<1]) == ["*క్ష", "మ"])
+    }
+
+    @Test("A match keeps its ends between consonants drawn apart: Tamil's, a word's last, and those a non-joiner parts")
+    func clusterEnds() {
+        // Tamil draws its other consonants apart, each with its virama showing.
+        #expect(Self.runs("வந்தார்", [0..<2]) == ["*வந்", "தார்"])
+        #expect(Self.runs("அவர் வந்தார்", [0..<3]) == ["*அவர்", " வந்தார்"])
+        #expect(Self.runs("షన్\u{200C}లు", [0..<2]) == ["*షన్\u{200C}", "లు"])
+    }
+
     @Test("The matched parts are strongly emphasised and the rest isn't")
     func attributed() {
         let segments = MatchHighlight.segments(of: "Red running shoes", highlighting: [0..<3, 12..<14])
