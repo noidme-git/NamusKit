@@ -163,7 +163,7 @@ public struct MediaControls: View {
         let slider = RangeSlider(
             Text(MediaControlsLook.positionName),
             value: Binding(
-                get: { scrub ?? MediaControlsLook.seconds(position.wrappedValue) },
+                get: { scrub ?? TokenSafety.seconds(position.wrappedValue) },
                 set: { scrub = $0 }
             ),
             in: MediaControlsLook.bounds(duration: duration),

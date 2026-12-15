@@ -62,6 +62,23 @@ struct ComponentTokensTests {
         #expect(TokenSafety.length(.nan) == 0)
     }
 
+    @Test("A duration is read in seconds, with any fraction, never below 0", arguments: [
+        (Duration.seconds(2), 2.0), (.milliseconds(1_500), 1.5), (.milliseconds(12_500), 12.5), (.zero, 0.0),
+        (.seconds(-1), 0.0)
+    ])
+    func seconds(duration: Duration, seconds: Double) {
+        #expect(abs(TokenSafety.seconds(duration) - seconds) < 1e-9)
+    }
+
+    @Test("A player's step is its tokens' interval in whole seconds: five where none is given, and never below one")
+    func skipSeconds() {
+        #expect(TokenSafety.skipSeconds(nil) == 5)
+        #expect(TokenSafety.skipSeconds(.seconds(10)) == 10)
+        #expect(TokenSafety.skipSeconds(.milliseconds(2_600)) == 3)
+        #expect(TokenSafety.skipSeconds(.zero) == 1)
+        #expect(TokenSafety.skipSeconds(.seconds(-4)) == 1)
+    }
+
     // MARK: - Icon buttons
 
     @Test("An icon button's tokens change its widths, symbol and shape; the density and Dynamic Type still apply")
