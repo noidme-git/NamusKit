@@ -42,6 +42,112 @@ struct LinkConfirmationTests {
         #expect(LinkConfirmationLook.decision(for: try Self.url(address), confirmation: confirmation) == .refuse)
     }
 
+    @Test("Inside another confirmation a link is left to it, unless this one asks where that one would open at once")
+    func nestedDecisions() throws {
+        let plain = "https://example.com/guide"
+        let named = "https://someone@example.com/"
+        func decision(
+            _ address: String,
+            _ own: LinkConfirmation,
+            around: LinkConfirmation
+        ) throws -> LinkConfirmationLook.Decision {
+            LinkConfirmationLook.decision(for: try Self.url(address), confirmation: own, around: around)
+        }
+        // The confirmation around asks, or opens at once, as this one would: it's theirs, so a tap asks once.
+        #expect(try decision(plain, .always, around: .always) == .passOn)
+        #expect(try decision(plain, .whenUntrusted, around: .whenUntrusted) == .passOn)
+        #expect(try decision(named, .always, around: .whenUntrusted) == .passOn)
+        #expect(try decision(plain, .whenUntrusted, around: .always) == .passOn)
+        #expect(try decision("tel:+919876543210", .always, around: .always) == .passOn)
+        // Only this one asks: it asks, in the question the outermost presents.
+        #expect(try decision(plain, .always, around: .whenUntrusted) == .ask(try Self.destination(plain)))
+        // What its own inside asks of: the strictest of the two.
+        #expect(LinkConfirmation.always.strictest(.whenUntrusted) == .always)
+        #expect(LinkConfirmation.whenUntrusted.strictest(.always) == .always)
+        #expect(LinkConfirmation.whenUntrusted.strictest(nil) == .whenUntrusted)
+    }
+
+    @Test("A link card in a view that confirms links asks once, in the outer question, and opens once on Open")
+    func nestedAsksOnce() async throws {
+        let log = ComponentLog()
+        var opened: [URL] = []
+        let asked = HeldValue<AskedLink?>(nil)
+        let url = try Self.url("https://example.com/guide")
+        let destination = try Self.destination("https://example.com/guide")
+        let link = LinkSummary(destination: destination, title: Text(verbatim: "A guide"))
+        let drawn = DrawnAccessibility(
+            LinkCard(link)
+                .confirmsOpeningLinks(.always)
+                .environment(\.openURL, OpenURLAction { opened.append($0); return .handled })
+                .log(log.log)
+                .overlayPreferenceValue(AskedLinkKey.self) { question -> Color in
+                    asked.value = question
+                    return Color.clear
+                }
+        )
+        try drawn.activate()
+        #expect(log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }.map(\.message)
+            == ["asked punycode=false userInfo=false"])
+        // The question shows once the outer confirmation's view draws again.
+        for _ in 0..<20 where asked.value == nil {
+            await Task.yield()
+            drawn.redraw()
+        }
+        let question = try #require(asked.value, "the outer confirmation asks")
+        #expect(question.destination == destination)
+        #expect(opened.isEmpty)
+        question.open()
+        #expect(opened == [url], "opened once, through the app's openURL")
+        let written = log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }
+            .map(LogCoverageTests.Written.init)
+        #expect(written == [
+            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=false"),
+            LogCoverageTests.Written(.info, "opened asked=true")
+        ])
+    }
+
+    @Test(
+        "A card that asks inside a view that asks only of untrusted links asks once, in the outer question",
+        arguments: [true, false]
+    )
+    func nestedStricterAsksOnce(opens: Bool) async throws {
+        let log = ComponentLog()
+        var opened: [URL] = []
+        let asked = HeldValue<AskedLink?>(nil)
+        let url = try Self.url("https://example.com/guide")
+        let link = LinkSummary(destination: try Self.destination("https://example.com/guide"))
+        let drawn = DrawnAccessibility(
+            LinkCard(link)
+                .confirmsOpeningLinks(.whenUntrusted)
+                .environment(\.openURL, OpenURLAction { opened.append($0); return .handled })
+                .log(log.log)
+                .overlayPreferenceValue(AskedLinkKey.self) { question -> Color in
+                    asked.value = question
+                    return Color.clear
+                }
+        )
+        try drawn.activate()
+        for _ in 0..<20 where asked.value == nil {
+            await Task.yield()
+            drawn.redraw()
+        }
+        let question = try #require(asked.value, "the card asks, though the view around it wouldn't")
+        #expect(opened.isEmpty)
+        if opens {
+            question.open()
+        } else {
+            question.cancel()
+        }
+        // Open goes through the action around the outer view, which doesn't take the link again: one "opened".
+        #expect(opened == (opens ? [url] : []))
+        let written = log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }
+            .map(LogCoverageTests.Written.init)
+        #expect(written == [
+            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=false"),
+            LogCoverageTests.Written(.info, opens ? "opened asked=true" : "cancelled")
+        ])
+    }
+
     @Test("The question warns first, then names the host the link reaches, then shows the whole address")
     func message() throws {
         let destination = try Self.destination("https://someone@xn--80ak6aa92e.com/pay")

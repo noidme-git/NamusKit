@@ -9,6 +9,11 @@ public enum LinkConfirmation: Sendable, Hashable, CaseIterable {
     /// Only a web link whose address could pass for another site asks first: one whose host is written in another
     /// alphabet, or that names a user before an "@". Others open at once.
     case whenUntrusted
+
+    /// The stricter of this and `other`: every link asks where either asks for every link.
+    func strictest(_ other: LinkConfirmation?) -> LinkConfirmation {
+        self == .always || other == .always ? .always : .whenUntrusted
+    }
 }
 
 extension View {
@@ -26,6 +31,9 @@ extension View {
     /// "Cancel". Where the host is written in another alphabet, or the address names a user before an "@", the dialog
     /// says so first. VoiceOver reads the dialog as the system reads one: its title, its message and its buttons.
     /// Links open through the `openURL` action around this view, so an app's own handling of web links still applies.
+    /// Inside another view that confirms links, such as a ``LinkCard`` in a message that does, the strictest of
+    /// the two applies: a tap asks once, in the outer view's dialog, and the link opens through the action around
+    /// that view.
     ///
     /// It writes to the log under "ui.link-confirmation": at notice when it asks, with whether the host is in another
     /// alphabet and whether the address names a user; at info when a link opens, with whether it asked, and when a
@@ -44,48 +52,140 @@ extension View {
 }
 
 /// Handles the links tapped inside a view: refuses those that aren't web links, and asks before opening the others, as
-/// its confirmation says.
+/// its confirmation says. Inside another, it leaves each link to the one around it, unless it asks where that one would
+/// open the link at once; either way the outermost asks the question, so a tap asks once.
 private struct LinkConfirmationModifier: ViewModifier {
     let confirmation: LinkConfirmation
 
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
+    @Environment(\.linkConfirmationAround) private var around
     @EnvironmentLog private var log
-    @State private var asking: LinkDestination?
+    /// The question this confirmation asks, where it's the outermost.
+    @State private var question = LinkQuestion()
 
     func body(content: Content) -> some View {
         let confirmation = confirmation
+        let around = around
         let events = LinkConfirmationEvents(log: log)
         let openURL = openURL
-        let asking = $asking
+        let asked = around?.question ?? question
         content
             .environment(\.openURL, OpenURLAction { url in
-                LinkConfirmationLook.handle(url, confirmation: confirmation, opening: openURL, events: events) {
-                    asking.wrappedValue = $0
-                }
+                LinkConfirmationLook.handle(
+                    url,
+                    confirmation: confirmation,
+                    around: around?.confirmation,
+                    opening: openURL,
+                    events: events
+                ) { asked.asking = $0 }
             })
-            .confirmationDialog(
-                Text(LinkConfirmationLook.title),
-                isPresented: Binding(
-                    get: { asking.wrappedValue != nil },
-                    set: { if !$0 { asking.wrappedValue = nil } }
-                ),
-                titleVisibility: .visible,
-                presenting: self.asking
-            ) { destination in
-                Button {
-                    LinkConfirmationLook.open(destination, with: openURL, events: events)
-                } label: {
-                    Text(LinkConfirmationLook.openWords)
-                }
-                Button(role: .cancel) {
-                    events.cancelled()
-                } label: {
-                    Text(LinkConfirmationLook.cancelWords)
-                }
-            } message: { destination in
-                Text(verbatim: LinkConfirmationLook.message(for: destination, in: locale))
+            .environment(
+                \.linkConfirmationAround,
+                LinkConfirmationAround(confirmation: confirmation.strictest(around?.confirmation), question: asked)
+            )
+            .modifier(LinkQuestionDialog(question: question, isAsking: around == nil, openURL: openURL, events: events))
+    }
+}
+
+/// The question the outermost link confirmation asks: "Open this link?", with "Open", which opens the link through
+/// `openURL`, the action around that confirmation, and "Cancel".
+private struct LinkQuestionDialog: ViewModifier {
+    /// The question, which every confirmation inside asks through.
+    let question: LinkQuestion
+    /// Whether this confirmation asks it: the outermost does; one inside another leaves it to that one.
+    let isAsking: Bool
+    /// The action around the outermost confirmation, which opens a link once a person chooses to.
+    let openURL: OpenURLAction
+    let events: LinkConfirmationEvents
+
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        let question = question
+        let answers = question.asking.map { destination in
+            AskedLink(destination: destination) {
+                question.asking = nil
+                LinkConfirmationLook.open(destination, with: openURL, events: events)
+            } cancel: {
+                question.asking = nil
+                events.cancelled()
             }
+        }
+        if isAsking {
+            content
+                .confirmationDialog(
+                    Text(LinkConfirmationLook.title),
+                    isPresented: Binding(
+                        get: { question.asking != nil },
+                        set: { if !$0 { question.asking = nil } }
+                    ),
+                    titleVisibility: .visible,
+                    presenting: answers
+                ) { asked in
+                    Button(action: asked.open) {
+                        Text(LinkConfirmationLook.openWords)
+                    }
+                    Button(role: .cancel, action: asked.cancel) {
+                        Text(LinkConfirmationLook.cancelWords)
+                    }
+                } message: { asked in
+                    Text(verbatim: LinkConfirmationLook.message(for: asked.destination, in: locale))
+                }
+                .preference(key: AskedLinkKey.self, value: answers)
+        } else {
+            content
+        }
+    }
+}
+
+/// The question a link confirmation asks, shared with every confirmation inside the outermost one, which presents it.
+@MainActor
+@Observable
+final class LinkQuestion {
+    /// Where the link it asks about goes; nil while it asks nothing.
+    var asking: LinkDestination?
+}
+
+/// The link confirmation around a view: the strictest of the confirmations around it, and the question the
+/// outermost of them asks.
+struct LinkConfirmationAround: Sendable, Equatable {
+    /// When links ask first, as the strictest of the confirmations around says.
+    let confirmation: LinkConfirmation
+    /// The question the outermost asks, for every confirmation inside it.
+    let question: LinkQuestion
+
+    /// The same where both say the same and share the one question, so a redrawn confirmation doesn't update the
+    /// views inside it.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.confirmation == rhs.confirmation && lhs.question === rhs.question
+    }
+}
+
+extension EnvironmentValues {
+    /// The link confirmation around a view; nil where there's none.
+    @Entry var linkConfirmationAround: LinkConfirmationAround?
+}
+
+/// The question a link confirmation is asking, with what its buttons do: what the dialog shows, reported as the kit's
+/// applied accessibility is, so a test answers it as a person would. Nothing in an app reads it.
+struct AskedLink {
+    /// Where the link goes.
+    let destination: LinkDestination
+    /// What "Open" does.
+    let open: @MainActor () -> Void
+    /// What "Cancel" does.
+    let cancel: @MainActor () -> Void
+}
+
+/// The question the outermost link confirmation in a part of the view tree is asking; nil where it asks nothing.
+struct AskedLinkKey: PreferenceKey {
+    static var defaultValue: AskedLink? {
+        nil
+    }
+
+    static func reduce(value: inout AskedLink?, nextValue: () -> AskedLink?) {
+        value = value ?? nextValue()
     }
 }
 
@@ -99,6 +199,8 @@ enum LinkConfirmationLook {
         case open(LinkDestination)
         /// It asks first, naming where it goes.
         case ask(LinkDestination)
+        /// It goes to the confirmation around the view, which decides as it would.
+        case passOn
     }
 
     /// What happens to `url` tapped in a view that confirms links as `confirmation` says.
@@ -112,6 +214,17 @@ enum LinkConfirmationLook {
         }
     }
 
+    /// What happens to `url` tapped in a view that confirms links as `confirmation` says, inside confirmations whose
+    /// strictest says `around`: it's theirs, so a tap asks once, unless this one asks where they'd open it at once.
+    static func decision(for url: URL, confirmation: LinkConfirmation, around: LinkConfirmation?) -> Decision {
+        guard let around else { return decision(for: url, confirmation: confirmation) }
+        let own = decision(for: url, confirmation: confirmation)
+        guard case .ask(let destination) = own, decision(for: url, confirmation: around) == .open(destination) else {
+            return .passOn
+        }
+        return own
+    }
+
     /// Whether `destination`'s address could pass for another site: its host is in another alphabet, or it names a
     /// user before an "@".
     static func isUntrusted(_ destination: LinkDestination) -> Bool {
@@ -119,17 +232,22 @@ enum LinkConfirmationLook {
     }
 
     /// What a tap on `url` does: refuses it, opens it through `openURL`, the action around the view, or hands its
-    /// destination to `ask`, writing which to `events`. A link opened at once and one opened after asking both go
-    /// through `openURL`, so an app's own handling of web links applies to both.
+    /// destination to `ask`, writing which to `events`; inside the confirmations `around` it, it passes the link on
+    /// through `openURL`, theirs, writing nothing, unless it asks. A link opened at once and one opened after asking
+    /// both go through `openURL`, so an app's own handling of web links applies to both.
     @MainActor
     static func handle(
         _ url: URL,
         confirmation: LinkConfirmation,
+        around: LinkConfirmation? = nil,
         opening openURL: OpenURLAction,
         events: LinkConfirmationEvents,
         ask: (LinkDestination) -> Void
     ) -> OpenURLAction.Result {
-        switch decision(for: url, confirmation: confirmation) {
+        switch decision(for: url, confirmation: confirmation, around: around) {
+        case .passOn:
+            openURL(url)
+            return .handled
         case .refuse:
             events.refused()
             return .handled
