@@ -1,5 +1,3 @@
 screen Limit(limit: integer plain) {
-  body {
-    Stepper("Limit", value: $limit)
-  }
+  Stepper("Limit", value: $limit)
 }

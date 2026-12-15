@@ -5,35 +5,48 @@ import Testing
 /// `namus check`: each folder given checked as a project, each source file given read for its syntax, and what is
 /// wrong reported (spec 7.9, 7.10), with an exit status that says whether anything is wrong.
 struct CheckCommandTests {
+    /// The folders of the 1.0 examples, each a project.
+    static let examples: [String] = {
+        let folder = Specification.folder.appending(path: "examples")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { !$0.hasPrefix(".") }.sorted()
+    }()
+
     /// A small project whose screen reads a name nothing declares.
     private static let project = SmallProject.files(in: "shop/").merging([
-        "shop/Home.nms": "screen Home() {\n  state count: integer plain = 0\n\n  body {\n    if cuont > 0 {\n"
-            + "      Text(verbatim(\"Some\"))\n    }\n  }\n}\n"
+        "shop/Home.nms": "screen Home() {\n  state count: integer plain = 0\n\n  if cuont > 0 {\n"
+            + "    Text(verbatim(\"Some\"))\n  }\n}\n"
     ]) { $1 }
 
-    @Test func theShopExampleChecksClean() {
-        let folder = Specification.folder.appending(path: "examples/shop").path
+    @Test func theExamplesIncludeTheShop() {
+        // So the test below can't pass by running over no example.
+        #expect(Self.examples.contains("shop"))
+    }
+
+    @Test(arguments: examples)
+    func everyExampleChecksClean(example: String) {
+        let folder = Specification.folder.appending(path: "examples/\(example)").path
         let result = CheckCommand(fileSystem: LocalFileSystem()).run(paths: [folder], json: false)
         #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
     }
 
     @Test func aFolderIsCheckedAsAProjectAndReportedFromItsRoot() {
         let result = CheckCommand(fileSystem: MemoryFileSystem(Self.project)).run(paths: ["shop"], json: false)
-        #expect(result.output.hasPrefix("Home.nms:5:8: error N0407 unknownName: Nothing is named `cuont` here."))
+        #expect(result.output.hasPrefix("Home.nms:4:6: error N0407 unknownName: Nothing is named `cuont` here."))
         #expect(result.output.split(separator: "\n").count == 1)
         #expect(result.status == 1)
     }
 
     @Test func aProjectAmongSeveralPathsIsReportedUnderItsPath() {
         var files = Self.project
-        files["notes/A.nms"] = "screen A() {\n  body {\n    Text(cuont)\n  }\n}\n"
+        files["notes/A.nms"] = "screen A() {\n  Text(cuont)\n}\n"
         let result = CheckCommand(fileSystem: MemoryFileSystem(files)).run(paths: ["shop/", "notes/A.nms"], json: false)
-        #expect(result.output.hasPrefix("shop/Home.nms:5:8: error N0407 unknownName:"))
+        #expect(result.output.hasPrefix("shop/Home.nms:4:6: error N0407 unknownName:"))
         #expect(result.output.split(separator: "\n").count == 1)
     }
 
     @Test func aSourceFileGivenAloneIsReadForItsSyntaxOnly() {
-        let files = MemoryFileSystem(["notes/A.nms": "screen A() {\n  body {\n    Text(cuont)\n  }\n}\n"])
+        let files = MemoryFileSystem(["notes/A.nms": "screen A() {\n  Text(cuont)\n}\n"])
         let result = CheckCommand(fileSystem: files).run(paths: ["notes/A.nms"], json: false)
         #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
     }
@@ -42,7 +55,7 @@ struct CheckCommandTests {
         let files = MemoryFileSystem([
             "shop/app.nms": "app Shop {\n  edition: 1\n}\n",
             "shop/screens/Home.nms": "screen Home() {\n  state count integer plain = 0\n}\n",
-            "shop/screens/Cart.nms": "screen Cart() {\n  title: \"Cart\" body {\n  }\n}\n",
+            "shop/screens/Cart.nms": "screen Cart() {\n  title: \"Cart\" bottom {\n  }\n}\n",
             "shop/screens/notes.txt": "not a source file {",
             "shop/.drafts/Broken.nms": "screen {"
         ])
@@ -50,11 +63,9 @@ struct CheckCommandTests {
         #expect(result.output == """
             app.nms:1:5: error N0403 missingProperty: The manifest has neither a `root` nor `tab` entries. Add one \
             of them.
-            app.nms:1:5: error N0403 missingProperty: The manifest has no `locales`. Add it.
             app.nms:1:5: error N0403 missingProperty: The manifest has no `sourceLocale`. Add it.
-            app.nms:1:5: error N0403 missingProperty: The manifest has no `stringTable`. Add it.
             app.nms:1:5: error N0403 missingProperty: The manifest has no `theme`. Add it.
-            screens/Cart.nms:2:17: error N1036 missingLineBreak: Two items on one line: `body` starts another. \
+            screens/Cart.nms:2:17: error N1036 missingLineBreak: Two items on one line: `bottom` starts another. \
             Put each on its own line.
             screens/Home.nms:2:15: error N1030 unexpectedToken: Expected `:`, found `integer`.
             screens/notes.txt: error N0202 unexpectedFile: A project holds source files (`.nms`) and the resource \

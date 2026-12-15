@@ -1,7 +1,3 @@
 screen Send() {
-  body {
-    Button("Share") {
-      on tap { share.show(text: "hi") }
-    }
-  }
+  Button("Share") { on tap { share.show(text: "hi") } }
 }

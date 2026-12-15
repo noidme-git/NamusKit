@@ -1,6 +1,4 @@
 screen Two() {
-  body {
-    Text("One")
-    Text("Two")
-  }
+  Text("One")
+  Text("Two")
 }

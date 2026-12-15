@@ -15,8 +15,8 @@ struct FileMeaningTests {
 
     static let pairs: [Pair] = [
         Pair(description: "members of two kinds reordered",
-             before: "screen A() {\n  body {\n    Text(\"a\")\n  }\n  title: \"A\"\n}\n",
-             after: "screen A() {\n  title: \"A\"\n\n  body {\n    Text(\"a\")\n  }\n}\n",
+             before: "screen A() {\n  Text(\"a\")\n  title: \"A\"\n}\n",
+             after: "screen A() {\n  title: \"A\"\n\n  Text(\"a\")\n}\n",
              sameTree: true, sameComments: true),
         Pair(description: "two properties swapped",
              before: "screen A() {\n  title: \"A\"\n  subtitle: \"B\"\n}\n",
@@ -26,11 +26,11 @@ struct FileMeaningTests {
              before: "screen A() {\n  action go() {\n    a()\n    b()\n  }\n}\n",
              after: "screen A() {\n  action go() {\n    b()\n    a()\n  }\n}\n",
              sameTree: false, sameComments: true),
-        Pair(description: "a view and a handler in a call's block reordered, modifiers sorted, `()` left out",
-             before: "screen A() {\n  body {\n    Card() {\n      on tap { go() }\n      Text(\"a\")\n    }\n"
-                 + "    .padding(.small)\n    .bold()\n  }\n}\n",
-             after: "screen A() {\n  body {\n    Card {\n      Text(\"a\")\n      on tap { go() }\n    }\n"
-                 + "    .bold()\n    .padding(.small)\n  }\n}\n",
+        Pair(description: "a view and a handler in a call's block reordered, modifiers reordered, `()` left out",
+             before: "screen A() {\n  Card() {\n    on tap { go() }\n    Text(\"a\")\n  }\n"
+                 + "  .padding(.small)\n  .bold()\n}\n",
+             after: "screen A() {\n  Card {\n    Text(\"a\")\n    on tap { go() }\n  }\n"
+                 + "  .bold()\n  .padding(.small)\n}\n",
              sameTree: true, sameComments: true),
         Pair(description: "imports sorted, a trailing comma, a duration and a string spelled another way",
              before: "import b \"b\"\nimport a \"a\"\n\nfunc f() -> duration {\n"
@@ -54,13 +54,30 @@ struct FileMeaningTests {
              after: "screen A() {\n  action go() {\n    a()\n    // first\n    b()\n  }\n}\n",
              sameTree: true, sameComments: false),
         Pair(description: "a comment after `{`, which leads the first member, printed above another",
-             before: "screen A() { // first\n  body {\n    Text(\"a\")\n  }\n  // the title\n  title: \"A\"\n}\n",
-             after: "screen A() {\n  // first\n  // the title\n  title: \"A\"\n\n  body {\n    Text(\"a\")\n  }\n}\n",
+             before: "screen A() { // first\n  Text(\"a\")\n  // the title\n  title: \"A\"\n}\n",
+             after: "screen A() {\n  // first\n  // the title\n  title: \"A\"\n\n  Text(\"a\")\n}\n",
              sameTree: true, sameComments: false),
-        Pair(description: "a comment after the last modifier, which moves with it when modifiers are sorted",
-             before: "screen A() {\n  body {\n    Text(\"a\")\n      .padding(.small)\n      .bold() // b\n  }\n}\n",
-             after: "screen A() {\n  body {\n    Text(\"a\")\n      .bold() // b\n      .padding(.small)\n  }\n}\n",
+        Pair(description: "a comment after the last modifier, which moves with it when modifiers are reordered",
+             before: "screen A() {\n  Text(\"a\")\n    .padding(.small)\n    .bold() // b\n}\n",
+             after: "screen A() {\n  Text(\"a\")\n    .bold() // b\n    .padding(.small)\n}\n",
              sameTree: true, sameComments: true),
+        Pair(description: "a source's type removed (6.2 item 7)",
+             before: "screen A() {\n  source s: loadable<list<string>> = feeds.posts()\n}\n",
+             after: "screen A() {\n  source s = feeds.posts()\n}\n",
+             sameTree: true, sameComments: true),
+        Pair(description: "a source's value changed while its type is removed",
+             before: "screen A() {\n  source s: loadable<Post> = feeds.post()\n}\n",
+             after: "screen A() {\n  source s = feeds.posts()\n}\n",
+             sameTree: false, sameComments: true),
+        Pair(description: "a `try` before `await` removed (6.2 item 8)",
+             before: "screen A() {\n  action go() {\n    try await shop.add()\n"
+                 + "    let n = try await shop.count()\n  }\n}\n",
+             after: "screen A() {\n  action go() {\n    await shop.add()\n    let n = await shop.count()\n  }\n}\n",
+             sameTree: true, sameComments: true),
+        Pair(description: "`try?` removed, which is not a second spelling",
+             before: "screen A() {\n  action go() {\n    try? await shop.add()\n  }\n}\n",
+             after: "screen A() {\n  action go() {\n    await shop.add()\n  }\n}\n",
+             sameTree: false, sameComments: true),
         Pair(description: "a persist state moved past a state, which is the same kind",
              before: "screen A() {\n  persist state a: integer plain = 0\n  state b: integer plain = 0\n}\n",
              after: "screen A() {\n  state b: integer plain = 0\n  persist state a: integer plain = 0\n}\n",
@@ -70,10 +87,10 @@ struct FileMeaningTests {
              after: "// Shop.\nscreen A() {}\n",
              sameTree: true, sameComments: false),
         Pair(description: "a comment that dangles in an arm, before the next `case`",
-             before: "screen A(s: S plain) {\n  body {\n    match s {\n      case .a => Text(\"a\")\n"
-                 + "      // more\n      case .b => Text(\"b\")\n    }\n  }\n}\n",
-             after: "screen A(s: S plain) {\n  body {\n    match s {\n      case .a =>\n        Text(\"a\")\n"
-                 + "        // more\n      case .b => Text(\"b\")\n    }\n  }\n}\n",
+             before: "screen A(s: S plain) {\n  match s {\n    case .a => Text(\"a\")\n"
+                 + "    // more\n    case .b => Text(\"b\")\n  }\n}\n",
+             after: "screen A(s: S plain) {\n  match s {\n    case .a =>\n      Text(\"a\")\n"
+                 + "      // more\n    case .b => Text(\"b\")\n  }\n}\n",
              sameTree: true, sameComments: true)
     ]
 

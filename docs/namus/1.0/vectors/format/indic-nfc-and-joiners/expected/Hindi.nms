@@ -1,8 +1,6 @@
 screen Hindi() {
   title: "क़ीमत"
 
-  body {
-    Text("क्‍ष")
-    Text("கொ")
-  }
+  Text("क्‍ष")
+  Text("கொ")
 }

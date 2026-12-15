@@ -1,13 +1,11 @@
 screen Words() {
-  body {
-    VStack {
-      Text("Bearers welcome")
-      Text("Keep your private key safe")
-      Text("eyJhbGciOiJIUzI1NiJ9.e30.abcde")
-      Text("sk_live_1234567")
-      Text("Zx9Qw3Er5Ty7Ui1Op2As4Df6Gh8Jk0L")
-      Text("0123456789abcdef0123456789abcdef")
-      Text("Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1")
-    }
+  VStack {
+    Text("Bearers welcome")
+    Text("Keep your private key safe")
+    Text("eyJhbGciOiJIUzI1NiJ9.e30.abcde")
+    Text("sk_live_1234567")
+    Text("Zx9Qw3Er5Ty7Ui1Op2As4Df6Gh8Jk0L")
+    Text("0123456789abcdef0123456789abcdef")
+    Text("Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1Aa1")
   }
 }

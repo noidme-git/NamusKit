@@ -1,5 +1,3 @@
 screen Trojan() {
-  body {
-    Text("abc‮def")
-  }
+  Text("abc‮def")
 }

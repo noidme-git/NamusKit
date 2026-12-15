@@ -3,14 +3,12 @@ screen Camera() {
 
   action ask() {
     do {
-      let granted = try await permission.request("camera")
+      let granted = await permission.request(.camera)
       isAllowed = granted
     } catch error {
       isAllowed = false
     }
   }
 
-  body {
-    Text("Camera")
-  }
+  Text("Camera")
 }

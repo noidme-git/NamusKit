@@ -1,9 +1,7 @@
 screen Pick() {
   state picked: id plain = "p1"
 
-  body {
-    if picked != "p 1" {
-      Text("Picked")
-    }
+  if picked != "p 1" {
+    Text("Picked")
   }
 }

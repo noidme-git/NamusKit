@@ -1,7 +1,5 @@
 screen Counter() {
   state count: integer plain = 2 * 3
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }

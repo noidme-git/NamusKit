@@ -1,7 +1,5 @@
 screen Heading() {
   heading: "Shop"
 
-  body {
-    Text("Shop")
-  }
+  Text("Shop")
 }

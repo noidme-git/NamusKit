@@ -1,5 +1,3 @@
 screen Home() {
-  body {
-    Text(verbatim("Home"))
-  }
+  Text(verbatim("Home"))
 }

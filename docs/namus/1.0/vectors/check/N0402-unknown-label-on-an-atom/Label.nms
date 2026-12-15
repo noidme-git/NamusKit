@@ -1,5 +1,3 @@
 screen Label() {
-  body {
-    Text("Hi", size: 12)
-  }
+  Text("Hi", size: 12)
 }

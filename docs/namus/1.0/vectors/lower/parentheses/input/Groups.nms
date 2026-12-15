@@ -4,23 +4,21 @@ screen Groups() {
   state c: bool plain = false
   state d: bool plain = false
 
-  body {
-    VStack {
-      if a && (b || c) {
-        Text("One")
-      }
-      if (a || b) && c {
-        Text("Two")
-      }
-      if !(a || b) {
-        Text("Three")
-      }
-      if d && (a || b) {
-        Text("Four")
-      }
-      if (a && b) || c {
-        Text("Five")
-      }
+  VStack {
+    if a && (b || c) {
+      Text("One")
+    }
+    if (a || b) && c {
+      Text("Two")
+    }
+    if !(a || b) {
+      Text("Three")
+    }
+    if d && (a || b) {
+      Text("Four")
+    }
+    if (a && b) || c {
+      Text("Five")
     }
   }
 }

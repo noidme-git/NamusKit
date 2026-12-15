@@ -1,7 +1,5 @@
 screen Zero() {
   state count: integer plain = 007
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }

@@ -1,0 +1,1 @@
+{"actions":{"ask":[{"do":"permission.request","permission":"camera","then":[{"do":"state.set","path":"screen.isAllowed","value":{"=":"result"}}]}]},"body":{"on":{"tap":[{"actions":"ask","do":"run"}]},"props":{"title":{"string":"scan.tea1c510d1ddb"}},"type":"Button"},"id":"scan","kind":"screen","namus":"0.1","state":{"isAllowed":{"initial":false,"type":"bool"}}}

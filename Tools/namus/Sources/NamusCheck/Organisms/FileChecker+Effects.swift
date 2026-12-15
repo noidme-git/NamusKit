@@ -1,16 +1,16 @@
 import NamusSyntax
 
-// Effects (spec 8.11.2): what a call statement runs, `try await` written exactly on an effect that finishes later,
-// and each effect's arguments and result.
+// Effects (spec 8.11.2): what a call statement runs, `await` written exactly on an effect that finishes later, and
+// each effect's arguments and result.
 
 extension FileChecker {
     /// A call statement (8.11.2): an action, or an effect that finishes at once. One that finishes later without
-    /// `try await` is N1206 at the callee. Whether the statements after it lower into its `then`.
+    /// `await` is N1206 at the callee. Whether the statements after it lower into its `then`.
     mutating func callStatement(_ call: SyntaxNode, at place: ActionPlace, in scope: LocalScope) -> Bool {
         guard call.kind == .callExpression, let calleeNode = call.nodes.first,
               let run = statementCallee(calleeNode, in: scope) else { return false }
         let later = finishesLater(run)
-        if later { reportAwaitMismatch(at: calleeNode, finishesLater: true) }
+        if later { reportAwaitMismatch(at: calleeNode, finishesLater: true, written: .none) }
         runArguments(run, call.node(.arguments), at: calleeNode, in: scope)
         return later && place.allowsLaterEffect
     }
@@ -26,10 +26,11 @@ extension FileChecker {
         var opensThen: Bool
     }
 
-    /// An effect call written with `try` or `await` (8.11.2, 8.11.3). `try?` is D32 at the `try`. `try await` on an
-    /// effect that finishes at once, or anything but `try await` on one that finishes later, is N1206 at the callee.
-    /// An effect that finishes later where the place takes none is outside the shapes of 8.11.3: D32 at its first
-    /// word. Nil when the effect is a construct of chapter 10, or its callee runs nothing.
+    /// An effect call written with `try` or `await` (8.11.2, 8.11.3). `try?` is D32 at the `try`. `await` marks an
+    /// effect that finishes later, and `try await` is read as `await`; `await` on one that finishes at once, no
+    /// `await` on one that finishes later, and `try` without `await` are N1206 at the callee. An effect that
+    /// finishes later where the place takes none is outside the shapes of 8.11.3: D32 at its first word. Nil when
+    /// the effect is a construct of chapter 10, or its callee runs nothing.
     mutating func effectStatement(
         _ node: SyntaxNode, at place: ActionPlace, in scope: LocalScope
     ) -> CheckedEffect? {
@@ -42,9 +43,9 @@ extension FileChecker {
         guard let call = node.node(.callExpression), let calleeNode = call.nodes.first,
               let run = statementCallee(calleeNode, in: scope) else { return nil }
         let later = finishesLater(run)
-        let written = node.ownTokens.map(text)
-        if written != ["try", "await"] || !later {
-            reportAwaitMismatch(at: calleeNode, finishesLater: later)
+        let written = effectWords(of: node)
+        if !written.awaits || !later {
+            reportAwaitMismatch(at: calleeNode, finishesLater: later, written: written)
         } else if !place.allowsLaterEffect {
             reportLater("an effect that finishes later outside the shapes of 8.11.3", at: span(word))
             readNames(in: node, in: scope)
@@ -69,11 +70,31 @@ extension FileChecker {
                              opensThen: later && place.allowsLaterEffect)
     }
 
-    /// N1206 at `callee`: an effect that finishes later is written `try await`, and only such an effect (8.11.2).
-    mutating func reportAwaitMismatch(at callee: SyntaxNode, finishesLater: Bool) {
-        report(.awaitMismatch, at: callee.span, rule: "8.11.2", finishesLater
-               ? "This effect finishes later: write `try await` before it."
-               : "This finishes at once: write it without `try` and `await`.")
+    /// The words an effect call is written with, before its callee (5.7).
+    struct EffectWords {
+        /// Whether `try` is written.
+        let tries: Bool
+        /// Whether `await` is written.
+        let awaits: Bool
+
+        /// Neither word, as in a call statement.
+        static let none = EffectWords(tries: false, awaits: false)
+    }
+
+    /// The words the effect call `node` is written with.
+    func effectWords(of node: SyntaxNode) -> EffectWords {
+        let words = node.ownTokens.map(text)
+        return EffectWords(tries: words.contains(Keyword.try.rawValue), awaits: words.contains(Keyword.await.rawValue))
+    }
+
+    /// N1206 at `callee` (8.11.2): an effect that finishes later is written `await`, and only such an effect; `try`
+    /// without `await` marks nothing. `written` says which words the call has.
+    mutating func reportAwaitMismatch(at callee: SyntaxNode, finishesLater: Bool, written: EffectWords) {
+        let alone = written.tries && !written.awaits ? "`try` alone marks nothing. " : ""
+        let words = [written.tries ? "`try`" : nil, written.awaits ? "`await`" : nil].compactMap(\.self)
+        report(.awaitMismatch, at: callee.span, rule: "8.11.2", alone + (finishesLater
+               ? "This effect finishes later: write `await` before it."
+               : "This finishes at once: write it without \(words.joined(separator: " and "))."))
     }
 
     /// What the callee of an action statement runs (8.11.2), with a name nothing declares reported as 8.4.3 says.
@@ -127,9 +148,8 @@ extension FileChecker {
     mutating func effectArguments(
         _ name: String, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
     ) -> StaticType? {
-        let parts = name.split(separator: ".").map(String.init)
         let values = arguments?.nodes.filter { $0.kind == .argument } ?? []
-        guard let area = EffectArea(rawValue: parts[0]), let effect = Effects.byArea[area]?[parts[1]] else {
+        guard let effect = BuiltInEffect(rawValue: name) else {
             let capability = context.vocabulary.capabilities.first { $0.name == name }
             let parameters = capability?.parameters.map {
                 CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
@@ -145,7 +165,7 @@ extension FileChecker {
 
     /// The argument values `values` of a built-in effect that takes `arguments` (8.11.2).
     private mutating func builtInArguments(
-        _ arguments: Effects.Arguments, _ values: [SyntaxNode], in scope: LocalScope
+        _ arguments: BuiltInEffect.Arguments, _ values: [SyntaxNode], in scope: LocalScope
     ) {
         guard let first = values.first else { return }
         switch arguments {
@@ -158,7 +178,7 @@ extension FileChecker {
         case .share:
             for value in values { _ = self.value(value, in: scope) }
         case .themeID: stringName(first, .themeChoice)
-        case .permission: permission(first)
+        case .permission: permission(first, in: scope)
         case .none: break
         }
     }
@@ -169,16 +189,21 @@ extension FileChecker {
         for style in styles { place(style, as: .builtInEnumeration(.presentStyle), in: scope) }
     }
 
-    /// The permission `permission.request` asks for (8.11.2): a string literal. One that is none of the six of 0.1 §8
-    /// is N0111 at the literal, found at step 5 (8.12).
-    private mutating func permission(_ node: SyntaxNode) {
-        guard let name = plainString(node) else {
-            _ = mismatch(node, "a string literal with no interpolation", rule: "8.11.2")
+    /// The permission `permission.request` asks for (8.11.2): a case of `Permission`, N0401 when it is another
+    /// value, and a constant, since IR 0.1 names the permission and takes no formula there: N0415 at a case a
+    /// condition chooses.
+    private mutating func permission(_ node: SyntaxNode, in scope: LocalScope) {
+        let expected = StaticType.builtInEnumeration(.permission)
+        guard let typed = value(node, expecting: expected, in: scope) else { return }
+        guard typed.type == expected else {
+            _ = mismatch(node, "a case of `Permission`, such as `.camera`", rule: "8.11.2")
             return
         }
-        guard !Effects.permissions.contains(name) else { return }
-        report(.notOneOf, at: node.span, rule: "8.12", found: name, step: .intermediateRepresentation,
-               "A permission is one of " + Effects.permissions.map { "`\($0)`" }.joined(separator: ", ") + ".")
+        guard typed.isConstant else {
+            report(.constantRequired, at: node.span, rule: "8.11.2", "A permission is a constant: write one case, "
+                   + "such as `.camera`, and choose between two requests in the action.")
+            return
+        }
     }
 
     /// The values a `link.open` gives its link's parameters: a link leaves the device, so none is sensitive (0.1 §15).
@@ -189,7 +214,9 @@ extension FileChecker {
     }
 
     /// The argument of `state.reset`, `alert.show`, `data.reload` or `data.loadMore`: a member of the declaration.
-    private mutating func memberArgument(_ node: SyntaxNode, _ kind: Effects.Arguments, in scope: LocalScope) {
+    private mutating func memberArgument(
+        _ node: SyntaxNode, _ kind: BuiltInEffect.Arguments, in scope: LocalScope
+    ) {
         guard node.kind == .nameExpression, let token = node.tokens.first else {
             _ = value(node, in: scope)
             return
@@ -217,12 +244,13 @@ extension FileChecker {
         CallParameter(name: symbol.name, type: symbol.type, isPositional: false, isRequired: true, input: .value)
     }
 
-    /// The parameters of a screen or a component, each matched by its label and taking a sensitive value only when
-    /// it is marked `sensitive` (8.6).
-    func parameters(of symbols: [Symbol]) -> [CallParameter] {
-        symbols.map { symbol in
+    /// The parameters of the screen or the component `declaration`, each matched by its label and taking a
+    /// sensitive value only when it is marked `sensitive` (8.6).
+    func parameters(of declaration: String) -> [CallParameter] {
+        (context.signatures.parameters[declaration] ?? []).map { symbol in
             var parameter = Self.labelled(symbol)
             parameter.sink = sink(of: symbol)
+            parameter.declaration = declaration
             return parameter
         }
     }

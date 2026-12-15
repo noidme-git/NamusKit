@@ -1,0 +1,4 @@
+screen Gallery() {
+  Text("Gallery")
+    .surface(.tile)
+}

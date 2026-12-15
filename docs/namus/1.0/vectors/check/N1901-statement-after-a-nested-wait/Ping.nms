@@ -1,5 +1,5 @@
 screen Ping() {
-  source posts: loadable<list<string>> = feeds.posts()
+  source posts = feeds.posts()
   state isOn: bool plain = true
   state isNear: bool plain = true
   state sent: integer plain = 0
@@ -9,7 +9,7 @@ screen Ping() {
     if isOn {
       if isNear {
         do {
-          try await data.reload(posts)
+          await data.reload(posts)
         } catch {
           failed = true
         }
@@ -18,7 +18,5 @@ screen Ping() {
     }
   }
 
-  body {
-    Text("{sent}")
-  }
+  Text("{sent}")
 }

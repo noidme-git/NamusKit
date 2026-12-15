@@ -1,6 +1,4 @@
 screen Edges() {
-  body {
-    Text("Edges")
-      .padding(.small, edges: [.top, .top])
-  }
+  Text("Edges")
+    .padding(.small, edges: [.top, .top])
 }

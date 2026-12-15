@@ -1,0 +1,1 @@
+{"endpoints":{"tags":{"backend":"vault","method":"GET","params":{"noteID":"id"},"path":["notes",{"param":"noteID"},"tags"],"response":"list<string>","sensitive":true}},"id":"notes","kind":"data","namus":"0.1","sources":{"tags":{"endpoint":"tags","sensitive":true}}}

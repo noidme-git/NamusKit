@@ -1,5 +1,3 @@
 screen Hello() {
-  body {
-    Text(role: .title, "Hello")
-  }
+  Text(role: .title, "Hello")
 }

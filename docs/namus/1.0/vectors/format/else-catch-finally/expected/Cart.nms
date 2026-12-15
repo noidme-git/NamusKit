@@ -4,7 +4,7 @@ screen Cart() {
   action add() {
     isAdding = true
     do {
-      try await shop.add()
+      await shop.add()
     } catch {
       alert.show(failed)
     } finally {

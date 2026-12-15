@@ -1,0 +1,10 @@
+screen FAQ() {
+  state topic: Topic plain = .billing
+
+  Text("Help")
+}
+
+enum Topic {
+  case billing
+  case delivery
+}

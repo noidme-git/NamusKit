@@ -1,0 +1,9 @@
+screen Journal() {
+  source entries = diary.entries()
+
+  VStack {
+    Text("Journal")
+    Button("Load more") { on tap { await data.loadMore(entries) } }
+      .disabled(!entries.hasMore)
+  }
+}

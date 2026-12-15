@@ -18,7 +18,7 @@ struct ProjectLayout: Sendable {
     /// The folders at the top of a project that hold resource files and never a source file.
     static let resourceFolders: Set<String> = ["themes", "data", "fixtures"]
 
-    /// The name of the catalog, from the manifest's `stringTable`.
+    /// The name of the catalog, from the manifest's `stringTable`, or the app's name when it is left out (8.8.1).
     let stringTable: Name
     /// The id of the settings file, from the manifest's `settings`.
     let settings: Name
@@ -32,7 +32,12 @@ struct ProjectLayout: Sendable {
             settings = .unknown
             return
         }
-        stringTable = Self.name(of: "stringTable", in: app, of: manifest)
+        let written = Self.name(of: "stringTable", in: app, of: manifest)
+        if written == .none, let appName = app.declaredName(in: manifest) {
+            stringTable = .named(manifest.text(appName))
+        } else {
+            stringTable = written
+        }
         settings = Self.name(of: "settings", in: app, of: manifest)
     }
 

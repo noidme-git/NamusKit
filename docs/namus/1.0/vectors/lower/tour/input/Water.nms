@@ -1,0 +1,16 @@
+screen Water() {
+  title: "Water"
+
+  state glasses: integer plain = 0
+
+  action drink() {
+    glasses = glasses + 1
+  }
+
+  VStack(spacing: .medium) {
+    Text("{glasses} glasses today", role: .title)
+    Button("Drink a glass") { on tap { drink() } }
+    Stepper("Glasses", value: $glasses, minimum: 0)
+  }
+  .padding(.medium)
+}

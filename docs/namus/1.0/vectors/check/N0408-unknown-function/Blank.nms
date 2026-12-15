@@ -1,9 +1,7 @@
 screen Blank() {
   state name: string plain = ""
 
-  body {
-    if isBlnk(name) {
-      Text("Empty")
-    }
+  if isBlnk(name) {
+    Text("Empty")
   }
 }

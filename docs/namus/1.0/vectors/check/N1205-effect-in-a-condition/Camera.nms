@@ -1,7 +1,5 @@
 screen Camera() {
-  body {
-    if permission.request("camera") {
-      Text("Allowed")
-    }
+  if permission.request(.camera) {
+    Text("Allowed")
   }
 }

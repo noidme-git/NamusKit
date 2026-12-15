@@ -1,5 +1,3 @@
 screen Wide(p1: integer plain, p2: integer plain, p3: integer plain, p4: integer plain, p5: integer plain, p6: integer plain, p7: integer plain, p8: integer plain, p9: integer plain, p10: integer plain, p11: integer plain, p12: integer plain, p13: integer plain, p14: integer plain, p15: integer plain, p16: integer plain, p17: integer plain) {
-  body {
-    Text("Wide")
-  }
+  Text("Wide")
 }

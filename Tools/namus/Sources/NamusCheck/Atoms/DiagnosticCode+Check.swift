@@ -15,6 +15,8 @@ extension DiagnosticCode {
 // MARK: - The 0.1 format (0.1 §14)
 
 extension DiagnosticCode {
+    /// N0105: a string the IR's clean-text rule refuses, such as one that holds a bidi mark.
+    static let forbiddenCharacterInIR = Self(.forbiddenCharacter)
     /// N0109: a value that doesn't have its form, or a list that holds one value twice.
     static let invalidFormat = Self(.invalidFormat)
     /// N0110: a value, a count or a length outside its bounds.
@@ -107,6 +109,8 @@ extension DiagnosticCode {
     static let sensitiveFlow = Self(.sensitiveFlow)
     /// N0507: state both sensitive and kept between runs.
     static let sensitivePersisted = Self(.sensitivePersisted)
+    /// N0601: a screen nothing reaches, whose severity the build decides (7.3).
+    static let unreachableScreen = Self(.unreachableScreen)
     /// N0602: actions that run one another in a cycle.
     static let runCycle = Self(.runCycle)
     /// N0606: actions nested too deeply, or a list of actions too long.
@@ -133,6 +137,8 @@ extension DiagnosticCode {
     static let duplicateImport = Self(1047, "duplicateImport")
     /// N1048: a member the declaration doesn't take, more of one than it takes, or `public` where it can't stand.
     static let notAllowedHere = Self(1048, "notAllowedHere")
+    /// N1053: a slot placement whose name is an action of its declaration; an action runs from an event (5.6).
+    static let actionInView = Self(1053, "actionInView")
 }
 
 // MARK: - Static rules (spec 8.13)
@@ -172,10 +178,12 @@ extension DiagnosticCode {
     static let notAssignable = Self(1204, "notAssignable")
     /// N1205: an effect outside an action statement.
     static let effectOutsideAction = Self(1205, "effectOutsideAction")
-    /// N1206: `try await` on an effect that finishes at once, or none on one that finishes later.
+    /// N1206: `await` on an effect that finishes at once, none on one that finishes later, or `try` without `await`.
     static let awaitMismatch = Self(1206, "awaitMismatch")
     /// N1207: a translation whose placeholders don't fit its text.
     static let placeholderMismatch = Self(1207, "placeholderMismatch")
+    /// N1208: words given to a `string` parameter that reaches a text place.
+    static let untranslatedWords = Self(1208, "untranslatedWords")
 }
 
 // MARK: - Constructs a later revision defines (spec 10.1)

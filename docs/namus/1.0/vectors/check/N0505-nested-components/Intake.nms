@@ -1,7 +1,5 @@
 screen Intake(visit: string sensitive) {
-  body {
-    if visit != "" {
-      Panel()
-    }
+  if visit != "" {
+    Panel()
   }
 }

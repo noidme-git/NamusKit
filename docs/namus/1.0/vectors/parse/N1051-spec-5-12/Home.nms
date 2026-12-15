@@ -1,0 +1,5 @@
+screen Home() {
+  body {
+    Text("Home")
+  }
+}

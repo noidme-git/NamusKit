@@ -1,0 +1,3 @@
+component Tag(name: string plain) {
+  Text(name)
+}

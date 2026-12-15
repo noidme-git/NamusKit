@@ -1,6 +1,4 @@
 screen Tokens() {
-  body {
-    Text("Tokens")
-      .compTokens()
-  }
+  Text("Tokens")
+    .compTokens()
 }

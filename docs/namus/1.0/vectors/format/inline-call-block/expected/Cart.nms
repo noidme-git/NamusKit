@@ -1,0 +1,15 @@
+screen Cart() {
+  state count: integer plain = 0
+
+  VStack {
+    Button("Add") { on tap { count = count + 1 } }
+      .padding(.small)
+    Button("Remove one item from the cart, then show the new total at once") {
+      on tap { count = count - 1 }
+    }
+    Button("Clear") {
+      on tap { count = 0 }
+      on longPress { count = 0 }
+    }
+  }
+}

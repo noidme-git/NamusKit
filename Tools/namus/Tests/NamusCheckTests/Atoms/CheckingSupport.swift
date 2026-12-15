@@ -2,8 +2,9 @@ import NamusSyntax
 @testable import NamusCheck
 
 /// Checks a project of `files`, each a path and its text, with the vocabulary of the vectors (spec 12.3).
-func checked(_ files: [String: String], vocabulary: Vocabulary = .conformance) -> CheckedProject {
-    Checker.check(files.map { ProjectFile(path: $0.key, text: $0.value) }, with: vocabulary)
+func checked(_ files: [String: String], vocabulary: Vocabulary = .conformance, for build: Build = .debug)
+    -> CheckedProject {
+    Checker.check(files.map { ProjectFile(path: $0.key, text: $0.value) }, with: vocabulary, for: build)
 }
 
 /// A diagnostic as the corpus compares it: `N0407 Counter.nms 5:13`, with `the whole file` for one with no span
@@ -17,9 +18,11 @@ func written(_ diagnostic: Diagnostic) -> String {
     return "\(diagnostic.code) \(diagnostic.file) \(location)"
 }
 
-/// The first diagnostic of the project of `files`, written as ``written(_:)`` writes it, or nil when it is accepted.
-func firstError(_ files: [String: String], vocabulary: Vocabulary = .conformance) -> String? {
-    checked(files, vocabulary: vocabulary).firstError.map(written)
+/// The first error of the project of `files`, checked for `build`, written as ``written(_:)`` writes it, or nil
+/// when it is accepted.
+func firstError(_ files: [String: String], vocabulary: Vocabulary = .conformance, for build: Build = .debug)
+    -> String? {
+    checked(files, vocabulary: vocabulary, for: build).firstError.map(written)
 }
 
 /// The manifest of the corpus project (spec 8.1, 12.2), which a counter-example of chapter 8 is checked with.

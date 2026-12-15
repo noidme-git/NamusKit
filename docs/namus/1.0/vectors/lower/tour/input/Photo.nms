@@ -1,0 +1,32 @@
+screen Photo(photoID: id plain) {
+  state likes: integer plain = 0
+  state isSending: bool plain = false
+
+  action like() {
+    isSending = true
+    do {
+      let total = await photos.like(photoID: photoID)
+      likes = total.count
+    } catch {
+      alert.show(likeFailed)
+    } finally {
+      isSending = false
+    }
+  }
+
+  alert likeFailed {
+    title: "Couldn't like the photo"
+    message: "Check your connection and try again."
+    button "OK"
+  }
+
+  VStack(spacing: .small) {
+    if likes > 0 {
+      Text("{likes} likes")
+    } else {
+      Text("No likes yet")
+    }
+    Button("Like") { on tap { like() } }
+      .disabled(isSending)
+  }
+}

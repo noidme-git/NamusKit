@@ -1,0 +1,21 @@
+app Corpus {
+  edition: 1
+  locales: ["en"]
+  root: Home()
+  sourceLocale: "en"
+  stringTable: "Corpus"
+  theme: "plain"
+
+  needs api.send
+
+  backend api {
+    baseURL: "https://api.example.com/v1/"
+    route: .direct
+  }
+
+  backend clinic {
+    allowsSensitive: true
+    baseURL: "https://clinic.example.com/v1/"
+    route: .private
+  }
+}

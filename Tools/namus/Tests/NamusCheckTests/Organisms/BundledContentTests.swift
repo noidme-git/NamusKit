@@ -10,7 +10,7 @@ struct BundledContentTests {
     /// The screen `Offers`, reading `promos.offers()` as a source when `reads`.
     private static func offers(reads: Bool) -> String {
         let source = reads ? "  source deals: loadable<list<string>> = promos.offers()\n\n" : ""
-        return "screen Offers() {\n" + source + "  body {\n    Text(\"Offers\")\n  }\n}\n"
+        return "screen Offers() {\n" + source + "  Text(\"Offers\")\n}\n"
     }
 
     @Test func aSourceOfBundledContentNeedsItsFileAStep5Rule() {

@@ -1,0 +1,4 @@
+screen Intake(visit: string sensitive) {
+  Next()
+    .disabled(visit == "")
+}

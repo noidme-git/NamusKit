@@ -5,7 +5,5 @@ screen Noop() {
     abs(count)
   }
 
-  body {
-    Text("{count}")
-  }
+  Text("{count}")
 }

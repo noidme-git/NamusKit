@@ -51,11 +51,10 @@ extension ProgramGenerator {
             let header = "screen \(typeName())\(list)"
             return (header, members(of: .screen))
         }
-        let level = pick(["molecule", "organism", "template"])
         let name = typeName()
         let generics = typeParameters()
         let list = parameters(slots: true)
-        return ("\(level) \(name)\(generics)\(list)", members(of: .component))
+        return ("component \(name)\(generics)\(list)", members(of: .component))
     }
 
     /// A model, a record, an enumeration, an app or a package: its header and its items.
@@ -127,7 +126,7 @@ extension ProgramGenerator {
         switch owner {
         case .screen:
             [.property, .property, .state, .derived, .source, .event, .action, .handler, .alert, .region, .region,
-             .preview, .clause, .entry]
+             .rootView, .rootView, .preview, .clause, .entry]
         case .component:
             [.property, .state, .derived, .clause, .example, .says, .gen, .action, .handler, .event, .rootView,
              .rootView, .preview]
@@ -157,10 +156,15 @@ extension ProgramGenerator {
             let name = identifier()
             let type = typeSpec()
             return "\(persist)state \(name): \(type) = \(expression())"
-        case .derived, .source:
+        case .derived:
             let name = identifier()
             let type = typeSpec()
-            return "\(kind == .derived ? "derived" : "source") \(name): \(type) = \(expression())"
+            return "derived \(name): \(type) = \(expression())"
+        case .source:
+            // A source's type may be left out (5.4).
+            let name = identifier()
+            let type = chance(50) ? ": " + typeSpec() : ""
+            return "source \(name)\(type) = \(expression())"
         case .event:
             let name = identifier()
             return "event \(name)\(parameters(slots: false))"
@@ -184,7 +188,7 @@ extension ProgramGenerator {
             header = "alert \(identifier())"
             body = alertItems()
         case .region, .preview:
-            header = kind == .region ? pick(["body", "toolbar", "bottom"]) : "preview \(stringLiteral())"
+            header = kind == .region ? pick(["toolbar", "bottom"]) : "preview \(stringLiteral())"
             body = statements(.view)
         case .example: return example()
         case .gen:

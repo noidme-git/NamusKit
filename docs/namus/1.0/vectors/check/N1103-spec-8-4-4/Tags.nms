@@ -1,7 +1,5 @@
 screen Tags(items: list<string> plain) {
-  body {
-    for items in items key items {
-      Text(items)
-    }
+  for items in items key items {
+    Text(items)
   }
 }

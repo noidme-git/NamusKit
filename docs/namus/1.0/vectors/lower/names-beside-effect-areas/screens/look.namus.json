@@ -1,0 +1,1 @@
+{"actions":{"send":[{"do":"state.set","path":"screen.share","value":true},{"do":"share.show","text":{"=":"params.link"}}]},"body":{"on":{"tap":[{"actions":"send","do":"run"}]},"props":{"title":{"string":"look.tf6f4688ff23d"}},"type":"Button"},"id":"look","kind":"screen","namus":"0.1","params":{"link":"string"},"state":{"share":{"initial":false,"type":"bool"}}}

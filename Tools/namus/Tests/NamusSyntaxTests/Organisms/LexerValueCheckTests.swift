@@ -4,7 +4,7 @@ import Testing
 /// Value checks (spec 4.1): reported with the token's span, and reading goes on.
 struct LexerValueCheckTests {
     @Test func aStringNotInNFCIsAValueCheckWithTheSpanOfTheWholeLiteral() throws {
-        let text = "screen Menu() {\n  body {\n    Text(\"cafe\\u{301}\")\n  }\n}\n"
+        let text = "screen Menu() {\n  Text(\"cafe\\u{301}\")\n}\n"
         let lexed = lexed(text)
         #expect(lexed.stop == nil)
         let check = try #require(lexed.valueChecks.first)
@@ -15,7 +15,7 @@ struct LexerValueCheckTests {
             Issue.record("N1004 has no span")
             return
         }
-        #expect((span.line, span.column) == (3, 10))
+        #expect((span.line, span.column) == (2, 8))
         #expect(String(decoding: lexed.source.bytes[span.range], as: UTF8.self) == "\"cafe\\u{301}\"")
     }
 

@@ -1,5 +1,3 @@
 screen Open() {
-  body {
-    Text("Hello)
-  }
+  Text("Hello)
 }

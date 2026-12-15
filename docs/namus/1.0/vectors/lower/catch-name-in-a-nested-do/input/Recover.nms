@@ -6,11 +6,11 @@ screen Recover() {
 
   action send() {
     do {
-      try await receipts.first()
+      await receipts.first()
     } catch problem {
       do {
         offline = problem.kind == .offline
-        try await receipts.second()
+        await receipts.second()
         refused = problem.kind == .refused
       } catch {
         failed = true
@@ -20,7 +20,5 @@ screen Recover() {
     }
   }
 
-  body {
-    Text("Recover")
-  }
+  Text("Recover")
 }

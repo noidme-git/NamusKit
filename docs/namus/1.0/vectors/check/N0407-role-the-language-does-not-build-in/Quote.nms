@@ -1,0 +1,4 @@
+screen Quote() {
+  Text("Hello")
+    .surface(.outgoingBubble)
+}

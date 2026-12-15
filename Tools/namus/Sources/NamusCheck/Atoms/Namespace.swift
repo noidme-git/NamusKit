@@ -4,8 +4,8 @@
 enum Namespace: Hashable, Sendable {
     /// A root of the language: `app`, `settings` or `env`.
     case root(Root)
-    /// An effect area of the language, such as `navigate`.
-    case effectArea(EffectArea)
+    /// An effect area of the language, such as `navigate`: the first name of a ``BuiltInEffect``.
+    case effectArea(String)
     /// The first name of one or more capabilities of the vocabulary, such as `camera`.
     case capabilities(String)
     /// A library file of the project, by its base name.

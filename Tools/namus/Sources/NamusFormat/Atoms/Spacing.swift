@@ -65,7 +65,7 @@ enum Spacing {
         case .dot: !memberDots.contains(production)
         case .colon: production == .conditionalExpression
         case .lessThan, .greaterThan: !typeBrackets.contains(production)
-        case .questionMark: production != .type && left.word != "try"
+        case .questionMark: production != .type && left.word != Keyword.try.rawValue
         default: true
         }
     }

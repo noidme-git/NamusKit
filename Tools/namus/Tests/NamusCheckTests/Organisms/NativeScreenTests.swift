@@ -17,8 +17,8 @@ struct NativeScreenTests {
     /// The corpus project with a screen whose button pushes `call`.
     private static func pushing(_ call: String) -> [String: String] {
         withCorpus([
-            "Shelf.nms": "screen Shelf() {\n  body {\n    Button(\"Scan\") {\n      on tap { navigate.push(\(call)) }\n"
-                + "    }\n  }\n}\n"
+            "Shelf.nms": "screen Shelf() {\n  Button(\"Scan\") {\n    on tap { navigate.push(\(call)) }\n"
+                + "  }\n}\n"
         ])
     }
 
@@ -35,18 +35,18 @@ struct NativeScreenTests {
 
     @Test func anUnknownScreenListsANativeScreenByTheNameItIsCalledBy() throws {
         let found = try #require(checked(Self.pushing("Scaner()"), vocabulary: Self.vocabulary).firstError)
-        #expect(written(found) == "N0301 Shelf.nms 4:30")
+        #expect(written(found) == "N0301 Shelf.nms 3:28")
         #expect(found.candidates.first == "Scanner")
         #expect(!found.candidates.contains("scanner"))
     }
 
     @Test func aScreenOfTheProjectWithANativeScreensTypeNameIsN0318() {
-        let files = withCorpus(["Scanner.nms": "screen Scanner() {\n  body {\n    Text(\"Scan\")\n  }\n}\n"])
+        let files = withCorpus(["Scanner.nms": "screen Scanner() {\n  Text(\"Scan\")\n}\n"])
         #expect(firstError(files, vocabulary: Self.vocabulary) == "N0318 Scanner.nms 1:8")
     }
 
     @Test func aNativeScreenDrawnAsAViewIsN1107() {
-        let drawn = withCorpus(["Shelf.nms": "screen Shelf() {\n  body {\n    Scanner()\n  }\n}\n"])
-        #expect(firstError(drawn, vocabulary: Self.vocabulary) == "N1107 Shelf.nms 3:5")
+        let drawn = withCorpus(["Shelf.nms": "screen Shelf() {\n  Scanner()\n}\n"])
+        #expect(firstError(drawn, vocabulary: Self.vocabulary) == "N1107 Shelf.nms 2:3")
     }
 }

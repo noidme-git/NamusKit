@@ -56,6 +56,18 @@ struct KeywordTests {
         }
     }
 
+    @Test func theWordTheMemberTableNamesIsTheSpecs() throws {
+        // 5.11 names one Identifier in a row of its own: `body` followed by `{` is N1051, not a member.
+        let rows = try Specification.section("5.11 Lookahead and ambiguities")
+            .filter { $0.hasPrefix("| the Identifier `") }
+        let words = rows.flatMap { row in
+            Specification.backtickedWords(in: row.split(separator: "|")[0]).prefix(1)
+        }
+        #expect(words == ["body"])
+        #expect(keywords(at: .bodyBlock) == Set(words))
+        #expect(!Keyword.body.positions.contains(.memberStart) && !Keyword.body.isHard)
+    }
+
     @Test func everyWordOfTheTableIsInTheSpec() {
         let positions = Set(Keyword.allCases.flatMap(\.positions))
         #expect(positions == Set(Keyword.Position.allCases))
@@ -82,7 +94,7 @@ struct DiagnosticCodeTests {
             let columns = row.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
             return columns[2] == "syntax" ? "\(columns[0]) \(columns[1])" : nil
         }
-        #expect(table.count == 16)
+        #expect(table.count == 18)
         #expect(DiagnosticCode.syntax.map { "\($0) \($0.name)" } == table)
     }
 

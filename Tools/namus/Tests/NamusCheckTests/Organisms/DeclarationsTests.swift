@@ -19,7 +19,7 @@ struct DeclarationsTests {
     }
 
     @Test func aScreenAndARecordShareTheTypeNames() {
-        let screen = "screen Product() {\n  body {\n    Text(\"Product\")\n  }\n}\n"
+        let screen = "screen Product() {\n  Text(\"Product\")\n}\n"
         #expect(codes(["Product.nms": screen, "catalog.nms": Self.product]) == ["N0318 catalog.nms 1:6"])
     }
 

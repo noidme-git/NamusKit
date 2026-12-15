@@ -63,6 +63,7 @@ extension SyntaxReader {
     private mutating func callee() -> Bool {
         let marker = builder.start()
         defer { builder.finish(marker, as: .callee) }
+        let first = position
         while true {
             if isTypeName(position) {
                 advance()
@@ -75,21 +76,34 @@ extension SyntaxReader {
             let name = position
             advance()
             if eat(.dot) { continue }
-            strayModifier(dot: name - 1, after: position)
+            lowercaseLastName(callee: first, name: name)
             return false
         }
     }
 
-    /// A lowercase name after the `.` of a callee and followed by any token but `.` (5.11, A17): N1038 with the
-    /// span of the `.`, found at the token after the name. When that token is a line end before a line that step 1
-    /// of 5.12 looks at, step 1 gives its code first.
-    private mutating func strayModifier(dot: Int, after: Int) {
+    /// A lowercase name after the `.` of a callee whose first name is at `first`, followed by any token but `.`
+    /// (5.11, A17): N1038 with the span of the `.` before it, found at the token after it. When the callee has
+    /// exactly two names and they name a built-in effect, it is N1052 instead, with the span of both names (A25).
+    /// When the token after the name is a line end before a line that step 1 of 5.12 looks at, step 1 gives its code
+    /// first.
+    private mutating func lowercaseLastName(callee first: Int, name: Int) {
+        let after = position
         if isNewline(after), after + 1 < limit, lineStartCode(after + 1) != nil {
             unexpected(at: after, expected: "a component's name")
+            return
+        }
+        let names = stride(from: first, through: name, by: 2).map(text)
+        if names.count == 2, let effect = BuiltInEffect(area: names[0], name: names[1]) {
+            report(.effectInView, range(from: first, to: name), detectedAt: after, rule: "5.11",
+                   message: "`\(effect.rawValue)` is an effect, and an effect runs in an action, from an event, not "
+                    + "in a view. Write it in an `on` handler of the call, as in "
+                    + "`Button(\"…\") { on tap { \(effect.rawValue)(…) } }`.")
         } else {
-            report(.strayModifier, tokens[dot].range, detectedAt: after, rule: "5.11", found: ".",
-                   message: "`\(text(dot + 1))` after `.` is no component, and a modifier follows only a component "
-                    + "call. A slot is drawn by its name alone.")
+            report(.strayModifier, tokens[name - 1].range, detectedAt: after, rule: "5.11", found: ".",
+                   message: "`\(text(name))` after `.` is no component, and a modifier follows only a component "
+                    + "call. A slot is drawn by its name alone. If `\(names.joined(separator: "."))(…)` is an effect "
+                    + "or an endpoint call, it runs from an event: write it in an `on` handler, such as "
+                    + "`on tap { … }`.")
         }
     }
 

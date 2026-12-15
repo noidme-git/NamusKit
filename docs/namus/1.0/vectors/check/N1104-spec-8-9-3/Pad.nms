@@ -1,7 +1,5 @@
 screen Pad() {
-  body {
-    Text("Hello")
-      .padding(.small)
-      .padding(.large)
-  }
+  Text("Hello")
+    .padding(.small)
+    .padding(.large)
 }

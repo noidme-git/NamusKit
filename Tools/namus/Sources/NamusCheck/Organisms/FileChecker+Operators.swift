@@ -201,7 +201,9 @@ extension FileChecker {
         return Typed(.list(element), constant: values.allSatisfy(\.isConstant), literal: .list)
     }
 
-    /// An implicit member `.c`: a case of the enumeration the place expects, or an entry of the manifest (8.5.4).
+    /// An implicit member `.c`: a case of the enumeration the place expects, or an entry of the manifest (8.5.4). A
+    /// case a vocabulary adds that IR 0.1 does not carry is N0111 from the member's `.`, wherever it is written
+    /// (8.5.1).
     mutating func implicitMember(_ node: SyntaxNode, expecting expected: StaticType?, in scope: LocalScope) -> Typed? {
         guard let name = node.ownTokens.first(where: { $0.kind == .name }) else { return nil }
         let caseName = text(name)
@@ -210,7 +212,7 @@ extension FileChecker {
         var code = DiagnosticCode.unknownName
         switch wanted {
         case .enumeration(let enumeration)?: cases = context.signatures.cases[enumeration] ?? []
-        case .builtInEnumeration(let enumeration)?: cases = enumeration.cases
+        case .builtInEnumeration(let enumeration)?: cases = context.vocabulary.cases(of: enumeration)
         case .entries(let word)?:
             cases = context.signatures.entries[word] ?? []
             code = [.tab: .unknownTab, .backend: .unknownBackend, .link: .unknownLink][word] ?? .unknownName
@@ -222,6 +224,11 @@ extension FileChecker {
         guard cases.contains(caseName), let wanted else {
             reportUnknown(code, caseName, at: span(name), among: cases, "among the cases here")
             return nil
+        }
+        if case .builtInEnumeration(let enumeration) = wanted, let carried = enumeration.casesIRCarries,
+           !carried.contains(caseName) {
+            report(.notOneOf, at: node.span, rule: "8.5.1", found: caseName, "The vocabulary adds `.\(caseName)` to "
+                   + "`\(enumeration.rawValue)`, and IR 0.1 does not carry it. Write a case the language builds in.")
         }
         for argument in node.node(.arguments)?.nodes ?? [] {
             _ = argument.nodes.first.map { value($0, in: scope) }

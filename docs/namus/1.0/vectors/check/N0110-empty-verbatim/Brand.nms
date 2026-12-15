@@ -1,5 +1,3 @@
 screen Brand() {
-  body {
-    Text(verbatim(""))
-  }
+  Text(verbatim(""))
 }

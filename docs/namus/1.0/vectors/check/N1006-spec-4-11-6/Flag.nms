@@ -1,5 +1,3 @@
 screen Flag(country: string plain) {
-  body {
-    Text("{country}\u{fe0f}")
-  }
+  Text("{country}\u{fe0f}")
 }

@@ -6,7 +6,5 @@ screen Shop() {
   // The title.
   title: "Shop"
 
-  body {
-    Text("Shop") // the name
-  }
+  Text("Shop") // the name
 }

@@ -1,6 +1,4 @@
 screen Note() {
   // Draft︀︁︂
-  body {
-    Text("Note")
-  }
+  Text("Note")
 }

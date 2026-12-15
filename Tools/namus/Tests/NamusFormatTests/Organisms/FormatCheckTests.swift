@@ -10,7 +10,7 @@ struct FormatCheckTests {
         ("screen A() {\r\n}\r\n", [0, 12, 1, 1]),
         ("screen A() {}", [0, 13, 1, 1]),
         ("screen A() {}\n\n", [14, 14, 2, 1]),
-        ("screen A() {\n  title: \"Café\"\n\n\n  body {}\n}\n", [31, 31, 4, 1]),
+        ("screen A() {\n  title: \"Café\"\n\n\n  Text(\"a\")\n}\n", [31, 31, 4, 1]),
         ("screen A() {\n  title: \"Café\"   \n}\n", [13, 32, 2, 1])
     ] as [(String, [Int]?)])
     func n1050SpansTheFirstLineThatDiffers(written: String, span: [Int]?) throws {

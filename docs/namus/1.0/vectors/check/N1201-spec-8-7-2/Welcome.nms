@@ -1,0 +1,7 @@
+screen Welcome() {
+  state mode: string plain = ""
+
+  if mode == "Hi {mode}" {
+    Text(mode)
+  }
+}

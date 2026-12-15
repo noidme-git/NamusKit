@@ -65,7 +65,5 @@ screen Full() {
   state s64: integer plain = 0
   state s65: integer plain = 0
 
-  body {
-    Text("Full")
-  }
+  Text("Full")
 }

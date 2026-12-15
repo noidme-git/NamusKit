@@ -1,0 +1,13 @@
+screen Posts() {
+  source posts = feeds.posts()
+
+  VStack {
+    match posts {
+      case .failed(e) =>
+        if e.reason == .offline {
+          Text("Offline")
+        }
+      case _ => {}
+    }
+  }
+}

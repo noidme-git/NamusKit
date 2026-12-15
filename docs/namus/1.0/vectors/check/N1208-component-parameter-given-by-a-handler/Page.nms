@@ -1,0 +1,5 @@
+screen Page(heading: string plain) {
+  title: heading
+
+  Text(verbatim("Page"))
+}

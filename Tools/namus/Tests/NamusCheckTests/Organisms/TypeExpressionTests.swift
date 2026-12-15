@@ -4,7 +4,7 @@ import Testing
 /// Type expressions (spec 8.5.2): what a written type names, and what is wrong when it names none.
 struct TypeExpressionTests {
     private func screen(_ parameter: String) -> [String: String] {
-        withCorpus(["Extra.nms": "screen Extra(value: \(parameter) plain) {\n  body {\n    Text(\"Extra\")\n  }\n}\n"])
+        withCorpus(["Extra.nms": "screen Extra(value: \(parameter) plain) {\n  Text(\"Extra\")\n}\n"])
     }
 
     @Test(arguments: [

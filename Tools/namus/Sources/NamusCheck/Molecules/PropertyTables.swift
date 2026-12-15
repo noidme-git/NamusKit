@@ -50,12 +50,13 @@ enum PropertyTables {
         let required: [String]
     }
 
-    /// The properties of the manifest (8.8.1). `edition` and `root` are required by rules of their own.
+    /// The properties of the manifest (8.8.1). `edition` and `root` are required by rules of their own; `locales`
+    /// and `stringTable` take a value when left out: `[sourceLocale]` and the app's name.
     static let manifest = Table(rule: "8.8.1", values: [
         "edition": .typed(.integer, constant: true), "sourceLocale": .stringLiteral, "locales": .stringLiterals,
         "stringTable": .stringLiteral, "theme": .named(.theme), "themeChoices": .namedList(.theme),
         "root": .rootScreen, "imageHosts": .stringLiterals, "settings": .named(.settingsFile)
-    ], required: ["locales", "sourceLocale", "stringTable", "theme"])
+    ], required: ["sourceLocale", "theme"])
 
     /// The properties of each entry word of the manifest (8.8.1).
     static let entries: [String: Table] = [

@@ -1,0 +1,6 @@
+app AbcdefghijAbcdefghijAbcdefghijAbc {
+  edition: 1
+  root: Home()
+  sourceLocale: "en"
+  theme: "plain"
+}

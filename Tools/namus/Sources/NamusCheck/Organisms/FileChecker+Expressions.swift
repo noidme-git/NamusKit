@@ -54,7 +54,7 @@ extension FileChecker {
     /// Whether `typed`, the value of `node`, is accepted where `expected` is expected; reports why not. In a text
     /// place, an expression that gives a constant string is N0404 first (8.7.1).
     mutating func accept(_ typed: Typed, at node: SyntaxNode, as expected: StaticType, in scope: LocalScope) -> Bool {
-        if expected.unwrapped == .text, !textPlace(typed, at: node) { return false }
+        if expected.unwrapped == .text, !textPlace(typed, at: node, in: scope) { return false }
         guard let actual = typed.type else {
             if expected.isOptional { return true }
             report(.typeMismatch, at: node.span, rule: "8.5.4", "`null` stands where a value is required.")
@@ -249,7 +249,7 @@ extension FileChecker {
         }
         if let global = global(name) { return global }
         if name.first?.isUppercase == true {
-            reportUnknown(.unknownType, name, at: span, among: context.types.typeNames, "where a type is written")
+            reportUnknownType(name, at: span)
         } else {
             reportUnknown(.unknownName, name, at: span, among: visibleValues(in: scope), "here")
         }
@@ -323,9 +323,9 @@ extension FileChecker {
         case .root(let root):
             return rootMember(root, field, at: span).map(Meaning.value)
         case .effectArea(let area):
-            let effects = Effects.byArea[area] ?? [:]
-            if effects[field] != nil { return .namespace(.effect(area.rawValue + "." + field)) }
-            reportUnknown(.unknownName, field, at: span, among: Array(effects.keys), "in `\(area.rawValue)`")
+            if let effect = BuiltInEffect(area: area, name: field) { return .namespace(.effect(effect.rawValue)) }
+            let names = BuiltInEffect.allCases.filter { $0.area == area }.map(\.name)
+            reportUnknown(.unknownName, field, at: span, among: names, "in `\(area)`")
         case .capabilities(let first):
             let names = context.vocabulary.capabilities.map(\.name).filter { $0.hasPrefix(first + ".") }
             if names.contains(first + "." + field) { return .namespace(.effect(first + "." + field)) }

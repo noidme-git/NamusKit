@@ -1,0 +1,15 @@
+screen Journal(note: string sensitive) {
+  state failed: bool sensitive = false
+
+  action save() {
+    do {
+      try await diary.save(note: note)
+    } catch {
+      failed = true
+    }
+  }
+
+  if note != "" {
+    Button("Save") { on tap { save() } }
+  }
+}

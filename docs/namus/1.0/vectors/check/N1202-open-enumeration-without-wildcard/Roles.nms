@@ -1,13 +1,11 @@
 screen Roles(role: TextRole plain) {
-  body {
-    VStack {
-      match role {
-        case .title => Text("Title")
-        case .headline => Text("Headline")
-        case .body => Text("Body")
-        case .secondary => Text("Secondary")
-        case .caption => Text("Caption")
-      }
+  VStack {
+    match role {
+      case .title => Text("Title")
+      case .headline => Text("Headline")
+      case .body => Text("Body")
+      case .secondary => Text("Secondary")
+      case .caption => Text("Caption")
     }
   }
 }

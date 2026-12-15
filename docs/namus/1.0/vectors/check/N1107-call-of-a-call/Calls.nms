@@ -1,5 +1,3 @@
 screen Calls(xs: list<integer> plain) {
-  body {
-    Badge(count: count(xs)(2))
-  }
+  Badge(count: count(xs)(2))
 }

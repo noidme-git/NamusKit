@@ -1,0 +1,4 @@
+enum Measure {
+  case steps
+  case minutes
+}

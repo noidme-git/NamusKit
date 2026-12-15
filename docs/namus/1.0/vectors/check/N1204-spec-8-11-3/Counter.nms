@@ -3,7 +3,5 @@ screen Counter(start: integer plain) {
     start = 0
   }
 
-  body {
-    Text("{start}")
-  }
+  Text("{start}")
 }

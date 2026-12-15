@@ -1,7 +1,5 @@
 screen Keys() {
   state key: string plain = "sk_live_1234567890ab"
 
-  body {
-    Text("Keys")
-  }
+  Text("Keys")
 }

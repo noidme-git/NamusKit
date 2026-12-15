@@ -3,7 +3,5 @@ import format "acme/format"
 import shop "acme/shop"
 
 screen Home() {
-  body {
-    Text(verbatim("Home"))
-  }
+  Text(verbatim("Home"))
 }

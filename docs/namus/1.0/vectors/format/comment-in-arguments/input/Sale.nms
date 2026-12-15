@@ -1,8 +1,6 @@
 screen Sale() {
-  body {
-    Banner("Sale", // the banner
+  Banner("Sale", // the banner
 
-      // Shown under the title.
-      message: "Today only")
-  }
+    // Shown under the title.
+    message: "Today only")
 }

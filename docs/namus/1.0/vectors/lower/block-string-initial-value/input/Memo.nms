@@ -3,7 +3,5 @@ screen Memo() {
     One line
     """
 
-  body {
-    Text(text)
-  }
+  Text(text)
 }

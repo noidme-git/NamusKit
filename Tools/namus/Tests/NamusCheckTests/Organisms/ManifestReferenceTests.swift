@@ -6,7 +6,7 @@ import Testing
 /// of theme files, the settings file by its id, a root screen, and a deep link's screen and its parameters.
 struct ManifestReferenceTests {
     /// A screen with one parameter, `code`.
-    private static let detail = "screen Detail(code: string plain) {\n  body {\n    Text(\"Item {code}\")\n  }\n}\n"
+    private static let detail = "screen Detail(code: string plain) {\n  Text(\"Item {code}\")\n}\n"
 
     /// The corpus manifest with `old` put as `new`.
     private static func manifest(_ old: String, _ new: String) -> String {
@@ -62,8 +62,8 @@ struct ManifestReferenceTests {
     /// The corpus project whose manifest offers `choices`, with a screen whose button calls `theme.choose(theme)`.
     private static func choosing(_ theme: String, among choices: String?) -> [String: String] {
         let app = choices.map { manifest(adding: "  themeChoices: [\($0)]\n") } ?? corpusManifest
-        let shelf = "screen Shelf() {\n  body {\n    Button(\"Theme\") {\n      on tap { theme.choose(\(theme)) }\n"
-            + "    }\n  }\n}\n"
+        let shelf = "screen Shelf() {\n  Button(\"Theme\") {\n    on tap { theme.choose(\(theme)) }\n"
+            + "  }\n}\n"
         return project(app, ["Shelf.nms": shelf])
     }
 
@@ -73,15 +73,15 @@ struct ManifestReferenceTests {
 
     @Test func aThemeTheManifestDoesNotOfferIsN0309WithTheChoicesAsCandidates() throws {
         let unknown = try Self.first(Self.choosing("\"plian\"", among: "\"plain\""))
-        #expect(unknown.written == "N0309 Shelf.nms 4:29")
+        #expect(unknown.written == "N0309 Shelf.nms 3:27")
         #expect(unknown.candidates == ["plain"])
         let none = try Self.first(Self.choosing("\"plain\"", among: nil))
-        #expect(none.written == "N0309 Shelf.nms 4:29")
+        #expect(none.written == "N0309 Shelf.nms 3:27")
         #expect(none.candidates.isEmpty)
     }
 
     @Test func aThemeIsChosenByAStringLiteral() {
-        #expect(firstError(Self.choosing("\"pl\" + \"ain\"", among: "\"plain\"")) == "N0401 Shelf.nms 4:29")
+        #expect(firstError(Self.choosing("\"pl\" + \"ain\"", among: "\"plain\"")) == "N0401 Shelf.nms 3:27")
     }
 
     // MARK: - A root
@@ -128,7 +128,7 @@ struct ManifestReferenceTests {
 
     @Test func aPatternThatNamesAParameterWithNoPlaceInAURLIsN0607() {
         let link = Self.deepLink("corpus://item/{code}")
-        let list = "screen Detail(code: list<string> plain) {\n  body {\n    Text(\"Items\")\n  }\n}\n"
+        let list = "screen Detail(code: list<string> plain) {\n  Text(\"Items\")\n}\n"
         #expect(firstError(link.files.merging(["Detail.nms": list]) { $1 })
             == "N0607 app.nms " + position(of: "\"corpus://", in: link.app))
     }

@@ -7,11 +7,11 @@ import Testing
 struct ResolverTests {
     @Test func aNameNothingDeclaresIsN0407WithTheVisibleNamesAsCandidates() throws {
         let files = withCorpus([
-            "Tally.nms": "screen Tally() {\n  state count: integer plain = 0\n\n  body {\n    if cuont > 0 {\n"
-                + "      Text(\"Some\")\n    }\n  }\n}\n"
+            "Tally.nms": "screen Tally() {\n  state count: integer plain = 0\n\n  if cuont > 0 {\n"
+                + "    Text(\"Some\")\n  }\n}\n"
         ])
         let found = try #require(checked(files).firstError)
-        #expect(written(found) == "N0407 Tally.nms 5:8")
+        #expect(written(found) == "N0407 Tally.nms 4:6")
         #expect(found.candidates.first == "count")
         #expect(found.message.hasSuffix("The nearest name is count."))
     }
@@ -21,7 +21,7 @@ struct ResolverTests {
         // (7.5).
         let files = withCorpus([
             "Notes.nms": "screen Notes() {\n  source entries: loadable<list<string>> = journal.entries()\n\n"
-                + "  body {\n    Text(\"Notes\")\n  }\n}\n"
+                + "  Text(\"Notes\")\n}\n"
         ])
         let found = try #require(checked(files).firstError)
         #expect(written(found) == "N0304 Notes.nms 2:44")
@@ -33,24 +33,48 @@ struct ResolverTests {
     /// is N0407 at its name, with no candidates (8.4.2). With a file that declares it, it is read (CheckedModelTests).
     @Test(arguments: ["if settings.region == \"in\" {\n      Text(\"India\")\n    }", "Text(\"{settings.region}\")"])
     func aSettingsValueWithNoSettingsFileIsN0407AtItsName(_ view: String) throws {
-        let screen = "screen Region() {\n  body {\n    \(view)\n  }\n}\n"
+        let screen = "screen Region() {\n  \(view)\n}\n"
         let found = try #require(checked(withCorpus(["Region.nms": screen])).firstError)
         #expect(written(found) == "N0407 Region.nms " + position(of: "region", in: screen))
         #expect(found.candidates.isEmpty)
     }
 
+    /// N1103 gives the hidden name as a related location when the file declares it, and none for a root (8.4.4).
+    @Test func aNameThatHidesAnotherIsN1103WithTheHiddenNameRelatedWhenAFileDeclaresIt() throws {
+        let tags = "screen Tags(items: list<string> plain) {\n  for items in items key items {\n    Text(items)\n"
+            + "  }\n}\n"
+        let hiding = try #require(checked(withCorpus(["Tags.nms": tags])).firstError)
+        #expect(written(hiding) == "N1103 Tags.nms 2:7")
+        #expect(hiding.related.map(\.file) == ["Tags.nms"])
+        let roots = "screen Roots() {\n  state env: bool plain = false\n\n  if env {\n    Text(\"On\")\n  }\n}\n"
+        let root = try #require(checked(withCorpus(["Roots.nms": roots])).firstError)
+        #expect(written(root) == "N1103 Roots.nms 2:9")
+        #expect(root.related.isEmpty)
+    }
+
+    /// The effect areas, the first names of capabilities and the library files are known by their place (8.4.1): a
+    /// parameter or a state with the same name hides nothing and reads as itself, and `x.e(…)` still calls the
+    /// effect.
+    @Test func aNameBesideAnEffectAreaHidesNothing() {
+        let manifest = corpusManifest.replacingOccurrences(of: "  theme: \"plain\"\n",
+                                                           with: "  theme: \"plain\"\n\n  needs share.show\n")
+        let look = "screen Look(link: string plain) {\n  state share: bool plain = false\n\n  action send() {\n"
+            + "    share = true\n    await share.show(text: link)\n  }\n\n  Button(\"Send\") { on tap { send() } }\n}\n"
+        #expect(firstError(withCorpus(["app.nms": manifest, "Look.nms": look])) == nil)
+    }
+
     @Test func aLambdaParameterThatHidesAStateIsN1103() {
         let files = withCorpus([
-            "Picks.nms": "screen Picks(items: list<string> plain) {\n  state chosen: string plain = \"\"\n\n  body {\n"
-                + "    if any(items, chosen => chosen == \"a\") {\n      Text(\"Some\")\n    }\n  }\n}\n"
+            "Picks.nms": "screen Picks(items: list<string> plain) {\n  state chosen: string plain = \"\"\n\n"
+                + "  if any(items, chosen => chosen == \"a\") {\n    Text(\"Some\")\n  }\n}\n"
         ])
-        #expect(firstError(files) == "N1103 Picks.nms 5:19")
+        #expect(firstError(files) == "N1103 Picks.nms 4:17")
     }
 
     @Test func aQualifiedNameIsBoundPartByPartAndItsLastPartHasTheCandidates() throws {
         let files = withCorpus([
-            "Feed.nms": "screen Feed() {\n  source items: loadable<list<string>> = feeds.psts()\n\n  body {\n"
-                + "    Text(\"Feed\")\n  }\n}\n",
+            "Feed.nms": "screen Feed() {\n  source items: loadable<list<string>> = feeds.psts()\n\n"
+                + "  Text(\"Feed\")\n}\n",
             "feeds.nms": feeds
         ])
         let found = try #require(checked(files).firstError)
@@ -60,8 +84,8 @@ struct ResolverTests {
 
     @Test func aNameGivenTwiceInOneScopeIsReportedOnce() {
         let files = withCorpus([
-            "Twice.nms": "screen Twice(size: integer plain, size: integer plain) {\n  body {\n    Text(\"{size}\")\n"
-                + "  }\n}\n"
+            "Twice.nms": "screen Twice(size: integer plain, size: integer plain) {\n  Text(\"{size}\")\n"
+                + "}\n"
         ])
         #expect(checked(files).diagnostics.map(written) == ["N0318 Twice.nms 1:35"])
     }
@@ -69,8 +93,8 @@ struct ResolverTests {
     @Test func aCaseGivenTwiceIsN0318AndAMatchOverItsEnumerationStillChecks() {
         let files = withCorpus([
             "kinds.nms": "enum Kind {\n  case shirt\n  case shirt\n}\n",
-            "Pick.nms": "screen Pick(kind: Kind plain) {\n  body {\n    match kind {\n"
-                + "      case .shirt => Text(verbatim(\"Shirt\"))\n    }\n  }\n}\n"
+            "Pick.nms": "screen Pick(kind: Kind plain) {\n  match kind {\n"
+                + "    case .shirt => Text(verbatim(\"Shirt\"))\n  }\n}\n"
         ])
         #expect(checked(files).diagnostics.map(written) == ["N0318 kinds.nms 3:8"])
     }
@@ -81,17 +105,17 @@ struct ResolverTests {
         let files = withCorpus([
             "app.nms": manifest,
             "Ask.nms": "screen Ask() {\n  state asked: bool plain = false\n\n  action ask() {\n    do {\n"
-                + "      let granted = try await permission.request(\"camera\")\n      asked = granted\n"
+                + "      let granted = await permission.request(.camera)\n      asked = granted\n"
                 + "    } catch {\n      asked = false\n    } finally {\n      asked = true\n    }\n  }\n\n"
-                + "  body {\n    Button(\"Ask\") {\n      on tap { ask() }\n    }\n  }\n}\n"
+                + "  Button(\"Ask\") {\n    on tap { ask() }\n  }\n}\n"
         ])
         #expect(firstError(files) == nil)
     }
 
     @Test func theModelKeepsWhatANameResolvesToAndItsType() throws {
         let files = withCorpus([
-            "Tally.nms": "screen Tally() {\n  state count: integer plain = 0\n\n  body {\n    if count > 0 {\n"
-                + "      Text(\"Some\")\n    }\n  }\n}\n"
+            "Tally.nms": "screen Tally() {\n  state count: integer plain = 0\n\n  if count > 0 {\n"
+                + "    Text(\"Some\")\n  }\n}\n"
         ])
         let project = checked(files)
         #expect(project.firstError == nil)

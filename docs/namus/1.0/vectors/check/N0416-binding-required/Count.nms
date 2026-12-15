@@ -1,7 +1,5 @@
 screen Count() {
   state count: integer plain = 0
 
-  body {
-    Stepper("Count", value: count)
-  }
+  Stepper("Count", value: count)
 }

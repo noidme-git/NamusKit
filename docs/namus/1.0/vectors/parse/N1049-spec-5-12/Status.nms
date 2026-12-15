@@ -1,4 +1,4 @@
-molecule Status(delivery: Delivery plain) {
+component Status(delivery: Delivery plain) {
   match delivery {
     case .sent => { Text("Sent") }
     case _ => {}

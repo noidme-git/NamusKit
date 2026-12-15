@@ -1,0 +1,8 @@
+endpoint saveNote(note: string sensitive) -> string plain {
+  backend: .api
+  method: .post
+  path: "notes"
+  body {
+    "note": note
+  }
+}
