@@ -30,6 +30,7 @@ extension FileChecker {
         declarationKind = kind
         stateBounds = [:]
         actionFacts = [:]
+        personsActions = PersonsActions()
         switch kind {
         case .screen, .component: body(of: node, kind)
         case .app: manifest(node)
@@ -40,8 +41,12 @@ extension FileChecker {
 
     // MARK: - Screens and components
 
-    /// The events of a screen, which its `on` handlers take (8.8.2).
-    private static let screenEvents = ["appear", "disappear", "refresh"]
+    /// The events of a screen, which its `on` handlers take (8.8.2): a pull to `refresh` is a person's own action
+    /// (0.1 §8).
+    private static let screenEvents = [
+        Vocabulary.Event("appear", isPersonsAction: false), Vocabulary.Event("disappear", isPersonsAction: false),
+        Vocabulary.Event("refresh", isPersonsAction: true)
+    ]
 
     /// The members a component has only in a later revision (D12).
     private static let laterComponentMembers: Set<MemberKind> = [.state, .source, .action, .alert, .handler]
@@ -79,6 +84,7 @@ extension FileChecker {
         if kind == .component {
             oneView(members.filter { $0.kind == .view }.map(\.node), opening: span(nameToken))
         }
+        reportCapabilitiesOutsidePersonsActions()
     }
 
     /// The members of a screen or a component that this revision defines, with their kinds; each other one is
@@ -113,7 +119,9 @@ extension FileChecker {
             if let first = member.node(.parameters)?.nodes.first {
                 reportLater("an action with parameters", at: first.span)
             }
-            actionBlock(member.node(.block), in: scope)
+            guard let name = member.ownTokens.first(where: { $0.kind == .name && !Self.memberWords.contains(text($0)) })
+            else { return }
+            actionBlock(member.node(.block), runFrom: .action(text(name)), in: scope)
         case .alert: alert(member, in: scope)
         case .body, .bottom:
             viewBlock(member.node(.block), in: scope)
@@ -234,7 +242,7 @@ extension FileChecker {
         let items = node.node(.alertBlock)?.nodes ?? []
         let given = properties(items, table: PropertyTables.alert, what: "an alert", in: scope)
         let buttons = items.filter { $0.kind == .alertButton }
-        for button in buttons { actionBlock(button.node(.block), in: scope) }
+        for button in buttons { actionBlock(button.node(.block), runFrom: .event(isPersonsAction: true), in: scope) }
         guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "alert" }) else { return }
         requireProperties(PropertyTables.alert.required, of: given, at: span(name), rule: "8.8.2", what: "the alert")
         if buttons.isEmpty {

@@ -81,7 +81,7 @@ extension FileChecker {
         var seen: Set<String> = []
         for clause in clauses {
             for name in clause.nodes where name.kind == .qualifiedName {
-                let written = name.tokens.filter { $0.kind == .name }.map(text).joined(separator: ".")
+                let written = name.qualifiedName(in: tree)
                 if !seen.insert(written).inserted {
                     report(.invalidFormat, at: name.span, rule: "8.8.1", found: written,
                            "`needs` names `\(written)` already. Remove one.")

@@ -169,6 +169,10 @@ struct SignatureReading {
                 let own = member.ownTokens
                 guard own.count >= 2, let word = EntryWord(rawValue: tree.text(own[0])) else { continue }
                 signatures.entries[word, default: []].append(tree.text(own[1]))
+            case .clause where MemberTable.kind(of: member, in: tree) == .needs:
+                for name in member.nodes where name.kind == .qualifiedName {
+                    signatures.needs.insert(name.qualifiedName(in: tree))
+                }
             default:
                 break
             }

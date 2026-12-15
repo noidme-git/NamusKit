@@ -158,7 +158,7 @@ extension FileChecker {
             case .slotFill:
                 slotFill(item, of: atom, in: scope)
             case .onHandler:
-                handler(item, events: atom.events.map(\.name), of: "`\(atom.name)`", seen: &events, in: scope)
+                handler(item, events: atom.events, of: "`\(atom.name)`", seen: &events, in: scope)
             default:
                 view(item, in: scope)
                 content.append(item)
@@ -223,14 +223,15 @@ extension FileChecker {
         return plainString(argument) == ""
     }
 
-    /// An `on` handler of one of `events`: an action block (8.10). A second handler of an event that `seen` holds
-    /// is N1104 at its event's name (8.8.2).
+    /// An `on` handler of one of `events`: an action block (8.10), run from its event. A second handler of an event
+    /// that `seen` holds is N1104 at its event's name (8.8.2).
     mutating func handler(
-        _ node: SyntaxNode, events: [String], of owner: String, seen: inout Set<String>, in scope: LocalScope
+        _ node: SyntaxNode, events: [Vocabulary.Event], of owner: String, seen: inout Set<String>, in scope: LocalScope
     ) {
         guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "on" }) else { return }
-        guard events.contains(text(name)) else {
-            reportUnknown(.unknownEvent, text(name), at: span(name), among: events, "among the events of \(owner)")
+        guard let event = events.first(where: { $0.name == text(name) }) else {
+            reportUnknown(.unknownEvent, text(name), at: span(name), among: events.map(\.name),
+                          "among the events of \(owner)")
             return
         }
         if !seen.insert(text(name)).inserted {
@@ -242,7 +243,7 @@ extension FileChecker {
             reportLater("an `on` handler with payload names", at: span(open))
             return
         }
-        actionBlock(node.node(.block), in: scope)
+        actionBlock(node.node(.block), runFrom: .event(isPersonsAction: event.isPersonsAction), in: scope)
     }
 
     /// The modifiers whose arguments are each optional, of which a call gives at least one (8.9.3).

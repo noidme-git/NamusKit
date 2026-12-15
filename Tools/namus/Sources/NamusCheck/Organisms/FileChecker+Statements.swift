@@ -7,11 +7,17 @@ import NamusSyntax
 // name reads, and how deep lists nest.
 
 extension FileChecker {
-    /// Checks the block of an `action`, an `on` handler or an alert button (8.11.1), whose list is at depth 1.
-    mutating func actionBlock(_ block: SyntaxNode?, in scope: LocalScope) {
+    /// Checks the block of an `action`, an `on` handler or an alert button (8.11.1), whose list is at depth 1 and
+    /// runs from `trigger`. The actions a list run from an event other than a person's action runs are noted, for
+    /// the capabilities that need one (0.1 §8).
+    mutating func actionBlock(_ block: SyntaxNode?, runFrom trigger: Trigger, in scope: LocalScope) {
         guard let block, holdsStatements(block) else { return }
+        if trigger == .event(isPersonsAction: false) {
+            personsActions.addRunFromOtherEvent(facts(of: block.nodes).runs)
+        }
         var scope = scope
         scope.isAction = true
+        scope.trigger = trigger
         statements(block.nodes, at: .top, opensList: false, in: scope)
     }
 

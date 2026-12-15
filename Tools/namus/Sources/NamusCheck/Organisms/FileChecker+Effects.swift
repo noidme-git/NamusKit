@@ -87,6 +87,7 @@ extension FileChecker {
     mutating func runArguments(
         _ run: CallRun, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
     ) -> StaticType? {
+        useCapability(run, at: callee, in: scope)
         switch run {
         case .action:
             if let first = arguments?.nodes.first(where: { $0.kind == .argument }) {

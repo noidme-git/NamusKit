@@ -77,4 +77,6 @@ struct Signatures: Sendable {
     var themes: [String] = []
     /// The entries of the manifest, by word and then name: `tab`, `backend` and `link`.
     var entries: [EntryWord: [String]] = [:]
+    /// The capabilities the manifest's `needs` names (8.8.1).
+    var needs: Set<String> = []
 }

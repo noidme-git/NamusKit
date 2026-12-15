@@ -30,6 +30,11 @@ struct FileChecker {
     var stateBounds: [String: Bounds] = [:]
     /// What each action of the declaration being checked does, through the actions it runs (8.11.3).
     var actionFacts: [String: ActionFacts] = [:]
+    /// Which actions of the declaration being checked a person's own action runs, and the capabilities used in
+    /// them that need one (0.1 §8).
+    var personsActions = PersonsActions()
+    /// The capabilities the calls of the file use (0.1 §8), for the names of `needs` that nothing uses.
+    var usedCapabilities: Set<String> = []
 
     /// A check of `tree`, which adds to `findings` and `model`.
     init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {

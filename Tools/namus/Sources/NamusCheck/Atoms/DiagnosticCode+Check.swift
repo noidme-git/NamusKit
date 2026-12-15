@@ -105,6 +105,8 @@ extension DiagnosticCode {
     static let capabilityNotDeclared = Self(.capabilityNotDeclared)
     /// N0502: a capability the vocabulary doesn't register.
     static let capabilityNotRegistered = Self(.capabilityNotRegistered)
+    /// N0503: a capability the manifest needs, which nothing uses.
+    static let capabilityUnused = Self(.capabilityUnused)
     /// N0504: a capability that needs the person's action, run from an event that isn't one.
     static let userActionRequired = Self(.userActionRequired)
     /// N0505: a sensitive value that flows where it may not.

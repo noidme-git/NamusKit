@@ -21,14 +21,18 @@ struct DeclarationChecker {
         self.model = model
     }
 
-    /// Checks the body of every declaration of `project`'s readable files.
+    /// Checks the body of every declaration of `project`'s readable files, then the names of the manifest's
+    /// `needs` against the capabilities the bodies use.
     mutating func check(_ project: ReadProject, into findings: inout Findings) {
+        var used: Set<String> = []
         for tree in project.sources where tree.firstError == nil {
             var checker = FileChecker(context: context, tree: tree, findings: findings, model: model)
             checker.checkFile()
             findings = checker.findings
             model = checker.model
+            used.formUnion(checker.usedCapabilities)
         }
+        CapabilityNeeds.check(context.scope.app, used: used, vocabulary: context.vocabulary, into: &findings)
     }
 }
 
