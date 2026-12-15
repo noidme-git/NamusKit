@@ -31,10 +31,8 @@ struct MediaThumbnailTests {
         #expect(applied.contains(video))
     }
 
-    @Test("A video's length shows as the clock does, and a view-once item's word follows its state")
+    @Test("A view-once item's word follows its state, and once opened it can't be opened again")
     func shown() {
-        #expect(GalleryItem.Kind.photo.contentKind == .photo)
-        #expect(Self.video.contentKind == .video(.seconds(62)))
         #expect(String(localized: MediaThumbnailLook.viewOnceWords) == "View once")
         #expect(String(localized: MediaThumbnailLook.openedWords) == "Opened")
         #expect(MediaThumbnailLook.isOpenable(viewOnce: nil))

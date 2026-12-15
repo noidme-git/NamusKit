@@ -49,14 +49,6 @@ public struct GalleryItem: Sendable, Hashable, Identifiable {
 }
 
 extension GalleryItem.Kind {
-    /// The kind of content it is, as a quote of it names it.
-    var contentKind: ContentKind {
-        switch self {
-        case .photo: .photo
-        case .video(let length): .video(length)
-        }
-    }
-
     /// Its kit word, "Photo" or "Video".
     var words: LocalizedStringResource {
         switch self {
