@@ -94,6 +94,44 @@ struct AvatarPhotoTests {
         #expect(KeptImage.kept(loaded, for: nil) == nil)
     }
 
+    @Test("A reused row drops the last person's photo as the load starts, and keeps none if the new one fails")
+    func reusedRow() async {
+        let asha = KeptImage(id: "asha", image: Image(systemName: "person"))
+        let ravi = ImageReference(id: "ravi")
+        #expect(AvatarPhotoLook.photo(for: ravi, showing: asha) == nil, "dropped as the load starts")
+        let failed = await Self.loaded(ravi, .failure)
+        #expect(AvatarPhotoLook.photo(failed, for: ravi, showing: nil) == nil, "the initials, never the last face")
+        let raviPhoto = KeptImage(id: "ravi", image: Image(systemName: "star"))
+        #expect(AvatarPhotoLook.photo(raviPhoto, for: ravi, showing: nil) == raviPhoto, "the new person's, once loaded")
+        #expect(AvatarPhotoLook.photo(asha, for: ravi, showing: nil) == nil, "never a photo loaded for another")
+        #expect(AvatarPhotoLook.photo(for: nil, showing: asha) == nil, "no photo: the initials")
+    }
+
+    @Test(
+        "A photo shown stays while a sharper one loads for a new size, and where that load fails or is cancelled",
+        arguments: [FakeImageLoader.Outcome.failure, .cancelled]
+    )
+    func resize(outcome: FakeImageLoader.Outcome) async {
+        let shown = KeptImage(id: Self.photo.id, image: Image(systemName: "person"))
+        #expect(AvatarPhotoLook.photo(for: Self.photo, showing: shown) == shown, "kept as the sharper one loads")
+        let sharper = await Self.loaded(Self.photo, outcome)
+        #expect(sharper == nil)
+        #expect(AvatarPhotoLook.photo(sharper, for: Self.photo, showing: shown) == shown)
+        let loaded = KeptImage(id: Self.photo.id, image: Image(systemName: "person.fill"))
+        #expect(AvatarPhotoLook.photo(loaded, for: Self.photo, showing: shown) == loaded, "the sharper one, once there")
+    }
+
+    /// What a load of `reference` that ends in `outcome` gives an avatar.
+    static func loaded(_ reference: ImageReference, _ outcome: FakeImageLoader.Outcome) async -> KeptImage? {
+        await AvatarPhotoLook.load(
+            reference,
+            loader: FakeImageLoader(outcome),
+            pixelSize: CGSize(width: 80, height: 80),
+            stopwatch: Stopwatch(ManualClock()),
+            events: LoadedImageEvents(log: ComponentLog().log)
+        )
+    }
+
     @Test("Drawn with its photo, the circle shows the photo over the initials, and nothing past the circle")
     func drawsPhoto() throws {
         let face = try ComponentDirection.probeImage(ComponentDirection.red)

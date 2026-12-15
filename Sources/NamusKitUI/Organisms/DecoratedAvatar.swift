@@ -118,12 +118,11 @@ public struct DecoratedAvatar: View {
         return avatar.showing(photo.image)
     }
 
-    /// Loads the photo `request` asks for, where it isn't already showing at that size: the photo of another person,
-    /// in a reused row, is dropped at once, and one loaded at another size stays until the new one arrives.
+    /// Loads the photo `request` asks for, showing the photo ``AvatarPhotoLook/photo(_:for:showing:)`` says as the
+    /// load starts and once it ends: the photo of another person, in a reused row, is dropped at once, and one loaded
+    /// at another size stays until the new one arrives. A load cancelled for a newer one changes nothing.
     private func loadPhoto(_ request: LoadedImageRequest) async {
-        if loadedPhoto != nil, KeptImage.kept(loadedPhoto, for: photoShown) == nil {
-            loadedPhoto = nil
-        }
+        show(AvatarPhotoLook.photo(for: photoShown, showing: loadedPhoto))
         guard let photoShown else { return }
         let loaded = await AvatarPhotoLook.load(
             photoShown,
@@ -132,8 +131,15 @@ public struct DecoratedAvatar: View {
             stopwatch: clock.stopwatch(),
             events: LoadedImageEvents(log: log)
         )
-        guard !Task.isCancelled, let loaded else { return }
-        loadedPhoto = loaded
+        guard !Task.isCancelled else { return }
+        show(AvatarPhotoLook.photo(loaded, for: photoShown, showing: loadedPhoto))
+    }
+
+    /// Shows `photo` where it isn't the one showing already, so a load that changes nothing draws nothing again.
+    private func show(_ photo: KeptImage?) {
+        if photo != loadedPhoto {
+            loadedPhoto = photo
+        }
     }
 
     /// The avatar inside its ring, with its dot: one element for VoiceOver.

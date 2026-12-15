@@ -3,7 +3,7 @@ import SwiftUI
 
 /// An image a view loaded through the app's loader, such as a loaded image's preview or an avatar's photo, with the
 /// identifier of the reference it came from.
-struct KeptImage {
+struct KeptImage: Equatable {
     /// The identifier of the reference it was loaded for.
     let id: String
     /// The image.
