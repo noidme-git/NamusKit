@@ -202,7 +202,7 @@ struct TypeResolver: Sendable {
         return Diagnostic(
             .unknownType, file: tree.source.path, at: .span(span), rule: "8.5.2", found: name,
             candidates: candidates.names,
-            message: "Nothing is named `\(name)` where a type is written. " + (candidates.ending ?? "")
+            message: candidates.message("Nothing is named `\(name)` where a type is written.")
         )
     }
 

@@ -33,6 +33,12 @@ struct Candidates: Sendable {
         return nearest <= max(1, length / 3) ? "Did you mean \(first)?" : "The nearest name is \(first)."
     }
 
+    /// The message `sentence`, then the ending when there is one: a sentence about a name nothing declares, and the
+    /// nearest name.
+    func message(_ sentence: String) -> String {
+        ending.map { sentence + " " + $0 } ?? sentence
+    }
+
     /// The name's Unicode scalars, with the ASCII capitals made small.
     private static func folded(_ name: String) -> [UInt32] {
         name.unicodeScalars.map { ("A"..."Z").contains($0) ? $0.value + 32 : $0.value }

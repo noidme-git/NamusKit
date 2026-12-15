@@ -16,6 +16,19 @@ struct ResolverTests {
         #expect(found.message.hasSuffix("The nearest name is count."))
     }
 
+    @Test func aNameWithNoCandidatesHasAMessageThatEndsAtItsSentence() throws {
+        // The corpus has no library file, so the place has no names: no candidates, and nothing after the sentence
+        // (7.5).
+        let files = withCorpus([
+            "Notes.nms": "screen Notes() {\n  source entries: loadable<list<string>> = journal.entries()\n\n"
+                + "  body {\n    Text(\"Notes\")\n  }\n}\n"
+        ])
+        let found = try #require(checked(files).firstError)
+        #expect(written(found) == "N0304 Notes.nms 2:44")
+        #expect(found.candidates.isEmpty)
+        #expect(found.message == "Nothing is named `journal` among the library files.")
+    }
+
     @Test func aLambdaParameterThatHidesAStateIsN1103() {
         let files = withCorpus([
             "Picks.nms": "screen Picks(items: list<string> plain) {\n  state chosen: string plain = \"\"\n\n  body {\n"

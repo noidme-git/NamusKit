@@ -20,9 +20,9 @@ enum CapabilityNeeds {
                                                    + "Remove it."), at: .intermediateRepresentation)
             } else if !Capabilities.builtIn.contains(written), !registered.contains(written) {
                 let candidates = Candidates(for: written, among: registered + Capabilities.builtIn)
-                findings.report(located.diagnostic(.capabilityNotRegistered, candidates: candidates.names, "Nothing "
-                                                   + "registers `\(written)`, so the app can't use it. Register it "
-                                                   + "in the app's Swift, or remove it. " + (candidates.ending ?? "")),
+                let message = candidates.message("Nothing registers `\(written)`, so the app can't use it. Register "
+                                                 + "it in the app's Swift, or remove it.")
+                findings.report(located.diagnostic(.capabilityNotRegistered, candidates: candidates.names, message),
                                 at: .intermediateRepresentation)
             }
             if !used.contains(written) {

@@ -169,7 +169,7 @@ struct FileChecker {
     ) {
         let candidates = Candidates(for: name, among: names)
         report(code, at: span, rule: rule, found: name, candidates: candidates.names,
-               "Nothing is named `\(name)` \(what). " + (candidates.ending ?? ""))
+               candidates.message("Nothing is named `\(name)` \(what)."))
     }
 
     /// Reports N1901 for `construct` at `span`.
