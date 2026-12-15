@@ -243,8 +243,9 @@ extension ScriptRenderingMoleculeTests {
 
     /// The rings that keep no ``TextMarkRoom`` below their words yet: RingProgressViewStyle's label meets its bottom
     /// edge with no room under it, so where the words' own marks reach past a frame, as Tamil's and Telugu's below the
-    /// line do, they're drawn past the ring's frame. Empty this once it keeps the room: the known issue fails until
-    /// then.
+    /// line do, they're drawn past the ring's frame. Once it keeps the room, the known issue fails: then delete this
+    /// and ``checkRingWords(_:sample:textSize:make:)``, and check both rings' words with
+    /// ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)``.
     static let ringsWithoutLabelRoom: Set<String> = ["progress"]
 
     /// Checks, as ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)`` does, that `sample`'s title shows whole
