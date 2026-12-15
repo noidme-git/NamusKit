@@ -3,7 +3,7 @@ import SwiftUI
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
-/// field in error; a search, with results and before anything is typed; and an order's outcome.
+/// field in error; a search, with results and before anything is typed; an order's outcome; and a sign-in.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -19,6 +19,7 @@ enum TemplateSample: String, CaseIterable {
     case searchTemplate
     case searchTemplateIdle
     case outcomeTemplate
+    case signInTemplate
 }
 
 /// The fields of the form sample.
@@ -116,7 +117,7 @@ struct TemplateSampleView: View {
         case .infoTemplate, .settingsTemplate, .formTemplate, .searchTemplate, .searchTemplateIdle:
             pageSample
                 .frame(width: Self.width, height: Self.height)
-        case .outcomeTemplate:
+        case .outcomeTemplate, .signInTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -202,7 +203,7 @@ struct TemplateSampleView: View {
                 }
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
-             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate:
+             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate:
             // Drawn by the body itself or as a screen.
             EmptyView()
         }
@@ -226,6 +227,21 @@ struct TemplateSampleView: View {
                     secondary: BarAction(Text(verbatim: "View order")) {}
                 )
             }
+        case .signInTemplate:
+            SignInTemplate(step: .constant(.identifier), consent: .constant(false)) { _ in
+                FormField(Text(verbatim: "Email"), text: .constant("asha@example.com"))
+            } code: { _ in
+                CodeField(code: .constant(""))
+            } brand: {
+                Text(verbatim: "Welcome back")
+                    .textRole(.title)
+            } consentLabel: {
+                Text(verbatim: "I agree to the Terms of Service")
+            } footnote: {
+                Footnote(String("We'll email you a code to check it's you."))
+            } bar: { signIn in
+                ActionBar(primary: BarAction(Text(verbatim: "Continue")) { signIn.submit() })
+            } submit: { _ in }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle:

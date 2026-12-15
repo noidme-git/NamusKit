@@ -33,7 +33,8 @@ import SwiftUI
 /// or by the app, at debug. Never its label.
 ///
 /// - Made of: a ``SelectionMark`` of the checkbox kind beside the toggle's label, in a button over the whole row.
-/// - Used by: an app's consent rows, one purpose each, agreeing to terms, and "select all" over a list.
+/// - Used by: ``SignInTemplate``'s consent, and an app's consent rows, one purpose each, agreeing to terms, and "select
+///   all" over a list.
 public struct SelectionMarkToggleStyle: ToggleStyle {
     /// Creates the style.
     public init() {}

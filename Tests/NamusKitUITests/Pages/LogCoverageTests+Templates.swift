@@ -15,6 +15,7 @@ extension LogCoverageTests {
         case .formTemplate: .writes(.formTemplate)
         case .searchTemplate, .searchTemplateIdle: .writes(.searchTemplate)
         case .outcomeTemplate: .writes(.outcomeTemplate)
+        case .signInTemplate: .writes(.signInTemplate)
         }
     }
 
@@ -293,6 +294,39 @@ extension LogCoverageTests {
             Written(.notice, "outcome status=success"),
             Written(.notice, "disappeared"),
             Written(.debug, "refreshed status=success")
+        ]
+    }
+
+    /// Draws a ``SignInTemplate`` on its identifier, then its code, then gone; then submits without consent, and ends
+    /// a submit refused and one failed, through the seams its bar and its submit call.
+    static func driveSignInTemplate(_ log: Log) -> [Written] {
+        func signIn(_ step: SignInStep, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                SignInTemplate(step: .constant(step)) { _ in
+                    Text(verbatim: appText)
+                } code: { _ in
+                    Text(verbatim: appText)
+                } submit: { _ in }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(signIn(.identifier))
+        stage.show(signIn(.code))
+        stage.show(signIn(.code, isShown: false))
+        let events = SignInTemplateEvents(log: log)
+        _ = SignInTemplateLook.start(.identifier, hasConsent: false, isSubmitting: false, events: events)
+        events.rejected(.code, reason: .wrongCode)
+        events.failed(.code, SignInTestFailure.offline)
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "step step=identifier"),
+            Written(.notice, "step step=code"),
+            Written(.notice, "disappeared"),
+            Written(.info, "submitted step=identifier"),
+            Written(.warning, "rejected step=identifier reason=consentMissing"),
+            Written(.warning, "rejected step=code reason=wrongCode"),
+            Written(.error, "failed step=code error=SignInTestFailure.offline")
         ]
     }
 }

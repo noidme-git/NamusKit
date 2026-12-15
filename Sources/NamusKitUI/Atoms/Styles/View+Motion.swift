@@ -18,8 +18,8 @@ extension View {
     ///
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: ``RatingPicker``, ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
-    ///   `selectableRow(isSelecting:isSelected:)`, ``StepFlowTemplate`` as its step changes, and an app's own
-    ///   changes.
+    ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
+    ///   and an app's own changes.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
     }
@@ -40,8 +40,8 @@ extension View {
     ///
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
     /// - Used by: ``JumpButton``, ``ReactionPicker``, ``TypingIndicator``, `concealed(_:label:)`,
-    ///   `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`, ``StepFlowTemplate``'s
-    ///   steps, and an app's views that come and go.
+    ///   `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`, ``SignInTemplate``'s and
+    ///   ``StepFlowTemplate``'s steps, and an app's views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }

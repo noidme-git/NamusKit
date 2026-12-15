@@ -90,7 +90,7 @@ struct StepFlowTemplateTests {
 
     @Test("The back button and the summary's label are the kit's words, keyed to the flow")
     func words() {
-        #expect(StepFlowTemplateLook.backWords.key == "step-flow-template.back")
+        #expect(TemplateStepsLook.backWords.key == "step-flow-template.back")
         #expect(StepFlowTemplateLook.summaryWords.key == "step-flow-template.summary")
     }
 

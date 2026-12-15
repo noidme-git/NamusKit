@@ -108,7 +108,9 @@ struct StringCatalogTests {
         "form-template.save-failed": "Couldn't save. Try again.",
         // An outcome's status, as its symbol is named: "Failed" and "Pending" read otherwise on a message or a step.
         "outcome-template.success": "Success", "outcome-template.failure": "Failed",
-        "outcome-template.pending": "Pending"
+        "outcome-template.pending": "Pending",
+        // A sign-in's line under its consent checkbox after a refused submit.
+        "sign-in-template.consent-needed": "Agree to continue."
     ]
 
     let catalog: StringCatalog

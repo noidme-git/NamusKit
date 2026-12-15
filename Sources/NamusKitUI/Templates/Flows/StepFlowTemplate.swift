@@ -107,21 +107,20 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
             hasSideColumn: Summary.self != EmptyView.self
         ) { arrangement in
             TemplateColumns(arrangement, sideEdge: .trailing) {
-                ScrollView {
-                    content
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, arrangement.readableInset(in: arrangement.mainColumnWidth))
-                        .padding(.vertical, theme.spacing.large)
+                TemplateStepContainer(step: step) {
+                    ScrollView {
+                        content
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, arrangement.readableInset(in: arrangement.mainColumnWidth))
+                            .padding(.vertical, theme.spacing.large)
+                    }
                 }
-                .id(step)
-                .motionTransition(.opacity)
             } side: {
                 ScrollView {
                     summary
                         .padding(.vertical, theme.spacing.large)
                 }
             }
-            .motion(.standard, value: step)
         } placeholder: { _ in
             EmptyView()
         } empty: {
@@ -145,18 +144,7 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
         } bottom: {
             bar(proxy)
         }
-        .navigationBarBackButtonHidden(step > 0)
-        .toolbar {
-            if step > 0 {
-                ToolbarItem(placement: .navigation) {
-                    Button {
-                        proxy.back()
-                    } label: {
-                        Label(StepFlowTemplateLook.backWords, systemImage: "chevron.backward")
-                    }
-                }
-            }
-        }
+        .modifier(TemplateStepBack(isShown: step > 0) { proxy.back() })
         .onChange(of: step) { previous, current in
             StepFlowTemplateEvents(log: log).navigated(from: previous, to: current)
         }
@@ -247,20 +235,8 @@ public struct StepFlowProxy {
     }
 }
 
-/// A step flow's words.
+/// A step flow's words: its Back is the shared steps' (`TemplateStepsLook`).
 enum StepFlowTemplateLook {
-    /// "Back": the toolbar button that goes to the step before.
-    static var backWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "step-flow-template.back",
-            defaultValue: "Back",
-            bundle: #bundle,
-            comment: """
-                The button at the top of a task done in steps, such as checkout, that goes back to the step before.
-                """
-        )
-    }
-
     /// "Summary": the label of the summary's disclosure where the app gives none.
     static var summaryWords: LocalizedStringResource {
         LocalizedStringResource(

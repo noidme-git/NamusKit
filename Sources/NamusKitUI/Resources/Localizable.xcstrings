@@ -8387,6 +8387,35 @@
         }
       }
     },
+    "sign-in-template.consent-needed" : {
+      "comment" : "Under a checkbox on a sign-in screen, such as agreeing to the terms, after people tried to go on without ticking it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree to continue."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जारी रखने के लिए सहमति दें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொடர ஒப்புக்கொள்ளவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కొనసాగించడానికి అంగీకరించండి."
+          }
+        }
+      }
+    },
     "status-timeline.name" : {
       "comment" : "VoiceOver's name for the steps an order or a request went through, such as Placed, Shipped.",
       "localizations" : {

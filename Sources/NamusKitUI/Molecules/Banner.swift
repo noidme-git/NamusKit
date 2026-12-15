@@ -69,8 +69,8 @@ import SwiftUI
 ///   ``IconButton`` to close it, on the theme's card surface in the tone, or its bar surface in the bar style.
 /// - Used by: ``SecurityCodeCard``'s warning, ``FormTemplate``'s failed save, the templates' offline bar in
 ///   ``DetailTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``OutcomeTemplate``,
-///   ``SearchTemplate``, ``SettingsTemplate`` and ``StepFlowTemplate``, and an app's screens, above their content, or
-///   docked under their navigation bar.
+///   ``SearchTemplate``, ``SettingsTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``, and an app's screens, above
+///   their content, or docked under their navigation bar.
 public struct Banner<Actions: View>: View {
     private let title: Text
     private let message: Text?

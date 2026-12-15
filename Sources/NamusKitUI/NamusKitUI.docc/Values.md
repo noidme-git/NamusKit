@@ -97,6 +97,7 @@ A screen's ``ContentPhase`` says where its content is: loading, loaded, empty, f
 was last updated. The app's data source works it out and hands it to a template, which draws placeholders, the app's
 own empty and failure content, or a bar saying it's offline over the content it last had. An ``OutcomeStatus`` says
 where something people asked for stands, such as a payment: done, failed, or pending until the app's server knows.
+A ``SignInStep`` says where a sign-in is, and a ``SignInRejection`` why the app refused a step.
 
 ### Honest values
 
@@ -187,3 +188,5 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 
 - ``ContentPhase``
 - ``OutcomeStatus``
+- ``SignInStep``
+- ``SignInRejection``
