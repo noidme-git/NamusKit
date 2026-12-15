@@ -502,3 +502,4 @@ it's made of and what uses it.
 ### Templates: lists and grids
 
 - ``ListTemplate``
+- ``GridTemplate``

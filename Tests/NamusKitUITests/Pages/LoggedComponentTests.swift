@@ -141,6 +141,8 @@ enum LoggedComponent: String, CaseIterable {
     case themePicker
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
+    /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
+    case gridTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -211,6 +213,7 @@ enum LoggedComponent: String, CaseIterable {
         case .shutterButton: ShutterButtonEvents.category
         case .themePicker: ThemePickerEvents.category
         case .listTemplate: ListTemplateEvents.category
+        case .gridTemplate: GridTemplateEvents.category
         }
     }
 

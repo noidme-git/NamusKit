@@ -1,12 +1,14 @@
 import SwiftUI
 
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
-/// offline; and a list with nothing in it.
+/// offline; a list with nothing in it; and a grid of cards, and loading.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
     case listTemplateOffline
     case listTemplateEmpty
+    case gridTemplate
+    case gridTemplateLoading
 }
 
 /// One of the template samples, drawn a phone's width with the theme above it.
@@ -48,6 +50,18 @@ struct TemplateSampleView: View {
                 )
             }
             .frame(width: Self.width, height: Self.height)
+        case .gridTemplate:
+            GridTemplate {
+                cards
+            } header: {
+                Text(verbatim: "24 results")
+            }
+            .frame(width: Self.width, height: Self.height)
+        case .gridTemplateLoading:
+            GridTemplate(phase: .loading) {
+                cards
+            }
+            .frame(width: Self.width, height: Self.height)
         }
     }
 
@@ -67,4 +81,15 @@ struct TemplateSampleView: View {
         }
     }
 
+    /// Four cards, each a picture's place on the theme's card surface over its name.
+    private var cards: some View {
+        ForEach(["Linen shirt", "Desk lamp", "Running shoes", "Water bottle"], id: \.self) { name in
+            VStack(alignment: .leading) {
+                Color.clear
+                    .aspectRatio(1, contentMode: .fit)
+                    .surface(.card)
+                Text(verbatim: name)
+            }
+        }
+    }
 }

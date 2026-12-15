@@ -6,7 +6,8 @@ extension AccessibilityCoverageTests {
     /// each read as it is; the offline bar, the placeholders and the empty content read as their own components do.
     static func templateReading(of sample: TemplateSample) -> Reading {
         switch sample {
-        case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty:
+        case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
+             .gridTemplateLoading:
             .element(TemplateFrameLook.frame)
         }
     }

@@ -7,6 +7,7 @@ extension LogCoverageTests {
     static func templateDuty(of sample: TemplateSample) -> Duty {
         switch sample {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty: .writes(.listTemplate)
+        case .gridTemplate, .gridTemplateLoading: .writes(.gridTemplate)
         }
     }
 
@@ -47,6 +48,32 @@ extension LogCoverageTests {
             Written(.notice, "disappeared"),
             Written(.info, "refreshPulled"),
             Written(.debug, "loadMoreRequested request=1")
+        ]
+    }
+
+    /// Draws a ``GridTemplate`` a phone's width, then a tablet's, then offline, then gone.
+    static func driveGridTemplate(_ log: Log) -> [Written] {
+        func grid(width: CGFloat, phase: ContentPhase = .loaded, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                GridTemplate(phase: phase) {
+                    ForEach(0..<4, id: \.self) { card in
+                        Text(verbatim: "\(appText) \(card)")
+                    }
+                }
+                .frame(width: width, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(grid(width: 390))
+        stage.show(grid(width: 820))
+        stage.show(grid(width: 820, phase: .offline(lastUpdated: nil)))
+        stage.show(grid(width: 820, isShown: false))
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "columns count=2"),
+            Written(.debug, "columns count=4"),
+            Written(.notice, "phaseChanged phase=offline"),
+            Written(.notice, "disappeared")
         ]
     }
 }
