@@ -77,11 +77,13 @@ enum StructureChecks {
     }
 
     /// N1046: of two files in one folder whose names differ only in letter case, the second in code point order.
+    /// The folder is the one written: two folders whose names differ only in case are two folders, and 8.3's rule
+    /// of one file per id refuses what of theirs would write one file of the bundle.
     private static func namesThatDifferOnlyInCase(_ trees: [SyntaxTree], into findings: inout Findings) {
         var seen: [String: String] = [:]
         for tree in trees {
             let name = SourceFileName(path: tree.source.path)
-            let key = name.folder.lowercased() + "/" + name.fileName.lowercased()
+            let key = name.folder + "/" + name.fileName.lowercased()
             if let first = seen[key] {
                 findings.report(nameError(tree, "Its name differs from `\(first)` only in letter case, and common "
                     + "file systems keep the two as one file. Rename one."))

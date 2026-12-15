@@ -45,6 +45,17 @@ struct StructureCheckTests {
         #expect(!checked(files).diagnostics.contains { $0.code.description == "N1046" })
     }
 
+    /// Two folders whose names differ only in case are two folders: 5.2's rule is about the files of one. Two
+    /// library files with one base name in them would write one file of the bundle, which 8.3's rule refuses.
+    @Test func filesInFoldersWhoseNamesDifferOnlyInCaseAreHeldTo8Point3NotN1046() {
+        let files = withCorpus([
+            "Shop/extra.nms": "type Product {\n  id: id plain\n}\n",
+            "shop/extra.nms": "type Order {\n  id: id plain\n}\n"
+        ])
+        #expect(!checked(files).diagnostics.contains { $0.code.description == "N1046" })
+        #expect(firstError(files) == "N0318 shop/extra.nms 1:1")
+    }
+
     // MARK: - N1048: the members a declaration takes
 
     @Test(arguments: [
