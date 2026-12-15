@@ -11,6 +11,10 @@ struct LocalScope: Sendable {
     var trigger: Trigger?
     /// The result and `catch` names visible here, and which of them read another effect's value (8.11.3).
     var effectNames = EffectNames()
+    /// The sensitive decisions of the declaration whose block or arm holds the place (8.6), outermost first.
+    var decisions: [Decision] = []
+    /// What holds the statements here: the views, an action or an alert's buttons (8.6).
+    var owner = DecisionGraph.Owner.views
 
     /// The innermost symbol named `name`, if a frame holds one.
     func lookup(_ name: String) -> Symbol? {

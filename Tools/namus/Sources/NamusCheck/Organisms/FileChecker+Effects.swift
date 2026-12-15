@@ -19,6 +19,9 @@ extension FileChecker {
     struct CheckedEffect {
         /// The effect's result, if it has one.
         var result: StaticType?
+        /// What makes its result sensitive (8.6; 0.1 §4): the request's sensitive values, an endpoint's result marked
+        /// `sensitive`, or a capability's result, which is sensitive unless its registration says otherwise.
+        var resultSensitivity = Sensitivity.plain
         /// Whether the statements after it lower into its `then`.
         var opensThen: Bool
     }
@@ -47,8 +50,23 @@ extension FileChecker {
             readNames(in: node, in: scope)
             return nil
         }
+        let enclosing = reading
+        reading = .plain
         let result = runArguments(run, call.node(.arguments), at: calleeNode, in: scope)
-        return CheckedEffect(result: result, opensThen: later && place.allowsLaterEffect)
+        var sensitivity = reading
+        reading = enclosing.joined(reading)
+        switch run {
+        case .endpoint(let library, let name):
+            if context.signatures.endpoints[library]?[name]?.isResultSensitive == true { sensitivity.join(.marked) }
+        case .effect(let name):
+            if context.vocabulary.capabilities.contains(where: { $0.name == name && $0.result != nil }) {
+                sensitivity.join(.carried)
+            }
+        case .action:
+            break
+        }
+        return CheckedEffect(result: result, resultSensitivity: sensitivity,
+                             opensThen: later && place.allowsLaterEffect)
     }
 
     /// N1206 at `callee`: an effect that finishes later is written `try await`, and only such an effect (8.11.2).
@@ -88,6 +106,7 @@ extension FileChecker {
         _ run: CallRun, _ arguments: SyntaxNode?, at callee: SyntaxNode, in scope: LocalScope
     ) -> StaticType? {
         useCapability(run, at: callee, in: scope)
+        decideRun(run, arguments, at: callee, in: scope)
         switch run {
         case .action:
             if let first = arguments?.nodes.first(where: { $0.kind == .argument }) {
@@ -98,7 +117,7 @@ extension FileChecker {
             return effectArguments(name, arguments, at: callee, in: scope)
         case .endpoint(let library, let name):
             guard let endpoint = context.signatures.endpoints[library]?[name] else { return nil }
-            checkArguments(arguments, of: endpoint.parameters.map(Self.labelled), forAtomOrComponent: false,
+            checkArguments(arguments, of: parameters(of: endpoint), forAtomOrComponent: false,
                            closing: arguments?.ownTokens.last.map(span) ?? callee.span, in: scope)
             return endpoint.result
         }
@@ -114,7 +133,7 @@ extension FileChecker {
             let capability = context.vocabulary.capabilities.first { $0.name == name }
             let parameters = capability?.parameters.map {
                 CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
-                              input: $0.input)
+                              input: $0.input, sink: Self.sink(of: $0))
             } ?? []
             checkArguments(arguments, of: parameters, forAtomOrComponent: false,
                            closing: arguments?.ownTokens.last.map(span) ?? callee.span, in: scope)
@@ -134,12 +153,21 @@ extension FileChecker {
             screenCall(first, in: scope)
             for value in values.dropFirst() { place(value, as: .builtInEnumeration(.presentStyle), in: scope) }
         case .tab: place(first, as: .entries(.tab), in: scope)
-        case .link: place(first, as: .entries(.link), in: scope)
+        case .link:
+            place(first, as: .entries(.link), in: scope)
+            linkArguments(values.dropFirst(), in: scope)
         case .state, .alert, .source: memberArgument(first, arguments, in: scope)
         case .share:
             for value in values { _ = self.value(value, in: scope) }
         case .themeID, .permission: place(first, as: .string, in: scope)
         case .none: break
+        }
+    }
+
+    /// The values a `link.open` gives its link's parameters: a link leaves the device, so none is sensitive (0.1 §15).
+    private mutating func linkArguments(_ values: ArraySlice<SyntaxNode>, in scope: LocalScope) {
+        for value in values {
+            if let typed = self.value(value, in: scope) { flow(typed, at: value, into: .refused("a link")) }
         }
     }
 
@@ -169,5 +197,25 @@ extension FileChecker {
     /// A parameter of a declaration, matched by its label.
     static func labelled(_ symbol: Symbol) -> CallParameter {
         CallParameter(name: symbol.name, type: symbol.type, isPositional: false, isRequired: true, input: .value)
+    }
+
+    /// The parameters of a screen or a component, each matched by its label and taking a sensitive value only when
+    /// it is marked `sensitive` (8.6).
+    func parameters(of symbols: [Symbol]) -> [CallParameter] {
+        symbols.map { symbol in
+            var parameter = Self.labelled(symbol)
+            parameter.sink = sink(of: symbol)
+            return parameter
+        }
+    }
+
+    /// The parameters of `endpoint`, each matched by its label and taking a sensitive value only when it is marked
+    /// `sensitive` and the endpoint's backend allows one (8.6).
+    func parameters(of endpoint: EndpointSignature) -> [CallParameter] {
+        endpoint.parameters.map { symbol in
+            var parameter = Self.labelled(symbol)
+            parameter.sink = sink(of: symbol, of: endpoint)
+            return parameter
+        }
     }
 }

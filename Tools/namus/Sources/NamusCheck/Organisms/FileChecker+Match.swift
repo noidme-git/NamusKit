@@ -17,7 +17,9 @@ extension FileChecker {
     }
 
     /// `match` in a view: each arm's patterns, the names they give, and its view; then whether every case is
-    /// matched. A case no arm matches, or an open enumeration with no `case _`, is N1202 at `match`.
+    /// matched. A case no arm matches, or an open enumeration with no `case _`, is N1202 at `match`. A sensitive
+    /// value, or the phase of a sensitive source, decides each arm (8.6); the result a sensitive source's `.loaded`
+    /// arm names is sensitive, and its `.failed` error kind is a status value.
     mutating func matchView(_ node: SyntaxNode, in scope: LocalScope) {
         guard let subject = node.nodes.first, let typed = value(subject, in: scope) else { return }
         guard let matched = matched(typed.type) else {
@@ -25,18 +27,21 @@ extension FileChecker {
             return
         }
         let isSource = isSourceMatch(node)
+        let decided = deciding(scope, by: typed, at: subject)
         var seen: Set<String> = []
         var hasWildcard = false
         for arm in Self.arms(of: node) {
             let patterns = arm.nodes.filter { $0.kind == .pattern }
             var symbols: [Symbol] = []
             for pattern in patterns {
-                if let symbol = self.pattern(pattern, of: matched, alone: patterns.count == 1, seen: &seen,
+                if var symbol = self.pattern(pattern, of: matched, alone: patterns.count == 1, seen: &seen,
                                              afterWildcard: &hasWildcard) {
+                    let isResult = isSource && pattern.ownTokens.first { $0.kind == .name }.map(text) == "loaded"
+                    symbol.sensitivity = isResult && typed.sensitivity.isSensitive ? .carried : typed.sensitivity
                     symbols.append(symbol)
                 }
             }
-            let inner = introducing(symbols, into: scope)
+            let inner = introducing(symbols, into: decided)
             viewBlock(arm.node(.armBody), in: inner)
             reportUnread(symbols, readIn: arm.nodes)
             if isSource, let body = arm.node(.armBody), !Self.isEmptyArm(body),

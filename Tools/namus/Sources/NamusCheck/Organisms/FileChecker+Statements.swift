@@ -137,7 +137,8 @@ extension FileChecker {
             return CheckedStatement()
         }
         let effect = effectStatement(value, at: place, in: scope)
-        let symbol = Symbol(text(name), .local(text(name)), type: effect?.result, at: span(name), mustBeRead: true)
+        let symbol = Symbol(text(name), .local(text(name)), type: effect?.result, at: span(name), mustBeRead: true,
+                            sensitivity: effect?.resultSensitivity ?? .plain)
         return CheckedStatement(introduced: symbol, opensThen: effect?.opensThen ?? false)
     }
 
@@ -153,6 +154,7 @@ extension FileChecker {
         case .state(let state):
             symbol = state
             model.resolutions[CheckedModel.NodeID(parts[0], in: tree)] = state.resolution
+            decide(write(of: state, at: parts[0].span), in: scope)
         case .field:
             readNames(in: node, in: scope)
             return
@@ -173,6 +175,8 @@ extension FileChecker {
             return
         }
         guard let typed = place(value, as: stateType, in: scope) else { return }
+        flow(typed, at: value, into: symbol.sensitivity.isSensitive ? .open : .refused("the plain state "
+             + "`\(symbol.name)`"))
         boundsOfAssignment(typed, at: value, to: symbol)
     }
 
@@ -352,9 +356,9 @@ extension FileChecker {
             readNames(in: block, in: scope)
             return
         }
-        _ = self.place(condition, as: .bool, in: scope)
+        let decided = deciding(scope, by: self.place(condition, as: .bool, in: scope), at: condition)
         guard let block, holdsStatements(block) else { return }
-        statements(block.nodes, at: place.condition, opensList: false, in: scope.proving(tests(condition)))
+        statements(block.nodes, at: place.condition, opensList: false, in: decided.proving(tests(condition)))
     }
 
     /// Whether an action `if`'s block writes, by an action it lowers to before its last, a state its condition reads

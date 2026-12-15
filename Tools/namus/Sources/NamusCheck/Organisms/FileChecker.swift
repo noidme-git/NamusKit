@@ -37,6 +37,14 @@ struct FileChecker {
     var personsActions = PersonsActions()
     /// The capabilities the calls of the file use (0.1 §8), for the names of `needs` that nothing uses.
     var usedCapabilities: Set<String> = []
+    /// What the expression being checked reads, joined: its sensitivity so far (8.6).
+    var reading = Sensitivity.plain
+    /// What the sensitive decisions of the declaration being checked decide (8.6).
+    var decisions = DecisionGraph()
+    /// The sources of the declaration being checked whose requests may carry a sensitive value (8.6).
+    var sensitiveRequests: Set<String> = []
+    /// What the components of the file hold, and the component calls its sensitive decisions draw (8.6).
+    var components = ComponentDecisions()
 
     /// A check of `tree`, which adds to `findings` and `model`.
     init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {
@@ -206,6 +214,8 @@ struct Typed: Sendable {
     var words: Words?
     /// Whether it is a source's value, which has the fields of a source (8.4.2).
     var isSource = false
+    /// What makes it sensitive (8.6): what it reads, joined.
+    var sensitivity = Sensitivity.plain
 
     /// A value of `type`.
     init(_ type: StaticType?, constant: Bool = false, literal: Literal? = nil, path: String? = nil) {

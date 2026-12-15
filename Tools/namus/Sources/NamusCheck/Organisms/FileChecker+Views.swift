@@ -85,11 +85,13 @@ extension FileChecker {
     }
 
     /// An `if` in a view and its `else if` branches, walked with a loop since no bracket bounds how many follow:
-    /// each block sees what its condition proves (8.5.8).
+    /// each block sees what its condition proves (8.5.8). A sensitive condition decides its block and its `else`,
+    /// the branches after it included (8.6).
     private mutating func ifView(_ node: SyntaxNode, in scope: LocalScope) {
         var branch: SyntaxNode? = node
+        var scope = scope
         while let current = branch, let condition = current.nodes.first {
-            _ = place(condition, as: .bool, in: scope)
+            scope = deciding(scope, by: place(condition, as: .bool, in: scope), at: condition)
             let blocks = current.nodes.filter { $0.kind == .block }
             viewBlock(blocks.first, in: scope.proving(tests(condition)))
             if blocks.count > 1 { viewBlock(blocks[1], in: scope) }
@@ -116,9 +118,9 @@ extension FileChecker {
             accessibleName(of: node, atom, at: calleeNode.span)
         } else if let declared = context.scope.types[name], declared.kind == .component {
             model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .component(name)
-            let parameters = (context.signatures.parameters[name] ?? []).map(Self.labelled)
-            checkArguments(node.node(.arguments), of: parameters, forAtomOrComponent: true, closing: closing,
-                           in: scope)
+            checkArguments(node.node(.arguments), of: parameters(of: context.signatures.parameters[name] ?? []),
+                           forAtomOrComponent: true, closing: closing, in: scope)
+            decideComponent(name, at: calleeNode.span, in: scope)
             if let block = node.node(.callBlock), let open = block.tokens.first {
                 reportLater("a block on a call of a component", at: span(open))
             }
@@ -340,18 +342,20 @@ extension FileChecker {
             return
         }
         var elementType: StaticType?
+        var sensitivity = Sensitivity.plain
         if let typed = value(list, in: scope), let type = present(typed, at: list, in: scope) {
             guard case .list(let inner) = type else {
                 _ = mismatch(list, "a list")
                 return
             }
             elementType = inner
+            sensitivity = typed.sensitivity
         }
         var symbols = [Symbol(text(element), .local(text(element)), type: elementType, at: span(element),
-                              path: text(element))]
+                              path: text(element), sensitivity: sensitivity)]
         if own.count > 1 {
             symbols.append(Symbol(text(own[1]), .local(text(own[1])), type: .integer, at: span(own[1]),
-                                  mustBeRead: true))
+                                  mustBeRead: true, sensitivity: sensitivity))
         }
         let inner = introducing(symbols, into: scope)
         if expressions.count > 1 { _ = value(expressions[1], in: inner) }

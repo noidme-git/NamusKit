@@ -51,11 +51,13 @@ extension FileChecker {
         case "take": return place(arguments[1], as: .integer, in: scope).map { _ in Typed(type) }
         case "contains": return place(arguments[1], as: element, in: scope).map { _ in Typed(.bool) }
         case "filter", "any", "all":
-            guard lambda(arguments[1], parameter: element, as: [.bool], in: scope) != nil else { return nil }
+            guard lambda(arguments[1], parameter: element, of: typed.sensitivity, as: [.bool], in: scope) != nil
+            else { return nil }
             return Typed(name == "filter" ? type : .bool)
         default:
             let allowed: Set<StaticType> = arguments.count == 3 ? Self.numeric.union([.money]) : Self.numeric
-            guard let result = lambda(arguments[1], parameter: element, as: allowed, in: scope) else { return nil }
+            guard let result = lambda(arguments[1], parameter: element, of: typed.sensitivity, as: allowed,
+                                      in: scope) else { return nil }
             if arguments.count == 3, place(arguments[2], as: result, in: scope) == nil { return nil }
             return Typed(result)
         }
@@ -97,9 +99,11 @@ extension FileChecker {
         return token.kind == .integerLiteral || token.kind == .decimalLiteral
     }
 
-    /// The type of a lambda argument from `parameter` to one of `results` (8.5.6); D36 for two parameters.
+    /// The type of a lambda argument from `parameter`, an element of a list as sensitive as `elements`, to one of
+    /// `results` (8.5.6); D36 for two parameters.
     private mutating func lambda(
-        _ node: SyntaxNode, parameter: StaticType, as results: Set<StaticType>, in scope: LocalScope
+        _ node: SyntaxNode, parameter: StaticType, of elements: Sensitivity, as results: Set<StaticType>,
+        in scope: LocalScope
     ) -> StaticType? {
         guard node.kind == .lambda else { return mismatch(node, "a lambda, such as `x => x.isOn`").flatMap(\.type) }
         let names = node.ownTokens.prefix { $0.kind != .punctuator(.fatArrow) }.filter { $0.kind == .name }
@@ -107,7 +111,7 @@ extension FileChecker {
             reportLater("a lambda with two parameters", at: node.span)
             return nil
         }
-        let symbol = Symbol(text(name), .local(text(name)), type: parameter, at: span(name))
+        let symbol = Symbol(text(name), .local(text(name)), type: parameter, at: span(name), sensitivity: elements)
         let inner = introducing([symbol], into: scope)
         guard let typed = value(body, expecting: results.count == 1 ? results.first : nil, in: inner),
               let type = present(typed, at: body, in: inner) else { return nil }

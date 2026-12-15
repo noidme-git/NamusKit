@@ -15,10 +15,12 @@ struct Symbol: Sendable {
 
     /// The path a value of it reads, for narrowing (8.5.8); its name by default.
     let path: String?
+    /// What makes a value of it sensitive (8.6): its mark, or what it was given or matched.
+    var sensitivity: Sensitivity
 
     init(
         _ name: String, _ resolution: Resolution, type: StaticType?, at span: SourceSpan?, mustBeRead: Bool = false,
-        path: String? = nil
+        path: String? = nil, sensitivity: Sensitivity = .plain
     ) {
         self.name = name
         self.resolution = resolution
@@ -26,6 +28,7 @@ struct Symbol: Sendable {
         declaredAt = span
         self.mustBeRead = mustBeRead
         self.path = path ?? name
+        self.sensitivity = sensitivity
     }
 }
 
@@ -40,6 +43,10 @@ struct EndpointSignature: Sendable {
     let kind: EndpointKind?
     /// The case of its `method`, such as `get`, when it gives one.
     let method: String?
+    /// Whether its result is marked `sensitive` (8.6).
+    let isResultSensitive: Bool
+    /// The backend entry its `backend` or its `socket` names.
+    let backend: String?
 
     /// Whether it has a `backend` property, which makes a call of it an effect (8.11.2).
     var hasBackend: Bool { kind == .backend }
@@ -79,10 +86,24 @@ struct Signatures: Sendable {
     var entries: [EntryWord: [String]] = [:]
     /// The capabilities the manifest's `needs` names (8.8.1).
     var needs: Set<String> = []
+    /// The backend entries with `allowsSensitive: true`, which take sensitive values (8.6).
+    var sensitiveBackends: Set<String> = []
     /// The manifest's `locales`, each a plain string, in order.
     var locales: [String] = []
     /// The manifest's `sourceLocale`, when it is a plain string.
     var sourceLocale: String?
     /// The project's catalog, when the manifest names one the project holds and it reads as JSON (8.7.3).
     var catalog: Catalog?
+}
+
+extension Signatures {
+    /// Whether a request of `endpoint` may carry a sensitive value (8.6; 0.1 §15): it reads bundled content, or its
+    /// backend or its socket's has `allowsSensitive`.
+    func takesSensitiveValues(_ endpoint: EndpointSignature) -> Bool {
+        switch endpoint.kind {
+        case .bundled?: true
+        case .backend?, .socket?: endpoint.backend.map(sensitiveBackends.contains) ?? false
+        default: false
+        }
+    }
 }

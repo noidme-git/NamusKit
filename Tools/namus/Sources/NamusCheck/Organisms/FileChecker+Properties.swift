@@ -189,11 +189,11 @@ extension FileChecker {
         let name = text(token)
         let parameters: [CallParameter]
         if context.scope.types[name]?.kind == .screen {
-            parameters = (context.signatures.parameters[name] ?? []).map(Self.labelled)
+            parameters = self.parameters(of: context.signatures.parameters[name] ?? [])
         } else if let native = context.vocabulary.nativeScreens.first(where: { $0.id == name }) {
             parameters = native.parameters.map {
                 CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
-                              input: $0.input)
+                              input: $0.input, sink: Self.sink(of: $0))
             }
         } else {
             reportUnknownScreen(name, at: span(token))

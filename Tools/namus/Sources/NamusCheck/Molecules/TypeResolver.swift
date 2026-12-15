@@ -78,11 +78,7 @@ struct TypeResolver: Sendable {
         model: inout CheckedModel
     ) {
         let word = node.ownTokens.last
-        let mark: Mark? = switch word.map(tree.text) {
-        case "plain": .plain
-        case "sensitive": .sensitive
-        default: nil
-        }
+        let mark = Mark(of: node, in: tree)
         switch (marking, mark, word) {
         case (.required, let mark?, _):
             model.marks[CheckedModel.NodeID(node, in: tree)] = mark

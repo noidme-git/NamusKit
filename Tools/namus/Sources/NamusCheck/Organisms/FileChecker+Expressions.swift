@@ -5,11 +5,16 @@ import NamusSyntax
 
 extension FileChecker {
     /// Checks the expression `node` where `expected` is expected, and gives its value; nil when an error stopped it,
-    /// which is reported (8.5.5).
+    /// which is reported (8.5.5). The value is as sensitive as what it reads (8.6), which the enclosing expression
+    /// reads too.
     mutating func value(_ node: SyntaxNode, expecting expected: StaticType? = nil, in scope: LocalScope) -> Typed? {
+        let enclosing = reading
+        reading = .plain
+        defer { reading = enclosing.joined(reading) }
         switch meaning(node, expecting: expected, in: scope) {
-        case .value(let typed)?:
+        case .value(var typed)?:
             if let type = typed.type { model.types[CheckedModel.NodeID(node, in: tree)] = type }
+            typed.sensitivity = reading
             return typed
         case .namespace?, .typeName?:
             report(.typeMismatch, at: node.span, rule: "8.5.4", "`\(node.text)` names no value.")
@@ -203,6 +208,7 @@ extension FileChecker {
                             : "reading a result name where `result` is another effect's", at: span)
                 return nil
             }
+            reading.join(symbol.sensitivity)
             return .value(Typed(symbol.type, path: name)).withSource(symbol)
         }
         if let global = global(name) { return global }
@@ -249,6 +255,10 @@ extension FileChecker {
                 reportUnknown(.unknownName, field, at: span, among: Array(fields.keys), "in this value")
                 return nil
             }
+            if case .record(let record) = type,
+               let symbol = context.signatures.fields[record]?.first(where: { $0.name == field }) {
+                reading.join(symbol.sensitivity)
+            }
             return .value(Typed(fieldType, path: typed.path.map { $0 + "." + field }))
         }
     }
@@ -273,6 +283,7 @@ extension FileChecker {
         switch resolution {
         case .root("app"):
             if let state = context.signatures.appStates.first(where: { $0.name == field }) {
+                reading.join(state.sensitivity)
                 return .value(Typed(state.type, path: "app." + field))
             }
             reportUnknown(.unknownState, field, at: span, among: context.signatures.appStates.map(\.name),

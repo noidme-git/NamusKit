@@ -32,6 +32,8 @@ extension FileChecker {
         stateBounds = [:]
         actionFacts = [:]
         personsActions = PersonsActions()
+        decisions = DecisionGraph()
+        sensitiveRequests = []
         switch kind {
         case .screen, .component: body(of: node, kind)
         case .app: manifest(node)
@@ -86,6 +88,7 @@ extension FileChecker {
             oneView(members.filter { $0.kind == .view }.map(\.node), opening: span(nameToken))
         }
         reportCapabilitiesOutsidePersonsActions()
+        settleDecisions(of: kind)
     }
 
     /// The members of a screen or a component that this revision defines, with their kinds; each other one is
@@ -122,6 +125,8 @@ extension FileChecker {
             }
             guard let name = member.ownTokens.first(where: { $0.kind == .name && !Self.memberWords.contains(text($0)) })
             else { return }
+            var scope = scope
+            scope.owner = .action(text(name))
             actionBlock(member.node(.block), runFrom: .action(text(name)), in: scope)
         case .alert: alert(member, in: scope)
         case .body, .bottom:
@@ -142,6 +147,7 @@ extension FileChecker {
         else { return nil }
         let resolution: Resolution
         var type: StaticType?
+        var sensitivity = Sensitivity.plain
         switch kind {
         case .state:
             resolution = .state(text(name))
@@ -149,6 +155,7 @@ extension FileChecker {
                 context.types.resolveSpec(spec, in: tree, marking: .required, allowsRefinement: true,
                                           into: &findings, model: &model)
             }
+            if member.node(.typeSpec).flatMap({ Mark(of: $0, in: tree) }) == .sensitive { sensitivity = .carried }
         case .source:
             resolution = .source(text(name))
             type = member.node(.typeSpec).flatMap { spec in
@@ -159,7 +166,7 @@ extension FileChecker {
         case .alert: resolution = .alert(text(name))
         default: return nil
         }
-        return Symbol(text(name), resolution, type: type, at: span(name))
+        return Symbol(text(name), resolution, type: type, at: span(name), sensitivity: sensitivity)
     }
 
     /// Puts `symbols` in the declaration's scope: N0318 for a name given twice, N1103 for one that hides a name of
@@ -185,7 +192,9 @@ extension FileChecker {
     mutating func stateValue(_ member: SyntaxNode, _ symbol: Symbol, in scope: LocalScope) {
         let value = member.nodes.last.flatMap { $0.kind == .typeSpec ? nil : $0 }
         if case .source = symbol.resolution {
-            if let value { sourceValue(value, in: scope) }
+            if let value, sourceValue(value, of: symbol.name, in: scope) {
+                declaration[symbol.name]?.sensitivity.statuses = [symbol.name]
+            }
             return
         }
         let bounds = member.node(.typeSpec)?.node(.refinement).flatMap { refinement($0, of: symbol.type) }
@@ -218,22 +227,30 @@ extension FileChecker {
         }
     }
 
-    /// A source's value: a call of a source endpoint (8.8.6); a call of any other kind is N1107 at the callee.
-    private mutating func sourceValue(_ node: SyntaxNode, in scope: LocalScope) {
+    /// The value of the source `source`: a call of a source endpoint (8.8.6); a call of any other kind is N1107 at
+    /// the callee. Whether the source is sensitive (8.6; 0.1 §4): its endpoint's result is marked `sensitive`, or the
+    /// screen asks it with a sensitive value.
+    private mutating func sourceValue(_ node: SyntaxNode, of source: String, in scope: LocalScope) -> Bool {
         guard node.kind == .callExpression, let calleeNode = node.nodes.first else {
             _ = value(node, in: scope)
-            return
+            return false
         }
         guard case .endpoint(let library, let name)? = callee(calleeNode, at: .sourceValue, in: scope),
-              let endpoint = context.signatures.endpoints[library]?[name] else { return }
+              let endpoint = context.signatures.endpoints[library]?[name] else { return false }
         guard endpoint.isSourceEndpoint else {
             report(.wrongCallee, at: calleeNode.span, rule: "8.8.6", "A source reads a source endpoint: one with "
                    + "`backend` and `.get`, a provider, a socket or bundled content.")
-            return
+            return false
         }
+        if context.signatures.takesSensitiveValues(endpoint) { sensitiveRequests.insert(source) }
         let arguments = node.node(.arguments)
-        checkArguments(arguments, of: endpoint.parameters.map(Self.labelled), forAtomOrComponent: false,
+        let enclosing = reading
+        reading = .plain
+        checkArguments(arguments, of: parameters(of: endpoint), forAtomOrComponent: false,
                        closing: arguments?.ownTokens.last.map(span) ?? calleeNode.span, in: scope)
+        let asked = reading
+        reading = enclosing.joined(asked)
+        return endpoint.isResultSensitive || asked.isSensitive
     }
 
     /// An alert (8.8.2): its properties, `title` required, and one or more buttons, each with its actions. An alert
@@ -243,13 +260,16 @@ extension FileChecker {
         let items = node.node(.alertBlock)?.nodes ?? []
         let given = properties(items, table: PropertyTables.alert, what: "an alert", in: scope)
         let buttons = items.filter { $0.kind == .alertButton }
+        let name = node.ownTokens.first { $0.kind == .name && text($0) != "alert" }
+        var buttonScope = scope
+        if let name { buttonScope.owner = .alert(text(name)) }
         for button in buttons {
             if let title = button.ownTokens.first(where: { $0.kind == .stringLiteral }) {
                 buttonTitle(title, of: button, in: scope)
             }
-            actionBlock(button.node(.block), runFrom: .event(isPersonsAction: true), in: scope)
+            actionBlock(button.node(.block), runFrom: .event(isPersonsAction: true), in: buttonScope)
         }
-        guard let name = node.ownTokens.first(where: { $0.kind == .name && text($0) != "alert" }) else { return }
+        guard let name else { return }
         requireProperties(PropertyTables.alert.required, of: given, at: span(name), rule: "8.8.2", what: "the alert")
         if buttons.isEmpty {
             report(.missingProperty, at: span(name), rule: "8.8.2", found: "button",

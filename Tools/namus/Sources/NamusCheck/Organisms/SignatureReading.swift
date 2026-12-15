@@ -19,7 +19,8 @@ struct SignatureReading {
         for enumeration in vocabulary.enumerations { signatures.cases[enumeration.name] = enumeration.cases }
         for record in vocabulary.records {
             signatures.fields[record.name] = record.fields.map {
-                Symbol($0.name, .field($0.name), type: $0.type, at: nil)
+                Symbol($0.name, .field($0.name), type: $0.type, at: nil,
+                       sensitivity: $0.isSensitive ? .carried : .plain)
             }
         }
         for declared in scope.types.values.sorted(by: { $0.name < $1.name }) {
@@ -66,9 +67,18 @@ struct SignatureReading {
                 findings.report(LaterConstructs.diagnostic(tree, spec.span, "a component parameter of type `text`"))
                 type = nil
             }
-            symbols.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name)))
+            symbols.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name),
+                                  sensitivity: Self.sensitivity(of: parameter.node(.typeSpec), in: tree, .marked)))
         }
         return symbols
+    }
+
+    /// What makes a value of the boundary whose type spec is `spec` sensitive (8.6): `sensitive` when its mark is
+    /// `sensitive`, and nothing otherwise.
+    private static func sensitivity(
+        of spec: SyntaxNode?, in tree: SyntaxTree, _ sensitive: Sensitivity
+    ) -> Sensitivity {
+        spec.flatMap { Mark(of: $0, in: tree) } == .sensitive ? sensitive : .plain
     }
 
     /// The fields of a record.
@@ -84,7 +94,8 @@ struct SignatureReading {
         let symbols = fields.compactMap { field -> Symbol? in
             guard let name = field.ownTokens.first else { return nil }
             let type = readable ? typeSpec(field.node(.typeSpec), in: tree, &findings, &model) : nil
-            return Symbol(tree.text(name), .field(tree.text(name)), type: type, at: tree.span(name))
+            return Symbol(tree.text(name), .field(tree.text(name)), type: type, at: tree.span(name),
+                          sensitivity: Self.sensitivity(of: field.node(.typeSpec), in: tree, .carried))
         }
         if readable { reportDuplicates(symbols, in: tree, &findings) }
         return symbols
@@ -132,15 +143,22 @@ struct SignatureReading {
             for parameter in declared.node.node(.parameters)?.nodes ?? [] where parameter.kind == .parameter {
                 guard let name = parameter.ownTokens.first else { continue }
                 let type = readable ? typeSpec(parameter.node(.typeSpec), in: tree, &findings, &model) : nil
-                parameters.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name)))
+                parameters.append(Symbol(tree.text(name), .parameter(tree.text(name)), type: type, at: tree.span(name),
+                                         sensitivity: Self.sensitivity(of: parameter.node(.typeSpec), in: tree,
+                                                                       .marked)))
             }
-            let result = readable ? typeSpec(declared.node.node(.typeSpec), in: tree, &findings, &model) : nil
+            let resultSpec = declared.node.node(.typeSpec)
+            let result = readable ? typeSpec(resultSpec, in: tree, &findings, &model) : nil
             let properties = declared.node.node(.propertyBlock)?.nodes.filter { $0.kind == .property } ?? []
             let kind = declared.node.endpointKind(in: tree)
-            let method = properties.first { $0.tokens.first.map(tree.text) == "method" }?.nodes.last
-                .flatMap { $0.kind == .implicitMemberExpression ? $0.ownTokens.last.map(tree.text) : nil }
-            endpoints[declared.name] = EndpointSignature(parameters: parameters, result: result, kind: kind,
-                                                         method: method)
+            func implicitMember(of property: String) -> String? {
+                properties.first { $0.tokens.first.map(tree.text) == property }?.nodes.last
+                    .flatMap { $0.kind == .implicitMemberExpression ? $0.ownTokens.last.map(tree.text) : nil }
+            }
+            endpoints[declared.name] = EndpointSignature(
+                parameters: parameters, result: result, kind: kind, method: implicitMember(of: "method"),
+                isResultSensitive: resultSpec.flatMap { Mark(of: $0, in: tree) } == .sensitive,
+                backend: implicitMember(of: kind == .socket ? "socket" : "backend"))
         }
         return endpoints
     }
@@ -163,12 +181,11 @@ struct SignatureReading {
                    case .success(let bounds)? = Bounds.reading(refinement, of: type, in: tree) {
                     signatures.appStateBounds[tree.text(name)] = bounds
                 }
-                signatures.appStates.append(Symbol(tree.text(name), .appState(tree.text(name)), type: type,
-                                                   at: tree.span(name)))
+                signatures.appStates.append(Symbol(
+                    tree.text(name), .appState(tree.text(name)), type: type, at: tree.span(name),
+                    sensitivity: Self.sensitivity(of: member.node(.typeSpec), in: tree, .carried)))
             case .entry:
-                let own = member.ownTokens
-                guard own.count >= 2, let word = EntryWord(rawValue: tree.text(own[0])) else { continue }
-                signatures.entries[word, default: []].append(tree.text(own[1]))
+                entry(member, in: tree, into: &signatures)
             case .property:
                 localeProperty(member, in: tree, into: &signatures)
             case .clause where MemberTable.kind(of: member, in: tree) == .needs:
@@ -178,6 +195,20 @@ struct SignatureReading {
             default:
                 break
             }
+        }
+    }
+
+    /// An entry of the manifest, by its word and name; a backend that says `allowsSensitive: true` takes sensitive
+    /// values (8.6).
+    private func entry(_ entry: SyntaxNode, in tree: SyntaxTree, into signatures: inout Signatures) {
+        let own = entry.ownTokens
+        guard own.count >= 2, let word = EntryWord(rawValue: tree.text(own[0])) else { return }
+        signatures.entries[word, default: []].append(tree.text(own[1]))
+        let properties = entry.node(.propertyBlock)?.nodes.filter { $0.kind == .property } ?? []
+        if word == .backend, properties.contains(where: { property in
+            property.ownTokens.first.map(tree.text) == "allowsSensitive" && property.nodes.last?.text == "true"
+        }) {
+            signatures.sensitiveBackends.insert(tree.text(own[1]))
         }
     }
 

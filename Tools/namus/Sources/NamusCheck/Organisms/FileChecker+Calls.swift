@@ -41,6 +41,8 @@ struct CallParameter: Sendable {
     let isRequired: Bool
     /// Whether it takes a constant (8.5.7), or a binding reference.
     let input: Vocabulary.Input
+    /// Where its value goes, which says whether it takes a sensitive one (8.6).
+    var sink = FlowSink.open
 }
 
 extension FileChecker {
@@ -264,7 +266,7 @@ extension FileChecker {
                    + "a list of them.")
             return
         }
-        _ = accept(typed, at: node, as: expected, in: scope)
+        if accept(typed, at: node, as: expected, in: scope) { flow(typed, at: node, into: parameter.sink) }
     }
 
     /// A binding reference `$x`, where a binding to a state of `type` is expected (8.9.2).
@@ -281,6 +283,7 @@ extension FileChecker {
         }
         switch symbol.resolution {
         case .state, .appState:
+            decide(write(of: symbol, at: node.span), in: scope)
             if let type, let stateType = symbol.type, stateType != type {
                 report(.typeMismatch, at: node.span, rule: "8.9.2", "The state is a `\(Self.written(stateType))`, "
                        + "and this takes a binding to a `\(Self.written(type))`.")
