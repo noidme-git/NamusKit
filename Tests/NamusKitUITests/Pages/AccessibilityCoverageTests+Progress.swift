@@ -171,6 +171,9 @@ extension AccessibilityCoverageTests {
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
         case .facetSectionSearchable:
             .element(FacetSectionLook.listAccessibility(title: Text(verbatim: "Mother tongue"), summary: .several(2)))
+        case .filterSheet:
+            // Each facet under its heading, then the bar's group: Clear all and Show 128 results.
+            .element(ActionBarLook.accessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

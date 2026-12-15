@@ -8588,6 +8588,83 @@
         }
       }
     },
+    "Show %lld results" : {
+      "comment" : "The main button of a sheet of filters: how many results the chosen filters find, such as Show 128 results; it applies the filters and closes the sheet.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld result"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld results"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld परिणाम दिखाएँ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld परिणाम दिखाएँ"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld முடிவைக் காட்டு"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld முடிவுகளைக் காட்டு"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫలితాన్ని చూపించు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫలితాలను చూపించు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Show all" : {
       "comment" : "The button above a list of facts, such as specifications, that shows the ones hidden at first.",
       "localizations" : {
@@ -8642,6 +8719,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పాస్‌వర్డ్‌ను చూపించు"
+          }
+        }
+      }
+    },
+    "Show results" : {
+      "comment" : "The main button of a sheet of filters, while the app counts what the chosen filters find: it applies the filters and closes the sheet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show results"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "परिणाम दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முடிவுகளைக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫలితాలను చూపించు"
           }
         }
       }

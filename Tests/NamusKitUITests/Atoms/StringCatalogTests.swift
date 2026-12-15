@@ -112,7 +112,9 @@ struct StringCatalogTests {
         // A profile's tile kept hidden.
         "Hidden profile",
         // A person's safety menu.
-        "More options", "Report…", "Block", "Block %@?"
+        "More options", "Report…", "Block", "Block %@?",
+        // A sheet of filters' main button.
+        "Show results", "Show %lld results"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

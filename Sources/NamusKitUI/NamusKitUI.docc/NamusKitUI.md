@@ -288,6 +288,7 @@ it's made of and what uses it.
 - ``RequestActionBarTokens``
 - ``RequestRowTokens``
 - ``ProfileTileTokens``
+- ``FilterSheetTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -481,6 +482,7 @@ it's made of and what uses it.
 - ``FilterToken``
 - ``FilterBar``
 - ``FacetSection``
+- ``FilterSheet``
 - ``LoadedImage``
 - ``ActionBar``
 - ``BarAction``

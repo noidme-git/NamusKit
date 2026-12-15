@@ -237,6 +237,8 @@ extension Theme {
         public var requestRow = RequestRowTokens()
         /// How a profile's tile pads its words and shapes its photo: ``ProfileTile``.
         public var profileTile = ProfileTileTokens()
+        /// How a filter sheet pads and spaces its facets: ``FilterSheet``.
+        public var filterSheet = FilterSheetTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

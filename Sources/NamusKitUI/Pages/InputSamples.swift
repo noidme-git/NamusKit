@@ -31,6 +31,7 @@ enum InputSample: String, CaseIterable {
     case facetSectionRange
     case facetSectionRating
     case facetSectionSearchable
+    case filterSheet
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -178,6 +179,9 @@ struct InputSampleView: View {
                 FacetSection(Self.language, selection: .constant(Self.facetChoices))
             }
             .frame(width: Self.rowWidth, height: 160)
+        case .filterSheet:
+            FilterSheet([Self.rating, Self.price], selection: .constant(Self.facetChoices), resultCount: 128) {}
+                .frame(width: Self.rowWidth, height: 520)
         }
     }
 

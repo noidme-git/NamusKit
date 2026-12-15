@@ -1,0 +1,127 @@
+import NamusKitCore
+import SwiftUI
+
+/// The sheet where people set every filter on a list at once: each of the app's facets in turn, under the title
+/// "Filters", and a bar with "Clear all" and a button that shows how many results the choice finds, such as "Show 128
+/// results", which applies it and closes the sheet.
+///
+/// The sheet edits the selection it's given as people choose, facet by facet, through ``FacetSection``s, so the app
+/// can count the results as the choice changes and pass the count back; while it counts, pass nil, and the button
+/// says "Show results". A choice that finds nothing can't be applied: the button says "Show 0 results" and waits for
+/// another choice. Give it a copy of the list's selection, and copy it back in `onApply`, so that closing the sheet
+/// with Close leaves the list as it was. It brings its own navigation stack, so a long list of options opens inside it.
+///
+/// ```swift
+/// .sheet(isPresented: $showsFilters) {
+///     FilterSheet(facets, selection: $draft, resultCount: results.count(for: draft)) {
+///         filters = draft
+///     }
+/// }
+/// ```
+///
+/// - States: nothing chosen, some chosen; counting, a count, none found.
+/// - Interactions: choosing in each facet; Clear all; the main button, which applies and closes; Close.
+///
+/// VoiceOver reads the title, then each facet under its heading, then the bar: Clear all and the main button, whose
+/// title says the count; a choice that finds nothing leaves the main button dimmed. Its facets scroll under the bar,
+/// which stays at the bottom, and every part mirrors in right-to-left languages and grows with Dynamic Type. Its
+/// padding and the space between its facets come from ``FilterSheetTokens``.
+///
+/// It writes to the log under "ui.filter-sheet": at notice as it appears and goes, with how many facets it offers; at
+/// info the choice applied, with how many facets have a choice, and Clear all; at debug each new count of results; at
+/// warning a choice that finds none. Never the facets' titles or what's chosen. Its facets write their own under
+/// "ui.facet-section", and its bar under "ui.action-bar".
+///
+/// Don't use it for one quick filter beside a list: that's a ``FilterBar`` chip, or a ``FacetSection`` on the screen.
+///
+/// - Made of: a `NavigationStack` and a `ScrollView` of ``FacetSection``s, with Close, and an ``ActionBar``.
+/// - Used by: an app's search and list screens, in a sheet.
+public struct FilterSheet: View {
+    private let facets: [FilterFacet]
+    @Binding private var selection: FilterSelection
+    private let resultCount: Int?
+    private let onApply: () -> Void
+
+    /// Creates a filter sheet.
+    ///
+    /// - Parameters:
+    ///   - facets: The facets to choose in, in the order they show.
+    ///   - selection: The choice the sheet edits, a copy of the list's, so Close leaves the list as it was.
+    ///   - resultCount: How many results the choice finds, as the app counts them; nil while it counts.
+    ///   - onApply: What the main button does before the sheet closes, such as copying the choice to the list.
+    public init(
+        _ facets: [FilterFacet],
+        selection: Binding<FilterSelection>,
+        resultCount: Int?,
+        onApply: @escaping () -> Void
+    ) {
+        self.facets = facets
+        _selection = selection
+        self.resultCount = resultCount
+        self.onApply = onApply
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentLog private var log
+
+    /// The sheet's content.
+    public var body: some View {
+        let metrics = FilterSheetMetrics(theme.components.filterSheet, in: theme)
+        let events = FilterSheetEvents(log: log)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: metrics.spacing) {
+                    ForEach(facets) { facet in
+                        FacetSection(facet, selection: $selection)
+                    }
+                }
+                .padding(metrics.padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle(Text(FilterBarLook.filtersWords))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text(KitWords.close)
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                ActionBar(
+                    primary: BarAction(
+                        FilterSheetLook.showTitle(resultCount: resultCount),
+                        isEnabled: FilterSheetLook.canApply(resultCount: resultCount)
+                    ) {
+                        FilterSheetLook.apply(selection, events: events, onApply: onApply)
+                        dismiss()
+                    },
+                    secondary: BarAction(KitWords.clearAll, isEnabled: !selection.isEmpty) {
+                        FilterSheetLook.clearAll(&selection, events: events)
+                    }
+                )
+            }
+        }
+        .logsShowing(facets.count, as: FilterSheetEvents.self)
+        .onChange(of: resultCount) { _, count in
+            FilterSheetLook.countChanged(to: count, events: events)
+        }
+    }
+}
+
+#Preview("Filter sheet") {
+    @Previewable @State var selection = FilterSelection()
+    ThemesPreview {
+        FilterSheet(
+            [
+                FilterFacet(id: "verified", title: Text(verbatim: "Verified only"), kind: .toggle),
+                FilterFacet(id: "rating", title: Text(verbatim: "Rating"), kind: .minimumRating())
+            ],
+            selection: $selection,
+            resultCount: 128
+        ) {}
+        .frame(width: 360, height: 560)
+    }
+}

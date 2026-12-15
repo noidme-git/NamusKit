@@ -1,0 +1,25 @@
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    /// Draws a ``FilterSheet``, which writes how many facets it offers, then applies its choice and clears it through
+    /// the seams its buttons call, and returns what it writes.
+    static func driveFilterSheet(_ log: Log) -> [Written] {
+        let facet = FilterFacet(id: appText, title: Text(verbatim: appText), kind: .toggle)
+        var selection = FilterSelection()
+        selection.set(.toggledOn, for: facet)
+        _ = Stage(FilterSheet([facet], selection: .constant(selection), resultCount: 4) {}.log(log))
+        let events = FilterSheetEvents(log: log)
+        FilterSheetLook.apply(selection, events: events) {}
+        FilterSheetLook.clearAll(&selection, events: events)
+        FilterSheetLook.countChanged(to: 0, events: events)
+        return [
+            Written(.notice, "appeared facets=1"),
+            Written(.info, "applied facets=1"),
+            Written(.info, "clearedAll"),
+            Written(.debug, "resultCount count=0"),
+            Written(.warning, "zeroResults")
+        ]
+    }
+}
