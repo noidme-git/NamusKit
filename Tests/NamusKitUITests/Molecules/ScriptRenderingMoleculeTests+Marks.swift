@@ -12,27 +12,36 @@ import Testing
 /// Each part is drawn as an app shows it, with no room added around it, so words that meet its edges are held to its
 /// own frame.
 extension ScriptRenderingMoleculeTests {
+    /// A label's narrow space holds every kind's words on one line at the default text size, so each badge is drawn
+    /// in half its own width too, where its words must wrap.
     @Test(
         "A verification badge's words, the kit's own for each kind in the script's language, stay whole inside it",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func verificationBadgeWords(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let locale = try #require(BuiltStrings.languages[sample.language])
-        let width = ScriptRenderingTests.labelWidth
         for kind in VerificationBadgeTests.builtInKinds {
             let badge = VerificationBadge(kind, showsCaption: true)
-            let line = try ScriptDrawing.draw(badge, textSize: textSize, locale: locale)
-            let narrow = try ScriptDrawing.draw(badge, textSize: textSize, locale: locale, width: width)
-            #expect(line.pixels.isVisible(inside: line.frame), "\(kind): draws")
-            #expect(
-                ScriptDrawing.keepsInk(narrow.pixels.ink, of: line.pixels.ink),
-                "\(kind): cut short at \(width) points"
-            )
-            try Self.withBadgeRoomAwaited {
-                #expect(!line.overflows, "drawn outside the view: \(kind)")
-                #expect(!narrow.overflows, "drawn outside the view at \(width) points: \(kind)")
+            let drawnPast = Self.kitWordsPassTheBadge(kind, sample: sample, textSize: textSize)
+            // Intermittent: Tamil's words with no mark below the line stay inside, those for a purchase at every size.
+            try Self.withNoCaptionRoom(knownWhere: drawnPast, isIntermittent: true) {
+                let drawn = try ComponentScripts.expectWhole(badge, textSize: textSize, locale: locale, "\(kind)")
+                #expect(!drawn.line.overflows, "\(kind): drawn outside its frame on one line")
             }
         }
+    }
+
+    /// Whether the kit's words for `kind`, in `sample`'s language at `textSize`, may reach past a badge with no room
+    /// around them: Tamil's and Telugu's marks above and below the line do in most kinds' words, at every size; the
+    /// phone kind's symbol does in every language; and Devanagari's words pass only at their leading edge, which meets
+    /// the frame where they stack under the symbol, at accessibility sizes. Beside any other symbol, wrapped or not,
+    /// Devanagari's stay inside.
+    private static func kitWordsPassTheBadge(
+        _ kind: VerificationKind,
+        sample: ScriptSample,
+        textSize: DynamicTypeSize
+    ) -> Bool {
+        sample.language != "hi" || textSize.isAccessibilitySize || kind == .phone
     }
 
     @Test(
@@ -41,7 +50,8 @@ extension ScriptRenderingMoleculeTests {
     )
     func verificationBadgeTitle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let width = ScriptRenderingTests.labelWidth
-        try Self.withBadgeRoomAwaited {
+        // Tamil's and Telugu's marks below the line pass it at every size; Devanagari's stay inside.
+        try Self.withNoCaptionRoom(knownWhere: sample.language != "hi") {
             try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width) { title in
                 let kind = VerificationKind.custom(id: "background", title: title, systemImage: "checkmark.seal.fill")
                 return VerificationBadge(kind, showsCaption: true)
@@ -72,43 +82,44 @@ extension ScriptRenderingMoleculeTests {
         }
     }
 
-    /// The badge's known issue holds only while its words are drawn past its frame: this fails once they aren't, so
-    /// the known issue comes out with the fix.
-    @Test(
-        "Until a badge keeps room around its words, its Telugu words are drawn past its frame",
-        .enabled(if: ScriptRenderingMoleculeTests.badgeAwaitsMerge, "The badge's words are held to its frame")
-    )
-    func badgeWaitsForItsRoom() throws {
+    /// The badge's known issues hold only while it keeps no room around its words: this fails once it does, as the
+    /// known issue for an app's words does.
+    @Test("With no room around its words, a badge draws Telugu words past its frame")
+    func badgeWithoutCaptionRoom() throws {
         let kind = VerificationKind.custom(
             id: "identity",
             title: Text(verbatim: Self.teluguBelowTheLine),
             systemImage: "checkmark.seal.fill"
         )
         let drawn = try ScriptDrawing.draw(VerificationBadge(kind, showsCaption: true), textSize: .large)
-        #expect(drawn.overflows, "The badge keeps room around its words now: set badgeAwaitsMerge to false")
+        #expect(drawn.overflows, "The badge keeps room around its words now: delete what withNoCaptionRoom's doc names")
     }
-
-    /// Whether the verification badge waits for the organisms merge to keep room around its caption: its file changes
-    /// on both organisms branches, so it can't change here until they merge. Until then, the marks Tamil and Telugu
-    /// draw above and below a line, and Devanagari's at its leading edge, are drawn past the badge's frame, and so is
-    /// the phone kind's symbol, which reaches past its own frame in every language; ``badgeWaitsForItsRoom()`` shows
-    /// the words still are. Once the badge keeps its room, set this false, so its tests hold it to its frame.
-    nonisolated static let badgeAwaitsMerge = true
 
     /// Telugu words with a vowel sign that reaches well below the line: "identity verified", as the kit's catalogue
     /// writes it, given as they are so the drawing doesn't rest on a compiled catalogue.
     static let teluguBelowTheLine = "గుర్తింపు ధృవీకరించబడింది"
 
-    /// Runs `checks`, a verification badge's checks, with their "drawn outside the view" issues known while
-    /// ``badgeAwaitsMerge``: issues that may not occur, as for Hindi's words at the default text size, which a badge's
-    /// symbol is taller than.
-    private static func withBadgeRoomAwaited(_ checks: () throws -> Void) throws {
-        try withKnownIssue("Its words take their room after the organisms merge", isIntermittent: true) {
+    /// Runs a verification badge's `checks`, with their failures to keep inside its frame known where `drawnPast` says
+    /// the case's drawings reach past it; `isIntermittent` where some of those drawings stay inside.
+    ///
+    /// A badge keeps no room around its words yet, so the marks Tamil and Telugu draw above and below a line, and
+    /// Devanagari's at its leading edge, pass its frame, as does the phone kind's symbol, which reaches past its own
+    /// frame in every language. Once the badge keeps that room, ``badgeWithoutCaptionRoom()`` fails: then delete it,
+    /// ``teluguBelowTheLine``, ``kitWordsPassTheBadge(_:sample:textSize:)`` and this, and run the checks directly.
+    private static func withNoCaptionRoom(
+        knownWhere drawnPast: Bool,
+        isIntermittent: Bool = false,
+        _ checks: () throws -> Void
+    ) throws {
+        try withKnownIssue(
+            "A badge keeps no room around its words, so what reaches past a line's box passes its frame",
+            isIntermittent: isIntermittent
+        ) {
             try checks()
         } when: {
-            badgeAwaitsMerge
+            drawnPast
         } matching: { issue in
-            issue.comments.contains { $0.rawValue.hasPrefix("drawn outside the view") }
+            issue.comments.contains { $0.rawValue.contains("drawn outside") }
         }
     }
 
