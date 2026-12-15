@@ -33,9 +33,9 @@ import SwiftUI
 /// - Used by: ``Banner``'s close button, ``LinkCard``, ``MediaControls``, ``NumberPad``'s delete and biometrics keys,
 ///   ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button, ``CallRow``, ``CopyableText``, ``FilterBar``,
 ///   ``FilterToken``, ``FormField``, ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen,
-///   ``ProductCard``'s add button, ``ProductGallery``'s and ``ReviewRow``'s close buttons, ``QuantityStepper``,
-///   ``ReactionPicker``, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``, ``SponsoredMark``,
-///   ``TransferOverlay``, ``VoiceClipPlayer``, and an app's toolbars, cards and media.
+///   ``ProductCard``'s add button, ``ProductGallery``'s and ``ReviewRow``'s close buttons, ``OngoingBar``,
+///   ``QuantityStepper``, ``QuoteBar``, ``ReactionPicker``, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``,
+///   ``SponsoredMark``, ``TransferOverlay``, ``VoiceClipPlayer``, and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
     /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.

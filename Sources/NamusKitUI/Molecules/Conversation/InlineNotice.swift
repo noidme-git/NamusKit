@@ -28,7 +28,7 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon``, its words in a text role, or a ``TimestampText`` for a day, and a button in the kit's text
 ///   button style, on the theme's chip surface or its surface over media.
-/// - Used by: an app's conversations and timelines, and its call screens over video.
+/// - Used by: ``ParticipantTile``, and an app's conversations and timelines and its call screens over video.
 public struct InlineNotice: View {
     /// How a notice is laid out.
     public enum Style: Sendable, Hashable, CaseIterable {

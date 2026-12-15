@@ -40,16 +40,17 @@ extension View {
     /// Don't add a second background under or over it: the surface is the view's one background.
     ///
     /// - Made of: the material, fill, edge and height the theme gives the role.
-    /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AvatarStack``, ``Banner``,
+    /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AvatarStack``, ``Banner``, ``CardStack``,
     ///   ``CardSurfaceButtonStyle``, ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``,
     ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``,
     ///   ``FilterBar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``,
     ///   ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
-    ///   ``OptionSearchList``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``,
-    ///   ``QuantityStepper``, ``RangeSlider``, ``RatingBreakdown``, ``ReactionPicker``, ``ReviewRow``, ``SearchField``,
-    ///   ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``,
-    ///   ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``, ``VoiceClipPlayer``,
-    ///   `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
+    ///   ``OngoingBar``, ``OptionSearchList``, ``ParticipantTile``, ``PeoplePicker``, ``PriceBreakdown``,
+    ///   ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``,
+    ///   ``ReactionPicker``, ``ReviewRow``, ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``,
+    ///   ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``,
+    ///   ``TransferOverlay``, ``TypingIndicator``, ``VoiceClipPlayer``, `concealed(_:label:)`,
+    ///   `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.
