@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 /// The drives of the templates that take the screen for one purpose: an outcome, a sign-in, a call, a deck of
-/// cards, a conversation, an onboarding, a lock and a code to share.
+/// cards, a conversation, an onboarding, a lock, a code to share and photos about to be sent.
 extension LogCoverageTests {
     /// Draws an ``OutcomeTemplate`` pending, then settled, then gone; then refreshes it through the seam its wait
     /// calls.
@@ -248,6 +248,37 @@ extension LogCoverageTests {
             Written(.info, "shareTapped"),
             Written(.info, "scanTapped"),
             Written(.info, "resetConfirmed")
+        ]
+    }
+
+    /// Draws a ``MediaSendTemplate``, then gone; then changes an option, removes an item and sends, through the seams
+    /// its proxy gives the app's slots.
+    static func driveMediaSendTemplate(_ log: Log) -> [Written] {
+        func mediaSend(isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                MediaSendTemplate(itemCount: 2) {
+                    Text(verbatim: appText)
+                } caption: { _ in
+                    Text(verbatim: appText)
+                } recipients: {
+                    Text(verbatim: appText)
+                } send: {}
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(mediaSend())
+        stage.show(mediaSend(isShown: false))
+        let proxy = MediaSendProxy(itemCount: 2, events: MediaSendTemplateEvents(log: log), remove: { _ in }, send: {})
+        proxy.option(0, isOn: .constant(false)).wrappedValue = true
+        proxy.remove(at: 1)
+        proxy.send()
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "disappeared"),
+            Written(.info, "optionToggled index=0 isOn=true"),
+            Written(.info, "itemRemoved index=1"),
+            Written(.info, "sendTapped count=2")
         ]
     }
 }

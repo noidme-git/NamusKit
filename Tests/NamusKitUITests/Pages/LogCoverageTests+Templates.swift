@@ -23,6 +23,7 @@ extension LogCoverageTests {
         case .onboardingTemplate: .writes(.onboardingTemplate)
         case .lockTemplate: .writes(.lockTemplate)
         case .shareCodeTemplate: .writes(.shareCodeTemplate)
+        case .mediaSendTemplate: .writes(.mediaSendTemplate)
         }
     }
     // swiftlint:enable cyclomatic_complexity

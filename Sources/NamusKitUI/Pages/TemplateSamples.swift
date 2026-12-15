@@ -4,7 +4,7 @@ import SwiftUI
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
-/// of cards; a conversation; an onboarding's first page; an app's lock; and a code to share.
+/// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; and photos about to be sent.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -27,6 +27,7 @@ enum TemplateSample: String, CaseIterable {
     case onboardingTemplate
     case lockTemplate
     case shareCodeTemplate
+    case mediaSendTemplate
 }
 
 /// The fields of the form sample.
@@ -127,7 +128,7 @@ struct TemplateSampleView: View {
         case .outcomeTemplate, .signInTemplate, .callTemplate, .discoveryTemplate, .conversationTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
-        case .onboardingTemplate, .lockTemplate, .shareCodeTemplate:
+        case .onboardingTemplate, .lockTemplate, .shareCodeTemplate, .mediaSendTemplate:
             utilitySample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -215,7 +216,7 @@ struct TemplateSampleView: View {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate:
+             .shareCodeTemplate, .mediaSendTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -326,7 +327,7 @@ extension TemplateSampleView {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate:
+             .shareCodeTemplate, .mediaSendTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -335,7 +336,8 @@ extension TemplateSampleView {
 
 /// The samples of the templates for an app's utility screens, apart from the view's body so it stays short.
 extension TemplateSampleView {
-    /// The samples of the templates for an app's utility screens: its onboarding, its lock and a code to share.
+    /// The samples of the templates for an app's utility screens: its onboarding, its lock, a code to share and photos
+    /// about to be sent.
     @ViewBuilder
     var utilitySample: some View {
         switch sample {
@@ -390,6 +392,24 @@ extension TemplateSampleView {
             } scan: {
                 Button(String("Scan a Code"), systemImage: "qrcode.viewfinder") {}
             } reset: {}
+        case .mediaSendTemplate:
+            MediaSendTemplate(itemCount: 2) {
+                ImagePlaceholder()
+            } tools: {
+                HStack {
+                    IconButton(String("Crop"), systemImage: "crop") {}
+                    IconButton(String("Draw"), systemImage: "pencil.tip") {}
+                }
+            } options: { mediaSend in
+                Toggle(isOn: mediaSend.option(0, isOn: .constant(false))) {
+                    Text(verbatim: "View once")
+                }
+            } caption: { _ in
+                Text(verbatim: "Add a caption")
+                    .textRole(.secondary)
+            } recipients: {
+                Text(verbatim: "To Asha Rao")
+            } send: {}
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
