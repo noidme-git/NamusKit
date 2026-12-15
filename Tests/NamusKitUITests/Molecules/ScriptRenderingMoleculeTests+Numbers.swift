@@ -234,9 +234,18 @@ extension ScriptRenderingMoleculeTests {
         }
     }
 
-    /// Checks the value 60% inside the ring `make` builds around it: at each control size it's inside the ring's hole,
-    /// over none of the ring, or not drawn at all where it can't fit even shrunk; in a ring of the regular size it
-    /// shows, in the script's own digits.
+    /// The ring with room in its hole for 60%, shrunk as far as a ring's value may be, at `textSize` on every platform:
+    /// the regular one at the default text size, the extra large one at accessibility sizes. Where text grows, as on
+    /// iOS, a ring grows only half as large again while its value's caption type grows over three times by the
+    /// largest size, so there a regular ring's hole, about 44 points square, can't hold 60% even shrunk, and the ring
+    /// leaves it out, as it's built to; the extra large ring's hole, about 68 points, holds it.
+    static func ringWithValueRoom(at textSize: DynamicTypeSize) -> ControlSize {
+        textSize.isAccessibilitySize ? .extraLarge : .regular
+    }
+
+    /// Checks the value 60% inside the ring `make` builds around it: at every control size it's inside the ring's
+    /// hole, over none of the ring, or not drawn at all where it can't fit even shrunk; in the ring with room for it at
+    /// `textSize` (``ringWithValueRoom(at:)``) it shows, in the script's own digits.
     private static func checkRingValue(
         _ name: String,
         sample: ScriptSample,
@@ -256,10 +265,10 @@ extension ScriptRenderingMoleculeTests {
                 ink.overlapping <= ScriptDrawing.noticeableDifference,
                 "\(name), \(controlSize): the value draws over the ring"
             )
-            guard controlSize == .regular else { continue }
-            #expect(ink.count > 0, "\(name): the value shows in a ring of the regular size")
+            guard controlSize == ringWithValueRoom(at: textSize) else { continue }
+            #expect(ink.count > 0, "\(name), \(controlSize): the value shows in a ring with room for it")
             let latin = try drawn(value, controlSize, in: sample.latinDigits)
-            #expect(ScriptDrawing.differ(shown, latin), "\(name): drawn in the script's digits")
+            #expect(ScriptDrawing.differ(shown, latin), "\(name), \(controlSize): drawn in the script's digits")
         }
     }
 }
