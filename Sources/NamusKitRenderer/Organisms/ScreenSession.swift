@@ -14,8 +14,8 @@ package final class SourceCell {
     /// What the source was last asked for; nil when its arguments had no value, which leaves it failed.
     @ObservationIgnored var request: DataSourceRequest?
 
-    @ObservationIgnored private var hasReported = false
-    @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
+    /// Whether the loader has reported, or stopped without reporting; observed, so a wait for it ends as it does.
+    private var hasReported = false
 
     init(_ state: DataSourceState) {
         self.state = state
@@ -27,18 +27,17 @@ package final class SourceCell {
         markReported()
     }
 
-    /// Notes the loader reported, or stopped without reporting, and wakes whoever waits for it.
+    /// Notes the loader reported, or stopped without reporting, which ends every wait for it.
     func markReported() {
-        hasReported = true
-        let waiting = waiters
-        waiters.removeAll()
-        for waiter in waiting { waiter.resume() }
+        if !hasReported { hasReported = true }
     }
 
-    /// Returns once the loader first reported, or stopped.
+    /// Returns once the loader first reported, or stopped, and at once when the waiting task is cancelled, so a loader
+    /// that never reports keeps no one waiting past their own cancellation.
     func firstReport() async {
-        guard !hasReported else { return }
-        await withCheckedContinuation { waiters.append($0) }
+        for await isReported in Observations({ self.hasReported }) where isReported {
+            return
+        }
     }
 }
 
@@ -142,7 +141,8 @@ package final class ScreenSession {
         listener.start()
     }
 
-    /// Returns once every source asked for has reported its first state, or stopped.
+    /// Returns once every source asked for has reported its first state, or stopped, and at once when the waiting task
+    /// is cancelled. It has no time limit of its own: ``AppRuntime/settle(_:)`` waits at most the load time.
     package func settled() async {
         for cell in sources.values where cell.request != nil {
             await cell.firstReport()

@@ -65,7 +65,10 @@ public struct RenderTree {
         self.runtime = runtime
     }
 
-    /// The outline of `screen` with `arguments`, under `settings`, once its sources first reported.
+    /// The outline of `screen` with `arguments`, under `settings`, once its sources first reported, or once the load
+    /// time, the limits' `loadTimeout`, passed on the configuration's clock, whichever is first: a source that hasn't
+    /// reported by then is outlined as loading, as the renderer draws it. Cancelling the calling task ends the wait at
+    /// once, and the screen is outlined as it is then.
     ///
     /// - Parameters:
     ///   - screen: One of the app's screens. A screen the app doesn't have is outlined as the fallback drawn for it.
@@ -83,8 +86,9 @@ public struct RenderTree {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// The work drawing `screen` with `arguments` takes, under `settings`, once its sources first reported: the same
-    /// walk as its outline, counting the nodes and rows it draws and the formulas it evaluates, which the limits bound.
+    /// The work drawing `screen` with `arguments` takes, under `settings`, once its sources first reported or the load
+    /// time passed, as for its outline: the same walk, counting the nodes and rows it draws and the formulas it
+    /// evaluates, which the limits bound.
     package func work(
         of screen: Identifier,
         arguments: [Identifier: Value] = [:],
@@ -107,7 +111,7 @@ public struct RenderTree {
         guard let definition = runtime.app.screens[screen], let session = runtime.prepare(instance) else {
             return ([header(settings), "fallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)"], Work())
         }
-        await session.settled()
+        await runtime.settle(session)
         runtime.evaluationCount = EvaluationCount()
         defer { runtime.evaluationCount = nil }
         var drawing = Drawing(context: ScreenContext(runtime: runtime, session: session), lines: [header(settings)])

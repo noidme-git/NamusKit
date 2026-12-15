@@ -73,8 +73,13 @@ enum ExampleRun {
         return try await TestBundle.load(files, vocabulary: ExampleRegistrations.vocabulary())
     }
 
-    /// Outlines of the example `name`, through the entry a tool uses, on a clock that never moves.
-    static func tree(of name: String) async throws -> RenderTree {
+    /// Outlines of the example `name`, through the entry a tool uses, its sources holding `data`, on `clock`, which
+    /// never moves unless the test moves it.
+    static func tree(
+        of name: String,
+        data: [QualifiedName: [DataSourceState]] = ExampleRun.data,
+        clock: ManualClock = ManualClock(startDate: ChatContent.sentDate)
+    ) async throws -> RenderTree {
         let contents = try ExampleProjects.contents(name)
         let app = try await load(contents)
         let configuration = RendererConfiguration(
@@ -82,7 +87,7 @@ enum ExampleRun {
             capabilities: CapabilityPolicy(allowing: ["api.send", "message.send", "conversation.markRead"]),
             strings: try ExampleProjects.strings(contents),
             data: InMemoryDataSources(states: data),
-            clock: ManualClock(startDate: ChatContent.sentDate),
+            clock: clock,
             startDate: ChatContent.sentDate
         )
         return RenderTree(app: app, configuration: configuration)
