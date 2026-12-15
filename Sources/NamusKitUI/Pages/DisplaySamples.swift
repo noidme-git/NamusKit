@@ -44,11 +44,15 @@ struct DisplaySampleView: View {
     static let original = Price(amount: 999, currencyCode: "INR")
     static let rating = RatingSummary(average: 4.3, count: 1_204)
     static let ratings = RatingSummary(average: 4.3, count: 1_204, distribution: [5: 812, 4: 220, 3: 90, 2: 40, 1: 42])
+    /// An order's price lines that add up to its total, ₹1,240, with the ₹200 the person saves as a line of its own.
     static let lines = [
         Fact(id: "items", label: Text(verbatim: "Items (3)"), value: .shown(Text(verbatim: "₹1,400"))),
         Fact(id: "delivery", label: Text(verbatim: "Delivery"), value: .shown(Text(verbatim: "Free"))),
-        Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40")))
+        Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40"))),
+        Fact(id: "discount", label: Text(verbatim: "Discount"), value: .shown(Text(verbatim: "−₹200")))
     ]
+    /// What the person saves on the order: its discount line.
+    static let savings = Price(amount: 200, currencyCode: "INR")
     /// A sponsored shirt on sale, rated, with few left, in six colours.
     static let product = ProductSummary(
         id: "sample-shirt",
@@ -189,7 +193,7 @@ struct DisplaySampleView: View {
             ReceiptRow(member: "Ada Lovelace", date: Self.moment)
                 .frame(width: Self.rowWidth)
         case .priceBreakdown:
-            PriceBreakdown(lines: Self.lines, total: Price(amount: 1_240, currencyCode: "INR"), savings: Self.original)
+            PriceBreakdown(lines: Self.lines, total: Price(amount: 1_240, currencyCode: "INR"), savings: Self.savings)
                 .frame(width: Self.rowWidth)
         case .ratingBreakdown:
             RatingBreakdown(Self.ratings, selection: .constant(5)) {}

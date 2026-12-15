@@ -17,6 +17,8 @@ import SwiftUI
 ///         Fact(id: "items", label: Text("Items (3)"), value: .shown(Text(subtotal, format: .currency(code: "INR")))),
 ///         Fact(id: "delivery", label: Text("Delivery"), value: .shown(Text("Free"))),
 ///         Fact(id: "packing", label: Text("Packing"), value: .shown(Text(packing, format: .currency(code: "INR")))),
+///         Fact(id: "discount", label: Text("Discount"),
+///              value: .shown(Text(-discount, format: .currency(code: "INR"))))
 ///     ],
 ///     total: Price(amount: 1_240, currencyCode: "INR"),
 ///     savings: Price(amount: 200, currencyCode: "INR")
@@ -234,7 +236,8 @@ struct PriceBreakdownEvents: ShowingEvents {
     let lines = [
         Fact(id: "items", label: Text(verbatim: "Items (3)"), value: .shown(Text(verbatim: "₹1,400"))),
         Fact(id: "delivery", label: Text(verbatim: "Delivery"), value: .shown(Text(verbatim: "Free"))),
-        Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40")))
+        Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40"))),
+        Fact(id: "discount", label: Text(verbatim: "Discount"), value: .shown(Text(verbatim: "−₹200")))
     ]
     ThemesPreview {
         PriceBreakdown(
