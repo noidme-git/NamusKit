@@ -42,14 +42,14 @@ extension CanonicalFormatTests {
         Case(
             description: "6.5: a clause list breaks after its first element, the rest one level deeper",
             written: """
-                molecule Card() {
+                component Card() {
                   uses Badge, Banner, Button, Card, Chip, Divider, Header, Icon, Image, Label, List, Picker, \
                 Slider, Toggle
                 }
 
                 """,
             canonical: """
-                molecule Card() {
+                component Card() {
                   uses Badge,
                     Banner,
                     Button,
@@ -72,23 +72,19 @@ extension CanonicalFormatTests {
             description: "6.6: modifiers after a call's closing brace stand at the call's indent",
             written: """
                 screen A() {
-                  body {
-                    VStack {
-                      Text(product.title, role: .title).lineLimit(2)
-                    }.padding(.medium)
-                  }
+                  VStack {
+                    Text(product.title, role: .title).lineLimit(2)
+                  }.padding(.medium)
                 }
 
                 """,
             canonical: """
                 screen A() {
-                  body {
-                    VStack {
-                      Text(product.title, role: .title)
-                        .lineLimit(2)
-                    }
-                    .padding(.medium)
+                  VStack {
+                    Text(product.title, role: .title)
+                      .lineLimit(2)
                   }
+                  .padding(.medium)
                 }
 
                 """
@@ -97,32 +93,28 @@ extension CanonicalFormatTests {
             description: "6.6: an arm stays on its line when it fits, else its statements go below its head",
             written: """
                 screen Shirt(size: Size plain) {
-                  body {
-                    match size {
-                      case .small => Text("Small")
-                      case .medium, .large => \
+                  match size {
+                    case .small => Text("Small")
+                    case .medium, .large => \
                 Text("A label long enough that the arm and its statement can't share a line")
-                      case .huge =>
-                        Text("Huge")
-                        Text("Really")
-                      case .none => {}
-                    }
+                    case .huge =>
+                      Text("Huge")
+                      Text("Really")
+                    case .none => {}
                   }
                 }
 
                 """,
             canonical: """
                 screen Shirt(size: Size plain) {
-                  body {
-                    match size {
-                      case .small => Text("Small")
-                      case .medium, .large =>
-                        Text("A label long enough that the arm and its statement can't share a line")
-                      case .huge =>
-                        Text("Huge")
-                        Text("Really")
-                      case .none => {}
-                    }
+                  match size {
+                    case .small => Text("Small")
+                    case .medium, .large =>
+                      Text("A label long enough that the arm and its statement can't share a line")
+                    case .huge =>
+                      Text("Huge")
+                      Text("Really")
+                    case .none => {}
                   }
                 }
 
@@ -132,25 +124,21 @@ extension CanonicalFormatTests {
             description: "6.5: an arm's head that doesn't fit breaks at its patterns, `=>` on the last one's line",
             written: """
                 screen A(phase: Phase plain) {
-                  body {
-                    match phase {
-                      case .loadingTheFirstPage, .loadingTheNextPage, .refreshingEverything, \
+                  match phase {
+                    case .loadingTheFirstPage, .loadingTheNextPage, .refreshingEverythingNow, \
                 .retryingAfterAFailure => Spinner()
-                    }
                   }
                 }
 
                 """,
             canonical: """
                 screen A(phase: Phase plain) {
-                  body {
-                    match phase {
-                      case .loadingTheFirstPage,
-                        .loadingTheNextPage,
-                        .refreshingEverything,
-                        .retryingAfterAFailure =>
-                        Spinner()
-                    }
+                  match phase {
+                    case .loadingTheFirstPage,
+                      .loadingTheNextPage,
+                      .refreshingEverythingNow,
+                      .retryingAfterAFailure =>
+                      Spinner()
                   }
                 }
 
@@ -160,21 +148,17 @@ extension CanonicalFormatTests {
             description: "6.6: an inline block that doesn't fit goes on lines of its own",
             written: """
                 screen A() {
-                  body {
-                    Button("Add") {
-                      on tap { addToCart(productIdentifier: productID, quantity: quantity, giftWrap: true, note: note) }
-                    }
+                  Button("Add") {
+                    on tap { addToCart(productIdentifier: productID, quantity: quantity, giftWrap: true, note: note) }
                   }
                 }
 
                 """,
             canonical: """
                 screen A() {
-                  body {
-                    Button("Add") {
-                      on tap {
-                        addToCart(productIdentifier: productID, quantity: quantity, giftWrap: true, note: note)
-                      }
+                  Button("Add") {
+                    on tap {
+                      addToCart(productIdentifier: productID, quantity: quantity, giftWrap: true, note: note)
                     }
                   }
                 }
@@ -298,25 +282,21 @@ extension CanonicalFormatTests {
             description: "6.8: a comment above an arm is in the statements of the arm before, up to the next `case`",
             written: """
                 screen A(size: Size plain) {
-                  body {
-                    match size {
-                      case .small => Text("Small")
-                      // The large one.
-                      case .large => Text("Large")
-                    }
+                  match size {
+                    case .small => Text("Small")
+                    // The large one.
+                    case .large => Text("Large")
                   }
                 }
 
                 """,
             canonical: """
                 screen A(size: Size plain) {
-                  body {
-                    match size {
-                      case .small =>
-                        Text("Small")
-                        // The large one.
-                      case .large => Text("Large")
-                    }
+                  match size {
+                    case .small =>
+                      Text("Small")
+                      // The large one.
+                    case .large => Text("Large")
                   }
                 }
 

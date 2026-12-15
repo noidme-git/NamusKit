@@ -7,8 +7,8 @@ import NamusSyntax
 /// canonical form (FP1). Otherwise the file is refused with N1054 and keeps its own layout.
 ///
 /// ```swift
-/// let source = SourceFile(path: "Home.nms", text: "screen Home(){\n body{ Text(\"Home\") }\n}\n")
-/// CanonicalFormat.format(source)   // .formatted: "screen Home() {\n  body {\n    Text(\"Home\")\n  }\n}\n"
+/// let source = SourceFile(path: "Home.nms", text: "screen Home(){\n Text( \"Home\" )\n}\n")
+/// CanonicalFormat.format(source)   // .formatted: "screen Home() {\n  Text(\"Home\")\n}\n"
 /// CanonicalFormat.check(source)?.code   // N1050, notFormatted, at line 1
 /// ```
 public enum CanonicalFormat {

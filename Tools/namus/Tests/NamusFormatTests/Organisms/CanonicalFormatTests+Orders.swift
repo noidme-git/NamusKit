@@ -27,7 +27,7 @@ extension CanonicalFormatTests {
             description: "6.6: an example's `given` lines come before its `expect` lines, an alert's properties before "
                 + "its buttons",
             written: """
-                molecule Price(price: money plain) {
+                component Price(price: money plain) {
                   example "cheap" {
                     expect shows "Cheap"
                     given price: money(1.00, "INR")
@@ -41,7 +41,7 @@ extension CanonicalFormatTests {
 
                 """,
             canonical: """
-                molecule Price(price: money plain) {
+                component Price(price: money plain) {
                   example "cheap" {
                     given price: money(1.00, "INR")
                     expect shows "Cheap"
@@ -59,11 +59,9 @@ extension CanonicalFormatTests {
             description: "6.7: a `gen` region's members are ordered by the table, a function's clauses before its "
                 + "statements",
             written: """
-                molecule A() {
+                component A() {
                   gen @sha256:0000000000000000000000000000000000000000000000000000000000000000 {
-                    body {
-                      Text("a")
-                    }
+                    Text("a")
                     state x: integer plain = 0
                   }
                 }
@@ -75,13 +73,11 @@ extension CanonicalFormatTests {
 
                 """,
             canonical: """
-                molecule A() {
+                component A() {
                   gen @sha256:0000000000000000000000000000000000000000000000000000000000000000 {
                     state x: integer plain = 0
 
-                    body {
-                      Text("a")
-                    }
+                    Text("a")
                   }
                 }
 

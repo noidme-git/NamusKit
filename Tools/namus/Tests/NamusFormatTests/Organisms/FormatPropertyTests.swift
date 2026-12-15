@@ -110,7 +110,7 @@ struct FormatPropertyTests {
         private var pieces: [String] {
             let function = "func f(a: integer?) -> integer {\n  return "
             let action = "screen A() {\n  action go() {\n    "
-            let view = "screen A() {\n  body {\n    "
+            let view = "screen A() {\n  "
             return switch self {
             case .conditionals: [function, "a ? ", "1", " : 2", "\n}\n"]
             case .coalescing: [function, "a ?? ", "1", "", "\n}\n"]
@@ -121,7 +121,7 @@ struct FormatPropertyTests {
             case .members: [function + "a", ".b", "", "", "\n}\n"]
             case .calls: [function + "f", "()", "", "", "\n}\n"]
             case .indexes: [function + "a", "[0]", "", "", "\n}\n"]
-            case .modifiers: [view + "Text(\"a\")", "\n      .bold()", "", "", "\n  }\n}\n"]
+            case .modifiers: [view + "Text(\"a\")", "\n    .bold()", "", "", "\n}\n"]
             }
         }
     }
