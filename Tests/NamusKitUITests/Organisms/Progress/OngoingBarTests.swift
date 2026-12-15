@@ -90,7 +90,7 @@ struct OngoingBarTests {
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try ComponentScripts.checkNarrowTitle(sample.label, textSize: textSize) { title in
             let stop = BarAction(String("End call"), systemImage: "phone.down.fill") {}
-            OngoingBar(title, systemImage: "phone.fill", stop: stop) {}
+            return OngoingBar(title, systemImage: "phone.fill", stop: stop) {}
         }
     }
 

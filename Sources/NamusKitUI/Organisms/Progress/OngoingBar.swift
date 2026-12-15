@@ -127,6 +127,12 @@ public struct OngoingBar: View {
     public var body: some View {
         let metrics = OngoingBarMetrics(theme.components.ongoingBar, in: theme)
         let events = OngoingBarEvents(log: log)
+        // At the accessibility sizes the time goes under the words, so they keep the bar's width.
+        let words = OngoingBarLook.wordsLayout(
+            isStacked: dynamicTypeSize.isAccessibilitySize,
+            spacing: metrics.padding,
+            lineSpacing: theme.spacing.xxSmall
+        )
         HStack(spacing: metrics.padding) {
             Button {
                 OngoingBarLook.returnTo(events: events, onReturn: onReturn)
@@ -134,8 +140,7 @@ public struct OngoingBar: View {
                 HStack(spacing: metrics.padding) {
                     Icon(systemImage: systemImage, coloring: .tone(tone))
                         .viewAccessibility(OngoingBarLook.symbolAccessibility)
-                    // At the accessibility sizes the time goes under the words, so they keep the bar's width.
-                    OngoingBarLook.wordsLayout(isStacked: dynamicTypeSize.isAccessibilitySize, theme: theme) {
+                    words {
                         title
                             .textLook(TextLook(.emphasis, textStyle: .subheadline))
                             .fixedSize(horizontal: false, vertical: true)
@@ -174,11 +179,13 @@ enum OngoingBarLook {
     /// The symbol of a stop button the app gave none.
     static let stopSymbol = "stop.fill"
 
-    /// How the words and the time sit: side by side, or the time under the words where `isStacked`.
-    static func wordsLayout(isStacked: Bool, theme: ResolvedTheme) -> AnyLayout {
+    /// How the words and the time sit: side by side, `spacing` apart, or, where `isStacked`, the time under the words,
+    /// `lineSpacing` below them.
+    @MainActor
+    static func wordsLayout(isStacked: Bool, spacing: CGFloat, lineSpacing: CGFloat) -> AnyLayout {
         isStacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
-            : AnyLayout(HStackLayout(spacing: theme.spacing.small))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: lineSpacing))
+            : AnyLayout(HStackLayout(spacing: spacing))
     }
 
     /// What a tap on the bar does: writes it, then runs `onReturn`.
