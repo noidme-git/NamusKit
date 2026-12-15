@@ -4,10 +4,10 @@ import SwiftUI
 /// The bar above results that shows what they're filtered by: a button that opens the app's filters, with how many
 /// apply, a token for each filter that can be removed, "Clear all", and the app's sort menu.
 ///
-/// It reads the app's ``FilterSelection`` against its ``FilterFacet``s: each option chosen is a ``FilterToken`` titled
-/// by the option, in the facet's order, and each other facet with a choice, such as a price range or "Pay on
-/// delivery", is one token titled by the facet. Removing a token clears its option or its facet; "Clear all" clears
-/// every one. The filters button carries a ``Badge`` with how many facets apply. The tokens scroll sideways on one line
+/// It reads the app's ``FilterSelection`` against its ``FilterFacet``s, in the order of the facets: each option chosen
+/// is a ``FilterToken`` titled by the option, in the order of its facet's options, and each other facet with a choice,
+/// such as a price range or "Pay on delivery", is one token titled by the facet. Removing a token clears its option
+/// or its facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply. The tokens scroll sideways on one line
 /// from the leading edge, so they mirror in right-to-left languages, and the sort menu stays at the trailing end.
 ///
 /// ```swift
@@ -132,15 +132,27 @@ extension FilterBar where Sort == EmptyView {
 /// Which tokens a filter bar shows, what VoiceOver hears of it, and what its buttons do.
 enum FilterBarLook {
     /// One filter that applies, as a token: an option chosen, or a facet with a choice of another kind.
-    struct Token {
-        /// What tells the token from the others: the facet's identifier, and the option's after a dot.
-        let id: String
+    struct Token: Identifiable {
+        /// What tells one token from the others: its facet and its option, kept apart. Joined into one string, a
+        /// facet "size" with an option "eu.42" and a facet "size.eu" with an option "42" would be one token.
+        struct ID: Hashable {
+            /// The facet it filters by.
+            let facetID: String
+            /// The option chosen, or nil for a facet of another kind.
+            let optionID: String?
+        }
+
         /// The facet it filters by.
         let facetID: String
         /// The option chosen, or nil for a facet of another kind.
         let optionID: String?
         /// The option's title, or the facet's.
         let title: Text
+
+        /// Its facet and option, which no other token of the bar shares.
+        var id: ID {
+            ID(facetID: facetID, optionID: optionID)
+        }
     }
 
     /// The symbol of the filters button.
@@ -169,8 +181,8 @@ enum FilterBarLook {
         ViewAccessibility(value: applied > 0 ? .kit(appliedWords(applied)) : nil)
     }
 
-    /// The tokens for what `selection` chooses among `facets`: each option chosen, in its facet's order, then each
-    /// other facet with a choice, in the order of `facets`.
+    /// The tokens for what `selection` chooses among `facets`, in the order of `facets`: for a facet of options, each
+    /// option chosen, in the order of its options; for any other facet with a choice, one token, titled by the facet.
     static func tokens(_ selection: FilterSelection, facets: [FilterFacet]) -> [Token] {
         facets.flatMap { facet -> [Token] in
             switch (facet.kind, selection.choice(for: facet)) {
@@ -178,10 +190,10 @@ enum FilterBarLook {
                 return []
             case (.options(let options, _, _), .options(let chosen)?):
                 return options.filter { chosen.contains($0.id) }.map { option in
-                    Token(id: "\(facet.id).\(option.id)", facetID: facet.id, optionID: option.id, title: option.title)
+                    Token(facetID: facet.id, optionID: option.id, title: option.title)
                 }
             default:
-                return [Token(id: facet.id, facetID: facet.id, optionID: nil, title: facet.title)]
+                return [Token(facetID: facet.id, optionID: nil, title: facet.title)]
             }
         }
     }

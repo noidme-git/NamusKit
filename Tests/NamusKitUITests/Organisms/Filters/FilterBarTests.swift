@@ -24,9 +24,38 @@ struct FilterBarTests {
     @Test("A token for each option chosen, in the facet's order, and one for each other facet with a choice")
     func tokens() {
         let tokens = FilterBarLook.tokens(Self.selection, facets: Self.facets)
-        #expect(tokens.map(\.id) == ["colour.red", "colour.blue", "price", "delivery"])
+        #expect(tokens.map(\.facetID) == ["colour", "colour", "price", "delivery"])
         #expect(tokens.map(\.optionID) == ["red", "blue", nil, nil])
         #expect(FilterBarLook.tokens(FilterSelection(), facets: Self.facets).isEmpty)
+    }
+
+    @Test("The tokens follow the order of the facets, whatever kind each facet is")
+    func tokenOrder() {
+        let tokens = FilterBarLook.tokens(Self.selection, facets: [Self.price, Self.colour, Self.delivery])
+        #expect(tokens.map(\.facetID) == ["price", "colour", "colour", "delivery"])
+        #expect(tokens.map(\.optionID) == [nil, "red", "blue", nil])
+    }
+
+    @Test("Each token has its own identity, even where facet and option identifiers joined by a dot would match")
+    func distinctTokens() {
+        func options(_ id: String, _ optionIDs: String...) -> FilterFacet {
+            let options = optionIDs.map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
+            return FilterFacet(id: id, title: Text(verbatim: id), kind: .options(options, allowsMultiple: true))
+        }
+        let facets = [
+            options("size", "eu.42"),
+            options("size.eu", "42"),
+            options("brand", "nike"),
+            FilterFacet(id: "brand.nike", title: Text(verbatim: "Nike only"), kind: .toggle)
+        ]
+        var selection = FilterSelection()
+        selection.set(.options(["eu.42"]), for: facets[0])
+        selection.set(.options(["42"]), for: facets[1])
+        selection.set(.options(["nike"]), for: facets[2])
+        selection.set(.toggledOn, for: facets[3])
+        let tokens = FilterBarLook.tokens(selection, facets: facets)
+        #expect(tokens.count == 4)
+        #expect(Set(tokens.map(\.id)).count == tokens.count, "no two tokens share an identity")
     }
 
     @Test("Removing a token clears its option or its facet, written at info by its position; never a facet or title")
