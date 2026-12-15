@@ -2,8 +2,8 @@ import Foundation
 import Testing
 
 /// Two of the catalogue's articles are tables an app looks a component up in: Logging gives the category each one
-/// writes under, and Customising one component gives each one's tokens type. Both are read against the code, so a
-/// component never merges without its rows.
+/// writes under, and Customising one component gives each one's tokens type. Both are read against the code, so an
+/// atom or a molecule never merges without its rows; the organisms join when `levelsWithRows` widens.
 extension DocumentationTests {
     /// The levels whose components the two tables are checked against: the atoms and the molecules, for now. The
     /// organisms join once each of theirs has its rows.
@@ -84,6 +84,16 @@ extension DocumentationTests {
         #expect(missing.isEmpty, "\(missing.sorted())")
     }
 
+    /// The rows' check below finds a tokens type's level from the components its documentation names, so it can't see
+    /// one that names none: this check holds the tokens types of every level to naming them.
+    @Test("Every tokens type names the components it styles, in the sentence ending \"with them\"")
+    func everyTokensTypeNamesItsComponents() throws {
+        let tokens = try Self.tokensTypes()
+        try #require(tokens["ChipTokens"] == ["Chip", "ChipToggleStyle"], "the tokens types' sentences are read")
+        let unnamed = tokens.filter { $0.value.isEmpty }.keys.sorted()
+        #expect(unnamed.isEmpty, "name the components each styles, in a sentence ending \"with them\": \(unnamed)")
+    }
+
     /// Seventeen tokens types of atoms and molecules merged without their rows, though the article says each component
     /// with tokens has one: nothing read the table against the code.
     @Test("Every tokens type of an atom or a molecule has a row in the Customising one component article")
@@ -91,8 +101,6 @@ extension DocumentationTests {
         let tokens = try Self.tokensTypes()
         try #require(tokens["ChipTokens"] == ["Chip", "ChipToggleStyle"], "two components in one sentence are read")
         try #require(tokens["AvatarEditableTokens"] == ["Avatar"], "a sentence over two lines is read")
-        let unnamed = tokens.filter { $0.value.isEmpty }.keys.sorted()
-        #expect(unnamed.isEmpty, "name the components each styles, in a sentence ending \"with them\": \(unnamed)")
         let components = try Self.publicTypes(at: Self.levelsWithRows)
         let checked = tokens.filter { $0.value.contains(where: components.contains) }
         let rows = try Self.tokensWithRows()
