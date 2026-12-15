@@ -25,8 +25,8 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon``, the title and description, and the actions or a retry button in the
 ///   ``PrimaryButtonStyle``, in a `ContentUnavailableView`.
-/// - Used by: ``OptionSearchList``, where a search finds nothing, and an app's lists and screens with nothing to show,
-///   or that failed to load.
+/// - Used by: ``OptionSearchList`` and ``PeoplePicker``, where a search finds nothing, and an app's lists and screens
+///   with nothing to show, or that failed to load.
 public struct EmptyState<Actions: View>: View {
     private let title: Text
     private let systemImage: String?

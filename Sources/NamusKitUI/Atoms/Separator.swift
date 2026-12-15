@@ -18,9 +18,9 @@ import SwiftUI
 /// Don't use it to group content that a list or form already separates: their rows draw their own lines.
 ///
 /// - Made of: a line in the palette's separator colour, as thick as the theme's separator edge.
-/// - Used by: ``SharedContactCard``, above its actions; ``DataTable``, under each row; ``ChoiceGroup``, ``FactList``
-///   and ``OptionSearchList``, between their rows; ``PriceBreakdown``, above its total; and an app's stacks of rows and
-///   sections.
+/// - Used by: ``SharedContactCard``, above its actions; ``DataTable``, under each row; ``ChoiceGroup``, ``FactList``,
+///   ``OptionSearchList`` and ``PeoplePicker``, between their rows; ``PriceBreakdown``, above its total; and an app's
+///   stacks of rows and sections.
 public struct Separator: View {
     private let leadingInset: KeyPath<Spacing, CGFloat>?
 

@@ -23,9 +23,9 @@ import SwiftUI
 ///
 /// - Made of: the label in the control-label text look and the tone's text colour, the theme's focus ring and press.
 /// - Used by: ``Banner``'s actions, ``CompletenessCard``'s next step, ``CooldownButton``, ``ExpandableText``,
-///   ``FilterBar``'s Clear all, ``Footnote``'s buttons, ``InlineNotice``'s action, ``OptionSearchList``'s Clear all,
-///   ``PhoneField``'s calling code, ``SectionHeader``, ``SharedContactCard``'s actions, and an app's actions inside
-///   content.
+///   ``FilterBar``'s Clear all, ``Footnote``'s buttons, ``InlineNotice``'s action, ``OptionSearchList``'s and
+///   ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code, ``SectionHeader``, ``SharedContactCard``'s actions,
+///   and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone
 

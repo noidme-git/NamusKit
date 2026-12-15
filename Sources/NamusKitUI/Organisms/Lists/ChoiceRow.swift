@@ -3,8 +3,8 @@ import SwiftUI
 /// One row people choose among others: a button holding a ``SelectionMark`` at its leading edge and the app's
 /// content, with why it can't be chosen under it where it can't.
 ///
-/// The kit's one selectable row: ``ChoiceGroup`` and ``OptionSearchList`` draw each of their rows with it. It draws no
-/// surface and writes nothing: the list around it does.
+/// The kit's one selectable row: ``ChoiceGroup``, ``OptionSearchList`` and ``PeoplePicker`` draw each of their rows
+/// with it. It draws no surface and writes nothing: the list around it does.
 ///
 /// A row that can't be chosen is dimmed, all but its reason, which keeps the contrast of the secondary text role. A
 /// chosen row shows its mark filled and VoiceOver hears it as selected, so being chosen never shows by colour alone.

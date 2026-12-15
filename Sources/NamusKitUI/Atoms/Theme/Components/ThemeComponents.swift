@@ -200,6 +200,9 @@ extension Theme {
         public var optionSearchList = OptionSearchListTokens()
         /// How the entries of a list of what happened lay out.: ``NotificationRow``.
         public var notificationRow = NotificationRowTokens()
+        /// How lists of people to choose from lay out their title, the people chosen, their search and their rows:
+        /// ``PeoplePicker``.
+        public var peoplePicker = PeoplePickerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

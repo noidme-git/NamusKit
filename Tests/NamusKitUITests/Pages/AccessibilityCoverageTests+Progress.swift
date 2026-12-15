@@ -146,7 +146,7 @@ extension AccessibilityCoverageTests {
         case .filterBar:
             .element(FilterBarLook.filtersAccessibility(applied: 2))
         case .optionSearchList:
-            .element(OptionSearchListLook.accessibility(title: Text(verbatim: "Mother tongue")))
+            .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue")))
         case .optionSearchListSingle:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
         }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about a person and where they live: an avatar's photo, presence dot, edit button and
-/// ring, alone and together, a saved address on a card, and a stack of faces.
+/// ring, alone and together, a saved address on a card, a stack of faces, and a list to choose people from.
 enum PeopleSample: String, CaseIterable {
     case avatarPresence
     case avatarPresenceLarge
@@ -15,6 +15,7 @@ enum PeopleSample: String, CaseIterable {
     case addressCardUnavailable
     case avatarStack
     case avatarStackOverflow
+    case peoplePicker
 }
 
 /// One of the people samples, drawn with the theme above it.
@@ -29,6 +30,14 @@ struct PeopleSampleView: View {
     private static let width: CGFloat = 320
     /// The people the stack with more than it shows is drawn from.
     static let crowd = ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Edsger Dijkstra"]
+    /// The people the picker offers: the crowd, the last of them already in the group.
+    static let members = crowd.map { name in
+        PeoplePicker.Person(
+            id: name,
+            name: name,
+            disabledReason: name == crowd.last ? Text(verbatim: "Already in the group") : nil
+        )
+    }
 
     /// The address the card samples show, the default one.
     static let home = PostalAddress(
@@ -86,6 +95,14 @@ struct PeopleSampleView: View {
             AvatarStack([Avatar(Self.name, size: .small), Avatar(Self.other, size: .small)])
         case .avatarStackOverflow:
             AvatarStack(Self.crowd.map { Avatar($0, size: .small) }, total: 120)
+        case .peoplePicker:
+            PeoplePicker(
+                Text(verbatim: "Add members"),
+                people: Self.members,
+                selection: .constant([Self.name, Self.crowd[2]]),
+                limit: 3
+            )
+            .frame(width: Self.width, height: 480)
         }
     }
 }

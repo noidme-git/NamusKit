@@ -1,12 +1,31 @@
 import NamusKitCore
 import SwiftUI
 
+/// What a list people search needs of an option, past what the one rule for choosing needs: the words it's found by,
+/// and why it can't be chosen now, in words.
+///
+/// ``FilterFacet/Option`` is one, for ``OptionSearchList``; ``PeoplePicker/Person`` is one, for ``PeoplePicker``.
+protocol SearchableOption: ChoosableOption where Identifier == String {
+    /// The words a person may type to find it; none where no search finds it.
+    var searchTerms: [String] { get }
+    /// Why it can't be chosen now, shown under it and read after it, so the state shows by words as well as by its
+    /// dimmed look; nil while it can be.
+    var disabledReason: Text? { get }
+}
+
+extension FilterFacet.Option: SearchableOption {
+    /// "Unavailable" while the app says the option can't be chosen; nil while it can be.
+    var disabledReason: Text? {
+        isEnabled ? nil : Text(KitWords.unavailable)
+    }
+}
+
 /// One row of a list people search: an option, and its place among the app's options, by which the list writes it.
-struct OptionSearchListRow: Identifiable {
+struct SearchableChoiceListRow<Option: SearchableOption>: Identifiable {
     /// Where the option is among the app's options, whatever the search shows.
     let index: Int
     /// The option.
-    let option: FilterFacet.Option
+    let option: Option
 
     /// The option's identifier, which keys the row.
     var id: String {
@@ -14,8 +33,9 @@ struct OptionSearchListRow: Identifiable {
     }
 }
 
-/// What a list people search shows for what's typed, what its taps do, and what VoiceOver hears of it.
-enum OptionSearchListLook {
+/// What a list people search shows for what's typed, what its taps do, and what VoiceOver hears of it: the one place
+/// for each, whichever list it is.
+enum SearchableChoiceListLook {
     /// What VoiceOver hears of the list: a container named by its title, whose search and rows keep their own elements.
     static func accessibility(title: Text) -> ViewAccessibility {
         ViewAccessibility(element: .container, label: .words(.given(title)))
@@ -23,23 +43,20 @@ enum OptionSearchListLook {
 
     /// The rows shown for `query`, in the app's order: every option that stands alone, so it can always be chosen,
     /// and each other the query finds by its search terms.
-    static func rows(_ options: [FilterFacet.Option], query: SearchQuery) -> [OptionSearchListRow] {
+    static func rows<Option: SearchableOption>(
+        _ options: [Option],
+        query: SearchQuery
+    ) -> [SearchableChoiceListRow<Option>] {
         options.enumerated().compactMap { index, option in
             guard option.isExclusive || query.finds(option.searchTerms) else { return nil }
-            return OptionSearchListRow(index: index, option: option)
+            return SearchableChoiceListRow(index: index, option: option)
         }
     }
 
     /// Whether the list says nothing was found: while something is searched for and it finds no option but those
     /// that stand alone.
-    static func findsNothing(_ rows: [OptionSearchListRow], query: SearchQuery) -> Bool {
+    static func findsNothing<Option>(_ rows: [SearchableChoiceListRow<Option>], query: SearchQuery) -> Bool {
         query.isSearching && rows.allSatisfy(\.option.isExclusive)
-    }
-
-    /// Why `option`'s row can't be chosen: "Unavailable" while the app says it can't be, so it shows by words as well
-    /// as by its dimmed look; nil while it can be.
-    static func reason(_ option: FilterFacet.Option) -> Text? {
-        option.isEnabled ? nil : Text(KitWords.unavailable)
     }
 
     /// "3 of 5": how many are chosen of the most that may be.
@@ -54,7 +71,7 @@ enum OptionSearchListLook {
     }
 
     /// What "Clear all" does: clears every option chosen, and writes how many to `events`; nothing where none are.
-    static func clearAll(_ selection: OptionSelection<String>, events: OptionSearchListEvents) {
+    static func clearAll(_ selection: OptionSelection<String>, events: some SearchableChoiceListEvents) {
         let cleared = selection.removeAll()
         if cleared > 0 {
             events.cleared(count: cleared)
@@ -65,12 +82,12 @@ enum OptionSearchListLook {
     /// chooses it; where several, chooses or clears it; by the one rule for choosing among options, refused past the
     /// limit. Writes to `events` what a person did, or the refusal.
     @discardableResult
-    static func toggle(
+    static func toggle<Option: SearchableOption>(
         _ id: String,
         at index: Int,
         selection: OptionSelection<String>,
-        options: [FilterFacet.Option],
-        events: OptionSearchListEvents
+        options: [Option],
+        events: some SearchableChoiceListEvents
     ) -> OptionSelection<String>.Outcome {
         let isOn = !selection.allowsMultiple || !selection.chosen.contains(id)
         let outcome = selection.set(id, isOn: isOn, options: options)
@@ -90,21 +107,21 @@ enum OptionSearchListLook {
     }
 }
 
-/// What a list people search writes to the log, under "ui.option-search-list": how many options it has, each option a
-/// person chooses or clears, by its place among the app's options, one that stands alone chosen, "Clear all", refusals
-/// at the limit, how many are chosen, and a search that finds nothing. Never an option's words or identifier, or what
-/// was typed.
-struct OptionSearchListEvents {
-    private let log: Log
-
-    /// The category its entries carry.
-    static let category = "ui.option-search-list"
+/// What a list people search writes to the log, under its own category: how many options it has, each option a person
+/// chooses or clears, by its place among the app's options, one that stands alone chosen, "Clear all", refusals at the
+/// limit, how many are chosen, and a search that finds nothing. Never an option's words or identifier, or what was
+/// typed.
+///
+/// Each list declares its category, and gets these entries, the same for every list, from here.
+protocol SearchableChoiceListEvents {
+    /// The log its entries go to, under the list's category.
+    var log: Log { get }
 
     /// Events written to `log`, under the list's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
+    init(log: Log)
+}
 
+extension SearchableChoiceListEvents {
     /// The list showed, with `optionCount` options.
     func shown(optionCount: Int) {
         log.notice("shown count=\(optionCount)")
@@ -138,19 +155,5 @@ struct OptionSearchListEvents {
     /// A search found no option but those that stand alone.
     func nothingFound() {
         log.debug("nothingFound")
-    }
-}
-
-/// A list's spacing where it's drawn: its tokens over the theme's.
-struct OptionSearchListMetrics: Hashable {
-    /// The space between the title, the search and the rows, and between each row's mark and its content.
-    let spacing: CGFloat
-    /// The space around each row's content, inside the card.
-    let padding: CGFloat
-
-    /// The metrics of a list with `tokens` in `theme`.
-    init(_ tokens: OptionSearchListTokens, in theme: ResolvedTheme) {
-        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
-        padding = TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.medium)
     }
 }

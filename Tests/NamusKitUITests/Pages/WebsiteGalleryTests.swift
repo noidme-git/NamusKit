@@ -269,7 +269,7 @@ extension WebsiteGalleryTests {
         "people.avatarDecorated", "people.avatarEditable", "people.avatarPhoto", "people.avatarPresence",
         "people.avatarPresenceLarge",
         "people.avatarRingProgress", "people.avatarRingSegments", "people.avatarStack",
-        "people.avatarStackOverflow",
+        "people.avatarStackOverflow", "people.peoplePicker",
         "chat.jumpButton", "chat.jumpButtonCount", "chat.linkCard", "chat.linkCardCompact", "chat.quoteBlock",
         "chat.quoteBlockPhoto", "chat.quoteBlockUnavailable", "chat.reactionPicker", "chat.reactionPickerChosen",
         "chat.reactionStrip", "chat.reactionStripOverflow", "chat.transferOverlay", "chat.transferOverlayCancelled",

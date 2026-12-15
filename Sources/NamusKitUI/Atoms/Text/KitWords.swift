@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again", "Play", "Pause", "Clear all", "Search"), shared things ("Voice message"), shared
-/// states ("Unavailable", "Unlimited", "Couldn't play", "No results") and shared counts ("3 new", "3 left", "You can
-/// choose up to 5").
+/// "Dismiss", "Send", "Try Again", "Play", "Pause", "Clear all", "Remove Red", "Search"), shared things ("Voice
+/// message"), shared states ("Unavailable", "Unlimited", "Couldn't play", "No results") and shared counts ("3 new",
+/// "3 left", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -228,6 +228,20 @@ enum KitWords {
                 The button that clears every choice at once: after the filters applied to results, which removes \
                 every one of them; or beside the title of a long list people search and choose from, such as \
                 languages, which clears every option chosen.
+                """
+        )
+    }
+
+    /// "Remove Red": the name of an X button that takes one thing a person chose away again, then that thing's words,
+    /// such as an applied filter's or a chosen person's name.
+    static func remove(_ chosen: Text) -> Text {
+        Text(
+            "Remove \(chosen)",
+            bundle: #bundle,
+            comment: """
+                The name of an X button that takes one thing a person chose away again, then that thing's words: \
+                another name Voice Control answers to for the button on an applied filter, such as Remove Red; and \
+                the name of the button on the face of a person chosen from a list of people, such as Remove Asha.
                 """
         )
     }

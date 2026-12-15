@@ -26,7 +26,7 @@ struct OptionSearchListTests {
 
     /// The identifiers of the rows shown while `query` is typed.
     static func shown(_ query: String) -> [String] {
-        OptionSearchListLook.rows(languages, query: SearchQuery(query, locale: locale)).map(\.option.id)
+        SearchableChoiceListLook.rows(languages, query: SearchQuery(query, locale: locale)).map(\.option.id)
     }
 
     static func toggle(
@@ -35,7 +35,7 @@ struct OptionSearchListTests {
         in selection: OptionSelection<String>,
         log: ComponentLog
     ) -> OptionSelection<String>.Outcome {
-        OptionSearchListLook.toggle(
+        SearchableChoiceListLook.toggle(
             id,
             at: index,
             selection: selection,
@@ -54,7 +54,7 @@ struct OptionSearchListTests {
         #expect(Self.shown("marathi") == ["any", "marathi"], "without its accent")
         #expect(Self.shown("kon ni") == ["any", "konkani"], "every word typed, anywhere in its words")
         #expect(Self.shown("tamil hindi") == ["any"])
-        let rows = OptionSearchListLook.rows(Self.languages, query: SearchQuery("tam", locale: Self.locale))
+        let rows = SearchableChoiceListLook.rows(Self.languages, query: SearchQuery("tam", locale: Self.locale))
         #expect(rows.map(\.index) == [0, 2], "each row keeps its place among the app's options")
     }
 
@@ -62,8 +62,8 @@ struct OptionSearchListTests {
     func nothingFound() {
         func findsNothing(_ text: String) -> Bool {
             let query = SearchQuery(text, locale: Self.locale)
-            let rows = OptionSearchListLook.rows(Self.languages, query: query)
-            return OptionSearchListLook.findsNothing(rows, query: query)
+            let rows = SearchableChoiceListLook.rows(Self.languages, query: query)
+            return SearchableChoiceListLook.findsNothing(rows, query: query)
         }
         #expect(findsNothing("zz"))
         #expect(!findsNothing("tam"))
@@ -71,7 +71,7 @@ struct OptionSearchListTests {
         let plain = [FilterFacet.Option(id: "one", title: Text(verbatim: "One"))]
         #expect(Self.shown("") == Self.languages.map(\.id))
         #expect(
-            OptionSearchListLook.rows(plain, query: SearchQuery("one", locale: Self.locale)).isEmpty,
+            SearchableChoiceListLook.rows(plain, query: SearchQuery("one", locale: Self.locale)).isEmpty,
             "an option with no words of its own is found by no search"
         )
     }
@@ -129,29 +129,32 @@ struct OptionSearchListTests {
         let log = ComponentLog()
         let chosen = HeldValue<Set<String>>(["hindi", "tamil"])
         let selection = OptionSelection.multiple(chosen.binding, limit: nil)
-        #expect(OptionSearchListLook.showsClearAll(selection))
-        OptionSearchListLook.clearAll(selection, events: OptionSearchListEvents(log: log.log))
+        #expect(SearchableChoiceListLook.showsClearAll(selection))
+        SearchableChoiceListLook.clearAll(selection, events: OptionSearchListEvents(log: log.log))
         #expect(chosen.value.isEmpty)
-        #expect(!OptionSearchListLook.showsClearAll(selection))
-        #expect(!OptionSearchListLook.showsClearAll(.single(.constant("hindi"))), "one is changed by choosing another")
-        OptionSearchListLook.clearAll(selection, events: OptionSearchListEvents(log: log.log))
+        #expect(!SearchableChoiceListLook.showsClearAll(selection))
+        #expect(
+            !SearchableChoiceListLook.showsClearAll(.single(.constant("hindi"))),
+            "one is changed by choosing another"
+        )
+        SearchableChoiceListLook.clearAll(selection, events: OptionSearchListEvents(log: log.log))
         #expect(log.written == [Written(.info, "cleared count=2")], "clearing nothing writes nothing")
         #expect(String(localized: KitWords.clearAll) == "Clear all")
     }
 
     @Test("VoiceOver reads a container named by the title, and each row as one button, selected while it's chosen")
     func words() {
-        let container = OptionSearchListLook.accessibility(title: Text(verbatim: "Mother tongue"))
+        let container = SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue"))
         #expect(container.element == .container)
         #expect(AccessibilityWords(container).label == "Mother tongue")
         let applied = AppliedAccessibilityReading.values(in: Self.list(selection: .constant(["tamil"])))
-        #expect(applied.contains(OptionSearchListLook.accessibility(title: Text(verbatim: "Mother tongue"))))
+        #expect(applied.contains(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue"))))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 2, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 4, isTakingTaps: false)))
         #expect(applied.contains(.hidden), "the visible title, read once, as the container's name")
-        #expect(OptionSearchListLook.reason(Self.languages[4]) != nil, "an unavailable option says so in words")
-        #expect(OptionSearchListLook.reason(Self.languages[1]) == nil)
+        #expect(Self.languages[4].disabledReason != nil, "an unavailable option says so in words")
+        #expect(Self.languages[1].disabledReason == nil)
     }
 
     @Test("Activating a row, as VoiceOver's double tap does, chooses it; an unavailable row offers no activation")

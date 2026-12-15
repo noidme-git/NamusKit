@@ -6184,7 +6184,7 @@
       }
     },
     "Remove %@" : {
-      "comment" : "Another name Voice Control answers to for the X button on an applied filter: Remove Red.",
+      "comment" : "The name of an X button that takes one thing a person chose away again, then that thing's words: another name Voice Control answers to for the button on an applied filter, such as Remove Red; and the name of the button on the face of a person chosen from a list of people, such as Remove Asha.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

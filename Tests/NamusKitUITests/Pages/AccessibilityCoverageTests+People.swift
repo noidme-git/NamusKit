@@ -45,6 +45,8 @@ extension AccessibilityCoverageTests {
                 overflow: 117,
                 label: nil
             ))
+        case .peoplePicker:
+            .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Add members")))
         }
     }
 

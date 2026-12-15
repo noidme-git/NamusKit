@@ -3,7 +3,8 @@ import SwiftUI
 /// What the kit's one rule for choosing among options needs to know of an option: which it is, whether it can be
 /// chosen now, and whether it stands alone, as "Any" or "None of these" does.
 ///
-/// ``FilterFacet/Option`` is one, for filters and chip groups; ``ChoiceGroup`` makes one of each of its rows.
+/// ``FilterFacet/Option`` is one, for filters and chip groups, and ``PeoplePicker/Person`` another; ``ChoiceGroup``
+/// makes one of each of its rows.
 protocol ChoosableOption {
     /// What tells the option from the others.
     associatedtype Identifier: Hashable
@@ -57,8 +58,8 @@ extension ChoosableOption {
 /// What a view that chooses among options chooses into: several, up to a limit where there is one, or one.
 ///
 /// The one place a tap on an option becomes a change of the app's selection, by the rule
-/// ``ChoosableOption/chosen(afterToggling:in:options:allowsMultiple:)``: ``ChipGroup``, ``ChoiceGroup`` and
-/// ``OptionSearchList`` choose through it, and write what it says happened to their own logs.
+/// ``ChoosableOption/chosen(afterToggling:in:options:allowsMultiple:)``: ``ChipGroup``, ``ChoiceGroup``,
+/// ``OptionSearchList`` and ``PeoplePicker`` choose through it, and write what it says happened to their own logs.
 enum OptionSelection<ID: Hashable> {
     /// Several options, up to `limit` where there is one.
     case multiple(Binding<Set<ID>>, limit: Int?)

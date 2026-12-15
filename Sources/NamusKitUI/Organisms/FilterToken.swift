@@ -98,13 +98,10 @@ enum FilterTokenLook {
         )
     }
 
-    /// "Remove Red": another name Voice Control answers to for the remove button.
+    /// "Remove Red": another name Voice Control answers to for the remove button, in the kit's words for every such
+    /// button.
     static func otherRemoveName(_ title: Text) -> Text {
-        Text(
-            "Remove \(title)",
-            bundle: #bundle,
-            comment: "Another name Voice Control answers to for the X button on an applied filter: Remove Red."
-        )
+        KitWords.remove(title)
     }
 
     /// What removing does: writes it to `events`, then runs `onRemove`.

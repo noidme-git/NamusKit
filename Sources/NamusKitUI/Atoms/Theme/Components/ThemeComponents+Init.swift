@@ -86,6 +86,7 @@ extension Theme.Components {
     ///   - zoomableImage: How far zoomable images magnify.
     ///   - optionSearchList: How lists people search lay out their title, search and rows..
     ///   - notificationRow: How the entries of a list of what happened lay out..
+    ///   - peoplePicker: How lists of people to choose from lay out.
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -170,7 +171,8 @@ extension Theme.Components {
         mediaControls: MediaControlsTokens = MediaControlsTokens(),
         zoomableImage: ZoomableImageTokens = ZoomableImageTokens(),
         optionSearchList: OptionSearchListTokens = OptionSearchListTokens(),
-        notificationRow: NotificationRowTokens = NotificationRowTokens()
+        notificationRow: NotificationRowTokens = NotificationRowTokens(),
+        peoplePicker: PeoplePickerTokens = PeoplePickerTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -256,5 +258,6 @@ extension Theme.Components {
         self.zoomableImage = zoomableImage
         self.optionSearchList = optionSearchList
         self.notificationRow = notificationRow
+        self.peoplePicker = peoplePicker
     }
 }

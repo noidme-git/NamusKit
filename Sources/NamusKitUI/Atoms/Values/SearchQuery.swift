@@ -1,7 +1,8 @@
 import Foundation
 
-/// What a person typed to find something in a list the kit searches, such as ``OptionSearchList``'s options: its
-/// words, without case, accents or character widths, so "marathi" finds "Marāthi" and "ＴＡＭ" finds "Tamil".
+/// What a person typed to find something in a list the kit searches, such as ``OptionSearchList``'s options or
+/// ``PeoplePicker``'s people: its words, without case, accents or character widths, so "marathi" finds "Marāthi" and
+/// "ＴＡＭ" finds "Tamil".
 ///
 /// A thing is found when its own words, such as its name in two scripts, hold every word typed, each anywhere in
 /// any of them. Words are matched character code by character code rather than letter by letter, so a word typed

@@ -19,6 +19,8 @@ extension LogCoverageTests {
             .writes(.addressCard)
         case .avatarStack, .avatarStackOverflow:
             .silent(.avatarStack)
+        case .peoplePicker:
+            .writes(.peoplePicker)
         }
     }
 

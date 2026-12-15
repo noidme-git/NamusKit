@@ -40,16 +40,19 @@ import SwiftUI
 /// field writes its own under "ui.search-field".
 ///
 /// Don't use it for a short choice that fits on chips, such as a size: that's a ``ChipGroup``. Don't use it for a few
-/// rows that carry content of the app's own, such as how to pay: that's a ``ChoiceGroup``.
+/// rows that carry content of the app's own, such as how to pay: that's a ``ChoiceGroup``. Don't use it to choose
+/// people: that's a ``PeoplePicker``, which searches and chooses the same way, and shows faces and who's chosen.
 ///
-/// - Made of: a ``SearchField``; a ``ChoiceRow`` for each option shown, between ``Separator``s on the card
-///   `surface(_:)`; an ``EmptyState`` where nothing is found; and above them the title and the count in text roles,
-///   with a ``TextMarkRoom``, and "Clear all" in the ``TextButtonStyle``.
+/// - Made of: the kit's one list people search, as ``PeoplePicker`` is: a ``SearchField``; a ``ChoiceRow`` for each
+///   option shown, between ``Separator``s on the card `surface(_:)`; an ``EmptyState`` where nothing is found; and
+///   above them the title and the count in text roles, with a ``TextMarkRoom``, and "Clear all" in the
+///   ``TextButtonStyle``.
 /// - Used by: an app's filters, preferences and pickers of long lists, such as communities, languages or countries.
 public struct OptionSearchList: View {
     private let title: Text
     private let options: [FilterFacet.Option]
     private let selection: OptionSelection<String>
+    private let query: String
 
     /// Creates a list of which several options may be chosen, titled by a localized string from the app's main bundle.
     ///
@@ -97,134 +100,31 @@ public struct OptionSearchList: View {
         self.title = title
         self.options = options
         self.selection = selection
-        _query = State(initialValue: query)
+        self.query = query
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.locale) private var locale
-    @Environment(\.announcer) private var announcer
-    @EnvironmentLog private var log
-    @State private var query: String
-    @State private var refusals = 0
 
     /// The list.
     public var body: some View {
         let metrics = OptionSearchListMetrics(theme.components.optionSearchList, in: theme)
-        let chosen = selection.chosen
-        let search = SearchQuery(query, locale: locale)
-        let rows = OptionSearchListLook.rows(options, query: search)
-        let findsNothing = OptionSearchListLook.findsNothing(rows, query: search)
-        VStack(alignment: .leading, spacing: metrics.spacing) {
-            header(chosen: chosen, metrics: metrics)
-            SearchField(Text(KitWords.search), text: $query)
-            ScrollView {
-                VStack(spacing: metrics.spacing) {
-                    if !rows.isEmpty {
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(rows.enumerated()), id: \.element.id) { position, row in
-                                if position > 0 {
-                                    Separator()
-                                }
-                                choiceRow(row, isSelected: chosen.contains(row.option.id), metrics: metrics)
-                            }
-                        }
-                        .surface(.card)
-                    }
-                    if findsNothing {
-                        EmptyState(KitWords.nothingFound, systemImage: "magnifyingglass")
-                    }
-                }
-            }
-        }
-        .viewAccessibility(OptionSearchListLook.accessibility(title: title))
-        .haptic(.warning, trigger: refusals)
-        .onAppear {
-            let events = OptionSearchListEvents(log: log)
-            events.shown(optionCount: options.count)
-            if findsNothing {
-                events.nothingFound()
-            }
-        }
-        .onChange(of: chosen.count) { _, count in
-            OptionSearchListEvents(log: log).chosenCount(count)
-        }
-        .onChange(of: findsNothing) { _, findsNothing in
-            if findsNothing {
-                OptionSearchListEvents(log: log).nothingFound()
-            }
-        }
-    }
-
-    /// The title, with how many are chosen of the most that may be, and "Clear all" while several are chosen: side by
-    /// side, or stacked at accessibility text sizes, as every such header is.
-    private func header(chosen: Set<String>, metrics: OptionSearchListMetrics) -> some View {
-        let layout = theme.sideBySideLayout(
-            alignment: .firstTextBaseline,
+        SearchableChoiceList(
+            title: title,
+            options: options,
+            selection: selection,
+            events: OptionSearchListEvents.self,
+            query: query,
             spacing: metrics.spacing,
-            stackedSpacing: theme.spacing.xxSmall
-        )
-        return layout {
-            title
-                .textRole(.label)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .viewAccessibility(.hidden)
-            if let limit = selection.limit {
-                OptionSearchListLook.count(chosen.count, of: limit)
-                    .monospacedDigit()
-                    .textRole(.secondary)
-            }
-            if OptionSearchListLook.showsClearAll(selection) {
-                Button {
-                    OptionSearchListLook.clearAll(selection, events: OptionSearchListEvents(log: log))
-                } label: {
-                    Text(KitWords.clearAll)
-                }
-                .buttonStyle(TextButtonStyle())
-            }
-        }
-        .textMarkRoom([.top, .horizontal])
-    }
-
-    /// The row for `row`'s option: its words and the app's count, its mark, and why it can't be chosen, choosing it
-    /// by the list's rule, or refusing past the limit with a haptic and an announcement.
-    private func choiceRow(
-        _ row: OptionSearchListRow,
-        isSelected: Bool,
-        metrics: OptionSearchListMetrics
-    ) -> some View {
-        let reason = OptionSearchListLook.reason(row.option)
-        return ChoiceRow(
-            isSelected: isSelected,
-            style: selection.allowsMultiple ? .multiple : .single,
-            disabledReason: reason,
-            isTakingTaps: ChoiceRowLook.isTakingTaps(
-                isEnabled: reason == nil,
-                isSelected: isSelected,
-                allowsMultiple: selection.allowsMultiple
-            ),
-            index: row.index,
-            padding: metrics.padding,
-            spacing: metrics.spacing
+            padding: metrics.padding
         ) {
-            let outcome = OptionSearchListLook.toggle(
-                row.option.id,
-                at: row.index,
-                selection: selection,
-                options: options,
-                events: OptionSearchListEvents(log: log)
-            )
-            if case .refused = outcome {
-                refusals += 1
-            }
-            outcome.announce(in: locale, through: announcer)
-        } content: {
+            EmptyView()
+        } row: { option in
             HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
-                row.option.title
+                option.title
                     .textRole(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let count = row.option.count {
+                if let count = option.count {
                     Text(count, format: .number)
                         .monospacedDigit()
                         .textRole(.secondary)

@@ -26,13 +26,13 @@ extension LogCoverageTests {
         let chosen = HeldValue<Set<String>>(["b"])
         let selection = OptionSelection.multiple(chosen.binding, limit: 2)
         let events = OptionSearchListEvents(log: log)
-        OptionSearchListLook.toggle("c", at: 2, selection: selection, options: options, events: events)
-        OptionSearchListLook.toggle(appText, at: 0, selection: selection, options: options, events: events)
-        OptionSearchListLook.toggle("b", at: 1, selection: selection, options: options, events: events)
+        SearchableChoiceListLook.toggle("c", at: 2, selection: selection, options: options, events: events)
+        SearchableChoiceListLook.toggle(appText, at: 0, selection: selection, options: options, events: events)
+        SearchableChoiceListLook.toggle("b", at: 1, selection: selection, options: options, events: events)
         let full = HeldValue<Set<String>>(["b"])
         let capped = OptionSelection.multiple(full.binding, limit: 1)
-        OptionSearchListLook.toggle("c", at: 2, selection: capped, options: options, events: events)
-        OptionSearchListLook.clearAll(.multiple(full.binding, limit: nil), events: events)
+        SearchableChoiceListLook.toggle("c", at: 2, selection: capped, options: options, events: events)
+        SearchableChoiceListLook.clearAll(.multiple(full.binding, limit: nil), events: events)
         return [
             Written(.notice, "shown count=3"),
             Written(.debug, "nothingFound"),
@@ -42,6 +42,48 @@ extension LogCoverageTests {
             Written(.info, "toggled index=1 isOn=true"),
             Written(.warning, "limitReached limit=1"),
             Written(.info, "cleared count=1")
+        ]
+    }
+}
+
+extension LogCoverageTests {
+    /// Draws a ``PeoplePicker`` with a search that finds no one, changes its selection as the app would, then chooses,
+    /// refuses, takes out and clears through the seams its rows, its chosen faces and its "Clear all" call, and returns
+    /// what it writes.
+    static func drivePeoplePicker(_ log: Log) -> [Written] {
+        let people = [
+            PeoplePicker.Person(id: appText, name: appText, detail: Text(verbatim: appText), searchTerms: [appText]),
+            PeoplePicker.Person(id: "b", name: appText, photo: ImageReference(id: appText))
+        ]
+        func picker(_ chosen: Set<String>) -> some View {
+            PeoplePicker(
+                title: Text(verbatim: appText),
+                people: people,
+                selection: .constant(chosen),
+                limit: nil,
+                query: "zz"
+            )
+            .frame(width: 360, height: 560)
+            .log(log)
+        }
+        let stage = Stage(picker([appText]))
+        stage.show(picker([appText, "b"]))
+        let chosen = HeldValue<Set<String>>([])
+        let selection = OptionSelection.multiple(chosen.binding, limit: 1)
+        let events = PeoplePickerEvents(log: log)
+        SearchableChoiceListLook.toggle(appText, at: 0, selection: selection, options: people, events: events)
+        SearchableChoiceListLook.toggle("b", at: 1, selection: selection, options: people, events: events)
+        PeoplePickerLook.remove(appText, at: 0, selection: selection, people: people, events: events)
+        chosen.value = [appText, "b"]
+        SearchableChoiceListLook.clearAll(.multiple(chosen.binding, limit: nil), events: events)
+        return [
+            Written(.notice, "shown count=2"),
+            Written(.debug, "nothingFound"),
+            Written(.debug, "chosenCount count=2"),
+            Written(.info, "toggled index=0 isOn=true"),
+            Written(.warning, "limitReached limit=1"),
+            Written(.info, "removed index=0"),
+            Written(.info, "cleared count=2")
         ]
     }
 }

@@ -18,12 +18,12 @@ extension View {
     ///   ``CodeGroupsText``, ``CompletenessCard``, ``CouponField``, ``DataTable``, ``ExpandableText``, ``FactRow``,
     ///   ``FeatureRow``, ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``,
     ///   ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``NotificationRow``, ``NumberPad``,
-    ///   ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PermissionPrompt``, ``PlaceRow``,
-    ///   ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``, ``QuotaMeter``,
-    ///   ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``ReportForm``, ``RingGaugeStyle``,
-    ///   ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``, ``SortMenu``,
-    ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``Toast``,
-    ///   ``VoiceClipPlayer``, and an app's own text.
+    ///   ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PeoplePicker``, ``PermissionPrompt``,
+    ///   ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``,
+    ///   ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``ReportForm``,
+    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,
+    ///   ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``,
+    ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }
