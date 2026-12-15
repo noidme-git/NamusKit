@@ -34,9 +34,11 @@ enum LoadedImagePhase: Equatable {
     /// What shows: a lock for an image that may not be seen, with or without a loader; else an empty placeholder where
     /// there's no loader to load it with; else `phase`.
     static func shown(_ phase: LoadedImagePhase, hasReference: Bool, hasLoader: Bool) -> LoadedImagePhase {
-        guard hasReference else { return .concealed }
-        guard hasLoader else { return .empty }
-        return phase
+        switch LoadedImageStage(phase).shown(hasReference: hasReference, hasLoader: hasLoader) {
+        case .concealed: .concealed
+        case .empty: .empty
+        case .loading, .loaded, .failed: phase
+        }
     }
 
     /// What shows as the load for `request` starts, with `phase` showing after the load for `previous`: an image

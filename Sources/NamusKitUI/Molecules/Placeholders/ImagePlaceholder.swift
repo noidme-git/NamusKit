@@ -46,20 +46,22 @@ public struct ImagePlaceholder: View {
             }
         }
 
+        /// "Couldn't load": what VoiceOver adds to the label of an image that failed to load.
+        static var failedWords: LocalizedStringResource {
+            LocalizedStringResource(
+                "Couldn't load",
+                bundle: #bundle,
+                comment: "VoiceOver's reading of an image that failed to load, after the image's label."
+            )
+        }
+
         /// What VoiceOver adds to the image's label: why it doesn't show; nil for an empty image, which only stands
         /// for one.
         var spokenState: ViewAccessibility.Words? {
             switch self {
-            case .empty:
-                nil
-            case .failed:
-                .kit(LocalizedStringResource(
-                    "Couldn't load",
-                    bundle: #bundle,
-                    comment: "VoiceOver's reading of an image that failed to load, after the image's label."
-                ))
-            case .concealed:
-                .kit(ConcealedLook.hidden)
+            case .empty: nil
+            case .failed: .kit(Self.failedWords)
+            case .concealed: .kit(ConcealedLook.hidden)
             }
         }
 

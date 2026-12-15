@@ -22,10 +22,12 @@ import SwiftUI
 ///
 /// VoiceOver reads the image by its reference's label, as an image, and skips one without a label; while it loads,
 /// "Loading"; once it fails, the label with "Couldn't load", as a button that "Tries loading it again"; while hidden,
-/// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Its clipping
-/// and the preview's blur while it loads come from ``LoadedImageTokens``; a hidden image's preview is hidden as all
-/// hidden content is, by `concealed(_:label:)`. Once loaded, a new frame size keeps the image showing while a sharper
-/// one loads.
+/// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Drawn in one
+/// of the kit's controls that VoiceOver reads as one element, such as ``MediaThumbnail``'s button, it tells the
+/// control where its load is: the control reads the label and the state in its own element, offers "Try Again" as
+/// one of its actions, and keeps every tap. Its clipping and the preview's blur while it loads come from
+/// ``LoadedImageTokens``; a hidden image's preview is hidden as all hidden content is, by `concealed(_:label:)`. Once
+/// loaded, a new frame size keeps the image showing while a sharper one loads.
 ///
 /// It writes to the log under "ui.loaded-image": at debug each load it starts, with the reference's identifier
 /// redacted, and how long a load took, in milliseconds, and a preview that didn't load; at warning a load that failed,
@@ -45,6 +47,7 @@ public struct LoadedImage: View {
     private let preview: ImageReference?
     private let contentMode: ContentMode
     private let failure: LoadedImageFailure
+    private let retries: Int
 
     /// Creates a loaded image.
     ///
@@ -58,17 +61,20 @@ public struct LoadedImage: View {
     }
 
     /// Creates a loaded image whose failed load shows as `failure` says: the kit's own views that draw an image inside
-    /// a control of theirs show the placeholder alone, so the control keeps every tap.
+    /// a control of theirs show the placeholder alone, so the control keeps every tap. A control that offers to try
+    /// again counts its `retries`, each of which loads the image again; none by default.
     init(
         _ reference: ImageReference?,
         preview: ImageReference? = nil,
         contentMode: ContentMode = .fill,
-        failure: LoadedImageFailure
+        failure: LoadedImageFailure,
+        retries: Int = 0
     ) {
         self.reference = reference
         self.preview = preview
         self.contentMode = contentMode
         self.failure = failure
+        self.retries = retries
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -89,7 +95,7 @@ public struct LoadedImage: View {
             let request = LoadedImageRequest(
                 referenceID: reference?.id,
                 previewID: preview?.id,
-                attempt: attempt,
+                attempt: attempt + retries,
                 pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)
             )
             content(size: size, tokens: tokens)
@@ -99,6 +105,7 @@ public struct LoadedImage: View {
                 }
         }
         .clipShape(LoadedImageLook.clipShape(tokens, in: theme))
+        .preference(key: LoadedImageStageKey.self, value: LoadedImageStage(phase))
     }
 
     @ViewBuilder
