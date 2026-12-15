@@ -292,7 +292,8 @@ extension WebsiteGalleryTests {
         "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
         "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
         "share.sharedContactCardKnown", "share.sharedContactCardYou",
-        "media.carousel", "media.carouselSegments", "media.mediaControls", "media.mediaControlsFailed",
+        "media.carousel", "media.carouselSegments", "media.productGallery", "media.mediaControls",
+        "media.mediaControlsFailed",
         "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",
         "media.mediaThumbnailViewOnce", "media.zoomableImage",
         "setting.themePicker", "setting.themePickerDark"

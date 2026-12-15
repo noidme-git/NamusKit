@@ -56,7 +56,7 @@ extension LogCoverageTests {
     /// Draws a ``MediaThumbnail`` of a video, then opens it, and a view-once photo, through the seam its button calls.
     /// Its image and its overlay write their own loads and taps.
     static func driveMediaThumbnail(_ log: Log) -> [Written] {
-        let video = MediaThumbnail.Kind.video(length: .seconds(5))
+        let video = GalleryItem.Kind.video(length: .seconds(5))
         _ = Stage(MediaThumbnail(ImageReference(id: appText), kind: video) {}.log(log))
         let events = MediaThumbnailEvents(log: log)
         MediaThumbnailLook.open(kind: video, viewOnce: nil, events: events) {}
@@ -109,6 +109,31 @@ extension LogCoverageTests {
             Written(.notice, "shown"), Written(.debug, "scale band=upToFourTimes"),
             Written(.info, "zoomed band=upToFourTimes source=pinch"),
             Written(.info, "zoomed band=fit source=doubleTap"), Written(.notice, "dismissed source=swipe")
+        ]
+    }
+}
+
+extension LogCoverageTests {
+    /// Draws a ``ProductGallery``, then taps a small picture, opens the photos full screen and closes them, and asks
+    /// for a video, through the seams its strip, its pages and its full-screen view call. Its pages, indicator,
+    /// pictures and zoom write their own.
+    static func driveProductGallery(_ log: Log) -> [Written] {
+        let items = [
+            GalleryItem(id: appText, image: ImageReference(id: appText)),
+            GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))
+        ]
+        _ = Stage(ProductGallery(items, selection: .constant(0)).frame(width: 300, height: 400).log(log))
+        let events = ProductGalleryEvents(log: log)
+        let selection = HeldValue(0)
+        ProductGalleryLook.tapThumbnail(1, selection: selection.binding, events: events)
+        events.fullScreenShown(index: 1)
+        events.fullScreenDismissed()
+        events.videoTapped(index: 1)
+        return [
+            Written(.info, "thumbnailTapped index=1"),
+            Written(.notice, "fullScreenShown index=1"),
+            Written(.notice, "fullScreenDismissed"),
+            Written(.info, "videoTapped index=1")
         ]
     }
 }

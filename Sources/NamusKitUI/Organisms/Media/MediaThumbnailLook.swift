@@ -40,7 +40,7 @@ enum MediaThumbnailLook {
     }
 
     /// The words a view-once item shows: its kind before it's opened, "Opened" after.
-    static func shownWords(kind: MediaThumbnail.Kind, viewOnce: MediaThumbnail.ViewOnce) -> LocalizedStringResource {
+    static func shownWords(kind: GalleryItem.Kind, viewOnce: MediaThumbnail.ViewOnce) -> LocalizedStringResource {
         switch viewOnce {
         case .unopened: kind.words
         case .opened: openedWords
@@ -49,7 +49,7 @@ enum MediaThumbnailLook {
 
     /// What VoiceOver hears of a thumbnail of `kind`: its kind, then a video's length in words, or where a view-once
     /// item is; a button where a tap opens it.
-    static func accessibility(kind: MediaThumbnail.Kind, viewOnce: MediaThumbnail.ViewOnce?) -> ViewAccessibility {
+    static func accessibility(kind: GalleryItem.Kind, viewOnce: MediaThumbnail.ViewOnce?) -> ViewAccessibility {
         let isOpenable = isOpenable(viewOnce: viewOnce)
         return ViewAccessibility(
             element: .ignoringParts,
@@ -62,7 +62,7 @@ enum MediaThumbnailLook {
 
     /// What VoiceOver hears after a thumbnail's kind: where a view-once item is, or a video's length in words.
     private static func value(
-        kind: MediaThumbnail.Kind,
+        kind: GalleryItem.Kind,
         viewOnce: MediaThumbnail.ViewOnce?
     ) -> ViewAccessibility.Words? {
         switch (viewOnce, kind) {
@@ -75,39 +75,13 @@ enum MediaThumbnailLook {
 
     /// What a tap does: writes it, by kind, then runs `onOpen`.
     static func open(
-        kind: MediaThumbnail.Kind,
+        kind: GalleryItem.Kind,
         viewOnce: MediaThumbnail.ViewOnce?,
         events: MediaThumbnailEvents,
         onOpen: () -> Void
     ) {
         events.opened(kind, isViewOnce: viewOnce != nil)
         onOpen()
-    }
-}
-
-extension MediaThumbnail.Kind {
-    /// The kind of content it is, as a quote of it names it.
-    var contentKind: ContentKind {
-        switch self {
-        case .photo: .photo
-        case .video(let length): .video(length)
-        }
-    }
-
-    /// Its kit word, "Photo" or "Video".
-    var words: LocalizedStringResource {
-        switch self {
-        case .photo: ContentKind.photoWords
-        case .video: ContentKind.videoWords
-        }
-    }
-
-    /// Its name in the log.
-    var logName: String {
-        switch self {
-        case .photo: "photo"
-        case .video: "video"
-        }
     }
 }
 
@@ -125,7 +99,7 @@ struct MediaThumbnailEvents {
     }
 
     /// A person opened a thumbnail of `kind`, view once where `isViewOnce`.
-    func opened(_ kind: MediaThumbnail.Kind, isViewOnce: Bool) {
+    func opened(_ kind: GalleryItem.Kind, isViewOnce: Bool) {
         if isViewOnce {
             log.info("opened kind=\(public: kind.logName) viewOnce=true")
         } else {

@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play", "Pause", "Mute", "Unmute", "Clear all",
-/// "Remove", "Remove Red", "Search"), shared things ("Voice message"), shared states ("Unavailable", "Unlimited",
-/// "Unread", "Pinned", "Couldn't play", "No results") and shared counts ("3 new", "3 left", "+2", "You can choose up to
-/// 5").
+/// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Close", "Copy",
+/// "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play", "Pause", "Mute", "Unmute",
+/// "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice message"), shared states ("Unavailable",
+/// "Unlimited", "Unread", "Pinned", "Couldn't play", "No results") and shared counts ("3 new", "3 left", "+2", "You can
+/// choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -25,6 +25,19 @@ enum KitWords {
                 before an action that's hard to undo, such as sending an SOS, or before a link opens, which closes \
                 the question; and VoiceOver's action on the Send button that throws away the voice message being \
                 recorded.
+                """
+        )
+    }
+
+    /// "Close": the X button that closes something shown over the screen, such as a banner or a photo shown full
+    /// screen.
+    static var close: LocalizedStringResource {
+        LocalizedStringResource(
+            "Close",
+            bundle: #bundle,
+            comment: """
+                The spoken name of an X button that closes what it's on: a banner, or a product's photos shown full \
+                screen.
                 """
         )
     }

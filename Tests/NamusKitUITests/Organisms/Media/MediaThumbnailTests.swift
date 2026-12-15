@@ -5,7 +5,7 @@ import Testing
 @MainActor
 struct MediaThumbnailTests {
     static let photo = ImageReference(id: "photo-1", accessibilityLabel: Text(verbatim: "A beach"))
-    static let video = MediaThumbnail.Kind.video(length: .seconds(62))
+    static let video = GalleryItem.Kind.video(length: .seconds(62))
 
     @Test("VoiceOver reads a photo or a video by its kind, a video's length in words, and a view-once item's state")
     func words() {
@@ -33,7 +33,7 @@ struct MediaThumbnailTests {
 
     @Test("A video's length shows as the clock does, and a view-once item's word follows its state")
     func shown() {
-        #expect(MediaThumbnail.Kind.photo.contentKind == .photo)
+        #expect(GalleryItem.Kind.photo.contentKind == .photo)
         #expect(Self.video.contentKind == .video(.seconds(62)))
         #expect(String(localized: MediaThumbnailLook.viewOnceWords) == "View once")
         #expect(String(localized: MediaThumbnailLook.openedWords) == "Opened")

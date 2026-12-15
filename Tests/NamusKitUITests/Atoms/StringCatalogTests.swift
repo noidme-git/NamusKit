@@ -93,7 +93,9 @@ struct StringCatalogTests {
         "Size chart", "Choose one", "Choose the missing options",
         // A delivery check.
         "Postal code", "Enter a valid postal code", "Couldn't check delivery. Try again.", "Delivery available",
-        "Delivery not available here", "Arrives", "Delivery fee", "Pay on delivery", "Available", "Deliver to %@"
+        "Delivery not available here", "Arrives", "Delivery fee", "Pay on delivery", "Available", "Deliver to %@",
+        // A product's gallery.
+        "Photos"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

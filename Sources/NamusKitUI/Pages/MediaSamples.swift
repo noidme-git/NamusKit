@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
-/// once and opened; a video's controls, paused and failed; and a photo to zoom.
+/// once and opened; a video's controls, paused and failed; a photo to zoom; and a product's gallery.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -17,6 +17,7 @@ enum MediaSample: String, CaseIterable {
     case mediaControls
     case mediaControlsFailed
     case zoomableImage
+    case productGallery
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -61,17 +62,26 @@ struct MediaSampleView: View {
         case .zoomableImage:
             ZoomableImage(Self.photo) {}
                 .frame(width: Self.width, height: Self.width * 4 / 3)
+        case .productGallery:
+            ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in }
+                .frame(width: Self.width, height: Self.width * 4 / 3)
         }
     }
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let pageNames = ["Front", "Side", "Back"].map(MediaSamplePage.init)
     private static let photo = ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "A beach at dusk"))
-    private static let video = MediaThumbnail.Kind.video(length: .seconds(42))
+    private static let video = GalleryItem.Kind.video(length: .seconds(42))
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     private static let time = TimestampLine(moment, status: .read, onMedia: true)
     private static let width: CGFloat = 240
+    /// A product's two photos and a video.
+    static let galleryItems = [
+        GalleryItem(id: "front", image: photo),
+        GalleryItem(id: "side", image: ImageReference(id: "sample-side")),
+        GalleryItem(id: "clip", image: ImageReference(id: "sample-clip"), kind: .video(length: .seconds(42)))
+    ]
 
     /// Three pages of a product's photos, the second showing, under an indicator in `style`.
     private func pages(style: PageIndicator.Style) -> some View {

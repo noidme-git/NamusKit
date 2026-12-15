@@ -277,6 +277,7 @@ it's made of and what uses it.
 - ``CartRowTokens``
 - ``VariantPickerTokens``
 - ``DeliveryCheckTokens``
+- ``ProductGalleryTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -522,6 +523,7 @@ it's made of and what uses it.
 - ``MediaThumbnail``
 - ``MediaControls``
 - ``ZoomableImage``
+- ``ProductGallery``
 
 ### Organisms: calls
 

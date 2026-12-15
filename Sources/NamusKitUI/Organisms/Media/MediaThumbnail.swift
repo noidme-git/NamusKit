@@ -38,16 +38,8 @@ import SwiftUI
 /// - Made of: a ``LoadedImage`` in a `Button` in the kit's mark style, an ``Icon`` of a play mark, a ``DurationText``
 ///   and the time on the theme's surface over media, a ``TransferOverlay``, and, for a view-once item, an ``Icon`` and
 ///   its words.
-/// - Used by: an app's photo and video messages, media grids and quotes.
+/// - Used by: ``ProductGallery``'s pages, and an app's photo and video messages, media grids and quotes.
 public struct MediaThumbnail: View {
-    /// What the picture is of.
-    public enum Kind: Sendable, Hashable {
-        /// A photo.
-        case photo
-        /// A video, with its length where the app has it.
-        case video(length: Duration?)
-    }
-
     /// Where a view-once item is: opened once, it's gone.
     public enum ViewOnce: Sendable, Hashable {
         /// Not opened yet: a tap opens it, the one time it may be.
@@ -58,7 +50,7 @@ public struct MediaThumbnail: View {
 
     private let image: ImageReference?
     private let preview: ImageReference?
-    private let kind: Kind
+    private let kind: GalleryItem.Kind
     private let transfer: TransferState
     private let direction: TransferOverlay.Direction
     private let viewOnce: ViewOnce?
@@ -87,7 +79,7 @@ public struct MediaThumbnail: View {
     public init(
         _ image: ImageReference?,
         preview: ImageReference? = nil,
-        kind: Kind = .photo,
+        kind: GalleryItem.Kind = .photo,
         transfer: TransferState = .complete,
         direction: TransferOverlay.Direction = .download,
         viewOnce: ViewOnce? = nil,
@@ -152,7 +144,7 @@ public struct MediaThumbnail: View {
 /// The marks over a thumbnail's picture: a video's play mark in the middle once it's ready, its length at the bottom
 /// leading corner, and the time at the trailing one; above each other at accessibility text sizes.
 private struct MediaThumbnailMarks: View {
-    let kind: MediaThumbnail.Kind
+    let kind: GalleryItem.Kind
     let isReady: Bool
     let timestamp: TimestampLine?
     let padding: CGFloat
@@ -213,7 +205,7 @@ private struct MediaThumbnailLength: View {
 /// A view-once item in its picture's place: a "1" and its kind before it's opened, a dashed circle and "Opened" after,
 /// with the time.
 private struct MediaThumbnailViewOnce: View {
-    let kind: MediaThumbnail.Kind
+    let kind: GalleryItem.Kind
     let viewOnce: MediaThumbnail.ViewOnce
     let timestamp: TimestampLine?
     let open: () -> Void
@@ -247,7 +239,7 @@ private struct MediaThumbnailViewOnce: View {
 
 /// A view-once item's mark and words.
 private struct MediaThumbnailViewOnceLabel: View {
-    let kind: MediaThumbnail.Kind
+    let kind: GalleryItem.Kind
     let viewOnce: MediaThumbnail.ViewOnce
 
     @Environment(\.resolvedTheme) private var theme

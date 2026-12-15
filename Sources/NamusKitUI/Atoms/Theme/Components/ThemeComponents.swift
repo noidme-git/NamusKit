@@ -215,6 +215,8 @@ extension Theme {
         public var variantPicker = VariantPickerTokens()
         /// How a delivery check spaces its field, its button and its estimate: ``DeliveryCheck``.
         public var deliveryCheck = DeliveryCheckTokens()
+        /// How a product's gallery spaces its pages and its strip of small pictures: ``ProductGallery``.
+        public var productGallery = ProductGalleryTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

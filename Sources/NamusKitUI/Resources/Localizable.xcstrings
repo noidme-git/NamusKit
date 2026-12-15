@@ -3139,7 +3139,7 @@
       }
     },
     "Close" : {
-      "comment" : "The spoken name of the X button that closes a banner.",
+      "comment" : "The spoken name of an X button that closes what it's on: a banner, or a product's photos shown full screen.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6246,6 +6246,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫోటో ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "comment" : "VoiceOver's name for the photos and videos of a product or a listing that a person swipes through one at a time.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటోలు"
           }
         }
       }

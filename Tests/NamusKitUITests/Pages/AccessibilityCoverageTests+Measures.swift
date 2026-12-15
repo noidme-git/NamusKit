@@ -58,7 +58,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the media samples.
-    static func mediaReading(of sample: MediaSample) -> Reading {
+    static func mediaReading(of sample: MediaSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .shutterButton:
             .control(
@@ -104,6 +104,9 @@ extension AccessibilityCoverageTests {
         case .zoomableImage:
             // The picture as its image reads, with its zoom as the value: adjustable, and Escape closes it.
             .element(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true))
+        case .productGallery:
+            // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
+            .element(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords)))
         }
     }
 
