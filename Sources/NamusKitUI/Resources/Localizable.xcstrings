@@ -11729,35 +11729,6 @@
         }
       }
     },
-    "profile-summary.name-age %@ %@" : {
-      "comment" : "A person's name, then their age in years, as a profile's row or tile shows them, such as Asha, 29.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, %@"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@, %@"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@, %@"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@, %@"
-          }
-        }
-      }
-    },
     "profile-tile.new" : {
       "comment" : "A badge over the photo on a person's tile in a grid of profiles: the person using the app hasn't seen this profile there yet. An adjective, as in a new match.",
       "localizations" : {

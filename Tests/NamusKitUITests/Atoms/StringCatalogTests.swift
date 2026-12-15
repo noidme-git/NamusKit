@@ -164,8 +164,6 @@ struct StringCatalogTests {
         "thread-row.authored %@ %@": "%@: %@",
         // A delivery check's verbs: "Check" and "Change" are nouns too.
         "delivery-check.check": "Check", "delivery-check.change": "Change",
-        // A person's name and age, whose punctuation may differ from a table cell's or a message's author's.
-        "profile-summary.name-age %@ %@": "%@, %@",
         // A badge on a profile not seen yet: "New" is also a verb's word, as in a new message.
         "profile-tile.new": "New"
     ]

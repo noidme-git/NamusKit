@@ -1,19 +1,15 @@
 import SwiftUI
 
 extension ProfileSummary {
-    /// "Asha, 29": the name to show, as it is, then the age where the app gives one, in the locale's digits. Keyed, so
-    /// its punctuation can differ from other pairs whose English is the same.
+    /// "Asha, 29": the name to show, as it is, then the age where the app gives one, in the locale's digits, with the
+    /// language's comma between them, the kit's one way to put two parts together (``SpokenList``), so the screen and
+    /// VoiceOver say the same.
     var nameAndAge: Text {
+        let shownName = Text(verbatim: name)
         guard let age else {
-            return Text(verbatim: name)
+            return shownName
         }
-        return Text(
-            "profile-summary.name-age \(Text(verbatim: name)) \(Text(age, format: .number))",
-            bundle: #bundle,
-            comment: """
-                A person's name, then their age in years, as a profile's row or tile shows them, such as Asha, 29.
-                """
-        )
+        return SpokenList.joined([shownName, Text(age, format: .number)]) ?? shownName
     }
 
     /// The photo a small picture of the person shows: the first, where the person viewing may see it. A concealed
