@@ -141,14 +141,15 @@ enum ComponentScripts {
     }
 
     /// Checks that `view`'s words show whole in a space half as wide as they take on one line: they wrap there, keep
-    /// their ink (``ScriptDrawing/keepsInk(_:of:)``), and stay inside the frame.
+    /// their ink (``ScriptDrawing/keepsInk(_:of:)``), and stay inside the frame; and gives the drawings back.
+    @discardableResult
     static func expectWhole(
         _ view: some View,
         textSize: DynamicTypeSize,
         locale: Locale,
         _ name: String? = nil,
         sourceLocation: SourceLocation = #_sourceLocation
-    ) throws {
+    ) throws -> Wrapped {
         let drawn = try drawnWrapped(view, textSize: textSize, locale: locale)
         let narrow = drawn.narrow
         #expect(narrow.pixels.isVisible(inside: narrow.frame), comment("draws", name), sourceLocation: sourceLocation)
@@ -163,6 +164,7 @@ enum ComponentScripts {
             comment("cut short in \(drawn.width) points", name),
             sourceLocation: sourceLocation
         )
+        return drawn
     }
 
     /// `problem`, after the `name` of the drawing it was found in where a test gives one.

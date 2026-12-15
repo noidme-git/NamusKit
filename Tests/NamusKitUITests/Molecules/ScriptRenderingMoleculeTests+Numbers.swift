@@ -151,8 +151,8 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func codeGroupsText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let code = CodeGroupsText("052171390645231098765432109876543210987654321098765432101234", groupLength: 5)
-            .textMarkRoom()
+        let digits = "052171390645231098765432109876543210987654321098765432101234"
+        let code = CodeGroupsText(digits, groupLength: 5).textMarkRoom()
         let native = try ComponentScripts.expectInside(
             code,
             textSize: textSize,
@@ -161,8 +161,24 @@ extension ScriptRenderingMoleculeTests {
         )
         let latin = try ScriptDrawing.draw(code, textSize: textSize, locale: sample.latinDigits)
         #expect(!ScriptDrawing.differ(native, latin), "the code's digits are drawn as given, never in the script's")
-        // In half its width, fewer groups go to a row, every one of them whole.
-        try ComponentScripts.expectWhole(code, textSize: textSize, locale: sample.nativeDigits, "in a narrow space")
+        // Four groups to a row take its whole width, so in half of it no more than two fit. Drawn just as the same code
+        // with at most two to a row, its groups are whole, as many to a row as fit, and none is broken over two lines.
+        let wrapped = try ComponentScripts.expectWhole(
+            code,
+            textSize: textSize,
+            locale: sample.nativeDigits,
+            "in a narrow space"
+        )
+        let twoToARow = try ScriptDrawing.draw(
+            CodeGroupsText(digits, groupLength: 5, maximumGroupsPerRow: 2).textMarkRoom(),
+            textSize: textSize,
+            locale: sample.nativeDigits,
+            width: wrapped.width
+        )
+        #expect(
+            !ScriptDrawing.differ(wrapped.narrow, twoToARow),
+            "in \(wrapped.width) points: drawn as the code with at most two whole groups to a row"
+        )
     }
 
     @Test(
