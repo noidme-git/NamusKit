@@ -142,8 +142,8 @@ public struct SyntaxTree: Sendable {
 public struct SyntaxNode: Sendable {
     /// The tree the node belongs to.
     let tree: SyntaxTree
-    /// The node's index in the tree.
-    let index: Int
+    /// The node's index in the tree: the same node always has the same index, and no two nodes of a tree share one.
+    package let index: Int
 
     /// The production the node stands for.
     public var kind: SyntaxKind { tree.nodes[index].kind }

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import namus
 
-/// `namus check`: every source file under the paths given, read and reported (spec 7.9, 7.10), with an exit status
-/// that says whether anything is wrong.
+/// `namus check`: each folder given checked as a project, each source file given read for its syntax, and what is
+/// wrong reported (spec 7.9, 7.10), with an exit status that says whether anything is wrong.
 struct CheckCommandTests {
     /// The folders of the 1.0 examples, each a project.
     static let examples: [String] = {
@@ -11,6 +11,12 @@ struct CheckCommandTests {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.filter { !$0.hasPrefix(".") }.sorted()
     }()
+
+    /// A small project whose screen reads a name nothing declares.
+    private static let project = SmallProject.files(in: "shop/").merging([
+        "shop/Home.nms": "screen Home() {\n  state count: integer plain = 0\n\n  if cuont > 0 {\n"
+            + "    Text(verbatim(\"Some\"))\n  }\n}\n"
+    ]) { $1 }
 
     @Test func theExamplesIncludeTheShop() {
         // So the test below can't pass by running over no example.
@@ -24,7 +30,28 @@ struct CheckCommandTests {
         #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
     }
 
-    @Test func aFolderIsReadWithTheFoldersInsideItAndReportedFromItsRoot() {
+    @Test func aFolderIsCheckedAsAProjectAndReportedFromItsRoot() {
+        let result = CheckCommand(fileSystem: MemoryFileSystem(Self.project)).run(paths: ["shop"], json: false)
+        #expect(result.output.hasPrefix("Home.nms:4:6: error N0407 unknownName: Nothing is named `cuont` here."))
+        #expect(result.output.split(separator: "\n").count == 1)
+        #expect(result.status == 1)
+    }
+
+    @Test func aProjectAmongSeveralPathsIsReportedUnderItsPath() {
+        var files = Self.project
+        files["notes/A.nms"] = "screen A() {\n  Text(cuont)\n}\n"
+        let result = CheckCommand(fileSystem: MemoryFileSystem(files)).run(paths: ["shop/", "notes/A.nms"], json: false)
+        #expect(result.output.hasPrefix("shop/Home.nms:4:6: error N0407 unknownName:"))
+        #expect(result.output.split(separator: "\n").count == 1)
+    }
+
+    @Test func aSourceFileGivenAloneIsReadForItsSyntaxOnly() {
+        let files = MemoryFileSystem(["notes/A.nms": "screen A() {\n  Text(cuont)\n}\n"])
+        let result = CheckCommand(fileSystem: files).run(paths: ["notes/A.nms"], json: false)
+        #expect(result == CommandResult(output: "", errorOutput: "", status: 0))
+    }
+
+    @Test func aFolderReportsEachFilesReadingErrorAndAFileAProjectNeverHolds() {
         let files = MemoryFileSystem([
             "shop/app.nms": "app Shop {\n  edition: 1\n}\n",
             "shop/screens/Home.nms": "screen Home() {\n  state count integer plain = 0\n}\n",
@@ -34,9 +61,17 @@ struct CheckCommandTests {
         ])
         let result = CheckCommand(fileSystem: files).run(paths: ["shop"], json: false)
         #expect(result.output == """
+            app.nms:1:5: error N0403 missingProperty: The manifest has neither a `root` nor `tab` entries. Add one \
+            of them.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `locales`. Add it.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `sourceLocale`. Add it.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `stringTable`. Add it.
+            app.nms:1:5: error N0403 missingProperty: The manifest has no `theme`. Add it.
             screens/Cart.nms:2:17: error N1036 missingLineBreak: Two items on one line: `bottom` starts another. \
             Put each on its own line.
             screens/Home.nms:2:15: error N1030 unexpectedToken: Expected `:`, found `integer`.
+            screens/notes.txt: error N0202 unexpectedFile: A project holds source files (`.nms`) and the resource \
+            files of the 0.1 format, and this is neither: remove it, or move it out of the project's folder.
 
             """)
         #expect(result.errorOutput == "")
@@ -83,8 +118,9 @@ struct CheckCommandTests {
     @Test func aCleanRunPrintsNoTextAndAnEmptyJSONList() {
         let files = MemoryFileSystem(["lib/shop.nms": "type Item {\n  id: id plain\n}\n"])
         let command = CheckCommand(fileSystem: files)
-        #expect(command.run(paths: ["lib"], json: false) == CommandResult(output: "", errorOutput: "", status: 0))
-        #expect(command.run(paths: ["lib"], json: true)
+        #expect(command.run(paths: ["lib/shop.nms"], json: false)
+            == CommandResult(output: "", errorOutput: "", status: 0))
+        #expect(command.run(paths: ["lib/shop.nms"], json: true)
             == CommandResult(output: "{\n  \"diagnostics\": []\n}\n", errorOutput: "", status: 0))
     }
 

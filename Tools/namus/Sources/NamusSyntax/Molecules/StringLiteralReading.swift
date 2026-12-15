@@ -1,20 +1,6 @@
 /// Reads string literals and block string literals (spec 4.11.4 and 4.11.5): where one ends and its value, or the
 /// first error it holds, by detection point (4.6).
 enum StringLiteralReading {
-    /// A literal's value: its text segments, with each escape replaced, and its interpolations, in order.
-    struct Value: Equatable {
-        /// One part of a value.
-        enum Part: Equatable {
-            /// Text between interpolations.
-            case text(String)
-            /// An interpolation's path as written, such as `lines[0].title`.
-            case interpolation(String)
-        }
-
-        /// The parts, in order. Two text parts never stand side by side.
-        var parts: [Part]
-    }
-
     /// An error a literal holds.
     struct Problem: Equatable {
         /// The error's code.
@@ -37,7 +23,7 @@ enum StringLiteralReading {
     /// What reading a literal gives.
     enum Outcome: Equatable {
         /// The literal ends just before `end`, and holds `value`.
-        case literal(end: Int, value: Value)
+        case literal(end: Int, value: StringLiteralValue)
         /// The literal holds an error; this is its first.
         case problem(Problem)
     }
@@ -175,19 +161,19 @@ enum StringLiteralReading {
 
     /// Builds a value from its scalars and interpolations.
     private struct ValueBuilder {
-        private var parts: [Value.Part] = []
+        private var parts: [StringLiteralValue.Part] = []
         private var text = String.UnicodeScalarView()
 
         mutating func append(_ scalar: Unicode.Scalar) { text.append(scalar) }
 
-        mutating func interpolate(_ path: String) {
+        mutating func interpolate(_ path: String, at range: Range<Int>) {
             flush()
-            parts.append(.interpolation(path))
+            parts.append(.interpolation(path: path, range: range))
         }
 
-        mutating func finish() -> Value {
+        mutating func finish() -> StringLiteralValue {
             flush()
-            return Value(parts: parts)
+            return StringLiteralValue(parts: parts)
         }
 
         private mutating func flush() {
@@ -240,7 +226,7 @@ enum StringLiteralReading {
                             + "`{product.title}`; write `\\{` for a brace."
                     ))
                 }
-                value.interpolate(path)
+                value.interpolate(path, at: offset + 1..<end - 1)
                 offset = end
             default:
                 let step = UTF8Decoding.step(in: bytes, at: offset)

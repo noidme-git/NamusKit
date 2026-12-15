@@ -9,7 +9,7 @@ struct ToolTests {
     ])
 
     @Test func checkRunsTheCommandAndGivesItsStatus() {
-        #expect(Tool.run(["check", "good"], fileSystem: files).status == 0)
+        #expect(Tool.run(["check", "good/A.nms"], fileSystem: files).status == 0)
         #expect(Tool.run(["check", "--json", "good", "bad"], fileSystem: files).status == 1)
     }
 
