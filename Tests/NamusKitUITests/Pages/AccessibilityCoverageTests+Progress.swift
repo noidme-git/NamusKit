@@ -156,6 +156,9 @@ extension AccessibilityCoverageTests {
             .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue")))
         case .optionSearchListSingle:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
+        case .optionSearchListGrouped:
+            // Each letter's heading, and the index of the letters, at its first.
+            .element(SectionIndexLook.accessibility(title: Text(verbatim: "B")))
         case .variantPicker, .variantPickerMissing:
             .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
         case .facetSection:

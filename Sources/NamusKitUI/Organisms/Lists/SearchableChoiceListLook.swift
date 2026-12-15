@@ -11,6 +11,8 @@ protocol SearchableOption: ChoosableOption where Identifier == String {
     /// Why it can't be chosen now, shown under it and read after it, so the state shows by words as well as by its
     /// dimmed look; nil while it can be.
     var disabledReason: Text? { get }
+    /// The group it shows in, under the group's heading; nil for none, as for every person a people picker offers.
+    var group: FilterFacet.OptionGroup? { get }
 }
 
 extension FilterFacet.Option: SearchableOption {

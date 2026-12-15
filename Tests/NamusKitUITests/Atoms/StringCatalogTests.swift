@@ -128,7 +128,9 @@ struct StringCatalogTests {
         // A media viewer's pages.
         "Photos and videos",
         // A form of preferences.
-        "Must match", "Shows only what matches it"
+        "Must match", "Shows only what matches it",
+        // A long list's index.
+        "Index"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

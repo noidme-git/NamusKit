@@ -62,6 +62,10 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         /// accents or character widths, and never shown or written to a log. None, the default, where the option
         /// isn't searched for; one that stands alone shows whatever is searched.
         public var searchTerms: [String]
+        /// The group the option shows in, under the group's heading, in a list a person searches
+        /// (``OptionSearchList``), such as its first letter or its region; nil, the default, for none. The list
+        /// starts a group wherever the group changes from one option to the next, so keep a group's options together.
+        public var group: OptionGroup?
 
         /// Creates an option.
         ///
@@ -72,13 +76,15 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         ///   - isEnabled: Whether people can choose it now; true by default.
         ///   - isExclusive: Whether it stands alone, clearing the others; false by default.
         ///   - searchTerms: The words a person may type to find it in a list they search; none by default.
+        ///   - group: The group it shows in, under the group's heading, in a list a person searches; none by default.
         public init(
             id: String,
             title: Text,
             count: Int? = nil,
             isEnabled: Bool = true,
             isExclusive: Bool = false,
-            searchTerms: [String] = []
+            searchTerms: [String] = [],
+            group: OptionGroup? = nil
         ) {
             self.id = id
             self.title = title
@@ -86,6 +92,7 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
             self.isEnabled = isEnabled
             self.isExclusive = isExclusive
             self.searchTerms = searchTerms
+            self.group = group
         }
     }
 

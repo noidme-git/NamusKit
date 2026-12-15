@@ -5631,6 +5631,35 @@
         }
       }
     },
+    "Index" : {
+      "comment" : "VoiceOver's name for the column of short words, such as the letters A to Z, at the edge of a long list of options: a person swipes up or down on it to jump from one part of the list to the next.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Index"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुक्रमणिका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அட்டவணை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సూచిక"
+          }
+        }
+      }
+    },
     "Info" : {
       "comment" : "The name of the button beside a call in a calls list that shows the call's details.",
       "localizations" : {
