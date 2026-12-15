@@ -34,6 +34,11 @@ extension ActionRunner {
     /// Calls the registered capability `name` with `arguments`, after every check. Its result reaches `then` rebuilt by
     /// the runtime's `ContentDecoder` as content of its declared type, by every rule content from the network is held
     /// to, since a kit's Swift built it from what it was given and what people sent; one that doesn't fit fails.
+    ///
+    /// The call starts only once its wait has a bound (see ``bound(of:from:)``): one that states no timeout waits on
+    /// the person, so in a list no one can answer it ends at once, cancelled, and one the run has no time left for
+    /// doesn't start. A capability that runs one call at a time takes its slot only then, so a call that never starts
+    /// never keeps it busy.
     func call(
         _ name: QualifiedName,
         arguments: [Identifier: ArgumentValue],
@@ -48,20 +53,41 @@ extension ActionRunner {
         if let permission = capability.permission, let ended = await ask(for: permission, by: name, from: origin) {
             return ended
         }
-        guard let limits = runtime?.configuration.limits, let stopwatch = runtime?.configuration.stopwatch else {
-            return .failed(.cancelled)
+        guard let limits = runtime?.configuration.limits else { return .failed(.cancelled) }
+        let timeout = limits.timeout(for: capability)
+        // A capability that states no timeout waits on the person.
+        let wait: Wait = timeout.map { .outside(within: $0) } ?? .onThePerson
+        // The wait is bound before the slot is taken, so a call that never starts never holds one.
+        guard let bound = bound(of: wait, from: origin) else {
+            guard wait == .onThePerson else {
+                // The run has no time left for it, which ends the run.
+                log.info("\(public: name) was cancelled")
+                return .failed(.cancelled)
+            }
+            return cancelledWithItsScreen(name)
         }
-        let isExclusive = capability.exclusivity == .exclusive
-        if isExclusive {
+        if capability.exclusivity == .exclusive {
             guard runningExclusive.insert(name).inserted else { return refuse(name, .busy) }
         }
-        let timeout = limits.timeout(for: capability)
+        return await perform(capability, with: values, within: bound, timeout: timeout, fittingBy: content)
+    }
+
+    /// Runs `capability` with `values` once its wait has `bound`, holding the slot of one that runs one call at a time,
+    /// which the caller took, until the call really ends, and fits its result by `content` as
+    /// ``call(_:arguments:from:)`` says. It always starts the call, so the slot is always freed.
+    private func perform(
+        _ capability: NamusKitLanguage.Capability,
+        with values: [Identifier: Value],
+        within bound: Bound,
+        timeout: Duration?,
+        fittingBy content: ContentDecoder
+    ) async -> Outcome {
+        let name = capability.name
+        let isExclusive = capability.exclusivity == .exclusive
         let invocation = NamusKitLanguage.Capability.Invocation(arguments: values)
         do {
-            let result = try await Deadline.run(
-                within: timeout,
-                on: stopwatch,
-                orThrow: StoppedWaiting.init,
+            let result = try await wait(
+                within: bound,
                 onLateEnd: Self.noteLateEnd(of: name, in: log),
                 { @MainActor [weak self] in
                     // The slot is held until the call really ends, in time or not, so a call that outlives its
@@ -158,8 +184,14 @@ extension ActionRunner {
     }
 
     /// Opens the manifest's link `name`: inside the app through its route table, or, once the person confirms, outside
-    /// it. The person is told the host the link really reaches, as NamusKitUI's `LinkDestination` reads it; a link it
-    /// reads no destination in is refused as a bad argument.
+    /// it. A link into the app is refused as unavailable when the app gave no ``InAppLinkOpener``, as the renderer's
+    /// other capabilities are without their seams, before its arguments are checked. The person is told the host the
+    /// link really reaches, as NamusKitUI's `LinkDestination` reads it; a link it reads no destination in is refused as
+    /// a bad argument.
+    ///
+    /// The app's routes are work outside the runner, given the limits' `capabilityTimeout` to open a link into the app.
+    /// The question, and the system opening the link outside the app, which may ask the person again, wait on the
+    /// person with no time limit, and end, cancelled, when the screen leaves.
     func openLink(
         _ name: Identifier,
         arguments: [Identifier: ArgumentValue],
@@ -168,40 +200,83 @@ extension ActionRunner {
         let capability: QualifiedName = "link.open"
         if let refusal = check(capability, from: origin) { return refuse(capability, refusal) }
         guard let app = runtime?.app else { return .failed(.cancelled) }
-        guard let link = app.manifest.links[name],
-              let url = url(ofLink: name, arguments: arguments, from: origin),
+        guard let link = app.manifest.links[name] else { return refuse(capability, .badArgument) }
+        let opener = runtime?.configuration.inAppLinks
+        if link.destination == .inApp, opener == nil { return refuse(capability, .unavailable) }
+        guard let url = url(ofLink: name, arguments: arguments, from: origin),
               let destination = LinkDestination(url: url) else {
             return refuse(capability, .badArgument)
         }
         switch link.destination {
         case .inApp:
-            guard let opener = runtime?.configuration.inAppLinks, await opener.open(url) else {
-                log.error("link.open failed: no route opened the link \(public: name)")
-                return .failed(.failed)
-            }
-            log.info("link.open succeeded")
-            return .succeeded(.null)
+            guard let opener else { return refuse(capability, .unavailable) }
+            return await openInApp(url, named: name, by: opener, from: origin)
         case .browser:
-            // Only a list on a screen still on a stack can ask the person; a leaving one would park the question where
-            // no one sees it, and the list would wait for good.
-            guard let session = origin.session, origin.mayInteract, !Task.isCancelled else {
-                log.info("link.open was cancelled: its screen has gone")
-                return .failed(.cancelled)
-            }
-            session.answerPendingLink(false)
-            let opens = await withCheckedContinuation { continuation in
+            return await openInBrowser(url, named: name, reaching: destination, from: origin)
+        }
+    }
+
+    /// Opens the manifest's link `name`, at `url`, inside the app through `opener`, for at most the limits'
+    /// `capabilityTimeout`.
+    private func openInApp(
+        _ url: URL,
+        named name: Identifier,
+        by opener: any InAppLinkOpener,
+        from origin: Origin
+    ) async -> Outcome {
+        guard let limit = runtime?.configuration.limits.capabilityTimeout else { return .failed(.cancelled) }
+        let opened: Bool
+        do {
+            opened = try await wait(.outside(within: limit), from: origin) { await opener.open(url) }
+        } catch StoppedWaiting.timedOut {
+            log.error("link.open failed: no route opened the link \(public: name) within \(limit)")
+            return .failed(failure())
+        } catch {
+            log.info("link.open was cancelled")
+            return .failed(.cancelled)
+        }
+        guard opened else {
+            log.error("link.open failed: no route opened the link \(public: name)")
+            return .failed(.failed)
+        }
+        log.info("link.open succeeded")
+        return .succeeded(.null)
+    }
+
+    /// Opens the manifest's link `name`, at `url`, outside the app once the person confirms it reaches `destination`.
+    /// The session answers the question no when its screen leaves. Both waits are the person's: no time limit cuts
+    /// the question or the system opening the link, and neither counts against the run.
+    private func openInBrowser(
+        _ url: URL,
+        named name: Identifier,
+        reaching destination: LinkDestination,
+        from origin: Origin
+    ) async -> Outcome {
+        // Only a list a person can still answer asks; a leaving one would park the question where no one sees it, and
+        // the list would wait for good.
+        guard let session = origin.session, origin.canAskThePerson else {
+            return cancelledWithItsScreen("link.open")
+        }
+        session.answerPendingLink(false)
+        let opens = await origin.budget.onThePerson {
+            await withCheckedContinuation { continuation in
                 session.pendingLink = PendingLink(destination: destination, answer: continuation)
             }
-            guard opens else {
-                log.info("link.open was cancelled")
-                return .failed(.cancelled)
-            }
-            guard let openOutside = runtime?.openOutside, await openOutside(url) else {
-                log.error("link.open failed: the system didn't open the link \(public: name)")
-                return .failed(.failed)
-            }
-            log.info("link.open succeeded")
-            return .succeeded(.null)
         }
+        guard opens else {
+            log.info("link.open was cancelled")
+            return .failed(.cancelled)
+        }
+        let openOutside = runtime?.openOutside
+        let opening: @Sendable () async -> Bool = { @MainActor in await openOutside?(url) ?? false }
+        guard let opened = try? await wait(.onThePerson, from: origin, opening) else {
+            return cancelledWithItsScreen("link.open")
+        }
+        guard opened else {
+            log.error("link.open failed: the system didn't open the link \(public: name)")
+            return .failed(.failed)
+        }
+        log.info("link.open succeeded")
+        return .succeeded(.null)
     }
 }

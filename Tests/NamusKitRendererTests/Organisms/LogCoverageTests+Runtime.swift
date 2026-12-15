@@ -3,6 +3,7 @@ import NamusKitAPI
 import NamusKitCore
 import NamusKitLanguage
 import NamusKitRealtime
+import NamusKitRendererTesting
 import NamusKitTesting
 import Testing
 @testable import NamusKitRenderer
@@ -40,7 +41,7 @@ extension LogCoverageTests {
         let budget = try await TestRun.start(RunBudgetTests.project, limits: limits)
         let budgetSession = try await budget.top()
         await budget.run("tap", on: try #require(try budget.resolve(["children", "0"], in: budgetSession)).0, in: budgetSession)
-        expectEntry(budget, .warning, "renderer.actions", "Ended a run: it took the 11 actions one run may take")
+        expectEntry(budget, .warning, "renderer.actions", "Ended a run at actionsPerRun: it took the 11 actions one run may take")
         expectRendererClean(budget)
 
         var deadlines = RendererLimits.standard
@@ -52,7 +53,7 @@ extension LogCoverageTests {
         let task = try #require(late.start("tap", on: save, in: session))
         await late.recorder.waitUntilHeld(1)
         late.clock.advance(by: .seconds(1))
-        await task.value
+        #expect(await late.ended(task))
         await late.recorder.release()
         expectEntry(late, .error, "renderer.actions", "note.save failed: it didn't end within 1.0 seconds")
         await late.until(logged: { $0.level == .warning && $0.message == "note.save succeeded after its timeout: its result was dropped" })
@@ -69,7 +70,7 @@ extension LogCoverageTests {
         let task = try #require(run.start("tap", on: save, in: session))
         await run.recorder.waitUntilHeld(1)
         run.hosted.eraseKeptState()
-        await task.value
+        #expect(await run.ended(task))
         await run.recorder.release()
         await run.until(logged: { $0.message.hasPrefix("note.save succeeded after") || $0.message.hasPrefix("note.save ended after") })
         expectEntry(run, .info, "renderer.actions", "note.save was cancelled")
@@ -112,7 +113,7 @@ extension LogCoverageTests {
         await run.clock.waitForSleepers(count: sleeping + 1)
         let settling = try #require(timeline.settling)
         run.clock.advance(by: RendererLimits.standard.sourceArgumentsDelay)
-        await settling.value
+        #expect(await run.ended(settling))
         await loader.waitForRequests(3)
         loader.send(.loaded(.list([SourceListenerTests.message("m-1", text: "Hello \u{202E}secret")])), on: 2)
         await run.until { session.sources["timeline"]?.state.value == .list([]) }
@@ -218,5 +219,43 @@ extension LogCoverageTests {
         for entry in sink.entries {
             for text in personal { #expect(!entry.message.contains(text), "\(entry.message)") }
         }
+    }
+
+    /// Work past the standard time, the status of a permission and a link into the app, is logged at error by its
+    /// limit, and a wait on the person that its screen ended at info.
+    @Test func boundedWaitsAreLogged() async throws {
+        let held = Held()
+        defer { held.release() }
+        let (run, session, buttons) = try await WaitBoundTests.start(held)
+        for effect in [WaitBoundTests.Effect.scan, .openInApp] {
+            let task = try #require(run.start("tap", on: buttons[effect.rawValue], in: session))
+            await run.clock.waitForSleepers(count: 2)
+            run.clock.advance(by: .seconds(5))
+            #expect(await run.ended(task))
+        }
+        expectEntry(run, .error, "renderer.actions", "camera.scan failed: the camera permission's status didn't come within 5.0 seconds")
+        expectEntry(run, .error, "renderer.actions", "link.open failed: no route opened the link order within 5.0 seconds")
+        let share = try #require(run.start("tap", on: buttons[WaitBoundTests.Effect.share.rawValue], in: session))
+        await held.sharing.sheets.waitForArrivals(1)
+        #expect(run.runtime.navigation.back())
+        run.runtime.releaseSessions()
+        #expect(await run.ended(share))
+        expectEntry(run, .info, "renderer.actions", "share.show was cancelled: its screen has gone")
+        expectClean(run)
+    }
+
+    /// A run its time ends: the work it cut short, then the run, once.
+    @Test func aRunItsTimeEndsIsLogged() async throws {
+        let work = HeldCalls<Value>()
+        defer { work.answer(.null) }
+        let (run, session, buttons) = try await RunBudgetTests().startTimed(work: work, person: HeldCalls())
+        let task = try #require(run.start("tap", on: buttons[1], in: session))
+        await work.waitForArrivals(1)
+        await run.clock.waitForSleepers(count: 2)
+        run.clock.advance(by: .seconds(10))
+        #expect(await run.ended(task))
+        expectEntry(run, .info, "renderer.actions", "work.run was cancelled")
+        expectEntry(run, .warning, "renderer.actions", "Ended a run at timePerRun: it took the 10.0 seconds one run may take")
+        expectRendererClean(run)
     }
 }

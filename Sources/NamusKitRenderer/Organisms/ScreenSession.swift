@@ -8,14 +8,14 @@ import Observation
 /// source changes and not when another does.
 @MainActor
 @Observable
-final class SourceCell {
+package final class SourceCell {
     /// The source's state now, as its ``SourceListener`` let it in.
-    var state: DataSourceState
+    package var state: DataSourceState
     /// What the source was last asked for; nil when its arguments had no value, which leaves it failed.
     @ObservationIgnored var request: DataSourceRequest?
 
-    @ObservationIgnored private var hasReported = false
-    @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
+    /// Whether the loader has reported, or stopped without reporting; observed, so a wait for it ends as it does.
+    private var hasReported = false
 
     init(_ state: DataSourceState) {
         self.state = state
@@ -27,18 +27,17 @@ final class SourceCell {
         markReported()
     }
 
-    /// Notes the loader reported, or stopped without reporting, and wakes whoever waits for it.
+    /// Notes the loader reported, or stopped without reporting, which ends every wait for it.
     func markReported() {
-        hasReported = true
-        let waiting = waiters
-        waiters.removeAll()
-        for waiter in waiting { waiter.resume() }
+        if !hasReported { hasReported = true }
     }
 
-    /// Returns once the loader first reported, or stopped.
+    /// Returns once the loader first reported, or stopped, and at once when the waiting task is cancelled, so a loader
+    /// that never reports keeps no one waiting past their own cancellation.
     func firstReport() async {
-        guard !hasReported else { return }
-        await withCheckedContinuation { waiters.append($0) }
+        for await isReported in Observations({ self.hasReported }) where isReported {
+            return
+        }
     }
 }
 
@@ -71,30 +70,14 @@ struct PendingLink: Identifiable {
 /// capabilities, but it never navigates or asks the person anything, and its screen's session doesn't cancel it
 /// when the session stops.
 ///
-/// It counts the actions the run takes, across every list nested in it, so one budget bounds the whole run however
-/// its lists fan out.
+/// What the run may still spend, its actions and its time, is its ``RunBudget``'s to count.
 @MainActor
 final class RunningList {
     /// Whether the list runs as its screen leaves.
     var isLeaving: Bool
-    /// How many actions the run has taken, its nested lists' too.
-    private(set) var actionsTaken = 0
-    /// Whether the run took every action its budget allows, and so ended.
-    private(set) var isSpent = false
 
     init(isLeaving: Bool = false) {
         self.isLeaving = isLeaving
-    }
-
-    /// Takes one action from a budget of `budget`. Returns false, taking none, once the run has taken them all: the
-    /// first such call marks the run spent.
-    func takeAction(within budget: Int) -> Bool {
-        guard actionsTaken < budget else {
-            isSpent = true
-            return false
-        }
-        actionsTaken += 1
-        return true
     }
 }
 
@@ -109,7 +92,7 @@ final class RunningList {
 /// the session go ends itself (``end()``), after which no list starts in it.
 @MainActor
 @Observable
-final class ScreenSession {
+package final class ScreenSession {
     /// The instance.
     let instance: ScreenInstance
     /// The screen's definition; nil for a native screen.
@@ -158,8 +141,9 @@ final class ScreenSession {
         listener.start()
     }
 
-    /// Returns once every source asked for has reported its first state, or stopped.
-    func settled() async {
+    /// Returns once every source asked for has reported its first state, or stopped, and at once when the waiting task
+    /// is cancelled. It has no time limit of its own: ``AppRuntime/settle(_:)`` waits at most the load time.
+    package func settled() async {
         for cell in sources.values where cell.request != nil {
             await cell.firstReport()
         }

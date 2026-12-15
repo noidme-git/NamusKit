@@ -6,9 +6,9 @@ import Observation
 /// One screen on a navigation stack: the screen, the arguments navigation gave it, and which of them are sensitive.
 ///
 /// Each push makes a new instance, so pushing one screen twice keeps two sets of state.
-struct ScreenInstance: Hashable, Identifiable, Sendable {
+package struct ScreenInstance: Hashable, Identifiable, Sendable {
     /// This instance, never another's.
-    let id: UUID
+    package let id: UUID
     /// The screen's identifier: one of the app's screens, or a native screen.
     let screen: Identifier
     /// The screen's parameters, each checked against its declared type.
@@ -16,7 +16,7 @@ struct ScreenInstance: Hashable, Identifiable, Sendable {
     /// The parameters given a sensitive value.
     let sensitiveArguments: Set<Identifier>
 
-    init(screen: Identifier, arguments: [Identifier: Value] = [:], sensitiveArguments: Set<Identifier> = []) {
+    package init(screen: Identifier, arguments: [Identifier: Value] = [:], sensitiveArguments: Set<Identifier> = []) {
         id = UUID()
         self.screen = screen
         self.arguments = arguments

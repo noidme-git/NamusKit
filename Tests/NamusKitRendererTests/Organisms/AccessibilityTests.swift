@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitRendererTesting
 import SwiftUI
 import Testing
 @testable import NamusKitRenderer
@@ -71,7 +72,7 @@ struct AccessibilityTests {
         let (run, session) = try await start()
         let icon = try #require(try run.resolve(["children", "0"], in: session)).0
         let task = try #require(icon.performAccessibilityAction(at: 0))
-        await task.value
+        #expect(await run.ended(task))
         #expect(await run.recorder.calls.map(\.name) == ["message.send"])
     }
 

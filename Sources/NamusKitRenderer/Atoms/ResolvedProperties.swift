@@ -14,7 +14,7 @@ import SwiftUI
 /// ```
 public struct ResolvedProperties: Sendable {
     /// One resolved property.
-    enum Entry: Hashable, Sendable {
+    package enum Entry: Hashable, Sendable {
         /// A value of the property's declared type.
         case value(Value)
         /// Words, ready to show as they are.
@@ -24,7 +24,7 @@ public struct ResolvedProperties: Sendable {
     }
 
     /// The resolved properties, by name.
-    let entries: [Identifier: Entry]
+    package let entries: [Identifier: Entry]
     /// Reads a bound state now, so a binding shows what the state holds, not what it held when the node resolved.
     let read: @MainActor @Sendable (StatePath) -> Value?
     /// Writes a value through a binding: checked against the state's declaration, and refused when it doesn't fit.
