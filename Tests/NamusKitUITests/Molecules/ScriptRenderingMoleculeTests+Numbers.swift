@@ -125,13 +125,21 @@ extension ScriptRenderingMoleculeTests {
             let countdown = CountdownText(until: .now.addingTimeInterval(seconds), endedText: endedText).textMarkRoom()
             try ComponentScripts.expectNativeDigitsWhileCounting(countdown, sample: sample, textSize: textSize, name)
         }
-        // With Differentiate Without Color, an hourglass leads the time once it's ending soon.
-        let soon = CountdownText(until: .now.addingTimeInterval(1_800), endedText: endedText)
+        // With Differentiate Without Color, an hourglass about a line wide leads the time once it's ending soon, so the
+        // countdown is wider than without the setting by at least half its height (on the Mac, 28 pixels against 20).
+        // A second that turns between the two drawings narrows the time by 6 pixels at most, since only Tamil's digits
+        // here differ in width.
+        let soon = CountdownText(until: .now.addingTimeInterval(1_800), endedText: endedText).textMarkRoom()
+        let plain = try ScriptDrawing.draw(soon, textSize: textSize, locale: sample.nativeDigits)
         let marked = try ScriptDrawing.draw(
-            soon.textMarkRoom(),
+            soon,
             textSize: textSize,
             locale: sample.nativeDigits,
             differentiatesWithoutColor: true
+        )
+        #expect(
+            marked.frame.width - plain.frame.width >= plain.frame.height / 2,
+            "ending soon: an hourglass leads the time (\(plain.frame.width) to \(marked.frame.width) pixels wide)"
         )
         #expect(marked.pixels.isVisible(inside: marked.frame), "ending soon, with its hourglass: draws")
         #expect(!marked.overflows, "ending soon, with its hourglass: drawn outside its frame")
