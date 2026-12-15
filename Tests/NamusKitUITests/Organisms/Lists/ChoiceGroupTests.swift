@@ -180,6 +180,72 @@ struct ChoiceGroupTests {
         }
     }
 
+    /// An accessory as the tests see it: red while it's enabled, blue once something around it disables it.
+    private struct EnabledProbe: View {
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            ComponentDirection.probe(isEnabled ? ComponentDirection.red : ComponentDirection.blue)
+        }
+    }
+
+    @Test(
+        "A row's accessory comes after its content, outside the button, in every theme and both directions",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func accessoryFollows(family: Theme.Family, direction: LayoutDirection) throws {
+        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "upi")], selection: .constant("upi")) { _ in
+            ComponentDirection.probe(ComponentDirection.red)
+        }
+        .rowAccessory { _ in
+            ComponentDirection.probe(ComponentDirection.blue)
+        }
+        .frame(width: 280)
+        try ComponentDirection.expect(
+            ComponentDirection.red,
+            before: ComponentDirection.blue,
+            in: group,
+            family: family,
+            direction: direction
+        )
+    }
+
+    /// An address that can't be delivered to can still be edited: its row's Edit sits outside the button the row
+    /// disables and dims.
+    @Test("A row that can't be chosen leaves its accessory enabled and at full strength")
+    func accessoryOutsideButton() throws {
+        let group = ChoiceGroup(String("Pay with"), options: Self.methods, selection: .constant(nil)) { method in
+            Text(verbatim: method.id)
+        } disabledReason: { method in
+            Self.reason(method)
+        }
+        .rowAccessory { method in
+            if method.reason != nil {
+                EnabledProbe()
+            }
+        }
+        .frame(width: 280)
+        let pixels = try ComponentDirection.draw(group, in: .solid, direction: .leftToRight)
+        #expect(pixels.centreColumn(of: ComponentDirection.red) != nil, "enabled, and not dimmed with its row")
+        #expect(pixels.centreColumn(of: ComponentDirection.blue) == nil, "the row's disabling doesn't reach it")
+    }
+
+    @Test("With an accessory each row is still chosen by activation, and the accessory keeps its own words")
+    func accessoryWords() throws {
+        let chosen = HeldValue<String?>(nil)
+        let group = ChoiceGroup(String("Pay with"), options: Self.methods, selection: chosen.binding) { method in
+            Text(verbatim: method.id)
+        }
+        .rowAccessory { _ in
+            IconButton(Text(verbatim: "Edit"), systemImage: "pencil") {}
+        }
+        let drawn = DrawnAccessibility(group)
+        let edit = IconButton(Text(verbatim: "Edit"), systemImage: "pencil") {}.accessibility
+        #expect(drawn.applied.filter { $0 == edit }.count == Self.methods.count, "one Edit for each row")
+        try drawn.activate { $0.activation == ViewAccessibility.ActionValue(1) }
+        #expect(chosen.value == "card")
+    }
+
     @Test("Its spacing and each row's padding come from its tokens, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

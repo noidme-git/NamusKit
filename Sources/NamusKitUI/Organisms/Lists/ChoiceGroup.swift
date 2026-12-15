@@ -10,7 +10,9 @@ import SwiftUI
 /// options: with one allowed, a tap moves the choice, and a tap on the chosen row keeps it, as a radio button does;
 /// with several, a tap chooses or clears its row. A row the app gives a reason for is disabled: it's dimmed, all but
 /// its reason, which shows under its content, and it can't be chosen, though with several allowed a person can clear
-/// it. The rows sit on one card, divided by separators, and mirror in right-to-left languages.
+/// it. The rows sit on one card, divided by separators, and mirror in right-to-left languages. With
+/// ``rowAccessory(_:)``, each row ends in the app's accessory, such as an Edit button, outside the button that chooses
+/// it.
 ///
 /// ```swift
 /// ChoiceGroup("Pay with", options: methods, selection: $methodID) { method in
@@ -38,17 +40,20 @@ import SwiftUI
 /// Don't use it for a short choice that fits on chips, such as a size: that's a ``ChipGroup``. Don't use it for a
 /// long list people search, such as countries: that's a list with search.
 ///
-/// - Made of: a ``ChoiceRow`` for each option, each a button with a ``SelectionMark`` and the app's content, between
-///   ``Separator``s on the card `surface(_:)`, under the title in a text role, with a ``TextMarkRoom``.
+/// - Made of: a ``ChoiceRow`` for each option, each a button with a ``SelectionMark`` and the app's content, and the
+///   app's accessory after it where it gives one, between ``Separator``s on the card `surface(_:)`, under the title in
+///   a text role, with a ``TextMarkRoom``.
 /// - Used by: ``FacetSection``, ``ReportForm``'s reasons, and an app's payment, delivery slot, address and report
 ///   pickers.
-public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
+public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: View {
     private let title: Text
     private let options: [Option]
     private let selection: OptionSelection<Option.ID>
     private let disabledReason: (Option) -> Text?
     private let row: (Option) -> Row
     private let showsTitle: Bool
+    /// What follows each option's row, outside its button; nil for nothing.
+    private let accessory: ((Option) -> Accessory)?
 
     /// Creates a group of which one row may be chosen, titled by a localized string from the app's main bundle.
     ///
@@ -65,7 +70,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Option.ID?>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(Text(titleKey), options: options, selection: selection, row: row, disabledReason: disabledReason)
     }
 
@@ -77,7 +82,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Option.ID?>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(Text(titleResource), options: options, selection: selection, row: row, disabledReason: disabledReason)
     }
 
@@ -89,7 +94,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Option.ID?>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(Text(title), options: options, selection: selection, row: row, disabledReason: disabledReason)
     }
 
@@ -100,7 +105,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Option.ID?>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(
             title: title,
             options: options,
@@ -124,7 +129,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Set<Option.ID>>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(Text(titleKey), options: options, selection: selection, row: row, disabledReason: disabledReason)
     }
 
@@ -136,7 +141,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Set<Option.ID>>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(Text(titleResource), options: options, selection: selection, row: row, disabledReason: disabledReason)
     }
 
@@ -148,7 +153,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Set<Option.ID>>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(Text(title), options: options, selection: selection, row: row, disabledReason: disabledReason)
     }
 
@@ -159,7 +164,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         selection: Binding<Set<Option.ID>>,
         @ViewBuilder row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) {
+    ) where Accessory == EmptyView {
         self.init(
             title: title,
             options: options,
@@ -180,6 +185,27 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text?,
         showsTitle: Bool = true
+    ) where Accessory == EmptyView {
+        self.init(
+            title: title,
+            options: options,
+            selection: selection,
+            row: row,
+            disabledReason: disabledReason,
+            showsTitle: showsTitle,
+            accessory: nil
+        )
+    }
+
+    /// Creates a group choosing into `selection`, with `accessory`, where there is one, after each row's button.
+    private init(
+        title: Text,
+        options: [Option],
+        selection: OptionSelection<Option.ID>,
+        row: @escaping (Option) -> Row,
+        disabledReason: @escaping (Option) -> Text?,
+        showsTitle: Bool,
+        accessory: ((Option) -> Accessory)?
     ) {
         self.title = title
         self.options = options
@@ -187,6 +213,36 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         self.disabledReason = disabledReason
         self.row = row
         self.showsTitle = showsTitle
+        self.accessory = accessory
+    }
+
+    /// This group with `accessory` after each row, outside the button that chooses it, such as an Edit button beside a
+    /// saved address: a tap on it is its own, never a choice, and VoiceOver reads it as its own element after the row.
+    ///
+    /// ```swift
+    /// ChoiceGroup("Deliver to", options: addresses, selection: $addressID) { address in
+    ///     AddressCard(address)
+    /// } disabledReason: { address in
+    ///     delivers(to: address) ? nil : Text("Doesn't deliver here")
+    /// }
+    /// .rowAccessory { address in
+    ///     IconButton("Edit", systemImage: "pencil") { editing = address }
+    /// }
+    /// ```
+    ///
+    /// - Parameter accessory: What follows an option's row, such as an ``IconButton`` or a `Menu`.
+    public func rowAccessory<RowAccessory: View>(
+        @ViewBuilder _ accessory: @escaping (Option) -> RowAccessory
+    ) -> ChoiceGroup<Option, Row, RowAccessory> where Accessory == EmptyView {
+        ChoiceGroup<Option, Row, RowAccessory>(
+            title: title,
+            options: options,
+            selection: selection,
+            row: row,
+            disabledReason: disabledReason,
+            showsTitle: showsTitle,
+            accessory: accessory
+        )
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -240,7 +296,8 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
             ),
             index: index,
             padding: metrics.padding,
-            spacing: metrics.spacing
+            spacing: metrics.spacing,
+            accessory: accessory?(option)
         ) {
             ChoiceGroupLook.choose(
                 option.id,
