@@ -9,8 +9,8 @@ import Testing
 /// they draw stays inside their frame. See ``ScriptRenderingTests`` for the checks the script tests share.
 ///
 /// A price, a struck price, a countdown and a code are text, whose frame is its lines' box, so each is drawn inside the
-/// room the kit's views keep where words meet their edges (``TextMarkRoom``), as ``TextScripts`` draws the text atoms.
-/// A ring's value sits inside the ring, with room all round, so a ring is held to its own frame.
+/// room the kit's views keep where words meet their edges (``TextMarkRoom``), as the text atoms are, and checked by
+/// ``ComponentScripts``. A ring's value sits inside the ring, with room all round, so a ring is held to its own frame.
 extension ScriptRenderingMoleculeTests {
     /// The word for a kilogram in each language, a unit a price is given per, with no digits of its own.
     static let kilogram = ["hi": "किलो", "ta": "கிலோ", "te": "కిలో"]
@@ -34,15 +34,15 @@ extension ScriptRenderingMoleculeTests {
     func priceText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let lakh = Price(amount: 100_000, currencyCode: "INR")
         for emphasis in PriceText.Emphasis.allCases {
-            let price = PriceText(lakh, emphasis: emphasis)
-            try TextScripts.expectNativeDigits(price, sample: sample, textSize: textSize, "\(emphasis)")
+            let price = PriceText(lakh, emphasis: emphasis).textMarkRoom()
+            try ComponentScripts.expectNativeDigits(price, sample: sample, textSize: textSize, "\(emphasis)")
         }
         let unitPrice = try Self.unitPrice(in: sample)
         // "Free" has no digits, so beside it the two drawings can differ only by the unit price's.
-        let free = PriceText(Price(amount: 0, currencyCode: "INR"), unitPrice: unitPrice)
-        try TextScripts.expectNativeDigits(free, sample: sample, textSize: textSize, "the unit price")
-        let both = PriceText(Price(amount: 249, currencyCode: "INR"), unitPrice: unitPrice)
-        try TextScripts.expectInside(both, textSize: textSize, locale: sample.nativeDigits, "with its unit price")
+        let free = PriceText(Price(amount: 0, currencyCode: "INR"), unitPrice: unitPrice).textMarkRoom()
+        try ComponentScripts.expectNativeDigits(free, sample: sample, textSize: textSize, "the unit price")
+        let both = PriceText(Price(amount: 249, currencyCode: "INR"), unitPrice: unitPrice).textMarkRoom()
+        try ComponentScripts.expectInside(both, textSize: textSize, locale: sample.nativeDigits, "with its unit price")
     }
 
     @Test(
@@ -75,13 +75,15 @@ extension ScriptRenderingMoleculeTests {
     func originalPriceText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let mrp = Price(amount: 1_999, currencyCode: "INR")
         let original = OriginalPriceText(mrp, caption: Text(verbatim: sample.label))
-        try TextScripts.expectNativeDigits(original, sample: sample, textSize: textSize, "struck through")
+        let struck = original.textMarkRoom()
+        try ComponentScripts.expectNativeDigits(struck, sample: sample, textSize: textSize, "struck through")
         // As an app shows it, after the price people pay.
         let beside = HStack(alignment: .firstTextBaseline) {
             PriceText(Price(amount: 1_499, currencyCode: "INR"))
             original
         }
-        try TextScripts.expectInside(beside, textSize: textSize, locale: sample.nativeDigits, "beside the price")
+        .textMarkRoom()
+        try ComponentScripts.expectInside(beside, textSize: textSize, locale: sample.nativeDigits, "beside the price")
     }
 
     @Test(
@@ -110,7 +112,7 @@ extension ScriptRenderingMoleculeTests {
 
     /// A countdown's digits are the system's timer, counted as it's drawn, so its check compares the native drawing
     /// with drawings in Latin digits made just before and just after it, which must match
-    /// (``TextScripts/drawsNativeDigitsWhileCounting(_:sample:textSize:)``).
+    /// (``ComponentScripts/drawsNativeDigitsWhileCounting(_:sample:textSize:)``).
     @Test(
         "A countdown's time left is drawn in the script's own digits, running and ending soon, inside its frame",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
@@ -120,8 +122,8 @@ extension ScriptRenderingMoleculeTests {
         // Two hours, fourteen minutes and nine seconds left; then half an hour, inside the last hour it warns in.
         let left: [(String, TimeInterval)] = [("running", 8_049), ("ending soon", 1_800)]
         for (name, seconds) in left {
-            let countdown = CountdownText(until: .now.addingTimeInterval(seconds), endedText: endedText)
-            try TextScripts.expectNativeDigitsWhileCounting(countdown, sample: sample, textSize: textSize, name)
+            let countdown = CountdownText(until: .now.addingTimeInterval(seconds), endedText: endedText).textMarkRoom()
+            try ComponentScripts.expectNativeDigitsWhileCounting(countdown, sample: sample, textSize: textSize, name)
         }
         // With Differentiate Without Color, an hourglass leads the time once it's ending soon.
         let soon = CountdownText(until: .now.addingTimeInterval(1_800), endedText: endedText)
@@ -142,11 +144,17 @@ extension ScriptRenderingMoleculeTests {
     )
     func codeGroupsText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let code = CodeGroupsText("052171390645231098765432109876543210987654321098765432101234", groupLength: 5)
-        let native = try TextScripts.expectInside(code, textSize: textSize, locale: sample.nativeDigits, "as given")
-        let latin = try ScriptDrawing.draw(code.textMarkRoom(), textSize: textSize, locale: sample.latinDigits)
+            .textMarkRoom()
+        let native = try ComponentScripts.expectInside(
+            code,
+            textSize: textSize,
+            locale: sample.nativeDigits,
+            "as given"
+        )
+        let latin = try ScriptDrawing.draw(code, textSize: textSize, locale: sample.latinDigits)
         #expect(!ScriptDrawing.differ(native, latin), "the code's digits are drawn as given, never in the script's")
         // In half its width, fewer groups go to a row, every one of them whole.
-        try TextScripts.expectWhole(code, textSize: textSize, locale: sample.nativeDigits, "in a narrow space")
+        try ComponentScripts.expectWhole(code, textSize: textSize, locale: sample.nativeDigits, "in a narrow space")
     }
 
     @Test(

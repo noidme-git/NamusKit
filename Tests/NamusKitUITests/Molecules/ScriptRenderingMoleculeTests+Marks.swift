@@ -24,7 +24,10 @@ extension ScriptRenderingMoleculeTests {
             let line = try ScriptDrawing.draw(badge, textSize: textSize, locale: locale)
             let narrow = try ScriptDrawing.draw(badge, textSize: textSize, locale: locale, width: width)
             #expect(line.pixels.isVisible(inside: line.frame), "\(kind): draws")
-            #expect(TextScripts.keepsInk(of: line, in: narrow), "\(kind): cut short at \(width) points")
+            #expect(
+                ScriptDrawing.keepsInk(narrow.pixels.ink, of: line.pixels.ink),
+                "\(kind): cut short at \(width) points"
+            )
             try Self.withBadgeRoomAwaited {
                 #expect(!line.overflows, "drawn outside the view: \(kind)")
                 #expect(!narrow.overflows, "drawn outside the view at \(width) points: \(kind)")
@@ -230,7 +233,7 @@ extension ScriptRenderingMoleculeTests {
         let narrow = try Self.coverLabelInk(sample.title, textSize: textSize) {
             picture.frame(width: width, height: Self.photo.height).concealed(true, label: $0)
         }
-        #expect(Double(narrow.count) >= Double(wide.count) * 0.97, "the label is cut short at \(width) points")
+        #expect(ScriptDrawing.keepsInk(narrow.count, of: wide.count), "the label is cut short at \(width) points")
         #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the label draws over the lock or its panel")
         // A line of text is too short for the label: the lock shows alone, and none of the label.
         let line = try Self.coverLabelInk(sample.title, textSize: textSize) {
