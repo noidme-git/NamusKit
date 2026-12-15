@@ -39,6 +39,25 @@ extension ScriptRenderingTests {
             try TextScripts.expectNativeDigits(count, sample: sample, textSize: textSize, name)
         }
     }
+
+    /// 4 December 2020 at 17:07 UTC: a date long past, so a day is written as its full date whenever the test runs.
+    static let longAgo = Date(timeIntervalSince1970: 1_607_101_620)
+
+    @Test(
+        "A time and a day are drawn in the script's own digits, and today in the language's own word",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func timestampText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        for style in [TimestampText.Style.time, .day] {
+            let stamp = TimestampText(Self.longAgo, style: style)
+                .environment(\.timeZone, .gmt)
+                .environment(\.calendar, Calendar(identifier: .gregorian))
+            try TextScripts.expectNativeDigits(stamp, sample: sample, textSize: textSize, "\(style)")
+        }
+        // Today has no digits: whatever day the test runs on, the style names it in a word.
+        let today = TimestampText(.now, style: .day)
+        try TextScripts.expectInside(today, textSize: textSize, locale: sample.nativeDigits, "today")
+    }
 }
 
 /// How the script tests check a text atom: drawn inside the room the kit's views keep around words, in a sample's
