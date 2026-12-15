@@ -172,6 +172,60 @@ extension ScriptRenderingMoleculeTests {
         }
     }
 
+    @Test(
+        "The words under a ring show whole, wrapped in a narrow space, inside its frame, over neither ring nor value",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func ringLabels(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try Self.checkRingWords("gauge", sample: sample, textSize: textSize) { title in
+            Gauge(value: 0.6) {
+                title
+            } currentValueLabel: {
+                Text(0.6, format: .percent)
+            }
+            .gaugeStyle(.ring)
+        }
+        try Self.checkRingWords("progress", sample: sample, textSize: textSize) { title in
+            ProgressView(value: 0.4) {
+                title
+            } currentValueLabel: {
+                Text(0.4, format: .percent)
+            }
+            .progressViewStyle(.ring)
+        }
+    }
+
+    /// The rings whose words wait for the room ``TextMarkRoom`` keeps below them: RingProgressViewStyle changes on
+    /// the organisms branches too, so it takes the room after that merge. Until then, where the words' own marks
+    /// reach past a frame, as Tamil's and Telugu's below the line do, they're drawn past its bottom edge. Once it has
+    /// the room, empty this: the known issue fails until it's gone.
+    static let ringWordsAwaitingMerge: Set<String> = ["progress"]
+
+    /// Checks, as ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)`` does, that `sample`'s title shows whole
+    /// under the ring `make` builds around it, wrapped in a label's narrow space; a ring in
+    /// ``ringWordsAwaitingMerge`` may draw words whose marks reach past a frame past its own.
+    private static func checkRingWords(
+        _ name: String,
+        sample: ScriptSample,
+        textSize: DynamicTypeSize,
+        make: (Text) -> some View
+    ) throws {
+        let width = ScriptRenderingTests.labelWidth
+        guard ringWordsAwaitingMerge.contains(name) else {
+            try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width, make: make)
+            return
+        }
+        let bare = try ScriptDrawing.draw(Text(verbatim: sample.title).textRole(.footnote), textSize: textSize)
+        let marksPassAFrame = bare.overflows
+        try withKnownIssue("\(name): its words take their room after the organisms merge") {
+            try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width, make: make)
+        } when: {
+            marksPassAFrame
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("drawn outside the view") }
+        }
+    }
+
     /// Checks the value 60% inside the ring `make` builds around it: at each control size it's inside the ring's hole,
     /// over none of the ring, or not drawn at all where it can't fit even shrunk; in a ring of the regular size it
     /// shows, in the script's own digits.
