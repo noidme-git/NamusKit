@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// The app passes everything it shows: the logo as an image of its own, the words, and the fee as a ``Price``; the
 /// kit draws them and takes no payment. The fee shows beside the name, "₹40 fee", in the person's locale, so a cost
-/// is seen before the method is chosen. The ``ChoiceGroup`` around the row draws its mark, takes the tap, and shows why
+/// is seen before the method is chosen; a fee of zero adds nothing, so it shows as no fee. The ``ChoiceGroup`` around the row draws its mark, takes the tap, and shows why
 /// it can't be chosen where the app gives a reason. The logo grows with the text, up to twice its size, and at the
 /// accessibility text sizes the badge and the fee go under the name.
 ///
@@ -47,7 +47,7 @@ public struct PaymentMethodRow: View {
     ///   - titleKey: The method's name, such as "UPI".
     ///   - logo: Its logo, from the app; none by default.
     ///   - detail: A line about it, such as "Pay by any UPI app"; none by default.
-    ///   - fee: What choosing it adds to the price; none by default.
+    ///   - fee: What choosing it adds to the price; none by default. A fee of zero shows as none.
     ///   - badge: A word set apart beside it, such as "Popular"; none by default.
     public init(
         _ titleKey: LocalizedStringKey,
@@ -89,13 +89,13 @@ public struct PaymentMethodRow: View {
     ///   - title: The method's name.
     ///   - logo: Its logo, from the app; none by default.
     ///   - detail: A line about it; none by default.
-    ///   - fee: What choosing it adds to the price; none by default.
+    ///   - fee: What choosing it adds to the price; none by default. A fee of zero shows as none.
     ///   - badge: A word set apart beside it; none by default.
     public init(_ title: Text, logo: Image? = nil, detail: Text? = nil, fee: Price? = nil, badge: Text? = nil) {
         self.title = title
         self.logo = logo
         self.detail = detail
-        self.fee = fee
+        self.fee = PaymentMethodRowLook.shownFee(fee)
         self.badge = badge
     }
 
@@ -134,6 +134,13 @@ public struct PaymentMethodRow: View {
 
 /// What a payment method's row says of its fee.
 enum PaymentMethodRowLook {
+    /// The fee a row shows: `fee`, or none where it's zero, since a method that adds nothing has no cost to see before
+    /// it's chosen, and "₹0 fee" would read as one.
+    static func shownFee(_ fee: Price?) -> Price? {
+        guard let fee, fee.amount != 0 else { return nil }
+        return fee
+    }
+
     /// "₹40 fee": what choosing a method adds, its amount written in `style`.
     static func feeWords(_ fee: Price, style: Decimal.FormatStyle.Currency) -> LocalizedStringResource {
         LocalizedStringResource(

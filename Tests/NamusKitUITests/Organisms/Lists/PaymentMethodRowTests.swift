@@ -26,6 +26,17 @@ struct PaymentMethodRowTests {
             .contains("fee"))
     }
 
+    @Test("A fee of zero shows as no fee: the row neither draws nor reads one")
+    func zeroFee() {
+        let zero = Price(amount: 0, currencyCode: "INR")
+        #expect(PaymentMethodRowLook.shownFee(zero) == nil)
+        #expect(PaymentMethodRowLook.shownFee(Self.fee) == Self.fee)
+        #expect(PaymentMethodRowLook.shownFee(nil) == nil)
+        let applied = AppliedAccessibilityReading.values(in: PaymentMethodRow(String("UPI"), fee: zero))
+        #expect(!applied.contains(PaymentMethodRowLook.feeAccessibility(zero)), "no \"0 Indian rupees fee\"")
+        #expect(applied.contains(ListRow<EmptyView, EmptyView>.accessibility), "the row itself still reads")
+    }
+
     @Test("In a choice group, the row is the content of a button heard as selected while it's chosen")
     func inChoiceGroup() {
         struct Method: Identifiable {
