@@ -96,8 +96,9 @@ struct RatingBreakdownTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        // Drawn narrower than the frame: the themes that raise cards cast a shadow past the card's sides.
         try ComponentDirection.expectDraws(
-            RatingBreakdown(Self.summary, selection: .constant(5)) {},
+            RatingBreakdown(Self.summary, selection: .constant(5)) {}.frame(width: 240),
             width: 280,
             height: 420,
             family: family,
