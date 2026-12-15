@@ -101,7 +101,8 @@ extension Linker {
     // bounds the state a control binds, is followed instead: into the state written from it and the parameters given
     // it, where it gates as a remote value does.
 
-    /// A named part a search for guarded effects has entered, so a cycle of lists, alerts or fragments ends.
+    /// A named part a search for guarded effects has entered, so it's entered once: a cycle of lists, alerts or
+    /// fragments ends, and a part many ways reach is searched once.
     enum EffectSource: Hashable {
         /// One of the screen's named action lists.
         case list(Identifier)
@@ -141,58 +142,95 @@ extension Linker {
     /// Whether an action list, or a list it runs or an alert it shows, has an effect a remote value can't guard:
     /// navigating, opening a link, using a capability, or writing state.
     ///
+    /// - Parameter screen: The screen whose named lists and alerts are followed; nil in a fragment, which has none.
+    func containsGuardedEffect(_ actions: [Action], in screen: ScreenDefinition?) -> Bool {
+        containsGuardedEffect(from: .actions(actions), in: screen, entered: [])
+    }
+
+    /// Whether a fragment's body, or a fragment it inserts, has an effect a remote value can't guard: an action with
+    /// one, or a property bound to state, which writes it.
+    func containsGuardedEffect(inFragment id: Identifier) -> Bool {
+        guard let fragment = project.fragments[id] else { return false }
+        return containsGuardedEffect(from: .node(fragment.value.body), in: nil, entered: [.fragment(id)])
+    }
+
+    /// A part a search for guarded effects has still to look at.
+    private enum PendingPart {
+        /// An action list.
+        case actions([Action])
+        /// A node, which only a fragment's body holds here: actions hold no nodes.
+        case node(Node)
+    }
+
+    /// The search behind both. It keeps the parts it has still to look at in a list, not on the thread's stack, so
+    /// a deep tree or a long chain of fragments can't exhaust the stack, and it enters each list, alert and fragment
+    /// once: what's inside one doesn't depend on the way in, so a part many ways reach, such as a fragment each
+    /// level of a chain inserts twice, is looked at once.
+    ///
     /// - Parameters:
-    ///   - screen: The screen whose named lists and alerts are followed; nil in a fragment, which has none.
-    ///   - visited: The lists, alerts and fragments already entered.
-    func containsGuardedEffect(
+    ///   - screen: The screen whose named lists and alerts are followed; nil in a fragment.
+    ///   - entered: The lists, alerts and fragments not to enter again.
+    private func containsGuardedEffect(
+        from start: PendingPart,
+        in screen: ScreenDefinition?,
+        entered: Set<EffectSource>
+    ) -> Bool {
+        var entered = entered
+        var pending = [start]
+        while let part = pending.popLast() {
+            let isFound = switch part {
+            case .actions(let actions): hasGuardedEffect(actions, in: screen, pending: &pending, entered: &entered)
+            case .node(let node): hasGuardedEffect(node, pending: &pending, entered: &entered)
+            }
+            if isFound { return true }
+        }
+        return false
+    }
+
+    /// Whether an action in a list has an effect a remote value can't guard; adds the lists and alerts the others
+    /// lead to, and what follows them, to `pending`.
+    private func hasGuardedEffect(
         _ actions: [Action],
         in screen: ScreenDefinition?,
-        visited: Set<EffectSource> = []
+        pending: inout [PendingPart],
+        entered: inout Set<EffectSource>
     ) -> Bool {
-        actions.contains { action in
+        for action in actions {
             switch action.effect {
             case .push, .present, .selectTab, .setState, .resetState:
                 return true
             case .run(let name):
-                guard !visited.contains(.list(name)), let list = screen?.actionLists[name] else { return false }
-                return containsGuardedEffect(list, in: screen, visited: visited.union([.list(name)]))
+                if let list = screen?.actionLists[name], entered.insert(.list(name)).inserted {
+                    pending.append(.actions(list))
+                }
             case .showAlert(let name):
-                guard !visited.contains(.alert(name)), let alert = screen?.alerts[name] else { return false }
-                let inside = visited.union([.alert(name)])
-                return alert.options.contains { containsGuardedEffect($0.actions, in: screen, visited: inside) }
+                if let alert = screen?.alerts[name], entered.insert(.alert(name)).inserted {
+                    pending += alert.options.map { .actions($0.actions) }
+                }
             default:
                 if action.effect.capability != nil { return true }
-                return [action.onSuccess, action.onFailure, action.onCompletion].contains {
-                    containsGuardedEffect($0, in: screen, visited: visited)
-                }
+                pending += [action.onSuccess, action.onFailure, action.onCompletion].map { .actions($0) }
             }
         }
+        return false
     }
 
-    /// Whether a node, what it holds, or a fragment it inserts has an effect a remote value can't guard: an action
-    /// with one, or a property bound to state, which writes it.
-    ///
-    /// - Parameters:
-    ///   - screen: The screen whose named lists and alerts the node's actions follow; nil in a fragment.
-    ///   - visited: The lists, alerts and fragments already entered.
-    func containsGuardedEffect(
+    /// Whether a node has a property bound to state, which writes it; adds its actions, the fragment it inserts and
+    /// the nodes it holds to `pending`.
+    private func hasGuardedEffect(
         _ node: Node,
-        in screen: ScreenDefinition?,
-        visited: Set<EffectSource> = []
+        pending: inout [PendingPart],
+        entered: inout Set<EffectSource>
     ) -> Bool {
-        if node.properties.values.contains(where: \.isBinding)
-            || node.events.values.contains(where: { containsGuardedEffect($0, in: screen, visited: visited) })
-            || node.accessibility.actions.contains(where: {
-                containsGuardedEffect($0.actions, in: screen, visited: visited)
-            }) {
-            return true
+        if node.properties.values.contains(where: \.isBinding) { return true }
+        pending += node.events.values.map { .actions($0) }
+        pending += node.accessibility.actions.map { .actions($0.actions) }
+        if let id = node.insertedFragment, let fragment = project.fragments[id],
+           entered.insert(.fragment(id)).inserted {
+            pending.append(.node(fragment.value.body))
         }
-        if node.type == .fragment, case .literal(.string(let name))? = node.properties["fragment"],
-           let id = Identifier(rawValue: name), !visited.contains(.fragment(id)), let fragment = project.fragments[id],
-           containsGuardedEffect(fragment.value.body, in: nil, visited: visited.union([.fragment(id)])) {
-            return true
-        }
-        return node.containedNodes.contains { containsGuardedEffect($0, in: screen, visited: visited) }
+        pending += node.containedNodes.map { .node($0) }
+        return false
     }
 }
 

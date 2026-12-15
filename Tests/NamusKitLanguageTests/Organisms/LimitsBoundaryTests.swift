@@ -335,6 +335,16 @@ extension LimitsBoundaryTests {
             #expect(read(items, as: .list(.integer), limits(\.itemsPerPage, 3)) == .list([.integer(1), .integer(2), .integer(3)]))
             #expect(read(items, as: .list(.integer), limits(\.itemsPerPage, 2)) == nil)
         },
+        Bound(name: "itemsPerList") {
+            // A list gathered from pages, given leave to hold as many items as it likes.
+            let items = Value.list([.integer(1), .integer(2), .integer(3)])
+            let gathered = { (limits: Limits) in
+                var gatherer = reader(limits)
+                return gatherer.read(items, as: .list(.integer), maximumItems: .max)
+            }
+            #expect(gathered(limits(\.itemsPerList, 3)) == items)
+            #expect(gathered(limits(\.itemsPerList, 2)) == nil)
+        },
         Bound(name: "contentStringLength") {
             #expect(read(.string("abc"), as: .string, limits(\.contentStringLength, 3)) == .string("abc"))
             #expect(read(.string("abc"), as: .string, limits(\.contentStringLength, 2)) == nil)

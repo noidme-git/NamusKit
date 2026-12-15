@@ -160,9 +160,7 @@ extension Linker {
     /// The parameters of the fragment a `Fragment` node names; nil for any other node, or a fragment that isn't
     /// there.
     private func fragmentParameters(of node: Node) -> [Identifier: ValueType]? {
-        guard node.type == .fragment, case .literal(.string(let text))? = node.properties["fragment"],
-              let id = Identifier(rawValue: text)
-        else { return nil }
+        guard let id = node.insertedFragment else { return nil }
         return project.fragments[id]?.value.parameters
     }
 }

@@ -154,10 +154,17 @@ enum TestVocabulary {
             result: .bool,
             effects: [.money]
         ) { _ in .bool(true) },
-        // A search over a person's notes: its matches are as sensitive as the query.
+        // A search over a person's notes: its kit states its matches are as sensitive as the query.
         Capability(
             "note.find",
             parameters: [ParameterDeclaration("text", .string, isSensitive: true)],
+            result: .string,
+            resultSensitivity: .followsArguments,
+            effects: [.storage]
+        ) { _ in .string("") },
+        // A summary of a person's notes, whose registration doesn't say how sensitive it is.
+        Capability(
+            "note.summary",
             result: .string,
             effects: [.storage]
         ) { _ in .string("") },

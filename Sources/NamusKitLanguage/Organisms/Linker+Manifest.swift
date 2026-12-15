@@ -122,20 +122,40 @@ extension Linker {
             }
         }
 
-        for (index, name) in app.capabilities.enumerated()
-        where !Capability.builtInNames.contains(name) && vocabulary.capabilities[name] == nil {
-            report(
-                .capabilityNotRegistered,
-                file: file,
-                at: root.appending("capabilities").appending(index),
-                """
-                No kit and nothing in the app's Swift registers \(name), so the app can't use it. Register it, or \
-                remove it.
-                """,
-                naming: name.rawValue,
-                among: vocabulary.capabilities.keys.map(\.rawValue) + Capability.builtInNames.map(\.rawValue)
-            )
+        for (index, name) in app.capabilities.enumerated() where !Capability.builtInNames.contains(name) {
+            let pointer = root.appending("capabilities").appending(index)
+            if !Action.isCapabilityName(name.rawValue) {
+                report(.reservedName, file: file, at: pointer, Self.reservedCapabilityMessage(name))
+            } else if vocabulary.capabilities[name] == nil {
+                report(
+                    .capabilityNotRegistered,
+                    file: file,
+                    at: pointer,
+                    """
+                    No kit and nothing in the app's Swift registers \(name), so the app can't use it. Register it, or \
+                    remove it.
+                    """,
+                    naming: name.rawValue,
+                    among: vocabulary.capabilities.keys.map(\.rawValue) + Capability.builtInNames.map(\.rawValue)
+                )
+            }
         }
+    }
+
+    /// Why the manifest can't declare `name`, a name the language keeps for its own actions: one of those actions,
+    /// which needs no declaration, or a name in their areas, where no capability is ever registered.
+    private static func reservedCapabilityMessage(_ name: QualifiedName) -> String {
+        if Action.builtInNames.contains(name.rawValue) {
+            return """
+                \(name) is one of the language's own actions, not a capability, so the app doesn't declare it. \
+                Remove it.
+                """
+        }
+        let areas = Action.builtInAreas.sorted().joined(separator: ", ")
+        return """
+            \(name) is in an area of the language's own actions (\(areas)), where no capability is registered. Remove \
+            it, or declare the capability under its kit's own area.
+            """
     }
 
     /// The limits on backends, image hosts, links and deep links, and each link's address.

@@ -142,6 +142,7 @@ import Testing
         ]
         table.records["#screen"] = [
             "rows": .init(type: .list(.record("Row")), isSensitive: false),
+            "ids": .init(type: .list(.id), isSensitive: false),
             "query": .init(type: .string, isSensitive: true),
             "count": .init(type: .integer, isSensitive: false),
             "secretCount": .init(type: .integer, isSensitive: true),
@@ -193,20 +194,33 @@ import Testing
     }
 
     /// A selection a sensitive value made, and everything computed from it, each of which a selection by a value
-    /// that isn't sensitive leaves alone.
+    /// that isn't sensitive leaves alone: every list function, with the sensitive value in each argument it takes
+    /// (the list, the predicate, the term, the zero, the value looked for and the count), and the selections nested.
     static let selections = [
         "filter(screen.rows, it.id == screen.secretID)",
         "count(filter(screen.rows, it.id == screen.secretID))",
+        "count(screen.rows, it.id == screen.secretID)",
         "isEmpty(filter(screen.rows, it.id == screen.secretID))",
         "first(filter(screen.rows, it.id == screen.secretID))",
         "last(filter(screen.rows, it.id == screen.secretID))",
         "filter(screen.rows, it.id == screen.secretID)[0]",
+        "any(screen.rows, it.id == screen.secretID)",
+        "all(screen.rows, it.id == screen.secretID)",
         "any(filter(screen.rows, it.id == screen.secretID), it.id == 'p-1')",
         "all(filter(screen.rows, it.id == screen.secretID), it.id == 'p-1')",
+        "sum(filter(screen.rows, it.id == screen.secretID), length(it.id))",
+        "sum(screen.rows, it.id == screen.secretID ? 1 : 0)",
+        "sum(screen.rows, length(it.id), screen.secretCount)",
+        "contains(filter(screen.ids, it == screen.secretID), 'p-1')",
+        "contains(screen.ids, screen.secretID)",
         "count(filter(filter(screen.rows, it.id == screen.secretID), it.id != 'p-1'))",
+        "take(filter(screen.rows, it.id == screen.secretID), 2)",
         "take(screen.rows, screen.secretCount)",
+        "take(screen.rows, screen.secretCount)[0]",
         "count(take(screen.rows, screen.secretCount))",
-        "first(take(screen.rows, screen.secretCount))"
+        "isEmpty(take(screen.rows, screen.secretCount))",
+        "first(take(screen.rows, screen.secretCount))",
+        "filter(take(screen.rows, screen.secretCount), it.id != 'p-1')"
     ]
 
     @Test(arguments: selections)

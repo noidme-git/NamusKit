@@ -110,8 +110,8 @@ extension ActionRunner {
 
     /// Runs `api.send`: sends the request the endpoint `endpoint` declares, with `arguments` computed and checked,
     /// through the app's ``BackendClient``, for at most the endpoint's `timeout`, or else the limits' timeout for
-    /// `api.send`, and reads the response as the endpoint's declared type through NamusKitLanguage's
-    /// `ContentDecoder`, which `then` reads as `result`.
+    /// `api.send`, and reads the response as the endpoint's declared type through the runtime's `ContentDecoder`,
+    /// which `then` reads as `result`.
     func send(_ endpoint: QualifiedName, arguments: [Identifier: ArgumentValue], from origin: Origin) async -> Outcome {
         let name: QualifiedName = "api.send"
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
@@ -125,7 +125,7 @@ extension ActionRunner {
         }
         let limits = runtime.configuration.limits
         let timeout = limits.timeout(forEndpoint: endpoint, in: runtime.app, otherwise: limits.capabilityTimeout)
-        let decoder = ContentDecoder(app: runtime.app, log: runtime.configuration.log)
+        let decoder = runtime.content
         do {
             let body = try await Deadline.run(
                 within: timeout,
