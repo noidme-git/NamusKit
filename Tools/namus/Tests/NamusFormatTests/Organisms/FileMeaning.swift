@@ -4,12 +4,12 @@ import NamusSyntax
 /// canonical form can be compared.
 ///
 /// ``tree`` is FP2's syntax tree without comments, blank lines and positions, with the changes of 6.2 that have one
-/// result made: no line end, no trailing comma, no empty argument list before a call's block, no source's type, each
-/// literal as 6.9 writes it. Every other comma stays, so a comma the printer adds or loses between two elements shows.
-/// Where 6.2 lets the formatter reorder (members, the items of a call's block, an alert and an example, modifiers,
-/// imports), each list's items are put in an order of their own that keeps the order of items of one kind. So a tree
-/// and its canonical form give the same text, while one that loses an item, adds one, or moves a statement past another
-/// doesn't.
+/// result made: no line end, no trailing comma, no empty argument list before a call's block, no source's type, no
+/// `try` before `await`, each literal as 6.9 writes it. Every other comma stays, so a comma the printer adds or loses
+/// between two elements shows. Where 6.2 lets the formatter reorder (members, the items of a call's block, an alert and
+/// an example, modifiers, imports), each list's items are put in an order of their own that keeps the order of items of
+/// one kind. So a tree and its canonical form give the same text, while one that loses an item, adds one, or moves a
+/// statement past another doesn't.
 ///
 /// ``comments`` is FP4's comments: each one's text as 6.9 writes it, after where it stands (6.8), read from the
 /// tokens beside it: the item it leads, the innermost item it ends, the list it dangles in, or the file's header.
@@ -141,6 +141,7 @@ private struct TreeIndex {
         var children = node.children
         if node.kind == .viewCall { children = withoutEmptyArgumentsBeforeABlock(children) }
         if node.kind == .sourceMember { children = withoutWrittenType(children) }
+        if node.kind == .effectCall { children = withoutTryBeforeAwait(children) }
         let reordered = Self.reorderedLists.contains(node.kind)
         var parts: [String] = []
         var items: [(key: String, meaning: String)] = []
@@ -384,5 +385,14 @@ private extension TreeIndex {
             if case .node(let node) = child { nodes[node].kind == .typeSpec } else { false }
         }), type > 0, case .token(let colon) = children[type - 1], punctuator(colon) == .colon else { return children }
         return Array(children[..<(type - 1)] + children[(type + 1)...])
+    }
+
+    /// An effect call's children without a `try` that stands directly before `await` (6.2 item 8); `try?` stays.
+    func withoutTryBeforeAwait(_ children: [Child]) -> [Child] {
+        children.enumerated().filter { offset, child in
+            guard case .token(let token) = child, text(token) == "try", offset + 1 < children.count,
+                  case .token(let next) = children[offset + 1] else { return true }
+            return text(next) != "await"
+        }.map(\.element)
     }
 }

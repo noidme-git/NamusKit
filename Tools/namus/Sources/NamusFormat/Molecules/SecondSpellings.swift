@@ -4,11 +4,13 @@ import NamusSyntax
 /// function per item of 6.2 that removes text, so a change to one of them is made here and nowhere else.
 ///
 /// What is left out never holds a comment (FP4): item 3 keeps an argument list that holds one, and a comment in a
-/// source's type stands inside an item, which is N1035 (6.8), so the file is refused before anything is printed.
+/// source's type or between `try` and `await` stands inside an item, which is N1035 (6.8), so the file is refused
+/// before anything is printed.
 enum SecondSpellings {
     /// The tokens of `tree`, besides line ends and the end of the file, that are not printed.
     static func leftOut(in tree: LayoutTree, gaps: Gaps) -> [Int] {
         trailingCommas(in: tree) + emptyArgumentsBeforeABlock(in: tree, gaps: gaps) + sourceTypes(in: tree)
+            + tryBeforeAwait(in: tree)
     }
 
     /// The brackets that close a CommaList.
@@ -48,6 +50,16 @@ enum SecondSpellings {
             let colon = tree.token(before: tree.nodes[type].first)
             guard tree.punctuator(colon) == .colon else { return [] }
             return Array(colon...tree.nodes[type].last)
+        }
+    }
+
+    /// Item 8: a `try` directly before `await`, `try await E`; `await` alone marks a call that finishes later
+    /// (8.11.2). `try?` stays.
+    private static func tryBeforeAwait(in tree: LayoutTree) -> [Int] {
+        tree.nodes.indices.filter { tree.kind($0) == .effectCall }.flatMap { node in
+            tree.childTokens(node).filter { token in
+                tree.text(token) == "try" && token + 1 < tree.tokens.count && tree.text(token + 1) == "await"
+            }
         }
     }
 }
