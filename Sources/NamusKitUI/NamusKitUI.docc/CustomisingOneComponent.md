@@ -32,6 +32,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``QuantityStepper`` | ``QuantityStepperTokens`` | The buttons' control size, the number's text role, spacing |
 | ``RangeSlider`` | ``RangeSliderTokens`` | The filled track's tone, whether the values show, the space between the values and the track |
 | ``RatingPicker`` | ``RatingPickerTokens`` | Spacing, the symbols' size, the chosen symbols' tone |
+| ``ScaleIndicator`` | ``ScaleIndicatorTokens`` | The marker's tone and size, the words' text role, the space between the line and the words |
 | ``SortMenu`` | ``SortMenuTokens`` | The symbol, the words' text role |
 | ``NumberPad`` | ``NumberPadTokens`` | The keys' control size, spacing, the keys' letters, how far the dots shake |
 | ``SuggestionChips`` | ``SuggestionChipsTokens`` | The symbol before each suggestion, spacing |
