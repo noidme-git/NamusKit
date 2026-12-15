@@ -162,24 +162,8 @@ struct ParserPropertyTests {
         (0..<Int.random(in: 0...64, using: &random)).map { _ in UInt8.random(in: 0...255, using: &random) }
     }
 
-    /// The source files of the vectors (spec 12.1) and of the shop example, each with its bytes.
-    private static let sourceFiles: [(path: String, bytes: [UInt8])] = {
-        let folders = ["vectors", "examples/shop"].map { Specification.folder.appending(path: $0) }
-        var files: [(path: String, bytes: [UInt8])] = []
-        for folder in folders {
-            let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
-            while let url = walk?.nextObject() as? URL {
-                guard url.pathExtension == "nms", let data = try? Data(contentsOf: url) else { continue }
-                files.append((String(url.path.dropFirst(Specification.folder.path.count + 1)), Array(data)))
-            }
-        }
-        return files.sorted { $0.path < $1.path }
-    }()
-
     /// The source files that read with no error, which mutations start from.
-    private static let validFiles: [[UInt8]] = sourceFiles.map(\.bytes).filter {
-        Parser.parse(SourceFile(path: "Any.nms", bytes: $0)).errors.isEmpty
-    }
+    private static let validFiles: [[UInt8]] = SourceCorpus.validFiles.map(\.bytes)
 
     /// A valid file broken by one to three edits at its tokens: one taken out, written twice, swapped with the next,
     /// or replaced by a piece, or a piece put before it.
@@ -234,9 +218,9 @@ struct ParserPropertyTests {
 
     // MARK: - The corpus
 
-    @Test func everyVectorInputAndTheShopExampleReadsWholeAndPrintsBack() throws {
-        try #require(Self.sourceFiles.count > 600)
-        for file in Self.sourceFiles {
+    @Test func everyVectorInputAndExampleReadsWholeAndPrintsBack() throws {
+        try #require(SourceCorpus.files.count > 600)
+        for file in SourceCorpus.files {
             #expect(Self.violation(file.bytes) == nil, "\(file.path)")
         }
     }

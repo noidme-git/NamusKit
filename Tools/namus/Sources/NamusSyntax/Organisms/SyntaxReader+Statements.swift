@@ -1,8 +1,9 @@
 // Statements (spec 5.7, 5.8, 5.10), picked by the start tables of 5.11.
 
 extension SyntaxReader {
-    /// Block[C] : `{` LinesOf(Statement[C])? `}`
-    mutating func block(_ context: Context) {
+    /// Block[C] : `{` LinesOf(Statement[C])? `}`. Gives the index of its `}`, or nil when reading found none.
+    @discardableResult
+    mutating func block(_ context: Context) -> Int? {
         bracedLines(.statements(context), as: .block)
     }
 

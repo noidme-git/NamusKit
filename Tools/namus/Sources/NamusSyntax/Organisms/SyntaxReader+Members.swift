@@ -42,16 +42,22 @@ extension SyntaxReader {
 
     /// The Identifier `body` and `{` at the start of a member (the member table of 5.11): N1051, with the span of
     /// `body`, found at the `{`, since a root view is written bare (5.4). The word is skipped and its block is read as
-    /// the views it holds, so reading goes on after it.
+    /// the views it holds, so reading goes on after it. Once the block's `}` is read, the error gets the fix that
+    /// unwraps the block, where ``BodyBlockFix`` finds it certain.
     private mutating func bodyBlock() {
         let word = position
+        let index = errors.count
         report(.bodyBlock, tokens[word].range, detectedAt: word + 1, rule: "5.4", found: text(word),
                message: "A root view is written bare, without `body { }`. Write the views of the block directly "
                 + "among the members, one level out.")
+        let reported = errors.count > index
         let marker = builder.start()
         advance()
         builder.finish(marker, as: .error)
-        block(.view)
+        guard let close = block(.view), reported,
+              let fix = BodyBlockFix.fix(in: lexed.source, word: tokens[word], open: tokens[word + 1],
+                                         close: tokens[close]) else { return }
+        attach(fix, toErrorAt: index)
     }
 
     /// The rows of the member table for an Identifier: by the token after it.

@@ -94,14 +94,23 @@ extension SyntaxReader {
         }
         report(code, tokens[index].range, detectedAt: point, rule: "5.12", found: found(index), message: message)
     }
+
+    /// Gives the error recorded at `index` in ``errors`` the fix `fix`, which was found after the error was
+    /// reported, once the rest of what the error is about had been read.
+    mutating func attach(_ fix: Diagnostic.Fix, toErrorAt index: Int) {
+        let error = errors[index]
+        errors[index] = SyntaxTree.ReadingError(diagnostic: error.diagnostic.fixed(by: fix),
+                                                detectionPoint: error.detectionPoint)
+    }
 }
 
 // MARK: - Lists
 
 extension SyntaxReader {
     /// Reads `{`, the items of `list` one per line, and `}`, as a node of `kind`. With `required`, the list has
-    /// at least one item.
-    mutating func bracedLines(_ list: LineList, as kind: SyntaxKind, required: Bool = false) {
+    /// at least one item. Gives the index of the `}` that ends the list, or nil when reading found none.
+    @discardableResult
+    mutating func bracedLines(_ list: LineList, as kind: SyntaxKind, required: Bool = false) -> Int? {
         if isNewline(position), isPunctuator(.openBrace, at: position + 1) {
             // N1032 at the `{` (5.12, step 1); the block is read as if it were on the line before.
             unexpected(expected: "`{`")
@@ -109,7 +118,7 @@ extension SyntaxReader {
         }
         guard isPunctuator(.openBrace, at: position) else {
             unexpected(expected: "`{`")
-            return
+            return nil
         }
         let marker = builder.start()
         let inner = depth[position] + 1
@@ -117,13 +126,16 @@ extension SyntaxReader {
         lists.append(list)
         lines(list, inner: inner, required: required)
         lists.removeLast()
+        var close: Int?
         if isPunctuator(.closeBrace, at: position), depth[position] == inner {
+            close = position
             advance()
             isRecovering = false
         } else {
             unexpected(expected: "`}`")
         }
         builder.finish(marker, as: kind)
+        return close
     }
 
     /// Reads the items of `list`, one per line (3.3, `LinesOf`), up to the `}` at depth `inner` or the end.
