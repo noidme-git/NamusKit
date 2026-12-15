@@ -10,7 +10,8 @@
 ///
 /// A bound on the work a definition or a formula takes says what was measured: the most the example apps in
 /// `docs/namus/examples` take of it, checked, and drawn on every screen with sample content, and what that leaves, as
-/// the baseline table in NamusKitRendererTesting's tests records it.
+/// the baseline table in NamusKitRendererTesting's tests records it. The sample content's lists are short, so a bound
+/// their rows make grow also says what one row more adds.
 public struct Limits: Hashable, Sendable {
     /// The limits a project is held to unless an app lowers some: the most each bound may be.
     public static let standard = Limits()
@@ -78,7 +79,8 @@ public struct Limits: Hashable, Sendable {
     /// equality compares, or 64 Unicode scalars of text a text function walks, so the budget bounds what a formula
     /// costs, nested lists included.
     ///
-    /// Measured: the example apps take at most 12, which leaves 9,988.
+    /// Measured: the example apps take at most 12, which leaves 9,988, with lists of at most 2 rows from the sample
+    /// content; one row more adds at most 5 steps to one evaluation.
     public var formulaSteps = 10_000 {
         didSet { Self.hold(formulaSteps, under: \.formulaSteps) }
     }

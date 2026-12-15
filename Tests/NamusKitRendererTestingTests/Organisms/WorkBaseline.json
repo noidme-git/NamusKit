@@ -16,6 +16,24 @@
         "rowsPerList" : 2,
         "runDepth" : 0
       },
+      "rowCosts" : {
+        "conversation" : {
+          "evaluations" : 8,
+          "exhausted" : 0,
+          "mostRows" : 1,
+          "mostSteps" : 0,
+          "nodes" : 7,
+          "steps" : 24
+        },
+        "inbox" : {
+          "evaluations" : 10,
+          "exhausted" : 0,
+          "mostRows" : 1,
+          "mostSteps" : 5,
+          "nodes" : 6,
+          "steps" : 29
+        }
+      },
       "screens" : {
         "conversation" : {
           "evaluations" : 19,
@@ -50,6 +68,24 @@
         "nodesPerScreen" : 20,
         "rowsPerList" : 2,
         "runDepth" : 1
+      },
+      "rowCosts" : {
+        "home" : {
+          "evaluations" : 3,
+          "exhausted" : 0,
+          "mostRows" : 1,
+          "mostSteps" : 0,
+          "nodes" : 2,
+          "steps" : 6
+        },
+        "product" : {
+          "evaluations" : 0,
+          "exhausted" : 0,
+          "mostRows" : 0,
+          "mostSteps" : 0,
+          "nodes" : 0,
+          "steps" : 0
+        }
       },
       "screens" : {
         "home" : {
@@ -137,5 +173,13 @@
       "limit" : 8,
       "measured" : 1
     }
+  },
+  "rowCost" : {
+    "evaluations" : 10,
+    "exhausted" : 0,
+    "mostRows" : 1,
+    "mostSteps" : 5,
+    "nodes" : 7,
+    "steps" : 29
   }
 }

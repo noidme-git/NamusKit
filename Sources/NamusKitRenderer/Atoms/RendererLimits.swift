@@ -16,7 +16,8 @@ import NamusKitLanguage
 ///
 /// A bound on the work a run or a list takes says what was measured: the most the example apps in
 /// `docs/namus/examples` take of it, drawn on every screen with sample content and their action lists walked as a run
-/// takes them, and what that leaves, as the baseline table in NamusKitRendererTesting's tests records it.
+/// takes them, and what that leaves, as the baseline table in NamusKitRendererTesting's tests records it. The sample
+/// content's lists are short, so a bound their rows make grow also says what one row more adds.
 public struct RendererLimits: Hashable, Sendable {
     /// The loosest limits this version of the renderer allows, which it runs with unless an app tightens some.
     public static let standard = RendererLimits()
@@ -80,7 +81,8 @@ public struct RendererLimits: Hashable, Sendable {
     }
     /// The most rows one `ForEach` draws. Rows past it are dropped and counted in the log, as duplicate keys are.
     ///
-    /// Measured: the example apps take at most 2, which leaves 9,998.
+    /// Measured: the example apps take at most 2, which leaves 9,998, with lists of at most 2 rows from the sample
+    /// content; one row more adds at most 7 nodes and 29 formula steps to drawing its screen.
     public var rowsPerList = 10_000 {
         didSet { Self.hold(rowsPerList, atMost: \.rowsPerList) }
     }

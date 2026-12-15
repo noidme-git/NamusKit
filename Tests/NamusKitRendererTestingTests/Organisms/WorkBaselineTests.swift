@@ -44,7 +44,7 @@ struct WorkBaselineTests {
         #expect(Set(table.limits.keys) == Set(MeasuredBound.all.map(\.name)))
         for bound in MeasuredBound.all {
             let source = try String(contentsOf: ExampleProjects.root.appending(path: bound.file), encoding: .utf8)
-            let sentence = MeasuredBound.sentence(for: try #require(table.limits[bound.name]))
+            let sentence = try #require(bound.sentence(in: table))
             #expect(
                 MeasuredBound.comment(of: bound.name, in: source).contains(sentence),
                 "\(bound.name) in \(bound.file) should say: \(sentence)"

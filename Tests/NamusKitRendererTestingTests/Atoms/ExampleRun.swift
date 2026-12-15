@@ -43,6 +43,12 @@ struct ExampleScreen: CustomTestStringConvertible, Sendable {
         RenderTree.Settings(layoutDirection: .rightToLeft),
         RenderTree.Settings(dynamicTypeSize: .accessibility5)
     ]
+
+    /// The work drawing the screen takes in `tree`, under `settings`.
+    @MainActor
+    func work(in tree: RenderTree, under settings: RenderTree.Settings) async -> RenderTree.Work {
+        await tree.work(of: screen, arguments: arguments, sensitiveArguments: sensitiveArguments, settings: settings)
+    }
 }
 
 /// The example apps run as a host runs them, with every source loaded from the sample content and the capabilities
@@ -58,6 +64,23 @@ enum ExampleRun {
         "chat.conversations": [.loaded(ChatContent.conversations)],
         "chat.timeline": [.loaded(ChatContent.timeline, hasMore: true)]
     ]
+
+    /// `data` with one row more in each list a source holds: a copy of the list's last row with an `id` of its own, so
+    /// the row keeps a key of its own, as a longer feed's would.
+    static func oneRowMore(in data: [QualifiedName: [DataSourceState]]) -> [QualifiedName: [DataSourceState]] {
+        data.mapValues { states in
+            states.map { state in
+                guard case .list(let rows)? = state.value, case .record(var row)? = rows.last,
+                      case .string(let id)? = row["id"] else {
+                    return state
+                }
+                row["id"] = .string("\(id)-more")
+                var longer = state
+                longer.value = .list(rows + [.record(row)])
+                return longer
+            }
+        }
+    }
 
     /// The example `name`, loaded with the examples' registrations: its lock is written for its files as they are.
     static func app(_ name: String) async throws -> ValidatedApp {
