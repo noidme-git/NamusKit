@@ -236,16 +236,17 @@ struct SignatureReading {
         }
     }
 
-    /// The theme files, the settings file's values and the catalog.
+    /// The theme files, the settings file's values and the catalog. A project whose manifest names no settings file
+    /// has none, so `settings` has no values (8.4.2).
     private func resources(_ project: ReadProject, into signatures: inout Signatures) {
         signatures.themes = project.resources.compactMap { file in
             guard file.path.hasPrefix("themes/"), file.path.hasSuffix(".namus.json") else { return nil }
             return String(file.path.dropFirst("themes/".count).dropLast(".namus.json".count))
         }
+        let layout = ProjectLayout(manifest: project.manifest)
         let settings = project.resources.first { !$0.path.contains("/") && $0.path.hasSuffix(".namus.json") }
         signatures.settingsFile = settings.map { String($0.path.dropLast(".namus.json".count)) }
-        signatures.settings = settings.flatMap { SettingsValues.read($0.bytes) }
-        let layout = ProjectLayout(manifest: project.manifest)
+        signatures.settings = layout.settings == .none ? [:] : settings.flatMap { SettingsValues.read($0.bytes) }
         if case .named(let name) = layout.stringTable,
            let file = project.resources.first(where: { $0.path == name + ".xcstrings" }) {
             signatures.catalog = Catalog.read(file.bytes)

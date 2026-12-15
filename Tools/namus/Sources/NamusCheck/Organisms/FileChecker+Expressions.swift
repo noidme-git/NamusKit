@@ -355,7 +355,9 @@ extension FileChecker {
         case .settings:
             guard let settings = context.signatures.settings else { return nil }
             if let type = settings[field] { return Typed(type, path: "settings." + field, resolution: .setting(field)) }
-            reportUnknown(.unknownName, field, at: span, among: Array(settings.keys), "in the settings file")
+            reportUnknown(.unknownName, field, at: span, among: Array(settings.keys),
+                          context.signatures.settingsFile == nil
+                              ? "in `settings`, since the project has no settings file" : "in the settings file")
         case .env:
             if let type = Self.environment[field] {
                 return Typed(type, path: "env." + field, resolution: .environment(field))

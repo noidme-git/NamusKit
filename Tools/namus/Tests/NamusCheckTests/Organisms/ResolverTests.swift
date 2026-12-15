@@ -29,6 +29,16 @@ struct ResolverTests {
         #expect(found.message == "Nothing is named `journal` among the library files.")
     }
 
+    /// The corpus names no settings file, so `settings` has no values: one read in an expression or an interpolation
+    /// is N0407 at its name, with no candidates (8.4.2). With a file that declares it, it is read (CheckedModelTests).
+    @Test(arguments: ["if settings.region == \"in\" {\n      Text(\"India\")\n    }", "Text(\"{settings.region}\")"])
+    func aSettingsValueWithNoSettingsFileIsN0407AtItsName(_ view: String) throws {
+        let screen = "screen Region() {\n  body {\n    \(view)\n  }\n}\n"
+        let found = try #require(checked(withCorpus(["Region.nms": screen])).firstError)
+        #expect(written(found) == "N0407 Region.nms " + position(of: "region", in: screen))
+        #expect(found.candidates.isEmpty)
+    }
+
     @Test func aLambdaParameterThatHidesAStateIsN1103() {
         let files = withCorpus([
             "Picks.nms": "screen Picks(items: list<string> plain) {\n  state chosen: string plain = \"\"\n\n  body {\n"

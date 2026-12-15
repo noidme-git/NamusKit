@@ -90,7 +90,9 @@ struct Signatures: Sendable {
     var appStates: [Symbol] = []
     /// The bounds of each refined state of the manifest, by its name (8.5.3).
     var appStateBounds: [String: Bounds] = [:]
-    /// The settings file's values, by name; nil when the project has no settings file the check can read.
+    /// The settings file's values, by name: none when the manifest names no settings file. Nil when the check can't
+    /// know them, so a read of one reports nothing more: the manifest can't say which file it names, the file it names
+    /// is missing (N0315 at the manifest), or the file can't be read as one (the resource files' own check).
     var settings: [String: StaticType]?
     /// The ids of the theme files.
     var themes: [String] = []
