@@ -212,4 +212,46 @@ extension ScriptRenderingMoleculeTests {
                 .buttonStyle(style)
         }
     }
+
+    /// The cover picks the largest of its three forms the hidden view is tall enough for: the lock and the label, the
+    /// lock alone on its panel, or the lock by itself.
+    @Test(
+        "A hidden view's cover shows its label whole on its panel, wrapped to the view's width, or the lock alone",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func concealedCover(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let picture = Rectangle().fill(Color(ComponentDirection.blue))
+        let wide = try Self.coverLabelInk(sample.title, textSize: textSize) {
+            picture.frame(width: Self.photo.width, height: Self.photo.height).concealed(true, label: $0)
+        }
+        #expect(wide.count > 0, "the label shows")
+        #expect(wide.overlapping <= ScriptDrawing.noticeableDifference, "the label draws over the lock or its panel")
+        let width = ScriptRenderingTests.labelWidth
+        let narrow = try Self.coverLabelInk(sample.title, textSize: textSize) {
+            picture.frame(width: width, height: Self.photo.height).concealed(true, label: $0)
+        }
+        #expect(Double(narrow.count) >= Double(wide.count) * 0.97, "the label is cut short at \(width) points")
+        #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the label draws over the lock or its panel")
+        // A line of text is too short for the label: the lock shows alone, and none of the label.
+        let line = try Self.coverLabelInk(sample.title, textSize: textSize) {
+            Text(verbatim: sample.label).concealed(true, label: $0)
+        }
+        #expect(line.count == 0, "the label shows over a line of text")
+    }
+
+    /// What the label of the cover `make` puts over a hidden view draws: its pixels, and how many of them fall on
+    /// something else, as ``ScriptDrawing/titlePixels(shown:hidden:)`` counts them. Checks that nothing is drawn
+    /// outside the view.
+    private static func coverLabelInk(
+        _ label: String,
+        textSize: DynamicTypeSize,
+        sourceLocation: SourceLocation = #_sourceLocation,
+        make: (Text) -> some View
+    ) throws -> (count: Int, overlapping: Int) {
+        let shown = try ScriptDrawing.draw(make(Text(verbatim: label)), textSize: textSize)
+        #expect(!shown.overflows, "drawn outside the view", sourceLocation: sourceLocation)
+        let clear = Text(verbatim: label).foregroundStyle(Color.clear)
+        let hidden = try ScriptDrawing.draw(make(clear), textSize: textSize)
+        return ScriptDrawing.titlePixels(shown: shown, hidden: hidden)
+    }
 }
