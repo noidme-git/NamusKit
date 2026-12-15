@@ -95,7 +95,7 @@ package enum LiteralSpelling {
         return value.parts.map { part in
             switch part {
             case .text(let text): .text(text)
-            case .interpolation(let path): .interpolation(path)
+            case .interpolation(let path, _): .interpolation(path)
             }
         }
     }

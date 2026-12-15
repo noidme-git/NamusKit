@@ -6,7 +6,8 @@ import Synchronization
 /// The parser's depth is bounded by the 64 brackets a file may have open (4.13), but without optimisation one
 /// level of nesting takes about 14 KiB of stack, so 64 levels don't fit in the 512 KiB of a secondary thread, the
 /// kind a test or a task runs on. Work that may go that deep runs here, on a thread with ``size`` bytes of stack,
-/// and the caller waits for it: a short, bounded wait that a file with shallow nesting never needs.
+/// and the caller waits for it: a short, bounded wait that a file with shallow nesting never needs. The checker
+/// runs its walk of a project's trees here too, for the same reason.
 package enum LargeStack {
     /// The stack the thread gets: room for the deepest file many times over.
     static let size = 16 << 20

@@ -18,7 +18,7 @@ struct FormatCommand {
     /// (spec 7.9) or as JSON (7.10). The status is 2 when a path or a file can't be read or written, else 1 when
     /// anything is reported.
     func run(paths: [String], check: Bool, json: Bool) -> CommandResult {
-        let files = SourceFiles(fileSystem: fileSystem)
+        let files = SourceFiles(fileSystem: fileSystem, selection: .sourceFiles)
         let sources: [SourceFiles.Source]
         do throws(SourceFiles.Refusal) {
             sources = try files.sources(at: paths)
