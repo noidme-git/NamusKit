@@ -308,6 +308,7 @@ extension LogCoverageTests {
         case .participantGrid: driveParticipantGrid(log)
         case .profileCard: driveProfileCard(log)
         case .recordingBar: driveRecordingBar(log)
+        case .composer: driveComposer(log)
         case .mediaViewer: driveMediaViewer(log)
         }
     }

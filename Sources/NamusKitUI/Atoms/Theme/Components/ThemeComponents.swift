@@ -252,6 +252,8 @@ extension Theme {
         public var mediaViewer = MediaViewerTokens()
         /// A form of preferences: the padding around its facets and the space between them.
         public var preferenceForm = PreferenceFormTokens()
+        /// How a composer pads and spaces its parts, and how many lines its field grows to.
+        public var composer = ComposerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

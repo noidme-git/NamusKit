@@ -130,7 +130,9 @@ struct StringCatalogTests {
         // A form of preferences.
         "Must match", "Shows only what matches it",
         // A long list's index.
-        "Index"
+        "Index",
+        // A composer's attach button.
+        "Attach"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

@@ -42,16 +42,16 @@ extension View {
     /// - Made of: the material, fill, edge and height the theme gives the role.
     /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AvatarStack``, ``Banner``, ``CardStack``,
     ///   ``CardSurfaceButtonStyle``, ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``,
-    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``,
-    ///   ``FilterBar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``,
-    ///   ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
-    ///   ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``, ``ParticipantGrid``, ``ParticipantTile``,
-    ///   ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``,
-    ///   ``RangeSlider``, ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``,
-    ///   ``ReviewRow``, ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``,
-    ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``,
-    ///   ``TypingIndicator``, ``VoiceClipPlayer``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an
-    ///   app's own cards, panels and bars.
+    ///   ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FacetSection``,
+    ///   ``FactList``, ``FilterBar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``,
+    ///   ``HistogramRow``, ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``,
+    ///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``, ``ParticipantGrid``,
+    ///   ``ParticipantTile``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``,
+    ///   ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``,
+    ///   ``RequestActionBar``, ``ReviewRow``, ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``,
+    ///   ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``,
+    ///   ``TransferOverlay``, ``TypingIndicator``, ``VoiceClipPlayer``, `concealed(_:label:)`,
+    ///   `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

@@ -79,4 +79,41 @@ extension LogCoverageTests {
             Written(.debug, "disappeared")
         ]
     }
+
+    /// Shows a read-only ``Composer``, then one to write in, puts a quote above its field, taps attach and the camera
+    /// through the seam they call, takes the quote away, and returns what it writes.
+    static func driveComposer(_ log: Log) -> [Written] {
+        let quote = QuoteSummary(author: Text(verbatim: appText), colorSeed: appText, content: .unavailable)
+        func composer(isReadOnly: Bool, isReplying: Bool) -> some View {
+            Composer(
+                Text(verbatim: appText),
+                text: .constant(appText),
+                readOnlyReason: isReadOnly ? Text(verbatim: appText) : nil
+            ) {
+                if isReplying {
+                    QuoteBar(quote) {}
+                }
+            } recording: {
+            } send: {
+                SendButton(mode: .send) {}
+            }
+            .frame(width: 360)
+            .log(log)
+        }
+        let stage = Stage(composer(isReadOnly: true, isReplying: false))
+        stage.show(composer(isReadOnly: false, isReplying: false))
+        stage.show(composer(isReadOnly: false, isReplying: true))
+        let events = ComposerEvents(log: log)
+        ComposerLook.tap(.attach, events: events) {}
+        ComposerLook.tap(.camera, events: events) {}
+        stage.show(composer(isReadOnly: false, isReplying: false))
+        return [
+            Written(.notice, "readOnly on=true"),
+            Written(.notice, "readOnly on=false"),
+            Written(.debug, "accessory shown=true"),
+            Written(.info, "attachTapped"),
+            Written(.info, "cameraTapped"),
+            Written(.debug, "accessory shown=false")
+        ]
+    }
 }

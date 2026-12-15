@@ -2963,6 +2963,35 @@
         }
       }
     },
+    "Attach" : {
+      "comment" : "The name of the button beside a message being written that offers things to send with it, such as photos, documents, a place or a contact.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अटैच करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இணை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జోడించు"
+          }
+        }
+      }
+    },
     "Available" : {
       "comment" : "Beside Pay on delivery, after checking a postal code: the person can pay when it's delivered.",
       "localizations" : {

@@ -39,6 +39,8 @@ extension LogCoverageTests {
             .writes(.personTitle)
         case .recordingBar, .recordingBarPaused:
             .writes(.recordingBar)
+        case .composer, .composerReadOnly:
+            .writes(.composer)
         }
     }
 

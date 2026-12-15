@@ -68,6 +68,11 @@ extension AccessibilityCoverageTests {
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .recordingBarPaused:
             .element(RecordingBarLook.statusAccessibility(ChatSampleView.pausedRecording, now: .distantPast))
+        case .composer:
+            // The quote above the field, attach, the field named by its placeholder, and Send.
+            .element(ComposerTests.attach)
+        case .composerReadOnly:
+            .system("the app's reason is text the system reads, alone, in place of the field and its buttons")
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

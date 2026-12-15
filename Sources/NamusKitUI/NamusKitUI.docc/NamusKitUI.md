@@ -295,6 +295,7 @@ it's made of and what uses it.
 - ``RecordingBarTokens``
 - ``MediaViewerTokens``
 - ``PreferenceFormTokens``
+- ``ComposerTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -544,6 +545,7 @@ it's made of and what uses it.
 - ``QuoteBar``
 - ``PersonTitle``
 - ``RecordingBar``
+- ``Composer``
 
 ### Organisms: media
 

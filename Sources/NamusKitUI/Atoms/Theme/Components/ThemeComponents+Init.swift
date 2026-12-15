@@ -112,6 +112,7 @@ extension Theme.Components {
     ///   - recordingBar: How a voice recording's bar pads and spaces its parts.
     ///   - mediaViewer: A media viewer's bars.
     ///   - preferenceForm: A form of preferences.
+    ///   - composer: How a composer pads and spaces its parts, and how many lines its field grows to.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -221,7 +222,8 @@ extension Theme.Components {
         profileCard: ProfileCardTokens = ProfileCardTokens(),
         recordingBar: RecordingBarTokens = RecordingBarTokens(),
         mediaViewer: MediaViewerTokens = MediaViewerTokens(),
-        preferenceForm: PreferenceFormTokens = PreferenceFormTokens()
+        preferenceForm: PreferenceFormTokens = PreferenceFormTokens(),
+        composer: ComposerTokens = ComposerTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -332,5 +334,6 @@ extension Theme.Components {
         self.recordingBar = recordingBar
         self.mediaViewer = mediaViewer
         self.preferenceForm = preferenceForm
+        self.composer = composer
     }
 }

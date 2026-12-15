@@ -3,7 +3,8 @@ import SwiftUI
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
 /// message, a quote of an earlier one and a link's preview; a conversation's row in a list of them; the bar above the
-/// composer for a reply or an edit; the title of a conversation with one person; and the bar of a voice recording.
+/// composer for a reply or an edit; the title of a conversation with one person; the bar of a voice recording; and the
+/// composer itself.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -50,6 +51,8 @@ enum ChatSample: String, CaseIterable {
     case personTitleComposing
     case recordingBar
     case recordingBarPaused
+    case composer
+    case composerReadOnly
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -206,6 +209,8 @@ struct ChatSampleView: View {
                 onSend: {}
             )
             .frame(width: Self.width)
+        case .composer, .composerReadOnly:
+            Self.composer(isReadOnly: sample == .composerReadOnly)
         }
     }
 
@@ -326,3 +331,30 @@ extension ChatSample {
         return QuoteSummary(author: Text(verbatim: "Ada Lovelace"), colorSeed: "Ada Lovelace", content: content)
     }
 }
+
+extension ChatSampleView {
+    /// A composer with a reply to Ada's message and a draft typed, or, read only, with the reason in its place.
+    static func composer(isReadOnly: Bool) -> some View {
+        let reason = isReadOnly ? Text(verbatim: "Only admins can send messages") : nil
+        let quote = QuoteSummary(
+            author: Text(verbatim: author),
+            colorSeed: author,
+            content: .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
+        )
+        let nothing = {}
+        return Composer(
+            Text(verbatim: "Message"),
+            text: .constant("On my way"),
+            readOnlyReason: reason,
+            onAttach: nothing,
+            onCamera: nothing
+        ) {
+            QuoteBar(quote) {}
+        } recording: {
+        } send: {
+            SendButton(mode: .send) {}
+        }
+        .frame(width: width)
+    }
+}
+

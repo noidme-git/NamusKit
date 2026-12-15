@@ -134,7 +134,8 @@ extension Theme.Components {
         Registered("profileCard", \.profileCard) { $0.overridden(by: $1) },
         Registered("recordingBar", \.recordingBar) { $0.overridden(by: $1) },
         Registered("mediaViewer", \.mediaViewer) { $0.overridden(by: $1) },
-        Registered("preferenceForm", \.preferenceForm) { $0.overridden(by: $1) }
+        Registered("preferenceForm", \.preferenceForm) { $0.overridden(by: $1) },
+        Registered("composer", \.composer) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
