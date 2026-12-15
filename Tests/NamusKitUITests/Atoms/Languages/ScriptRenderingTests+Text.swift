@@ -58,6 +58,17 @@ extension ScriptRenderingTests {
         let today = TimestampText(.now, style: .day)
         try TextScripts.expectInside(today, textSize: textSize, locale: sample.nativeDigits, "today")
     }
+
+    @Test(
+        "A length of time is drawn in the script's own digits, in minutes and seconds and with hours",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func durationText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let lengths: [(String, Duration)] = [("m:ss", .seconds(42)), ("h:mm:ss", .seconds(3_660))]
+        for (name, length) in lengths {
+            try TextScripts.expectNativeDigits(DurationText(length), sample: sample, textSize: textSize, name)
+        }
+    }
 }
 
 /// How the script tests check a text atom: drawn inside the room the kit's views keep around words, in a sample's
