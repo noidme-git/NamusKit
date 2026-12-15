@@ -239,8 +239,8 @@ private struct DeliveryCheckEstimate: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
             if estimate.isDeliverable {
-                ForEach(DeliveryCheckLook.facts(of: estimate).map(fact)) { fact in
-                    FactRow(fact)
+                ForEach(DeliveryCheckLook.facts(of: estimate), id: \.id) { delivery in
+                    row(delivery)
                 }
             } else {
                 StockStatusText(.unavailableHere)
@@ -256,27 +256,19 @@ private struct DeliveryCheckEstimate: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// `delivery` as a fact: its label and its value, in words.
-    private func fact(_ delivery: DeliveryCheckLook.DeliveryFact) -> Fact {
+    /// `delivery` as a row: its label and its value, in words; the fee as an amount, which VoiceOver reads in words.
+    private func row(_ delivery: DeliveryCheckLook.DeliveryFact) -> FactRow {
         switch delivery {
         case .arrival(let arrival):
-            Fact(id: "arrival", label: Text(DeliveryCheckLook.arrivesWords), value: .shown(days(arrival)))
+            FactRow(Fact(id: delivery.id, label: Text(DeliveryCheckLook.arrivesWords), value: .shown(days(arrival))))
         case .fee(let fee):
-            Fact(
-                id: "fee",
-                label: Text(DeliveryCheckLook.feeWords),
-                value: .shown(
-                    PriceFormat.showsFree(fee, zero: .free)
-                        ? PriceFormat.free
-                        : Text(PriceFormat.shownAmount(of: fee), format: PriceFormat.shownStyle(for: fee))
-                )
-            )
+            FactRow(id: delivery.id, label: Text(DeliveryCheckLook.feeWords), price: fee, zero: .free)
         case .payOnDelivery(let isTaken):
-            Fact(
-                id: "payment",
+            FactRow(Fact(
+                id: delivery.id,
                 label: Text(DeliveryCheckLook.payOnDeliveryWords),
                 value: .shown(Text(isTaken ? DeliveryCheckLook.availableValue : KitWords.unavailable))
-            )
+            ))
         }
     }
 

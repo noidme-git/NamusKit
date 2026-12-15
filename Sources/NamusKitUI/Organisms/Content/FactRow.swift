@@ -23,8 +23,10 @@ import SwiftUI
 /// at larger sizes): to line it up with content beside it, give the row that much less inset.
 ///
 /// VoiceOver reads the row as one element, the label then the value, or the label then "Hidden" while it's concealed,
-/// never the stand-in. The row only draws; the concealment it draws writes to the log under "ui.concealed", at debug,
-/// as the value is hidden or shown again, never the label or the value.
+/// never the stand-in. A row of an amount the kit works out the words of, such as a breakdown's total, reads the amount
+/// as ``PriceText`` does, "Total, 1,240 Indian rupees", never as the symbol drawn. The row only draws; the concealment
+/// it draws writes to the log under "ui.concealed", at debug, as the value is hidden or shown again, never the label
+/// or the value.
 ///
 /// Don't put a control in the value: a row people act on is a ``ListRow``. Don't conceal a value by giving the fact a
 /// placeholder of your own: conceal it, so the kit says it's hidden.
@@ -36,6 +38,8 @@ import SwiftUI
 public struct FactRow: View {
     private let fact: Fact
     private let isEmphasized: Bool
+    /// The amount of money the value shows, which VoiceOver reads in words; nil for a value read as it's drawn.
+    private let amount: Price?
 
     /// Creates a row for a fact.
     ///
@@ -45,6 +49,15 @@ public struct FactRow: View {
     public init(_ fact: Fact, isEmphasized: Bool = false) {
         self.fact = fact
         self.isEmphasized = isEmphasized
+        amount = nil
+    }
+
+    /// Creates a row of an amount of money the kit shows: labelled `label`, its value `price` as ``PriceFormat`` shows
+    /// one, "₹1,240", or "Free" where `zero` says so, and read by VoiceOver in words, "1,240 Indian rupees".
+    init(id: String, label: Text, price: Price, zero: PriceText.Zero, isEmphasized: Bool = false) {
+        fact = Fact(id: id, label: label, value: .shown(PriceFormat.shownValue(price, zero: zero)))
+        self.isEmphasized = isEmphasized
+        amount = PriceFormat.showsFree(price, zero: zero) ? nil : price
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -63,7 +76,7 @@ public struct FactRow: View {
                 .textRole(roles.label)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: theme.stacksContent ? nil : .infinity, alignment: .leading)
-            FactValue(value: fact.value)
+            FactValue(value: fact.value, amount: amount)
                 .textRole(roles.value)
                 .multilineTextAlignment(theme.stacksContent ? .leading : .trailing)
                 .fixedSize(horizontal: false, vertical: true)
@@ -74,15 +87,24 @@ public struct FactRow: View {
 }
 
 /// A fact's value as it's shown, or a stand-in concealed behind a lock: the same view either way, so the change between
-/// them is written as content hidden or shown.
+/// them is written as content hidden or shown. An amount of money shown reads in words, by ``PriceFormat``'s rule.
 private struct FactValue: View {
     let value: Fact.Value
+    /// The amount the value shows, read in words; nil for a value read as it's drawn.
+    let amount: Price?
 
     var body: some View {
         Group {
             switch value {
-            case .shown(let text): text
-            case .concealed: Text(verbatim: FactRowLook.standIn)
+            case .shown(let text):
+                if let amount {
+                    text
+                        .viewAccessibility(PriceFormat.amountAccessibility(amount))
+                } else {
+                    text
+                }
+            case .concealed:
+                Text(verbatim: FactRowLook.standIn)
             }
         }
         .concealed(value == .concealed, label: Text(ConcealedLook.hidden))

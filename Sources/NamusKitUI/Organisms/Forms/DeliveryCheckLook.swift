@@ -35,6 +35,15 @@ enum DeliveryCheckLook {
         case fee(Price)
         /// Whether the person can pay on delivery.
         case payOnDelivery(Bool)
+
+        /// What tells the fact from the others an estimate shows: each kind shows once.
+        var id: String {
+            switch self {
+            case .arrival: "arrival"
+            case .fee: "fee"
+            case .payOnDelivery: "payment"
+            }
+        }
     }
 
     /// The symbol before an error under the field.

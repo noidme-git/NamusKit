@@ -25,6 +25,15 @@ struct PriceBreakdownTests {
         #expect(!bare.contains(PriceBreakdownLook.savingsAccessibility(Self.savings)))
     }
 
+    @Test("VoiceOver reads the total by the price's rule, Total, 1,240 Indian rupees, never the symbol drawn")
+    func spokenTotal() {
+        let applied = AppliedAccessibilityReading.values(in: PriceBreakdown(lines: Self.lines(1), total: Self.total))
+        let amount = PriceFormat.amountAccessibility(Self.total)
+        #expect(applied.filter { $0 == amount }.count == 1, "the total's amount, read in words inside its row")
+        let total = String(localized: PriceBreakdownLook.totalWords)
+        #expect("\(total), \(amount.englishLabel ?? "")" == "Total, 1,240 Indian rupees")
+    }
+
     @Test("Hiding and showing the details is written at info, with whether they show; never a line or an amount")
     func details() {
         let log = ComponentLog()

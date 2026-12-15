@@ -123,6 +123,21 @@ struct DeliveryCheckTests {
         #expect(DeliveryCheckLook.facts(of: Self.notDeliverable).isEmpty)
     }
 
+    @Test("Drawn, a delivery fee reads in words, by the price's rule; a free one reads Free, as it shows")
+    func feeWords() {
+        let fee = Price(amount: 40, currencyCode: "INR")
+        var paid = Self.deliverable
+        paid.fee = fee
+        let applied = AppliedAccessibilityReading.values(
+            in: DeliveryCheck(postalCode: .constant(Self.code), estimate: paid) { _ in }.frame(width: 360)
+        )
+        #expect(applied.contains(PriceFormat.amountAccessibility(fee)))
+        let free = AppliedAccessibilityReading.values(
+            in: DeliveryCheck(postalCode: .constant(Self.code), estimate: Self.deliverable) { _ in }.frame(width: 360)
+        )
+        #expect(!free.contains(PriceFormat.amountAccessibility(Price(amount: 0, currencyCode: "INR"))))
+    }
+
     @Test("Drawn, a check that ends with an estimate announces it, even the same one again")
     func announcesOutcome() {
         let heard = HeardAnnouncements()

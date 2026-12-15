@@ -25,6 +25,25 @@ struct ContentOrganismTests {
         #expect(applied.contains(ConcealedLook.contentAccessibility(isConcealed: true)))
     }
 
+    @Test("A row of an amount shows it as a price shows and reads it in words; a zero shown as Free reads as drawn")
+    func factAmount() {
+        let fee = Price(amount: 40, currencyCode: "INR")
+        let row = FactRow(id: "fee", label: Text(verbatim: "Delivery fee"), price: fee, zero: .free)
+        let applied = AppliedAccessibilityReading.values(in: row)
+        #expect(applied.contains(FactRowLook.accessibility), "one element, as every fact row is")
+        #expect(applied.contains(PriceFormat.amountAccessibility(fee)))
+        #expect(PriceFormat.amountAccessibility(fee).englishLabel == "40 Indian rupees")
+        let zero = Price(amount: 0, currencyCode: "INR")
+        let free = AppliedAccessibilityReading.values(
+            in: FactRow(id: "fee", label: Text(verbatim: "Delivery fee"), price: zero, zero: .free)
+        )
+        #expect(!free.contains(PriceFormat.amountAccessibility(zero)), "Free reads as it shows")
+        let amount = AppliedAccessibilityReading.values(
+            in: FactRow(id: "total", label: Text(verbatim: "Total"), price: zero, zero: .amount)
+        )
+        #expect(amount.contains(PriceFormat.amountAccessibility(zero)), "a zero total reads its amount")
+    }
+
     @Test(
         "A fact row's value is at the trailing edge and its label at the leading one, in both directions",
         arguments: Theme.Family.allCases

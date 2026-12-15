@@ -27,9 +27,9 @@ import SwiftUI
 /// - Interactions: "Price details" hides or shows the lines.
 ///
 /// VoiceOver reads "Price details" as a button whose hint says what activating it does, then each line as one element,
-/// label then value, then the total, and the savings in words. The rows wrap rather than being cut short, and at the
-/// accessibility text sizes each value goes under its label. Its padding, row spacing and savings' tone come from
-/// ``PriceBreakdownTokens``.
+/// label then value, then the total and the savings in words, "Total, 1,240 Indian rupees". The rows wrap rather than
+/// being cut short, and at the accessibility text sizes each value goes under its label. Its padding, row spacing and
+/// savings' tone come from ``PriceBreakdownTokens``.
 ///
 /// It writes to the log under "ui.price-breakdown": at debug how many lines it shows, as it shows, changes and goes,
 /// and at info a person hiding or showing the details. Never a label or an amount.
@@ -92,7 +92,13 @@ public struct PriceBreakdown: View {
                 }
             }
             Separator()
-            FactRow(PriceBreakdownLook.totalFact(total), isEmphasized: true)
+            FactRow(
+                id: "total",
+                label: Text(PriceBreakdownLook.totalWords),
+                price: total,
+                zero: .amount,
+                isEmphasized: true
+            )
             if let savings {
                 Text(PriceBreakdownLook.savingsWords(savings, style: PriceFormat.shownStyle(for: savings)))
                     .textLook(TextLook(.secondary, coloring: .tone(tokens.resolvedSavingsTone)))
@@ -130,15 +136,6 @@ enum PriceBreakdownLook {
     /// The chevron beside "Price details": up while the lines show, which hides them, else down.
     static func symbol(isExpanded: Bool) -> String {
         isExpanded ? "chevron.up" : "chevron.down"
-    }
-
-    /// The total as a fact: "Total", then the amount in the person's locale.
-    static func totalFact(_ total: Price) -> Fact {
-        Fact(
-            id: "total",
-            label: Text(totalWords),
-            value: .shown(Text(PriceFormat.shownAmount(of: total), format: PriceFormat.shownStyle(for: total)))
-        )
     }
 
     /// "You save ₹200": what the person saves, its amount written in `style`.
