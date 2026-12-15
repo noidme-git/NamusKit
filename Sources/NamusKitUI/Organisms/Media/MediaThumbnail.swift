@@ -8,12 +8,23 @@ import SwiftUI
 /// It fills the frame it's given, so give it the picture's shape, with `aspectRatio(_:contentMode:)` or a frame. The
 /// picture loads through ``LoadedImage``, showing the sender's `preview` scaled up and blurred until it's there. Until
 /// the transfer is complete, a ``TransferOverlay`` in the middle offers the download, or stops it or tries it again,
-/// and the play mark waits for it. A view-once item never shows its picture: before it's opened it shows the kind of
-/// item with a "1", and a tap opens it; once opened it says so, and can't be opened again. The space between the
-/// picture's edges and the marks comes from ``MediaThumbnailTokens``.
+/// and the play mark waits for it; the overlay stays in place as the transfer completes, so it announces and writes
+/// that it did. Given a `date`, it shows a ``TimestampLine`` with the item's `status` and `flags`, at the picture's
+/// corner on the theme's shade over media: a protected item, one kept from forwarding or saving, shows its lock there,
+/// with ``TimestampLine/Flags/protected``. A view-once item never shows its picture: before it's opened it shows the
+/// kind of item with a "1", and a tap opens it; once opened it says so, and can't be opened again; its time follows its
+/// words. It shows no transfer, since there's no picture to show it over: the app loads the item as it opens it. The
+/// space between the picture's edges and the marks comes from ``MediaThumbnailTokens``.
 ///
 /// ```swift
-/// MediaThumbnail(message.photo, preview: message.preview, transfer: message.transfer) {
+/// MediaThumbnail(
+///     message.photo,
+///     preview: message.preview,
+///     transfer: message.transfer,
+///     date: message.date,
+///     status: message.status,
+///     flags: message.isProtected ? .protected : []
+/// ) {
 ///     openViewer(message)
 /// } onStartTransfer: {
 ///     download(message)
@@ -22,7 +33,7 @@ import SwiftUI
 /// ```
 ///
 /// - States: a photo or a video; loading, with or without a preview; downloading, uploading, failed or complete;
-///   view once, unopened or opened.
+///   protected; view once, unopened or opened.
 /// - Interactions: a tap, or VoiceOver's activation, opens it; the overlay starts, stops and retries the transfer.
 ///
 /// VoiceOver reads the picture as one button, by its kind and, for a video, its length in words, as "Video, 1 minute,
@@ -36,8 +47,8 @@ import SwiftUI
 /// viewer it opens.
 ///
 /// - Made of: a ``LoadedImage`` in a `Button` in the kit's mark style, an ``Icon`` of a play mark, a ``DurationText``
-///   and the time on the theme's surface over media, a ``TransferOverlay``, and, for a view-once item, an ``Icon`` and
-///   its words.
+///   on the theme's surface over media, a ``TimestampLine``, a ``TransferOverlay``, and, for a view-once item, an
+///   ``Icon`` and its words.
 /// - Used by: ``ProductGallery``'s pages, and an app's photo and video messages, media grids and quotes.
 public struct MediaThumbnail: View {
     /// Where a view-once item is: opened once, it's gone.
@@ -54,7 +65,9 @@ public struct MediaThumbnail: View {
     private let transfer: TransferState
     private let direction: TransferOverlay.Direction
     private let viewOnce: ViewOnce?
-    private let timestamp: TimestampLine?
+    private let date: Date?
+    private let status: DeliveryStatus?
+    private let flags: TimestampLine.Flags
     private let onOpen: () -> Void
     private let onStartTransfer: () -> Void
     private let onCancelTransfer: () -> Void
@@ -67,11 +80,14 @@ public struct MediaThumbnail: View {
     ///   - preview: A small image the sender made, shown scaled up and blurred until the picture is there; none by
     ///     default.
     ///   - kind: A photo, the default, or a video with its length.
-    ///   - transfer: How far its download or upload has got; complete by default.
+    ///   - transfer: How far its download or upload has got; complete by default. A view-once item shows none.
     ///   - direction: Whether the transfer is a download, the default, or an upload.
     ///   - viewOnce: Where a view-once item is; nil, the default, for one that isn't.
-    ///   - timestamp: The time and status at its corner: over the picture give it `onMedia: true`; after a view-once
-    ///     item's words, not.
+    ///   - date: When the item was sent, shown at its corner on the theme's shade over media, or after a view-once
+    ///     item's words; nil, the default, for no time, as in a grid.
+    ///   - status: How far it has got, for what the person sent, shown beside the time; nil, the default, for anyone
+    ///     else's.
+    ///   - flags: The marks it carries beside the time, such as ``TimestampLine/Flags/protected``; none by default.
     ///   - onOpen: What a tap does: open the photo or the video.
     ///   - onStartTransfer: What the overlay's download, or send, does.
     ///   - onCancelTransfer: What the overlay's stop does.
@@ -83,7 +99,9 @@ public struct MediaThumbnail: View {
         transfer: TransferState = .complete,
         direction: TransferOverlay.Direction = .download,
         viewOnce: ViewOnce? = nil,
-        timestamp: TimestampLine? = nil,
+        date: Date? = nil,
+        status: DeliveryStatus? = nil,
+        flags: TimestampLine.Flags = [],
         onOpen: @escaping () -> Void,
         onStartTransfer: @escaping () -> Void = {},
         onCancelTransfer: @escaping () -> Void = {},
@@ -95,7 +113,9 @@ public struct MediaThumbnail: View {
         self.transfer = transfer
         self.direction = direction
         self.viewOnce = viewOnce
-        self.timestamp = timestamp
+        self.date = date
+        self.status = status
+        self.flags = flags
         self.onOpen = onOpen
         self.onStartTransfer = onStartTransfer
         self.onCancelTransfer = onCancelTransfer
@@ -103,7 +123,12 @@ public struct MediaThumbnail: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.imageLoader) private var loader
     @EnvironmentLog private var log
+    /// Where the picture's load is, as the picture reports it.
+    @State private var picture = LoadedImageStage.loading
+    /// The times VoiceOver's "Try Again" asked to load the picture again.
+    @State private var retries = 0
 
     /// The picture and its marks, or a view-once item's words.
     public var body: some View {
@@ -114,30 +139,45 @@ public struct MediaThumbnail: View {
             MediaThumbnailViewOnce(kind: kind, viewOnce: viewOnce, timestamp: timestamp, open: open)
         } else {
             let pictureShape = LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)
-            let accessibility = MediaThumbnailLook.accessibility(kind: kind, viewOnce: nil)
+            let reading = LoadedImageReading(picture, of: image, hasLoader: loader != nil)
+            let accessibility = MediaThumbnailLook.accessibility(kind: kind, picture: reading)
             ZStack {
                 Button(action: open) {
-                    LoadedImage(image, preview: preview)
+                    LoadedImage(image, preview: preview, failure: .placeholder, retries: retries)
                 }
                 .buttonStyle(MarkButtonStyle(focusShape: pictureShape))
-                .viewAccessibility(accessibility) { (_: MediaThumbnailLook.Action) in
-                    open()
+                .hearsLoadedImage($picture)
+                .viewAccessibility(accessibility) { (action: MediaThumbnailLook.Action) in
+                    switch action {
+                    case .open: open()
+                    case .retry: LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
+                    }
                 }
                 // The marks sit on the picture: a raised mark's shadow ends at its edge.
-                MediaThumbnailMarks(kind: kind, isReady: transfer == .complete, timestamp: timestamp, padding: padding)
-                    .clipShape(pictureShape)
-                    .allowsHitTesting(false)
-                if transfer != .complete {
-                    TransferOverlay(
-                        transfer,
-                        direction: direction,
-                        onStart: onStartTransfer,
-                        onCancel: onCancelTransfer,
-                        onRetry: onRetryTransfer
-                    )
-                }
+                MediaThumbnailMarks(
+                    kind: kind,
+                    showsPlay: MediaThumbnailLook.showsPlay(kind: kind, transfer: transfer),
+                    timestamp: timestamp,
+                    padding: padding
+                )
+                .clipShape(pictureShape)
+                .allowsHitTesting(false)
+                // Always in place, though it draws nothing once the transfer is complete: it hears the transfer
+                // complete, which it announces and writes.
+                TransferOverlay(
+                    transfer,
+                    direction: direction,
+                    onStart: onStartTransfer,
+                    onCancel: onCancelTransfer,
+                    onRetry: onRetryTransfer
+                )
             }
         }
+    }
+
+    /// The time, status and flags at the item's corner.
+    private var timestamp: TimestampLine? {
+        MediaThumbnailLook.timestamp(date, status: status, flags: flags, viewOnce: viewOnce)
     }
 }
 
@@ -145,7 +185,7 @@ public struct MediaThumbnail: View {
 /// leading corner, and the time at the trailing one; above each other at accessibility text sizes.
 private struct MediaThumbnailMarks: View {
     let kind: GalleryItem.Kind
-    let isReady: Bool
+    let showsPlay: Bool
     let timestamp: TimestampLine?
     let padding: CGFloat
 
@@ -154,7 +194,7 @@ private struct MediaThumbnailMarks: View {
     var body: some View {
         let layout = theme.sideBySideLayout(alignment: .bottom, spacing: padding, stackedSpacing: padding)
         ZStack(alignment: .bottom) {
-            if case .video = kind, isReady {
+            if showsPlay {
                 Icon(systemImage: "play.fill", coloring: .inherited, textStyle: .title2)
                     .padding(theme.spacing.medium)
                     .surface(.overlayOnMedia, in: Circle())
@@ -263,7 +303,7 @@ private struct MediaThumbnailViewOnceLabel: View {
             MediaThumbnail(ImageReference(id: "photo"), transfer: .transferring(progress: 0.4)) {}
         }
         .frame(height: 160)
-        MediaThumbnail(nil, viewOnce: .unopened, timestamp: TimestampLine(.now, status: .read)) {}
+        MediaThumbnail(nil, viewOnce: .unopened, date: .now, status: .read) {}
         MediaThumbnail(nil, kind: .video(length: nil), viewOnce: .opened) {}
     }
 }

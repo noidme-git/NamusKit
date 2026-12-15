@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -77,6 +76,7 @@ public struct TransferOverlay: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     /// The overlay, or nothing once the transfer is complete.
@@ -147,7 +147,7 @@ public struct TransferOverlay: View {
             return
         }
         words.locale = locale
-        AccessibilityNotification.Announcement(String(localized: words)).post()
+        announcer.announce(String(localized: words))
     }
 
     /// What the button's `action` does: writes it to `events`, then hands it to `run`, which runs the app's closure

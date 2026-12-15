@@ -57,6 +57,11 @@ extension AccessibilityCoverageTests {
         }
     }
 
+    /// The media samples' picture, as a thumbnail reads it with no loader to load it.
+    static var samplePicture: LoadedImageReading {
+        LoadedImageReading(.loading, of: MediaSampleView.photo, hasLoader: false)
+    }
+
     /// What VoiceOver gets from one of the media samples.
     static func mediaReading(of sample: MediaSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -80,13 +85,14 @@ extension AccessibilityCoverageTests {
             // The pages are a group named by the app's title; the indicator under them is read as its own.
             .element(CarouselLook.accessibility(title: Text(verbatim: "Photos")))
         case .mediaThumbnail:
+            // The samples have no loader: the picture reads by its label alone.
             .control(
-                name: MediaThumbnailLook.accessibility(kind: .photo, viewOnce: nil),
+                name: MediaThumbnailLook.accessibility(kind: .photo, picture: samplePicture),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .mediaThumbnailVideo, .mediaThumbnailMoving:
             .control(
-                name: MediaThumbnailLook.accessibility(kind: .video(length: .seconds(42)), viewOnce: nil),
+                name: MediaThumbnailLook.accessibility(kind: .video(length: .seconds(42)), picture: samplePicture),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .mediaThumbnailViewOnce:

@@ -55,7 +55,8 @@ public struct TimestampLine: View {
     private let date: Date
     private let status: DeliveryStatus?
     private let flags: Flags
-    private let isOnMedia: Bool
+    /// Whether the line sits over a photo or a video, on the theme's surface over media.
+    let isOnMedia: Bool
 
     /// Creates a timestamp line.
     ///

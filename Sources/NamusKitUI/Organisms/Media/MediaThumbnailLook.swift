@@ -3,9 +3,11 @@ import SwiftUI
 
 /// What a media thumbnail reads as, what a view-once item shows, and what opening it does.
 enum MediaThumbnailLook {
-    /// The one thing VoiceOver's activation does: open the photo or the video.
+    /// What VoiceOver asks of a thumbnail: its activation opens the photo or the video; "Try Again" loads a picture
+    /// that failed to load.
     enum Action: Hashable, Sendable {
         case open
+        case retry
     }
 
     /// "View once": what VoiceOver adds to a view-once item that hasn't been opened.
@@ -24,6 +26,24 @@ enum MediaThumbnailLook {
             bundle: #bundle,
             comment: "Shown in place of a photo or a video that could be opened only one time, once it has been."
         )
+    }
+
+    /// The time line at a thumbnail's corner, from its `date`, `status` and `flags`: over the picture, on the theme's
+    /// shade over media; after a view-once item's words, which have no picture behind them, not. Nil without a date.
+    @MainActor
+    static func timestamp(
+        _ date: Date?,
+        status: DeliveryStatus?,
+        flags: TimestampLine.Flags,
+        viewOnce: MediaThumbnail.ViewOnce?
+    ) -> TimestampLine? {
+        date.map { TimestampLine($0, status: status, flags: flags, onMedia: viewOnce == nil) }
+    }
+
+    /// Whether a thumbnail of `kind` shows the play mark: a video's, once its transfer is complete, since until then
+    /// there's nothing to play.
+    static func showsPlay(kind: GalleryItem.Kind, transfer: TransferState) -> Bool {
+        kind.isVideo && transfer == .complete
     }
 
     /// Whether a tap opens an item: any but a view-once item already opened.
@@ -47,30 +67,35 @@ enum MediaThumbnailLook {
         }
     }
 
-    /// What VoiceOver hears of a thumbnail of `kind`: its kind, then a video's length in words, or where a view-once
-    /// item is; a button where a tap opens it.
-    static func accessibility(kind: GalleryItem.Kind, viewOnce: MediaThumbnail.ViewOnce?) -> ViewAccessibility {
+    /// What VoiceOver hears of a thumbnail of `kind` showing its picture as `picture` reads it: one button, by its
+    /// kind, then the picture's label and why it doesn't show yet, and a video's length in words, as "Video, A beach,
+    /// 1 minute, 2 seconds"; with "Try Again" among its actions once the picture failed to load.
+    static func accessibility(kind: GalleryItem.Kind, picture: LoadedImageReading) -> ViewAccessibility {
+        var words = picture.words
+        if case .video(let length?) = kind {
+            words.append(Text(length, format: DurationFormat.spokenStyle))
+        }
+        return ViewAccessibility(
+            element: .ignoringParts,
+            label: .words(.kit(kind.words)),
+            value: SpokenList.joined(words).map { .given($0) },
+            traits: .isButton,
+            activation: ViewAccessibility.ActionValue(Action.open),
+            actions: picture.actions(retry: Action.retry)
+        )
+    }
+
+    /// What VoiceOver hears of a view-once item of `kind`: one element, by its kind, then "View once" or "Opened",
+    /// never its picture's words; a button until it's opened.
+    static func accessibility(kind: GalleryItem.Kind, viewOnce: MediaThumbnail.ViewOnce) -> ViewAccessibility {
         let isOpenable = isOpenable(viewOnce: viewOnce)
         return ViewAccessibility(
             element: .ignoringParts,
             label: .words(.kit(kind.words)),
-            value: value(kind: kind, viewOnce: viewOnce),
+            value: .kit(viewOnce == .unopened ? viewOnceWords : openedWords),
             traits: isOpenable ? .isButton : [],
             activation: isOpenable ? ViewAccessibility.ActionValue(Action.open) : nil
         )
-    }
-
-    /// What VoiceOver hears after a thumbnail's kind: where a view-once item is, or a video's length in words.
-    private static func value(
-        kind: GalleryItem.Kind,
-        viewOnce: MediaThumbnail.ViewOnce?
-    ) -> ViewAccessibility.Words? {
-        switch (viewOnce, kind) {
-        case (.unopened?, _): .kit(viewOnceWords)
-        case (.opened?, _): .kit(openedWords)
-        case (nil, .video(let length?)): .formatted(length, format: DurationFormat.spokenStyle)
-        case (nil, _): nil
-        }
     }
 
     /// What a tap does: writes it, by kind, then runs `onOpen`.
