@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the form samples.
-    static func formReading(of sample: FormSample) -> Reading {
+    static func formReading(of sample: FormSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .phoneField, .phoneFieldInvalid:
             .control(
@@ -45,6 +45,10 @@ extension AccessibilityCoverageTests {
             )
         case .reportForm:
             .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Why are you reporting this?")))
+        case .deliveryCheck:
+            .element(DeliveryCheckLook.checkAccessibility(isChecking: false))
+        case .deliveryCheckDeliverable, .deliveryCheckUnavailable:
+            .system("A text button, Change, read as the system reads a button, and the estimate's facts and words")
         }
     }
 
@@ -108,6 +112,8 @@ extension LogCoverageTests {
             .writes(.cooldownButton)
         case .reportForm:
             .writes(.reportForm)
+        case .deliveryCheck, .deliveryCheckDeliverable, .deliveryCheckUnavailable:
+            .writes(.deliveryCheck)
         }
     }
 

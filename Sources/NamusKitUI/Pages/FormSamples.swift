@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the components people fill in forms with: the phone number field, the form field and the cooldown
-/// button.
+/// The samples of the components people fill in forms with: the phone number field, the form field, the cooldown
+/// button, the report form and the delivery check.
 enum FormSample: String, CaseIterable {
     case phoneField
     case phoneFieldInvalid
@@ -14,6 +14,9 @@ enum FormSample: String, CaseIterable {
     case cooldownButtonCooling
     case cooldownButtonReady
     case reportForm
+    case deliveryCheck
+    case deliveryCheckDeliverable
+    case deliveryCheckUnavailable
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -25,6 +28,8 @@ struct FormSampleView: View {
     /// How long the cooling sample waits.
     static let wait: TimeInterval = 28
     private static let fieldWidth: CGFloat = 340
+    /// Two days from Monday, 30 November 2026: a fixed arrival, so the sample draws the same each time.
+    static let arrival = Date(timeIntervalSince1970: 1_796_000_000)...Date(timeIntervalSince1970: 1_796_172_800)
 
     var body: some View {
         // The samples' words are shown as they are, so they never reach the kit's String Catalog.
@@ -78,6 +83,23 @@ struct FormSampleView: View {
             ]) { _, _ in
             }
             .frame(width: 340, height: 520)
+        case .deliveryCheck:
+            DeliveryCheck(postalCode: .constant(""), estimate: nil) { _ in }
+                .frame(width: Self.fieldWidth)
+        case .deliveryCheckDeliverable:
+            DeliveryCheck(postalCode: .constant("560001"), estimate: DeliveryEstimate(
+                isDeliverable: true,
+                arrival: Self.arrival,
+                fee: Price(amount: 0, currencyCode: "INR"),
+                acceptsPaymentOnDelivery: true
+            )) { _ in }
+            .frame(width: Self.fieldWidth)
+        case .deliveryCheckUnavailable:
+            DeliveryCheck(postalCode: .constant("744101"), estimate: DeliveryEstimate(
+                isDeliverable: false,
+                notes: [Text(verbatim: "We don't deliver to islands yet.")]
+            )) { _ in }
+            .frame(width: Self.fieldWidth)
         }
     }
 }

@@ -213,6 +213,8 @@ extension Theme {
         public var cartRow = CartRowTokens()
         /// How a variant picker spaces its dimensions: ``VariantPicker``.
         public var variantPicker = VariantPickerTokens()
+        /// How a delivery check spaces its field, its button and its estimate: ``DeliveryCheck``.
+        public var deliveryCheck = DeliveryCheckTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

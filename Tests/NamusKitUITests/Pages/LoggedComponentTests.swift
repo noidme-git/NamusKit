@@ -187,6 +187,8 @@ enum LoggedComponent: String, CaseIterable {
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker
+    /// ``DeliveryCheck``: Check and Change, a refused code, a check starting, ending or failing, never the code.
+    case deliveryCheck
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -278,6 +280,7 @@ enum LoggedComponent: String, CaseIterable {
         case .productCard: ProductCardEvents.category
         case .cartRow: CartRowEvents.category
         case .variantPicker: VariantPickerEvents.category
+        case .deliveryCheck: DeliveryCheckEvents.category
         }
     }
 

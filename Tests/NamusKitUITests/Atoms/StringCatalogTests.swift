@@ -90,7 +90,10 @@ struct StringCatalogTests {
         // A cart's row.
         "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@",
         // A product's variants.
-        "Size chart", "Choose one", "Choose the missing options"
+        "Size chart", "Choose one", "Choose the missing options",
+        // A delivery check.
+        "Postal code", "Enter a valid postal code", "Couldn't check delivery. Try again.", "Delivery available",
+        "Delivery not available here", "Arrives", "Delivery fee", "Pay on delivery", "Available", "Deliver to %@"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -135,7 +138,9 @@ struct StringCatalogTests {
         // punctuation may differ from a table cell's.
         "thread-action.mark-read": "Mark as Read", "thread-action.mark-unread": "Mark as Unread",
         "thread-action.pin": "Pin", "thread-action.unpin": "Unpin", "thread-action.archive": "Archive",
-        "thread-row.authored %@ %@": "%@: %@"
+        "thread-row.authored %@ %@": "%@: %@",
+        // A delivery check's verbs: "Check" and "Change" are nouns too.
+        "delivery-check.check": "Check", "delivery-check.change": "Change"
     ]
 
     let catalog: StringCatalog

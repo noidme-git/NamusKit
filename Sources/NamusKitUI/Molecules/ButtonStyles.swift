@@ -67,8 +67,8 @@ public struct PrimaryButtonStyle: ButtonStyle {
 /// ``PrimaryButtonStyle``.
 ///
 /// - Made of: the tone's quiet surface and text colour, in the theme's button shape and padding.
-/// - Used by: ``SecurityCodeCard``'s Scan code and Copy, ``ActionBar``, ``CouponField``, ``GatedContent``,
-///   ``NumberPad``, ``RatingBreakdown``'s Write a review, and an app's actions beside the main one.
+/// - Used by: ``SecurityCodeCard``'s Scan code and Copy, ``ActionBar``, ``CouponField``, ``DeliveryCheck``'s Check,
+///   ``GatedContent``, ``NumberPad``, ``RatingBreakdown``'s Write a review, and an app's actions beside the main one.
 public struct SecondaryButtonStyle: ButtonStyle {
     private let tone: Tone
     private let shape: ButtonBorderShape?

@@ -98,4 +98,51 @@ extension LogCoverageTests {
             Written(.info, "sizeChartTapped dimension=0")
         ]
     }
+
+    /// Draws a ``DeliveryCheck`` for a code given as the app's text, then shows the app's estimate, and taps Check with
+    /// a refused code and a taken one, runs a check that fails, and taps Change, through the seams its button, its
+    /// task and its Change button call, and returns what it writes.
+    static func driveDeliveryCheck(_ log: Log) -> [Written] {
+        func check(_ estimate: DeliveryEstimate?) -> some View {
+            DeliveryCheck(postalCode: .constant(appText), estimate: estimate) { _ in }
+                .environment(\.announcer, Announcer { _ in })
+                .frame(width: 360)
+                .log(log)
+        }
+        let stage = Stage(check(nil))
+        stage.show(check(DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)))
+        let events = DeliveryCheckEvents(log: log)
+        let quiet = Announcer { _ in }
+        let english = Locale(identifier: "en")
+        _ = DeliveryCheckLook.tapCheck(
+            code: appText,
+            isValid: { _ in false },
+            events: events,
+            locale: english,
+            announcer: quiet
+        )
+        _ = DeliveryCheckLook.tapCheck(
+            code: appText,
+            isValid: { _ in true },
+            events: events,
+            locale: english,
+            announcer: quiet
+        )
+        events.checkFailed(DeliveryCheckFailure.offline)
+        DeliveryCheckLook.change(events: events)
+        return [
+            Written(.info, "result deliverable=true payOnDelivery=true"),
+            Written(.warning, "invalidFormat"),
+            Written(.info, "checkTapped"),
+            Written(.debug, "checking"),
+            Written(.error, "checkFailed error=DeliveryCheckFailure.offline"),
+            Written(.info, "changeTapped")
+        ]
+    }
+
+    /// Why a check failed.
+    private enum DeliveryCheckFailure: Error {
+        /// As a network would.
+        case offline
+    }
 }

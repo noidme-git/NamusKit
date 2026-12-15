@@ -2558,6 +2558,35 @@
         }
       }
     },
+    "Arrives" : {
+      "comment" : "A label beside the days a product would arrive on, after checking a postal code.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहुँचेगा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வந்து சேரும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చేరుతుంది"
+          }
+        }
+      }
+    },
     "Asks you to confirm" : {
       "comment" : "VoiceOver's hint on a button that acts only when held down, such as one that sends an SOS: activating it with VoiceOver shows a question to confirm first, instead of holding.",
       "localizations" : {
@@ -2583,6 +2612,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "నిర్ధారించమని అడుగుతుంది"
+          }
+        }
+      }
+    },
+    "Available" : {
+      "comment" : "Beside Pay on delivery, after checking a postal code: the person can pay when it's delivered.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "उपलब्ध"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கிடைக்கும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అందుబాటులో ఉంది"
           }
         }
       }
@@ -3341,6 +3399,35 @@
         }
       }
     },
+    "Couldn't check delivery. Try again." : {
+      "comment" : "An error under a postal code field, and VoiceOver's announcement of it, where checking whether the product can be delivered failed, as when the network is down.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check delivery. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "डिलीवरी जाँच नहीं हो सकी। फिर से कोशिश करें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "டெலிவரியைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "డెలివరీని తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."
+          }
+        }
+      }
+    },
     "Couldn't load" : {
       "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
       "localizations" : {
@@ -3656,6 +3743,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అంకెను తొలగించు"
+          }
+        }
+      }
+    },
+    "Deliver to %@" : {
+      "comment" : "The postal code a product's delivery was checked for, beside a Change button: Deliver to 560001.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deliver to %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ पर डिलीवरी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ க்கு டெலிவரி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ కు డెలివరీ"
+          }
+        }
+      }
+    },
+    "Delivery available" : {
+      "comment" : "VoiceOver's announcement after checking a postal code, where the product can be delivered there; the arrival, the fee and whether payment on delivery is taken show under the field.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery available"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "डिलीवरी उपलब्ध है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "டெலிவரி கிடைக்கும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "డెలివరీ అందుబాటులో ఉంది"
+          }
+        }
+      }
+    },
+    "Delivery fee" : {
+      "comment" : "A label beside what delivering a product costs, or Free, after checking a postal code.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery fee"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "डिलीवरी शुल्क"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "டெலிவரி கட்டணம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "డెలివరీ ఛార్జీ"
+          }
+        }
+      }
+    },
+    "Delivery not available here" : {
+      "comment" : "VoiceOver's announcement after checking a postal code, where the product can't be delivered there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery not available here"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यहाँ डिलीवरी उपलब्ध नहीं है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இங்கு டெலிவரி கிடைக்காது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇక్కడ డెలివరీ అందుబాటులో లేదు"
           }
         }
       }
@@ -4004,6 +4207,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "త్వరలో ముగుస్తుంది"
+          }
+        }
+      }
+    },
+    "Enter a valid postal code" : {
+      "comment" : "An error under a postal code field, and VoiceOver's announcement of it, where what the person typed isn't a postal code, such as too few digits.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a valid postal code"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सही पिन कोड डालें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரியான அஞ்சல் குறியீட்டை உள்ளிடவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సరైన పిన్ కోడ్ నమోదు చేయండి"
           }
         }
       }
@@ -5902,6 +6134,35 @@
         }
       }
     },
+    "Pay on delivery" : {
+      "comment" : "A label beside whether the person can pay when the product is delivered, such as cash on delivery, after checking a postal code: Available or Unavailable.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay on delivery"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "डिलीवरी पर भुगतान"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "டெலிவரியின்போது பணம் செலுத்துதல்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "డెలివరీ సమయంలో చెల్లింపు"
+          }
+        }
+      }
+    },
     "Phone number" : {
       "comment" : "The name of the field where a person types their phone number, after the country calling code.",
       "localizations" : {
@@ -6101,6 +6362,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ప్లే అవుతున్న స్థానం"
+          }
+        }
+      }
+    },
+    "Postal code" : {
+      "comment" : "The name of a field on a product's page where the person types the postal code, such as a PIN code, of where they want it delivered, to check whether and when it can be.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postal code"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पिन कोड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அஞ்சல் குறியீடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పిన్ కోడ్"
           }
         }
       }
@@ -9648,6 +9938,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పట్టిక"
+          }
+        }
+      }
+    },
+    "delivery-check.change" : {
+      "comment" : "The button beside the postal code a product's delivery was checked for, which lets the person type another one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बदलें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మార్చండి"
+          }
+        }
+      }
+    },
+    "delivery-check.check" : {
+      "comment" : "The button beside a postal code field that checks whether a product can be delivered there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जाँचें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తనిఖీ చేయండి"
           }
         }
       }

@@ -276,6 +276,7 @@ it's made of and what uses it.
 - ``ProductCardTokens``
 - ``CartRowTokens``
 - ``VariantPickerTokens``
+- ``DeliveryCheckTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -550,3 +551,4 @@ it's made of and what uses it.
 - ``SwiftUI/View/productCardStyle(_:)``
 - ``CartRow``
 - ``VariantPicker``
+- ``DeliveryCheck``
