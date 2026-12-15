@@ -76,6 +76,8 @@ struct StringCatalogTests {
         "Search", "No results", "Unread",
         // A conversation's row.
         "%lld unread", "Muted", "Mentions you", "typing…", "recording audio…", "sending a photo or file…", "Draft: %@",
+        // A shipment's tracking.
+        "Need help?",
         // The screen before a system permission.
         "Continue", "Open Settings", "It's turned off. You can turn it on in Settings.",
         "Only part of it is allowed. You can allow more in Settings.",

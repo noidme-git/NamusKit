@@ -4994,6 +4994,35 @@
         }
       }
     },
+    "Need help?" : {
+      "comment" : "The button under a shipment's tracking that asks for help with it, such as with a late or failed delivery, a return or a cancellation.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Need help?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मदद चाहिए?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உதவி வேண்டுமா?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సహాయం కావాలా?"
+          }
+        }
+      }
+    },
     "No rating" : {
       "comment" : "VoiceOver's value for stars people rate something with, before they've chosen any.",
       "localizations" : {

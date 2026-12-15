@@ -205,6 +205,8 @@ extension Theme {
         public var peoplePicker = PeoplePickerTokens()
         /// How a conversation's row lays out its picture and its words: ``ThreadRow``.
         public var threadRow = ThreadRowTokens()
+        /// How a shipment's tracking lays out its parts and its items' photos: ``ShipmentTimeline``.
+        public var shipmentTimeline = ShipmentTimelineTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

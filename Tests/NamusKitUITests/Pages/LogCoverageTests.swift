@@ -218,6 +218,7 @@ extension LogCoverageTests {
         case .pageIndicator: drivePageIndicator(log)
         case .stepProgress: driveStepProgress(log)
         case .statusTimeline: driveStatusTimeline(log)
+        case .shipmentTimeline: driveShipmentTimeline(log)
         case .sectionHeader: driveSectionHeader(log)
         case .expandableText: driveExpandableText(log)
         case .quantityStepper: driveQuantityStepper(log)

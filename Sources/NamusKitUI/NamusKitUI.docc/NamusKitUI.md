@@ -195,6 +195,7 @@ it's made of and what uses it.
 - ``CountdownTokens``
 - ``StepProgressTokens``
 - ``StatusTimelineTokens``
+- ``ShipmentTimelineTokens``
 - ``SectionHeaderTokens``
 - ``ExpandableTextTokens``
 - ``FactRowTokens``
@@ -445,6 +446,7 @@ it's made of and what uses it.
 - ``Countdown``
 - ``StepProgress``
 - ``StatusTimeline``
+- ``ShipmentTimeline``
 
 ### Organisms: prices, choosing and actions
 

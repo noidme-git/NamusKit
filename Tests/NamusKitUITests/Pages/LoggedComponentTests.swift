@@ -43,6 +43,8 @@ enum LoggedComponent: String, CaseIterable {
     case stepProgress
     /// ``StatusTimeline``: the latest step, and details shown and hidden.
     case statusTimeline
+    /// ``ShipmentTimeline``: a problem shown at the stage reached, by its number, and a tap on help.
+    case shipmentTimeline
     /// ``SectionHeader``: a tap on its action.
     case sectionHeader
     /// ``ExpandableText``: words shown whole and cut again.
@@ -199,6 +201,7 @@ enum LoggedComponent: String, CaseIterable {
         case .pageIndicator: PageIndicatorEvents.category
         case .stepProgress: StepProgressEvents.category
         case .statusTimeline: StatusTimelineEvents.category
+        case .shipmentTimeline: ShipmentTimelineEvents.category
         case .sectionHeader: SectionHeaderEvents.category
         case .expandableText: ExpandableTextEvents.category
         case .quantityStepper: QuantityStepperEvents.category

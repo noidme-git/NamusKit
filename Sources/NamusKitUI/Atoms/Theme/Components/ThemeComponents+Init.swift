@@ -88,6 +88,7 @@ extension Theme.Components {
     ///   - notificationRow: How the entries of a list of what happened lay out..
     ///   - peoplePicker: How lists of people to choose from lay out.
     ///   - threadRow: How a conversation's row lays out its picture and its words.
+    ///   - shipmentTimeline: How a shipment's tracking lays out its parts and its items' photos.
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -174,7 +175,8 @@ extension Theme.Components {
         optionSearchList: OptionSearchListTokens = OptionSearchListTokens(),
         notificationRow: NotificationRowTokens = NotificationRowTokens(),
         peoplePicker: PeoplePickerTokens = PeoplePickerTokens(),
-        threadRow: ThreadRowTokens = ThreadRowTokens()
+        threadRow: ThreadRowTokens = ThreadRowTokens(),
+        shipmentTimeline: ShipmentTimelineTokens = ShipmentTimelineTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -262,5 +264,6 @@ extension Theme.Components {
         self.notificationRow = notificationRow
         self.peoplePicker = peoplePicker
         self.threadRow = threadRow
+        self.shipmentTimeline = shipmentTimeline
     }
 }

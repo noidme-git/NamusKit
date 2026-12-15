@@ -15,6 +15,8 @@ extension LogCoverageTests {
             .writes(.stepProgress)
         case .statusTimeline, .statusTimelineExpandable:
             .writes(.statusTimeline)
+        case .shipmentTimeline, .shipmentTimelineDelivered:
+            .writes(.shipmentTimeline)
         }
     }
 
@@ -126,6 +128,24 @@ extension LogCoverageTests {
             Written(.debug, "currentChanged step=2 status=current"),
             Written(.info, "expanded step=2"),
             Written(.info, "collapsed step=2")
+        ]
+    }
+
+    /// Draws a ``ShipmentTimeline`` with a problem at the stage reached, then taps help through the seam its button
+    /// calls, and returns what it writes under its own category.
+    static func driveShipmentTimeline(_ log: Log) -> [Written] {
+        let stages = [
+            ShipmentStage(ProgressStep(id: appText, title: Text(verbatim: appText), status: .complete)),
+            ShipmentStage(
+                ProgressStep(id: "next", title: Text(verbatim: appText), status: .current),
+                exception: Text(verbatim: appText)
+            )
+        ]
+        _ = Stage(ShipmentTimeline(stages, arrival: Text(verbatim: appText)) {}.frame(width: 360).log(log))
+        ShipmentTimelineLook.help(events: ShipmentTimelineEvents(log: log)) {}
+        return [
+            Written(.warning, "problemShown stage=2"),
+            Written(.info, "helpTapped")
         ]
     }
 

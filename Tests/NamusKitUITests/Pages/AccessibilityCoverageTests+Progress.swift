@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the progress samples.
-    static func progressReading(of sample: ProgressSample) -> Reading {
+    static func progressReading(of sample: ProgressSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .pageIndicator:
             .control(name: PageIndicatorLook.accessibility(page: 1, count: 5), target: PositionInputLook.target)
@@ -43,6 +43,10 @@ extension AccessibilityCoverageTests {
                 isExpandable: true,
                 isExpanded: false
             ))
+        case .shipmentTimeline:
+            .element(ShipmentTimelineLook.arrivalAccessibility)
+        case .shipmentTimelineDelivered:
+            .element(StatusTimelineLook.accessibility)
         }
     }
 

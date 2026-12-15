@@ -12,6 +12,8 @@ enum ProgressSample: String, CaseIterable {
     case stepProgressFailed
     case statusTimeline
     case statusTimelineExpandable
+    case shipmentTimeline
+    case shipmentTimelineDelivered
 }
 
 /// One of the progress samples, drawn with the theme above it.
@@ -51,6 +53,12 @@ struct ProgressSampleView: View {
         case .statusTimelineExpandable:
             StatusTimeline(Self.order)
                 .frame(width: Self.width)
+        case .shipmentTimeline:
+            ShipmentTimeline(Self.shipment(delivered: false), arrival: Text(verbatim: "Arriving tomorrow")) {}
+                .frame(width: Self.width)
+        case .shipmentTimelineDelivered:
+            ShipmentTimeline(Self.shipment(delivered: true), arrival: Text(verbatim: "Delivered on 2 December")) {}
+                .frame(width: Self.width)
         }
     }
 
@@ -61,6 +69,30 @@ struct ProgressSampleView: View {
             ProgressStep(id: "address", title: Text(verbatim: "Address"), status: failing ? .complete : .current),
             ProgressStep(id: "payment", title: Text(verbatim: "Payment"), status: failing ? .failed : .upcoming),
             ProgressStep(id: "review", title: Text(verbatim: "Review"), status: .upcoming)
+        ]
+    }
+
+    /// A parcel's stages: out for delivery after an attempt the carrier reported, or delivered the day after it.
+    static func shipment(delivered: Bool) -> [ShipmentStage] {
+        [
+            ShipmentStage(ProgressStep(id: "placed", title: Text(verbatim: "Placed"), date: moment, status: .complete)),
+            ShipmentStage(
+                ProgressStep(
+                    id: "out",
+                    title: Text(verbatim: "Out for delivery"),
+                    date: moment.addingTimeInterval(day),
+                    status: delivered ? .complete : .current
+                ),
+                exception: Text(verbatim: "Delivery attempted. We'll try again tomorrow.")
+            ),
+            ShipmentStage(
+                ProgressStep(
+                    id: "delivered",
+                    title: Text(verbatim: "Delivered"),
+                    date: delivered ? moment.addingTimeInterval(2 * day) : nil,
+                    status: delivered ? .complete : .upcoming
+                )
+            )
         ]
     }
 

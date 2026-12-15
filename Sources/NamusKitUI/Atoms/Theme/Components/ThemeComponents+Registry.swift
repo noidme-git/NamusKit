@@ -111,7 +111,8 @@ extension Theme.Components {
         Registered("optionSearchList", \.optionSearchList) { $0.overridden(by: $1) },
         Registered("notificationRow", \.notificationRow) { $0.overridden(by: $1) },
         Registered("peoplePicker", \.peoplePicker) { $0.overridden(by: $1) },
-        Registered("threadRow", \.threadRow) { $0.overridden(by: $1) }
+        Registered("threadRow", \.threadRow) { $0.overridden(by: $1) },
+        Registered("shipmentTimeline", \.shipmentTimeline) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
