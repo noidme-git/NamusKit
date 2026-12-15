@@ -15,6 +15,9 @@ enum FlowSink: Hashable, Sendable {
     /// A place the 0.1 table refuses a sensitive value, named for the message: plain state, a link, an endpoint
     /// whose backend takes none, or a capability's or a native screen's parameter not marked sensitive.
     case refused(String)
+    /// An argument of a source's call whose endpoint, named for the message, marks its result `plain`: what answers
+    /// a request that sent a sensitive value is sensitive, and the mark says so (8.8.6).
+    case plainResult(String)
 }
 
 extension FileChecker {
@@ -39,6 +42,9 @@ extension FileChecker {
             report(.sensitiveFlow, at: node.span, rule: isCarried ? "0.1 §15" : "8.6",
                    step: isCarried ? .intermediateRepresentation : .source,
                    "This value is sensitive, and \(place) takes no sensitive value. Give it a plain value.")
+        case .plainResult(let endpoint):
+            report(.sensitiveFlow, at: node.span, rule: "8.8.6", "This value is sensitive, so what \(endpoint) "
+                   + "answers is sensitive too. Mark its result `sensitive`.")
         }
     }
 

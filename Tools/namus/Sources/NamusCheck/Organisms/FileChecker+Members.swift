@@ -156,15 +156,32 @@ extension FileChecker {
             if member.node(.typeSpec).flatMap({ Mark(of: $0, in: tree) }) == .sensitive { sensitivity = .carried }
         case .source:
             resolution = .source(text(name))
-            type = member.node(.typeSpec).flatMap { spec in
-                context.types.resolveSpec(spec, in: tree, marking: .refused, allowsLoadable: true,
-                                          into: &findings, model: &model)
-            }
+            type = sourceType(of: member)
         case .action: resolution = .action(text(name))
         case .alert: resolution = .alert(text(name))
         default: return nil
         }
         return Symbol(text(name), resolution, type: type, at: span(name), sensitivity: sensitivity)
+    }
+
+    /// The type of the source `member` (8.8.6): `loadable<T>`, with `T` the result type of the endpoint its value
+    /// calls. The type may be written, and a written type MUST be that one: another is N0401 at the type. With no
+    /// endpoint to read, the written type stands.
+    private mutating func sourceType(of member: SyntaxNode) -> StaticType? {
+        let spec = member.node(.typeSpec)
+        let written = spec.flatMap { spec in
+            context.types.resolveSpec(spec, in: tree, marking: .refused, allowsLoadable: true,
+                                      into: &findings, model: &model)
+        }
+        guard let value = member.nodes.last, value.kind == .callExpression, let callee = value.nodes.first,
+              let names = Self.names(of: callee)?.map(text), names.count == 2,
+              let result = context.signatures.endpoints[names[0]]?[names[1]]?.result else { return written }
+        let given = StaticType.loadable(result)
+        if let written, written != given, let typeNode = spec?.nodes.first {
+            report(.typeMismatch, at: typeNode.span, rule: "8.8.6", "The endpoint gives `\(Self.written(result))`, "
+                   + "so the source's type is `\(Self.written(given))`. Leave the type out.")
+        }
+        return given
     }
 
     /// Puts `symbols` in the declaration's scope: N0318 for a name given twice, N1103 for one that hides a name of
@@ -226,8 +243,9 @@ extension FileChecker {
     }
 
     /// The value of the source `source`: a call of a source endpoint (8.8.6); a call of any other kind is N1107 at
-    /// the callee. Whether the source is sensitive (8.6; 0.1 §4): its endpoint's result is marked `sensitive`, or the
-    /// screen asks it with a sensitive value.
+    /// the callee. Whether the source is sensitive (8.6; 0.1 §4): its endpoint's result is marked `sensitive`, and
+    /// only then. A source that sends a sensitive value reads a sensitive result, so with the result marked `plain`
+    /// each sensitive argument is N0505.
     private mutating func sourceValue(_ node: SyntaxNode, of source: String, in scope: LocalScope) -> Bool {
         guard node.kind == .callExpression, let calleeNode = node.nodes.first else {
             _ = value(node, in: scope)
@@ -243,13 +261,18 @@ extension FileChecker {
         if context.signatures.takesSensitiveValues(endpoint) { sensitiveRequests.insert(source) }
         if let bundled = endpoint.bundled { bundledReads.insert(bundled) }
         let arguments = node.node(.arguments)
+        var parameters = parameters(of: endpoint)
+        if !endpoint.isResultSensitive {
+            for index in parameters.indices where parameters[index].sink == .open {
+                parameters[index].sink = .plainResult("`\(library).\(name)`")
+            }
+        }
         let enclosing = reading
         reading = .plain
-        checkArguments(arguments, of: parameters(of: endpoint), forAtomOrComponent: false,
+        checkArguments(arguments, of: parameters, forAtomOrComponent: false,
                        closing: arguments?.ownTokens.last.map(span) ?? calleeNode.span, in: scope)
-        let asked = reading
-        reading = enclosing.joined(asked)
-        return endpoint.isResultSensitive || asked.isSensitive
+        reading = enclosing.joined(reading)
+        return endpoint.isResultSensitive
     }
 
     /// An alert (8.8.2): its properties, `title` required, and one or more buttons, each with its actions. An alert

@@ -68,7 +68,7 @@ extension FileChecker {
         case .loadable(let element)?:
             guard let source = typed.source else { return nil }
             return Matched(cases: ["loading", "empty", "failed", "loaded"],
-                           payloads: ["loaded": element, "failed": .builtInEnumeration(.errorKind)], isOpen: false,
+                           payloads: ["loaded": element, "failed": .error], isOpen: false,
                            source: source)
         case .enumeration(let name)?:
             return Matched(cases: context.signatures.cases[name] ?? [], payloads: [:],
