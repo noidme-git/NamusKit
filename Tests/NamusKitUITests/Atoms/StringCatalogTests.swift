@@ -74,6 +74,8 @@ struct StringCatalogTests {
         "Playback position", "Mute", "Unmute", "Picture in Picture",
         // Lists people search, and lists of what happened.
         "Search", "No results", "Unread",
+        // A conversation's row.
+        "%lld unread", "Muted", "Mentions you", "typing…", "recording audio…", "sending a photo or file…", "Draft: %@",
         // The screen before a system permission.
         "Continue", "Open Settings", "It's turned off. You can turn it on in Settings.",
         "Only part of it is allowed. You can allow more in Settings.",
@@ -120,7 +122,12 @@ struct StringCatalogTests {
         "content-kind.audio": "Audio", "content-kind.document": "Document", "content-kind.location": "Location",
         "content-kind.live-location": "Live location", "content-kind.contact": "Contact",
         "content-kind.poll": "Poll", "content-kind.sticker": "Sticker",
-        "content-kind.deleted": "This message was deleted"
+        "content-kind.deleted": "This message was deleted",
+        // What a conversation's row offers: "Pin" and "Archive" are nouns too. And who wrote its last message, whose
+        // punctuation may differ from a table cell's.
+        "thread-action.mark-read": "Mark as Read", "thread-action.mark-unread": "Mark as Unread",
+        "thread-action.pin": "Pin", "thread-action.unpin": "Unpin", "thread-action.archive": "Archive",
+        "thread-row.authored %@ %@": "%@: %@"
     ]
 
     let catalog: StringCatalog

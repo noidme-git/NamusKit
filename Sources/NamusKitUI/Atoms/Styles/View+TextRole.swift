@@ -23,7 +23,7 @@ extension View {
     ///   ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``ReportForm``,
     ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,
     ///   ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``,
-    ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
+    ///   ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

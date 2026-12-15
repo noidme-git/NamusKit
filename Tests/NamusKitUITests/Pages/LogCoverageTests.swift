@@ -270,6 +270,7 @@ extension LogCoverageTests {
         case .optionSearchList: driveOptionSearchList(log)
         case .notificationRow: driveNotificationRow(log)
         case .peoplePicker: drivePeoplePicker(log)
+        case .threadRow: driveThreadRow(log)
         case .permissionPrompt: drivePermissionPrompt(log)
         case .reportForm: driveReportForm(log)
         case .factList: driveFactList(log)

@@ -149,6 +149,9 @@ enum LoggedComponent: String, CaseIterable {
     /// ``PeoplePicker``: how many people it shows, people chosen, cleared and taken out, refusals at the limit, "Clear
     /// all", how many are chosen, and a search that finds no one.
     case peoplePicker
+    /// ``ThreadRow``: a conversation opened, its identifier redacted, and the actions chosen by a swipe, by name or
+    /// from its menu.
+    case threadRow
     /// ``PermissionPrompt``: the status it shows with and its changes, Continue and Open Settings.
     case permissionPrompt
     /// ``ReportForm``: how many reasons it shows; sending, stopping for details and failing are driven by its tests.
@@ -248,6 +251,7 @@ enum LoggedComponent: String, CaseIterable {
         case .optionSearchList: OptionSearchListEvents.category
         case .notificationRow: NotificationRowEvents.category
         case .peoplePicker: PeoplePickerEvents.category
+        case .threadRow: ThreadRowEvents.category
         case .permissionPrompt: PermissionPromptEvents.category
         case .reportForm: ReportFormEvents.category
         case .factList: FactListEvents.category

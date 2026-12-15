@@ -39,7 +39,8 @@ ranges under another name.
 
 A list of conversations takes one ``ThreadSummary`` for each row, and a list of calls one ``CallSummary``: plain
 `Equatable` values the app makes again when anything in them changes, presence and composing included, so one
-person typing redraws one row, not the list. A ``Presence`` says whether someone is around in the same words on a
+person typing redraws one row, not the list. What a person does to a conversation from its row comes back to the app
+as a ``ThreadAction``, the one that applied when they chose it. A ``Presence`` says whether someone is around in the same words on a
 profile, a conversation's title and a row. A sent item's marks show its ``DeliveryStatus``; its bubble joins its
 neighbours by its ``RunPosition``, which the app works out from what breaks a run. Under an item, the app passes its
 tallies as ``ReactionSummary`` and ``PollOption`` values; above a reply, a ``QuoteSummary``; and a ``ContentKind``
@@ -149,6 +150,7 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 ### Conversations
 
 - ``ThreadSummary``
+- ``ThreadAction``
 - ``DeliveryStatus``
 - ``RunPosition``
 - ``QuoteSummary``

@@ -20,24 +20,12 @@ enum NotificationRowLook {
     /// the sentence which entries are new.
     static let unreadAccessibility = ViewAccessibility(
         element: .ignoringParts,
-        label: .words(.kit(unread)),
+        label: .words(.kit(KitWords.unread)),
         sortPriority: 1
     )
 
     /// What VoiceOver hears of the leading content: nothing, since the sentence names who or what the entry is about.
     static let leadingAccessibility = ViewAccessibility.hidden
-
-    /// "Unread": the state of an entry a person hasn't opened yet.
-    static var unread: LocalizedStringResource {
-        LocalizedStringResource(
-            "Unread",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's word, read first, for an entry in a list of what happened, such as a notification, that \
-                the person hasn't opened yet.
-                """
-        )
-    }
 
     /// Whether the thumbnail sits under the sentence rather than beside it: where the theme stacks content, at
     /// accessibility text sizes, so the sentence keeps the row's width.

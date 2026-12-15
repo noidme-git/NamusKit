@@ -89,6 +89,31 @@ extension LogCoverageTests {
 }
 
 extension LogCoverageTests {
+    /// Draws a ``ThreadRow``, then opens it and runs its actions through the seams its tap, its swipes, its named
+    /// actions and its menu call, and returns what it writes.
+    static func driveThreadRow(_ log: Log) -> [Written] {
+        let thread = ThreadSummary(
+            id: appText,
+            title: appText,
+            lastItem: .init(excerpt: Text(verbatim: appText), author: Text(verbatim: appText), date: .now),
+            unreadCount: 2
+        )
+        _ = Stage(ThreadRow(thread, actions: Set(ThreadAction.allCases)) {}.frame(width: 360).log(log))
+        let events = ThreadRowEvents(log: log)
+        ThreadRowLook.open(appText, events: events) {}
+        ThreadRowLook.perform(.archive, from: .swipe, events: events) { _ in }
+        ThreadRowLook.perform(.markRead, from: .action, events: events) { _ in }
+        ThreadRowLook.perform(.pin, from: .menu, events: events) { _ in }
+        return [
+            Written(.info, "opened id=<redacted>"),
+            Written(.info, "swipeAction kind=archive source=swipe"),
+            Written(.info, "swipeAction kind=markRead source=action"),
+            Written(.info, "contextAction kind=pin")
+        ]
+    }
+}
+
+extension LogCoverageTests {
     /// Draws a ``NotificationRow``, then opens and deletes it through the seams its tap and its Delete action call,
     /// and returns what it writes.
     static func driveNotificationRow(_ log: Log) -> [Written] {

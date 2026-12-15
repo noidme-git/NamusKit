@@ -18,7 +18,7 @@ import SwiftUI
 ///
 /// - Made of: a circle in the palette's colours, sized by its own metrics.
 /// - Used by: ``PageIndicator``, ``ScaleIndicator``, ``NumberPad``'s dots, ``DecoratedAvatar``'s presence,
-///   ``NotificationRow``'s unread mark, and an app's page indicators and status marks.
+///   ``NotificationRow``'s and ``ThreadRow``'s unread marks, and an app's page indicators and status marks.
 public struct IndicatorDot: View {
     /// How large a dot is, at the default text size.
     public enum Size: Sendable, Hashable, CaseIterable {

@@ -129,7 +129,7 @@ struct TimestampLineLook: Equatable {
         [
             (TimestampLine.Flags.protected, Symbol(systemImage: "lock.fill", name: protected)),
             (.disappearing, Symbol(systemImage: "timer", name: disappearing)),
-            (.pinned, Symbol(systemImage: "pin.fill", name: pinned)),
+            (.pinned, Symbol(systemImage: "pin.fill", name: KitWords.pinned)),
             (.starred, Symbol(systemImage: "star.fill", name: starred))
         ]
         .filter { flags.contains($0.0) }
@@ -155,15 +155,6 @@ struct TimestampLineLook: Equatable {
             "Starred",
             bundle: #bundle,
             comment: "VoiceOver's name for the star beside a message's time: the person starred the message."
-        )
-    }
-
-    /// "Pinned".
-    static var pinned: LocalizedStringResource {
-        LocalizedStringResource(
-            "Pinned",
-            bundle: #bundle,
-            comment: "VoiceOver's name for the pin beside a message's time: the message is pinned in its conversation."
         )
     }
 

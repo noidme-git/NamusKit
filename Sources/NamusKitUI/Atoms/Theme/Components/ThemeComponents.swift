@@ -203,6 +203,8 @@ extension Theme {
         /// How lists of people to choose from lay out their title, the people chosen, their search and their rows:
         /// ``PeoplePicker``.
         public var peoplePicker = PeoplePickerTokens()
+        /// How a conversation's row lays out its picture and its words: ``ThreadRow``.
+        public var threadRow = ThreadRowTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

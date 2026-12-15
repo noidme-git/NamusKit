@@ -87,6 +87,7 @@ extension Theme.Components {
     ///   - optionSearchList: How lists people search lay out their title, search and rows..
     ///   - notificationRow: How the entries of a list of what happened lay out..
     ///   - peoplePicker: How lists of people to choose from lay out.
+    ///   - threadRow: How a conversation's row lays out its picture and its words.
     public init(
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -172,7 +173,8 @@ extension Theme.Components {
         zoomableImage: ZoomableImageTokens = ZoomableImageTokens(),
         optionSearchList: OptionSearchListTokens = OptionSearchListTokens(),
         notificationRow: NotificationRowTokens = NotificationRowTokens(),
-        peoplePicker: PeoplePickerTokens = PeoplePickerTokens()
+        peoplePicker: PeoplePickerTokens = PeoplePickerTokens(),
+        threadRow: ThreadRowTokens = ThreadRowTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -259,5 +261,6 @@ extension Theme.Components {
         self.optionSearchList = optionSearchList
         self.notificationRow = notificationRow
         self.peoplePicker = peoplePicker
+        self.threadRow = threadRow
     }
 }

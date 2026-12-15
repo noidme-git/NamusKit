@@ -33,7 +33,7 @@ enum MediaControlsLook {
 
     /// "Mute", or "Unmute" while the sound is off: the name of the button that turns it off or on.
     static func muteName(isMuted: Bool) -> LocalizedStringResource {
-        isMuted ? unmuteName : muteName
+        isMuted ? KitWords.unmute : KitWords.mute
     }
 
     /// The mute button's symbol: a speaker with waves while the sound is on, crossed out while it's off.
@@ -92,24 +92,6 @@ enum MediaControlsLook {
                 VoiceOver's name for the slider under a video or a piece of audio that shows, and moves, where it's \
                 playing.
                 """
-        )
-    }
-
-    /// "Mute".
-    private static var muteName: LocalizedStringResource {
-        LocalizedStringResource(
-            "Mute",
-            bundle: #bundle,
-            comment: "The name of the button that turns a video's or a piece of audio's sound off."
-        )
-    }
-
-    /// "Unmute".
-    private static var unmuteName: LocalizedStringResource {
-        LocalizedStringResource(
-            "Unmute",
-            bundle: #bundle,
-            comment: "The name of the button that turns a video's or a piece of audio's sound back on."
         )
     }
 

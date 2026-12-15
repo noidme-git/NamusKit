@@ -1835,6 +1835,83 @@
         }
       }
     },
+    "%lld unread" : {
+      "comment" : "VoiceOver's reading of the count on a conversation's row: how many of its items the person hasn't read, such as 3 unread. The one form is for a single item.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unread"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unread"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld अपठित"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld अपठित"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld படிக்காதது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld படிக்காதவை"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld చదవనిది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld చదవనివి"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld votes" : {
       "comment" : "How many votes one option in a poll has, shown beside its bar and read by VoiceOver, such as 4 votes. The one form is for a single vote.",
       "localizations" : {
@@ -3362,7 +3439,7 @@
       }
     },
     "Delete" : {
-      "comment" : "The name of the action that deletes a recent search from the list under a search field; the menu item and action on a saved address that removes it; and the swipe button and action that delete an entry from a list of notifications.",
+      "comment" : "The name of the action that deletes a recent search from the list under a search field; the menu item and action on a saved address that removes it; the swipe button and action that delete an entry from a list of notifications; and the swipe button, menu item and action that delete a conversation from its row.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3589,6 +3666,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "డౌన్‌లోడ్ విఫలమైంది"
+          }
+        }
+      }
+    },
+    "Draft: %@" : {
+      "comment" : "A conversation's row, in place of its last message: words the person started writing, not sent yet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ड्राफ़्ट: %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வரைவு: %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చిత్తుప్రతి: %@"
           }
         }
       }
@@ -4521,6 +4627,35 @@
         }
       }
     },
+    "Mentions you" : {
+      "comment" : "VoiceOver's name for the @ on a conversation's row: an unread message in it mentions the person.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mentions you"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आपका ज़िक्र है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உங்களைக் குறிப்பிடுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మిమ్మల్ని ప్రస్తావించారు"
+          }
+        }
+      }
+    },
     "Missed video call" : {
       "comment" : "How a call in a calls list went: a video call to the person that nobody answered.",
       "localizations" : {
@@ -4802,7 +4937,7 @@
       }
     },
     "Mute" : {
-      "comment" : "The name of the button that turns a video's or a piece of audio's sound off.",
+      "comment" : "The name of a button or an action that silences something: under a video or a piece of audio, it turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it silences the conversation's notifications.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4826,6 +4961,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "శబ్దం ఆపండి"
+          }
+        }
+      }
+    },
+    "Muted" : {
+      "comment" : "VoiceOver's name for the crossed-out bell on a conversation's row: its notifications are silenced.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muted"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "म्यूट है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒலியடக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మ్యూట్ చేయబడింది"
           }
         }
       }
@@ -5604,7 +5768,7 @@
       }
     },
     "Pinned" : {
-      "comment" : "VoiceOver's name for the pin beside a message's time: the message is pinned in its conversation.",
+      "comment" : "VoiceOver's name for a pin: beside a message's time, the message is pinned in its conversation; on a conversation's row, the person pinned the conversation to the top of their list.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7914,7 +8078,7 @@
       }
     },
     "Unmute" : {
-      "comment" : "The name of the button that turns a video's or a piece of audio's sound back on.",
+      "comment" : "The name of a button or an action that lets something silenced sound again: under a video or a piece of audio, it turns the sound back on; on a muted conversation's row, as a swipe button, a menu item and an action, it lets the conversation's notifications sound again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7943,7 +8107,7 @@
       }
     },
     "Unread" : {
-      "comment" : "VoiceOver's word, read first, for an entry in a list of what happened, such as a notification, that the person hasn't opened yet.",
+      "comment" : "VoiceOver's word for something the person hasn't opened yet: read first for an entry in a list of what happened, such as a notification, and for the mark on a conversation's row the person marked unread.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9498,6 +9662,64 @@
         }
       }
     },
+    "recording audio…" : {
+      "comment" : "A conversation's row, in place of its last message, while the other person records a voice clip.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recording audio…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऑडियो रिकॉर्ड कर रहे हैं…"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஆடியோ பதிவு செய்கிறார்…"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆడియో రికార్డ్ చేస్తున్నారు…"
+          }
+        }
+      }
+    },
+    "sending a photo or file…" : {
+      "comment" : "A conversation's row, in place of its last message, while the other person chooses a photo, a video or a file to send.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sending a photo or file…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो या फ़ाइल भेज रहे हैं…"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படம் அல்லது கோப்பை அனுப்புகிறார்…"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో లేదా ఫైల్ పంపుతున్నారు…"
+          }
+        }
+      }
+    },
     "shared-contact-card.add" : {
       "comment" : "A verb: the button under a contact someone shared in a conversation that saves that contact to the person's own contacts.",
       "localizations" : {
@@ -9987,6 +10209,209 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "థీమ్"
+          }
+        }
+      }
+    },
+    "thread-action.archive" : {
+      "comment" : "The swipe button, menu item and action on a conversation's row that moves it to the archive.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संग्रहित करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காப்பகப்படுத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆర్కైవ్ చేయి"
+          }
+        }
+      }
+    },
+    "thread-action.mark-read" : {
+      "comment" : "The swipe button, menu item and action on a conversation's row that marks everything in it read.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as Read"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पढ़ा हुआ चिह्नित करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படித்ததாகக் குறி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చదివినట్లు గుర్తించు"
+          }
+        }
+      }
+    },
+    "thread-action.mark-unread" : {
+      "comment" : "The swipe button, menu item and action on a conversation's row that marks it unread again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as Unread"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अपठित चिह्नित करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படிக்காததாகக் குறி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చదవనిదిగా గుర్తించు"
+          }
+        }
+      }
+    },
+    "thread-action.pin" : {
+      "comment" : "The swipe button, menu item and action on a conversation's row that keeps it at the top.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पिन करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பின் செய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పిన్ చేయి"
+          }
+        }
+      }
+    },
+    "thread-action.unpin" : {
+      "comment" : "The swipe button, menu item and action on a pinned conversation's row that unpins it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनपिन करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பின்னை அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్‌పిన్ చేయి"
+          }
+        }
+      }
+    },
+    "thread-row.authored %@ %@" : {
+      "comment" : "A conversation's last message on its row: who wrote it, You or a member of a group, then its words or the kind of thing it is, such as You: See you at 5, or Asha: Photo.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        }
+      }
+    },
+    "typing…" : {
+      "comment" : "A conversation's row, in place of its last message, while the other person types.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "typing…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "टाइप कर रहे हैं…"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தட்டச்சு செய்கிறார்…"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "టైప్ చేస్తున్నారు…"
           }
         }
       }

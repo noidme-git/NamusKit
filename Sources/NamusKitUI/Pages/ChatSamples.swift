@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
-/// message, a quote of an earlier one and a link's preview.
+/// message, a quote of an earlier one and a link's preview; and a conversation's row in a list of them.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -41,6 +41,8 @@ enum ChatSample: String, CaseIterable {
     case quoteBlockUnavailable
     case linkCard
     case linkCardCompact
+    case threadRow
+    case threadRowQuiet
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -168,8 +170,34 @@ struct ChatSampleView: View {
                 LinkCard(link, style: .compact) {}
                     .frame(width: Self.width)
             }
+        case .threadRow:
+            ThreadRow(Self.unreadThread, actions: Set(ThreadAction.allCases)) {}
+                .frame(width: 340)
+        case .threadRowQuiet:
+            ThreadRow(Self.quietThread, actions: Set(ThreadAction.allCases)) {}
+                .frame(width: 340)
         }
     }
+
+    /// A conversation with three unread, one of them mentioning the person, with someone online.
+    static let unreadThread = ThreadSummary(
+        id: "thread-1",
+        title: author,
+        lastItem: .init(excerpt: Text(verbatim: "See you at 5"), date: moment),
+        unreadCount: 3,
+        mentionsYou: true,
+        presence: .online
+    )
+
+    /// A group's conversation the person read, pinned and muted, whose last item, a photo, they sent.
+    static let quietThread = ThreadSummary(
+        id: "thread-2",
+        title: "Family",
+        isGroup: true,
+        lastItem: .init(kind: .photo, author: Text(verbatim: "You"), date: moment, status: .read),
+        isMuted: true,
+        isPinned: true
+    )
 
     /// `quote`, in a reply's bubble, which jumps to it.
     @ViewBuilder private func quote(_ quote: QuoteSummary?) -> some View {

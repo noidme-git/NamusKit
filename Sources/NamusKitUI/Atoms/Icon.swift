@@ -27,8 +27,8 @@ import SwiftUI
 ///   ``IconTile``, ``ImagePlaceholder``, ``InlineNotice``, ``MediaThumbnail``, ``PermissionPrompt``, ``PhoneField``,
 ///   ``PriceBreakdown``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``ReportForm``, ``SearchField``,
 ///   ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``,
-///   ``SwatchPicker``, ``SymbolToggleStyle``, ``TimestampLine``, ``VerificationBadge``, ``VoiceClipPlayer``,
-///   ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark,
+///   ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``, ``VerificationBadge``,
+///   ``VoiceClipPlayer``, ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark,
 ///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {

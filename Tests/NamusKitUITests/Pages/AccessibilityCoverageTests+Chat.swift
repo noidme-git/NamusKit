@@ -2,7 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    // swiftlint:disable cyclomatic_complexity
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the conversation samples.
     static func chatReading(of sample: ChatSample) -> Reading {
         switch sample {
@@ -53,9 +53,13 @@ extension AccessibilityCoverageTests {
             .control(name: JumpButtonLook.accessibility(newCount: 3), target: ButtonChromeLook.labelAccessibility)
         case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable: quoteReading(sample.quote)
         case .linkCard, .linkCardCompact: linkCardReading
+        case .threadRow:
+            .element(ThreadRowLook.mentionAccessibility)
+        case .threadRowQuiet:
+            .element(ThreadRowLook.mutedAccessibility)
         }
     }
-    // swiftlint:enable cyclomatic_complexity
+    // swiftlint:enable cyclomatic_complexity function_body_length
 
     /// What VoiceOver gets from a quote sample: whatever it quotes, who is quoted and then what, as a button that
     /// jumps to it.

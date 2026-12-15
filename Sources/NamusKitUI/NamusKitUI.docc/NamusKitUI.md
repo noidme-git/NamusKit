@@ -271,6 +271,7 @@ it's made of and what uses it.
 - ``OptionSearchListTokens``
 - ``NotificationRowTokens``
 - ``PeoplePickerTokens``
+- ``ThreadRowTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -507,6 +508,7 @@ it's made of and what uses it.
 - ``JumpButton``
 - ``QuoteBlock``
 - ``LinkCard``
+- ``ThreadRow``
 
 ### Organisms: media
 

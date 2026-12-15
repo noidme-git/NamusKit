@@ -272,6 +272,7 @@ extension WebsiteGalleryTests {
         "people.avatarStackOverflow", "people.peoplePicker",
         "chat.jumpButton", "chat.jumpButtonCount", "chat.linkCard", "chat.linkCardCompact", "chat.quoteBlock",
         "chat.quoteBlockPhoto", "chat.quoteBlockUnavailable", "chat.reactionPicker", "chat.reactionPickerChosen",
+        "chat.threadRow", "chat.threadRowQuiet",
         "chat.reactionStrip", "chat.reactionStripOverflow", "chat.transferOverlay", "chat.transferOverlayCancelled",
         "chat.transferOverlayFailed", "chat.transferOverlayMoving", "chat.transferOverlayUpload",
         "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.voiceClipPlayer", "chat.voiceClipPlayerEnded",
