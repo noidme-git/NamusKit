@@ -9,7 +9,8 @@ import SwiftUI
 /// moves the one its direction points to, so they always part. Its title and its values, written by `format` in the
 /// locale, show above the track, with room above and beside them for the marks Devanagari, Tamil and Telugu draw past
 /// their lines. The track fills from the leading edge and a drag follows the finger, so the slider
-/// mirrors in right-to-left languages. Each change of a value plays the theme's selection haptic.
+/// mirrors in right-to-left languages. With steps, each change of a value plays the theme's selection haptic; with a
+/// step of zero, none, since a value then changes as often as the finger moves.
 ///
 /// ```swift
 /// RangeSlider("Price", value: $priceRange, in: 0...10_000, step: 100, format: .currency(code: "INR"))
@@ -186,7 +187,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     /// The slider.
     public var body: some View {
         let metrics = RangeSliderMetrics(theme.components.rangeSlider, in: theme, isPart: part != nil)
-        let playsHaptic = part == nil
+        let playsHaptic = RangeSliderLook.playsSelectionHaptic(on: scale, isPart: part != nil)
         let values = selection.values(in: scale)
         let side = SliderMetrics.growth.scaled(theme.sizes.controlSide(controlSize), textScale: textScale)
         VStack(alignment: .leading, spacing: metrics.spacing) {
@@ -267,52 +268,6 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         let steps = (direction == .increment ? 1 : -1) * (part?.stepsPerMove ?? 1)
         selection.step(thumb, by: steps, source: source, in: scale, events: RangeSliderEvents(log: log))
         part?.onSettle(selection.values(in: scale).value(of: thumb))
-    }
-}
-
-/// What VoiceOver hears of a slider's thumbs, and what moving one a step does.
-enum RangeSliderLook {
-    /// What VoiceOver hears of `thumb` at `value`: one adjustable element, named by the title and which end it is,
-    /// "Price, minimum", or by the title alone for one value, with the value written by `format` as its value. Voice
-    /// Control answers to the same name.
-    static func thumbAccessibility<Format: FormatStyle & Sendable>(
-        _ thumb: RangeSliderThumb,
-        title: Text,
-        value: Double,
-        format: Format
-    ) -> ViewAccessibility where Format.FormatInput == Double, Format.FormatOutput == String {
-        let name = ViewAccessibility.Words.given(name(of: thumb, title: title))
-        return ViewAccessibility(
-            element: .ignoringParts,
-            label: .words(name),
-            value: .formatted(value, format: format),
-            adjustment: ViewAccessibility.Adjustment(
-                increment: StepDirection.increment,
-                decrement: StepDirection.decrement
-            ),
-            inputLabels: [name],
-            minimumHitSide: HitArea.minimumSize
-        )
-    }
-
-    /// "Price, minimum", "Price, maximum", or "Price" for one value.
-    static func name(of thumb: RangeSliderThumb, title: Text) -> Text {
-        switch thumb {
-        case .lower:
-            Text(
-                "\(title), minimum",
-                bundle: #bundle,
-                comment: "VoiceOver's name for a range slider's lower thumb: the slider's title, then minimum."
-            )
-        case .upper:
-            Text(
-                "\(title), maximum",
-                bundle: #bundle,
-                comment: "VoiceOver's name for a range slider's upper thumb: the slider's title, then maximum."
-            )
-        case .value:
-            title
-        }
     }
 }
 

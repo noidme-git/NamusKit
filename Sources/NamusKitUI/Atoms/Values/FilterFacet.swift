@@ -30,8 +30,9 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         /// list the person can search instead, an ``OptionSearchList``, which finds each option by its
         /// ``Option/searchTerms``.
         case options([Option], allowsMultiple: Bool, isSearchable: Bool = false)
-        /// A span of numbers inside the bounds given, moved in steps of `step` from the lower bound (any amount when
-        /// nil) and read as `format` says.
+        /// A span of numbers inside the bounds given, moved in steps of `step` from the lower bound and read as
+        /// `format` says. With no step, a person's span is kept to what its values show: money to its currency's
+        /// minor units, and any other number to a hundredth of the range.
         ///
         /// The numbers are `Decimal`s, so a step of 0.1 or an amount of money stays exact: a chosen span is snapped
         /// onto the steps, and the app runs its query on the same numbers the person saw.
@@ -97,8 +98,8 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         /// Amounts of money in a currency, an ISO 4217 code: "₹500–₹2,000".
         ///
         /// The bounds, the step and the span chosen are in the currency's main unit: 500 is ₹500, 0.5 is 50 paise.
-        /// Give a step of the currency's minor unit or a multiple of it; with no step, the app rounds a chosen span to
-        /// the minor unit when it builds its query.
+        /// Give a step of the currency's minor unit or a multiple of it; with no step, a person's span is kept to the
+        /// minor unit, ₹2,049.49.
         case currency(code: String)
         /// Fractions shown as percentages: 0.1 reads "10%".
         case percent

@@ -54,13 +54,48 @@ struct FacetSectionTests {
     @Test("A range facet's slider spans the whole range while unfiltered, and writes the span fitted to the facet")
     func range() {
         let selection = HeldValue(FilterSelection())
-        let span = FacetSectionLook.span(selection.binding, facet: Self.price, bounds: 0...5_000)
+        let span = Self.span(of: Self.price, in: selection)
         #expect(span.wrappedValue == 0...5_000)
         span.wrappedValue = 500...2_049
         #expect(selection.value.choice(for: Self.price) == .range(500...2_000), "snapped onto the facet's steps")
         #expect(span.wrappedValue == 500...2_000)
         span.wrappedValue = 0...5_000
         #expect(selection.value.choice(for: Self.price) == nil, "the whole range filters nothing")
+    }
+
+    /// A drag on a slider with no steps lands anywhere: it stored 2049.4897959183672, which the values over the track
+    /// and VoiceOver read as "₹2,049.48979591837".
+    @Test("A range with no step stores what it shows: money to its minor units, other numbers to a hundredth")
+    func steplessRange() throws {
+        let rupees = FilterFacet(
+            id: "price",
+            title: Text(verbatim: "Price"),
+            kind: .range(0...5_000, format: .currency(code: "INR"))
+        )
+        let selection = HeldValue(FilterSelection())
+        let span = Self.span(of: rupees, in: selection)
+        span.wrappedValue = 0...2_049.489_795_918_367_2
+        let paise = try #require(Decimal(string: "2049.49"))
+        #expect(selection.value.choice(for: rupees) == .range(0...paise))
+        let shown = FacetValueStyle(.currency(code: "INR")).locale(Locale(identifier: "en_IN"))
+        #expect(shown.format(span.wrappedValue.upperBound) == "₹2,049.49")
+        #expect(FacetSectionLook.stored(2_049.49, bounds: 0...5_000, step: nil, format: .currency(code: "JPY")) == 2_049)
+        #expect(FacetSectionLook.stored(2_049.49, bounds: 0...5_000, step: nil, format: .number) == 2_050)
+        #expect(FacetSectionLook.stored(0.489_8, bounds: 0...1, step: nil, format: .percent) == Decimal(string: "0.49"))
+        #expect(FacetSectionLook.stored(140.7, bounds: 140...200, step: nil, format: .number) == Decimal(string: "140.6"))
+        #expect(
+            FacetSectionLook.stored(2_049.49, bounds: 0...5_000, step: 100, format: .currency(code: "INR")) == paise,
+            "on a facet with steps, the selection fits it"
+        )
+    }
+
+    /// The binding a range facet's slider moves, as the section makes it from the facet's own bounds, step and format.
+    private static func span(
+        of facet: FilterFacet,
+        in selection: HeldValue<FilterSelection>
+    ) -> Binding<ClosedRange<Double>> {
+        guard case let .range(bounds, step, format) = facet.kind else { return .constant(0...0) }
+        return FacetSectionLook.span(selection.binding, facet: facet, bounds: bounds, step: step, format: format)
     }
 
     @Test("A slider's numbers come back as the decimals people read, and go out as the slider's", arguments: [

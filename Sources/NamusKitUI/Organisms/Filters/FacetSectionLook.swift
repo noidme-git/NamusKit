@@ -58,11 +58,14 @@ enum FacetSectionLook {
     }
 
     /// The span chosen in the range facet `facet`, within `bounds`, for its slider: the whole range while it's
-    /// unfiltered. Setting it chooses the span, fitted onto the facet's steps, and the whole range clears it.
+    /// unfiltered. Setting it chooses the span, each end as ``stored(_:bounds:step:format:)`` keeps it, fitted onto the
+    /// facet's steps, and the whole range clears it.
     static func span(
         _ selection: Binding<FilterSelection>,
         facet: FilterFacet,
-        bounds: ClosedRange<Decimal>
+        bounds: ClosedRange<Decimal>,
+        step: Decimal?,
+        format: FilterFacet.RangeFormat
     ) -> Binding<ClosedRange<Double>> {
         Binding(
             get: {
@@ -70,9 +73,45 @@ enum FacetSectionLook {
                 return double(span.lowerBound)...double(span.upperBound)
             },
             set: { span in
-                selection.wrappedValue.set(.range(decimal(span.lowerBound)...decimal(span.upperBound)), for: facet)
+                let lower = stored(span.lowerBound, bounds: bounds, step: step, format: format)
+                let upper = stored(span.upperBound, bounds: bounds, step: step, format: format)
+                selection.wrappedValue.set(.range(lower...upper), for: facet)
             }
         )
+    }
+
+    /// The number a slider's `value` stores in a range facet within `bounds`: the decimal people read
+    /// (``decimal(_:)``), which the selection then fits onto the facet's steps. Where the facet has no step, a drag
+    /// lands anywhere, so the number is first kept to what its values show, and the number stored, shown, read by
+    /// VoiceOver and queried is one: money to its currency's minor units, so ₹2,049.49 and never ₹2,049.48979…; any
+    /// other number to a hundredth of the range from its lower bound, the move a slider with no steps makes for a
+    /// swipe or an arrow key.
+    static func stored(
+        _ value: Double,
+        bounds: ClosedRange<Decimal>,
+        step: Decimal?,
+        format: FilterFacet.RangeFormat
+    ) -> Decimal {
+        let exact = decimal(value)
+        if let step, step > 0 {
+            return exact
+        }
+        switch format {
+        case .currency(let code):
+            return rounded(exact, places: PriceFormat.minorUnits(of: code))
+        case .number, .percent, .length:
+            let hundredth = (bounds.upperBound - bounds.lowerBound) / 100
+            guard hundredth > 0 else { return exact }
+            return bounds.lowerBound + rounded((exact - bounds.lowerBound) / hundredth, places: 0) * hundredth
+        }
+    }
+
+    /// `value` rounded to `places` digits after the decimal point, a half away from zero.
+    private static func rounded(_ value: Decimal, places: Int) -> Decimal {
+        var value = value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &value, places, .plain)
+        return rounded
     }
 
     /// The least ratings a rating facet offers, highest first: each from just below the top of a scale of `maximum`

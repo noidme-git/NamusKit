@@ -112,7 +112,9 @@ public struct FacetSection: View {
         case let .range(bounds, step, format):
             RangeSlider(
                 title: facet.title,
-                selection: .range(FacetSectionLook.span($selection, facet: facet, bounds: bounds)),
+                selection: .range(
+                    FacetSectionLook.span($selection, facet: facet, bounds: bounds, step: step, format: format)
+                ),
                 bounds: FacetSectionLook.double(bounds.lowerBound)...FacetSectionLook.double(bounds.upperBound),
                 step: step.map(FacetSectionLook.double) ?? 0,
                 format: FacetValueStyle(format),
