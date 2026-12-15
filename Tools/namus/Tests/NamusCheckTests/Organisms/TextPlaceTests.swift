@@ -40,6 +40,17 @@ struct TextPlaceTests {
         #expect(error("  Text(\"Hi {name}\")\n") == nil)
     }
 
+    /// A `bool` or a case in words would read the same in every language, so it is N0401 at its path; a number, a
+    /// `string`, an `id`, a `date` and `money` each have words (8.7.2).
+    @Test func aBoolOrACaseInWordsIsN0401AtItsPath() {
+        let flag = "  Text(\"Alarm: {isOn}\")\n"
+        #expect(error(flag) == "N0401 " + at("isOn}", in: flag))
+        let tone = "  state tone: Tone plain = .info\n\n"
+        let shown = "  Text(\"Tone: {tone}\")\n"
+        #expect(error(shown, members: tone) == "N0401 " + at("tone}", in: shown, members: tone))
+        #expect(error("  Text(\"Name: {name}\")\n") == nil)
+    }
+
     @Test func anInterpolationOutsideATextPlaceIsN1201AtItsFirstBrace() {
         let compared = "  if name == \"Hi {name}\" {\n    Text(name)\n  }\n"
         #expect(error(compared) == "N1201 " + at("{name}\"", in: compared))
