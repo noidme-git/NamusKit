@@ -148,4 +148,56 @@ extension ScriptRenderingMoleculeTests {
         // In half its width, fewer groups go to a row, every one of them whole.
         try TextScripts.expectWhole(code, textSize: textSize, locale: sample.nativeDigits, "in a narrow space")
     }
+
+    @Test(
+        "A ring's value is drawn in the script's own digits, and inside the ring or not at all at every control size",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func ringValue(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try Self.checkRingValue("gauge", sample: sample, textSize: textSize) { value in
+            Gauge(value: 0.6) {
+                EmptyView()
+            } currentValueLabel: {
+                value
+            }
+            .gaugeStyle(.ring)
+        }
+        try Self.checkRingValue("progress", sample: sample, textSize: textSize) { value in
+            ProgressView(value: 0.6) {
+                EmptyView()
+            } currentValueLabel: {
+                value
+            }
+            .progressViewStyle(.ring)
+        }
+    }
+
+    /// Checks the value 60% inside the ring `make` builds around it: at each control size it's inside the ring's hole,
+    /// over none of the ring, or not drawn at all where it can't fit even shrunk; in a ring of the regular size it
+    /// shows, in the script's own digits.
+    private static func checkRingValue(
+        _ name: String,
+        sample: ScriptSample,
+        textSize: DynamicTypeSize,
+        make: (Text) -> some View
+    ) throws {
+        let value = Text(0.6, format: .percent)
+        func drawn(_ text: Text, _ controlSize: ControlSize, in locale: Locale) throws -> ScriptDrawing.Drawn {
+            try ScriptDrawing.draw(make(text).controlSize(controlSize), textSize: textSize, locale: locale)
+        }
+        for controlSize in ControlSize.allCases {
+            let shown = try drawn(value, controlSize, in: sample.nativeDigits)
+            #expect(!shown.overflows, "\(name), \(controlSize): drawn outside the ring")
+            let hidden = try drawn(value.foregroundStyle(Color.clear), controlSize, in: sample.nativeDigits)
+            let ink = ScriptDrawing.titlePixels(shown: shown, hidden: hidden)
+            #expect(
+                ink.overlapping <= ScriptDrawing.noticeableDifference,
+                "\(name), \(controlSize): the value draws over the ring"
+            )
+            guard controlSize == .regular else { continue }
+            #expect(ink.count > 0, "\(name): the value shows in a ring of the regular size")
+            let latin = try drawn(value, controlSize, in: sample.latinDigits)
+            #expect(ScriptDrawing.differ(shown, latin), "\(name): drawn in the script's digits")
+        }
+    }
 }
