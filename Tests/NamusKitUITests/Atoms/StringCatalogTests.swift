@@ -104,6 +104,8 @@ struct StringCatalogTests {
         "Editing", "Commenting on %@", "Cancel reply", "Cancel editing", "Cancel comment",
         // A person's title.
         "Active today",
+        // A person's tile in a call.
+        "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

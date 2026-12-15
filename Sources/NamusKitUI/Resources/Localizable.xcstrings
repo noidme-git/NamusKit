@@ -5515,6 +5515,35 @@
         }
       }
     },
+    "Microphone off" : {
+      "comment" : "VoiceOver's words for a person's tile in a call, after their name: their microphone is off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "माइक्रोफ़ोन बंद है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மைக்ரோஃபோன் அணைக்கப்பட்டுள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మైక్రోఫోన్ ఆఫ్‌లో ఉంది"
+          }
+        }
+      }
+    },
     "Missed video call" : {
       "comment" : "How a call in a calls list went: a video call to the person that nobody answered.",
       "localizations" : {
@@ -6796,6 +6825,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పిన్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "Pinned to the screen" : {
+      "comment" : "VoiceOver's word for a person's tile in a call, after their name: the person using the app pinned them, so their tile stays the largest.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned to the screen"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्क्रीन पर पिन किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திரையில் பின் செய்யப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "స్క్రీన్‌పై పిన్ చేయబడింది"
           }
         }
       }
@@ -8298,6 +8356,35 @@
         }
       }
     },
+    "Speaking" : {
+      "comment" : "VoiceOver's word for a person's tile in a call, after their name: they're talking now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speaking"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बोल रहे हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பேசுகிறார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మాట్లాడుతున్నారు"
+          }
+        }
+      }
+    },
     "Sponsored" : {
       "comment" : "A small label on a product, banner or post someone paid to show here, as an advert.",
       "localizations" : {
@@ -9541,6 +9628,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ధృవీకరించబడిన విక్రేత"
+          }
+        }
+      }
+    },
+    "Video off" : {
+      "comment" : "VoiceOver's words for a person's tile in a call, after their name: they turned their camera off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो बंद है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ அணைக்கப்பட்டுள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో ఆఫ్‌లో ఉంది"
+          }
+        }
+      }
+    },
+    "Video paused" : {
+      "comment" : "A note over a person's video in a call, and what VoiceOver reads after their name: their video stopped for a while, such as on a weak network, and shows its last picture.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video paused"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो रुका हुआ है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ இடைநிறுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో పాజ్ అయింది"
           }
         }
       }

@@ -104,6 +104,16 @@ extension AccessibilityCoverageTests {
             .element(CallHeaderLook.nameAccessibility)
         case .callRowMissed, .callRowOutgoing, .callRowRepeated:
             .control(name: CallRowLook.accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .participantTile:
+            .element(ParticipantTileLook.accessibility(
+                name: "Ada Lovelace",
+                state: ParticipantTileLook.State(video: .on, isSpeaking: true, isPinned: true)
+            ))
+        case .participantTileVideoOff:
+            .element(ParticipantTileLook.accessibility(
+                name: "Ada Lovelace",
+                state: ParticipantTileLook.State(video: .off, isMuted: true)
+            ))
         }
     }
 

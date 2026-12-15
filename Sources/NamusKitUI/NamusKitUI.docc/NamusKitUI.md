@@ -284,6 +284,7 @@ it's made of and what uses it.
 - ``QuoteBarTokens``
 - ``OngoingBarTokens``
 - ``PersonTitleTokens``
+- ``ParticipantTileTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -544,6 +545,8 @@ it's made of and what uses it.
 - ``ActionTile``
 - ``CallHeader``
 - ``CallRow``
+- ``ParticipantTile``
+- ``ParticipantVideo``
 
 ### Organisms: measures and tables
 

@@ -51,6 +51,8 @@ extension LogCoverageTests {
             .silent(.callHeader)
         case .callRowMissed, .callRowOutgoing, .callRowRepeated:
             .writes(.callRow)
+        case .participantTile, .participantTileVideoOff:
+            .silent(.participantTile)
         }
     }
 

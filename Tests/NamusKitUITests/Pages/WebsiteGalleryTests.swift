@@ -290,7 +290,7 @@ extension WebsiteGalleryTests {
         "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
         "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
         "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",
-        "call.callRowRepeated",
+        "call.callRowRepeated", "call.participantTile", "call.participantTileVideoOff",
         "measure.completenessCard", "measure.completenessCardComplete", "measure.dataTable",
         "measure.dataTableUnits", "measure.thresholdNote", "measure.thresholdNoteReached",
         "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",

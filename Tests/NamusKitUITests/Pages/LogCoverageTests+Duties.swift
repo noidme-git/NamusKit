@@ -57,7 +57,7 @@ extension LogCoverageTests {
         case featureRow
         case avatarPresence, avatarRing
         case avatarStack, receiptRow
-        case timestampLine, callHeader
+        case timestampLine, callHeader, participantTile
         case scaleIndicator
 
         /// Why it writes nothing.
@@ -167,6 +167,9 @@ extension LogCoverageTests {
             case .callHeader:
                 "CallHeader only draws who a call is with and how it's going; the call's screen writes the call, and a "
                     + "name is never logged."
+            case .participantTile:
+                "ParticipantTile only draws a person's video or avatar and the marks it's given; the call's screen "
+                    + "writes who joins, leaves and speaks."
             case .scaleIndicator:
                 "ScaleIndicator only shows where the app's value sits between two ends; nothing in it can be tapped, "
                     + "and the app writes the change that moves it."

@@ -135,7 +135,8 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.product-gallery` | ``ProductGallery`` | `thumbnailTapped` and `videoTapped` at info, with the picture's index; `fullScreenShown` at notice, with the index, and `fullScreenDismissed` at notice; its pages, indicator, pictures and zoom write their own; never a picture's identifier or what it shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
-``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles
+``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's
+``ParticipantTile``, the button styles
 (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text roles, the
 views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders

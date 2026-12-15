@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the components a call and a contact's page are made of: action tiles, a call's header and a calls
-/// list's rows.
+/// The samples of the components a call and a contact's page are made of: action tiles, a call's header, a calls
+/// list's rows, and a person's tile in a call.
 enum CallSample: String, CaseIterable {
     case actionTiles
     case actionTilesToggled
@@ -16,6 +16,8 @@ enum CallSample: String, CaseIterable {
     case callRowMissed
     case callRowOutgoing
     case callRowRepeated
+    case participantTile
+    case participantTileVideoOff
 }
 
 /// One of the call samples, drawn with the theme above it.
@@ -82,6 +84,14 @@ struct CallSampleView: View {
         case .callRowRepeated:
             callRow(CallSummary(id: "3", name: Self.name, direction: .incoming, outcome: .missed, callCount: 3,
                                 date: Self.moment))
+        case .participantTile:
+            ParticipantTile(Self.name, video: .on, isSpeaking: true, isPinned: true) {
+                MediaBackdrop { Color.clear }
+            }
+            .frame(width: 160, height: 220)
+        case .participantTileVideoOff:
+            ParticipantTile(Self.name, isMuted: true)
+                .frame(width: 160, height: 220)
         }
     }
 
