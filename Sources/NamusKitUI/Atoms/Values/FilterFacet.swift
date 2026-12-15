@@ -60,7 +60,8 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         /// The words a person may type to find the option in a list they search (``OptionSearchList``), such as its
         /// name, and its name in another script or spelling: "Tamil", "தமிழ்". They're matched whatever their case,
         /// accents or character widths, and never shown or written to a log. None, the default, where the option
-        /// isn't searched for; one that stands alone shows whatever is searched.
+        /// isn't searched for; one that stands alone shows whatever is searched. In a list a person searches, give
+        /// every other option its words: no search finds one without, and the list writes a warning with how many.
         public var searchTerms: [String]
 
         /// Creates an option.

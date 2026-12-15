@@ -195,6 +195,20 @@ struct PeoplePickerTests {
         }
     }
 
+    @Test("Each form takes its title as a key, a resource, a string or a Text")
+    func titleForms() {
+        let chosen = Binding.constant(Set<String>())
+        let pickers = [
+            AnyView(PeoplePicker(LocalizedStringResource("Forward to", bundle: #bundle), people: Self.people,
+                                 selection: chosen)),
+            AnyView(PeoplePicker(String("Forward to"), people: Self.people, selection: chosen, limit: 2))
+        ]
+        for picker in pickers {
+            let applied = AppliedAccessibilityReading.values(in: picker.frame(width: 360, height: 560))
+            #expect(applied.contains { $0.element == .container && AccessibilityWords($0).label == "Forward to" })
+        }
+    }
+
     @Test("Its spacing and each row's padding come from its tokens, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

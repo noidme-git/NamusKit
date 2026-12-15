@@ -38,7 +38,8 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.people-picker": at notice how many people it has as it appears; at info each person
 /// chosen or cleared in the rows and each taken out with the button on their face, by their place among the app's
-/// people, and "Clear all", with how many it cleared; at warning a tap refused at the limit; at debug how many are
+/// people, and "Clear all", with how many it cleared; at warning a tap refused at the limit, and how many people no
+/// search can find, those the app gave no words, as it appears and as that changes, where any; at debug how many are
 /// chosen whenever that changes, and a search that finds no one. Never a name, an identifier, or what was typed. Its
 /// search field writes its own under "ui.search-field", and its faces' photos theirs under "ui.loaded-image".
 ///
@@ -70,7 +71,29 @@ public struct PeoplePicker: View {
         selection: Binding<Set<String>>,
         limit: Int? = nil
     ) {
-        self.init(title: Text(titleKey), people: people, selection: selection, limit: limit)
+        self.init(Text(titleKey), people: people, selection: selection, limit: limit)
+    }
+
+    /// Creates a list of people to choose from, titled by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        people: [Person],
+        selection: Binding<Set<String>>,
+        limit: Int? = nil
+    ) {
+        self.init(Text(titleResource), people: people, selection: selection, limit: limit)
+    }
+
+    /// Creates a list of people to choose from, titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        people: [Person],
+        selection: Binding<Set<String>>,
+        limit: Int? = nil
+    ) {
+        self.init(Text(title), people: people, selection: selection, limit: limit)
     }
 
     /// Creates a list of people to choose from, titled by a `Text` you have formatted or styled.

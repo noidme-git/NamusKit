@@ -10,6 +10,9 @@ import SwiftUI
 /// that stand alone, such as "Doesn't matter", show whatever is searched, so they can always be chosen, and choosing
 /// one clears the others, by the kit's one rule for options. Where a search finds nothing else, the list says so.
 ///
+/// Give every other option its words: one without any shows while nothing is typed, but no search finds it, so the
+/// list writes a warning with how many such options it has.
+///
 /// With several allowed, "Clear all" clears every choice, and a `limit` caps how many: past it a tap is refused with
 /// the theme's warning haptic and an announcement, "You can choose up to 5", and "3 of 5" shows beside the title. With
 /// one allowed, a tap moves the choice, and a tap on the chosen row keeps it, as a radio button does. An option that
@@ -35,9 +38,10 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.option-search-list": at notice how many options it has as it appears; at info each
 /// option a person chooses or clears, by its place among the app's options, one that stands alone chosen, and "Clear
-/// all", with how many it cleared; at warning a tap refused at the limit; at debug how many are chosen whenever that
-/// changes, and a search that finds nothing. Never an option's words or identifier, or what was typed. Its search
-/// field writes its own under "ui.search-field".
+/// all", with how many it cleared; at warning a tap refused at the limit, and how many options no search can find, as
+/// it appears and as that changes, where any; at debug how many are chosen whenever that changes, and a search that
+/// finds nothing. Never an option's words or identifier, or what was typed. Its search field writes its own under
+/// "ui.search-field".
 ///
 /// Don't use it for a short choice that fits on chips, such as a size: that's a ``ChipGroup``. Don't use it for a few
 /// rows that carry content of the app's own, such as how to pay: that's a ``ChoiceGroup``. Don't use it to choose
@@ -59,7 +63,8 @@ public struct OptionSearchList: View {
     ///
     /// - Parameters:
     ///   - titleKey: What's chosen, such as "Mother tongue".
-    ///   - options: The app's options, in order, each with the words it's found by.
+    ///   - options: The app's options, in order. Each that doesn't stand alone needs the words it's found by: no search
+    ///     finds one without, and the list writes a warning with how many it has.
     ///   - selection: The identifiers of the chosen options.
     ///   - limit: How many may be chosen at most; nil, the default, for any number.
     public init(
@@ -68,7 +73,29 @@ public struct OptionSearchList: View {
         selection: Binding<Set<String>>,
         limit: Int? = nil
     ) {
-        self.init(title: Text(titleKey), options: options, selection: .multiple(selection, limit: limit))
+        self.init(Text(titleKey), options: options, selection: selection, limit: limit)
+    }
+
+    /// Creates a list of which several options may be chosen, titled by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        options: [FilterFacet.Option],
+        selection: Binding<Set<String>>,
+        limit: Int? = nil
+    ) {
+        self.init(Text(titleResource), options: options, selection: selection, limit: limit)
+    }
+
+    /// Creates a list of which several options may be chosen, titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        options: [FilterFacet.Option],
+        selection: Binding<Set<String>>,
+        limit: Int? = nil
+    ) {
+        self.init(Text(title), options: options, selection: selection, limit: limit)
     }
 
     /// Creates a list of which several options may be chosen, titled by a `Text` you have formatted or styled.
@@ -85,10 +112,23 @@ public struct OptionSearchList: View {
     ///
     /// - Parameters:
     ///   - titleKey: What's chosen, such as "Country".
-    ///   - options: The app's options, in order, each with the words it's found by.
+    ///   - options: The app's options, in order. Each that doesn't stand alone needs the words it's found by: no search
+    ///     finds one without, and the list writes a warning with how many it has.
     ///   - selection: The identifier of the chosen option; nil for none.
     public init(_ titleKey: LocalizedStringKey, options: [FilterFacet.Option], selection: Binding<String?>) {
-        self.init(title: Text(titleKey), options: options, selection: .single(selection))
+        self.init(Text(titleKey), options: options, selection: selection)
+    }
+
+    /// Creates a list of which one option may be chosen, titled by a localized string resource.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, options: [FilterFacet.Option], selection: Binding<String?>) {
+        self.init(Text(titleResource), options: options, selection: selection)
+    }
+
+    /// Creates a list of which one option may be chosen, titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(_ title: Title, options: [FilterFacet.Option], selection: Binding<String?>) {
+        self.init(Text(title), options: options, selection: selection)
     }
 
     /// Creates a list of which one option may be chosen, titled by a `Text` you have formatted or styled.

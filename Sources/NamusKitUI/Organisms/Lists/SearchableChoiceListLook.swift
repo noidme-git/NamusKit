@@ -42,15 +42,29 @@ enum SearchableChoiceListLook {
     }
 
     /// The rows shown for `query`, in the app's order: every option that stands alone, so it can always be chosen,
-    /// and each other the query finds by its search terms.
+    /// and each other the query finds by its search terms, matched against them as `folded` holds them, folded once,
+    /// where it does. With nothing searched for, every option shows and no words are folded.
     static func rows<Option: SearchableOption>(
         _ options: [Option],
-        query: SearchQuery
+        query: SearchQuery,
+        folded: FoldedSearchTerms = FoldedSearchTerms()
     ) -> [SearchableChoiceListRow<Option>] {
         options.enumerated().compactMap { index, option in
-            guard option.isExclusive || query.finds(option.searchTerms) else { return nil }
-            return SearchableChoiceListRow(index: index, option: option)
+            let isFound = option.isExclusive || !query.isSearching
+                || query.finds(folded: folded.folded(option.searchTerms, at: index, in: query.locale))
+            return isFound ? SearchableChoiceListRow(index: index, option: option) : nil
         }
+    }
+
+    /// Each option's search terms, in the list's order: what the list folds once, each time they change.
+    static func searchTerms<Option: SearchableOption>(of options: [Option]) -> [[String]] {
+        options.map(\.searchTerms)
+    }
+
+    /// How many of `options` no search can find: those that don't stand alone and have no words to be found by.
+    /// While anything is searched for they never show, which is the app's mistake, so the list writes a warning.
+    static func unsearchableCount<Option: SearchableOption>(_ options: [Option]) -> Int {
+        options.count(where: { !$0.isExclusive && $0.searchTerms.isEmpty })
     }
 
     /// Whether the list says nothing was found: while something is searched for and it finds no option but those
@@ -107,10 +121,10 @@ enum SearchableChoiceListLook {
     }
 }
 
-/// What a list people search writes to the log, under its own category: how many options it has, each option a person
-/// chooses or clears, by its place among the app's options, one that stands alone chosen, "Clear all", refusals at the
-/// limit, how many are chosen, and a search that finds nothing. Never an option's words or identifier, or what was
-/// typed.
+/// What a list people search writes to the log, under its own category: how many options it has, how many no search
+/// can find, each option a person chooses or clears, by its place among the app's options, one that stands alone
+/// chosen, "Clear all", refusals at the limit, how many are chosen, and a search that finds nothing. Never an option's
+/// words or identifier, or what was typed.
 ///
 /// Each list declares its category, and gets these entries, the same for every list, from here.
 protocol SearchableChoiceListEvents {
@@ -125,6 +139,11 @@ extension SearchableChoiceListEvents {
     /// The list showed, with `optionCount` options.
     func shown(optionCount: Int) {
         log.notice("shown count=\(optionCount)")
+    }
+
+    /// `count` options can't be found by any search: they don't stand alone, and the app gave them no words.
+    func unsearchable(count: Int) {
+        log.warning("unsearchable count=\(count)")
     }
 
     /// A person chose the option at `index` among the app's options, or cleared it, as `isOn` says.

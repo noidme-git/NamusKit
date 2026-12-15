@@ -9,7 +9,8 @@ extension LogCoverageTests {
         let options = [
             FilterFacet.Option(id: appText, title: Text(verbatim: appText), isExclusive: true),
             FilterFacet.Option(id: "b", title: Text(verbatim: appText), searchTerms: [appText]),
-            FilterFacet.Option(id: "c", title: Text(verbatim: appText), searchTerms: [appText])
+            FilterFacet.Option(id: "c", title: Text(verbatim: appText), searchTerms: [appText]),
+            FilterFacet.Option(id: "d", title: Text(verbatim: appText))
         ]
         func list(_ chosen: Set<String>) -> some View {
             OptionSearchList(
@@ -34,7 +35,8 @@ extension LogCoverageTests {
         SearchableChoiceListLook.toggle("c", at: 2, selection: capped, options: options, events: events)
         SearchableChoiceListLook.clearAll(.multiple(full.binding, limit: nil), events: events)
         return [
-            Written(.notice, "shown count=3"),
+            Written(.notice, "shown count=4"),
+            Written(.warning, "unsearchable count=1"),
             Written(.debug, "nothingFound"),
             Written(.debug, "chosenCount count=2"),
             Written(.info, "toggled index=2 isOn=true"),
