@@ -213,7 +213,8 @@ extension ProgramGenerator {
     /// An `on` handler, with its block on its own line or, now and then, inline.
     mutating func handler() -> [String] {
         let name = pick(["tap", "refresh", "appear", "change", "submit"])
-        let payload = chance(20) ? "(" + some(1...2) { $0.identifier() }.joined(separator: ", ") + ")" : ""
+        let names = chance(20) ? some(1...2) { $0.identifier() } : []
+        let payload = names.isEmpty ? "" : oneLineList("(", names, ")")
         let header = "on \(name)\(payload)"
         if chance(40) {
             let statement = simpleStatement()

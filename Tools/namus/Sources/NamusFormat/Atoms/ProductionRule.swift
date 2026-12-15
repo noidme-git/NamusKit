@@ -10,6 +10,9 @@ enum ProductionRule: Equatable {
     case lines(order: ItemOrder, memberBlankLines: Bool)
     /// A bracket list (6.5): its elements are its nodes, between its brackets.
     case bracketList
+    /// A list of 3.3's CommaList that 6.5 never breaks: its tokens on one line, with no comma before its closing
+    /// bracket (6.2).
+    case oneLineList
     /// A clause list (6.5): its first token, then its elements, separated by commas.
     case clauseList
     /// A view call: its modifiers each on its own line, sorted by name, and an empty argument list before its block
@@ -35,6 +38,7 @@ enum ProductionRule: Equatable {
         case .block, .propertyBlock, .fieldBlock, .caseBlock, .armBlock:
             self = .lines(order: .source, memberBlankLines: false)
         case .parameters, .arguments, .payloadFields, .listLiteral, .mapLiteral: self = .bracketList
+        case .typeParameters, .typeArguments, .functionType, .payloadNames, .patternNames: self = .oneLineList
         case .clause, .givenLine, .expectation: self = .clauseList
         case .viewCall: self = .viewCall
         case .matchArm: self = .matchArm
@@ -46,5 +50,11 @@ enum ProductionRule: Equatable {
     /// Whether the production is a list of lines between braces: a block of some kind.
     var isBlock: Bool {
         if case .lines = self { true } else { false }
+    }
+
+    /// Whether the production is a CommaList of 3.3, between brackets, whose trailing comma is a second spelling: a
+    /// list on one line has none (6.2), and a broken one has one after every element.
+    var isCommaList: Bool {
+        self == .bracketList || self == .oneLineList
     }
 }

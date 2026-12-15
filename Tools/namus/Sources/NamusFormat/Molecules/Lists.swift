@@ -125,7 +125,7 @@ struct Lists {
                 list(.armStatements, tree.childNodes(body), from: tree.nodes[body].first - 1,
                      to: min(end, tree.tokens.count - 1), number: 1)
             ]
-        case .inlineBlock, .tokens:
+        case .oneLineList, .inlineBlock, .tokens:
             return []
         }
     }

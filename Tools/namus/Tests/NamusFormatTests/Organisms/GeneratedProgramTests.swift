@@ -110,6 +110,25 @@ struct GeneratedProgramTests {
         }
     }
 
+    @Test func noListOnOneLineEndsWithAComma() {
+        // 6.2 rule 2: a trailing comma is a second spelling of a list. The canonical form has one only after the last
+        // element of a broken bracket list, never before a closing bracket on the same line, whichever list it ends.
+        Self.check(.any, seed: 7_000) { file in
+            guard let once = Self.formatted(file) else { return "refused" }
+            let canonical = SourceFile(path: file.path, bytes: once)
+            let tokens = Lexer.lex(canonical).tokens.filter { $0.kind != .newline }
+            let closing: Set<Token.Kind> = [
+                .punctuator(.closeParenthesis), .punctuator(.closeBracket), .punctuator(.greaterThan)
+            ]
+            for (comma, next) in zip(tokens, tokens.dropFirst())
+            where comma.kind == .punctuator(.comma) && closing.contains(next.kind) {
+                let line = canonical.span(comma.range).line
+                if canonical.span(next.range).line == line { return "a list on line \(line) ends with a comma" }
+            }
+            return nil
+        }
+    }
+
     @Test func aCommentAddedWhereverTheParserTakesOneIsKeptWhereItStands() {
         // Comments put at the ends of lines and on lines of their own: wherever the parser finds no N1035, the
         // formatter keeps each where it stands (FP4), keeps the tree (FP2), and prints a file that formats the same

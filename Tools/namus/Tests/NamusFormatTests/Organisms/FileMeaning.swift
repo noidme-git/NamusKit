@@ -4,7 +4,8 @@ import NamusSyntax
 /// canonical form can be compared.
 ///
 /// ``tree`` is FP2's syntax tree without comments, blank lines and positions, with the changes of 6.2 that have one
-/// result made: no line end, no comma, no empty argument list before a call's block, each literal as 6.9 writes it.
+/// result made: no line end, no trailing comma, no empty argument list before a call's block, each literal as 6.9
+/// writes it. Every other comma stays, so a comma the printer adds or loses between two elements shows.
 /// Where 6.2 lets the formatter reorder (members, the items of a call's block, an alert and an example, modifiers,
 /// imports), each list's items are put in an order of their own that keeps the order of items of one kind. So a tree
 /// and its canonical form give the same text, while one that loses an item, adds one, or moves a statement past
@@ -197,11 +198,12 @@ private struct TreeIndex {
     }
 
     /// The token at `index` as the meaning writes it: a literal as 6.9 writes it, and nothing for a line end, the
-    /// end of the file or a comma.
+    /// end of the file or a trailing comma.
     private func text(ofToken index: Int) -> String? {
         let token = tokens[index]
         switch token.kind {
-        case .newline, .endOfFile, .punctuator(.comma): return nil
+        case .newline, .endOfFile: return nil
+        case .punctuator(.comma) where isTrailing(comma: index): return nil
         case .stringLiteral: return LiteralSpelling.string(token, in: bytes) ?? text(index)
         case .durationLiteral: return LiteralSpelling.duration(token, in: bytes)
         case .blockStringLiteral:
@@ -209,6 +211,14 @@ private struct TreeIndex {
                 + "\"\"\""
         default: return text(index)
         }
+    }
+
+    /// Whether the comma at `index` ends a list: the next token that is not a line end closes a bracket. A CommaList
+    /// of 3.3 may end with one, and 6.2 makes it a second spelling: a list on one line has none, and a broken bracket
+    /// list has one after every element.
+    private func isTrailing(comma index: Int) -> Bool {
+        let closing: Set<Punctuator?> = [.closeParenthesis, .closeBracket, .greaterThan]
+        return closing.contains(punctuator(contentToken(from: index + 1)))
     }
 
     /// The source text of the token at `index`.

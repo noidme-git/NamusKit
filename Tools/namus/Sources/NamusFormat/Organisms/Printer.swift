@@ -34,7 +34,7 @@ struct Printer {
         lists = Lists(tree)
         gaps = Gaps(tree)
         comments = Attachments(tree: tree, lists: lists, gaps: gaps)
-        texts = TokenTexts(tree: tree, lists: lists, gaps: gaps)
+        texts = TokenTexts(tree: tree, gaps: gaps)
         let texts = texts
         let gaps = gaps
         mustBreak = lists.all.map { list in

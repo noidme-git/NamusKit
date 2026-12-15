@@ -164,7 +164,7 @@ extension ProgramGenerator {
                 ? ": " + generator.pick(["equatable", "keyable", "numeric", "ordered"]) : ""
             return name + bound
         }
-        return "<" + elements.joined(separator: ", ") + ">"
+        return oneLineList("<", elements, ">")
     }
 
     /// A type with now and then a refinement and a mark (5.5).
@@ -173,7 +173,8 @@ extension ProgramGenerator {
         switch number(0...9) {
         case 0:
             let inputs = some(0...2) { $0.type() }
-            text = "(" + inputs.joined(separator: ", ") + ") -> " + type()
+            let list = oneLineList("(", inputs, ")")
+            text = list + " -> " + type()
         case 1: text = "binding " + type()
         default: text = type()
         }
@@ -203,7 +204,7 @@ extension ProgramGenerator {
             let arguments = some(generic == "map" || generic == "result" ? 2...2 : 1...1) {
                 $0.type(nesting: nesting - 1)
             }
-            text = generic + "<" + arguments.joined(separator: ", ") + ">"
+            text = generic + oneLineList("<", arguments, ">")
         } else {
             let qualifier = chance(10) ? identifier() + "." : ""
             let builtIn = ["integer", "decimal", "string", "bool", "money", "date", "duration", "id", "image", "text"]

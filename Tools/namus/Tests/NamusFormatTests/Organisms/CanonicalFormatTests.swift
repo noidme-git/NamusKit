@@ -14,7 +14,7 @@ struct CanonicalFormatTests {
         let canonical: String
     }
 
-    @Test(arguments: layoutCases + orderCases + emptyMapCases)
+    @Test(arguments: layoutCases + orderCases + emptyMapCases + commaCases)
     func aRuleOfChapterSix(_ rule: Case) {
         #expect(Self.formatted(rule.written) == rule.canonical)
         #expect(Self.formatted(rule.canonical) == rule.canonical)

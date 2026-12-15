@@ -246,8 +246,9 @@ extension ProgramGenerator {
             switch generator.number(0...4) {
             case 0: return "_"
             case 1:
-                let names = generator.some(1...2) { $0.identifier() }.joined(separator: ", ")
-                return ".\(generator.pick(Self.caseNames))(\(names))"
+                let names = generator.some(1...2) { $0.identifier() }
+                let name = generator.pick(Self.caseNames)
+                return "." + name + generator.oneLineList("(", names, ")")
             default: return "." + generator.pick(Self.caseNames)
             }
         }

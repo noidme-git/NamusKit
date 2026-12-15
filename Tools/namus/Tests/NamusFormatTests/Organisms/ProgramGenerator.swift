@@ -316,6 +316,13 @@ struct ProgramGenerator {
         return ([parts[0]] + indented(Array(parts.dropFirst()))).joined(separator: "\n")
     }
 
+    /// The elements of a list that never breaks between `open` and `close`, on one line, now and then with a comma at
+    /// the end (3.3's CommaList): type parameters and arguments, a function type's parameters, payload and pattern
+    /// names.
+    mutating func oneLineList(_ open: String, _ elements: [String], _ close: String) -> String {
+        open + elements.joined(separator: ", ") + (!elements.isEmpty && chance(12) ? "," : "") + close
+    }
+
     /// The elements of a bracket list between `open` and `close`: on one line, now and then with a comma at the
     /// end, or broken over lines, with comments after the opening bracket, after elements and on their own lines.
     mutating func bracketList(_ open: String, _ elements: [String], _ close: String) -> String {

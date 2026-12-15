@@ -7,8 +7,8 @@ struct TokenTexts {
     private(set) var texts: [String]
     /// The lines of each block string's value, by token.
     private(set) var blockLines: [Int: [String]] = [:]
-    /// Whether each token is printed: line ends, the end of the file, a bracket list's trailing comma and an empty
-    /// argument list before a call's block are not (6.2).
+    /// Whether each token is printed: line ends, the end of the file, a CommaList's trailing comma and an empty
+    /// argument list before a call's block are not (6.2). A broken bracket list prints a comma after each element.
     private(set) var isPrinted: [Bool]
     /// Whether a space comes before each printed token when it follows the printed token before it on a line.
     private(set) var spaceBefore: [Bool]
@@ -19,7 +19,11 @@ struct TokenTexts {
     /// For each token, the first printed token at it or after it.
     private var nextPrinted: [Int]
 
-    init(tree: LayoutTree, lists: Lists, gaps: Gaps) {
+    /// The brackets that close a CommaList: a FunctionType's `)` is followed by its `->` and result type, so a list's
+    /// closing bracket is the last of these among the tokens of the node that holds it.
+    private static let closingBrackets: Set<Punctuator?> = [.closeParenthesis, .closeBracket, .greaterThan]
+
+    init(tree: LayoutTree, gaps: Gaps) {
         let count = tree.tokens.count
         texts = Array(repeating: "", count: count)
         isPrinted = tree.tokens.map { $0.kind != .newline && $0.kind != .endOfFile }
@@ -39,9 +43,11 @@ struct TokenTexts {
             default: texts[index] = tree.text(index)
             }
         }
-        for list in lists.all where list.shape == .bracket {
-            let beforeClosing = tree.token(before: list.end)
-            if beforeClosing > list.start, tree.punctuator(beforeClosing) == .comma { isPrinted[beforeClosing] = false }
+        for node in tree.nodes.indices where ProductionRule(tree.kind(node)).isCommaList {
+            let closing = tree.childTokens(node).last { Self.closingBrackets.contains(tree.punctuator($0)) }
+            guard let closing else { continue }
+            let beforeClosing = tree.token(before: closing)
+            if tree.punctuator(beforeClosing) == .comma { isPrinted[beforeClosing] = false }
         }
         for node in tree.nodes.indices where tree.kind(node) == .viewCall {
             let children = tree.childNodes(node)
