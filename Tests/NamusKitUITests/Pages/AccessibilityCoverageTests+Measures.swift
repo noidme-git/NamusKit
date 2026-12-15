@@ -108,8 +108,9 @@ extension AccessibilityCoverageTests {
             // and the length in words.
             .element(MediaControlsLook.positionAccessibility(position: .seconds(12), duration: .seconds(62)))
         case .zoomableImage:
-            // The picture as its image reads, with its zoom as the value: adjustable, and Escape closes it.
-            .element(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true))
+            // One image, by its label and why it doesn't show yet, with its zoom as the value: adjustable, and Escape
+            // closes it.
+            .element(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: samplePicture))
         case .productGallery:
             // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
             .element(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords)))

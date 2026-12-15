@@ -10087,7 +10087,7 @@
       }
     },
     "content-kind.photo" : {
-      "comment" : "A photo, as its thumbnail in a conversation, a quote of one or a list row names it.",
+      "comment" : "A photo, as its thumbnail in a conversation, a quote of one or a list row names it, and as VoiceOver names a photo shown full screen that has no words of its own.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

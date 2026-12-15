@@ -111,7 +111,8 @@ struct ProductGalleryTests {
             closed += 1
         }
         let drawn = DrawnAccessibility(viewer.frame(width: 390, height: 700))
-        #expect(drawn.applied.contains(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true)))
+        let picture = LoadedImageReading(.loading, of: Self.front.image, hasLoader: false)
+        #expect(drawn.applied.contains(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: picture)))
         // Its strip asks its owner to show another picture, which the owner writes and shows.
         try drawn.activate { $0 == ThumbnailStripLook.accessibility(Self.clip, at: 2, of: 3, isSelected: false) }
         #expect(chosen == [2])

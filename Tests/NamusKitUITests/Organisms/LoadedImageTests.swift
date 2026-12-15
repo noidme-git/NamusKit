@@ -248,11 +248,13 @@ struct LoadedImageTests {
         }
     }
 
-    @Test("It clips to the theme's card shape, or to a rectangle where its tokens turn that off")
+    @Test("It clips to the theme's card shape, or to a rectangle where its tokens say so or a view draws it whole")
     func clipShape() {
         let theme = ResolvedTheme(theme: .elevated, settings: .standard)
         #expect(LoadedImageLook.clipShape(LoadedImageTokens(), in: theme) == theme.corners.shape(for: .card))
         #expect(LoadedImageLook.clipShape(LoadedImageTokens(isClipped: false), in: theme) == .rectangle)
+        #expect(LoadedImageLook.clipShape(LoadedImageTokens(), clip: .frame, in: theme) == .rectangle)
+        #expect(LoadedImageLook.clipShape(LoadedImageTokens(isClipped: true), clip: .frame, in: theme) == .rectangle)
     }
 
     @Test("Its placeholders stay inside its frame at the largest text size", arguments: ScriptRenderingTests.textSizes)

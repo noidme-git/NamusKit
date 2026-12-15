@@ -526,6 +526,7 @@ it's made of and what uses it.
 - ``MediaThumbnail``
 - ``MediaControls``
 - ``ZoomableImage``
+- ``SwiftUI/View/onZoomChange(_:)``
 - ``ProductGallery``
 
 ### Organisms: calls

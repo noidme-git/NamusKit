@@ -48,6 +48,7 @@ public struct LoadedImage: View {
     private let contentMode: ContentMode
     private let failure: LoadedImageFailure
     private let retries: Int
+    private let clip: LoadedImageClip
 
     /// Creates a loaded image.
     ///
@@ -62,19 +63,22 @@ public struct LoadedImage: View {
 
     /// Creates a loaded image whose failed load shows as `failure` says: the kit's own views that draw an image inside
     /// a control of theirs show the placeholder alone, so the control keeps every tap. A control that offers to try
-    /// again counts its `retries`, each of which loads the image again; none by default.
+    /// again counts its `retries`, each of which loads the image again; none by default. It's clipped as `clip` says:
+    /// as the theme's tokens say by default, or to its frame, for a view of the kit's that draws it edge to edge.
     init(
         _ reference: ImageReference?,
         preview: ImageReference? = nil,
         contentMode: ContentMode = .fill,
         failure: LoadedImageFailure,
-        retries: Int = 0
+        retries: Int = 0,
+        clip: LoadedImageClip = .themed
     ) {
         self.reference = reference
         self.preview = preview
         self.contentMode = contentMode
         self.failure = failure
         self.retries = retries
+        self.clip = clip
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -104,7 +108,7 @@ public struct LoadedImage: View {
                     await load(request)
                 }
         }
-        .clipShape(LoadedImageLook.clipShape(tokens, in: theme))
+        .clipShape(LoadedImageLook.clipShape(tokens, clip: clip, in: theme))
         .preference(key: LoadedImageStageKey.self, value: LoadedImageStage(phase))
     }
 
@@ -204,6 +208,15 @@ struct LoadedImageConcealedPreview: View {
             .frame(width: size.width, height: size.height)
             .concealed(true, label: Text(ConcealedLook.hidden))
     }
+}
+
+/// What a loaded image is clipped to.
+enum LoadedImageClip: Hashable {
+    /// The theme's card shape, unless the image's tokens turn that off: an image on its own, or in a card.
+    case themed
+    /// Its frame, whatever the tokens say: an image a view of the kit's draws edge to edge, such as a zoomable photo,
+    /// which the theme's corners would cut into.
+    case frame
 }
 
 /// What a loaded image shows once its load fails.

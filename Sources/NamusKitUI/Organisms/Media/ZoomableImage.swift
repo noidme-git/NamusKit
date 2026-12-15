@@ -3,8 +3,8 @@ import SwiftUI
 
 /// A photo people zoom into and move around, full screen or in a viewer's page, and swipe down to close.
 ///
-/// It fills the frame it's given with a ``LoadedImage`` fitting inside it, unclipped, and the app's ``ImageLoader``
-/// loads it as every image in the kit loads.
+/// It fills the frame it's given with a ``LoadedImage`` fitting inside it, clipped only by its frame, and the app's
+/// ``ImageLoader`` loads it as every image in the kit loads.
 ///
 /// ```swift
 /// ZoomableImage(photo.reference, preview: photo.preview) {
@@ -13,27 +13,43 @@ import SwiftUI
 /// .ignoresSafeArea()
 /// ```
 ///
+/// In a viewer that pages through photos, such as a ``Carousel``, stop the paging while a photo is zoomed, so a drag
+/// moves the photo: `onZoomChange(_:)` tells the viewer.
+///
+/// ```swift
+/// Carousel("Photos", photos, selection: $shown) { photo in
+///     ZoomableImage(photo.reference)
+/// }
+/// .onZoomChange { isZoomed = $0 }
+/// .scrollDisabled(isZoomed)
+/// ```
+///
 /// - States: fitting its frame; zoomed, up to four times its size unless ``ZoomableImageTokens`` say otherwise; and
 ///   moving, while a finger pans it or pulls it down.
 /// - Interactions: a pinch zooms around the fingers, between fitting and the most; a double tap zooms to twice the size
-///   around the tap, or back to fitting; a drag moves a zoomed picture, never past its edges. Fitting, a drag down
-///   pulls the picture with the finger, and, where the app gives `onDismiss`, letting go past a fifth of the height, or
-///   flicking past two fifths, closes it; a shorter pull settles back. The double tap and the settling move in the
-///   theme's motion, which Reduce Motion makes a short ease; the pinch, the pan and the pull follow the finger.
+///   around the tap, or back to fitting; a drag moves a zoomed picture, never past its edges. Fitting, where the app
+///   gives `onDismiss`, a drag down pulls the picture with the finger, and letting go past a fifth of the height, or
+///   flicking past two fifths, closes it; a shorter pull settles back. Fitting, without `onDismiss`, it leaves drags to
+///   the views around it, such as a viewer's pages. Under a keyboard, plus zooms in a step and minus out, as
+///   VoiceOver's swipes do, and Escape closes it where the app gives `onDismiss`. The double tap, the steps and the
+///   settling move in the theme's motion, which Reduce Motion makes a short ease; the pinch, the pan and the pull
+///   follow the finger.
 ///
-/// VoiceOver reads the picture as its image reads, with how far it's zoomed as its value, "100%", and it's adjustable:
-/// a swipe up zooms in a step, from fitting to twice to the most, and a swipe down zooms out. Where the app gives
-/// `onDismiss`, VoiceOver's escape, a two-finger scrub, closes it.
+/// VoiceOver reads the picture as one image, by its reference's label, or "Photo" where it has none, then why it
+/// doesn't show yet, "Loading", "Couldn't load" or "Hidden", with how far it's zoomed as its value, "100%", and it's
+/// adjustable: a swipe up zooms in a step, from fitting to twice to the most, and a swipe down zooms out. Once the
+/// picture failed to load, "Try Again" is one of its actions. Where the app gives `onDismiss`, VoiceOver's escape, a
+/// two-finger scrub, closes it. It takes keyboard focus, and shows the theme's focus ring while it has it.
 ///
-/// It writes to the log under "ui.zoomable-image": at notice, that it showed and how a person closed it, a swipe or
-/// VoiceOver's escape; at info, a zoom a person made that changed its band (fitting, up to twice, up to four times, or
-/// more), and how, a pinch, a double tap or VoiceOver; at debug, the band each pinch settled in. Its image writes its
-/// own loads. Never the picture or its exact magnification.
+/// It writes to the log under "ui.zoomable-image": at notice, that it showed and how a person closed it, a swipe,
+/// VoiceOver's escape or the Escape key; at info, a zoom a person made that changed its band (fitting, up to twice, up
+/// to four times, or more), and how, a pinch, a double tap, VoiceOver or a key; at debug, the band each pinch settled
+/// in. Its image writes its own loads, and a person asking to try again. Never the picture or its exact magnification.
 ///
 /// Don't use it for a thumbnail in a list or a conversation: that's ``MediaThumbnail``, which opens the viewer this
 /// sits in.
 ///
-/// - Made of: a ``LoadedImage``, with a pinch, a double tap and a drag.
+/// - Made of: a ``LoadedImage``, with a pinch, a double tap, a drag, its keys and the theme's focus ring.
 /// - Used by: ``ProductGallery``'s and ``ReviewRow``'s photos shown full screen, and an app's photo viewers.
 public struct ZoomableImage: View {
     private let reference: ImageReference?
@@ -54,8 +70,13 @@ public struct ZoomableImage: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.imageLoader) private var loader
     @EnvironmentLog private var log
     @State private var zoom = ZoomGeometry.fit
+    /// Where the picture's load is, as the picture reports it.
+    @State private var picture = LoadedImageStage.loading
+    /// The times VoiceOver's "Try Again" asked to load the picture again.
+    @State private var retries = 0
     /// The pinch in progress: its last magnification and the band it began in; nil between pinches.
     @State private var pinch: ZoomGesture?
     /// The drag in progress: its last translation and the band it began in; nil between drags.
@@ -64,14 +85,17 @@ public struct ZoomableImage: View {
     @GestureState private var isPinching = false
     /// Whether a drag is in progress: it turns false whenever one ends, also where the system cancelled it.
     @GestureState private var isDragging = false
+    /// Whether it has keyboard focus, so its keys zoom and close it.
+    @FocusState private var isFocused: Bool
 
     /// The picture.
     public var body: some View {
         let maximum = theme.components.zoomableImage.resolvedMaximumScale
+        let canDismiss = onDismiss != nil
+        let reading = LoadedImageReading(picture, of: reference, hasLoader: loader != nil)
         GeometryReader { proxy in
             let size = proxy.size
-            LoadedImage(reference, preview: preview, contentMode: .fit)
-                .componentTokens(\.loadedImage, LoadedImageTokens(isClipped: false))
+            LoadedImage(reference, preview: preview, contentMode: .fit, failure: .retry, retries: retries, clip: .frame)
                 .frame(width: size.width, height: size.height)
                 .scaleEffect(zoom.scale)
                 .offset(zoom.offset)
@@ -83,14 +107,29 @@ public struct ZoomableImage: View {
                     }
                 )
                 .simultaneousGesture(pinchGesture(in: size, maximum: maximum))
-                .simultaneousGesture(dragGesture(in: size))
+                .simultaneousGesture(
+                    dragGesture(in: size),
+                    isEnabled: ZoomableImageLook.takesDrags(isZoomed: zoom.isZoomed, canDismiss: canDismiss)
+                )
+                .focusable()
+                .focused($isFocused)
+                .focusRing(isFocused: isFocused, in: Rectangle())
+                .onKeyPress(keys: ZoomableImageLook.keys) { press in
+                    guard let action = ZoomableImageLook.action(for: press.key, canDismiss: canDismiss) else {
+                        return .ignored
+                    }
+                    perform(action, source: .keyboard, in: size, maximum: maximum)
+                    return .handled
+                }
                 .viewAccessibility(
-                    ZoomableImageLook.accessibility(zoom: zoom, canDismiss: onDismiss != nil)
+                    ZoomableImageLook.accessibility(zoom: zoom, canDismiss: canDismiss, picture: reading)
                 ) { (action: ZoomableImageLook.Action) in
-                    perform(action, in: size, maximum: maximum)
+                    perform(action, source: .accessibility, in: size, maximum: maximum)
                 }
         }
         .clipped()
+        .hearsLoadedImage($picture)
+        .preference(key: ZoomedKey.self, value: zoom.isZoomed)
         .onAppear {
             ZoomableImageEvents(log: log).shown()
         }
@@ -183,24 +222,55 @@ public struct ZoomableImage: View {
         ZoomableImageEvents(log: log).ended(.doubleTap, from: before, at: zoom)
     }
 
-    /// Runs an accessibility action: a step of zoom around the centre, or closing.
-    private func perform(_ action: ZoomableImageLook.Action, in size: CGSize, maximum: CGFloat) {
+    /// Runs what VoiceOver or a key, as `source` says, asks: a step of zoom around the centre, closing, or loading the
+    /// picture again.
+    private func perform(_ action: ZoomableImageLook.Action, source: ZoomSource, in size: CGSize, maximum: CGFloat) {
         switch action {
         case .zoom(let direction):
             let levels = ZoomableImageLook.levels(maximum: maximum)
             guard let next = zoom.stepped(direction, through: levels, in: size) else { return }
             let before = zoom.band
             withAnimation(theme.motion.animation(.standard)) { zoom = next }
-            ZoomableImageEvents(log: log).ended(.accessibility, from: before, at: next)
+            ZoomableImageEvents(log: log).ended(source, from: before, at: next)
         case .dismiss:
             guard let onDismiss else { return }
-            ZoomableImageLook.dismiss(.accessibility, events: ZoomableImageEvents(log: log), onDismiss: onDismiss)
+            ZoomableImageLook.dismiss(source, events: ZoomableImageEvents(log: log), onDismiss: onDismiss)
+        case .retry:
+            LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
         }
     }
 
     /// `location` in the frame of `size` as a point from its centre, where the zoom's sums measure from.
     private static func anchor(_ location: CGPoint, in size: CGSize) -> CGPoint {
         CGPoint(x: location.x - size.width / 2, y: location.y - size.height / 2)
+    }
+}
+
+/// Whether a zoomable image is zoomed, as it tells the views around it: true while any one below is.
+struct ZoomedKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+extension View {
+    /// Runs `action` with whether a ``ZoomableImage`` in this view is zoomed, each time that changes: so a viewer that
+    /// pages through photos stops paging while one is zoomed, and a drag moves the photo instead.
+    ///
+    /// ```swift
+    /// Carousel("Photos", photos, selection: $shown) { photo in
+    ///     ZoomableImage(photo.reference)
+    /// }
+    /// .onZoomChange { isZoomed = $0 }
+    /// .scrollDisabled(isZoomed)
+    /// ```
+    ///
+    /// - Made of: the zoom each ``ZoomableImage`` below tells the views around it, as a preference.
+    /// - Used by: an app's photo viewers that page.
+    public func onZoomChange(_ action: @escaping (_ isZoomed: Bool) -> Void) -> some View {
+        onPreferenceChange(ZoomedKey.self, perform: action)
     }
 }
 

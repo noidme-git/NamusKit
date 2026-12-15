@@ -115,13 +115,17 @@ extension ContentKind {
         }
     }
 
-    /// "Photo": a photo, as its thumbnail, a quote of it or a list row names it.
+    /// "Photo": a photo, as its thumbnail, a quote of it or a list row names it, and as VoiceOver names a photo shown
+    /// full screen that has no words of its own.
     static var photoWords: LocalizedStringResource {
         LocalizedStringResource(
             "content-kind.photo",
             defaultValue: "Photo",
             bundle: #bundle,
-            comment: "A photo, as its thumbnail in a conversation, a quote of one or a list row names it."
+            comment: """
+                A photo, as its thumbnail in a conversation, a quote of one or a list row names it, and as VoiceOver \
+                names a photo shown full screen that has no words of its own.
+                """
         )
     }
 

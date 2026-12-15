@@ -97,18 +97,20 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``ZoomableImage``, which writes that it showed, then ends a pinch and a double tap and closes it,
-    /// through the seams its gestures call. Its image writes its own loads.
+    /// Draws a ``ZoomableImage``, which writes that it showed, then ends a pinch, a double tap and a key's zoom, and
+    /// closes it, through the seams its gestures and keys call. Its image writes its own loads.
     static func driveZoomableImage(_ log: Log) -> [Written] {
         _ = Stage(ZoomableImage(ImageReference(id: appText)) {}.frame(width: 300, height: 400).log(log))
         let events = ZoomableImageEvents(log: log)
         events.ended(.pinch, from: .fit, at: ZoomGeometry(scale: 3, offset: .zero))
         events.ended(.doubleTap, from: .upToFourTimes, at: .fit)
+        events.ended(.keyboard, from: .fit, at: ZoomGeometry(scale: 2, offset: .zero))
         ZoomableImageLook.dismiss(.swipe, events: events) {}
         return [
             Written(.notice, "shown"), Written(.debug, "scale band=upToFourTimes"),
             Written(.info, "zoomed band=upToFourTimes source=pinch"),
-            Written(.info, "zoomed band=fit source=doubleTap"), Written(.notice, "dismissed source=swipe")
+            Written(.info, "zoomed band=fit source=doubleTap"), Written(.info, "zoomed band=upToTwice source=keyboard"),
+            Written(.notice, "dismissed source=swipe")
         ]
     }
 }
