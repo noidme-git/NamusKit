@@ -15,8 +15,8 @@ enum ProductionRule: Equatable {
     case oneLineList
     /// A clause list (6.5): its first token, then its elements, separated by commas.
     case clauseList
-    /// A view call: its modifiers each on its own line, sorted by name, and an empty argument list before its block
-    /// left out (6.2, 6.6).
+    /// A view call: its modifiers each on its own line, in the order a runtime applies them, and an empty argument
+    /// list before its block left out (6.2, 6.6).
     case viewCall
     /// A match arm: its patterns are a clause list, and its statements stand on its line or on lines of their own
     /// (6.6).

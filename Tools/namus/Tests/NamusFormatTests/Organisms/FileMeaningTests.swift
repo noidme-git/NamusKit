@@ -26,7 +26,7 @@ struct FileMeaningTests {
              before: "screen A() {\n  action go() {\n    a()\n    b()\n  }\n}\n",
              after: "screen A() {\n  action go() {\n    b()\n    a()\n  }\n}\n",
              sameTree: false, sameComments: true),
-        Pair(description: "a view and a handler in a call's block reordered, modifiers sorted, `()` left out",
+        Pair(description: "a view and a handler in a call's block reordered, modifiers reordered, `()` left out",
              before: "screen A() {\n  Card() {\n    on tap { go() }\n    Text(\"a\")\n  }\n"
                  + "  .padding(.small)\n  .bold()\n}\n",
              after: "screen A() {\n  Card {\n    Text(\"a\")\n    on tap { go() }\n  }\n"
@@ -57,7 +57,7 @@ struct FileMeaningTests {
              before: "screen A() { // first\n  Text(\"a\")\n  // the title\n  title: \"A\"\n}\n",
              after: "screen A() {\n  // first\n  // the title\n  title: \"A\"\n\n  Text(\"a\")\n}\n",
              sameTree: true, sameComments: false),
-        Pair(description: "a comment after the last modifier, which moves with it when modifiers are sorted",
+        Pair(description: "a comment after the last modifier, which moves with it when modifiers are reordered",
              before: "screen A() {\n  Text(\"a\")\n    .padding(.small)\n    .bold() // b\n}\n",
              after: "screen A() {\n  Text(\"a\")\n    .bold() // b\n    .padding(.small)\n}\n",
              sameTree: true, sameComments: true),

@@ -3,6 +3,31 @@
 extension CanonicalFormatTests {
     static let orderCases: [Case] = [
         Case(
+            description: "6.6: modifiers print in the order a runtime applies them, then `fallback` and `id`, then "
+                + "any other name in code point order; two with one name keep their order",
+            written: """
+                screen A() {
+                  Text("a").zeta().id(code).fallback(.hidden).a11y(label: "A").padding(.small).alpha()
+                    .surface(.card).padding(.large)
+                }
+
+                """,
+            canonical: """
+                screen A() {
+                  Text("a")
+                    .padding(.small)
+                    .padding(.large)
+                    .surface(.card)
+                    .a11y(label: "A")
+                    .fallback(.hidden)
+                    .id(code)
+                    .alpha()
+                    .zeta()
+                }
+
+                """
+        ),
+        Case(
             description: "6.10: imports sort by path, then name; their comments move with them",
             written: """
                 import shop "acme/shop" // the shop

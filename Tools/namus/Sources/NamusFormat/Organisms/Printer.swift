@@ -99,11 +99,9 @@ struct Printer {
         case .lines(let order, _):
             ranked = list.items.map { ($0, order.rank(of: tree.kind($0), keyword: tree.firstWord($0))) }
         case .modifiers:
-            // Sorted by name, in code point order (6.6): a modifier's rank is its name's place among the names.
-            let names = list.items.map { tree.text(tree.content($0).lowerBound + 1).unicodeScalars.map(\.value) }
-            let sorted = Set(names).sorted { $0.lexicographicallyPrecedes($1) }
-            let rank = Dictionary(uniqueKeysWithValues: sorted.enumerated().map { ($1, $0) })
-            ranked = zip(list.items, names).map { ($0, rank[$1] ?? 0) }
+            // A modifier's name is the token after its `.`.
+            let names = list.items.map { tree.text(tree.content($0).lowerBound + 1) }
+            ranked = Array(zip(list.items, ItemOrder.modifierRanks(names)))
         default:
             ranked = list.items.map { ($0, 0) }
         }

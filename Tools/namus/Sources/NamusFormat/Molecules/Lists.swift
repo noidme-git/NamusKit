@@ -13,7 +13,7 @@ struct ItemList {
         /// A clause list's elements (6.5): the elements of a clause, a `given` or `expect` line, or a match arm's
         /// patterns.
         case clause
-        /// A view call's modifiers, each on its own line, sorted by name (6.6).
+        /// A view call's modifiers, each on its own line, in the order a runtime applies them (6.6).
         case modifiers
         /// A match arm's statements, from its `=>` to the next `case` or the match's `}`.
         case armStatements
