@@ -3,8 +3,8 @@ import SwiftUI
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
-/// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; and a
-/// deck of cards.
+/// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
+/// of cards; a conversation; and an onboarding's first page.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -24,6 +24,7 @@ enum TemplateSample: String, CaseIterable {
     case callTemplate
     case discoveryTemplate
     case conversationTemplate
+    case onboardingTemplate
 }
 
 /// The fields of the form sample.
@@ -124,6 +125,9 @@ struct TemplateSampleView: View {
         case .outcomeTemplate, .signInTemplate, .callTemplate, .discoveryTemplate, .conversationTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
+        case .onboardingTemplate:
+            utilitySample
+                .frame(width: Self.width, height: Self.height)
         }
     }
 
@@ -208,7 +212,7 @@ struct TemplateSampleView: View {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
-             .callTemplate, .discoveryTemplate, .conversationTemplate:
+             .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate:
             // Drawn by the body itself or as a screen.
             EmptyView()
         }
@@ -318,8 +322,44 @@ extension TemplateSampleView {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
-             .formTemplate, .searchTemplate, .searchTemplateIdle:
-            // Drawn by the body itself or as a page.
+             .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate:
+            // Drawn by the body itself, as a page or as a utility.
+            EmptyView()
+        }
+    }
+}
+
+/// The samples of the templates for an app's utility screens, apart from the view's body so it stays short.
+extension TemplateSampleView {
+    /// The samples of the templates for an app's utility screens: its onboarding.
+    @ViewBuilder
+    var utilitySample: some View {
+        switch sample {
+        case .onboardingTemplate:
+            OnboardingTemplate(page: .constant(0)) {
+                VStack {
+                    Text(verbatim: "Plan trips together")
+                        .textRole(.title)
+                    Text(verbatim: "Share a plan with friends and see each change as it happens.")
+                        .textRole(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                Text(verbatim: "Split costs as you go")
+                    .textRole(.title)
+            } finalPage: { _ in
+                Text(verbatim: "Turn on notifications")
+                    .textRole(.title)
+            } bar: { onboarding in
+                ActionBar(
+                    primary: BarAction(Text(verbatim: "Continue")) { onboarding.next() },
+                    secondary: BarAction(Text(verbatim: "Skip")) { onboarding.skip() }
+                )
+            } complete: {}
+        case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
+             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
+             .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
+             .discoveryTemplate, .conversationTemplate:
+            // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }
     }

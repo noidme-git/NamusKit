@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 /// The drives of the templates that take the screen for one purpose: an outcome, a sign-in, a call, a deck of
-/// cards and a conversation.
+/// cards, a conversation and an onboarding.
 extension LogCoverageTests {
     /// Draws an ``OutcomeTemplate`` pending, then settled, then gone; then refreshes it through the seam its wait
     /// calls.
@@ -158,6 +158,35 @@ extension LogCoverageTests {
             Written(.info, "jumped target=newest"),
             Written(.debug, "keptToNewest isOn=true"),
             Written(.debug, "loadMoreRequested request=1")
+        ]
+    }
+
+    /// Draws an ``OnboardingTemplate`` on its first page, then its second, then gone; then skips and completes through
+    /// the seams its proxy calls.
+    static func driveOnboardingTemplate(_ log: Log) -> [Written] {
+        func onboarding(page: Int, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                OnboardingTemplate(page: .constant(page)) {
+                    Text(verbatim: appText)
+                    Text(verbatim: appText)
+                } complete: {}
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(onboarding(page: 0))
+        stage.show(onboarding(page: 1))
+        stage.show(onboarding(page: 1, isShown: false))
+        let events = OnboardingTemplateEvents(log: log)
+        events.skipped(atPage: 0)
+        events.completed()
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "page index=0"),
+            Written(.debug, "page index=1"),
+            Written(.notice, "disappeared"),
+            Written(.info, "skipped atPage=0"),
+            Written(.info, "completed")
         ]
     }
 }
