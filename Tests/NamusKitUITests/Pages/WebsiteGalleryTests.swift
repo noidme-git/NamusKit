@@ -231,7 +231,6 @@ struct WebsiteGalleryTests {
         }
     }
 }
-#endif
 
 extension WebsiteGalleryTests {
     /// The samples listed at the organisms' level.
@@ -300,3 +299,4 @@ extension WebsiteGalleryTests {
         "setting.themePicker", "setting.themePickerDark"
     ]
 }
+#endif
