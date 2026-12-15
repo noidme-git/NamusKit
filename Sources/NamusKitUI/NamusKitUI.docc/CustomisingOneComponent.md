@@ -29,11 +29,23 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``PollOptionRow`` | ``PollOptionRowTokens`` | The bar's tone, the chosen option's tone, spacing |
 | ``ReceiptRow`` | ``ReceiptRowTokens`` | The label's text role, the member's face size, spacing |
 | ``HoldToConfirmButton`` | ``HoldToConfirmButtonTokens`` | The control size, the symbol in the ring, spacing |
+| ``CooldownButton`` | ``CooldownButtonTokens`` | The title's tone, the space between the title and the time left |
+| ``ExpandableText`` | ``ExpandableTextTokens`` | The words' text role, the tone of the button that shows more or less |
+| ``Footnote`` | ``FootnoteTokens`` | The line's text role, the space before its button and inside its sheet |
+| ``InlineNotice`` | ``InlineNoticeTokens`` | Padding, the words' text role |
+| ``PageIndicator`` | ``PageIndicatorTokens`` | Spacing, the dots' size, the current page's tone, how many dots show at most |
+| ``PhoneField`` | ``PhoneFieldTokens`` | The calling code's tone, the space between the code and the number |
 | ``QuantityStepper`` | ``QuantityStepperTokens`` | The buttons' control size, the number's text role, spacing |
 | ``RangeSlider`` | ``RangeSliderTokens`` | The filled track's tone, whether the values show, the space between the values and the track |
+| ``RatingIndicator`` | ``RatingIndicatorTokens`` | The symbol and its tone, spacing |
 | ``RatingPicker`` | ``RatingPickerTokens`` | Spacing, the symbols' size, the chosen symbols' tone |
 | ``ScaleIndicator`` | ``ScaleIndicatorTokens`` | The marker's tone and size, the words' text role, the space between the line and the words |
+| ``SectionHeader`` | ``SectionHeaderTokens`` | The title's text role, the action's tone, spacing |
+| ``SendButton`` | ``SendButtonTokens`` | The tone, the control size, how long Send is held to send later, the shortest recording kept |
+| ``ShutterButton`` | ``ShutterButtonTokens`` | The control size, how long a press lasts before it records, the recording tone |
 | ``SortMenu`` | ``SortMenuTokens`` | The symbol, the words' text role |
+| ``SponsoredMark`` | ``SponsoredMarkTokens`` | The tone of the mark and its button, the space between them |
+| ``TimestampLine`` | ``TimestampLineTokens`` | Spacing, the words' text role |
 | ``NumberPad`` | ``NumberPadTokens`` | The keys' control size, spacing, the keys' letters, how far the dots shake |
 | ``SuggestionChips`` | ``SuggestionChipsTokens`` | The symbol before each suggestion, spacing |
 | ``QuotaMeter`` | ``QuotaMeterTokens`` | The bar's tone, and its tone once none are left |
