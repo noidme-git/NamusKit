@@ -60,9 +60,9 @@ enum ItemOrder: Hashable {
         case .actionMember: 61
         case .alertMember: 62
         case .entry: 70
-        case .regionMember: keyword == "bottom" ? 82 : 81
+        case .regionMember: keyword == Keyword.bottom.rawValue ? 82 : 81
         case .previewMember: 90
-        case .promptText: keyword == "asks" ? 101 : 100
+        case .promptText: keyword == Keyword.asks.rawValue ? 101 : 100
         case .says: 110
         case .genRegion: 111
         default: nil
@@ -70,7 +70,10 @@ enum ItemOrder: Hashable {
     }
 
     /// The clauses' ranks: `uses`, `may`, `must`, `never` and `needs` in group 2, `limits` in group 10.
-    private static let clauseRanks = ["uses": 20, "may": 21, "must": 22, "never": 23, "needs": 24, "limits": 102]
+    private static let clauseRanks: [String: Int] = [
+        Keyword.uses.rawValue: 20, Keyword.may.rawValue: 21, Keyword.must.rawValue: 22, Keyword.never.rawValue: 23,
+        Keyword.needs.rawValue: 24, Keyword.limits.rawValue: 102
+    ]
 
     /// The modifiers a runtime applies around a view, the first applied first (11.6 rule 7), then `fallback`,
     /// drawn in the view's place, and `id`, which names it.

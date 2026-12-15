@@ -58,7 +58,8 @@ enum SecondSpellings {
     private static func tryBeforeAwait(in tree: LayoutTree) -> [Int] {
         tree.nodes.indices.filter { tree.kind($0) == .effectCall }.flatMap { node in
             tree.childTokens(node).filter { token in
-                tree.text(token) == "try" && token + 1 < tree.tokens.count && tree.text(token + 1) == "await"
+                tree.text(token) == Keyword.try.rawValue && token + 1 < tree.tokens.count
+                    && tree.text(token + 1) == Keyword.await.rawValue
             }
         }
     }
