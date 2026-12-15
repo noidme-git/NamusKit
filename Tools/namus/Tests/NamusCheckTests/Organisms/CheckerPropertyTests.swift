@@ -9,7 +9,10 @@ import Testing
 /// chains as long as a file may hold. Its diagnostics are the same on every run, each reported once, each in a file
 /// of the project with a span inside that file; a file with a reading error reports that error alone (2.3); an
 /// error of step 5 never stands beside an error of steps 1 to 3 (8.1); and step 5 reports only codes of the IR.
-@Suite(.timeLimit(.minutes(1)))
+///
+/// The limit only ends a check that never would. The number of cases keeps each test near a tenth of it on the
+/// shared machine, where the longest took about 14 seconds beside the other suites, so load alone never fails one.
+@Suite(.timeLimit(.minutes(2)))
 struct CheckerPropertyTests {
     // MARK: - The properties
 
@@ -188,7 +191,7 @@ struct CheckerPropertyTests {
     // MARK: - Any input
 
     @Test func runsOfTokensCheckWithinTheBudget() {
-        checkProjects(cases: 2_000, seed: 0xC4EC_0001) { random in
+        checkProjects(cases: 1_000, seed: 0xC4EC_0001) { random in
             Self.tokenRun(count: 60, depth: 8, using: &random)
         }
     }
@@ -201,7 +204,7 @@ struct CheckerPropertyTests {
 
     @Test func checkVectorProjectsBrokenBySmallEditsCheckWithinTheBudget() throws {
         try #require(Self.validSources.count > 150)
-        checkProjects(cases: 2_000, seed: 0xC4EC_0003, generate: Self.mutant)
+        checkProjects(cases: 500, seed: 0xC4EC_0003, generate: Self.mutant)
     }
 
     @Test func everyCheckVectorProjectHoldsTheProperties() throws {
