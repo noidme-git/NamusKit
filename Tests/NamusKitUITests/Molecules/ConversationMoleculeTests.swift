@@ -61,8 +61,8 @@ struct ConversationMoleculeTests {
     func noticeActionReflows(family: Theme.Family, direction: LayoutDirection) throws {
         func placement(at textSize: DynamicTypeSize) throws -> PartPlacement {
             let notice = InlineNotice(
-                PartPlacement.probe(ComponentDirection.red, squares: 6),
-                action: InlineNotice.Action(PartPlacement.probe(ComponentDirection.blue, squares: 1)) {}
+                ComponentDirection.probe(ComponentDirection.red, squares: 6),
+                action: InlineNotice.Action(ComponentDirection.probe(ComponentDirection.blue, squares: 1)) {}
             )
             .environment(\.dynamicTypeSize, textSize)
             return try PartPlacement.of(

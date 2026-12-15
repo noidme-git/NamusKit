@@ -15,9 +15,10 @@ enum ComponentDirection {
     /// A colour no theme draws with: the second probe.
     static let blue = SRGBColor(red: 0, green: 0, blue: 255)
 
-    /// Solid squares in `colour`, where a component shows the app's words.
-    static func probe(_ colour: SRGBColor) -> Text {
-        Text(verbatim: "■■■").foregroundStyle(Color(colour))
+    /// Solid squares in `colour`, three unless a test asks for another count, where a component shows the app's words.
+    /// Two probes of different lengths that line up in the middle don't also line up at an edge.
+    static func probe(_ colour: SRGBColor, squares: Int = 3) -> Text {
+        Text(verbatim: String(repeating: "■", count: squares)).foregroundStyle(Color(colour))
     }
 
     /// A photo all in `colour`, where a component shows the app's image, such as a face.

@@ -27,12 +27,6 @@ enum PartPlacement: Equatable, CustomStringConvertible {
     /// drawn at the leading edge, start 1 pixel apart right to left and 2 left to right.
     static let textTolerance = 3
 
-    /// Solid squares in `colour`, `count` of them, where a component shows the app's words: a probe as wide as asked,
-    /// so two parts lined up in the middle don't also line up at an edge.
-    static func probe(_ colour: SRGBColor, squares count: Int) -> Text {
-        Text(verbatim: String(repeating: "■", count: count)).foregroundStyle(Color(colour))
-    }
-
     /// Where the part drawn in `colour` sits against the part drawn in `other`, in `pixels` drawn in `direction`.
     /// Edges, or middles, within `tolerance` pixels of each other line up: one by default, for shapes, and
     /// ``textTolerance`` for words.
