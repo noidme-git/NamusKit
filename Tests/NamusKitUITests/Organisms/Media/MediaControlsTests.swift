@@ -126,6 +126,42 @@ struct MediaControlsTests {
         #expect(!MediaControlsLook.isSeekable(state: .paused, duration: .zero))
     }
 
+    @Test("The time after the scrubber is the whole length, or where the app asks, the time still to play")
+    func trailingTime() {
+        #expect(MediaControlsLook.trailingTime(shown: .seconds(12), duration: Self.duration, showsTimeRemaining: false)
+            == .length(Self.duration))
+        #expect(MediaControlsLook.trailingTime(shown: .seconds(12), duration: Self.duration, showsTimeRemaining: true)
+            == .remaining(.seconds(50)))
+        // A player a little past the length it gave leaves nothing to play, never a time below zero.
+        #expect(MediaControlsLook.trailingTime(shown: .seconds(64), duration: Self.duration, showsTimeRemaining: true)
+            == .remaining(.zero))
+    }
+
+    @Test("The time still to play reads with the reader's minus sign and digits, rounded up to add up to the length")
+    func remainingFormat() {
+        let english = DurationFormat.RemainingStyle(locale: Locale(identifier: "en_IN"))
+        // 12.4 seconds played of 62 shows 0:12 and 0:50, never 0:49.
+        #expect(english.format(.milliseconds(49_600)) == "-0:50")
+        #expect(english.format(.seconds(50)) == "-0:50")
+        #expect(english.format(.seconds(3_661)) == "-1:01:01")
+        #expect(english.format(.seconds(-3)) == "-0:00")
+        #expect(english.locale(Locale(identifier: "hi_IN@numbers=deva")).format(.seconds(50)) == "-०:५०")
+    }
+
+    @Test(
+        "Showing the time still to play, it stays inside a narrow phone, at both sizes",
+        arguments: ScriptRenderingTests.textSizes
+    )
+    func remainingDraws(textSize: DynamicTypeSize) throws {
+        let controls = MediaControls(
+            state: .playing,
+            position: .constant(.seconds(12)),
+            duration: Self.duration,
+            showsTimeRemaining: true
+        ) {} onPause: {}
+        try ComponentScripts.expectInside(controls, textSize: textSize, width: ComponentScripts.narrowWidth)
+    }
+
     @Test("Mute's name and symbol follow the sound, and each change writes whether it's on or off")
     func mute() {
         #expect(String(localized: MediaControlsLook.muteName(isMuted: false)) == "Mute")

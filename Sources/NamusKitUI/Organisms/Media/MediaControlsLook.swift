@@ -20,6 +20,20 @@ enum MediaControlsLook {
         state != .failed && bounds(duration: duration).upperBound > 0
     }
 
+    /// What the time after the position shows.
+    enum TrailingTime: Hashable {
+        /// The whole length.
+        case length(Duration)
+        /// The time still to play: the length less the time shown, never below zero.
+        case remaining(Duration)
+    }
+
+    /// What the time after the position shows, with `shown` played of `duration`: the time still to play where
+    /// `showsTimeRemaining`, else the whole length.
+    static func trailingTime(shown: Duration, duration: Duration, showsTimeRemaining: Bool) -> TrailingTime {
+        showsTimeRemaining ? .remaining(max(duration - shown, .zero)) : .length(duration)
+    }
+
     /// What VoiceOver hears of the scrubber at `position` of `duration`: one adjustable element, "Playback position",
     /// with "12 seconds of 1 minute, 2 seconds" as its value, the thumb of a part ``RangeSlider`` gives.
     static func positionAccessibility(position: Duration, duration: Duration) -> ViewAccessibility {

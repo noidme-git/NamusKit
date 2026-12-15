@@ -2,7 +2,8 @@ import NamusKitCore
 import SwiftUI
 
 /// The controls over a video or a piece of audio as it plays: play and pause, where it's playing, which a person
-/// scrubs, the time played and the whole length, and, where the app offers them, mute and picture in picture.
+/// scrubs, the time played and the whole length, or the time still to play, and, where the app offers them, mute and
+/// picture in picture.
 ///
 /// The app plays it: it reports the player's state and position, and the controls hand back what people ask for. Lay
 /// them over the video's lower edge; the app shows and hides them, as a viewer does when a person taps the video.
@@ -31,8 +32,10 @@ import SwiftUI
 /// - Interactions: play and pause; a drag along the position moves it, by whole seconds, and the player seeks once,
 ///   where it's let go, while the time follows the finger; mute and picture in picture. Each button floats on the
 ///   theme's surface over media, and the position and times sit on that surface too, so they read on any frame. The
-///   position fills from the leading edge, the right in right-to-left languages. At accessibility text sizes the
-///   position spans the width over a row of the buttons.
+///   time after the position is the whole length, or, where the app asks, the time still to play, "-0:50", which
+///   follows the finger too and rounds up, so it and the time played add up to the length. The position fills from
+///   the leading edge, the right in right-to-left languages. At accessibility text sizes the position spans the width
+///   over a row of the buttons.
 ///
 /// VoiceOver reads the buttons by their names, Play or Pause, Try Again, Mute or Unmute, and Picture in Picture, and
 /// the position as one adjustable element: "Playback position, 12 seconds of 1 minute, 2 seconds", a swipe up or down
@@ -55,6 +58,7 @@ public struct MediaControls: View {
     private let position: Binding<Duration>
     private let duration: Duration
     private let isMuted: Binding<Bool>?
+    private let showsTimeRemaining: Bool
     private let onPlay: () -> Void
     private let onPause: () -> Void
     private let onPictureInPicture: (() -> Void)?
@@ -67,6 +71,8 @@ public struct MediaControls: View {
     ///   - duration: Its whole length; zero while the player doesn't know it.
     ///   - isMuted: Whether its sound is off, which the mute button turns off and on; nil for no mute button, as for a
     ///     video without sound.
+    ///   - showsTimeRemaining: Whether the time after the position is the time still to play, "-0:50", rather than
+    ///     the whole length, the default.
     ///   - onPlay: Plays, or tries again after a failure.
     ///   - onPause: Pauses.
     ///   - onPictureInPicture: Starts picture in picture; nil for no button, where the player can't.
@@ -75,6 +81,7 @@ public struct MediaControls: View {
         position: Binding<Duration>,
         duration: Duration,
         isMuted: Binding<Bool>? = nil,
+        showsTimeRemaining: Bool = false,
         onPlay: @escaping () -> Void,
         onPause: @escaping () -> Void,
         onPictureInPicture: (() -> Void)? = nil
@@ -83,6 +90,7 @@ public struct MediaControls: View {
         self.position = position
         self.duration = duration
         self.isMuted = isMuted
+        self.showsTimeRemaining = showsTimeRemaining
         self.onPlay = onPlay
         self.onPause = onPause
         self.onPictureInPicture = onPictureInPicture
@@ -175,7 +183,12 @@ public struct MediaControls: View {
             }
         )
         .disabled(!MediaControlsLook.isSeekable(state: state, duration: duration))
-        return MediaControlsScrubber(elapsed: shown, duration: duration, isStacked: stacked) {
+        let trailing = MediaControlsLook.trailingTime(
+            shown: shown,
+            duration: duration,
+            showsTimeRemaining: showsTimeRemaining
+        )
+        return MediaControlsScrubber(elapsed: shown, trailing: trailing, isStacked: stacked) {
             slider
         }
     }
@@ -196,12 +209,12 @@ public struct MediaControls: View {
     }
 }
 
-/// The position with the time played before it and the whole length after it, on the theme's surface over media; at
-/// accessibility text sizes the times sit under the position, at either end. VoiceOver hears the times through the
-/// position, which says both.
+/// The position with the time played before it and the whole length, or the time still to play, after it, on the
+/// theme's surface over media; at accessibility text sizes the times sit under the position, at either end. VoiceOver
+/// hears the times through the position, which says both.
 private struct MediaControlsScrubber<Slider: View>: View {
     let elapsed: Duration
-    let duration: Duration
+    let trailing: MediaControlsLook.TrailingTime
     let isStacked: Bool
     @ViewBuilder let slider: Slider
 
@@ -215,14 +228,14 @@ private struct MediaControlsScrubber<Slider: View>: View {
                     HStack {
                         time(elapsed)
                         Spacer(minLength: theme.spacing.small)
-                        time(duration)
+                        trailingTime
                     }
                 }
             } else {
                 HStack(spacing: theme.spacing.small) {
                     time(elapsed)
                     slider
-                    time(duration)
+                    trailingTime
                 }
             }
         }
@@ -236,6 +249,21 @@ private struct MediaControlsScrubber<Slider: View>: View {
         DurationText(length)
             .textLook(TextLook(.caption, coloring: .inherited))
             .viewAccessibility(.hidden)
+    }
+
+    /// The whole length, or the time still to play after its minus sign, with digits all one width, as the time
+    /// played has; left out by VoiceOver, as the times are.
+    @ViewBuilder
+    private var trailingTime: some View {
+        switch trailing {
+        case .length(let length):
+            time(length)
+        case .remaining(let remaining):
+            Text(remaining, format: DurationFormat.RemainingStyle())
+                .monospacedDigit()
+                .textLook(TextLook(.caption, coloring: .inherited))
+                .viewAccessibility(.hidden)
+        }
     }
 }
 
@@ -254,6 +282,8 @@ private struct MediaControlsScrubber<Slider: View>: View {
                     onPause: {},
                     onPictureInPicture: {}
                 )
+                MediaControls(state: .paused, position: $position, duration: .seconds(62), showsTimeRemaining: true) {
+                } onPause: {}
                 MediaControls(state: .loading, position: .constant(.zero), duration: .seconds(62)) {} onPause: {}
                 MediaControls(state: .failed, position: $position, duration: .seconds(62)) {} onPause: {}
             }
