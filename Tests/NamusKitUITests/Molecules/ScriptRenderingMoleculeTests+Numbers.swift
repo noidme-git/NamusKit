@@ -227,15 +227,15 @@ extension ScriptRenderingMoleculeTests {
         }
     }
 
-    /// The rings whose words wait for the room ``TextMarkRoom`` keeps below them: RingProgressViewStyle changes on
-    /// the organisms branches too, so it takes the room after that merge. Until then, where the words' own marks
-    /// reach past a frame, as Tamil's and Telugu's below the line do, they're drawn past its bottom edge. Once it has
-    /// the room, empty this: the known issue fails until it's gone.
-    static let ringWordsAwaitingMerge: Set<String> = ["progress"]
+    /// The rings that keep no ``TextMarkRoom`` below their words yet: RingProgressViewStyle's label meets its bottom
+    /// edge with no room under it, so where the words' own marks reach past a frame, as Tamil's and Telugu's below the
+    /// line do, they're drawn past the ring's frame. Empty this once it keeps the room: the known issue fails until
+    /// then.
+    static let ringsWithoutLabelRoom: Set<String> = ["progress"]
 
     /// Checks, as ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)`` does, that `sample`'s title shows whole
-    /// under the ring `make` builds around it, wrapped in a label's narrow space; a ring in
-    /// ``ringWordsAwaitingMerge`` may draw words whose marks reach past a frame past its own.
+    /// under the ring `make` builds around it, wrapped in a label's narrow space; a ring in ``ringsWithoutLabelRoom``
+    /// may draw words whose marks reach past a frame past its own.
     private static func checkRingWords(
         _ name: String,
         sample: ScriptSample,
@@ -243,13 +243,13 @@ extension ScriptRenderingMoleculeTests {
         make: (Text) -> some View
     ) throws {
         let width = ScriptRenderingTests.labelWidth
-        guard ringWordsAwaitingMerge.contains(name) else {
+        guard ringsWithoutLabelRoom.contains(name) else {
             try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width, make: make)
             return
         }
         let bare = try ScriptDrawing.draw(Text(verbatim: sample.title).textRole(.footnote), textSize: textSize)
         let marksPassAFrame = bare.overflows
-        try withKnownIssue("\(name): its words take their room after the organisms merge") {
+        try withKnownIssue("\(name): no room below its words yet, so their marks pass its frame") {
             try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width, make: make)
         } when: {
             marksPassAFrame
