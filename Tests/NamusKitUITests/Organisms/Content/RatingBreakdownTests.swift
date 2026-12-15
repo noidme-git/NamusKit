@@ -55,6 +55,18 @@ struct RatingBreakdownTests {
             isInteractive: true
         )
         #expect(AccessibilityWords(selected).label == "4 stars")
+        #expect(applied.contains(selected), "the bar for the stars filtered to reads as selected")
+        let unselected = HistogramRowLook.accessibility(
+            title: Text(RatingBreakdownLook.starsWords(5)),
+            value: HistogramRowLook.value(
+                count: 812,
+                noun: RatingBreakdownLook.noun,
+                fraction: Self.summary.share(ofRating: 5)
+            ),
+            isSelected: false,
+            isInteractive: true
+        )
+        #expect(applied.contains(unselected), "a bar for other stars reads as a button, not selected")
         #expect(applied.filter { $0.traits.contains(.isSelected) }.count == 1, "one bar filters")
         let empty = AppliedAccessibilityReading.values(
             in: RatingBreakdown(RatingSummary(average: 0, count: 0), selection: .constant(nil))
