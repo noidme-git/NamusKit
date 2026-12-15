@@ -1,6 +1,7 @@
 import Foundation
 import NamusFormat
 import NamusSyntax
+import NamusTestSupport
 import Testing
 
 /// The four properties of 6.1 over programs generated from the grammar, in many layouts and with strings in many

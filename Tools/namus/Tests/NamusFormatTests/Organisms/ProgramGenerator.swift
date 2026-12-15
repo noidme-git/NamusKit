@@ -1,4 +1,5 @@
 import NamusSyntax
+import NamusTestSupport
 
 /// A program written from the grammar of chapter 5, with what the canonical format must write for each of its
 /// literals and comments.

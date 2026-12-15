@@ -1,4 +1,5 @@
 import NamusSyntax
+import NamusTestSupport
 
 /// A source file written another way: with other white space and line ends, which keeps Parse(x) (6.1), or with
 /// comments added.

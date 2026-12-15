@@ -1,6 +1,7 @@
 import Foundation
 import NamusFormat
 import NamusSyntax
+import NamusTestSupport
 import Testing
 
 /// The four properties of 6.1 over every source file of the conformance corpus and of the examples that reads with no
