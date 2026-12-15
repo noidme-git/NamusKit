@@ -244,6 +244,7 @@ extension WebsiteGalleryTests {
         "progress.countdown", "progress.countdownEnded", "progress.countdownEndingSoon", "progress.statusTimeline",
         "progress.statusTimelineExpandable", "progress.stepProgress", "progress.stepProgressFailed",
         "progress.shipmentTimeline", "progress.shipmentTimelineDelivered",
+        "progress.ongoingBar", "progress.ongoingBarStop",
         "content.factList", "content.factListCollapsed", "content.factRow", "content.factRowConcealed",
         "content.factRowEmphasized", "content.tagList", "content.tagListPlain",
         "input.chipGroup", "input.chipGroupScrolling", "input.choiceGroup", "input.choiceGroupMultiple",

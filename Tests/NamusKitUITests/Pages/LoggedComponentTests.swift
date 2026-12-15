@@ -200,6 +200,8 @@ enum LoggedComponent: String, CaseIterable {
     case cardStack
     /// ``QuoteBar``: its close, with what the bar was for.
     case quoteBar
+    /// ``OngoingBar``: its showing, a tap that returns, and the stop.
+    case ongoingBar
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -297,6 +299,7 @@ enum LoggedComponent: String, CaseIterable {
         case .reviewRow: ReviewRowEvents.category
         case .cardStack: CardStackEvents.category
         case .quoteBar: QuoteBarEvents.category
+        case .ongoingBar: OngoingBarEvents.category
         }
     }
 

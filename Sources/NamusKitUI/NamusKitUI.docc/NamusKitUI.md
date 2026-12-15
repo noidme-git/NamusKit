@@ -282,6 +282,7 @@ it's made of and what uses it.
 - ``FacetSectionTokens``
 - ``CardStackTokens``
 - ``QuoteBarTokens``
+- ``OngoingBarTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -456,6 +457,7 @@ it's made of and what uses it.
 - ``StepProgress``
 - ``StatusTimeline``
 - ``ShipmentTimeline``
+- ``OngoingBar``
 
 ### Organisms: prices, choosing and actions
 

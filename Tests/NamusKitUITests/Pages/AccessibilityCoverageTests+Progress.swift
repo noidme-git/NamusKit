@@ -47,6 +47,9 @@ extension AccessibilityCoverageTests {
             .element(ShipmentTimelineLook.arrivalAccessibility)
         case .shipmentTimelineDelivered:
             .element(StatusTimelineLook.accessibility)
+        case .ongoingBar, .ongoingBarStop:
+            // The bar's words and time read as its button's own label; a stop button reads by its title.
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         }
     }
 

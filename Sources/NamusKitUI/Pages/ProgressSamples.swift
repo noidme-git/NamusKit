@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The samples of the components that show where something is: pages, deadlines, steps and histories.
+/// The samples of the components that show where something is: pages, deadlines, steps and histories, and the bar for
+/// something still going on, such as a call.
 enum ProgressSample: String, CaseIterable {
     case pageIndicator
     case pageIndicatorWindowed
@@ -14,6 +15,8 @@ enum ProgressSample: String, CaseIterable {
     case statusTimelineExpandable
     case shipmentTimeline
     case shipmentTimelineDelivered
+    case ongoingBar
+    case ongoingBarStop
 }
 
 /// One of the progress samples, drawn with the theme above it.
@@ -59,6 +62,17 @@ struct ProgressSampleView: View {
         case .shipmentTimelineDelivered:
             ShipmentTimeline(Self.shipment(delivered: true), arrival: Text(verbatim: "Delivered on 2 December")) {}
                 .frame(width: Self.width)
+        case .ongoingBar:
+            OngoingBar(String("Return to call"), systemImage: "phone.fill", since: Self.moment) {}
+                .frame(width: Self.width)
+        case .ongoingBarStop:
+            OngoingBar(
+                String("Sharing your location"),
+                systemImage: "location.fill",
+                tone: .accent,
+                stop: BarAction(String("Stop sharing"), systemImage: "stop.fill", role: .destructive) {}
+            ) {}
+            .frame(width: Self.width)
         }
     }
 

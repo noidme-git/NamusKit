@@ -89,6 +89,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.jump-button` | ``JumpButton`` | `tapped`, with whether there were new items; never how many |
 | `ui.action-tile` | ``ActionTile`` | `tapped`; for a toggle, `toggled` when a person taps it, `changed` whenever its value changes; never its word |
 | `ui.call-row` | ``CallRow`` | `tapped`, with the call's identifier redacted, and `infoTapped`; never the name, the date or the length |
+| `ui.ongoing-bar` | ``OngoingBar`` | `appeared`, `changed` and `disappeared` at notice, with whether a time runs and whether it can stop; `returnTapped` and `stopTapped` at info; never its words |
 | `ui.phone-field` | ``PhoneField`` | `codeTapped` when a person taps the calling code; `focusChanged`, `invalid` and `valid` as a field's are; never the number or the code |
 | `ui.form-field` | ``FormField`` | `focusChanged` and `valid` at debug; `invalid` at warning, with its reason (`missing`, `format`, `tooShort`, `tooLong`, `mismatch`, `unavailable` or `other`); `overLimit` at warning and `withinLimit` at debug; `revealToggled` when a person shows or hides a secure field; never the label, what's typed, its length or the error's words |
 | `ui.cooldown-button` | ``CooldownButton`` | `phaseChanged` at debug, with `cooling`, `ready` or `working`; `tapped`; never its title or the time left. While it cools down, its ``CountdownText`` writes `appeared` under `ui.countdown` too, each time the button appears |
