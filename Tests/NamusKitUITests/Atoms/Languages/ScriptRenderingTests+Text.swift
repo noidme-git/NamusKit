@@ -24,6 +24,15 @@ extension ScriptRenderingTests {
         #expect(try differs(Text(1_204, format: .number)))
     }
 
+    @Test("The whole-words check finds words cut short to an ellipsis in a narrow space, and passes words that wrap")
+    func wholeWordsCheck() throws {
+        let words = Text(verbatim: ScriptSample.telugu.title)
+        let wrapped = try TextScripts.drawnWrapped(words, textSize: .large, locale: Self.latinDigits)
+        #expect(TextScripts.keepsInk(of: wrapped.line, in: wrapped.narrow))
+        let cut = try TextScripts.drawnWrapped(words.lineLimit(1), textSize: .large, locale: Self.latinDigits)
+        #expect(!TextScripts.keepsInk(of: cut.line, in: cut.narrow))
+    }
+
     @Test(
         "A count is drawn in the script's own digits, exact and short, alone and with its noun",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
@@ -88,6 +97,16 @@ extension ScriptRenderingTests {
             #expect(!unit.contains { $0.isASCII && $0.isLetter }, "\(name): \(unit) is written in the script")
         }
     }
+
+    @Test(
+        "A stock running low has its count in the script's own digits, and its words stay whole in a narrow space",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func stockStatusText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let low = StockStatusText(.limited(remaining: 3))
+        try TextScripts.expectNativeDigits(low, sample: sample, textSize: textSize, "only 3 left")
+        try TextScripts.expectWhole(low, textSize: textSize, locale: sample.nativeDigits, "only 3 left")
+    }
 }
 
 /// How the script tests check a text atom: drawn inside the room the kit's views keep around words, in a sample's
@@ -140,6 +159,56 @@ enum TextScripts {
         #expect(
             ScriptDrawing.differ(native, latin),
             "\(name): drawn in the script's digits",
+            sourceLocation: sourceLocation
+        )
+    }
+
+    /// A view's words drawn on one line, and wrapped in a space half as wide.
+    struct Wrapped {
+        /// The words on one line, at their ideal width.
+        let line: ScriptDrawing.Drawn
+        /// The words in a space half as wide, where they must wrap.
+        let narrow: ScriptDrawing.Drawn
+        /// How wide that space is, in points.
+        let width: CGFloat
+    }
+
+    /// `view` drawn inside the room the kit's views keep around words, at `textSize` in `locale`: on one line at its
+    /// ideal width, and in a space half as wide, where its words must wrap.
+    static func drawnWrapped(_ view: some View, textSize: DynamicTypeSize, locale: Locale) throws -> Wrapped {
+        let line = try ScriptDrawing.draw(view.textMarkRoom(), textSize: textSize, locale: locale)
+        let width = CGFloat(line.frame.width / ScriptDrawing.scale / 2)
+        let narrow = try ScriptDrawing.draw(view.textMarkRoom(), textSize: textSize, locale: locale, width: width)
+        return Wrapped(line: line, narrow: narrow, width: width)
+    }
+
+    /// Whether the words drawn in `narrow` keep all but the anti-aliasing of their ink drawn on one `line`: wrapped,
+    /// they draw the same glyphs, and cut short to an ellipsis, they lose some.
+    static func keepsInk(of line: ScriptDrawing.Drawn, in narrow: ScriptDrawing.Drawn) -> Bool {
+        Double(narrow.pixels.ink) >= Double(line.pixels.ink) * 0.97
+    }
+
+    /// Checks that `view`'s words show whole in a space half as wide as they take on one line: they wrap there, keep
+    /// their ink, and stay inside the frame.
+    static func expectWhole(
+        _ view: some View,
+        textSize: DynamicTypeSize,
+        locale: Locale,
+        _ name: String,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let drawn = try drawnWrapped(view, textSize: textSize, locale: locale)
+        let narrow = drawn.narrow
+        #expect(narrow.pixels.isVisible(inside: narrow.frame), "\(name): draws", sourceLocation: sourceLocation)
+        #expect(!narrow.overflows, "\(name): drawn outside its frame", sourceLocation: sourceLocation)
+        #expect(
+            narrow.frame.height > drawn.line.frame.height,
+            "\(name): wraps in \(drawn.width) points",
+            sourceLocation: sourceLocation
+        )
+        #expect(
+            keepsInk(of: drawn.line, in: narrow),
+            "\(name): cut short in \(drawn.width) points",
             sourceLocation: sourceLocation
         )
     }
