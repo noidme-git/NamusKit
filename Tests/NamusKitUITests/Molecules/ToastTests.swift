@@ -208,6 +208,33 @@ struct ToastTests {
         )
     }
 
+    /// At accessibility text sizes the action stayed beside the words, which then wrapped a word or two to a line.
+    @Test(
+        "Its action sits after its words, and under them at accessibility text sizes, in every theme and direction",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func actionReflows(family: Theme.Family, direction: LayoutDirection) throws {
+        func placement(at textSize: DynamicTypeSize) throws -> PartPlacement {
+            let toast = Toast(
+                ComponentDirection.probe(ComponentDirection.red),
+                actionTitle: ComponentDirection.probe(ComponentDirection.blue)
+            ) {}
+            .frame(width: 300)
+            .environment(\.dynamicTypeSize, textSize)
+            return try PartPlacement.of(
+                ComponentDirection.blue,
+                against: ComponentDirection.red,
+                in: try ComponentDirection.draw(toast, in: family, direction: direction),
+                direction: direction,
+                tolerance: PartPlacement.textTolerance
+            )
+        }
+        let beside = try placement(at: .large)
+        #expect(beside == .after, "\(family), \(direction): \(beside)")
+        let stacked = try placement(at: .accessibility1)
+        #expect(stacked == .below(.leading), "\(family), \(direction): \(stacked)")
+    }
+
     @Test(
         "A title in Hindi, Tamil and Telugu shows whole beside its action, at every text size, on a narrow phone",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
