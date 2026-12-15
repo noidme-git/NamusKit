@@ -132,7 +132,7 @@ extension FileChecker {
     private mutating func deepLinkPattern(_ token: Token, screen: SyntaxNode?) {
         guard let screen, case .screen(let name)? = model.resolutions[CheckedModel.NodeID(screen, in: tree)],
               let value = tree.value(ofString: token) else { return }
-        let parameters = parameters(of: context.signatures.parameters[name] ?? [])
+        let parameters = parameters(of: name)
         var named: [CallParameter] = []
         for case .interpolation(let path, let range) in value.parts {
             guard let parameter = parameters.first(where: { $0.name == path }) else {

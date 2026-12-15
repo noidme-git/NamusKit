@@ -63,6 +63,8 @@ struct CallParameter: Sendable {
     /// The place of 8.9.1 its argument stands in when the argument is a call that draws a view rather than a value:
     /// the `fallback` modifier's (8.9.3). Nil for a value.
     var drawnAt: TypeNamePlace?
+    /// The screen or the component whose parameter it is, for the rule of 8.7.1; nil for any other's.
+    var declaration: String?
 }
 
 extension FileChecker {
@@ -306,6 +308,10 @@ extension FileChecker {
         }
         guard accept(typed, at: node, as: expected, in: scope) else { return nil }
         flow(typed, at: node, into: parameter.sink)
+        if let declaration = parameter.declaration {
+            keepArgument(node, to: TextReach.Parameter(declaration: declaration, name: parameter.name),
+                         takesString: expected.unwrapped == .string, in: scope)
+        }
         return typed
     }
 

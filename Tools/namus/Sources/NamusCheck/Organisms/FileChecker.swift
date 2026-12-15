@@ -55,6 +55,9 @@ struct FileChecker {
     /// Where each string literal of the file that is words starts: the catalog carries words, so the IR's
     /// clean-text rule never sees them (11.7).
     var wordLiterals: Set<Int> = []
+    /// The parameters the text places of the file read, and the arguments its declarations give to parameters of
+    /// components and screens (8.7.1).
+    var textReach = TextReach()
 
     /// A check of `tree`, which adds to `findings` and `model`.
     init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {

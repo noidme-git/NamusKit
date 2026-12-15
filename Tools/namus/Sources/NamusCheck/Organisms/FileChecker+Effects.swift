@@ -244,12 +244,13 @@ extension FileChecker {
         CallParameter(name: symbol.name, type: symbol.type, isPositional: false, isRequired: true, input: .value)
     }
 
-    /// The parameters of a screen or a component, each matched by its label and taking a sensitive value only when
-    /// it is marked `sensitive` (8.6).
-    func parameters(of symbols: [Symbol]) -> [CallParameter] {
-        symbols.map { symbol in
+    /// The parameters of the screen or the component `declaration`, each matched by its label and taking a
+    /// sensitive value only when it is marked `sensitive` (8.6).
+    func parameters(of declaration: String) -> [CallParameter] {
+        (context.signatures.parameters[declaration] ?? []).map { symbol in
             var parameter = Self.labelled(symbol)
             parameter.sink = sink(of: symbol)
+            parameter.declaration = declaration
             return parameter
         }
     }

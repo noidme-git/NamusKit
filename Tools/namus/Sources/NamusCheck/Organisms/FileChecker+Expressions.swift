@@ -54,7 +54,7 @@ extension FileChecker {
     /// Whether `typed`, the value of `node`, is accepted where `expected` is expected; reports why not. In a text
     /// place, an expression that gives a constant string is N0404 first (8.7.1).
     mutating func accept(_ typed: Typed, at node: SyntaxNode, as expected: StaticType, in scope: LocalScope) -> Bool {
-        if expected.unwrapped == .text, !textPlace(typed, at: node) { return false }
+        if expected.unwrapped == .text, !textPlace(typed, at: node, in: scope) { return false }
         guard let actual = typed.type else {
             if expected.isOptional { return true }
             report(.typeMismatch, at: node.span, rule: "8.5.4", "`null` stands where a value is required.")

@@ -122,8 +122,8 @@ extension FileChecker {
             callBlock(node.node(.callBlock), of: atom, in: scope)
             accessibleName(of: node, atom, at: callee.span)
         case .component(let component)?:
-            checkArguments(arguments, of: parameters(of: context.signatures.parameters[component] ?? []),
-                           forAtomOrComponent: true, closing: closing, in: scope)
+            checkArguments(arguments, of: parameters(of: component), forAtomOrComponent: true, closing: closing,
+                           in: scope)
             decideComponent(component, at: callee.span, in: scope)
             if let block = node.node(.callBlock), let open = block.tokens.first {
                 reportLater("a block on a call of a component", at: span(open))

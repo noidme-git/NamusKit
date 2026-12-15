@@ -180,6 +180,8 @@ extension DiagnosticCode {
     static let awaitMismatch = Self(1206, "awaitMismatch")
     /// N1207: a translation whose placeholders don't fit its text.
     static let placeholderMismatch = Self(1207, "placeholderMismatch")
+    /// N1208: words given to a `string` parameter that reaches a text place.
+    static let untranslatedWords = Self(1208, "untranslatedWords")
 }
 
 // MARK: - Constructs a later revision defines (spec 10.1)
