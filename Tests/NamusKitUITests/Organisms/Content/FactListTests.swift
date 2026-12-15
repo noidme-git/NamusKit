@@ -117,8 +117,8 @@ struct FactListTests {
         "A fact whose value is as long as its label shows whole in each script, a FactRow limit at the default size",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
-    func scriptsLongValue(sample: ScriptSample, textSize: DynamicTypeSize) {
-        withKnownIssue("""
+    func scriptsLongValue(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try withKnownIssue("""
             FactRow's limit: at its ideal width, its side-by-side layout offers the value half the width, and a \
             value as long as the label wraps inside the row's one-line frame
             """) {

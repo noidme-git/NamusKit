@@ -96,8 +96,8 @@ struct PaymentMethodRowTests {
         "A name with no logo, at the row's leading edge, shows whole in each script, a ListRow limit in Hindi",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
-    func scriptsWithoutLogo(sample: ScriptSample, textSize: DynamicTypeSize) {
-        withKnownIssue("""
+    func scriptsWithoutLogo(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try withKnownIssue("""
             ListRow's limit: a title that meets the row's leading edge has no room for the left side of a Devanagari \
             conjunct
             """) {
