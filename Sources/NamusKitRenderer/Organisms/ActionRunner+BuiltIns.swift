@@ -43,14 +43,14 @@ extension ActionRunner {
         case .notDetermined: break
         }
         guard origin.isUserAction else { return refuse(name, .notUserAction) }
-        guard origin.mayInteract, !Task.isCancelled else { return cancelledWithItsScreen(name) }
         return await prompt(for: permission, by: name, requester, from: origin)
     }
 
     /// Shows the system's prompt for `permission` through `requester`: nil when the person grants it, or how the call
-    /// of `name` ends instead. The prompt waits on the person with no time limit, and the call ends, cancelled, when
-    /// its screen leaves. A person who declines refuses the call as `permissionDenied` by their own choice, so the
-    /// screen says nothing; a system that couldn't ask fails it.
+    /// of `name` ends instead. The prompt waits on the person with no time limit, so it shows only when a person can
+    /// answer it, and the call ends, cancelled, at once in a list no one can, or when its screen leaves. A person who
+    /// declines refuses the call as `permissionDenied` by their own choice, so the screen says nothing; a system that
+    /// couldn't ask fails it.
     private func prompt(
         for permission: SystemPermission,
         by name: QualifiedName,
@@ -58,9 +58,10 @@ extension ActionRunner {
         from origin: Origin
     ) async -> Outcome? {
         let kind = permission.rawValue
+        guard let bound = bound(of: .onThePerson, from: origin) else { return cancelledWithItsScreen(name) }
         log.info("Asked for the \(public: kind) permission")
         do {
-            let answer = try await wait(.onThePerson, from: origin) { try await requester.request(permission) }
+            let answer = try await wait(within: bound) { try await requester.request(permission) }
             guard !Self.grants(answer) else { return nil }
             return refuse(name, .permissionDenied, isPersonsChoice: answer == .denied)
         } catch StoppedWaiting.cancelled {
@@ -89,9 +90,9 @@ extension ActionRunner {
 
     // MARK: Sharing
 
-    /// Runs `share.show`: offers the words or the link to the share sheet, once the screen can still show it.
+    /// Runs `share.show`: offers the words or the link to the share sheet, once a person can still answer it.
     /// Succeeds when the person shared; cancelled when they closed the sheet. The sheet waits on the person with no
-    /// time limit, and its call ends, cancelled, when its screen leaves.
+    /// time limit, and its call ends, cancelled, at once in a list no one can answer, or when its screen leaves.
     func share(_ content: Action.ShareContent, from origin: Origin) async -> Outcome {
         let name: QualifiedName = "share.show"
         if let refusal = check(name, from: origin) { return refuse(name, refusal) }
@@ -111,8 +112,7 @@ extension ActionRunner {
             }
             item = .link(url)
         }
-        guard origin.mayInteract, !Task.isCancelled,
-              let shared = try? await wait(.onThePerson, from: origin, { await presenter.share(item) }) else {
+        guard let shared = try? await wait(.onThePerson, from: origin, { await presenter.share(item) }) else {
             return cancelledWithItsScreen(name)
         }
         guard shared else {

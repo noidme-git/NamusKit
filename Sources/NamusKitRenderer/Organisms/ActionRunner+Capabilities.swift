@@ -34,6 +34,11 @@ extension ActionRunner {
     /// Calls the registered capability `name` with `arguments`, after every check. Its result reaches `then` rebuilt by
     /// the runtime's `ContentDecoder` as content of its declared type, by every rule content from the network is held
     /// to, since a kit's Swift built it from what it was given and what people sent; one that doesn't fit fails.
+    ///
+    /// The call starts only once its wait has a bound (see ``bound(of:from:)``): one that states no timeout waits on
+    /// the person, so in a list no one can answer it ends at once, cancelled, and one the run has no time left for
+    /// doesn't start. A capability that runs one call at a time takes its slot only then, so a call that never starts
+    /// never keeps it busy.
     func call(
         _ name: QualifiedName,
         arguments: [Identifier: ArgumentValue],
@@ -49,17 +54,40 @@ extension ActionRunner {
             return ended
         }
         guard let limits = runtime?.configuration.limits else { return .failed(.cancelled) }
-        let isExclusive = capability.exclusivity == .exclusive
-        if isExclusive {
+        let timeout = limits.timeout(for: capability)
+        // A capability that states no timeout waits on the person.
+        let wait: Wait = timeout.map { .outside(within: $0) } ?? .onThePerson
+        // The wait is bound before the slot is taken, so a call that never starts never holds one.
+        guard let bound = bound(of: wait, from: origin) else {
+            guard wait == .onThePerson else {
+                // The run has no time left for it, which ends the run.
+                log.info("\(public: name) was cancelled")
+                return .failed(.cancelled)
+            }
+            return cancelledWithItsScreen(name)
+        }
+        if capability.exclusivity == .exclusive {
             guard runningExclusive.insert(name).inserted else { return refuse(name, .busy) }
         }
-        let timeout = limits.timeout(for: capability)
+        return await perform(capability, with: values, within: bound, timeout: timeout, fittingBy: content)
+    }
+
+    /// Runs `capability` with `values` once its wait has `bound`, holding the slot of one that runs one call at a time,
+    /// which the caller took, until the call really ends, and fits its result by `content` as
+    /// ``call(_:arguments:from:)`` says. It always starts the call, so the slot is always freed.
+    private func perform(
+        _ capability: NamusKitLanguage.Capability,
+        with values: [Identifier: Value],
+        within bound: Bound,
+        timeout: Duration?,
+        fittingBy content: ContentDecoder
+    ) async -> Outcome {
+        let name = capability.name
+        let isExclusive = capability.exclusivity == .exclusive
         let invocation = NamusKitLanguage.Capability.Invocation(arguments: values)
         do {
-            // A capability that states no timeout waits on the person.
             let result = try await wait(
-                timeout.map { .outside(within: $0) } ?? .onThePerson,
-                from: origin,
+                within: bound,
                 onLateEnd: Self.noteLateEnd(of: name, in: log),
                 { @MainActor [weak self] in
                     // The slot is held until the call really ends, in time or not, so a call that outlives its
@@ -224,9 +252,9 @@ extension ActionRunner {
         reaching destination: LinkDestination,
         from origin: Origin
     ) async -> Outcome {
-        // Only a list on a screen still on a stack can ask the person; a leaving one would park the question where no
-        // one sees it, and the list would wait for good.
-        guard let session = origin.session, origin.mayInteract, !Task.isCancelled else {
+        // Only a list a person can still answer asks; a leaving one would park the question where no one sees it, and
+        // the list would wait for good.
+        guard let session = origin.session, origin.canAskThePerson else {
             return cancelledWithItsScreen("link.open")
         }
         session.answerPendingLink(false)

@@ -179,6 +179,55 @@ struct RunBudgetTests {
         #expect(await run.ended(again))
     }
 
+    /// A screen whose button starts a video call, which needs the camera and, reaching other people, runs one call at a
+    /// time.
+    static let videoCall = MiniProject.home(
+        manifest: #""capabilities": ["video.call"]"#,
+        body: #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "video.call" } ] } }"#
+    )
+
+    /// The camera's status comes in time, and the run's 10 seconds pass before the call that needed it starts: the call
+    /// never starts, the run ends there and says so once, and the capability keeps no slot for the call that never
+    /// started, so the next tap's call runs instead of being refused as busy for the rest of the session.
+    @Test func aCallItsRunHasNoTimeLeftForTakesNoSlot() async throws {
+        let clock = CancelHookClock()
+        let permissions = HeldPermissions(heldStatuses: [.camera])
+        let recorder = CapabilityRecorder()
+        defer { permissions.statuses.answer(.authorized) }
+        var limits = RendererLimits.standard
+        limits.timePerRun = .seconds(10)
+        let run = try await TestRun.start(Self.videoCall, allowing: ["video.call"], limits: limits, configure: { configuration in
+            configuration.permissions = permissions
+            configuration.stopwatch = Stopwatch(clock)
+        }, adding: { registry in
+            registry.add(NamusKitLanguage.Capability("video.call", effects: [.communication, .camera], permission: .camera) { invocation in
+                try await recorder.call("video.call", invocation.arguments)
+            })
+        })
+        let session = try await run.top()
+        let button = try #require(try run.resolve([], in: session)).0
+        await clock.base.waitForSleepers(count: 1)
+        let first = try #require(run.start("tap", on: button, in: session))
+        await permissions.statuses.waitForArrivals(1)
+        await clock.base.waitForSleepers(count: 2)
+        // As the runner stops timing the status, which came in time, the run's 10 seconds pass.
+        clock.onNextCancelledSleep { clock.base.advance(by: .seconds(10)) }
+        permissions.statuses.answer(.authorized)
+        #expect(await run.ended(first))
+        #expect(await recorder.calls.isEmpty)
+        #expect(budgetWarnings(run).map(\.message) == ["Ended a run: it took the 10.0 seconds one run may take"])
+        #expect(session.notice == .failed)
+        #expect(run.runtime.runner.runningExclusive.isEmpty)
+
+        session.notice = nil
+        let second = try #require(run.start("tap", on: button, in: session))
+        await permissions.statuses.waitForArrivals(2)
+        permissions.statuses.answer(.authorized)
+        #expect(await run.ended(second))
+        #expect(await recorder.calls.count == 1)
+        #expect(!run.entries("renderer.actions").contains { $0.message == "Refused video.call: busy" })
+    }
+
     /// An hour waiting on the person doesn't count against the run's 10 seconds: the work after it is held to the
     /// run's whole time, and the run goes on to its end.
     @Test func theTimeARunWaitsOnThePersonDoesntCountAgainstIt() async throws {

@@ -27,7 +27,8 @@ import NamusKitUI
 /// after is dropped and noted, as is one that comes after its list was cancelled. A person isn't hurried: a link's
 /// question and the system opening the link, a permission's prompt and the share sheet wait for them, and so does a
 /// capability that waits on the person and states it has no timeout; each ends when they answer, or when its screen
-/// leaves.
+/// leaves, and none starts in a list that runs as its screen leaves, where no one would answer it: there the action
+/// ends at once, cancelled.
 ///
 /// A capability's result reaches `then` only as the runtime's `ContentDecoder` rebuilds it, as content of its declared
 /// type: a kit's Swift built it, often from what people sent, so it's held to every rule content from the network is,
@@ -56,11 +57,12 @@ import NamusKitUI
 /// control runs a node's `change`, never a `state.set`.
 ///
 /// One rule holds for a list that runs as its screen leaves (a ``RunningList`` that is leaving): it may write state
-/// and call capabilities, but never navigate, show an alert or the renderer's own words, or ask about a link. A
-/// screen's `disappear` list is one from its start, whether the screen left every stack or is only covered. A list
-/// becomes one when its own navigation takes its screen off every stack: the actions after its `navigate.back` or
-/// `navigate.dismiss`, and the `finally` around them, still run, held to the rule. Its session's stopping spares it,
-/// and letting the runtime go cancels it, as it does every other list.
+/// and call capabilities, but never navigate, show an alert or the renderer's own words, or ask the person anything,
+/// so an action that would wait on their answer, a link's question or a capability that states no timeout among
+/// them, ends at once, cancelled. A screen's `disappear` list is one from its start, whether the screen left every
+/// stack or is only covered. A list becomes one when its own navigation takes its screen off every stack: the actions
+/// after its `navigate.back` or `navigate.dismiss`, and the `finally` around them, still run, held to the rule. Its
+/// session's stopping spares it, and letting the runtime go cancels it, as it does every other list.
 ///
 /// It writes under "renderer.actions": at info each list run, by event and node, each permission asked for, and each
 /// capability that succeeded or was cancelled; at debug each second tap dropped, each list that ended because its
@@ -90,6 +92,13 @@ final class ActionRunner {
         /// words, or ask about a link. Only a list that isn't leaving, on a screen still on a stack or on none, may.
         var mayInteract: Bool {
             !list.isLeaving && session?.isStopped != true
+        }
+
+        /// Whether a person can still answer what the list would ask them now: it may interact, and it hasn't been
+        /// cancelled. A wait on the person starts only then (see ``ActionRunner/Wait/onThePerson``), so nothing waits
+        /// for an answer no one will give.
+        var canAskThePerson: Bool {
+            mayInteract && !Task.isCancelled
         }
     }
 

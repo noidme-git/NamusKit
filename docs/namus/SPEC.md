@@ -701,11 +701,12 @@ passed:
 Work that waits on the person has none: a permission's prompt, the share sheet, the question before a link leaves the
 app and the system opening the link, and a capability registered with none. Such a wait MUST end when the person
 answers, and at once, as cancelled, when its screen leaves every stack, even when what shows the question goes on
-showing it. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind` `offline`
-while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as a fetch
-that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A capability
-that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that another call
-is refused meanwhile.
+showing it. A list that runs as its screen leaves MUST NOT start one: no one is left to answer it, so the action ends at
+once, as cancelled. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind`
+`offline` while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as
+a fetch that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A
+capability that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that
+another call is refused meanwhile, and a call that never started MUST NOT keep it busy.
 
 **When `change` runs.** A control's `change` list MUST run only when a person's edit of the control has changed the
 state it's bound to: never for an edit the state refused, and never when that state changes any other way, such as

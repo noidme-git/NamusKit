@@ -18,9 +18,10 @@ import Testing
 struct WaitBoundTests {
     /// A button for each kind of wait, in order, on a screen pushed over home. Each sets `app.busy` as it starts and
     /// clears it in its `finally`, and writes how its wait ended to `app.outcome`: `done`, or the `error.kind` its
-    /// `catch` reads.
+    /// `catch` reads. The last two take their own screen away first, by going back or by dismissing it.
     enum Effect: Int, CaseIterable {
-        case work, purchase, send, reload, scan, openInApp, askPermission, share, openOutside, pay
+        case work, purchase, send, reload, scan, openInApp, askPermission, share, openOutside, pay, keep
+        case backThenPay, dismissThenPay
 
         /// The effect's members, besides its `then`, `catch` and `finally`.
         var members: String {
@@ -34,18 +35,33 @@ struct WaitBoundTests {
             case .askPermission: #""do": "permission.request", "permission": "microphone""#
             case .share: #""do": "share.show", "text": { "string": "home.title" }"#
             case .openOutside: #""do": "link.open", "link": "help", "with": { "articleID": "a-1" }"#
-            case .pay: #""do": "checkout.pay""#
+            case .pay, .backThenPay, .dismissThenPay: #""do": "checkout.pay""#
+            case .keep: #""do": "draft.keep""#
             }
+        }
+
+        /// What the list does before the effect: nothing, or take its own screen off every stack.
+        var before: String {
+            switch self {
+            case .backThenPay: #"{ "do": "navigate.back" }, "#
+            case .dismissThenPay: #"{ "do": "navigate.dismiss" }, "#
+            default: ""
+            }
+        }
+
+        /// The list that sets `app.busy`, takes the effect with its `then`, `catch` and `finally`, and clears it.
+        @MainActor var list: String {
+            #"[ { "do": "state.set", "path": "app.busy", "value": true }, \#(before){ \#(members), "then": [ { "do": "state.set", "path": "app.outcome", "value": "done" } ], "catch": [ { "do": "state.set", "path": "app.outcome", "value": { "=": "\#(SystemFixture.kind)" } } ], "finally": [ { "do": "state.set", "path": "app.busy", "value": false } ] } ]"#
         }
     }
 
     static let buttons = Effect.allCases.map { effect in
-        #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "state.set", "path": "app.busy", "value": true }, { \#(effect.members), "then": [ { "do": "state.set", "path": "app.outcome", "value": "done" } ], "catch": [ { "do": "state.set", "path": "app.outcome", "value": { "=": "\#(SystemFixture.kind)" } } ], "finally": [ { "do": "state.set", "path": "app.busy", "value": false } ] } ] } }"#
+        #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": \#(effect.list) } }"#
     }
 
     static let project = MiniProject(files: [
         "app.namus.json": MiniProject.manifest(#"""
-        "capabilities": ["work.run", "purchase.buy", "camera.scan", "checkout.pay", "api.send", "link.open", "permission.request", "share.show"],
+        "capabilities": ["work.run", "purchase.buy", "camera.scan", "checkout.pay", "draft.keep", "api.send", "link.open", "permission.request", "share.show"],
         "backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } },
         "links": {
           "help": { "url": "https://help.example.com/articles/{articleID}", "params": { "articleID": "id" }, "opens": "browser" },
@@ -56,16 +72,17 @@ struct WaitBoundTests {
         "themes/brand.namus.json": MiniProject.theme,
         "data/wait.namus.json": #"{ "namus": "0.1", "kind": "data", "id": "wait", "endpoints": { "save": { "backend": "api", "method": "GET", "path": ["items"], "response": "string", "timeout": "PT3S" } }, "sources": { "items": { "provider": "messages.conversations" } } }"#,
         "screens/home.namus.json": MiniProject.screen("home", body: #"{ "type": "Spacer" }"#),
-        "screens/next.namus.json": MiniProject.screen("next", extra: #""data": { "items": { "source": "wait.items" } },"#, body: #"{ "type": "VStack", "children": [ \#(buttons.joined(separator: ", ")) ] }"#)
+        "screens/next.namus.json": MiniProject.screen("next", extra: #""data": { "items": { "source": "wait.items" } }, "on": { "disappear": \#(Effect.keep.list) },"#, body: #"{ "type": "VStack", "children": [ \#(buttons.joined(separator: ", ")) ] }"#)
     ])
 
     /// A run of ``project`` with every seam held open by `held`, the standard capability timeout at 5 seconds and the
-    /// load time at 7, on its pushed screen, and that screen's buttons. Only the clock's tick sleeps on the clock yet.
-    static func start(_ held: Held) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
+    /// load time at 7, on its screen pushed over home, or presented over it, and that screen's buttons. Only the clock's
+    /// tick sleeps on the clock yet.
+    static func start(_ held: Held, presented: Bool = false) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
         var limits = RendererLimits.standard
         limits.capabilityTimeout = .seconds(5)
         limits.loadTimeout = .seconds(7)
-        let allowed: Set<QualifiedName> = ["work.run", "purchase.buy", "camera.scan", "checkout.pay", "api.send", "link.open", "permission.request", "share.show"]
+        let allowed: Set<QualifiedName> = ["work.run", "purchase.buy", "camera.scan", "checkout.pay", "draft.keep", "api.send", "link.open", "permission.request", "share.show"]
         let run = try await TestRun.start(project, allowing: allowed, limits: limits, configure: { configuration in
             configuration.data = held.data
             configuration.backends = held.backends
@@ -77,9 +94,11 @@ struct WaitBoundTests {
             registry.add(NamusKitLanguage.Capability("purchase.buy", effects: [.money], timeout: .after(.seconds(2))) { _ in try await held.purchase.call() })
             registry.add(NamusKitLanguage.Capability("camera.scan", effects: [.camera], permission: .camera) { _ in .null })
             registry.add(NamusKitLanguage.Capability("checkout.pay", effects: [.money], timeout: .never) { _ in try await held.personsWork.call() })
+            registry.add(NamusKitLanguage.Capability("draft.keep", effects: [.storage], trigger: .anyEvent, exclusivity: .exclusive, timeout: .never) { _ in try await held.draft.call() })
         })
         run.runtime.openOutside = { _ in (try? await held.outside.call()) ?? false }
-        #expect(run.runtime.navigation.push(ScreenInstance(screen: "next")))
+        let next = ScreenInstance(screen: "next")
+        #expect(presented ? run.runtime.navigation.present(next, style: .sheet) : run.runtime.navigation.push(next))
         let session = try await run.top()
         await run.clock.waitForSleepers(count: 1)
         #expect(run.clock.sleeperCount == 1)
@@ -301,13 +320,14 @@ struct WaitBoundTests {
     }
 }
 
-/// The seams of one test, each holding its calls open: the work of three capabilities (one honouring its cancellation),
+/// The seams of one test, each holding its calls open: the work of four capabilities (one honouring its cancellation),
 /// a backend, a data loader, the permissions, the share sheet, the app's links, and the system opening a link outside
 /// the app.
 final class Held: Sendable {
     let work = HeldCalls<Value>()
     let purchase = HeldCalls<Value>(honoursCancellation: true)
     let personsWork = HeldCalls<Value>()
+    let draft = HeldCalls<Value>()
     let backends = HeldBackends()
     let data = HeldDataSources()
     let permissions = HeldPermissions(heldStatuses: [.camera])
@@ -320,6 +340,7 @@ final class Held: Sendable {
         work.answer(.null)
         purchase.answer(.null)
         personsWork.answer(.null)
+        draft.answer(.null)
         backends.calls.answer(Data())
         data.reloads.answer(())
         permissions.statuses.answer(.denied)
