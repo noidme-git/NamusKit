@@ -51,6 +51,8 @@ extension OptionSearchListTests {
         let bare = FilterFacet.Option(id: "bare", title: Text(verbatim: "Bare"))
         #expect(SearchableChoiceListLook.unsearchableCount(Self.languages) == 0, "the one alone shows whatever's typed")
         #expect(SearchableChoiceListLook.unsearchableCount(Self.languages + [plain, bare]) == 2)
+        let blank = FilterFacet.Option(id: "blank", title: Text(verbatim: "Blank"), searchTerms: ["", " "])
+        #expect(SearchableChoiceListLook.unsearchableCount([blank]) == 1, "words of only spaces find nothing")
         let log = ComponentLog()
         func list(_ options: [FilterFacet.Option]) -> some View {
             OptionSearchList(Text(verbatim: "Mother tongue"), options: options, selection: .constant(Set<String>()))

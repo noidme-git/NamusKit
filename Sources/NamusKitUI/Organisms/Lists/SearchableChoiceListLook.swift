@@ -61,10 +61,13 @@ enum SearchableChoiceListLook {
         options.map(\.searchTerms)
     }
 
-    /// How many of `options` no search can find: those that don't stand alone and have no words to be found by.
-    /// While anything is searched for they never show, which is the app's mistake, so the list writes a warning.
+    /// How many of `options` no search can find: those that don't stand alone and have no words to be found by, none
+    /// given or each only spaces, such as a person with an empty name and no other words. While anything is searched
+    /// for they never show, which is the app's mistake, so the list writes a warning.
     static func unsearchableCount<Option: SearchableOption>(_ options: [Option]) -> Int {
-        options.count(where: { !$0.isExclusive && $0.searchTerms.isEmpty })
+        options.count(where: { option in
+            !option.isExclusive && option.searchTerms.allSatisfy { $0.allSatisfy(\.isWhitespace) }
+        })
     }
 
     /// Whether the list says nothing was found: while something is searched for and it finds no option but those

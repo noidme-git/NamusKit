@@ -12,7 +12,7 @@ struct PeoplePickerTests {
     /// can't be chosen, with the app's reason.
     static let people = [
         Person(id: "asha", name: "Asha Rao", detail: Text(verbatim: "Hey there!")),
-        Person(id: "ravi", name: "Ravi Kumar", searchTerms: ["Ravi Kumar", "Chintu"]),
+        Person(id: "ravi", name: "Ravi Kumar", otherSearchTerms: ["Chintu"]),
         Person(id: "meera", name: "Meera Iyer", photo: ImageReference(id: "meera-photo")),
         Person(id: "dev", name: "Dev Shah", disabledReason: Text(verbatim: "Already in the group"))
     ]
@@ -50,7 +50,23 @@ struct PeoplePickerTests {
         let query = SearchQuery("zz", locale: Self.locale)
         let rows = SearchableChoiceListLook.rows(Self.people, query: query)
         #expect(SearchableChoiceListLook.findsNothing(rows, query: query), "no one stands alone, so nothing shows")
-        #expect(Self.people[0].searchTerms == ["Asha Rao"], "by name, unless the app gives other words")
+        #expect(Self.people[0].searchTerms == ["Asha Rao"], "by name")
+        #expect(Self.people[1].searchTerms == ["Ravi Kumar", "Chintu"], "by name, then the app's other words")
+    }
+
+    /// The app's other words replaced the name, so a person given only a nickname was found by it and never by the
+    /// name the list showed.
+    @Test("A person given only a nickname is found by their name too, and one with no words at all is written")
+    func nameAlwaysFinds() {
+        let nicknamed = [Person(id: "ravi", name: "Ravi Kumar", otherSearchTerms: ["Chintu"])]
+        func shown(_ query: String) -> [String] {
+            SearchableChoiceListLook.rows(nicknamed, query: SearchQuery(query, locale: Self.locale)).map(\.option.id)
+        }
+        #expect(shown("ravi") == ["ravi"], "the name the list shows")
+        #expect(shown("chintu") == ["ravi"], "the nickname")
+        #expect(SearchableChoiceListLook.unsearchableCount(nicknamed) == 0)
+        let unnamed = [Person(id: "blank", name: " ")]
+        #expect(SearchableChoiceListLook.unsearchableCount(unnamed) == 1, "an empty name and no other words")
     }
 
     @Test("A tap chooses or clears a person, written at info by their place among the app's people, never who")

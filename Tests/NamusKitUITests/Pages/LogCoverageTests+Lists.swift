@@ -54,7 +54,12 @@ extension LogCoverageTests {
     /// what it writes.
     static func drivePeoplePicker(_ log: Log) -> [Written] {
         let people = [
-            PeoplePicker.Person(id: appText, name: appText, detail: Text(verbatim: appText), searchTerms: [appText]),
+            PeoplePicker.Person(
+                id: appText,
+                name: appText,
+                detail: Text(verbatim: appText),
+                otherSearchTerms: [appText]
+            ),
             PeoplePicker.Person(id: "b", name: appText, photo: ImageReference(id: appText))
         ]
         func picker(_ chosen: Set<String>) -> some View {

@@ -4,10 +4,11 @@ import SwiftUI
 /// A list people search to choose others from, such as who a message is forwarded to, who joins a new group or a call,
 /// who sees an update, or who a safety alert goes to: any number of them, up to a limit where the app sets one.
 ///
-/// The app passes its people as ``PeoplePicker/Person``s, each with a name, and a line about them, a photo and the
+/// The app passes its people as ``PeoplePicker/Person``s, each with a name, and a line about them, a photo and other
 /// words they're found by where it has them. The list keeps what's typed in its search and shows, in the app's order,
-/// the people whose words hold every word typed, whatever their case or accents: their name, unless the app gives
-/// others too, such as a nickname or the name in another script. Where a search finds no one, the list says so.
+/// the people whose words hold every word typed, whatever their case or accents: their name, which always finds them,
+/// and any others the app gives, such as a nickname or the name in another script. Where a search finds no one, the
+/// list says so.
 ///
 /// Those chosen show above the search, in the app's order, each a face with a button that takes them out again, so a
 /// person sees who's chosen while they search for others. A tap on a row chooses or clears its person, and "Clear all"
@@ -39,9 +40,10 @@ import SwiftUI
 /// It writes to the log under "ui.people-picker": at notice how many people it has as it appears; at info each person
 /// chosen or cleared in the rows and each taken out with the button on their face, by their place among the app's
 /// people, and "Clear all", with how many it cleared; at warning a tap refused at the limit, and how many people no
-/// search can find, those the app gave no words, as it appears and as that changes, where any; at debug how many are
-/// chosen whenever that changes, and a search that finds no one. Never a name, an identifier, or what was typed. Its
-/// search field writes its own under "ui.search-field", and its faces' photos theirs under "ui.loaded-image".
+/// search can find, those with an empty name and no other words, as it appears and as that changes, where any; at
+/// debug how many are chosen whenever that changes, and a search that finds no one. Never a name, an identifier, or
+/// what was typed. Its search field writes its own under "ui.search-field", and its faces' photos theirs under
+/// "ui.loaded-image".
 ///
 /// Don't use it to choose among things that aren't people, such as languages: that's an ``OptionSearchList``, which
 /// searches and chooses the same way.
@@ -188,7 +190,7 @@ public struct PeoplePicker: View {
     @Previewable @State var chosen: Set<String> = ["asha", "meera"]
     let people = [
         PeoplePicker.Person(id: "asha", name: "Asha Rao", detail: Text(verbatim: "At the station")),
-        PeoplePicker.Person(id: "ravi", name: "Ravi Kumar", searchTerms: ["Ravi Kumar", "Chintu"]),
+        PeoplePicker.Person(id: "ravi", name: "Ravi Kumar", otherSearchTerms: ["Chintu"]),
         PeoplePicker.Person(id: "meera", name: "Meera Iyer", detail: Text(verbatim: "Busy")),
         PeoplePicker.Person(id: "dev", name: "Dev Shah", disabledReason: Text(verbatim: "Already in the group"))
     ]

@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension PeoplePicker {
-    /// One person who may be chosen: who they are, as the app shows them, the words they're found by, and why they
-    /// can't be chosen, where they can't.
+    /// One person who may be chosen: who they are, as the app shows them, any words they're found by besides their
+    /// name, and why they can't be chosen, where they can't.
     ///
     /// ```swift
     /// PeoplePicker.Person(
@@ -10,7 +10,7 @@ extension PeoplePicker {
     ///     name: contact.name,
     ///     detail: Text(verbatim: contact.about),
     ///     photo: contact.photo,
-    ///     searchTerms: [contact.name, contact.nickname]
+    ///     otherSearchTerms: [contact.nickname]
     /// )
     /// PeoplePicker.Person(id: member.id, name: member.name, disabledReason: Text("Already in the group"))
     /// ```
@@ -26,10 +26,10 @@ extension PeoplePicker {
         public var photo: ImageReference?
         /// What picks the colour behind their initials: a stable identifier, where names can change. Nil: the name.
         public var colorSeed: String?
-        /// The words a person may type to find them: their name, and any others the app knows them by, such as a
-        /// nickname or their name in another script. They're matched whatever their case, accents or character
-        /// widths, and never shown or written to a log.
-        public var searchTerms: [String]
+        /// Words a person may type to find them besides their name, which always finds them: any others the app knows
+        /// them by, such as a nickname or their name in another script. They're matched, as the name is, whatever
+        /// their case, accents or character widths, and never shown or written to a log.
+        public var otherSearchTerms: [String]
         /// Why they can't be chosen now, in the app's words, such as "Already in the group": shown under them and
         /// read after them. Nil while they can be. Once chosen, they can still be taken out.
         public var disabledReason: Text?
@@ -42,7 +42,7 @@ extension PeoplePicker {
         ///   - detail: A line about them; none by default.
         ///   - photo: Their photo; none by default, which shows their initials.
         ///   - colorSeed: What picks the colour behind their initials; the name by default.
-        ///   - searchTerms: The words they're found by; their name by default.
+        ///   - otherSearchTerms: Words they're found by besides their name; none by default.
         ///   - disabledReason: Why they can't be chosen now; none by default, so they can be.
         public init(
             id: String,
@@ -50,7 +50,7 @@ extension PeoplePicker {
             detail: Text? = nil,
             photo: ImageReference? = nil,
             colorSeed: String? = nil,
-            searchTerms: [String]? = nil,
+            otherSearchTerms: [String] = [],
             disabledReason: Text? = nil
         ) {
             self.id = id
@@ -58,13 +58,18 @@ extension PeoplePicker {
             self.detail = detail
             self.photo = photo
             self.colorSeed = colorSeed
-            self.searchTerms = searchTerms ?? [name]
+            self.otherSearchTerms = otherSearchTerms
             self.disabledReason = disabledReason
         }
     }
 }
 
 extension PeoplePicker.Person: SearchableOption {
+    /// The words a search finds them by: their name, then the app's others.
+    var searchTerms: [String] {
+        [name] + otherSearchTerms
+    }
+
     /// Whether they can be chosen now: while the app gives no reason they can't.
     var isEnabled: Bool {
         disabledReason == nil
