@@ -2,7 +2,7 @@ import NamusSyntax
 
 // Text places (spec 8.7.1, 8.7.2): a string literal on its own there is words; any other expression that gives a
 // constant string stands there as no translation reaches it (N0404); and an interpolation stands only in a string
-// literal in a text place (N1201).
+// literal in a text place (N1201). A string that is not words reaches the IR as it is written (11.7).
 
 extension FileChecker {
     /// What an expression gives, as 8.7.1 counts constant strings.
@@ -45,6 +45,24 @@ extension FileChecker {
     mutating func buttonTitle(_ token: Token, of button: SyntaxNode, in scope: LocalScope) {
         guard let words = string(token, expecting: .text, in: scope)?.words else { return }
         keepWords(words, of: span(token), heldBy: button)
+    }
+
+    /// N0105 at each string literal of the file that is not words and whose value the IR's clean-text rule
+    /// refuses, an error of lowering (11.7): words lower into the catalog, where a direction mark is allowed, and
+    /// every other string reaches the IR as it is written.
+    mutating func reportTextTheIRRefuses() {
+        for token in tree.lexed.tokens where token.kind == .stringLiteral || token.kind == .blockStringLiteral {
+            let literal = span(token)
+            guard !wordLiterals.contains(literal.start), let value = tree.value(ofString: token),
+                  value.parts.contains(where: { part in
+                      if case .text(let text) = part { !CleanText.isMet(by: text) } else { false }
+                  })
+            else { continue }
+            report(.forbiddenCharacterInIR, at: literal, rule: "11.7", found: text(token),
+                   step: .intermediateRepresentation, "This string reaches the IR as it is written, and the IR "
+                   + "holds no control character and no direction mark. Words may hold a mark: write the string "
+                   + "on its own in a text place, so it goes through the catalog.")
+        }
     }
 
     /// What `node` gives, as 8.7.1 counts it: a string literal, `null`, or a `? :` whose two branches, or a `??`

@@ -33,6 +33,19 @@ struct TextPlaceTests {
         #expect(error("  Text(name)\n", members: alert) == "N0404 " + at("isOn ?", in: "", members: alert))
     }
 
+    /// A direction mark written as an escape passes the text rule, and in words it reaches people through the
+    /// catalog. Any other string reaches the IR as it is, and the IR's clean-text rule refuses the mark: N0105 at
+    /// the literal, an error of lowering (11.7).
+    @Test func aDirectionMarkInAStringThatIsNotWordsIsN0105AtTheLiteral() {
+        #expect(error("  Text(\"\\u{200f}Acme\")\n") == nil)
+        let verbatim = "  Text(verbatim(\"\\u{200f}Acme\"))\n"
+        #expect(error(verbatim) == "N0105 " + at("\"\\u{200f}", in: verbatim))
+        let compared = "  if name == \"\\u{61c}\" {\n    Text(\"Marked\")\n  }\n"
+        #expect(error(compared) == "N0105 " + at("\"\\u{61c}", in: compared))
+        let alert = "  alert ask {\n    title: \"\\u{200e}Stop?\"\n    button \"\\u{200e}OK\"\n  }\n\n"
+        #expect(error("  Text(name)\n", members: alert) == nil)
+    }
+
     @Test func wordsAValueOrVerbatimTextStandInATextPlace() {
         #expect(error("  Text(\"On\")\n") == nil)
         #expect(error("  Text(verbatim(\"On\"))\n") == nil)

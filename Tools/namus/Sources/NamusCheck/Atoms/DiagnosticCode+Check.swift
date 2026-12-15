@@ -15,6 +15,8 @@ extension DiagnosticCode {
 // MARK: - The 0.1 format (0.1 §14)
 
 extension DiagnosticCode {
+    /// N0105: a string the IR's clean-text rule refuses, such as one that holds a bidi mark.
+    static let forbiddenCharacterInIR = Self(.forbiddenCharacter)
     /// N0109: a value that doesn't have its form, or a list that holds one value twice.
     static let invalidFormat = Self(.invalidFormat)
     /// N0110: a value, a count or a length outside its bounds.

@@ -52,6 +52,9 @@ struct FileChecker {
     var components = ComponentDecisions()
     /// The bundled content the sources of the file read (8.8.5).
     var bundledReads: Set<EndpointSignature.Bundled> = []
+    /// Where each string literal of the file that is words starts: the catalog carries words, so the IR's
+    /// clean-text rule never sees them (11.7).
+    var wordLiterals: Set<Int> = []
 
     /// A check of `tree`, which adds to `findings` and `model`.
     init(context: CheckContext, tree: SyntaxTree, findings: Findings, model: CheckedModel) {
@@ -62,11 +65,12 @@ struct FileChecker {
         heights = NodeHeights(tree)
     }
 
-    /// Checks every declaration of the file.
+    /// Checks every declaration of the file, then the strings it gives the IR as they are written.
     mutating func checkFile() {
         for node in tree.root.declarations {
             checkDeclaration(node)
         }
+        reportTextTheIRRefuses()
     }
 
     // MARK: - Names

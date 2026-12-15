@@ -37,6 +37,7 @@ extension FileChecker {
     /// derive one key from two format strings are N1106 at the second; and the catalog's translations are held to
     /// the format string.
     mutating func keepWords(_ words: Words, of literal: SourceSpan, heldBy holder: SyntaxNode) {
+        wordLiterals.insert(literal.start)
         guard model.addWords(words, at: CheckedModel.NodeID(holder, in: tree)) else {
             report(.stringKeyCollision, at: literal, rule: "8.7.3", found: words.key, "Another text of the project "
                    + "derives the key `\(words.key)`. Change one of the texts.")
