@@ -124,7 +124,9 @@ struct StringCatalogTests {
         // A person's card: the button that opens the whole profile.
         "View profile",
         // A voice recording's bar.
-        "Delete recording", "Pause recording", "Resume recording", "Recording paused", "Slide to cancel"
+        "Delete recording", "Pause recording", "Resume recording", "Recording paused", "Slide to cancel",
+        // A media viewer's pages.
+        "Photos and videos"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

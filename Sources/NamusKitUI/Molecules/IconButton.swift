@@ -30,10 +30,10 @@ import SwiftUI
 ///
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
 ///   theme.
-/// - Used by: ``Banner``'s close button, ``LinkCard``, ``MediaControls``, ``NumberPad``'s delete and biometrics keys,
-///   ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button, ``CallRow``, ``CopyableText``, ``FilterBar``,
-///   ``FilterToken``, ``FormField``, ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen,
-///   ``ProductCard``'s add button, ``ProductGallery``'s and ``ReviewRow``'s close buttons, ``ProfileCard``'s View
+/// - Used by: ``Banner``'s close button, ``LinkCard``, ``MediaControls``, ``MediaViewer``, ``NumberPad``'s delete and
+///   biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button, ``CallRow``, ``CopyableText``,
+///   ``FilterBar``, ``FilterToken``, ``FormField``, ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those
+///   chosen, ``ProductCard``'s add button, ``ProfileCard``'s View
 ///   profile, ``OngoingBar``, ``QuantityStepper``, ``QuoteBar``, ``ReactionPicker``, ``RecordingBar``, ``RequestRow``'s
 ///   Accept and Decline, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``, ``SponsoredMark``,
 ///   ``TransferOverlay``, ``VoiceClipPlayer``, and an app's toolbars, cards and media.

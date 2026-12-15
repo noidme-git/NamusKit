@@ -248,6 +248,8 @@ extension Theme {
         public var profileCard = ProfileCardTokens()
         /// How a voice recording's bar pads and spaces its parts: ``RecordingBar``.
         public var recordingBar = RecordingBarTokens()
+        /// A media viewer's bars: their padding and the space between their parts.
+        public var mediaViewer = MediaViewerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

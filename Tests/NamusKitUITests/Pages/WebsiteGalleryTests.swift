@@ -303,6 +303,7 @@ extension WebsiteGalleryTests {
         "media.mediaControlsFailed",
         "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",
         "media.mediaThumbnailViewOnce", "media.zoomableImage",
+        "media.mediaViewer", "media.mediaViewerViewOnce",
         "setting.themePicker", "setting.themePickerDark",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",

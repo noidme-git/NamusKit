@@ -45,8 +45,9 @@ profile, a conversation's title and a row. A sent item's marks show its ``Delive
 neighbours by its ``RunPosition``, which the app works out from what breaks a run. Under an item, the app passes its
 tallies as ``ReactionSummary`` and ``PollOption`` values; above a reply, a ``QuoteSummary``; and a ``ContentKind``
 names any item with an icon and a word. A clip's player shows its ``PlaybackState``, a recording's bar its
-``RecordingPhase``, and a file on its way its ``TransferState``. Photos and videos a person looks through, in a gallery or a review, are ``GalleryItem``s, each a
-photo or a video with its length, as a thumbnail in a conversation is.
+``RecordingPhase``, and a file on its way its ``TransferState``. Photos and videos a person looks through, in a
+gallery or a review, are ``GalleryItem``s, each a photo or a video with its length, as a thumbnail in a conversation
+is; full screen, each is a ``MediaViewerItem``, with who sent it, when, its caption and what a person may do with it.
 
 Some of these ideas have a value in a domain kit too, under another name, so an app that imports both never meets two
 types with one name; the app maps one into the other, and NamusKitUI imports neither:
@@ -174,6 +175,7 @@ they change.
 - ``TransferState``
 - ``RecordingPhase``
 - ``GalleryItem``
+- ``MediaViewerItem``
 
 ### Links and places
 

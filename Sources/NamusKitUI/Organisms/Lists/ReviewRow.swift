@@ -39,7 +39,7 @@ import SwiftUI
 /// - Made of: a ``RatingIndicator`` in its symbols style, the title and the writer in text roles, a ``TimestampText``,
 ///   a ``VerificationBadge``, an ``ExpandableText``, a strip of ``LoadedImage`` buttons each marked with an ``Icon``
 ///   while it's a video, a `Toggle` in the ``ChipToggleStyle``, a button in the ``TextButtonStyle``, in
-///   ``FlowStack``s; full screen, a ``ZoomableImage`` with an ``IconButton`` to close it.
+///   ``FlowStack``s; full screen, a ``MediaViewer``.
 /// - Used by: an app's product, place and seller reviews.
 public struct ReviewRow: View {
     private let review: ReviewSummary
@@ -92,15 +92,7 @@ public struct ReviewRow: View {
         .presentsFullScreen(isPresented: $isShowingPhotos) {
             // Closing writes nothing: the photos' zoom writes its own.
         } content: {
-            GalleryViewer(
-                items: review.photos,
-                selection: shownPhoto,
-                thumbnailSide: metrics.photoSide,
-                thumbnailSpacing: metrics.photoSpacing,
-                spacing: metrics.spacing
-            ) { index in
-                openPhoto(index, events: events)
-            } close: {
+            MediaViewer(review.photos.map { MediaViewerItem($0) }, selection: $shownPhoto) {
                 isShowingPhotos = false
             }
         }

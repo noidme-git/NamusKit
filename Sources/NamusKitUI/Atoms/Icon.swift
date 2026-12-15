@@ -25,13 +25,13 @@ import SwiftUI
 ///   ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FormField``,
 ///   ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``, ``InlineNotice``,
-///   ``MediaThumbnail``, ``OngoingBar``, ``ParticipantTile``, ``PermissionPrompt``, ``PhoneField``, ``PriceBreakdown``,
-///   ``ProductCard``, ``ProductGallery``, ``ProfileCard``, ``ProfileTile``, ``QuoteBar``, ``QuoteBlock``,
-///   ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``, ``ReviewRow``, ``SafetyMenu``,
-///   ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``, ``StepMarker``,
-///   ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``, ``VariantPicker``,
-///   ``VerificationBadge``, ``VoiceClipPlayer``, ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks,
-///   ``PlaceRow``'s checkmark, `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
+///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``ParticipantTile``, ``PermissionPrompt``, ``PhoneField``,
+///   ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``ProfileCard``, ``ProfileTile``, ``QuoteBar``,
+///   ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``, ``ReviewRow``,
+///   ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``,
+///   ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``,
+///   ``VariantPicker``, ``VerificationBadge``, ``VoiceClipPlayer``, ``ThresholdNote``'s and ``CompletenessCard``'s
+///   checkmarks, ``PlaceRow``'s checkmark, `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
-/// once and opened; a video's controls, paused and failed; a photo to zoom; and a product's gallery.
+/// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; and photos full
+/// screen, with their bars, and a view-once photo alone.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -18,6 +19,8 @@ enum MediaSample: String, CaseIterable {
     case mediaControlsFailed
     case zoomableImage
     case productGallery
+    case mediaViewer
+    case mediaViewerViewOnce
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -65,6 +68,12 @@ struct MediaSampleView: View {
         case .productGallery:
             ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
+        case .mediaViewer:
+            MediaViewer(Self.viewerItems, selection: .constant(0), actions: Self.viewerActions) {}
+                .frame(width: Self.width, height: Self.width * 16 / 9)
+        case .mediaViewerViewOnce:
+            MediaViewer(Self.viewerItems, selection: .constant(1), actions: Self.viewerActions) {}
+                .frame(width: Self.width, height: Self.width * 16 / 9)
         }
     }
 
@@ -81,6 +90,22 @@ struct MediaSampleView: View {
         GalleryItem(id: "front", image: photo),
         GalleryItem(id: "side", image: ImageReference(id: "sample-side")),
         GalleryItem(id: "clip", image: ImageReference(id: "sample-clip"), kind: .video(length: .seconds(42)))
+    ]
+
+    /// A photo a person sent, with their name, the time and a caption, and a view-once photo after it.
+    static let viewerItems = [
+        MediaViewerItem(
+            GalleryItem(id: "beach", image: photo),
+            author: Text(verbatim: "Asha"),
+            date: moment,
+            caption: Text(verbatim: "The tide was out all morning")
+        ),
+        MediaViewerItem(GalleryItem(id: "once", image: ImageReference(id: "sample-once")), access: .viewOnce)
+    ]
+    /// Forward, which a view-once photo doesn't offer, and Delete.
+    private static let viewerActions = [
+        MediaViewerAction(Text(verbatim: "Forward"), kind: .forward, systemImage: "arrowshape.turn.up.right") { _ in },
+        MediaViewerAction(Text(verbatim: "Delete"), kind: .delete, systemImage: "trash", role: .destructive) { _ in }
     ]
 
     /// Three pages of a product's photos, the second showing, under an indicator in `style`.

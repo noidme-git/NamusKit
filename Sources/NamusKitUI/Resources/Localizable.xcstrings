@@ -7293,6 +7293,35 @@
         }
       }
     },
+    "Photos and videos" : {
+      "comment" : "VoiceOver's name for the photos and videos a person swipes through one at a time, full screen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos and videos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो और वीडियो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படங்களும் வீடியோக்களும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటోలు మరియు వీడియోలు"
+          }
+        }
+      }
+    },
     "Picture in Picture" : {
       "comment" : "The name of the button that keeps a video playing in a small window over other apps, as the system names the feature.",
       "localizations" : {

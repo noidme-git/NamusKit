@@ -144,6 +144,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.participant-grid` | ``ParticipantGrid`` | `layout` at debug, with how many tiles and the arrangement, `oneToOne`, `grid` or `focused`, as it appears and as that changes; `pinned` at info, with the tile's position, and `unpinned` at info; `selfMoved` at info, with the corner your tile moved to; never a name or an identifier |
 | `ui.profile-card` | ``ProfileCard`` | `appeared` at debug and `expandTapped` at info, each with the profile's identifier redacted; never the name or what the card shows |
 | `ui.recording-bar` | ``RecordingBar`` | `appeared` and `changed` at debug, with the phase, `held`, `locked` or `paused`, and `disappeared`; at info `deleteTapped`, `pauseTapped`, `resumeTapped` and `sendTapped`, Send with the band of the length; never the recording, its levels or its exact length |
+| `ui.media-viewer` | ``MediaViewer`` | `shown` at notice, with the index and the count, and `dismissed` at notice, with how, `closeButton`, `picture` or `escape`; `chromeToggled` at info, with whether the bars show; `actionTapped` at info, with the action's kind and the index; `page` at debug, with the index it rested on; its pages, photos and caption write their own; never an item's words, its identifier or what it shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

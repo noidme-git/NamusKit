@@ -34,7 +34,7 @@ import SwiftUI
 /// sits in.
 ///
 /// - Made of: a ``LoadedImage``, with a pinch, a double tap and a drag.
-/// - Used by: ``ProductGallery``'s and ``ReviewRow``'s photos shown full screen, and an app's photo viewers.
+/// - Used by: ``MediaViewer``'s photos, and an app's photo viewers.
 public struct ZoomableImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
@@ -93,6 +93,7 @@ public struct ZoomableImage: View {
                 }
         }
         .clipped()
+        .preference(key: ZoomedKey.self, value: zoom.isZoomed)
         .onAppear {
             ZoomableImageEvents(log: log).shown()
         }
@@ -206,6 +207,34 @@ public struct ZoomableImage: View {
     /// `location` in the frame of `size` as a point from its centre, where the zoom's sums measure from.
     private static func anchor(_ location: CGPoint, in size: CGSize) -> CGPoint {
         CGPoint(x: location.x - size.width / 2, y: location.y - size.height / 2)
+    }
+}
+
+/// Whether a zoomable image is zoomed, as it tells the views around it: true while any one below is.
+struct ZoomedKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+extension View {
+    /// Runs `action` with whether a ``ZoomableImage`` in this view is zoomed, each time that changes: so a viewer that
+    /// pages through photos stops paging while one is zoomed, and a drag moves the photo instead.
+    ///
+    /// ```swift
+    /// Carousel("Photos", photos, selection: $shown) { photo in
+    ///     ZoomableImage(photo.reference)
+    /// }
+    /// .onZoomChange { isZoomed = $0 }
+    /// .scrollDisabled(isZoomed)
+    /// ```
+    ///
+    /// - Made of: the zoom each ``ZoomableImage`` below tells the views around it, as a preference.
+    /// - Used by: an app's photo viewers that page.
+    public func onZoomChange(_ action: @escaping (_ isZoomed: Bool) -> Void) -> some View {
+        onPreferenceChange(ZoomedKey.self, perform: action)
     }
 }
 

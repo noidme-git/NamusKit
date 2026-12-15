@@ -230,6 +230,9 @@ enum LoggedComponent: String, CaseIterable {
     case profileCard
     /// ``RecordingBar``: its phase as it shows and changes, and each button, Send with a band of the length.
     case recordingBar
+    /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
+    /// their kind.
+    case mediaViewer
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -340,6 +343,7 @@ enum LoggedComponent: String, CaseIterable {
         case .participantGrid: ParticipantGridEvents.category
         case .profileCard: ProfileCardEvents.category
         case .recordingBar: RecordingBarEvents.category
+        case .mediaViewer: MediaViewerEvents.category
         }
     }
 

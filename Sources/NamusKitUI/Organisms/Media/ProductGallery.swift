@@ -5,11 +5,11 @@ import SwiftUI
 /// them that jumps to one, and a photo opened full screen to zoom into.
 ///
 /// The app gives the pictures, as ``GalleryItem``s, and the index of the one showing, which moves both ways: a swipe,
-/// a tap on the indicator or on a small picture changes it, and the app may set it. A tap on a photo shows it full
-/// screen, as a ``ZoomableImage`` the person pinches, double taps and pans, with the strip to change photos, and
-/// closes with its X button, a swipe down or VoiceOver's escape; the page shown full screen is the one showing after.
-/// A tap on a video asks the app to play it, through `onPlayVideo`; without it, a video's frame shows full screen as a
-/// photo does. With one picture there's no strip.
+/// a tap on the indicator or on a small picture changes it, and the app may set it. A tap on a photo shows the
+/// pictures full screen in a ``MediaViewer``, from that one, to zoom into and swipe between, and its X button, a swipe
+/// down or VoiceOver's escape closes it; the page shown full screen is the one showing after. A tap on a video asks the
+/// app to play it, through `onPlayVideo`; without it, a video's frame shows full screen as a photo does. With one
+/// picture there's no strip.
 ///
 /// ```swift
 /// @State private var page = 0
@@ -26,9 +26,9 @@ import SwiftUI
 ///
 /// VoiceOver reads the pages as a group named "Photos", holding the page showing, read as its kind, "Photo", or
 /// "Video, 42 seconds", as a button; then the indicator, "Page, 2 of 7"; then each small picture as a button, by its
-/// image's own label or its kind, with its place, "2 of 7", the one showing as selected. Full screen, the picture is
-/// adjustable to zoom and Escape closes it. The space between the pages and the strip, and the strip's pictures, come
-/// from ``ProductGalleryTokens``; the strip scrolls sideways and starts at the leading edge, so it mirrors in
+/// image's own label or its kind, with its place, "2 of 7", the one showing as selected. Full screen, it reads as the
+/// ``MediaViewer`` does. The space between the pages and the strip, and the strip's pictures, come from
+/// ``ProductGalleryTokens``; the strip scrolls sideways and starts at the leading edge, so it mirrors in
 /// right-to-left languages, as the pages do.
 ///
 /// It writes to the log under "ui.product-gallery": at info a small picture tapped and a video a person asked to play,
@@ -39,7 +39,7 @@ import SwiftUI
 /// person's profile photos, which may be hidden until allowed.
 ///
 /// - Made of: a ``Carousel`` of ``MediaThumbnail`` pages, a strip of ``LoadedImage`` buttons each marked with an
-///   ``Icon`` while it's a video, and, full screen, a ``ZoomableImage`` with an ``IconButton`` to close it.
+///   ``Icon`` while it's a video, and, full screen, a ``MediaViewer``.
 /// - Used by: an app's product and listing pages.
 public struct ProductGallery: View {
     private let items: [GalleryItem]
@@ -88,15 +88,7 @@ public struct ProductGallery: View {
         .presentsFullScreen(isPresented: $isFullScreen) {
             events.fullScreenDismissed()
         } content: {
-            GalleryViewer(
-                items: items,
-                selection: selection.wrappedValue,
-                thumbnailSide: metrics.thumbnailSide,
-                thumbnailSpacing: metrics.thumbnailSpacing,
-                spacing: metrics.spacing
-            ) { index in
-                ProductGalleryLook.tapThumbnail(index, selection: selection, events: events)
-            } close: {
+            MediaViewer(items.map { MediaViewerItem($0) }, selection: selection) {
                 isFullScreen = false
             }
         }

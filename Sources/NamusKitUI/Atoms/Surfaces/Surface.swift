@@ -45,13 +45,13 @@ extension View {
     ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``,
     ///   ``FilterBar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``,
     ///   ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
-    ///   ``OngoingBar``, ``OptionSearchList``, ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``,
-    ///   ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``,
-    ///   ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``,
-    ///   ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``,
-    ///   ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
-    ///   ``VoiceClipPlayer``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards,
-    ///   panels and bars.
+    ///   ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``, ``ParticipantGrid``, ``ParticipantTile``,
+    ///   ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``,
+    ///   ``RangeSlider``, ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``,
+    ///   ``ReviewRow``, ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``,
+    ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``,
+    ///   ``TypingIndicator``, ``VoiceClipPlayer``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an
+    ///   app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.
