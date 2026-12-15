@@ -1,13 +1,13 @@
 import NamusKitCore
 import SwiftUI
 
-/// One entry in a list of what happened, such as "Asha accepted your interest" or "Your order has shipped": who or
-/// what it's about at the leading edge, the app's sentence, when it happened, a thumbnail of what it's about where
-/// there's one, and a mark while it's unread.
+/// One entry in a list of what happened, such as "Meera replied to your comment" or "Your booking for Saturday is
+/// confirmed": who or what it's about at the leading edge, the app's sentence, when it happened, a thumbnail of what
+/// it's about where there's one, and a mark while it's unread.
 ///
-/// The app writes the sentence, with the names and counts in it, such as "Asha and 3 others liked your photo", and
-/// passes who or what it's about as the leading content: an ``Avatar``, an ``AvatarStack`` for several people, or an
-/// ``IconTile`` for news of the app's own. The thumbnail loads through the app's image loader, as a ``LoadedImage``
+/// The app writes the sentence, with the names and counts in it, such as "Meera, Kiran and 4 more liked your photo",
+/// and passes who or what it's about as the leading content: an ``Avatar``, an ``AvatarStack`` for several people, or
+/// an ``IconTile`` for news of the app's own. The thumbnail loads through the app's image loader, as a ``LoadedImage``
 /// does. A tap opens what the entry is about; where the app lets it be deleted, a swipe in a list deletes it, as
 /// VoiceOver's Delete action does anywhere.
 ///
@@ -53,7 +53,7 @@ public struct NotificationRow<Leading: View>: View {
     /// Creates an entry in a list of what happened.
     ///
     /// - Parameters:
-    ///   - text: What happened, as the app writes it, such as "Asha accepted your interest".
+    ///   - text: What happened, as the app writes it, such as "Meera replied to your comment".
     ///   - id: The entry's identifier, which the kit's logs write only redacted.
     ///   - date: When it happened.
     ///   - isUnread: Whether the person hasn't opened it yet.
@@ -162,23 +162,23 @@ public struct NotificationRow<Leading: View>: View {
     ThemesPreview {
         VStack(spacing: 0) {
             NotificationRow(
-                Text(verbatim: "Asha accepted your interest"),
+                Text(verbatim: "Meera replied to your comment"),
                 id: "1",
                 date: now.addingTimeInterval(-600),
                 isUnread: true,
                 thumbnail: ImageReference(id: "photo")
             ) {
-                Avatar("Asha")
+                Avatar("Meera")
             } onOpen: {
             } onDelete: {
             }
             NotificationRow(
-                Text(verbatim: "Your order has shipped"),
+                Text(verbatim: "Your booking for Saturday is confirmed"),
                 id: "2",
                 date: now.addingTimeInterval(-86_400),
                 isUnread: false
             ) {
-                IconTile(Icon(systemImage: "shippingbox.fill"), fill: .accent)
+                IconTile(Icon(systemImage: "calendar"), fill: .accent)
             } onOpen: {
             }
         }

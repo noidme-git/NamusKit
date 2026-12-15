@@ -14,8 +14,8 @@ struct NotificationRowTests {
         onOpen: @escaping () -> Void = {},
         onDelete: (() -> Void)? = nil
     ) -> some View {
-        NotificationRow(Text(verbatim: "Asha accepted your interest"), id: "n1", date: date, isUnread: isUnread) {
-            Avatar("Asha")
+        NotificationRow(Text(verbatim: "Meera replied to your comment"), id: "n1", date: date, isUnread: isUnread) {
+            Avatar("Meera")
         } onOpen: {
             onOpen()
         } onDelete: {
@@ -60,8 +60,8 @@ struct NotificationRowTests {
         let drawn = DrawnAccessibility(Self.row(onDelete: { deleted = true }))
         try drawn.performAction(named: "Delete")
         #expect(deleted)
-        let shipped = Text(verbatim: "Your order has shipped")
-        let fixed = NotificationRow(shipped, id: "n2", date: Self.date, isUnread: false) {
+        let confirmed = Text(verbatim: "Your booking for Saturday is confirmed")
+        let fixed = NotificationRow(confirmed, id: "n2", date: Self.date, isUnread: false) {
             EmptyView()
         } onOpen: {}
         #expect(throws: DrawnAccessibility.Missing.self) {
@@ -96,7 +96,7 @@ struct NotificationRowTests {
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { sentence in
             NotificationRow(sentence, id: "n1", date: Self.date, isUnread: true, thumbnail: ImageReference(id: "p")) {
-                Avatar("Asha")
+                Avatar("Meera")
             } onOpen: {}
         }
     }
