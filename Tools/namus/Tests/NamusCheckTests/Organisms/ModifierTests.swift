@@ -41,6 +41,21 @@ struct ModifierTests {
         #expect(firstError(pad(".padding(.small, edges: [.top, .bottom])")) == nil)
     }
 
+    /// A surface is a role of `SurfaceRole`: the nine of 8.5.1 and those the vocabulary adds. IR 0.1 carries the nine,
+    /// `outgoingBubble` and `incomingBubble` (8.12), so an added role it does not carry is N0111 from its `.`, a
+    /// branch of `? :` included; a role the vocabulary doesn't add is N0407 at its name.
+    @Test func aSurfaceIsARoleOfTheLanguageOrOfTheVocabulary() {
+        #expect(firstError(pad(".surface(.card)")) == nil)
+        #expect(firstError(pad(".surface(.tile)")) == "N0111 Pad.nms 3:14")
+        let branch = "screen Pad(isPicked: bool plain) {\n  Text(\"Hello\")\n"
+            + "    .surface(isPicked ? .card : .tile)\n}\n"
+        #expect(firstError(withCorpus(["Pad.nms": branch])) == "N0111 Pad.nms 3:33")
+        #expect(firstError(pad(".surface(.outgoingBubble)")) == "N0407 Pad.nms 3:15")
+        var messaging = Vocabulary.conformance
+        messaging.surfaceRoles = ["outgoingBubble", "incomingBubble"]
+        #expect(firstError(pad(".surface(.outgoingBubble)"), vocabulary: messaging) == nil)
+    }
+
     @Test func anIDThatIsNotAnIdentifierIsN0109AtTheValue() {
         #expect(firstError(pad(".id(\"hello world\")")) == "N0109 Pad.nms 3:9")
         #expect(firstError(pad(".id(\"greeting\")")) == nil)

@@ -1,11 +1,5 @@
-import NamusKitLanguage
-
 /// The built-in effects of 8.11.2, by effect area: what each takes, whether it finishes later, and its result.
 enum Effects {
-    /// The permissions `permission.request` asks for: the six of 0.1 §8, read from the 0.1 format's own kit, so the
-    /// two can never differ.
-    static let permissions = SystemPermission.allCases.map(\.rawValue)
-
     /// What an effect takes as its arguments.
     enum Arguments: Hashable, Sendable {
         /// None.
@@ -26,7 +20,7 @@ enum Effects {
         case link
         /// A `string`, or a link and its parameters, labelled.
         case share
-        /// A string literal: a permission's name, one of ``Effects/permissions``.
+        /// A constant case of `Permission` (8.5.1).
         case permission
     }
 

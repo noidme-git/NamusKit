@@ -179,7 +179,7 @@ extension FileChecker {
         case .share:
             for value in values { _ = self.value(value, in: scope) }
         case .themeID: stringName(first, .themeChoice)
-        case .permission: permission(first)
+        case .permission: permission(first, in: scope)
         case .none: break
         }
     }
@@ -190,16 +190,21 @@ extension FileChecker {
         for style in styles { place(style, as: .builtInEnumeration(.presentStyle), in: scope) }
     }
 
-    /// The permission `permission.request` asks for (8.11.2): a string literal. One that is none of the six of 0.1 §8
-    /// is N0111 at the literal, found at step 5 (8.12).
-    private mutating func permission(_ node: SyntaxNode) {
-        guard let name = plainString(node) else {
-            _ = mismatch(node, "a string literal with no interpolation", rule: "8.11.2")
+    /// The permission `permission.request` asks for (8.11.2): a case of `Permission`, N0401 when it is another
+    /// value, and a constant, since IR 0.1 names the permission and takes no formula there: N0415 at a case a
+    /// condition chooses.
+    private mutating func permission(_ node: SyntaxNode, in scope: LocalScope) {
+        let expected = StaticType.builtInEnumeration(.permission)
+        guard let typed = value(node, expecting: expected, in: scope) else { return }
+        guard typed.type == expected else {
+            _ = mismatch(node, "a case of `Permission`, such as `.camera`", rule: "8.11.2")
             return
         }
-        guard !Effects.permissions.contains(name) else { return }
-        report(.notOneOf, at: node.span, rule: "8.12", found: name, step: .intermediateRepresentation,
-               "A permission is one of " + Effects.permissions.map { "`\($0)`" }.joined(separator: ", ") + ".")
+        guard typed.isConstant else {
+            report(.constantRequired, at: node.span, rule: "8.11.2", "A permission is a constant: write one case, "
+                   + "such as `.camera`, and choose between two requests in the action.")
+            return
+        }
     }
 
     /// The values a `link.open` gives its link's parameters: a link leaves the device, so none is sensitive (0.1 §15).

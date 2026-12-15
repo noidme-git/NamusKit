@@ -36,10 +36,11 @@ struct RuleSectionTests {
             + "  }\n}\n"]
     }
 
-    /// A screen that asks for `permission` in an action, with the manifest that needs `permission.request`.
+    /// A screen that asks for the permission spelled as 0.1 spells it, a string, in an action, with the manifest
+    /// that needs `permission.request`.
     private static let asking = manifest("  theme: \"plain\"\n", "  theme: \"plain\"\n\n  needs permission.request\n")
         .merging(["Ask.nms": "screen Ask() {\n  state asked: bool plain = false\n\n  action ask() {\n    do {\n"
-            + "      let granted = await permission.request(\"cam\" + \"era\")\n      asked = granted\n"
+            + "      let granted = await permission.request(\"camera\")\n      asked = granted\n"
             + "    } catch {\n      asked = false\n    }\n  }\n\n  Button(\"Ask\") {\n"
             + "    on tap { ask() }\n  }\n}\n"]) { $1 }
 
@@ -67,7 +68,7 @@ struct RuleSectionTests {
                 ["Shelf.nms": "screen Shelf() {\n  Button(\"Theme\") {\n"
                     + "    on tap { theme.choose(\"pl\" + \"ain\") }\n  }\n}\n"],
                 at: "\"pl\"", in: "Shelf.nms", rule: "8.11.2"),
-        Example("a permission given by an expression", asking, at: "\"cam\"", in: "Ask.nms", rule: "8.11.2"),
+        Example("a permission given by a string", asking, at: "\"camera\"", in: "Ask.nms", rule: "8.11.2"),
         Example("a match over a string",
                 ["Pick.nms": "screen Pick(name: string plain) {\n  match name {\n"
                     + "    case _ => Text(\"Any\")\n  }\n}\n"],

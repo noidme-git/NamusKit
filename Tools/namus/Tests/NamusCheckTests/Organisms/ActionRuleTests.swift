@@ -222,12 +222,19 @@ struct ActionRuleTests {
         #expect(error(four) == nil)
     }
 
-    /// `permission.request` asks for one of the six permissions of 0.1 §8: another is N0111 at the string, found
-    /// at step 5 (8.12).
-    @Test func aPermissionThatIsNoneOfTheSixIsN0111AtItsString() {
-        let teleport = action("    await permission.request(.teleport)\n")
-        #expect(error(teleport) == "N0111 " + at("\"teleport\"", in: teleport))
+    /// `permission.request` takes a constant case of `Permission` (8.11.2, 8.5.1): another name is N0407 at it, the
+    /// string 0.1 spells is N0401, and a case a condition chooses is N0415, since IR 0.1 names the permission. The
+    /// permission `calendar`, which the vocabulary of 12.3 adds, is N0111 from its `.`: IR 0.1 does not carry it.
+    @Test func aPermissionIsAConstantCaseOfPermission() {
         #expect(error(action("    await permission.request(.bluetooth)\n")) == nil)
+        let teleport = action("    await permission.request(.teleport)\n")
+        #expect(error(teleport) == "N0407 " + at("teleport", in: teleport))
+        let spelled = action("    await permission.request(\"camera\")\n")
+        #expect(error(spelled) == "N0401 " + at("\"camera\"", in: spelled))
+        let chosen = action("    await permission.request(isOn ? .camera : .microphone)\n")
+        #expect(error(chosen) == "N0415 " + at("isOn ?", in: chosen))
+        let added = action("    await permission.request(.calendar)\n")
+        #expect(error(added) == "N0111 " + at(".calendar", in: added))
     }
 
     /// Actions that call one another in a cycle never end: N0602 at the call of the cycle whose span comes first,
