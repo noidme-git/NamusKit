@@ -331,14 +331,24 @@ extension FileChecker {
         }
     }
 
-    /// `for x, i in xs key k { … }` in a view: the element and position names, and the key (8.10).
+    /// The key `node` of a `for` (8.10.4): an `id`, a `string` or an `integer`, else N0401 at it.
+    private mutating func forKey(_ node: SyntaxNode, in scope: LocalScope) {
+        guard let typed = value(node, in: scope), let type = present(typed, at: node, in: scope) else { return }
+        if ![StaticType.id, .string, .integer].contains(type) {
+            _ = mismatch(node, "an `id`, a `string` or an `integer`, which keys a row", rule: "8.10.4")
+        }
+    }
+
+    /// `for e, i in xs key k { … }` in a view (8.10.4): `xs` a list, `e` its element and `i` its position, and `k` an
+    /// `id`, a `string` or an `integer`, read with them bound. The IR names the element `e` and the position `index`
+    /// (9.2), so an element named as a 0.1 root is D28; the position may have any name.
     private mutating func forView(_ node: SyntaxNode, in scope: LocalScope) {
         let words: Set<String> = ["for", "in", "key"]
         let own = node.ownTokens.filter { $0.kind == .name && !words.contains(text($0)) }
         let expressions = node.nodes.filter { $0.kind != .block }
         guard let element = own.first, let list = expressions.first else { return }
-        for name in own where Self.laterElementNames.contains(text(name)) {
-            reportLater("a `for` name the runtime keeps", at: span(name))
+        guard !Self.laterElementNames.contains(text(element)) else {
+            reportLater("a `for` element named as one of the runtime's roots", at: span(element))
             return
         }
         if list.kind == .listLiteral, let bracket = list.tokens.first {
@@ -350,7 +360,7 @@ extension FileChecker {
         var sensitivity = Sensitivity.plain
         if let typed = value(list, in: scope), let type = present(typed, at: list, in: scope) {
             guard case .list(let inner) = type else {
-                _ = mismatch(list, "a list")
+                _ = mismatch(list, "a list", rule: "8.10.4")
                 return
             }
             elementType = inner
@@ -362,8 +372,9 @@ extension FileChecker {
             symbols.append(Symbol(text(own[1]), .forPosition, type: .integer, at: span(own[1]),
                                   mustBeRead: true, sensitivity: sensitivity))
         }
-        let inner = introducing(symbols, into: scope)
-        if expressions.count > 1 { _ = value(expressions[1], in: inner) }
+        var inner = introducing(symbols, into: scope)
+        inner.fors.append(own.count > 1 ? span(own[1]).start : nil)
+        if expressions.count > 1 { forKey(expressions[1], in: inner) }
         viewBlock(node.node(.block), in: inner)
         oneView(in: node.node(.block))
         reportUnread(symbols, readIn: node.nodes)

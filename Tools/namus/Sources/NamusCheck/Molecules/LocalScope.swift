@@ -15,6 +15,9 @@ struct LocalScope: Sendable {
     var decisions: [Decision] = []
     /// What holds the statements here: the views, an action or an alert's buttons (8.6).
     var owner = DecisionGraph.Owner.views
+    /// The `for` views that enclose the place, outermost first: where each one's position name is declared, or nil
+    /// for one that names no position (8.10.4).
+    var fors: [Int?] = []
 
     /// The innermost symbol named `name`, if a frame holds one.
     func lookup(_ name: String) -> Symbol? {
@@ -32,6 +35,13 @@ struct LocalScope: Sendable {
         var scope = self
         scope.frames.append(Dictionary(symbols.map { ($0.name, $0) }) { first, _ in first })
         return scope
+    }
+
+    /// Whether the position name declared at `offset` is the position of a `for` that another `for` here is nested
+    /// in (8.10.4). The IR names every position `index` (9.2), so a read of it there would read the inner one.
+    func isEnclosingPosition(declaredAt offset: Int) -> Bool {
+        guard let index = fors.firstIndex(of: offset) else { return false }
+        return index < fors.count - 1
     }
 
     /// The scope with `paths` proven present too.

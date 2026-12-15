@@ -90,6 +90,52 @@ struct ViewRuleTests {
         #expect(firstError(view(inStack, parameters: "size: Size plain", files: files)) == nil)
     }
 
+    // MARK: - 8.10.4 `for`
+
+    /// The parameters of a screen with two lists: strings and integers.
+    private static let lists = "rows: list<string> plain, cols: list<integer> plain"
+
+    /// A `List` whose `for` is `head` and whose row is `row`.
+    private func rows(_ head: String, _ row: String) -> String {
+        "    List {\n      \(head) {\n        \(row)\n      }\n    }\n"
+    }
+
+    @Test func aPositionMayHaveAnyNameAndOnlyTheElementIsHeldToTheRootNames() {
+        // The position lowers to `index` whatever it is named (9.2), so only the element's name is D28.
+        let named = rows("for r, index in rows key r", "Text(\"{index} {r}\")")
+        #expect(firstError(view(named, parameters: Self.lists)) == nil)
+        let element = rows("for index in rows key index", "Text(\"{index}\")")
+        #expect(firstError(view(element, parameters: Self.lists)) == "N1901 View.nms 4:11")
+    }
+
+    @Test func theSpecsForWithAPositionNamedIndexIsAccepted() {
+        let line = "type Line {\n  id: id plain\n  text: string plain\n}\n"
+        let body = rows("for line, index in lines key line.id", "Text(\"{index} {line.text}\")")
+        #expect(firstError(view(body, parameters: "lines: list<Line> plain", files: ["records.nms": line])) == nil)
+    }
+
+    @Test func aKeyThatIsNoIDStringOrIntegerIsN0401AtTheKey() {
+        for key in ["true", "rows", "1.5"] {
+            let body = rows("for r in rows key \(key)", "Text(\"{r}\")")
+            #expect(firstError(view(body, parameters: Self.lists)) == "N0401 View.nms 4:25", "key \(key)")
+        }
+        #expect(firstError(view(rows("for c in cols key c", "Text(\"{c}\")"), parameters: Self.lists)) == nil)
+    }
+
+    @Test func aNestedForThatReadsThePositionOfAnEnclosingOneIsD28AtTheName() {
+        func nested(_ key: String, _ row: String) -> String {
+            "    List {\n      for r, i in rows key r {\n        VStack {\n          for c in cols key \(key) {\n"
+                + "            \(row)\n          }\n        }\n      }\n    }\n"
+        }
+        let inRow = nested("c", "Text(\"{i} {c}\")")
+        #expect(firstError(view(inRow, parameters: Self.lists)) == "N1901 View.nms 7:20")
+        let inKey = nested("i", "Text(\"{r} {c}\")")
+        #expect(firstError(view(inKey, parameters: Self.lists)) == "N1901 View.nms 6:29")
+        let element = nested("c", "Text(\"{r} {c}\")")
+        let outer = element.replacingOccurrences(of: "for r, i in", with: "for r in")
+        #expect(firstError(view(outer, parameters: Self.lists)) == nil)
+    }
+
     @Test func aToolbarStatementThatIsNoToolbarItemIsN1107() {
         let screen = "screen Tools() {\n  body {\n    Text(\"Tools\")\n  }\n\n  toolbar {\n    Text(\"Tool\")\n  }\n}\n"
         #expect(firstError(withCorpus(["Tools.nms": screen])) == "N1107 Tools.nms 7:5")

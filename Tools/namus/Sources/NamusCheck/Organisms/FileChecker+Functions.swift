@@ -177,9 +177,9 @@ extension FileChecker {
         return nil
     }
 
-    /// N0401 at `node`, which isn't `what`; nil.
-    mutating func mismatch(_ node: SyntaxNode, _ what: String) -> Typed? {
-        report(.typeMismatch, at: node.span, rule: "8.5.6", "This takes \(what).")
+    /// N0401 at `node`, which isn't `what`, by the rule of `rule`; nil.
+    mutating func mismatch(_ node: SyntaxNode, _ what: String, rule: String = "8.5.6") -> Typed? {
+        report(.typeMismatch, at: node.span, rule: rule, "This takes \(what).")
         return nil
     }
 }

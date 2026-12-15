@@ -233,6 +233,11 @@ extension FileChecker {
     /// What the name `name`, written at `span`, means where `scope` is; reports a name nothing declares (8.4.3).
     mutating func nameMeaning(_ name: String, at span: SourceSpan, in scope: LocalScope) -> Meaning? {
         if let symbol = lookup(name, in: scope) {
+            if case .forPosition = symbol.resolution, let declared = symbol.declaredAt,
+               scope.isEnclosingPosition(declaredAt: declared.start) {
+                reportLater("reading the position of an enclosing `for` inside a nested `for`", at: span)
+                return nil
+            }
             if let declared = symbol.declaredAt, scope.effectNames.isStale(declared.start) {
                 reportLater(scope.effectNames.isCatchName(declared.start)
                             ? "reading a `catch` name in the `catch` block of a nested `do`"
