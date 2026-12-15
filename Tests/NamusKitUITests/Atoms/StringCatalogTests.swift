@@ -96,7 +96,10 @@ struct StringCatalogTests {
         "theme-family.immersive": "Immersive", "theme-family.high-contrast": "High contrast",
         // A table's name, as VoiceOver reaches it: "Table" is also a verb; and a cell under its column's title,
         // whose punctuation another title and value pair may want otherwise.
-        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@"
+        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@",
+        // The templates' words, keyed to the template that says them: the offline bar's title and how long ago its
+        // content was updated.
+        "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@"
     ]
 
     let catalog: StringCatalog

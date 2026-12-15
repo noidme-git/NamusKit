@@ -8310,6 +8310,64 @@
         }
       }
     },
+    "template-frame.offline" : {
+      "comment" : "The title of a bar at the top of a screen while the phone has no connection: the screen still shows what it last loaded.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आप ऑफ़लाइन हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు"
+          }
+        }
+      }
+    },
+    "template-frame.updated %@" : {
+      "comment" : "Under the title of a bar saying the phone is offline: how long ago the screen's content was last updated, such as Updated 5 min. ago.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ अपडेट किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ புதுப்பிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ అప్‌డేట్ చేయబడింది"
+          }
+        }
+      }
+    },
     "theme-family.elevated" : {
       "comment" : "The name of a look an app can have: cards and bars raised above the background by shadows.",
       "localizations" : {

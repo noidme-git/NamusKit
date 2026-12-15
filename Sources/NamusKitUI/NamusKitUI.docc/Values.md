@@ -91,6 +91,12 @@ WindowGroup {
 }
 ```
 
+### Screens
+
+A screen's ``ContentPhase`` says where its content is: loading, loaded, empty, failed, or offline with the date it
+was last updated. The app's data source works it out and hands it to a template, which draws placeholders, the app's
+own empty and failure content, or a bar saying it's offline over the content it last had.
+
 ### Honest values
 
 Some values carry the rules of an honest interface in their shape. ``ProductSummary`` has no default for
@@ -175,3 +181,7 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 - ``ValidationMessage``
 - ``GateState``
 - ``GateReason``
+
+### Screens
+
+- ``ContentPhase``

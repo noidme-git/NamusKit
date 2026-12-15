@@ -14,7 +14,8 @@ and checks the theme with ``Theme/verify(overrides:)``.
 
 A theme decides every other visual choice too: what each kind of surface is drawn with (Liquid Glass, an opaque
 surface at a height, a system material, or only an edge), corners, borders, elevation, density, the sizes and
-opacities controls share, how screens are laid out at each width, motion, haptics, and how each kind of component differs from the standard look.
+opacities controls share, how screens are laid out at each width, motion, haptics, and how each kind of component
+differs from the standard look.
 Six families ship, each made from a brand: ``Theme/glass``, the default, ``Theme/solid``, ``Theme/elevated``,
 ``Theme/outlined``, ``Theme/immersive`` and ``Theme/highContrast``. Views ask for a ``SurfaceRole`` with
 `surface(_:isSelected:isFocused:isInvalid:isInteractive:)`, never for a material, so every view follows the theme.
