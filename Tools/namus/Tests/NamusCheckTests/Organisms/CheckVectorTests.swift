@@ -52,7 +52,11 @@ struct CheckVectorTests {
     /// The vectors run but not held: the pending and the known wrong.
     static let listedVectors = CheckVectors.compiler.filter { knownWrong[$0.id] != nil || pending[$0.id] != nil }
 
+    /// The projects of the lower vectors held to being accepted: all but the known wrong.
     static let acceptedProjects = CheckVectors.accepted.filter { knownWrongProjects[$0.id] == nil }
+
+    /// The projects of the lower vectors run but not held: the known wrong.
+    static let listedProjects = CheckVectors.accepted.filter { knownWrongProjects[$0.id] != nil }
 
     @Test func theManifestReads() throws {
         #expect(try CheckVectors.load().count > 200)
@@ -71,10 +75,18 @@ struct CheckVectorTests {
         #expect(vector.outcome() != vector.expected, "\(vector.id) passes: take it off its list")
     }
 
+    /// A lower vector's project listed as known wrong that is accepted is taken off its list, as a listed check vector
+    /// that passes is, so the list can't hide a project that the corpus has put right.
+    @Test(arguments: listedProjects)
+    func aListedProjectIsNotYetAccepted(_ project: AcceptedProject) {
+        #expect(project.outcome() != "accepted", "\(project.id) is accepted: take it off its list")
+    }
+
     @Test func everyListedVectorIsInTheCorpus() {
         let ids = Set(CheckVectors.compiler.map(\.id))
         #expect(Set(Self.pending.keys).subtracting(ids).isEmpty)
         #expect(Set(Self.knownWrong.keys).subtracting(ids).isEmpty)
+        #expect(Set(Self.knownWrongProjects.keys).subtracting(CheckVectors.accepted.map(\.id)).isEmpty)
     }
 
     /// A known wrong vector with the file its folder lost: the screen under its own name, and beside it the library
