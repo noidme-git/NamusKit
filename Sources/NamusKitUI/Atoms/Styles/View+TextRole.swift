@@ -14,9 +14,9 @@ extension View {
     /// or a surface over media, which colour what's on them.
     ///
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
-    /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``ChipGroup``, ``ChoiceGroup``,
-    ///   ``CodeGroupsText``, ``CompletenessCard``, ``CouponField``, ``DataTable``, ``ExpandableText``, ``FactRow``,
-    ///   ``FeatureRow``, ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``,
+    /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
+    ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``CouponField``, ``DataTable``, ``ExpandableText``,
+    ///   ``FactRow``, ``FeatureRow``, ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``,
     ///   ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``NotificationRow``, ``NumberPad``,
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PeoplePicker``, ``PermissionPrompt``,
     ///   ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``,

@@ -209,6 +209,8 @@ extension Theme {
         public var shipmentTimeline = ShipmentTimelineTokens()
         /// How a product's card lays out its photo, its words and its colours: ``ProductCard``.
         public var productCard = ProductCardTokens()
+        /// How a cart's row lays out its photo and its words: ``CartRow``.
+        public var cartRow = CartRowTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

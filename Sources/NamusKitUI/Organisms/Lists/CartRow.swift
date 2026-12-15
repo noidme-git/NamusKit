@@ -1,0 +1,252 @@
+import NamusKitCore
+import SwiftUI
+
+/// A line of a shopping cart, or of the list saved for later: its photo, its name and options, what it costs, whether
+/// it can still be bought and whether its price changed, with how many to buy and ways to save it or remove it.
+///
+/// The row draws the app's ``CartLine`` as it is: the price as a ``PriceLabel`` shows it, the stock in words unless
+/// it's in stock, and, where the app gives what the line cost when it was added, the change from it, "Price dropped
+/// from ₹599" or "Price went up from ₹399". In the cart a ``QuantityStepper`` sets how many, from one to the line's
+/// limit or the stock left, whose trash removes the line at one; a line that can't be bought shows no stepper. Saved
+/// for later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers
+/// it, and "Remove" follow.
+///
+/// ```swift
+/// CartRow(line, quantity: $quantity, onSaveForLater: { cart.saveForLater(line) }, onRemove: { cart.remove(line) })
+/// CartRow(savedForLater: line, onMoveToCart: { cart.moveToCart(line) }, onRemove: { cart.unsave(line) })
+/// ```
+///
+/// - States: on sale, few left, out of stock or not sold here, price changed, updating (the stepper waits), saved for
+///   later.
+/// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart or remove it.
+///   To let people take a removal back, show a ``Toast`` with "Undo", which owns the undo and its time.
+///
+/// VoiceOver reads the row's words as one element, with its actions by name: "Save for later" or "Move to cart", and
+/// "Remove". The stepper follows, as its own adjustable element. The photo is left out: the name says what it is. The
+/// words wrap at every text size, the photo goes over the words at accessibility sizes, the buttons wrap onto the next
+/// line where they don't fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. It
+/// looks the way ``CartRowTokens`` and the theme say: its photo's side, its spacing and its padding.
+///
+/// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart or
+/// removing it, with its identifier redacted and how they chose to; at warning, a line shown that can't be bought; at
+/// debug, a price shown that changed, the way it went. Never its name, its options, its price or its identifier as it
+/// is. Its parts write their own: the stepper each change of the quantity, the photo its loads.
+///
+/// Don't use it for a product people haven't put in the cart: that's a ``ProductCard``.
+///
+/// - Made of: a ``LoadedImage``, the name and the options in text roles, a ``PriceLabel``, a ``StockStatusText``, the
+///   price's change in the ``CaptionLabelStyle`` with an ``Icon``, a ``QuantityStepper`` and buttons in the
+///   ``TextButtonStyle``, in a ``FlowStack``, on the card's surface.
+/// - Used by: an app's carts, lists saved for later, and checkout and order summaries.
+public struct CartRow: View {
+    private let line: CartLine
+    private let placement: CartRowPlacement
+    private let onRemove: () -> Void
+
+    /// Creates a row for a line in the cart.
+    ///
+    /// - Parameters:
+    ///   - line: What the row shows.
+    ///   - quantity: How many the person buys, which the stepper sets within the line's limit and its stock.
+    ///   - isUpdating: Whether the app is updating the quantity, such as checking the stock: the stepper waits. False
+    ///     by default.
+    ///   - onSaveForLater: What "Save for later" does: move the line to the list saved for later. Nil, the default,
+    ///     shows no such button.
+    ///   - onRemove: What "Remove", or the stepper's trash at one, does: take the line out of the cart.
+    public init(
+        _ line: CartLine,
+        quantity: Binding<Int>,
+        isUpdating: Bool = false,
+        onSaveForLater: (() -> Void)? = nil,
+        onRemove: @escaping () -> Void
+    ) {
+        self.line = line
+        placement = .cart(quantity: quantity, isUpdating: isUpdating, onSaveForLater: onSaveForLater)
+        self.onRemove = onRemove
+    }
+
+    /// Creates a row for a line saved for later.
+    ///
+    /// - Parameters:
+    ///   - line: What the row shows.
+    ///   - onMoveToCart: What "Move to cart" does, offered while the line can be bought.
+    ///   - onRemove: What "Remove" does: take the line out of the list.
+    public init(savedForLater line: CartLine, onMoveToCart: @escaping () -> Void, onRemove: @escaping () -> Void) {
+        self.line = line
+        placement = .saved(onMoveToCart: onMoveToCart)
+        self.onRemove = onRemove
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    /// The row.
+    public var body: some View {
+        let metrics = CartRowMetrics(theme.components.cartRow, in: theme)
+        let events = CartRowEvents(log: log)
+        let range = CartRowLook.quantityRange(for: line)
+        let offers = CartRowLook.offers(
+            isSaved: placement.isSaved,
+            savesForLater: placement.onSaveForLater != nil,
+            canBuy: range != nil
+        )
+        layout(metrics: metrics) {
+            words(metrics: metrics)
+                .viewAccessibility(CartRowLook.accessibility(offers: offers)) { (action: CartRowLook.Action) in
+                    run(action, from: .accessibility, events: events)
+                }
+            controls(range: range, offers: offers, events: events)
+        }
+        .padding(metrics.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface(.card)
+        .onAppear {
+            CartRowLook.shown(line, events: events)
+        }
+        .onChange(of: CartRowNotices(line)) {
+            CartRowLook.shown(line, events: events)
+        }
+    }
+
+    /// The photo beside the words and the controls under them; at accessibility text sizes, the photo over both, so
+    /// neither is squeezed.
+    @ViewBuilder
+    private func layout<Details: View>(metrics: CartRowMetrics, @ViewBuilder details: () -> Details) -> some View {
+        if theme.stacksContent {
+            VStack(alignment: .leading, spacing: metrics.spacing) {
+                photo(metrics: metrics)
+                details()
+            }
+        } else {
+            HStack(alignment: .top, spacing: metrics.padding) {
+                photo(metrics: metrics)
+                VStack(alignment: .leading, spacing: metrics.spacing) {
+                    details()
+                }
+            }
+        }
+    }
+
+    /// The product's photo, a square of the tokens' side; a placeholder where the app gives none.
+    private func photo(metrics: CartRowMetrics) -> some View {
+        LoadedImage(line.image)
+            .frame(width: metrics.imageSide, height: metrics.imageSide)
+            .clipped()
+            .viewAccessibility(.hidden)
+    }
+
+    /// The row's words, from the leading edge: the name, the options, the price, the stock where it isn't plainly in
+    /// stock, and how the price changed.
+    private func words(metrics: CartRowMetrics) -> some View {
+        VStack(alignment: .leading, spacing: metrics.spacing) {
+            line.title
+                .textRole(.body)
+                .lineLimit(theme.stacksContent ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let details = line.details {
+                details
+                    .textRole(.secondary)
+                    .lineLimit(theme.labelLineLimit)
+            }
+            if let price = line.price {
+                PriceLabel(price, original: line.originalPrice)
+            }
+            if line.stock.resolved != .inStock {
+                StockStatusText(line.stock)
+            }
+            if let change = CartRowLook.priceChange(of: line) {
+                Label {
+                    Text(CartRowLook.priceChangeWords(change, style: PriceFormat.shownStyle(for: change.previous)))
+                } icon: {
+                    Icon(systemImage: change.systemImage, coloring: .inherited)
+                }
+                .labelStyle(CaptionLabelStyle(tone: change.tone))
+                .viewAccessibility(CartRowLook.priceChangeAccessibility(change))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The stepper, or "Move to cart", then "Save for later" and "Remove", wrapping where they don't fit. VoiceOver
+    /// reaches the buttons as the words' actions, and the stepper as itself.
+    private func controls(range: ClosedRange<Int>?, offers: [CartRowLook.Action], events: CartRowEvents) -> some View {
+        FlowStack(spacing: \.small) {
+            if case .cart(let quantity, let isUpdating, _) = placement, let range {
+                QuantityStepper(value: quantity, in: range, isUpdating: isUpdating) {
+                    run(.remove, from: .control, events: events)
+                }
+            }
+            ForEach(offers, id: \.self) { action in
+                Button {
+                    run(action, from: .control, events: events)
+                } label: {
+                    Text(CartRowLook.name(of: action))
+                }
+                .buttonStyle(TextButtonStyle())
+                .viewAccessibility(.hidden)
+            }
+        }
+    }
+
+    /// Runs `action`, chosen from `source`, written to the log first; nothing for an action the row doesn't offer.
+    private func run(_ action: CartRowLook.Action, from source: CartRowLook.Source, events: CartRowEvents) {
+        let handler: (() -> Void)? = switch action {
+        case .saveForLater: placement.onSaveForLater
+        case .moveToCart: placement.onMoveToCart
+        case .remove: onRemove
+        }
+        CartRowLook.run(action, id: line.id, from: source, events: events, handler: handler)
+    }
+}
+
+/// Where a cart row's line is: in the cart, with its quantity, or saved for later.
+private enum CartRowPlacement {
+    /// In the cart: how many, whether the app is updating it, and what saving it for later does.
+    case cart(quantity: Binding<Int>, isUpdating: Bool, onSaveForLater: (() -> Void)?)
+    /// Saved for later: what moving it to the cart does.
+    case saved(onMoveToCart: () -> Void)
+
+    /// Whether the line is saved for later.
+    var isSaved: Bool {
+        if case .saved = self { true } else { false }
+    }
+
+    /// What saving the line for later does; nil where the app offers none, or the line is saved already.
+    var onSaveForLater: (() -> Void)? {
+        if case .cart(_, _, let onSaveForLater) = self { onSaveForLater } else { nil }
+    }
+
+    /// What moving the line to the cart does; nil for a line in the cart.
+    var onMoveToCart: (() -> Void)? {
+        if case .saved(let onMoveToCart) = self { onMoveToCart } else { nil }
+    }
+}
+
+/// What a row writes about when a line shows: whether it can't be bought, and how its price changed.
+private struct CartRowNotices: Equatable {
+    let isUnavailable: Bool
+    let priceChange: CartRowLook.PriceChange?
+
+    init(_ line: CartLine) {
+        isUnavailable = CartRowLook.quantityRange(for: line) == nil
+        priceChange = CartRowLook.priceChange(of: line)
+    }
+}
+
+#Preview {
+    @Previewable @State var quantity = 1
+    let line = CartLine(
+        id: "line-1",
+        title: Text(verbatim: "Cotton shirt"),
+        details: Text(verbatim: "Indigo, M"),
+        price: Price(amount: 499, currencyCode: "INR"),
+        originalPrice: Price(amount: 999, currencyCode: "INR"),
+        previousPrice: Price(amount: 599, currencyCode: "INR"),
+        stock: .limited(remaining: 3)
+    )
+    VStack {
+        CartRow(line, quantity: $quantity, onSaveForLater: {}, onRemove: {})
+        CartRow(savedForLater: line, onMoveToCart: {}, onRemove: {})
+    }
+    .padding()
+}

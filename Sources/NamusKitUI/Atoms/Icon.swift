@@ -21,13 +21,13 @@ import SwiftUI
 /// Control, and a press response.
 ///
 /// - Made of: an SF Symbol in one of the palette's colours, sized to a text style.
-/// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``, ``Chip``,
-///   ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``, ``DeliveryMark``,
-///   ``EmptyState``, ``FeatureRow``, ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``,
-///   ``IconTile``, ``ImagePlaceholder``, ``InlineNotice``, ``MediaThumbnail``, ``PermissionPrompt``, ``PhoneField``,
-///   ``PriceBreakdown``, ``ProductCard``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``ReportForm``,
-///   ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``, ``StepMarker``,
-///   ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``,
+/// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``,
+///   ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
+///   ``DeliveryMark``, ``EmptyState``, ``FeatureRow``, ``FormField``, ``GatedContent``, ``HoldToConfirmButton``,
+///   ``IconButton``, ``IconTile``, ``ImagePlaceholder``, ``InlineNotice``, ``MediaThumbnail``, ``PermissionPrompt``,
+///   ``PhoneField``, ``PriceBreakdown``, ``ProductCard``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``,
+///   ``ReportForm``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``,
+///   ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``,
 ///   ``VerificationBadge``, ``VoiceClipPlayer``, ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks,
 ///   ``PlaceRow``'s checkmark, `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.

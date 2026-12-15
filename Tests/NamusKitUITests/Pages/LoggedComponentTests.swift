@@ -182,6 +182,9 @@ enum LoggedComponent: String, CaseIterable {
     case zoomableImage
     /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
     case productCard
+    /// ``CartRow``: saved for later, moved to the cart and removed, with how; a line that can't be bought, a changed
+    /// price.
+    case cartRow
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -271,6 +274,7 @@ enum LoggedComponent: String, CaseIterable {
         case .mediaControls: MediaControlsEvents.category
         case .zoomableImage: ZoomableImageEvents.category
         case .productCard: ProductCardEvents.category
+        case .cartRow: CartRowEvents.category
         }
     }
 

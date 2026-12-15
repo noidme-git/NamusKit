@@ -36,7 +36,7 @@ import SwiftUI
 /// shows, each with how they chose to. Never its name, its price or its identifier as it is. Its parts write their
 /// own: its photo's loads, the heart's and the plus button's taps.
 ///
-/// Don't use it for a product in the cart: that's the cart's row. Don't put buttons of your own in its words: the card
+/// Don't use it for a product in the cart: that's a ``CartRow``. Don't put buttons of your own in its words: the card
 /// is one button.
 ///
 /// - Made of: a ``LoadedImage``, a ``SponsoredMark``, highlights in the ``CaptionLabelStyle`` with an ``Icon``, the

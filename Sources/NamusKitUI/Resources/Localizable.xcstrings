@@ -5013,6 +5013,35 @@
         }
       }
     },
+    "Move to cart" : {
+      "comment" : "The name of a button on a line the person saved for later, and of its VoiceOver action, that moves it back into their shopping cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to cart"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कार्ट में ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கார்ட்டுக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కార్ట్‌కు తరలించండి"
+          }
+        }
+      }
+    },
     "Move to top left" : {
       "comment" : "An action moving a floating view, such as your camera in a call, to the top left corner.",
       "localizations" : {
@@ -6047,6 +6076,64 @@
         }
       }
     },
+    "Price dropped from %@" : {
+      "comment" : "Under a line of a shopping cart whose price is lower than when the person added it: the price it had then, such as Price dropped from ₹599.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price dropped from %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कीमत %@ से घटी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விலை %@ இலிருந்து குறைந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధర %@ నుండి తగ్గింది"
+          }
+        }
+      }
+    },
+    "Price went up from %@" : {
+      "comment" : "Under a line of a shopping cart whose price is higher than when the person added it: the price it had then, such as Price went up from ₹399.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price went up from %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कीमत %@ से बढ़ी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விலை %@ இலிருந்து உயர்ந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధర %@ నుండి పెరిగింది"
+          }
+        }
+      }
+    },
     "Protected" : {
       "comment" : "VoiceOver's name for the lock beside a message's time: the message is protected, such as one that can be seen only once or can't be forwarded.",
       "localizations" : {
@@ -6710,6 +6797,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
+    "Save for later" : {
+      "comment" : "The name of a button on a line of a shopping cart, and of its VoiceOver action, that moves the line out of the cart into a list the person keeps to buy later.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save for later"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बाद के लिए सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பின்னர் வாங்க சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తర్వాత కోసం సేవ్ చేయండి"
           }
         }
       }
@@ -8956,6 +9072,35 @@
         }
       }
     },
+    "cart-line.remove" : {
+      "comment" : "The name of a button and an action that take a line out of a cart, or out of the list saved for later: a quantity stepper's trash button at the lowest quantity, and a cart row's Remove button, which VoiceOver also offers as an action.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తీసివేయి"
+          }
+        }
+      }
+    },
     "completeness-card.complete" : {
       "comment" : "An adjective, not a verb: the word under a ring that shows how complete something is, such as a profile, with its percentage inside the ring: read as 60 percent complete.",
       "localizations" : {
@@ -9851,35 +9996,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పేజీ"
-          }
-        }
-      }
-    },
-    "quantity-stepper.remove" : {
-      "comment" : "The name of a stepper's trash button, and of its action, which removes the line, as from a cart.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "हटाएँ"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "அகற்று"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "తీసివేయి"
           }
         }
       }

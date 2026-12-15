@@ -34,4 +34,35 @@ extension LogCoverageTests {
             Written(.info, "explainTapped source=accessibility")
         ]
     }
+
+    /// Draws a ``CartRow`` for a sold-out line named and identified with the app's text, then a line whose price went
+    /// up, then saves, moves and removes through the seams its buttons, its stepper's trash and VoiceOver's actions
+    /// call, and returns what it writes.
+    static func driveCartRow(_ log: Log) -> [Written] {
+        var line = CartLine(
+            id: appText,
+            title: Text(verbatim: appText),
+            details: Text(verbatim: appText),
+            price: Price(amount: 499, currencyCode: "INR"),
+            stock: .outOfStock
+        )
+        func row(_ line: CartLine) -> some View {
+            CartRow(line, quantity: .constant(1), onSaveForLater: {}, onRemove: {}).frame(width: 360).log(log)
+        }
+        let stage = Stage(row(line))
+        line.stock = .inStock
+        line.previousPrice = Price(amount: 399, currencyCode: "INR")
+        stage.show(row(line))
+        let events = CartRowEvents(log: log)
+        CartRowLook.run(.saveForLater, id: appText, from: .control, events: events) {}
+        CartRowLook.run(.moveToCart, id: appText, from: .accessibility, events: events) {}
+        CartRowLook.run(.remove, id: appText, from: .control, events: events) {}
+        return [
+            Written(.warning, "outOfStockShown status=outOfStock"),
+            Written(.debug, "priceChangedShown direction=up"),
+            Written(.info, "savedForLater item=<redacted> source=control"),
+            Written(.info, "movedToCart item=<redacted> source=accessibility"),
+            Written(.info, "removed item=<redacted> source=control")
+        ]
+    }
 }

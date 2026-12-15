@@ -132,6 +132,7 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 ### Products
 
 - ``ProductSummary``
+- ``CartLine``
 - ``Highlight``
 - ``StockStatus``
 - ``DeliveryEstimate``

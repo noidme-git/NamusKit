@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
 /// "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play", "Pause", "Mute", "Unmute", "Clear all",
-/// "Remove Red", "Search"), shared things ("Voice message"), shared states ("Unavailable", "Unlimited", "Unread",
-/// "Pinned", "Couldn't play", "No results") and shared counts ("3 new", "3 left", "+2", "You can choose up to 5").
+/// "Remove", "Remove Red", "Search"), shared things ("Voice message"), shared states ("Unavailable", "Unlimited",
+/// "Unread", "Pinned", "Couldn't play", "No results") and shared counts ("3 new", "3 left", "+2", "You can choose up to
+/// 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -171,6 +172,21 @@ enum KitWords {
             comment: """
                 The spoken name of the information button beside a Sponsored label, and the name of the menu item \
                 and VoiceOver action on a sponsored product's card; each explains why the advert shows.
+                """
+        )
+    }
+
+    /// "Remove", keyed as a cart line's: the action that takes a line out of a cart or a saved list. The English alone
+    /// is used in other senses elsewhere, such as taking a coupon off an order.
+    static var removeLine: LocalizedStringResource {
+        LocalizedStringResource(
+            "cart-line.remove",
+            defaultValue: "Remove",
+            bundle: #bundle,
+            comment: """
+                The name of a button and an action that take a line out of a cart, or out of the list saved for \
+                later: a quantity stepper's trash button at the lowest quantity, and a cart row's Remove button, \
+                which VoiceOver also offers as an action.
                 """
         )
     }

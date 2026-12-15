@@ -113,7 +113,8 @@ extension Theme.Components {
         Registered("peoplePicker", \.peoplePicker) { $0.overridden(by: $1) },
         Registered("threadRow", \.threadRow) { $0.overridden(by: $1) },
         Registered("shipmentTimeline", \.shipmentTimeline) { $0.overridden(by: $1) },
-        Registered("productCard", \.productCard) { $0.overridden(by: $1) }
+        Registered("productCard", \.productCard) { $0.overridden(by: $1) },
+        Registered("cartRow", \.cartRow) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

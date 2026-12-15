@@ -90,6 +90,7 @@ extension Theme.Components {
     ///   - threadRow: How a conversation's row lays out its picture and its words.
     ///   - shipmentTimeline: How a shipment's tracking lays out its parts and its items' photos.
     ///   - productCard: How a product's card lays out its photo, its words and its colours.
+    ///   - cartRow: How a cart's row lays out its photo and its words.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -178,7 +179,8 @@ extension Theme.Components {
         peoplePicker: PeoplePickerTokens = PeoplePickerTokens(),
         threadRow: ThreadRowTokens = ThreadRowTokens(),
         shipmentTimeline: ShipmentTimelineTokens = ShipmentTimelineTokens(),
-        productCard: ProductCardTokens = ProductCardTokens()
+        productCard: ProductCardTokens = ProductCardTokens(),
+        cartRow: CartRowTokens = CartRowTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -268,5 +270,6 @@ extension Theme.Components {
         self.threadRow = threadRow
         self.shipmentTimeline = shipmentTimeline
         self.productCard = productCard
+        self.cartRow = cartRow
     }
 }

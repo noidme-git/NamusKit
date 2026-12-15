@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
-/// failed empty state, the action bar, the allowance meter, a message's receipt rows and a product's card.
+/// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card and a cart's
+/// rows.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -28,6 +29,9 @@ enum DisplaySample: String, CaseIterable {
     case productCardCompact
     case productCardSoldOut
     case productCardLoading
+    case cartRow
+    case cartRowSaved
+    case cartRowOutOfStock
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -63,6 +67,24 @@ struct DisplaySampleView: View {
         product.isSponsored = false
         product.stock = .outOfStock
         return product
+    }
+    /// The shirt in the cart, cheaper than when it was added.
+    static let cartLine = CartLine(
+        id: "sample-line",
+        title: Text(verbatim: "Cotton shirt"),
+        details: Text(verbatim: "Indigo, M"),
+        image: ImageReference(id: "sample-photo"),
+        price: price,
+        originalPrice: original,
+        previousPrice: Price(amount: 599, currencyCode: "INR"),
+        stock: .limited(remaining: 3)
+    )
+    /// The shirt in the cart, sold out.
+    static var soldOutLine: CartLine {
+        var line = cartLine
+        line.previousPrice = nil
+        line.stock = .outOfStock
+        return line
     }
     private static let photoSide: CGFloat = 120
     private static let cardWidth: CGFloat = 180
@@ -173,6 +195,18 @@ struct DisplaySampleView: View {
             ProductCard(Self.product) {}
                 .skeleton(true)
                 .frame(width: Self.cardWidth)
+        case .cartRow:
+            CartRowSample()
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowSaved:
+            CartRow(savedForLater: Self.cartLine, onMoveToCart: {}, onRemove: {})
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowOutOfStock:
+            CartRow(Self.soldOutLine, quantity: .constant(1), onSaveForLater: {}, onRemove: {})
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
         }
     }
 }
@@ -204,6 +238,15 @@ private struct ProductCardSample: View {
             onExplainSponsored: {},
             onOpen: {}
         )
+    }
+}
+
+/// A cart's row whose stepper changes the quantity, as an app's state would.
+private struct CartRowSample: View {
+    @State private var quantity = 1
+
+    var body: some View {
+        CartRow(DisplaySampleView.cartLine, quantity: $quantity, onSaveForLater: {}, onRemove: {})
     }
 }
 

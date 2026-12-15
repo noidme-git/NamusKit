@@ -205,7 +205,7 @@ extension LogCoverageTests {
 
     /// What one of the display samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `DisplaySampleView`.
-    static func displayDuty(of sample: DisplaySample) -> Duty {
+    static func displayDuty(of sample: DisplaySample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable:
             .silent(.priceLabel)
@@ -227,6 +227,8 @@ extension LogCoverageTests {
             .writes(.ratingBreakdown)
         case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading:
             .writes(.productCard)
+        case .cartRow, .cartRowSaved, .cartRowOutOfStock:
+            .writes(.cartRow)
         }
     }
 }

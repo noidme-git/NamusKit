@@ -34,7 +34,7 @@ struct QuantityStepperTests {
         let trash = QuantityStepperDecrease(QuantityStepperState(value: 1, range: 1...10, canRemove: true))
         #expect(trash.systemImage == "trash" && trash.action == .remove && trash.role == .destructive)
         #expect(trash.style == .borderless(.danger) && trash.isEnabled)
-        #expect(trash.title.key == QuantityStepperLook.removeWords.key)
+        #expect(trash.title.key == KitWords.removeLine.key)
         let stopped = QuantityStepperDecrease(QuantityStepperState(value: 1, range: 1...10, canRemove: false))
         #expect(stopped.action == .decrement && !stopped.isEnabled)
     }

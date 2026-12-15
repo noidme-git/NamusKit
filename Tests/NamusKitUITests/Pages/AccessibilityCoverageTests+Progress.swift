@@ -213,6 +213,10 @@ extension AccessibilityCoverageTests {
             productCard(offers: [.unsave], isSaved: true)
         case .productCardLoading:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .cartRow, .cartRowOutOfStock:
+            .element(CartRowLook.accessibility(offers: [.saveForLater, .remove]))
+        case .cartRowSaved:
+            .element(CartRowLook.accessibility(offers: [.moveToCart, .remove]))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

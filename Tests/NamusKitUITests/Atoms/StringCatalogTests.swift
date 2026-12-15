@@ -86,7 +86,9 @@ struct StringCatalogTests {
         "Details", "Send report", "Add details to send your report.", "Thanks for letting us know.",
         "Couldn't send your report. Try again.",
         // A product's card.
-        "Unsave", "Saved", "Add to cart", "In cart", "%lld colours"
+        "Unsave", "Saved", "Add to cart", "In cart", "%lld colours",
+        // A cart's row.
+        "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -100,8 +102,8 @@ struct StringCatalogTests {
         // A countdown's end, a page indicator's name, and the names of the step bar, timeline and tag list groups.
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
         "status-timeline.name": "History", "tag-list.name": "Tags",
-        // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
-        "quantity-stepper.remove": "Remove",
+        // The stepper's trash and the cart row's button that take a line away, a verb, not a filter's "Remove %@".
+        "cart-line.remove": "Remove",
         // The coupon field's button that takes an applied code away.
         "coupon-field.remove": "Remove",
         // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
