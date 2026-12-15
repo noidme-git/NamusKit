@@ -58,7 +58,7 @@ struct WordsTests {
     }
 
     @Test func everyOtherLocaleTranslatesTheWordsWithTheirPlaceholders() {
-        #expect(firstError(project(hindi: nil)) == "N0702 Left.nms 4:8")
+        #expect(firstError(project(hindi: nil), for: .release) == "N0702 Left.nms 4:8")
         #expect(firstError(project(hindi: "%1$lld बचे")) == nil)
         #expect(firstError(project(hindi: "%lld बचे")) == nil)
         #expect(firstError(project(hindi: "बचे हुए")) == "N0703 Left.nms 4:8")

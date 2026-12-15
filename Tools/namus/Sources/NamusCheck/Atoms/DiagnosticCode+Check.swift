@@ -109,6 +109,8 @@ extension DiagnosticCode {
     static let sensitiveFlow = Self(.sensitiveFlow)
     /// N0507: state both sensitive and kept between runs.
     static let sensitivePersisted = Self(.sensitivePersisted)
+    /// N0601: a screen nothing reaches, whose severity the build decides (7.3).
+    static let unreachableScreen = Self(.unreachableScreen)
     /// N0602: actions that run one another in a cycle.
     static let runCycle = Self(.runCycle)
     /// N0606: actions nested too deeply, or a list of actions too long.

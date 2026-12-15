@@ -18,8 +18,8 @@ struct CheckerPropertyTests {
 
     /// What is wrong with the check of `files`, or nil when every property holds.
     static func violation(_ files: [ProjectFile]) -> String? {
-        let checked = Checker.check(files, with: .conformance)
-        guard checked.diagnostics == Checker.check(files, with: .conformance).diagnostics else {
+        let checked = Checker.check(files, with: .conformance, for: .debug)
+        guard checked.diagnostics == Checker.check(files, with: .conformance, for: .debug).diagnostics else {
             return "two checks of one project differ"
         }
         let paths = Set(files.map(\.path))
