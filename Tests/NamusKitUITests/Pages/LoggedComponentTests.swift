@@ -151,6 +151,9 @@ enum LoggedComponent: String, CaseIterable {
     case infoTemplate
     /// ``SettingsTemplate``: its phase, a failure shown, each tap on a row, and how many rows a search found.
     case settingsTemplate
+    /// ``FormTemplate``: its phase, each tap on Save, a save stopped by fields in error, how a save ended, and the
+    /// answer to leaving with unsaved changes.
+    case formTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -226,6 +229,7 @@ enum LoggedComponent: String, CaseIterable {
         case .stepFlowTemplate: StepFlowTemplateEvents.category
         case .infoTemplate: InfoTemplateEvents.category
         case .settingsTemplate: SettingsTemplateEvents.category
+        case .formTemplate: FormTemplateEvents.category
         }
     }
 

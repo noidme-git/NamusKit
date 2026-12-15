@@ -12,6 +12,7 @@ extension LogCoverageTests {
         case .stepFlowTemplate: .writes(.stepFlowTemplate)
         case .infoTemplate: .writes(.infoTemplate)
         case .settingsTemplate: .writes(.settingsTemplate)
+        case .formTemplate: .writes(.formTemplate)
         }
     }
 
@@ -196,6 +197,37 @@ extension LogCoverageTests {
             Written(.debug, "searched resultCount=1"),
             Written(.notice, "disappeared"),
             Written(.info, "rowTapped section=0 index=2")
+        ]
+    }
+
+    /// Draws a ``FormTemplate`` with two fields in error and saves through its bar's proxy, then hides it; then ends a
+    /// save each way and answers leaving each way, through the seams its views call.
+    static func driveFormTemplate(_ log: Log) -> [Written] {
+        let kept = KeptFormProxy()
+        func form(isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                FormHost(problems: [.name, .phone], kept: kept)
+                    .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(form())
+        kept.proxy?.save()
+        stage.show(form(isShown: false))
+        let events = FormTemplateEvents(log: log)
+        events.saved()
+        events.saveFailed(FormSaveFailure.offline)
+        FormTemplateLook.answer(discards: false, events: events) {}
+        FormTemplateLook.answer(discards: true, events: events) {}
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.info, "saveTapped"),
+            Written(.warning, "validationFailed fieldCount=2"),
+            Written(.notice, "disappeared"),
+            Written(.info, "saved"),
+            Written(.error, "saveFailed error=FormSaveFailure.offline"),
+            Written(.info, "discardCancelled"),
+            Written(.info, "discardConfirmed")
         ]
     }
 

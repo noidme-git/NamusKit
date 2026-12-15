@@ -108,6 +108,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.step-flow-template` | ``StepFlowTemplate`` | `appeared` and `disappeared`; `navigated`, with the steps it moved from and to, numbered from 1; `stepBlocked` at warning, with the step people tried to go on from |
 | `ui.info-template` | ``InfoTemplate`` | `appeared`, `phaseChanged`, `disappeared`, `failedShown` and `refreshPulled`, as a list template's; `sectionVisible`, with the section's position from 0, the first time each section comes into view; never the title |
 | `ui.settings-template` | ``SettingsTemplate`` | `appeared`, `phaseChanged`, `disappeared` and `failedShown`, as a list template's; `rowTapped` at info, with the positions of the row's section and of the row in it, from 0; `searched` at debug, with how many rows a search found, as it starts and each time that changes; never what was typed |
+| `ui.form-template` | ``FormTemplate`` | `appeared`, `phaseChanged`, `disappeared` and `failedShown`, as a list template's; `saveTapped`, `saved`, `discardConfirmed` and `discardCancelled` at info; `validationFailed` at warning, with how many fields are in error; `saveFailed` at error, with the error's type and case; never a field's words, what was typed or an error's description |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles

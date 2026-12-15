@@ -28,10 +28,10 @@ the accessibility settings once for all of them: Increase Contrast, Reduce Trans
 Without Color and Dynamic Type.
 
 Templates lay out whole screens from slots the app fills: ``ListTemplate``, ``GridTemplate``, ``DetailTemplate``,
-``InfoTemplate``, ``StepFlowTemplate`` and ``SettingsTemplate``. Each draws the ``ContentPhase`` the app gives it
-(placeholders while loading, the app's empty and failure content, and while offline the content it last had under a bar
-that says so) and lays its columns out with the theme's ``Theme/Layout``: one column on a phone and at accessibility
-text sizes, a side column beside the main one on a wide screen.
+``InfoTemplate``, ``StepFlowTemplate``, ``SettingsTemplate`` and ``FormTemplate``. Each draws the ``ContentPhase`` the
+app gives it (placeholders while loading, the app's empty and failure content, and while offline the content it last had
+under a bar that says so) and lays its columns out with the theme's ``Theme/Layout``: one column on a phone and at
+accessibility text sizes, a side column beside the main one on a wide screen.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -520,3 +520,7 @@ it's made of and what uses it.
 ### Templates: settings and forms
 
 - ``SettingsTemplate``
+- ``FormTemplate``
+- ``FormProxy``
+- ``FormProblem``
+- ``SwiftUI/View/formField(_:focus:)``

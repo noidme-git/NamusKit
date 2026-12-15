@@ -100,7 +100,12 @@ struct StringCatalogTests {
         // The templates' words, keyed to the template that says them: the offline bar's title and how long ago its
         // content was updated, and a flow of steps' back button, a verb, and its summary's label.
         "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@",
-        "step-flow-template.back": "Back", "step-flow-template.summary": "Summary"
+        "step-flow-template.back": "Back", "step-flow-template.summary": "Summary",
+        // A form's question before leaving with unsaved changes and its answers, its summary's heading, and a failed
+        // save's message: "Discard" and "Keep" read otherwise elsewhere.
+        "form-template.discard": "Discard Changes", "form-template.keep-editing": "Keep Editing",
+        "form-template.discard-question": "Discard your changes?", "form-template.problems %lld": "%lld fields to fix",
+        "form-template.save-failed": "Couldn't save. Try again."
     ]
 
     let catalog: StringCatalog

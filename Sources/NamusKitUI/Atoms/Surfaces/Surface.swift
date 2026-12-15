@@ -47,9 +47,9 @@ extension View {
     ///   ``QuantityStepper``, ``RangeSlider``, ``ReactionPicker``, ``SearchField``, ``SecurityCodeCard``,
     ///   ``ShutterButton``, ``SuggestionChips``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``,
     ///   ``TransferOverlay``, ``TypingIndicator``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, the
-    ///   templates ``DetailTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``SettingsTemplate`` and
-    ///   ``StepFlowTemplate``, for a screen's background, its pinned bar and the cards of grouped sections, and an
-    ///   app's own cards, panels and bars.
+    ///   templates ``DetailTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
+    ///   ``SettingsTemplate`` and ``StepFlowTemplate``, for a screen's background, its pinned bar and the cards of
+    ///   grouped sections, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
-/// flow of steps on its second step, with its progress and bar; a contact's info page; and a settings page.
+/// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; and a form with
+/// a field in error.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -14,11 +15,19 @@ enum TemplateSample: String, CaseIterable {
     case stepFlowTemplate
     case infoTemplate
     case settingsTemplate
+    case formTemplate
+}
+
+/// The fields of the form sample.
+private enum TemplateSampleField: Hashable {
+    case name, email
 }
 
 /// One of the template samples, drawn a phone's width with the theme above it.
 struct TemplateSampleView: View {
     let sample: TemplateSample
+
+    @FocusState private var focus: TemplateSampleField?
 
     private static let width: CGFloat = 358
     private static let height: CGFloat = 520
@@ -101,7 +110,7 @@ struct TemplateSampleView: View {
                 ActionBar(primary: BarAction(Text(verbatim: "Continue")) { flow.next() })
             }
             .frame(width: Self.width, height: Self.height)
-        case .infoTemplate, .settingsTemplate:
+        case .infoTemplate, .settingsTemplate, .formTemplate:
             pageSample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -148,11 +157,34 @@ struct TemplateSampleView: View {
                     Avatar("Asha Rao", size: .large)
                 }
             }
+        case .formTemplate:
+            FormTemplate(
+                focus: $focus,
+                fields: [TemplateSampleField.name, .email],
+                problems: [FormProblem(TemplateSampleField.email, Self.emailProblem)],
+                hasChanges: true
+            ) {
+                Section {
+                    FormField(Text(verbatim: "Name"), text: .constant("Asha Rao"), isRequired: true)
+                        .formField(TemplateSampleField.name, focus: $focus)
+                    FormField(Text(verbatim: "Email"), text: .constant("asha@"), error: Self.emailProblem)
+                        .formField(TemplateSampleField.email, focus: $focus)
+                } header: {
+                    Text(verbatim: "About you")
+                }
+            } bar: { form in
+                ActionBar(primary: BarAction(Text(verbatim: "Save")) { form.save() })
+            } save: {}
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate:
             // Drawn by the body itself.
             EmptyView()
         }
+    }
+
+    /// What's wrong with the form sample's email.
+    private static var emailProblem: ValidationMessage {
+        ValidationMessage(String("Enter an email address like name@example.com"), reason: .format)
     }
 
     /// Two days of orders, each a section of rows.

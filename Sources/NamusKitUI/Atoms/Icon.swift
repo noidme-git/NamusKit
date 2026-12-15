@@ -27,8 +27,8 @@ import SwiftUI
 ///   ``IconTile``, ``ImagePlaceholder``, ``InlineNotice``, ``PhoneField``, ``RatingSymbol``, ``ReactionPicker``,
 ///   ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``, ``StepMarker``,
 ///   ``SuggestionChips``, ``SymbolToggleStyle``, ``TimestampLine``, ``VerificationBadge``, ``VoiceClipPlayer``,
-///   ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark,
-///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
+///   ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, ``FormTemplate``'s summary of
+///   what to fix, `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
