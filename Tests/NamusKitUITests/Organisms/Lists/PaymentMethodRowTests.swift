@@ -92,6 +92,26 @@ struct PaymentMethodRowTests {
         )
     }
 
+    @Test(
+        "A name with no logo, at the row's leading edge, shows whole in each script, a ListRow limit in Hindi",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func scriptsWithoutLogo(sample: ScriptSample, textSize: DynamicTypeSize) {
+        withKnownIssue("""
+            ListRow's limit: a title that meets the row's leading edge has no room for the left side of a Devanagari \
+            conjunct
+            """) {
+            try ComponentScripts.expectNativeDigits(
+                PaymentMethodRow(String(sample.label), fee: Self.fee),
+                sample: sample,
+                textSize: textSize,
+                width: ComponentScripts.narrowWidth
+            )
+        } when: {
+            sample.language == ScriptSample.hindi.language
+        }
+    }
+
     @Test("Its logo's side and its badge's tone come from its tokens, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
