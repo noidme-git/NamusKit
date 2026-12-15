@@ -8136,6 +8136,64 @@
         }
       }
     },
+    "step-flow-template.back" : {
+      "comment" : "The button at the top of a task done in steps, such as checkout, that goes back to the step before.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वापस"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பின்செல்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వెనుకకు"
+          }
+        }
+      }
+    },
+    "step-flow-template.summary" : {
+      "comment" : "The label of a section people open to see what a task done in steps comes to, such as an order's lines and total during checkout.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summary"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सारांश"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுருக்கம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సారాంశం"
+          }
+        }
+      }
+    },
     "step-progress.name" : {
       "comment" : "VoiceOver's name for the bar that shows the steps of a task, such as a checkout's.",
       "localizations" : {

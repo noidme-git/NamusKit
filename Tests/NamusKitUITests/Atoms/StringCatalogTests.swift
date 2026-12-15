@@ -98,8 +98,9 @@ struct StringCatalogTests {
         // whose punctuation another title and value pair may want otherwise.
         "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@",
         // The templates' words, keyed to the template that says them: the offline bar's title and how long ago its
-        // content was updated.
-        "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@"
+        // content was updated, and a flow of steps' back button, a verb, and its summary's label.
+        "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@",
+        "step-flow-template.back": "Back", "step-flow-template.summary": "Summary"
     ]
 
     let catalog: StringCatalog

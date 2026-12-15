@@ -9,6 +9,7 @@ extension LogCoverageTests {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty: .writes(.listTemplate)
         case .gridTemplate, .gridTemplateLoading: .writes(.gridTemplate)
         case .detailTemplate: .writes(.detailTemplate)
+        case .stepFlowTemplate: .writes(.stepFlowTemplate)
         }
     }
 
@@ -106,6 +107,34 @@ extension LogCoverageTests {
             Written(.notice, "sectionVisible index=0"),
             Written(.notice, "disappeared"),
             Written(.info, "refreshPulled")
+        ]
+    }
+
+    /// Draws a ``StepFlowTemplate`` on its first step, then its second, then its first again, then gone; then tries
+    /// to go on from a step that doesn't let it, through the seam its bar's proxy calls.
+    static func driveStepFlowTemplate(_ log: Log) -> [Written] {
+        func flow(step: Int, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                StepFlowTemplate(step: .constant(step), count: 3) {
+                    Text(verbatim: appText)
+                } summary: {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(flow(step: 0))
+        stage.show(flow(step: 1))
+        stage.show(flow(step: 0))
+        stage.show(flow(step: 0, isShown: false))
+        StepFlowTemplateEvents(log: log).stepBlocked(1)
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "navigated from=1 to=2"),
+            Written(.notice, "navigated from=2 to=1"),
+            Written(.notice, "disappeared"),
+            Written(.warning, "stepBlocked step=2")
         ]
     }
 }

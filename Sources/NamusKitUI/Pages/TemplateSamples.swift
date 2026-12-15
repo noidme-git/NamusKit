@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
-/// offline; a list with nothing in it; a grid of cards, and loading; and a detail screen with its media and sections.
+/// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; and
+/// a flow of steps on its second step, with its progress and bar.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -10,6 +11,7 @@ enum TemplateSample: String, CaseIterable {
     case gridTemplate
     case gridTemplateLoading
     case detailTemplate
+    case stepFlowTemplate
 }
 
 /// One of the template samples, drawn a phone's width with the theme above it.
@@ -82,6 +84,19 @@ struct TemplateSampleView: View {
                     .surface(.card)
             } header: {
                 Text(verbatim: "Linen shirt")
+            }
+            .frame(width: Self.width, height: Self.height)
+        case .stepFlowTemplate:
+            StepFlowTemplate(step: .constant(1), count: 3) {
+                ListRow(Text(verbatim: "Home"), subtitle: Text(verbatim: "12 Park Street, Kolkata"))
+            } progress: {
+                StepProgress(ProgressSampleView.checkout(failing: false))
+            } summary: {
+                ListRow(Text(verbatim: "2 items"), trailing: { Text(verbatim: "₹1,240") })
+            } summaryLabel: {
+                Text(verbatim: "Order total ₹1,240")
+            } bar: { flow in
+                ActionBar(primary: BarAction(Text(verbatim: "Continue")) { flow.next() })
             }
             .frame(width: Self.width, height: Self.height)
         }

@@ -269,6 +269,7 @@ extension LogCoverageTests {
         case .listTemplate: driveListTemplate(log)
         case .gridTemplate: driveGridTemplate(log)
         case .detailTemplate: driveDetailTemplate(log)
+        case .stepFlowTemplate: driveStepFlowTemplate(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
