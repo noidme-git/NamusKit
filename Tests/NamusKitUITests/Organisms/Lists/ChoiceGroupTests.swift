@@ -99,12 +99,24 @@ struct ChoiceGroupTests {
         }
     }
 
-    @Test("A disabled row shows why under its content, and is written once it shows, by its index")
-    func disabledReason() {
+    @Test("A disabled row shows why under its content, offers no activation, and is written by index once shown")
+    func disabledReason() throws {
         let log = ComponentLog()
         _ = Stage(Self.group(selection: .constant(nil)).log(log.log))
         #expect(log.written.contains(LogCoverageTests.Written(.debug, "disabledShown index=2")))
         #expect(!log.written.contains { $0.message.contains("Not for this order") })
+        let probed = ChoiceGroup(String("Pay with"), options: Self.methods, selection: .constant(nil)) { method in
+            Text(verbatim: method.id)
+        } disabledReason: { method in
+            method.reason.map { _ in ComponentDirection.probe(ComponentDirection.red) }
+        }
+        .frame(width: 280)
+        let pixels = try ComponentDirection.draw(probed, in: .solid, direction: .leftToRight)
+        #expect(pixels.centreColumn(of: ComponentDirection.red) != nil, "the reason is drawn, under its row")
+        let drawn = DrawnAccessibility(Self.group(selection: .constant(nil)))
+        #expect(throws: DrawnAccessibility.Missing.self, "of one, the disabled row can't be chosen") {
+            try drawn.activate { $0.activation == ViewAccessibility.ActionValue(2) }
+        }
     }
 
     @Test("A change of the selection is written at debug: of one, its identifier redacted; of several, how many")
