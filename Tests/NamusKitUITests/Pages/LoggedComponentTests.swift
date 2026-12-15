@@ -185,6 +185,8 @@ enum LoggedComponent: String, CaseIterable {
     /// ``CartRow``: saved for later, moved to the cart and removed, with how; a line that can't be bought, a changed
     /// price.
     case cartRow
+    /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
+    case variantPicker
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -275,6 +277,7 @@ enum LoggedComponent: String, CaseIterable {
         case .zoomableImage: ZoomableImageEvents.category
         case .productCard: ProductCardEvents.category
         case .cartRow: CartRowEvents.category
+        case .variantPicker: VariantPickerEvents.category
         }
     }
 

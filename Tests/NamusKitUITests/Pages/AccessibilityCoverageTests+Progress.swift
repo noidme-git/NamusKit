@@ -153,6 +153,8 @@ extension AccessibilityCoverageTests {
             .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue")))
         case .optionSearchListSingle:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
+        case .variantPicker, .variantPickerMissing:
+            .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

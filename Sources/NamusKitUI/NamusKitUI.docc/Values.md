@@ -133,6 +133,8 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 
 - ``ProductSummary``
 - ``CartLine``
+- ``VariantDimension``
+- ``VariantDimension/Option``
 - ``Highlight``
 - ``StockStatus``
 - ``DeliveryEstimate``

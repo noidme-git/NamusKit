@@ -65,4 +65,37 @@ extension LogCoverageTests {
             Written(.info, "removed item=<redacted> source=control")
         ]
     }
+
+    /// Draws a ``VariantPicker`` whose dimensions are named with the app's text, asked to show what's missing, then
+    /// chooses, clears and opens the size chart through the seams its pickers and its button call, and returns what it
+    /// writes.
+    static func driveVariantPicker(_ log: Log) -> [Written] {
+        let dimension = VariantDimension(
+            id: appText,
+            title: Text(verbatim: appText),
+            options: [
+                .init(id: appText, name: Text(verbatim: appText)),
+                .init(id: "b", name: Text(verbatim: appText), stock: .outOfStock)
+            ],
+            offersSizeChart: true
+        )
+        _ = Stage(
+            VariantPicker([dimension], selection: .constant([:]), showsMissing: true) {}
+                .environment(\.announcer, Announcer { _ in })
+                .frame(width: 360)
+                .log(log)
+        )
+        let events = VariantPickerEvents(log: log)
+        let selection = HeldValue<[String: String]>([:])
+        VariantPickerLook.choose("b", in: dimension, at: 0, selection: selection.binding, events: events)
+        VariantPickerLook.choose(nil, in: dimension, at: 0, selection: selection.binding, events: events)
+        VariantPickerLook.openSizeChart(dimension: 0, events: events) {}
+        return [
+            Written(.warning, "missingRequired dimension=0"),
+            Written(.info, "chosen dimension=0 option=1"),
+            Written(.warning, "unavailableChosen dimension=0"),
+            Written(.info, "cleared dimension=0"),
+            Written(.info, "sizeChartTapped dimension=0")
+        ]
+    }
 }

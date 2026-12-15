@@ -200,6 +200,8 @@ extension LogCoverageTests {
             .writes(.filterBar)
         case .optionSearchList, .optionSearchListSingle:
             .writes(.optionSearchList)
+        case .variantPicker, .variantPickerMissing:
+            .writes(.variantPicker)
         }
     }
 

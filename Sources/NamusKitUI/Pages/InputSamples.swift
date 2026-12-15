@@ -25,6 +25,8 @@ enum InputSample: String, CaseIterable {
     case filterBar
     case optionSearchList
     case optionSearchListSingle
+    case variantPicker
+    case variantPickerMissing
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -150,6 +152,13 @@ struct InputSampleView: View {
         case .optionSearchListSingle:
             OptionSearchList(Text(verbatim: "Country"), options: Self.countries, selection: .constant("india"))
                 .frame(width: 320, height: 320)
+        case .variantPicker:
+            VariantPickerSample()
+                .frame(width: Self.rowWidth)
+        case .variantPickerMissing:
+            // After a tap on "Add to cart" with a colour and no size.
+            VariantPicker(Self.variants, selection: .constant(["colour": "navy"]), showsMissing: true) {}
+                .frame(width: Self.rowWidth)
         }
     }
 
@@ -166,6 +175,35 @@ struct InputSampleView: View {
     ]
     static let reasons = [Choice(id: "spam", name: "Spam"), Choice(id: "abuse", name: "Abuse")]
     static let methods = [Choice(id: "upi", name: "UPI"), Choice(id: "cash", name: "Cash on delivery")]
+    /// A shirt's colours and sizes, the large size with two left.
+    static var variants: [VariantDimension] {
+        [
+            VariantDimension(
+                id: "colour",
+                title: Text(verbatim: "Colour"),
+                options: colours.map { colour in
+                    VariantDimension.Option(
+                        id: colour.id,
+                        name: colour.name,
+                        swatch: colour.fill,
+                        stock: colour.isAvailable ? .inStock : .outOfStock
+                    )
+                }
+            ),
+            VariantDimension(
+                id: "size",
+                title: Text(verbatim: "Size"),
+                options: sizes.map { size in
+                    VariantDimension.Option(
+                        id: size.id,
+                        name: size.title,
+                        stock: size.id == "L" ? .limited(remaining: 2) : .inStock
+                    )
+                },
+                offersSizeChart: true
+            )
+        ]
+    }
     static let colours = [
         SwatchPicker.Option(
             id: "navy",
@@ -208,5 +246,14 @@ struct InputSampleView: View {
         selection.set(.options(["red"]), for: facets[0])
         selection.set(.toggledOn, for: facets[1])
         return selection
+    }
+}
+
+/// A variant picker whose choices change what it shows, as an app's state would.
+private struct VariantPickerSample: View {
+    @State private var selection = ["colour": "navy", "size": "L"]
+
+    var body: some View {
+        VariantPicker(InputSampleView.variants, selection: $selection) {}
     }
 }

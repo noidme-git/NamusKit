@@ -2935,6 +2935,64 @@
         }
       }
     },
+    "Choose one" : {
+      "comment" : "An error under one of the ways a product varies, such as its size, when the person tried to buy it without choosing one of its options.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose one"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एक चुनें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒன்றைத் தேர்ந்தெடுக்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఒకదాన్ని ఎంచుకోండి"
+          }
+        }
+      }
+    },
+    "Choose the missing options" : {
+      "comment" : "VoiceOver's announcement when the person tried to buy a product without choosing each way it varies, such as a size: those not chosen are marked \"Choose one\".",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the missing options"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "छूटे हुए विकल्प चुनें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விடுபட்ட விருப்பங்களைத் தேர்ந்தெடுக்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మిగిలిన ఎంపికలను ఎంచుకోండి"
+          }
+        }
+      }
+    },
     "Clear" : {
       "comment" : "Another name Voice Control answers to for the X in a search field.",
       "localizations" : {
@@ -7338,6 +7396,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఏమి తనిఖీ చేయబడిందో చూపిస్తుంది"
+          }
+        }
+      }
+    },
+    "Size chart" : {
+      "comment" : "The name of a button beside a product's sizes, or another way it varies, that opens a chart of the measurements of each size.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Size chart"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "साइज़ चार्ट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவு அட்டவணை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సైజ్ చార్ట్"
           }
         }
       }

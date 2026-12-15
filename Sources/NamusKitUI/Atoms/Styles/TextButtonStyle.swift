@@ -25,7 +25,8 @@ import SwiftUI
 /// - Used by: ``Banner``'s actions, ``CartRow``'s buttons, ``CompletenessCard``'s next step, ``CooldownButton``,
 ///   ``ExpandableText``, ``FilterBar``'s Clear all, ``Footnote``'s buttons, ``InlineNotice``'s action,
 ///   ``OptionSearchList``'s and ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code, ``SectionHeader``,
-///   ``SharedContactCard``'s actions, ``ShipmentTimeline``'s help, and an app's actions inside content.
+///   ``SharedContactCard``'s actions, ``ShipmentTimeline``'s help, ``VariantPicker``'s size chart, and an app's actions
+///   inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone
 

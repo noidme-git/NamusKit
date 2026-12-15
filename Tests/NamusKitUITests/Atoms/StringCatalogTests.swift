@@ -88,7 +88,9 @@ struct StringCatalogTests {
         // A product's card.
         "Unsave", "Saved", "Add to cart", "In cart", "%lld colours",
         // A cart's row.
-        "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@"
+        "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@",
+        // A product's variants.
+        "Size chart", "Choose one", "Choose the missing options"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

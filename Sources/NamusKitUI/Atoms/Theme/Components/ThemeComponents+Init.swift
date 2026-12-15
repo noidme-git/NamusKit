@@ -91,6 +91,7 @@ extension Theme.Components {
     ///   - shipmentTimeline: How a shipment's tracking lays out its parts and its items' photos.
     ///   - productCard: How a product's card lays out its photo, its words and its colours.
     ///   - cartRow: How a cart's row lays out its photo and its words.
+    ///   - variantPicker: How a variant picker spaces its dimensions.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -180,7 +181,8 @@ extension Theme.Components {
         threadRow: ThreadRowTokens = ThreadRowTokens(),
         shipmentTimeline: ShipmentTimelineTokens = ShipmentTimelineTokens(),
         productCard: ProductCardTokens = ProductCardTokens(),
-        cartRow: CartRowTokens = CartRowTokens()
+        cartRow: CartRowTokens = CartRowTokens(),
+        variantPicker: VariantPickerTokens = VariantPickerTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -271,5 +273,6 @@ extension Theme.Components {
         self.shipmentTimeline = shipmentTimeline
         self.productCard = productCard
         self.cartRow = cartRow
+        self.variantPicker = variantPicker
     }
 }

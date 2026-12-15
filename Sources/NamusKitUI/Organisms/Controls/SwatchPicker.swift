@@ -32,7 +32,7 @@ import SwiftUI
 ///
 /// - Made of: a ``Swatch`` for each option, in a button, wrapped as a ``FlowStack`` wraps, a ``LoadedImage`` for a
 ///   pattern, a ``Chip`` for "+3", and the title and chosen name in text roles, with a ``TextMarkRoom``.
-/// - Used by: an app's colour and pattern pickers, and its variant pickers.
+/// - Used by: ``VariantPicker``, and an app's colour and pattern pickers.
 public struct SwatchPicker: View {
     /// One colour or pattern to choose: its identifier, its name, how it's filled, and whether it's in stock.
     public struct Option: Sendable, Equatable, Identifiable {

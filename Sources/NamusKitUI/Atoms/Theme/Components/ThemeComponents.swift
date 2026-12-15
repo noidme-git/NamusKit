@@ -211,6 +211,8 @@ extension Theme {
         public var productCard = ProductCardTokens()
         /// How a cart's row lays out its photo and its words: ``CartRow``.
         public var cartRow = CartRowTokens()
+        /// How a variant picker spaces its dimensions: ``VariantPicker``.
+        public var variantPicker = VariantPickerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
