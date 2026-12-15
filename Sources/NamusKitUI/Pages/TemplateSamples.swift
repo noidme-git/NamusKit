@@ -1,0 +1,70 @@
+import SwiftUI
+
+/// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
+/// offline; and a list with nothing in it.
+enum TemplateSample: String, CaseIterable {
+    case listTemplate
+    case listTemplateLoading
+    case listTemplateOffline
+    case listTemplateEmpty
+}
+
+/// One of the template samples, drawn a phone's width with the theme above it.
+struct TemplateSampleView: View {
+    let sample: TemplateSample
+
+    private static let width: CGFloat = 358
+    private static let height: CGFloat = 520
+    /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the offline sample draws the same each time.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+
+    var body: some View {
+        switch sample {
+        case .listTemplate:
+            ListTemplate {
+                orders
+            } filters: {
+                Text(verbatim: "All orders · Last 30 days")
+            }
+            .frame(width: Self.width, height: Self.height)
+        case .listTemplateLoading:
+            ListTemplate(phase: .loading) {
+                orders
+            }
+            .frame(width: Self.width, height: Self.height)
+        case .listTemplateOffline:
+            ListTemplate(phase: .offline(lastUpdated: Self.moment)) {
+                orders
+            }
+            .frame(width: Self.width, height: Self.height)
+        case .listTemplateEmpty:
+            ListTemplate(phase: .empty) {
+                orders
+            } empty: {
+                EmptyState(
+                    Text(verbatim: "No orders yet"),
+                    systemImage: "shippingbox",
+                    description: Text(verbatim: "Orders you place appear here.")
+                )
+            }
+            .frame(width: Self.width, height: Self.height)
+        }
+    }
+
+    /// Two days of orders, each a section of rows.
+    @ViewBuilder
+    private var orders: some View {
+        Section {
+            ListRow(Text(verbatim: "Linen shirt"), subtitle: Text(verbatim: "Delivered"))
+            ListRow(Text(verbatim: "Desk lamp"), subtitle: Text(verbatim: "On the way"))
+        } header: {
+            Text(verbatim: "Today")
+        }
+        Section {
+            ListRow(Text(verbatim: "Running shoes"), subtitle: Text(verbatim: "Delivered"))
+        } header: {
+            Text(verbatim: "Last week")
+        }
+    }
+
+}

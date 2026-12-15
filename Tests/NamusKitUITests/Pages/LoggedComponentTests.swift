@@ -139,6 +139,8 @@ enum LoggedComponent: String, CaseIterable {
     case shutterButton
     /// ``ThemePicker``: a family and an appearance chosen.
     case themePicker
+    /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
+    case listTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -208,6 +210,7 @@ enum LoggedComponent: String, CaseIterable {
         case .securityCodeCard: SecurityCodeCardEvents.category
         case .shutterButton: ShutterButtonEvents.category
         case .themePicker: ThemePickerEvents.category
+        case .listTemplate: ListTemplateEvents.category
         }
     }
 

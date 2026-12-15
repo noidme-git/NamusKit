@@ -266,6 +266,7 @@ extension LogCoverageTests {
         case .securityCodeCard: driveSecurityCodeCard(log)
         case .shutterButton: driveShutterButton(log)
         case .themePicker: driveThemePicker(log)
+        case .listTemplate: driveListTemplate(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

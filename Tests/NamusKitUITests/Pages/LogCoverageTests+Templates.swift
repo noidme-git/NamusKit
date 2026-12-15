@@ -1,0 +1,52 @@
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    /// What one of the template samples writes.
+    static func templateDuty(of sample: TemplateSample) -> Duty {
+        switch sample {
+        case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty: .writes(.listTemplate)
+        }
+    }
+
+    // MARK: - Driving the templates, as ``drive(_:into:)`` asks
+
+    /// Draws a ``ListTemplate`` loading, then with three rows and five, then failed, then gone; then pulls it and asks
+    /// it for more through the seams its views call.
+    static func driveListTemplate(_ log: Log) -> [Written] {
+        func list(_ phase: ContentPhase, rows: Int, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                ListTemplate(phase: phase) {
+                    ForEach(0..<rows, id: \.self) { row in
+                        Text(verbatim: "\(appText) \(row)")
+                    }
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(list(.loading, rows: 0))
+        stage.show(list(.loaded, rows: 3))
+        stage.show(list(.loaded, rows: 5))
+        stage.show(list(.failed, rows: 5))
+        stage.show(list(.failed, rows: 5, isShown: false))
+        let events = ListTemplateEvents(log: log)
+        events.refreshPulled()
+        var paging = TemplatePaging()
+        if let request = paging.request(at: 5) {
+            events.loadMoreRequested(request: request)
+        }
+        return [
+            Written(.notice, "appeared phase=loading"),
+            Written(.notice, "phaseChanged phase=loaded"),
+            Written(.debug, "rowCount count=3"),
+            Written(.debug, "rowCount count=5"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown"),
+            Written(.notice, "disappeared"),
+            Written(.info, "refreshPulled"),
+            Written(.debug, "loadMoreRequested request=1")
+        ]
+    }
+}

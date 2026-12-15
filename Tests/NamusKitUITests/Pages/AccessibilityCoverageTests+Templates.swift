@@ -1,0 +1,13 @@
+import SwiftUI
+@testable import NamusKitUI
+
+extension AccessibilityCoverageTests {
+    /// What VoiceOver gets from one of the template samples: the frame, a container of the parts the app gave it,
+    /// each read as it is; the offline bar, the placeholders and the empty content read as their own components do.
+    static func templateReading(of sample: TemplateSample) -> Reading {
+        switch sample {
+        case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty:
+            .element(TemplateFrameLook.frame)
+        }
+    }
+}

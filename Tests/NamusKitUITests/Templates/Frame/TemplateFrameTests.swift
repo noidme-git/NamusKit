@@ -76,10 +76,96 @@ struct TemplateFrameTests {
         #expect(paging.requests == 3)
     }
 
+    @Test("Every template writes its phase as it appears and changes, a warning for a failure, a pull and each request")
+    func sharedEntries() {
+        let sink = InMemoryLogSink()
+        let events = ListTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        events.appeared(.loading)
+        events.changed(.failed)
+        events.changed(.offline)
+        events.refreshPulled()
+        events.loadMoreRequested(request: 2)
+        events.disappeared()
+        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
+            LogCoverageTests.Written(.notice, "appeared phase=loading"),
+            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
+            LogCoverageTests.Written(.warning, "failedShown"),
+            LogCoverageTests.Written(.notice, "phaseChanged phase=offline"),
+            LogCoverageTests.Written(.info, "refreshPulled"),
+            LogCoverageTests.Written(.debug, "loadMoreRequested request=2"),
+            LogCoverageTests.Written(.notice, "disappeared")
+        ])
+        #expect(Set(sink.entries.map(\.category)) == [ListTemplateEvents.category])
+    }
+
+    @Test("A template drawn under a log writes the phase it appears in, each phase the app changes it to, and going")
+    func drawnPhases() {
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .info)
+        func list(_ phase: ContentPhase, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                ListTemplate(phase: phase) {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(list(.loading))
+        stage.show(list(.failed))
+        stage.show(list(.offline(lastUpdated: Date(timeIntervalSince1970: 1_000))))
+        // A new date while offline is the same phase.
+        stage.show(list(.offline(lastUpdated: Date(timeIntervalSince1970: 2_000))))
+        stage.show(list(.loaded, isShown: false))
+        let written = sink.entries.filter { $0.category == ListTemplateEvents.category }
+        #expect(written.map(LogCoverageTests.Written.init) == [
+            LogCoverageTests.Written(.notice, "appeared phase=loading"),
+            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
+            LogCoverageTests.Written(.warning, "failedShown"),
+            LogCoverageTests.Written(.notice, "phaseChanged phase=offline"),
+            LogCoverageTests.Written(.notice, "disappeared")
+        ])
+        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+    }
+
+    @Test("Offline, the template shows a bar in the warning tone saying so, with how long ago only given a date")
+    func offlineBar() {
+        func banners(_ phase: ContentPhase) -> [String] {
+            let sink = InMemoryLogSink()
+            _ = Stage(
+                ListTemplate(phase: phase) { Text(verbatim: LogCoverageTests.appText) }
+                    .frame(width: 390, height: 640)
+                    .log(Log(category: "app", sink: sink, minimumLevel: .notice))
+            )
+            return sink.entries.filter { $0.category == BannerEvents.category }.map(\.message)
+        }
+        #expect(banners(.offline(lastUpdated: Date(timeIntervalSince1970: 1_000))) == [
+            "appeared tone=warning message=true actions=false closable=false announces=whenFirstShown",
+            "disappeared"
+        ])
+        #expect(banners(.offline(lastUpdated: nil)) == [
+            "appeared tone=warning message=false actions=false closable=false announces=whenFirstShown",
+            "disappeared"
+        ])
+        #expect(banners(.loaded).isEmpty)
+        #expect(banners(.failed).isEmpty)
+    }
+
     @Test("The offline bar's words are the kit's, keyed to the frame")
     func offlineWords() {
         #expect(TemplateFrameLook.offlineTitle.key == "template-frame.offline")
         #expect(String(localized: TemplateFrameLook.offlineTitle.withLocale("en")) == "You're offline")
+    }
+
+    @Test("VoiceOver reads a template as a container of its parts, and each column as one")
+    func readsAsAContainer() {
+        let applied = AppliedAccessibilityReading.values(
+            in: ListTemplate { Text(verbatim: "Row") }.frame(width: 390, height: 640)
+        )
+        #expect(applied.contains(TemplateFrameLook.frame))
+        #expect(TemplateFrameLook.frame.element == .container)
+        #expect(TemplateFrameLook.column.element == .container)
+        #expect(!TemplateFrameLook.frame.isHidden)
     }
 
     /// The arrangement at `width` with the standard layout, unless given another.

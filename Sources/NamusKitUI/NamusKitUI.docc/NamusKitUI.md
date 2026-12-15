@@ -498,3 +498,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/qrCodeCopyable(_:)``
 - ``SecurityCodeCard``
 - ``ThemePicker``
+
+### Templates: lists and grids
+
+- ``ListTemplate``

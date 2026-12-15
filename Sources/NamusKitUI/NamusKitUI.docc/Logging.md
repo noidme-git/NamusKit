@@ -102,6 +102,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.shutter-button` | ``ShutterButton`` | `photoTapped`; `videoStarted`, with whether a hold (`gesture`) or the named action (`accessibilityAction`) started it; `videoStopped`, with `source=app` where the app stopped the video by setting `isRecording` to false |
 | `ui.theme-picker` | ``ThemePicker`` | `chosen`, with the family, and `appearanceChosen`, with the mode; the samples of each family write no theme change |
 | `ui.security-code-card` | ``SecurityCodeCard`` | `changedShown` at warning as a changed code shows; `scanTapped`, `copied` and `markedVerified`; never the code or what the QR code holds |
+| `ui.list-template` | ``ListTemplate`` | `appeared`, `phaseChanged` and `disappeared`, with the phase: `loading`, `loaded`, `empty`, `failed` or `offline`, never an offline phase's date; `failedShown` at warning; `refreshPulled` at info; `loadMoreRequested` at debug, with the request's number; `rowCount` at debug, with how many rows it shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles
