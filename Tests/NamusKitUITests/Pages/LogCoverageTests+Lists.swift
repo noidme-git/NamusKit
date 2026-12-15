@@ -100,7 +100,11 @@ extension LogCoverageTests {
             lastItem: .init(excerpt: Text(verbatim: appText), author: Text(verbatim: appText), date: .now),
             unreadCount: 2
         )
-        _ = Stage(ThreadRow(thread, actions: Set(ThreadAction.allCases)) {}.frame(width: 360).log(log))
+        _ = Stage(
+            ThreadRow(thread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
+                .frame(width: 360)
+                .log(log)
+        )
         let events = ThreadRowEvents(log: log)
         ThreadRowLook.open(appText, events: events) {}
         ThreadRowLook.perform(.archive, from: .swipe, events: events) { _ in }

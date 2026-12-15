@@ -171,10 +171,10 @@ struct ChatSampleView: View {
                     .frame(width: Self.width)
             }
         case .threadRow:
-            ThreadRow(Self.unreadThread, actions: Set(ThreadAction.allCases)) {}
+            ThreadRow(Self.unreadThread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
                 .frame(width: 340)
         case .threadRowQuiet:
-            ThreadRow(Self.quietThread, actions: Set(ThreadAction.allCases)) {}
+            ThreadRow(Self.quietThread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
                 .frame(width: 340)
         }
     }

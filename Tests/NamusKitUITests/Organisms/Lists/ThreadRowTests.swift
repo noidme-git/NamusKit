@@ -58,6 +58,17 @@ struct ThreadRowTests {
         #expect(ThreadRowLook.placement([], for: Self.unread).menu.isEmpty)
     }
 
+    @Test("A full trailing swipe archives or mutes, and never deletes: where Delete comes first, it runs nothing")
+    func fullSwipe() {
+        #expect(ThreadRowLook.placement(Self.every, for: Self.unread).allowsFullTrailingSwipe, "archives")
+        #expect(ThreadRowLook.placement([.mute, .delete], for: Self.unread).allowsFullTrailingSwipe, "mutes")
+        #expect(!ThreadRowLook.placement([.pin, .delete], for: Self.unread).allowsFullTrailingSwipe)
+        #expect(
+            !ThreadRowLook.placement([.mute, .delete], for: Self.quiet).allowsFullTrailingSwipe,
+            "Mute doesn't apply to a muted conversation, which leaves Delete first"
+        )
+    }
+
     @Test("A tap opens the conversation, and each action runs the app's: written at info, never who or what it holds")
     func actions() {
         let log = ComponentLog()
@@ -95,6 +106,8 @@ struct ThreadRowTests {
         var group = Self.quiet
         group.presence = .online
         #expect(ThreadRowLook.preview(of: group) == .item(Self.quiet.lastItem!), "a group is never online itself")
+        group.presence = .composing(.text)
+        #expect(ThreadRowLook.preview(of: group) == .composing(.text), "a member composing shows in words")
     }
 
     @Test("Its words: what's composed, a draft, the last item's author, and its marks, each named for VoiceOver")
@@ -115,18 +128,22 @@ struct ThreadRowTests {
         #expect(names == ["Mark as Read", "Mark as Unread", "Pin", "Unpin", "Mute", "Unmute", "Archive", "Delete"])
     }
 
-    @Test("VoiceOver reads one button, its marks by name, with the menu's actions among its own")
+    @Test("VoiceOver reads one button, its marks by name, the menu's actions its own; Voice Control knows it by name")
     func accessibility() throws {
-        let row = ThreadRowLook.accessibility(actions: [.markRead, .pin, .archive])
+        let row = ThreadRowLook.accessibility(title: "Asha Rao", actions: [.markRead, .pin, .archive])
         #expect(AccessibilityWords(row).actionNames == ["Mark as Read", "Pin", "Archive"])
-        #expect(ThreadRowLook.accessibility(actions: []).actions.isEmpty)
+        #expect(AccessibilityWords(row).inputLabels == ["Asha Rao"], "Voice Control answers to the conversation's name")
+        #expect(ThreadRowLook.accessibility(title: "Asha Rao", actions: []).actions.isEmpty)
         let unread = AppliedAccessibilityReading.values(in: Self.row(Self.unread))
-        #expect(unread.contains(ThreadRowLook.accessibility(actions: [.markRead, .pin, .mute, .archive, .delete])))
+        let menu: [ThreadAction] = [.markRead, .pin, .mute, .archive, .delete]
+        #expect(unread.contains(ThreadRowLook.accessibility(title: "Asha Rao", actions: menu)))
         #expect(unread.contains(ThreadRowLook.unreadAccessibility(Self.unread)!))
+        #expect(unread.contains(ThreadRowLook.leadingAccessibility), "the picture's Online after the row's words")
+        #expect(ThreadRowLook.leadingAccessibility.sortPriority < 0)
         let quiet = AppliedAccessibilityReading.values(in: Self.row(Self.quiet))
         #expect(quiet.contains(ThreadRowLook.mutedAccessibility))
         #expect(quiet.contains(ThreadRowLook.pinnedAccessibility))
-        #expect(quiet.contains(DeliveryMark.accessibility(for: .read)))
+        #expect(quiet.contains(ThreadRowLook.itemAccessibility(Self.quiet.lastItem!)))
         var mention = Self.unread
         mention.mentionsYou = true
         #expect(AppliedAccessibilityReading.values(in: Self.row(mention)).contains(ThreadRowLook.mentionAccessibility))

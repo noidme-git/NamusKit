@@ -16,23 +16,25 @@ struct ThreadSummaryTests {
         #expect(thread.shownUnreadCount == max(count, 0))
     }
 
-    @Test("A group shows only a member composing, never online or last seen", arguments: [
-        (Presence.composing(.text), Presence.composing(.text)),
-        (Presence.composing(.audio), Presence.composing(.audio)),
-        (Presence.online, Presence.hidden),
-        (Presence.recentlyActive, Presence.hidden),
-        (Presence.lastSeen(Date(timeIntervalSince1970: 1_000)), Presence.hidden)
+    @Test("A group's picture shows no presence, a member composing included: it's never online itself", arguments: [
+        Presence.composing(.text),
+        Presence.composing(.audio),
+        Presence.online,
+        Presence.recentlyActive,
+        Presence.lastSeen(Date(timeIntervalSince1970: 1_000))
     ])
-    func groupPresence(given: Presence, shown: Presence) {
+    func groupPresence(given: Presence) {
         let group = ThreadSummary(id: "group", title: "Family", isGroup: true, presence: given)
-        #expect(group.shownPresence == shown)
+        #expect(group.avatarPresence == .hidden)
     }
 
-    @Test("A conversation with one person shows their presence as it is")
+    @Test("A conversation with one person shows their presence on the picture as it is")
     func personPresence() {
         let lastSeen = Presence.lastSeen(Date(timeIntervalSince1970: 1_000))
-        #expect(ThreadSummary(id: "thread", title: "A", presence: lastSeen).shownPresence == lastSeen)
-        #expect(ThreadSummary(id: "thread", title: "A", presence: .online).shownPresence == .online)
+        #expect(ThreadSummary(id: "thread", title: "A", presence: lastSeen).avatarPresence == lastSeen)
+        #expect(ThreadSummary(id: "thread", title: "A", presence: .online).avatarPresence == .online)
+        let typing = ThreadSummary(id: "thread", title: "A", presence: .composing(.text))
+        #expect(typing.avatarPresence == .composing(.text))
     }
 
     @Test("The avatar's colour comes from the identifier unless the app gives a seed")
