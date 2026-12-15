@@ -63,6 +63,11 @@ extension AccessibilityCoverageTests {
             } ?? .addsNothing("no quote")
         case .personTitle, .personTitleComposing:
             .element(PersonTitleLook.accessibility)
+        case .recordingBar:
+            // A running time is read with the moment it's read at; its buttons read by their titles.
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
+        case .recordingBarPaused:
+            .element(RecordingBarLook.statusAccessibility(ChatSampleView.pausedRecording, now: .distantPast))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

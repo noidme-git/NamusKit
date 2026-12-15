@@ -47,4 +47,36 @@ extension LogCoverageTests {
         PersonTitleLook.tap(events: PersonTitleEvents(log: log)) {}
         return [Written(.info, "tapped")]
     }
+
+    /// Shows a ``RecordingBar`` held, then locked, taps its buttons through the seam they call, puts it on hold, and
+    /// hides it, and returns what it writes.
+    static func driveRecordingBar(_ log: Log) -> [Written] {
+        func bar(_ phase: RecordingPhase, isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                RecordingBar(phase: phase, levels: [0.5], onDelete: {}, onPause: {}, onResume: {}, onSend: {})
+            }
+            .log(log)
+        }
+        let start = Date(timeIntervalSince1970: 1_796_000_000)
+        let stage = Stage(bar(.held(since: start), isShown: true))
+        stage.show(bar(.locked(since: start), isShown: true))
+        let actions = RecordingBarActions(onDelete: {}, onPause: {}, onResume: {}, onSend: {})
+        let events = RecordingBarEvents(log: log)
+        let locked = RecordingPhase.locked(since: start)
+        for button in RecordingBarButton.allCases {
+            RecordingBarLook.tap(button, phase: locked, now: start + 30, events: events, actions: actions)
+        }
+        stage.show(bar(.paused(length: .seconds(30)), isShown: true))
+        stage.show(bar(.paused(length: .seconds(30)), isShown: false))
+        return [
+            Written(.debug, "appeared phase=held"),
+            Written(.debug, "changed phase=locked"),
+            Written(.info, "deleteTapped"),
+            Written(.info, "pauseTapped"),
+            Written(.info, "resumeTapped"),
+            Written(.info, "sendTapped length=underOneMinute"),
+            Written(.debug, "changed phase=paused"),
+            Written(.debug, "disappeared")
+        ]
+    }
 }

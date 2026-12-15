@@ -292,6 +292,7 @@ it's made of and what uses it.
 - ``CallControlsTokens``
 - ``ParticipantGridTokens``
 - ``ProfileCardTokens``
+- ``RecordingBarTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -539,6 +540,7 @@ it's made of and what uses it.
 - ``ThreadRow``
 - ``QuoteBar``
 - ``PersonTitle``
+- ``RecordingBar``
 
 ### Organisms: media
 

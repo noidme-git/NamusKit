@@ -228,6 +228,8 @@ enum LoggedComponent: String, CaseIterable {
     case participantGrid
     /// ``ProfileCard``: its appearing, and each tap that opens the whole profile, with the profile redacted.
     case profileCard
+    /// ``RecordingBar``: its phase as it shows and changes, and each button, Send with a band of the length.
+    case recordingBar
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -337,6 +339,7 @@ enum LoggedComponent: String, CaseIterable {
         case .callControls: CallControlsEvents.category
         case .participantGrid: ParticipantGridEvents.category
         case .profileCard: ProfileCardEvents.category
+        case .recordingBar: RecordingBarEvents.category
         }
     }
 

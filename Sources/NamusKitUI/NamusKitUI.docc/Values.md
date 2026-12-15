@@ -44,8 +44,8 @@ as a ``ThreadAction``, the one that applied when they chose it. A ``Presence`` s
 profile, a conversation's title and a row. A sent item's marks show its ``DeliveryStatus``; its bubble joins its
 neighbours by its ``RunPosition``, which the app works out from what breaks a run. Under an item, the app passes its
 tallies as ``ReactionSummary`` and ``PollOption`` values; above a reply, a ``QuoteSummary``; and a ``ContentKind``
-names any item with an icon and a word. A clip's player shows its ``PlaybackState``, and a file on its way its
-``TransferState``. Photos and videos a person looks through, in a gallery or a review, are ``GalleryItem``s, each a
+names any item with an icon and a word. A clip's player shows its ``PlaybackState``, a recording's bar its
+``RecordingPhase``, and a file on its way its ``TransferState``. Photos and videos a person looks through, in a gallery or a review, are ``GalleryItem``s, each a
 photo or a video with its length, as a thumbnail in a conversation is.
 
 Some of these ideas have a value in a domain kit too, under another name, so an app that imports both never meets two
@@ -172,6 +172,7 @@ they change.
 - ``CallSummary``
 - ``PlaybackState``
 - ``TransferState``
+- ``RecordingPhase``
 - ``GalleryItem``
 
 ### Links and places

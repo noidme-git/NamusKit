@@ -22,9 +22,11 @@ import SwiftUI
 ///
 /// - Made of: `Text` formatting the time with digits all one width, in a `TimelineView` while it runs.
 /// - Used by: ``CallHeader``, ``MediaControls``, ``MediaThumbnail``, ``OngoingBar``, ``QuoteBar``, ``QuoteBlock``,
-///   ``ThreadRow``, ``VoiceClipPlayer``, and an app's voice clips, calls and recordings.
+///   ``RecordingBar``, ``ThreadRow``, ``VoiceClipPlayer``, and an app's voice clips, calls and recordings.
 public struct DurationText: View {
     private let content: DurationContent
+    /// What VoiceOver calls the time, with the time as its value; nil where the time is read alone.
+    private var spokenName: LocalizedStringResource?
 
     /// Creates the text of a length of time, such as a voice clip's.
     ///
@@ -42,6 +44,13 @@ public struct DurationText: View {
         content = .running(since: start, pausedAt: pausedAt)
     }
 
+    /// Creates the text of `content`, which VoiceOver reads as `spokenName` with the time as its value, such as
+    /// "Recording" and "12 seconds": for a view that times something it names in the kit's words.
+    init(_ content: DurationContent, spokenName: LocalizedStringResource) {
+        self.content = content
+        self.spokenName = spokenName
+    }
+
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
 
     /// The time.
@@ -49,7 +58,7 @@ public struct DurationText: View {
         TimelineView(DurationSchedule(content, readsEachSecond: isVoiceOverRunning)) { context in
             DurationFormat.text(of: DurationFormat.shown(content, now: context.date))
                 .monospacedDigit()
-                .viewAccessibility(DurationFormat.accessibility(content, now: context.date))
+                .viewAccessibility(DurationFormat.accessibility(content, now: context.date, name: spokenName))
         }
     }
 }
@@ -119,12 +128,20 @@ enum DurationFormat {
         }
     }
 
-    /// What VoiceOver reads for `content` at `now`: the time in words; a counting time updates often.
-    static func accessibility(_ content: DurationContent, now: Date) -> ViewAccessibility {
-        .reading(
-            .formatted(content.elapsed(at: now), format: spokenStyle),
-            traits: content.isCounting ? .updatesFrequently : []
-        )
+    /// What VoiceOver reads for `content` at `now`: the time in words, or, with a `name`, the name with the time as
+    /// its value; a counting time updates often.
+    static func accessibility(
+        _ content: DurationContent,
+        now: Date,
+        name: LocalizedStringResource? = nil
+    ) -> ViewAccessibility {
+        let time = ViewAccessibility.Words.formatted(content.elapsed(at: now), format: spokenStyle)
+        let traits: AccessibilityTraits = content.isCounting ? .updatesFrequently : []
+        return if let name {
+            .reading(.kit(name), value: time, traits: traits)
+        } else {
+            .reading(time, traits: traits)
+        }
     }
 
     /// How the time still to play is shown, as a player shows it after its position: the reader's minus sign before

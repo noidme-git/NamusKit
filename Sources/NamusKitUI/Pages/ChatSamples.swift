@@ -3,7 +3,7 @@ import SwiftUI
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
 /// message, a quote of an earlier one and a link's preview; a conversation's row in a list of them; the bar above the
-/// composer for a reply or an edit; and the title of a conversation with one person.
+/// composer for a reply or an edit; the title of a conversation with one person; and the bar of a voice recording.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -48,6 +48,8 @@ enum ChatSample: String, CaseIterable {
     case quoteBarEdit
     case personTitle
     case personTitleComposing
+    case recordingBar
+    case recordingBarPaused
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -192,8 +194,26 @@ struct ChatSampleView: View {
         case .personTitleComposing:
             PersonTitle(Self.author, presence: .composing(.text)) {}
                 .frame(width: Self.width)
+        case .recordingBar:
+            RecordingBar(phase: .locked(since: Self.moment), levels: Self.recordingLevels, onDelete: {}, onPause: {})
+                .frame(width: Self.width)
+        case .recordingBarPaused:
+            RecordingBar(
+                phase: Self.pausedRecording,
+                levels: Self.recordingLevels,
+                onDelete: {},
+                onResume: {},
+                onSend: {}
+            )
+            .frame(width: Self.width)
         }
     }
+
+    /// A recording's levels, loud in the middle.
+    static let recordingLevels: [Double] = [0.1, 0.3, 0.7, 0.9, 0.6, 0.4, 0.2, 0.5, 0.8, 0.3, 0.1]
+
+    /// A recording on hold, 21 seconds long.
+    static let pausedRecording = RecordingPhase.paused(length: .seconds(21))
 
     /// A conversation with three unread, one of them mentioning the person, with someone online.
     static let unreadThread = ThreadSummary(

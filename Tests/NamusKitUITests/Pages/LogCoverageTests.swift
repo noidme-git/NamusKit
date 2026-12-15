@@ -306,6 +306,7 @@ extension LogCoverageTests {
         case .callControls: driveCallControls(log)
         case .participantGrid: driveParticipantGrid(log)
         case .profileCard: driveProfileCard(log)
+        case .recordingBar: driveRecordingBar(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

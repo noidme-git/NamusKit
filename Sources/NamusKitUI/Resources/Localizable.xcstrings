@@ -4442,6 +4442,35 @@
         }
       }
     },
+    "Delete recording" : {
+      "comment" : "The button beside a voice message being recorded that throws the recording away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete recording"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग हटाएं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவை நீக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్‌ను తొలగించండి"
+          }
+        }
+      }
+    },
     "Deliver to %@" : {
       "comment" : "The postal code a product's delivery was checked for, beside a Change button: Deliver to 560001.",
       "localizations" : {
@@ -7090,6 +7119,35 @@
         }
       }
     },
+    "Pause recording" : {
+      "comment" : "The button beside a voice message being recorded that puts the recording on hold.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause recording"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग रोकें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவை இடைநிறுத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్‌ను పాజ్ చేయండి"
+          }
+        }
+      }
+    },
     "Pay on delivery" : {
       "comment" : "A label beside whether the person can pay when the product is delivered, such as cash on delivery, after checking a postal code: Available or Unavailable.",
       "localizations" : {
@@ -7931,6 +7989,35 @@
         }
       }
     },
+    "Recording paused" : {
+      "comment" : "What VoiceOver calls a voice message on hold while it's recorded, before its length.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording paused"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग रुकी है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவு இடைநிறுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్ పాజ్ అయింది"
+          }
+        }
+      }
+    },
     "Recording video" : {
       "comment" : "What VoiceOver announces as a camera starts recording a video.",
       "localizations" : {
@@ -8304,6 +8391,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అభ్యర్థన పంపబడింది"
+          }
+        }
+      }
+    },
+    "Resume recording" : {
+      "comment" : "The button beside a voice message on hold that goes on recording it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume recording"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग फिर शुरू करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவைத் தொடர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్‌ను కొనసాగించండి"
           }
         }
       }
@@ -9096,6 +9212,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సైజ్ చార్ట్"
+          }
+        }
+      }
+    },
+    "Slide to cancel" : {
+      "comment" : "The hint beside a voice message being recorded while a finger holds the record button: moving the finger away throws the recording away. VoiceOver doesn't read it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide to cancel"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रद्द करने के लिए खिसकाएं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ரத்துசெய்ய நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రద్దు చేయడానికి జరపండి"
           }
         }
       }

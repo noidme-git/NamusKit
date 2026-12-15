@@ -109,6 +109,7 @@ extension Theme.Components {
     ///   - participantGrid: How a call's grid of people spaces its tiles and sizes your own and the row under someone
     ///     shown large.
     ///   - profileCard: How a person's card pads and spaces the details under the photos.
+    ///   - recordingBar: How a voice recording's bar pads and spaces its parts.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -215,7 +216,8 @@ extension Theme.Components {
         filterSheet: FilterSheetTokens = FilterSheetTokens(),
         callControls: CallControlsTokens = CallControlsTokens(),
         participantGrid: ParticipantGridTokens = ParticipantGridTokens(),
-        profileCard: ProfileCardTokens = ProfileCardTokens()
+        profileCard: ProfileCardTokens = ProfileCardTokens(),
+        recordingBar: RecordingBarTokens = RecordingBarTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -323,5 +325,6 @@ extension Theme.Components {
         self.callControls = callControls
         self.participantGrid = participantGrid
         self.profileCard = profileCard
+        self.recordingBar = recordingBar
     }
 }

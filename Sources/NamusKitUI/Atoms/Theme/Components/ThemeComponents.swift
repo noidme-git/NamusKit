@@ -246,6 +246,8 @@ extension Theme {
         public var participantGrid = ParticipantGridTokens()
         /// How a person's card pads and spaces the details under the photos: ``ProfileCard``.
         public var profileCard = ProfileCardTokens()
+        /// How a voice recording's bar pads and spaces its parts: ``RecordingBar``.
+        public var recordingBar = RecordingBarTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

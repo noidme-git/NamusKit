@@ -24,7 +24,7 @@ import SwiftUI
 ///
 /// - Made of: bars on one canvas, in the accent's colour and the palette's colour for marks, sized by the theme's
 ///   density and shaped by its corners.
-/// - Used by: ``VoiceClipPlayer``, and an app's own voice clip players and recorders.
+/// - Used by: ``RecordingBar``, ``VoiceClipPlayer``, and an app's own voice clip players and recorders.
 public struct WaveformBars: View {
     private let levels: [Double]
     private let progress: Double

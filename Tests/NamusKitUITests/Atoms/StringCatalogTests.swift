@@ -122,7 +122,9 @@ struct StringCatalogTests {
         // A call's grid of people: VoiceOver's hints on a tile.
         "Shows this person large", "Shows everyone again",
         // A person's card: the button that opens the whole profile.
-        "View profile"
+        "View profile",
+        // A voice recording's bar.
+        "Delete recording", "Pause recording", "Resume recording", "Recording paused", "Slide to cancel"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

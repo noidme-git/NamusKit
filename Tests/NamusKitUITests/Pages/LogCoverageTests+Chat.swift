@@ -37,6 +37,8 @@ extension LogCoverageTests {
             .writes(.quoteBar)
         case .personTitle, .personTitleComposing:
             .writes(.personTitle)
+        case .recordingBar, .recordingBarPaused:
+            .writes(.recordingBar)
         }
     }
 
