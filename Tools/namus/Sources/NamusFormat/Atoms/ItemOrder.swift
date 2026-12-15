@@ -45,8 +45,8 @@ enum ItemOrder: Hashable {
         return names.map { rank[$0] ?? 0 }
     }
 
-    /// The rank of a member by the table of 6.7, or nil for a statement: in a member block, a component's root
-    /// view (group 8); in a function's block, its statements.
+    /// The rank of a member by the table of 6.7, or nil for a statement: in a member block, the root view of a
+    /// screen or a component, first in group 8; in a function's block, its statements.
     private static func memberRank(of kind: SyntaxKind, keyword: String?) -> Int? {
         switch kind {
         case .property: 10
@@ -60,7 +60,7 @@ enum ItemOrder: Hashable {
         case .actionMember: 61
         case .alertMember: 62
         case .entry: 70
-        case .regionMember: keyword == "bottom" ? 83 : keyword == "toolbar" ? 82 : 81
+        case .regionMember: keyword == "bottom" ? 82 : 81
         case .previewMember: 90
         case .promptText: keyword == "asks" ? 101 : 100
         case .says: 110

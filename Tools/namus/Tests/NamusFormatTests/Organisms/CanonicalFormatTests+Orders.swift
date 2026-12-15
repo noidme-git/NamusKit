@@ -3,6 +3,35 @@
 extension CanonicalFormatTests {
     static let orderCases: [Case] = [
         Case(
+            description: "6.7 group 8: the root view, then `toolbar`, then `bottom`",
+            written: """
+                screen A() {
+                  bottom {
+                    Text("b")
+                  }
+                  toolbar {
+                    Text("t")
+                  }
+                  Text("a")
+                }
+
+                """,
+            canonical: """
+                screen A() {
+                  Text("a")
+
+                  toolbar {
+                    Text("t")
+                  }
+
+                  bottom {
+                    Text("b")
+                  }
+                }
+
+                """
+        ),
+        Case(
             description: "6.6: modifiers print in the order a runtime applies them, then `fallback` and `id`, then "
                 + "any other name in code point order; two with one name keep their order",
             written: """
