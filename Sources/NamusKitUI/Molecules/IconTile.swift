@@ -18,8 +18,8 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon``'s glyph on a filled shape: a circle, a square with the theme's small corners, or the shape a
 ///   component gives it.
-/// - Used by: ``FeatureRow``'s and ``PlaceRow``'s symbols, ``ActionTile``'s symbol while it's on, and an app's
-///   settings rows and permission screens.
+/// - Used by: ``FeatureRow``'s and ``PlaceRow``'s symbols, ``ActionTile``'s symbol while it's on, ``OutcomeTemplate``'s
+///   status, and an app's settings rows and permission screens.
 public struct IconTile: View {
     /// What a tile's shape is filled with, and so the colour of the glyph on it.
     enum Fill: Hashable {

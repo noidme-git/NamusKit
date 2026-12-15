@@ -95,7 +95,8 @@ WindowGroup {
 
 A screen's ``ContentPhase`` says where its content is: loading, loaded, empty, failed, or offline with the date it
 was last updated. The app's data source works it out and hands it to a template, which draws placeholders, the app's
-own empty and failure content, or a bar saying it's offline over the content it last had.
+own empty and failure content, or a bar saying it's offline over the content it last had. An ``OutcomeStatus`` says
+where something people asked for stands, such as a payment: done, failed, or pending until the app's server knows.
 
 ### Honest values
 
@@ -185,3 +186,4 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 ### Screens
 
 - ``ContentPhase``
+- ``OutcomeStatus``

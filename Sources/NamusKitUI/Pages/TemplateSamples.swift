@@ -3,7 +3,7 @@ import SwiftUI
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
-/// field in error; and a search, with results and before anything is typed.
+/// field in error; a search, with results and before anything is typed; and an order's outcome.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -18,6 +18,7 @@ enum TemplateSample: String, CaseIterable {
     case formTemplate
     case searchTemplate
     case searchTemplateIdle
+    case outcomeTemplate
 }
 
 /// The fields of the form sample.
@@ -115,6 +116,9 @@ struct TemplateSampleView: View {
         case .infoTemplate, .settingsTemplate, .formTemplate, .searchTemplate, .searchTemplateIdle:
             pageSample
                 .frame(width: Self.width, height: Self.height)
+        case .outcomeTemplate:
+            screenSample
+                .frame(width: Self.width, height: Self.height)
         }
     }
 
@@ -198,8 +202,34 @@ struct TemplateSampleView: View {
                 }
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
-             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate:
-            // Drawn by the body itself.
+             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate:
+            // Drawn by the body itself or as a screen.
+            EmptyView()
+        }
+    }
+
+    /// The samples of the templates that take the screen for one purpose.
+    @ViewBuilder
+    private var screenSample: some View {
+        switch sample {
+        case .outcomeTemplate:
+            OutcomeTemplate(
+                String("Order placed"),
+                status: .success,
+                detail: Text(verbatim: "We'll tell you when it's on its way.")
+            ) {
+                ListRow(Text(verbatim: "Order"), trailing: { Text(verbatim: "#40213") })
+                ListRow(Text(verbatim: "Total"), trailing: { Text(verbatim: "₹1,240") })
+            } bar: {
+                ActionBar(
+                    primary: BarAction(Text(verbatim: "Done")) {},
+                    secondary: BarAction(Text(verbatim: "View order")) {}
+                )
+            }
+        case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
+             .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
+             .formTemplate, .searchTemplate, .searchTemplateIdle:
+            // Drawn by the body itself or as a page.
             EmptyView()
         }
     }

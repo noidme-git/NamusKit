@@ -8155,6 +8155,93 @@
         }
       }
     },
+    "outcome-template.failure" : {
+      "comment" : "The name of the cross at the top of a screen saying something people asked for, such as a payment, didn't go through.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विफल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தோல்வி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విఫలమైంది"
+          }
+        }
+      }
+    },
+    "outcome-template.pending" : {
+      "comment" : "The name of the clock at the top of a screen saying something people asked for isn't settled yet, such as a payment the bank is still checking.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लंबित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிலுவையில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పెండింగ్‌లో ఉంది"
+          }
+        }
+      }
+    },
+    "outcome-template.success" : {
+      "comment" : "The name of the check at the top of a screen saying something people asked for, such as a payment, went through.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Success"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सफल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வெற்றி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విజయవంతం"
+          }
+        }
+      }
+    },
     "page-indicator.name" : {
       "comment" : "VoiceOver's name for the dots that show which page of several shows; its value is 2 of 6.",
       "localizations" : {

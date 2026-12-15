@@ -14,6 +14,7 @@ extension LogCoverageTests {
         case .settingsTemplate: .writes(.settingsTemplate)
         case .formTemplate: .writes(.formTemplate)
         case .searchTemplate, .searchTemplateIdle: .writes(.searchTemplate)
+        case .outcomeTemplate: .writes(.outcomeTemplate)
         }
     }
 
@@ -267,6 +268,31 @@ extension LogCoverageTests {
             Written(.notice, "disappeared"),
             Written(.info, "scopeChosen index=1"),
             Written(.info, "resultOpened section=0 index=1")
+        ]
+    }
+
+    /// Draws an ``OutcomeTemplate`` pending, then settled, then gone; then refreshes it through the seam its wait
+    /// calls.
+    static func driveOutcomeTemplate(_ log: Log) -> [Written] {
+        func outcome(_ status: OutcomeStatus, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                OutcomeTemplate(appText, status: status, detail: Text(verbatim: appText)) {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(outcome(.pending))
+        stage.show(outcome(.success))
+        stage.show(outcome(.success, isShown: false))
+        OutcomeTemplateEvents(log: log).refreshed(.success)
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "outcome status=pending"),
+            Written(.notice, "outcome status=success"),
+            Written(.notice, "disappeared"),
+            Written(.debug, "refreshed status=success")
         ]
     }
 }

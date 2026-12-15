@@ -105,7 +105,10 @@ struct StringCatalogTests {
         // save's message: "Discard" and "Keep" read otherwise elsewhere.
         "form-template.discard": "Discard Changes", "form-template.keep-editing": "Keep Editing",
         "form-template.discard-question": "Discard your changes?", "form-template.problems %lld": "%lld fields to fix",
-        "form-template.save-failed": "Couldn't save. Try again."
+        "form-template.save-failed": "Couldn't save. Try again.",
+        // An outcome's status, as its symbol is named: "Failed" and "Pending" read otherwise on a message or a step.
+        "outcome-template.success": "Success", "outcome-template.failure": "Failed",
+        "outcome-template.pending": "Pending"
     ]
 
     let catalog: StringCatalog

@@ -17,11 +17,12 @@ extension View {
     /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``ChipGroup``, ``CodeGroupsText``,
     ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``ExpandableText``, ``FactRow``, ``FeatureRow``,
     ///   ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``ListRow``,
-    ///   ``MatchHighlightText``, ``NumberPad``, ``OriginalPriceText``, ``PlaceRow``, ``PollOptionRow``, ``PriceLabel``,
-    ///   ``PriceText``, ``QuantityStepper``, ``QuotaMeter``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``,
-    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``,
-    ///   ``SettingsTemplate``, ``SharedContactCard``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``,
-    ///   ``StockStatusText``, ``ThemePicker``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
+    ///   ``MatchHighlightText``, ``NumberPad``, ``OriginalPriceText``, ``OutcomeTemplate``, ``PlaceRow``,
+    ///   ``PollOptionRow``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``, ``QuotaMeter``, ``RangeSlider``,
+    ///   ``RatingIndicator``, ``ReceiptRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``,
+    ///   ``SearchTemplate``, ``SectionHeader``, ``SettingsTemplate``, ``SharedContactCard``, ``SortMenu``,
+    ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``ThemePicker``, ``Toast``, ``VoiceClipPlayer``,
+    ///   and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

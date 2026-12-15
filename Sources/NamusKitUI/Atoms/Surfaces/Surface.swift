@@ -48,8 +48,8 @@ extension View {
     ///   ``ShutterButton``, ``SuggestionChips``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``,
     ///   ``TransferOverlay``, ``TypingIndicator``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, the
     ///   templates ``DetailTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
-    ///   ``SearchTemplate``, ``SettingsTemplate`` and ``StepFlowTemplate``, for a screen's background, its pinned bar
-    ///   and the cards of grouped sections, and an app's own cards, panels and bars.
+    ///   ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate`` and ``StepFlowTemplate``, for a screen's
+    ///   background, its pinned bar and the cards of grouped sections, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

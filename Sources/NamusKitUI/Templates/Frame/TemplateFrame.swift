@@ -106,11 +106,11 @@ struct TemplateFrame<
         case .loaded, .offline:
             content(arrangement)
         case .empty:
-            TemplateMessage(inset: arrangement.readableInset(in: arrangement.width)) {
+            TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 empty
             }
         case .failed:
-            TemplateMessage(inset: arrangement.readableInset(in: arrangement.width)) {
+            TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 failure
             }
         }
@@ -173,22 +173,6 @@ struct TemplateOfflineBar: View {
         }
         .bannerStyle(.bar)
         .bannerAnnounces(.whenFirstShown)
-    }
-}
-
-/// The app's empty or failure content, at the readable width in the middle of a scroll view, so a pull to refresh
-/// reaches it and it scrolls where it's taller than the screen.
-private struct TemplateMessage<Message: View>: View {
-    let inset: CGFloat
-    @ViewBuilder let message: Message
-
-    var body: some View {
-        ScrollView {
-            message
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, inset)
-        }
-        .defaultScrollAnchor(.center, for: .alignment)
     }
 }
 
