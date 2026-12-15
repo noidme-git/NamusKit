@@ -63,9 +63,7 @@ struct CheckCommandTests {
         #expect(result.output == """
             app.nms:1:5: error N0403 missingProperty: The manifest has neither a `root` nor `tab` entries. Add one \
             of them.
-            app.nms:1:5: error N0403 missingProperty: The manifest has no `locales`. Add it.
             app.nms:1:5: error N0403 missingProperty: The manifest has no `sourceLocale`. Add it.
-            app.nms:1:5: error N0403 missingProperty: The manifest has no `stringTable`. Add it.
             app.nms:1:5: error N0403 missingProperty: The manifest has no `theme`. Add it.
             screens/Cart.nms:2:17: error N1036 missingLineBreak: Two items on one line: `bottom` starts another. \
             Put each on its own line.
