@@ -77,7 +77,12 @@ extension FileChecker {
         case .typeName(.type)?:
             reportLater("building a record of the project in an expression", at: calleeNode.span)
             return nil
-        case .typeName?, .value?:
+        case .typeName(let named)?:
+            report(.wrongCallee, at: calleeNode.span, rule: "8.9.1", found: calleeNode.text, "`\(calleeNode.text)` is "
+                   + "\(named.kind), which no expression calls: it calls a function, or builds the built-in record "
+                   + "its property takes.")
+            return nil
+        case .value?:
             report(.wrongCallee, at: calleeNode.span, rule: "8.5.6", "This names no function, and no value can be "
                    + "called.")
             return nil

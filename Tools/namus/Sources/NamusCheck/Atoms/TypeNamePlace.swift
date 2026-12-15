@@ -1,8 +1,9 @@
 import NamusSyntax
 
 /// A place where a TypeName call stands, by the table of spec 8.9.1: which kinds of TypeName it takes, and the code
-/// of a name nothing declares there (8.4.3). A TypeName call anywhere else, a property whose table names a built-in
-/// record aside, is N1107, which the check of expressions reports (8.5.6).
+/// of a name nothing declares there (8.4.3). The table's last row, a property whose table names a built-in record,
+/// takes that record by its name, since a built-in record is in no scope (8.5.1); there, as in every place the
+/// table doesn't list, a call of any other TypeName is an expression's, which the check of calls reports (N1107).
 enum TypeNamePlace: Hashable, Sendable {
     /// A view statement, which draws an atom or a component (8.10).
     case view

@@ -106,6 +106,29 @@ struct TypeNameCallTests {
         #expect(firstError(root.files, vocabulary: vocabulary) == "N1107 app.nms 4:9")
     }
 
+    // MARK: - A property whose table names a built-in record
+
+    /// The corpus backend with a `writeBudget` of `value`.
+    private static func budget(_ value: String) -> (app: String, files: [String: String]) {
+        manifest("    route: .direct\n", "    route: .direct\n    writeBudget: \(value)\n")
+    }
+
+    @Test func aComponentGivenAsABuiltInRecordIsN1107AtItsCallee() {
+        let budget = Self.budget("Card()")
+        #expect(firstError(budget.files) == "N1107 app.nms " + position(of: "Card()", in: budget.app))
+    }
+
+    /// Built-in records are in no scope (8.5.1): another TypeName nothing declares is N0312, as in any place but a
+    /// view call and a screen's (8.4.3).
+    @Test func aTypeNameNothingDeclaresGivenAsABuiltInRecordIsN0312AtIt() {
+        let budget = Self.budget("Budget(burst: 1, refillPerSecond: 1)")
+        #expect(firstError(budget.files) == "N0312 app.nms " + position(of: "Budget(", in: budget.app))
+    }
+
+    @Test func theBuiltInRecordItsTableNamesIsBuilt() {
+        #expect(firstError(Self.budget("WriteBudget(burst: 1, refillPerSecond: 1)").files) == nil)
+    }
+
     // MARK: - A view statement
 
     @Test(arguments: ["Line(id: \"a\")", "Tone()"])

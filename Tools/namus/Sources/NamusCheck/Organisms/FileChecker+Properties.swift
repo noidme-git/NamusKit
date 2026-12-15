@@ -182,14 +182,16 @@ extension FileChecker {
         return true
     }
 
-    /// A call of a built-in record, its fields labelled (8.5.1); another value is N0401 by the rule of `rule`, the
-    /// section of the table whose property takes it.
+    /// A call of the built-in record `record`, its fields labelled (8.5.1), which only a property whose table names it
+    /// builds (8.9.1). Any other value is an expression, checked as one: a call of another TypeName is N1107 at its
+    /// callee, and one of a TypeName nothing declares N0312 (8.4.3). A value that checks is N0401 by the rule of
+    /// `rule`, the section of the table whose property takes it.
     private mutating func builtInRecord(
         _ node: SyntaxNode, _ record: BuiltInRecord, rule: String, in scope: LocalScope
     ) {
         guard node.kind == .callExpression, let calleeNode = node.nodes.first,
               calleeNode.tokens.count == 1, calleeNode.tokens.first.map(text) == record.rawValue else {
-            _ = mismatch(node, "`\(record.rawValue)(…)`", rule: rule)
+            if value(node, in: scope) != nil { _ = mismatch(node, "`\(record.rawValue)(…)`", rule: rule) }
             return
         }
         let fields = (PropertyTables.records[record] ?? []).map {
