@@ -47,7 +47,8 @@ import SwiftUI
 ///   option shown, between ``Separator``s on the card `surface(_:)`; an ``EmptyState`` where nothing is found; and
 ///   above them the title and the count in text roles, with a ``TextMarkRoom``, and "Clear all" in the
 ///   ``TextButtonStyle``.
-/// - Used by: an app's filters, preferences and pickers of long lists, such as communities, languages or countries.
+/// - Used by: ``FacetSection``, and an app's filters, preferences and pickers of long lists, such as communities,
+///   languages or countries.
 public struct OptionSearchList: View {
     private let title: Text
     private let options: [FilterFacet.Option]

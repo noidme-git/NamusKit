@@ -42,9 +42,9 @@ extension View {
     /// - Made of: the material, fill, edge and height the theme gives the role.
     /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AvatarStack``, ``Banner``,
     ///   ``CardSurfaceButtonStyle``, ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``,
-    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FactList``, ``FilterBar``,
-    ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``, ``IconButton``,
-    ///   ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
+    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``,
+    ///   ``FilterBar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``,
+    ///   ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
     ///   ``OptionSearchList``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``,
     ///   ``QuantityStepper``, ``RangeSlider``, ``ReactionPicker``, ``ReviewRow``, ``SearchField``,
     ///   ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``,

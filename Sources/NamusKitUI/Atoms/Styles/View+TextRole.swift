@@ -16,15 +16,15 @@ extension View {
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
     /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DeliveryCheck``,
-    ///   ``ExpandableText``, ``FactRow``, ``FeatureRow``, ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``,
-    ///   ``ListRow``, ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``NotificationRow``,
-    ///   ``NumberPad``, ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PeoplePicker``,
-    ///   ``PermissionPrompt``, ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``,
-    ///   ``ProductCard``, ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
-    ///   ``ReceiptRow``, ``ReportForm``, ``ReviewRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``,
-    ///   ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``, ``ShipmentTimeline``, ``SortMenu``,
-    ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``,
-    ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
+    ///   ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``, ``Footnote``, ``FormField``,
+    ///   ``GatedContent``, ``LinkCard``, ``ListRow``, ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``,
+    ///   ``NotificationRow``, ``NumberPad``, ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``,
+    ///   ``PeoplePicker``, ``PermissionPrompt``, ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``,
+    ///   ``PriceText``, ``ProductCard``, ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``,
+    ///   ``RatingIndicator``, ``ReceiptRow``, ``ReportForm``, ``ReviewRow``, ``RingGaugeStyle``,
+    ///   ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``, ``ShipmentTimeline``,
+    ///   ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``,
+    ///   ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

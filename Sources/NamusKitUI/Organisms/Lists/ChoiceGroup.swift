@@ -40,13 +40,15 @@ import SwiftUI
 ///
 /// - Made of: a ``ChoiceRow`` for each option, each a button with a ``SelectionMark`` and the app's content, between
 ///   ``Separator``s on the card `surface(_:)`, under the title in a text role, with a ``TextMarkRoom``.
-/// - Used by: ``ReportForm``'s reasons, and an app's payment, delivery slot, address and report pickers.
+/// - Used by: ``FacetSection``, ``ReportForm``'s reasons, and an app's payment, delivery slot, address and report
+///   pickers.
 public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
     private let title: Text
     private let options: [Option]
     private let selection: OptionSelection<Option.ID>
     private let disabledReason: (Option) -> Text?
     private let row: (Option) -> Row
+    private let showsTitle: Bool
 
     /// Creates a group of which one row may be chosen, titled by a localized string from the app's main bundle.
     ///
@@ -167,18 +169,24 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         )
     }
 
+    /// Creates a group choosing into `selection`.
+    ///
+    /// - Parameter showsTitle: Whether it draws its title above its rows: `false` under a heading that already names
+    ///   it, as a facet's section is. VoiceOver names the group by its title either way.
     init(
         title: Text,
         options: [Option],
         selection: OptionSelection<Option.ID>,
         row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text?
+        disabledReason: @escaping (Option) -> Text?,
+        showsTitle: Bool = true
     ) {
         self.title = title
         self.options = options
         self.selection = selection
         self.disabledReason = disabledReason
         self.row = row
+        self.showsTitle = showsTitle
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -189,12 +197,14 @@ public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
         let metrics = ChoiceGroupMetrics(theme.components.choiceGroup, in: theme)
         let chosen = selection.chosen
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            title
-                .textRole(.label)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textMarkRoom([.top, .horizontal])
-                .viewAccessibility(.hidden)
+            if showsTitle {
+                title
+                    .textRole(.label)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textMarkRoom([.top, .horizontal])
+                    .viewAccessibility(.hidden)
+            }
             VStack(spacing: 0) {
                 ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
                     if index > 0 {

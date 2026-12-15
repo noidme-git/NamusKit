@@ -1,0 +1,219 @@
+import NamusKitCore
+import SwiftUI
+
+/// What a facet's section chooses into, as the bindings its controls take; what it says and VoiceOver hears of a
+/// searchable facet; and what Clear does.
+///
+/// Pure value code but ``clear(_:facet:events:)``, which writes to the log. Every binding writes through the app's
+/// ``FilterSelection``, which fits each choice to its facet.
+enum FacetSectionLook {
+    /// What a searchable facet's row says is chosen.
+    enum ListSummary: Equatable {
+        /// Nothing: "None".
+        case none
+        /// One option, by its title.
+        case one(Text)
+        /// Several options, by how many: "3 chosen".
+        case several(Int)
+
+        /// What the row shows.
+        var text: Text {
+            switch self {
+            case .none: Text(FacetSectionLook.noneWords)
+            case .one(let title): title
+            case .several(let count): Text(FacetSectionLook.chosenWords(count))
+            }
+        }
+
+        /// What VoiceOver hears as the row's value.
+        var words: ViewAccessibility.Words {
+            switch self {
+            case .none: .kit(FacetSectionLook.noneWords)
+            case .one(let title): .given(title)
+            case .several(let count): .kit(FacetSectionLook.chosenWords(count))
+            }
+        }
+    }
+
+    /// The options chosen in `facet`, for chips or a list of which several may be chosen; setting them chooses them,
+    /// fitted to the facet, and setting none clears it.
+    static func chosenOptions(_ selection: Binding<FilterSelection>, facet: FilterFacet) -> Binding<Set<String>> {
+        Binding(
+            get: {
+                if case .options(let chosen) = selection.wrappedValue.choice(for: facet) { chosen } else { [] }
+            },
+            set: { chosen in
+                selection.wrappedValue.set(chosen.isEmpty ? nil : .options(chosen), for: facet)
+            }
+        )
+    }
+
+    /// The option chosen in `facet`, for chips or a list of which one may be chosen; nil clears it.
+    static func chosenOption(_ selection: Binding<FilterSelection>, facet: FilterFacet) -> Binding<String?> {
+        let chosen = chosenOptions(selection, facet: facet)
+        return Binding(
+            get: { chosen.wrappedValue.first },
+            set: { option in chosen.wrappedValue = option.map { [$0] } ?? [] }
+        )
+    }
+
+    /// The span chosen in the range facet `facet`, within `bounds`, for its slider: the whole range while it's
+    /// unfiltered. Setting it chooses the span, fitted onto the facet's steps, and the whole range clears it.
+    static func span(
+        _ selection: Binding<FilterSelection>,
+        facet: FilterFacet,
+        bounds: ClosedRange<Decimal>
+    ) -> Binding<ClosedRange<Double>> {
+        Binding(
+            get: {
+                let span = if case .range(let span) = selection.wrappedValue.choice(for: facet) { span } else { bounds }
+                return double(span.lowerBound)...double(span.upperBound)
+            },
+            set: { span in
+                selection.wrappedValue.set(.range(decimal(span.lowerBound)...decimal(span.upperBound)), for: facet)
+            }
+        )
+    }
+
+    /// The least ratings a rating facet offers, highest first: each from just below the top of a scale of `maximum`
+    /// down to one, and one alone on a scale of one or none.
+    static func ratings(maximum: Int) -> [Int] {
+        Array((1...max(maximum - 1, 1)).reversed())
+    }
+
+    /// The least rating chosen in `facet`; nil clears it.
+    static func minimumRating(_ selection: Binding<FilterSelection>, facet: FilterFacet) -> Binding<Int?> {
+        Binding(
+            get: {
+                if case .minimumRating(let rating) = selection.wrappedValue.choice(for: facet) { rating } else { nil }
+            },
+            set: { rating in
+                selection.wrappedValue.set(rating.map(FilterSelection.Choice.minimumRating), for: facet)
+            }
+        )
+    }
+
+    /// Whether the toggle facet `facet` is on; turning it off clears it.
+    static func isOn(_ selection: Binding<FilterSelection>, facet: FilterFacet) -> Binding<Bool> {
+        Binding(
+            get: { selection.wrappedValue.choice(for: facet) == .toggledOn },
+            set: { isOn in selection.wrappedValue.set(isOn ? .toggledOn : nil, for: facet) }
+        )
+    }
+
+    /// What Clear does: writes it, then clears `facet` alone.
+    static func clear(_ selection: Binding<FilterSelection>, facet: FilterFacet, events: FacetSectionEvents) {
+        events.cleared(facetID: facet.id)
+        selection.wrappedValue.set(nil, for: facet)
+    }
+
+    /// What a searchable facet's row says of `chosen` among `options`: None, the one option's title, or how many.
+    /// Identifiers the facet doesn't have count for nothing.
+    static func summary(chosen: Set<String>, options: [FilterFacet.Option]) -> ListSummary {
+        let titles = options.filter { chosen.contains($0.id) }.map(\.title)
+        return switch titles.count {
+        case 0: .none
+        case 1: .one(titles[0])
+        default: .several(titles.count)
+        }
+    }
+
+    /// What VoiceOver hears of a searchable facet's row: one button, named by the facet's `title`, with what's chosen
+    /// as its value.
+    static func listAccessibility(title: Text, summary: ListSummary) -> ViewAccessibility {
+        ViewAccessibility(label: .words(.given(title)), value: summary.words)
+    }
+
+    /// `value`, a slider's number, as the decimal people read: the shortest that reads back as it, so 0.1 is 0.1, not
+    /// the binary fraction nearest it.
+    static func decimal(_ value: Double) -> Decimal {
+        Decimal(string: String(value), locale: Locale(identifier: "en_US_POSIX")) ?? Decimal(value)
+    }
+
+    /// `value`, a facet's number, as a slider's.
+    static func double(_ value: Decimal) -> Double {
+        NSDecimalNumber(decimal: value).doubleValue
+    }
+
+    /// "None": a searchable facet's row while nothing in it is chosen.
+    static var noneWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "None",
+            bundle: #bundle,
+            comment: """
+                Under the title of a long list people search and choose from, such as languages, in a filter or a \
+                preference: nothing in it is chosen yet. Tapping it opens the list.
+                """
+        )
+    }
+
+    /// "3 chosen": how many of a searchable facet's options are chosen, in the form the number needs.
+    static func chosenWords(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) chosen",
+            bundle: #bundle,
+            comment: """
+                Under the title of a long list people search and choose from, such as languages, in a filter or a \
+                preference: how many options in it are chosen, such as 3. Tapping it opens the list.
+                """
+        )
+    }
+
+    /// "4 and up": a least rating a rating facet offers, after the symbols filled to it.
+    static func andUpWords(_ rating: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(rating) and up",
+            bundle: #bundle,
+            comment: """
+                A choice in a filter of ratings, after stars filled to it: things rated this many stars or more, \
+                such as 4 and up.
+                """
+        )
+    }
+}
+
+/// A facet's section's spacing where it's drawn: its tokens over the theme's.
+struct FacetSectionMetrics: Hashable {
+    /// The space between the facet's heading and its control.
+    let spacing: CGFloat
+
+    /// The metrics of a facet's section with `tokens` in `theme`.
+    init(_ tokens: FacetSectionTokens, in theme: ResolvedTheme) {
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
+    }
+}
+
+/// What a facet's section writes to the log, under "ui.facet-section": each change of the facet's choice, Clear, and
+/// a searchable facet's list showing and going, each with the facet's identifier redacted. Never a title, an option
+/// or a value.
+struct FacetSectionEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.facet-section"
+
+    /// Events written to `log`, under the section's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// The facet's choice changed, by a person or by the app.
+    func changed(facetID: String) {
+        log.debug("changed facet=\(redacted: facetID)")
+    }
+
+    /// A person cleared the facet.
+    func cleared(facetID: String) {
+        log.info("cleared facet=\(redacted: facetID)")
+    }
+
+    /// A searchable facet's long list showed.
+    func listShown(facetID: String) {
+        log.notice("listShown facet=\(redacted: facetID)")
+    }
+
+    /// A searchable facet's long list went: Back, or gone with its screen.
+    func listDismissed(facetID: String) {
+        log.notice("listDismissed facet=\(redacted: facetID)")
+    }
+}

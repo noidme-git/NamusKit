@@ -279,6 +279,7 @@ extension LogCoverageTests {
         case .ratingBreakdown: driveRatingBreakdown(log)
         case .swatchPicker: driveSwatchPicker(log)
         case .filterBar: driveFilterBar(log)
+        case .facetSection: driveFacetSection(log)
         case .carousel: driveCarousel(log)
         case .quoteBlock: driveQuoteBlock(log)
         case .linkCard: driveLinkCard(log)

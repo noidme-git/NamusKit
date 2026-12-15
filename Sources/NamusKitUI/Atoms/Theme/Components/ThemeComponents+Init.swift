@@ -95,6 +95,7 @@ extension Theme.Components {
     ///   - deliveryCheck: How a delivery check spaces its field, its button and its estimate.
     ///   - productGallery: How a product's gallery spaces its pages and its strip of small pictures.
     ///   - reviewRow: How a review's row spaces its parts and draws its photos.
+    ///   - facetSection: How a facet's section spaces its heading and its control.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -188,7 +189,8 @@ extension Theme.Components {
         variantPicker: VariantPickerTokens = VariantPickerTokens(),
         deliveryCheck: DeliveryCheckTokens = DeliveryCheckTokens(),
         productGallery: ProductGalleryTokens = ProductGalleryTokens(),
-        reviewRow: ReviewRowTokens = ReviewRowTokens()
+        reviewRow: ReviewRowTokens = ReviewRowTokens(),
+        facetSection: FacetSectionTokens = FacetSectionTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -283,5 +285,6 @@ extension Theme.Components {
         self.deliveryCheck = deliveryCheck
         self.productGallery = productGallery
         self.reviewRow = reviewRow
+        self.facetSection = facetSection
     }
 }

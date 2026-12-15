@@ -29,8 +29,8 @@ import SwiftUI
 /// Don't use it for a share or a score that isn't a rating, such as a profile's completeness: that's a gauge.
 ///
 /// - Made of: ``RatingSymbol``s, the average in a text role, and a ``CountText``, inside a ``TextMarkRoom``.
-/// - Used by: ``ProductCard``, ``RatingBreakdown``, ``ReviewRow``, and an app's product cards and pages, seller and
-///   review summaries.
+/// - Used by: ``FacetSection``, ``ProductCard``, ``RatingBreakdown``, ``ReviewRow``, and an app's product cards and
+///   pages, seller and review summaries.
 public struct RatingIndicator: View {
     /// How much of a rating the indicator draws.
     public enum Style: Sendable, Hashable, CaseIterable {

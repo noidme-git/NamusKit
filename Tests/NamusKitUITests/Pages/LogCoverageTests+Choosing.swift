@@ -153,4 +153,41 @@ extension LogCoverageTests {
             Written(.info, "filtersOpened")
         ]
     }
+
+    /// Draws a searchable ``FacetSection`` whose choice the app changes, clears it through the seam its Clear calls,
+    /// then shows and closes the long list its row pushes.
+    static func driveFacetSection(_ log: Log) -> [Written] {
+        let options = [
+            FilterFacet.Option(id: appText, title: Text(verbatim: appText)),
+            FilterFacet.Option(id: "b", title: Text(verbatim: appText))
+        ]
+        let facet = FilterFacet(
+            id: appText,
+            title: Text(verbatim: appText),
+            kind: .options(options, allowsMultiple: true, isSearchable: true)
+        )
+        var filters = FilterSelection()
+        filters.set(.options([appText]), for: facet)
+        func section(_ selection: FilterSelection) -> some View {
+            FacetSection(facet, selection: .constant(selection)).log(log)
+        }
+        let stage = Stage(section(FilterSelection()))
+        stage.show(section(filters))
+        let selection = HeldValue(filters)
+        FacetSectionLook.clear(selection.binding, facet: facet, events: FacetSectionEvents(log: log))
+        func list(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                FacetOptionList(facet: facet, options: options, allowsMultiple: true, selection: selection.binding)
+            }
+            .log(log)
+        }
+        let lists = Stage(list(isShown: true))
+        lists.show(list(isShown: false))
+        return [
+            Written(.debug, "changed facet=<redacted>"),
+            Written(.info, "cleared facet=<redacted>"),
+            Written(.notice, "listShown facet=<redacted>"),
+            Written(.notice, "listDismissed facet=<redacted>")
+        ]
+    }
 }

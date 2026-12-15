@@ -209,7 +209,7 @@ enum SearchFieldLook {
 
     /// "Clear": another name Voice Control answers to for the clear button.
     static var otherClearName: Text {
-        Text("Clear", bundle: #bundle, comment: "Another name Voice Control answers to for the X in a search field.")
+        Text(KitWords.clear)
     }
 
     /// What submitting `text` does: writes how many characters it has to `events`, then runs `onSubmit`.

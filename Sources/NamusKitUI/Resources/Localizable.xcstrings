@@ -494,6 +494,83 @@
         }
       }
     },
+    "%lld and up" : {
+      "comment" : "A choice in a filter of ratings, after stars filled to it: things rated this many stars or more, such as 4 and up.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld and up"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld and up"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld और उससे ऊपर"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld और उससे ऊपर"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மற்றும் அதற்கு மேல்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மற்றும் அதற்கு மேல்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld మరియు అంతకంటే ఎక్కువ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld మరియు అంతకంటే ఎక్కువ"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld applied" : {
       "comment" : "VoiceOver's value for the button that opens the filters: how many filters apply, such as 3.",
       "localizations" : {
@@ -718,6 +795,83 @@
                 "stringUnit" : {
                   "state" : "needs_review",
                   "value" : "పరిమితి కంటే %lld అక్షరాలు ఎక్కువ"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld chosen" : {
+      "comment" : "Under the title of a long list people search and choose from, such as languages, in a filter or a preference: how many options in it are chosen, such as 3. Tapping it opens the list.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chosen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chosen"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld चुना गया"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld चुने गए"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld தேர்ந்தெடுக்கப்பட்டது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld தேர்ந்தெடுக்கப்பட்டன"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఎంచుకోబడింది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఎంచుకోబడ్డాయి"
                 }
               }
             }
@@ -3129,7 +3283,7 @@
       }
     },
     "Clear" : {
-      "comment" : "Another name Voice Control answers to for the X in a search field.",
+      "comment" : "The name of a button that clears one thing: beside a filter's title in a list of filters, it clears what's chosen in that filter alone. Also another name Voice Control answers to for the X in a search field, which empties it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5666,6 +5820,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫలితాలు లేవు"
+          }
+        }
+      }
+    },
+    "None" : {
+      "comment" : "Under the title of a long list people search and choose from, such as languages, in a filter or a preference: nothing in it is chosen yet. Tapping it opens the list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कोई नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எதுவும் இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఏదీ లేదు"
           }
         }
       }

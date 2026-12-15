@@ -219,6 +219,8 @@ extension Theme {
         public var productGallery = ProductGalleryTokens()
         /// How a review's row spaces its parts and draws its photos: ``ReviewRow``.
         public var reviewRow = ReviewRowTokens()
+        /// How a facet's section spaces its heading and its control: ``FacetSection``.
+        public var facetSection = FacetSectionTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

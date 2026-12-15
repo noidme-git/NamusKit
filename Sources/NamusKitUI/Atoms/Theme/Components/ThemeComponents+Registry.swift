@@ -118,7 +118,8 @@ extension Theme.Components {
         Registered("variantPicker", \.variantPicker) { $0.overridden(by: $1) },
         Registered("deliveryCheck", \.deliveryCheck) { $0.overridden(by: $1) },
         Registered("productGallery", \.productGallery) { $0.overridden(by: $1) },
-        Registered("reviewRow", \.reviewRow) { $0.overridden(by: $1) }
+        Registered("reviewRow", \.reviewRow) { $0.overridden(by: $1) },
+        Registered("facetSection", \.facetSection) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

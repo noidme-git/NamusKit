@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Close", "Copy",
 /// "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play", "Pause", "Mute", "Unmute",
-/// "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice message"), shared states ("Unavailable",
-/// "Unlimited", "Unread", "Pinned", "Couldn't play", "No results") and shared counts ("3 new", "3 left", "+2", "You can
-/// choose up to 5").
+/// "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice message"), shared states
+/// ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "No results") and shared counts ("3 new",
+/// "3 left", "+2", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -119,6 +119,19 @@ enum KitWords {
             "Pause",
             bundle: #bundle,
             comment: "The name of a button that pauses a voice message, a video or a piece of audio while it plays."
+        )
+    }
+
+    /// "Clear": the action that clears one thing, such as what's chosen in one filter, or the text in a search field.
+    static var clear: LocalizedStringResource {
+        LocalizedStringResource(
+            "Clear",
+            bundle: #bundle,
+            comment: """
+                The name of a button that clears one thing: beside a filter's title in a list of filters, it clears \
+                what's chosen in that filter alone. Also another name Voice Control answers to for the X in a search \
+                field, which empties it.
+                """
         )
     }
 

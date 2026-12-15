@@ -33,7 +33,8 @@ import SwiftUI
 ///
 /// - Made of: the kit's slider thumb (one or two), its filled track, and the title and values in text roles, with
 ///   a ``TextMarkRoom`` above and beside them.
-/// - Used by: ``MediaControls``, and an app's filters and preferences, and its distance and volume settings.
+/// - Used by: ``FacetSection``, ``MediaControls``, and an app's filters and preferences, and its distance and volume
+///   settings.
 public struct RangeSlider<Format: FormatStyle & Sendable>: View
 where Format.FormatInput == Double, Format.FormatOutput == String {
     private let title: Text
@@ -42,6 +43,8 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     private let format: Format
     /// How it behaves as a part of another control; nil for a slider of its own.
     private let part: RangeSliderPart?
+    /// Whether its title shows beside its values over the track.
+    private let showsTitle: Bool
 
     /// Creates a slider for a range, titled by a localized string from the app's main bundle.
     ///
@@ -150,20 +153,24 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     }
 
     /// Creates a slider of `selection`, titled by `title`, its values within `bounds` on steps of `step`, written by
-    /// `format`; `part` says how it behaves as a part of another control, nil for a slider of its own.
+    /// `format`; `part` says how it behaves as a part of another control, nil for a slider of its own. With
+    /// `showsTitle` false its values show over the track without its title, under a heading that already names it, as
+    /// a facet's section is; VoiceOver names its thumbs by the title either way.
     init(
         title: Text,
         selection: RangeSliderSelection,
         bounds: ClosedRange<Double>,
         step: Double,
         format: Format,
-        part: RangeSliderPart? = nil
+        part: RangeSliderPart? = nil,
+        showsTitle: Bool = true
     ) {
         self.title = title
         self.selection = selection
         scale = SliderScale(bounds: bounds, step: step)
         self.format = format
         self.part = part
+        self.showsTitle = showsTitle
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -185,7 +192,12 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         VStack(alignment: .leading, spacing: metrics.spacing) {
             if metrics.showsValues {
                 // Its top and sides are the slider's; the spacing under it already holds its marks.
-                RangeSliderHeader(title: title, values: values, format: format, isRange: selection.isRange)
+                RangeSliderHeader(
+                    title: showsTitle ? title : nil,
+                    values: values,
+                    format: format,
+                    isRange: selection.isRange
+                )
                     .textMarkRoom([.top, .horizontal])
             }
             GeometryReader { proxy in
@@ -304,11 +316,11 @@ enum RangeSliderLook {
     }
 }
 
-/// A slider's title and its values, written by its format, above the track: read by VoiceOver through the thumbs,
-/// which say the same.
+/// A slider's title, unless a heading above names it, and its values, written by its format, above the track: read by
+/// VoiceOver through the thumbs, which say the same.
 private struct RangeSliderHeader<Format: FormatStyle & Sendable>: View
 where Format.FormatInput == Double, Format.FormatOutput == String {
-    let title: Text
+    let title: Text?
     let values: SliderValues
     let format: Format
     let isRange: Bool
@@ -322,9 +334,11 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             stackedSpacing: theme.spacing.xxSmall
         )
         layout {
-            title
-                .textRole(.label)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if let title {
+                title
+                    .textRole(.label)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Group {
                 if isRange {
                     Text(

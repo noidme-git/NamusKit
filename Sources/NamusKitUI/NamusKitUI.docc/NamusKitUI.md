@@ -279,6 +279,7 @@ it's made of and what uses it.
 - ``DeliveryCheckTokens``
 - ``ProductGalleryTokens``
 - ``ReviewRowTokens``
+- ``FacetSectionTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -470,6 +471,7 @@ it's made of and what uses it.
 - ``SwatchPicker/Option``
 - ``FilterToken``
 - ``FilterBar``
+- ``FacetSection``
 - ``LoadedImage``
 - ``ActionBar``
 - ``BarAction``

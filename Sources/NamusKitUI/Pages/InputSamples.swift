@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
-/// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button and the lists people
-/// choose from.
+/// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button, the lists people
+/// choose from and a filter's sections.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -27,6 +27,10 @@ enum InputSample: String, CaseIterable {
     case optionSearchListSingle
     case variantPicker
     case variantPickerMissing
+    case facetSection
+    case facetSectionRange
+    case facetSectionRating
+    case facetSectionSearchable
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -159,6 +163,21 @@ struct InputSampleView: View {
             // After a tap on "Add to cart" with a colour and no size.
             VariantPicker(Self.variants, selection: .constant(["colour": "navy"]), showsMissing: true) {}
                 .frame(width: Self.rowWidth)
+        case .facetSection:
+            FacetSection(Self.facets[0], selection: .constant(Self.filters))
+                .frame(width: Self.rowWidth)
+        case .facetSectionRange:
+            FacetSection(Self.price, selection: .constant(Self.facetChoices))
+                .frame(width: Self.rowWidth)
+        case .facetSectionRating:
+            FacetSection(Self.rating, selection: .constant(Self.facetChoices))
+                .frame(width: Self.rowWidth)
+        case .facetSectionSearchable:
+            // Its row pushes the list in the stack around it, as a filters sheet's would.
+            NavigationStack {
+                FacetSection(Self.language, selection: .constant(Self.facetChoices))
+            }
+            .frame(width: Self.rowWidth, height: 160)
         }
     }
 
@@ -241,6 +260,25 @@ struct InputSampleView: View {
         FilterFacet.Option(id: "india", title: Text(verbatim: "India"), searchTerms: ["India", "भारत"]),
         FilterFacet.Option(id: "nepal", title: Text(verbatim: "Nepal"), searchTerms: ["Nepal"])
     ]
+    static let price = FilterFacet(
+        id: "price",
+        title: Text(verbatim: "Price"),
+        kind: .range(0...10_000, step: 500, format: .currency(code: "INR"))
+    )
+    static let rating = FilterFacet(id: "rating", title: Text(verbatim: "Rating"), kind: .minimumRating())
+    static let language = FilterFacet(
+        id: "language",
+        title: Text(verbatim: "Mother tongue"),
+        kind: .options(languages, allowsMultiple: true, isSearchable: true)
+    )
+    /// A price range, four stars and up, and two languages chosen.
+    static var facetChoices: FilterSelection {
+        var selection = FilterSelection()
+        selection.set(.range(1_000...5_000), for: price)
+        selection.set(.minimumRating(4), for: rating)
+        selection.set(.options(["hindi", "tamil"]), for: language)
+        return selection
+    }
     static var filters: FilterSelection {
         var selection = FilterSelection()
         selection.set(.options(["red"]), for: facets[0])

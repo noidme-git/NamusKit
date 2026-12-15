@@ -33,7 +33,7 @@ import SwiftUI
 ///
 /// - Made of: ``FilterFacet/Option``s as ``Chip``s drawn by ``ChipToggleStyle``, wrapped as a ``FlowStack`` wraps or in
 ///   a sideways scroll, and the title and count in text roles, with a ``TextMarkRoom`` above and beside them.
-/// - Used by: ``VariantPicker``, and an app's filters, preferences and pickers.
+/// - Used by: ``FacetSection``, ``VariantPicker``, and an app's filters, preferences and pickers.
 public struct ChipGroup<Accessory: View>: View {
     /// How a chip group lays out its chips.
     public enum Layout: Sendable, Hashable, CaseIterable {
@@ -48,6 +48,7 @@ public struct ChipGroup<Accessory: View>: View {
     private let selection: OptionSelection<String>
     private let layout: Layout
     private let accessory: Accessory
+    private let showsTitle: Bool
 
     /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized
     /// string from the app's main bundle.
@@ -210,18 +211,24 @@ public struct ChipGroup<Accessory: View>: View {
         self.init(title: title, options: options, selection: .single(selection), layout: layout, accessory: accessory())
     }
 
+    /// Creates a chip group choosing into `selection`.
+    ///
+    /// - Parameter showsTitle: Whether it draws its title, and the count beside it, above its chips: `false` under a
+    ///   heading that already names it, as a facet's section is. VoiceOver names the group by its title either way.
     init(
         title: Text,
         options: [FilterFacet.Option],
         selection: OptionSelection<String>,
         layout: Layout,
-        accessory: Accessory
+        accessory: Accessory,
+        showsTitle: Bool = true
     ) {
         self.title = title
         self.options = options
         self.selection = selection
         self.layout = layout
         self.accessory = accessory
+        self.showsTitle = showsTitle
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -241,18 +248,20 @@ public struct ChipGroup<Accessory: View>: View {
             stackedSpacing: theme.spacing.xxSmall
         )
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            header {
-                title
-                    .textRole(.label)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .viewAccessibility(.hidden)
-                if let limit = selection.limit {
-                    ChipGroupLook.count(chosen.count, of: limit)
-                        .monospacedDigit()
-                        .textRole(.secondary)
+            if showsTitle {
+                header {
+                    title
+                        .textRole(.label)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .viewAccessibility(.hidden)
+                    if let limit = selection.limit {
+                        ChipGroupLook.count(chosen.count, of: limit)
+                            .monospacedDigit()
+                            .textRole(.secondary)
+                    }
                 }
+                .textMarkRoom([.top, .horizontal])
             }
-            .textMarkRoom([.top, .horizontal])
             switch layout {
             case .wrapping:
                 FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: metrics.lineSpacing) {

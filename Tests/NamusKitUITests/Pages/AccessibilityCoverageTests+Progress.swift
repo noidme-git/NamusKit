@@ -155,6 +155,19 @@ extension AccessibilityCoverageTests {
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
         case .variantPicker, .variantPickerMissing:
             .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
+        case .facetSection:
+            .element(SectionHeaderLook.titleAccessibility)
+        case .facetSectionRange:
+            .element(RangeSliderLook.thumbAccessibility(
+                .lower,
+                title: Text(verbatim: "Price"),
+                value: 1_000,
+                format: FacetValueStyle(.currency(code: "INR"))
+            ))
+        case .facetSectionRating:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .facetSectionSearchable:
+            .element(FacetSectionLook.listAccessibility(title: Text(verbatim: "Mother tongue"), summary: .several(2)))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
