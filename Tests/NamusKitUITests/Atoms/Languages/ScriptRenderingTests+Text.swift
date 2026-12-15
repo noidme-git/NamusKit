@@ -71,7 +71,7 @@ extension ScriptRenderingTests {
     static let longAgo = Date(timeIntervalSince1970: 1_607_101_620)
 
     @Test(
-        "A time and a day are drawn in the script's own digits, and today in the language's own word",
+        "A time and a day are drawn in the script's own digits",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func timestampText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
@@ -82,9 +82,23 @@ extension ScriptRenderingTests {
                 .textMarkRoom()
             try ComponentScripts.expectNativeDigits(stamp, sample: sample, textSize: textSize, "\(style)")
         }
-        // Today has no digits: whatever day the test runs on, the style names it in a word.
+    }
+
+    /// Today has no digits: whatever day the test runs on, the style names it in a word, the language's own. Where
+    /// midnight passes before the drawings, each draws yesterday's word, which holds both checks alike; only midnight
+    /// falling between two of them, a few milliseconds apart, would part them.
+    @Test(
+        "Today is drawn in the language's own word, with no digits, inside its frame",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func timestampToday(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let today = TimestampText(.now, style: .day).textMarkRoom()
-        try ComponentScripts.expectInside(today, textSize: textSize, locale: sample.nativeDigits, "today")
+        let native = try ComponentScripts.expectInside(today, textSize: textSize, locale: sample.nativeDigits, "today")
+        let latin = try ScriptDrawing.draw(today, textSize: textSize, locale: sample.latinDigits)
+        #expect(!ScriptDrawing.differ(native, latin), "today is drawn without digits")
+        let english = try ScriptDrawing.draw(today, textSize: textSize, locale: Locale(identifier: "en_IN"))
+        #expect(ScriptDrawing.differ(native, english), "today is drawn in the language's word, not in English")
     }
 
     @Test(
