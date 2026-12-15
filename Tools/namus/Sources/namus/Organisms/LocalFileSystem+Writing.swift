@@ -21,15 +21,7 @@ extension LocalFileSystem: FileWriting {
         let opened = open(target, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
         guard opened >= 0 else { throw .failed("reading it", errno) }
         defer { close(opened) }
-        var info = stat()
-        guard fstat(opened, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw .namesNoFile }
-        guard info.st_nlink == 1 else {
-            throw WriteRefusal(reason: "another hard link names it, and that link would keep the old text")
-        }
-        guard faccessat(AT_FDCWD, target, W_OK, AT_EACCESS) == 0 else {
-            let code = errno
-            throw [EACCES, EPERM, EROFS].contains(code) ? .readOnly : .failed("checking it may be written", code)
-        }
+        let info = try Self.replaceable(target, opened: opened)
         let folder = (target as NSString).deletingLastPathComponent
         let name = (target as NSString).lastPathComponent
         var template = Array("\(folder)/.\(name).namus-XXXXXX".utf8CString)
@@ -47,6 +39,21 @@ extension LocalFileSystem: FileWriting {
         guard Self.isUnchanged(target, opened: opened, info: info, holding: original) else { throw .changed }
         guard rename(temporary, target) == 0 else { throw .failed("putting the new text in its place", errno) }
         isInPlace = true
+    }
+
+    /// The status of the file `opened` is open on, `target` being its path, when it may be replaced: a regular file
+    /// that no other hard link names, since that link would keep the old text, and that the user may write.
+    private static func replaceable(_ target: String, opened: Int32) throws(WriteRefusal) -> stat {
+        var info = stat()
+        guard fstat(opened, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw .namesNoFile }
+        guard info.st_nlink == 1 else {
+            throw WriteRefusal(reason: "another hard link names it, and that link would keep the old text")
+        }
+        guard faccessat(AT_FDCWD, target, W_OK, AT_EACCESS) == 0 else {
+            let code = errno
+            throw [EACCES, EPERM, EROFS].contains(code) ? .readOnly : .failed("checking it may be written", code)
+        }
+        return info
     }
 
     /// Gives the file `replacement` is open on what the file `original` is open on holds besides its bytes, `info`

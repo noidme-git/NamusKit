@@ -19,8 +19,7 @@ struct TokenTexts {
     /// For each token, the first printed token at it or after it.
     private var nextPrinted: [Int]
 
-    /// The brackets that close a CommaList: a FunctionType's `)` is followed by its `->` and result type, so a list's
-    /// closing bracket is the last of these among the tokens of the node that holds it.
+    /// The brackets that close a CommaList.
     private static let closingBrackets: Set<Punctuator?> = [.closeParenthesis, .closeBracket, .greaterThan]
 
     init(tree: LayoutTree, gaps: Gaps) {
@@ -44,10 +43,7 @@ struct TokenTexts {
             }
         }
         for node in tree.nodes.indices where ProductionRule(tree.kind(node)).isCommaList {
-            let closing = tree.childTokens(node).last { Self.closingBrackets.contains(tree.punctuator($0)) }
-            guard let closing else { continue }
-            let beforeClosing = tree.token(before: closing)
-            if tree.punctuator(beforeClosing) == .comma { isPrinted[beforeClosing] = false }
+            if let comma = Self.trailingComma(of: node, in: tree) { isPrinted[comma] = false }
         }
         for node in tree.nodes.indices where tree.kind(node) == .viewCall {
             let children = tree.childNodes(node)
@@ -59,6 +55,15 @@ struct TokenTexts {
             for token in tree.nodes[arguments].first...tree.nodes[arguments].last { isPrinted[token] = false }
         }
         measure(tree)
+    }
+
+    /// The comma just before the closing bracket of the CommaList `node`, when it has one. A FunctionType's `)` is
+    /// followed by its `->` and result type, so the closing bracket is the last one among the node's own tokens.
+    private static func trailingComma(of node: Int, in tree: LayoutTree) -> Int? {
+        guard let closing = tree.childTokens(node).last(where: { closingBrackets.contains(tree.punctuator($0)) })
+        else { return nil }
+        let beforeClosing = tree.token(before: closing)
+        return tree.punctuator(beforeClosing) == .comma ? beforeClosing : nil
     }
 
     /// Works out the spaces and the running widths.
