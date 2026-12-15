@@ -133,6 +133,8 @@ extension DiagnosticCode {
     static let duplicateImport = Self(1047, "duplicateImport")
     /// N1048: a member the declaration doesn't take, more of one than it takes, or `public` where it can't stand.
     static let notAllowedHere = Self(1048, "notAllowedHere")
+    /// N1053: a slot placement whose name is an action of its declaration; an action runs from an event (5.6).
+    static let actionInView = Self(1053, "actionInView")
 }
 
 // MARK: - Static rules (spec 8.13)

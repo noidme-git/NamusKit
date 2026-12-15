@@ -1,8 +1,8 @@
 import NamusSyntax
 
-/// The structure checks of 5.2 and 5.4, which a compiler applies after parsing (step 1 of 8.1): a file's
-/// declarations fit its kind (N1045), its name fits them (N1046), its imports differ (N1047), and each declaration
-/// holds only the members it takes (N1048). One function per rule.
+/// The structure checks of 5.2, 5.4 and 5.6, which a compiler applies after parsing (step 1 of 8.1): a file's
+/// declarations fit its kind (N1045), its name fits them (N1046), its imports differ (N1047), each declaration
+/// holds only the members it takes (N1048), and no view runs an action (N1053). One function per rule.
 enum StructureChecks {
     /// Applies the checks to every source file of `project` that reads without error.
     static func check(_ project: ReadProject, into findings: inout Findings) {
@@ -16,9 +16,24 @@ enum StructureChecks {
             duplicateImports(tree, into: &findings)
             for declaration in declarations {
                 members(of: declaration, in: tree, into: &findings)
+                actionsInViews(of: declaration, in: tree, into: &findings)
             }
         }
         namesThatDifferOnlyInCase(readable, into: &findings)
+    }
+
+    /// N1053: each slot placement whose name is an action of its declaration, at the name (5.6). A view draws; an
+    /// action runs from an event.
+    private static func actionsInViews(of declaration: SyntaxNode, in tree: SyntaxTree, into findings: inout Findings) {
+        let placements = ActionPlacements(of: declaration, in: tree)
+        for placement in placements.all(in: declaration, of: tree) {
+            guard let name = placement.ownTokens.first else { continue }
+            findings.report(Diagnostic(
+                .actionInView, file: tree.source.path, at: .span(tree.span(name)), rule: "5.6", found: tree.text(name),
+                message: "`\(tree.text(name))` is an action, and an action runs from an event, not in a view. Write "
+                    + "it in an `on` handler of the call: `on tap { \(tree.text(name))() }`."
+            ))
+        }
     }
 
     /// N1045: the first import or declaration that doesn't fit the file's kind.

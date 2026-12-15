@@ -74,6 +74,30 @@ struct StructureCheckTests {
         #expect(firstError(withCorpus(["Card.nms": text])) == "N1048 Card.nms 2:3")
     }
 
+    // MARK: - N1053: actions run from events
+
+    /// The screen `Notes`, with the state `saved` and the action `save`, then `views` as its root view.
+    private static func notes(_ views: String) -> [String: String] {
+        withCorpus(["Notes.nms": "screen Notes() {\n  state saved: bool plain = false\n\n  action save() {\n"
+            + "    saved = true\n  }\n\n" + views + "}\n"])
+    }
+
+    /// The errors of `files`, as each is written.
+    private static func errors(_ files: [String: String]) -> [String] {
+        checked(files).diagnostics.filter { $0.severity == .error }.map(written)
+    }
+
+    /// A slot placement whose name is an action of its declaration is N1053 at the name, a structure check (5.6).
+    /// The place it stands in is checked as if it were not there, and a place it leaves with no view is not
+    /// reported: the screen's root view, a call's content, a stack's children.
+    @Test func anActionWhereAViewGoesIsN1053AtItsNameAlone() {
+        #expect(Self.errors(Self.notes("  Button(\"Save\") {\n    save()\n  }\n")) == ["N1053 Notes.nms 9:5"])
+        #expect(Self.errors(Self.notes("  save()\n")) == ["N1053 Notes.nms 8:3"])
+        #expect(Self.errors(Self.notes("  VStack {\n    Text(\"Notes\")\n    save()\n  }\n"))
+            == ["N1053 Notes.nms 10:5"])
+        #expect(Self.errors(Self.notes("  Button(\"Save\") {\n    on tap { save() }\n  }\n")).isEmpty)
+    }
+
     // MARK: - N1006: the text rule
 
     @Test(arguments: [

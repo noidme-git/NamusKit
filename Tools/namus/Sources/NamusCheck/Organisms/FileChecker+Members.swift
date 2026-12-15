@@ -34,6 +34,7 @@ extension FileChecker {
         personsActions = PersonsActions()
         decisions = DecisionGraph()
         sensitiveRequests = []
+        actionPlacements = ActionPlacements(of: node, in: tree)
         switch kind {
         case .screen, .component: body(of: node, kind)
         case .app: manifest(node)

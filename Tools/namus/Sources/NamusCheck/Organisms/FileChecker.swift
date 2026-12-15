@@ -45,6 +45,9 @@ struct FileChecker {
     var decisions = DecisionGraph()
     /// The sources of the declaration being checked whose requests may carry a sensitive value (8.6).
     var sensitiveRequests: Set<String> = []
+    /// The slot placements of the declaration being checked that name its actions: N1053, which the structure
+    /// checks report, and as if not there for every other rule (5.6).
+    var actionPlacements = ActionPlacements.none
     /// What the components of the file hold, and the component calls its sensitive decisions draw (8.6).
     var components = ComponentDecisions()
     /// The bundled content the sources of the file read (8.8.5).

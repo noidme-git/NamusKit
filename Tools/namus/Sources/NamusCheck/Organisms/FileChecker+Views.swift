@@ -80,7 +80,7 @@ extension FileChecker {
         case .matchStatement:
             matchView(node, in: scope)
         case .slotPlacement:
-            reportLater("a slot placement", at: node.span)
+            if !actionPlacements.contains(node, in: tree) { reportLater("a slot placement", at: node.span) }
         default:
             for child in node.nodes { _ = value(child, in: scope) }
         }
@@ -186,7 +186,7 @@ extension FileChecker {
                 handler(item, events: atom.events, of: "`\(atom.name)`", seen: &events, in: scope)
             default:
                 view(item, in: scope)
-                content.append(item)
+                if !actionPlacements.contains(item, in: tree) { content.append(item) }
             }
         }
         guard let first = content.first, !atom.takesChildren, let open = block?.tokens.first else { return }
