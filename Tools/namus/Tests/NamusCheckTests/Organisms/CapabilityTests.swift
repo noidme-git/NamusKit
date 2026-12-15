@@ -16,28 +16,28 @@ struct CapabilityTests {
                                                    with: "  theme: \"plain\"\n\n  needs \(needs)\n")
     }
 
-    /// The screen `Share`: a state `note`, then `members`, then a body of `body`.
-    private func share(_ members: String, body: String = "    Text(note)\n") -> String {
-        "screen Share() {\n  state note: string plain = \"\"\n\n" + members + "\n  body {\n" + body + "  }\n}\n"
+    /// The screen `Share`: a state `note`, then `members`, then a root view of `body`.
+    private func share(_ members: String, body: String = "  Text(note)\n") -> String {
+        "screen Share() {\n  state note: string plain = \"\"\n\n" + members + "\n" + body + "}\n"
     }
 
     /// The corpus project with the manifest needing `needs`, the library above and the screen `Share` holding
-    /// `members` and a body of `body`, checked with `vocabulary`.
+    /// `members` and a root view of `body`, checked with `vocabulary`.
     private func project(
-        needs: String, _ members: String, body: String = "    Text(note)\n"
+        needs: String, _ members: String, body: String = "  Text(note)\n"
     ) -> [String: String] {
         withCorpus(["app.nms": manifest(needs: needs), "receipts.nms": Self.receipts,
                     "Share.nms": share(members, body: body)])
     }
 
-    /// Where `needle` starts in the screen `Share` holding `members` and a body of `body`.
-    private func at(_ needle: String, in members: String, body: String = "    Text(note)\n") -> String {
+    /// Where `needle` starts in the screen `Share` holding `members` and a root view of `body`.
+    private func at(_ needle: String, in members: String, body: String = "  Text(note)\n") -> String {
         "Share.nms " + position(of: needle, in: share(members, body: body))
     }
 
     /// A button whose tap runs `statement`.
     private func button(_ statement: String) -> String {
-        "    Button(\"Go\") {\n      on tap { \(statement) }\n    }\n"
+        "  Button(\"Go\") {\n    on tap { \(statement) }\n  }\n"
     }
 
     /// The conformance vocabulary with the capabilities `camera.scan`, which runs only from a person's action, and
@@ -50,30 +50,30 @@ struct CapabilityTests {
     }()
 
     @Test func aCapabilityThatNeedsDoesNotNameIsN0501AtTheCallee() {
-        let tap = button("try await share.show(text: note)")
+        let tap = button("await share.show(text: note)")
         #expect(firstError(project(needs: "", "", body: tap)) == "N0501 " + at("share.show", in: "", body: tap))
         #expect(firstError(project(needs: "share.show", "", body: tap)) == nil)
-        let send = button("try await receipts.send()")
+        let send = button("await receipts.send()")
         #expect(firstError(project(needs: "share.show", "", body: send))
             == "N0501 " + at("receipts.send", in: "", body: send))
         #expect(firstError(project(needs: "api.send", "", body: send)) == nil)
-        let scan = button("try await camera.scan()")
+        let scan = button("await camera.scan()")
         #expect(firstError(project(needs: "", "", body: scan), vocabulary: Self.withCapabilities)
             == "N0501 " + at("camera.scan", in: "", body: scan))
     }
 
     @Test func aBuiltInCapabilityRunsOnlyFromAPersonsAction() {
-        let appear = "  on appear {\n    try await share.show(text: note)\n  }\n"
+        let appear = "  on appear {\n    await share.show(text: note)\n  }\n"
         #expect(firstError(project(needs: "share.show", appear)) == "N0504 " + at("share.show", in: appear))
-        let refresh = "  on refresh {\n    try await share.show(text: note)\n  }\n"
+        let refresh = "  on refresh {\n    await share.show(text: note)\n  }\n"
         #expect(firstError(project(needs: "share.show", refresh)) == nil)
-        let alert = "  alert ask {\n    title: \"Share?\"\n    button \"Share\" { try await share.show(text: note) }\n"
+        let alert = "  alert ask {\n    title: \"Share?\"\n    button \"Share\" { await share.show(text: note) }\n"
             + "  }\n"
         #expect(firstError(project(needs: "share.show", alert)) == nil)
     }
 
     @Test func anActionRunFromAnotherEventIsNoPersonsActionNorIsAnyActionItRuns() {
-        let send = "  action send() {\n    try await share.show(text: note)\n  }\n\n"
+        let send = "  action send() {\n    await share.show(text: note)\n  }\n\n"
         let start = "  action start() {\n    send()\n  }\n\n"
         let tapped = send + start
         #expect(firstError(project(needs: "share.show", tapped, body: button("start()"))) == nil)
@@ -83,10 +83,10 @@ struct CapabilityTests {
     }
 
     @Test func aRegisteredCapabilityRunsFromTheEventsItsRegistrationAllows() {
-        let scan = "  on appear {\n    try await camera.scan()\n  }\n"
+        let scan = "  on appear {\n    await camera.scan()\n  }\n"
         #expect(firstError(project(needs: "camera.scan", scan), vocabulary: Self.withCapabilities)
             == "N0504 " + at("camera.scan", in: scan))
-        let read = "  on appear {\n    try await clock.read()\n  }\n"
+        let read = "  on appear {\n    await clock.read()\n  }\n"
         #expect(firstError(project(needs: "clock.read", read), vocabulary: Self.withCapabilities) == nil)
     }
 

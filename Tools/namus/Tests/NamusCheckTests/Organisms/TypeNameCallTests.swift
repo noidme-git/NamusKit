@@ -9,25 +9,25 @@ import Testing
 /// (8.4.3).
 struct TypeNameCallTests {
     /// A component of the project, whose root view is one text.
-    private static let card = "molecule Card() {\n  Text(\"Card\")\n}\n"
+    private static let card = "component Card() {\n  Text(\"Card\")\n}\n"
 
     /// A library file with a record of the project.
     private static let lines = "type Line {\n  id: id plain\n}\n"
 
-    /// The corpus project with the component `Card`, the record `Line` and `files`, and `Home`'s body holding
-    /// `lines`, each indented by four spaces, from line 3.
+    /// The corpus project with the component `Card`, the record `Line` and `files`, and `Home`'s root view holding
+    /// `lines`, each indented by two spaces, from line 2.
     private static func home(_ lines: String..., files: [String: String] = [:]) -> [String: String] {
-        let body = lines.map { "    \($0)\n" }.joined()
-        let home = "screen Home() {\n  body {\n\(body)  }\n}\n"
+        let body = lines.map { "  \($0)\n" }.joined()
+        let home = "screen Home() {\n\(body)}\n"
         return withCorpus(["Card.nms": card, "lines.nms": Self.lines, "Home.nms": home].merging(files) { $1 })
     }
 
-    /// `Home`'s body: a text whose `fallback` is `call`, whose callee is at line 4, column 17.
+    /// `Home`'s root view: a text whose `fallback` is `call`, whose callee is at line 3, column 15.
     private static func fallback(_ call: String) -> [String: String] {
         home("Text(\"Shop\")", "  .fallback(\(call))")
     }
 
-    /// `Home`'s body: a button whose tap pushes `call`, whose callee is at line 4, column 30.
+    /// `Home`'s root view: a button whose tap pushes `call`, whose callee is at line 3, column 28.
     private static func pushing(_ call: String) -> [String: String] {
         home("Button(\"Go\") {", "  on tap { navigate.push(\(call)) }", "}")
     }
@@ -54,16 +54,16 @@ struct TypeNameCallTests {
     }
 
     @Test func aScreenGivenToFallbackIsN1107AtItsCallee() {
-        #expect(firstError(Self.fallback("Home()")) == "N1107 Home.nms 4:17")
+        #expect(firstError(Self.fallback("Home()")) == "N1107 Home.nms 3:15")
     }
 
     @Test func theFallbacksAtomIsHeldToItsParameters() {
-        #expect(firstError(Self.fallback("Text(\"Offline\", role: .loud)")) == "N0407 Home.nms 4:40")
+        #expect(firstError(Self.fallback("Text(\"Offline\", role: .loud)")) == "N0407 Home.nms 3:38")
     }
 
     @Test func aNameNothingDeclaresGivenToFallbackIsN0311WithTheAtomsAndComponents() throws {
         let found = try #require(checked(Self.fallback("Crad()")).firstError)
-        #expect(written(found) == "N0311 Home.nms 4:17")
+        #expect(written(found) == "N0311 Home.nms 3:15")
         #expect(found.candidates.first == "Card")
     }
 
@@ -71,20 +71,20 @@ struct TypeNameCallTests {
 
     @Test(arguments: ["Card()", "ProgressView()", "Line(id: \"a\")"])
     func aComponentAnAtomOrARecordPushedIsN1107AtItsCallee(_ call: String) {
-        #expect(firstError(Self.pushing(call)) == "N1107 Home.nms 4:30")
+        #expect(firstError(Self.pushing(call)) == "N1107 Home.nms 3:28")
     }
 
     /// A name that is no TypeName but is declared where a screen is taken: a state, a root or a built-in function.
     @Test(arguments: ["shown()", "app()", "count()"])
     func aNameOfAnotherKindPushedIsN1107AtIt(_ call: String) {
-        let home = "screen Home() {\n  state shown: bool plain = false\n\n  body {\n    Button(\"Go\") {\n"
-            + "      on tap { navigate.push(\(call)) }\n    }\n  }\n}\n"
+        let home = "screen Home() {\n  state shown: bool plain = false\n\n  Button(\"Go\") {\n"
+            + "    on tap { navigate.push(\(call)) }\n  }\n}\n"
         #expect(firstError(withCorpus(["Home.nms": home])) == "N1107 Home.nms " + position(of: call, in: home))
     }
 
     @Test func aScreenNothingDeclaresIsN0301WithTheScreensAsCandidates() throws {
         let found = try #require(checked(Self.pushing("Hmoe()")).firstError)
-        #expect(written(found) == "N0301 Home.nms 4:30")
+        #expect(written(found) == "N0301 Home.nms 3:28")
         #expect(found.candidates.first == "Home")
     }
 
@@ -133,12 +133,12 @@ struct TypeNameCallTests {
 
     @Test(arguments: ["Line(id: \"a\")", "Tone()"])
     func aRecordOrAnEnumerationCalledInAViewIsN1107AtItsCallee(_ call: String) {
-        #expect(firstError(Self.home(call)) == "N1107 Home.nms 3:5")
+        #expect(firstError(Self.home(call)) == "N1107 Home.nms 2:3")
     }
 
     @Test func aViewNothingDeclaresIsN0311WithTheAtomsAndComponentsAsCandidates() throws {
         let found = try #require(checked(Self.home("Crad()")).firstError)
-        #expect(written(found) == "N0311 Home.nms 3:5")
+        #expect(written(found) == "N0311 Home.nms 2:3")
         #expect(found.candidates.first == "Card")
     }
 }

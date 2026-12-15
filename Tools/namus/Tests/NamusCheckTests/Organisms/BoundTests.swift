@@ -92,11 +92,11 @@ struct BoundTests {
 
     @Test func aScreenHasAtMost16AlertsAnd6ToolbarViews() {
         let alerts = (1...17).map { "  alert a\($0) {\n    title: \"A\"\n    button \"OK\"\n  }\n" }.joined()
-        let many = "screen Many() {\n\(alerts)\n  body {\n    Text(\"Many\")\n  }\n}\n"
+        let many = "screen Many() {\n\(alerts)\n  Text(\"Many\")\n}\n"
         #expect(firstError(withCorpus(["Many.nms": many])) == "N0110 Many.nms " + position(of: "alert a17", in: many))
         let item = "    ToolbarItem(placement: .primaryAction) {\n      Text(\"T\")\n    }\n"
-        let bar = "screen Bar() {\n  toolbar {\n\(String(repeating: item, count: 7))  }\n\n  body {\n"
-            + "    Text(\"Bar\")\n  }\n}\n"
+        let bar = "screen Bar() {\n  toolbar {\n\(String(repeating: item, count: 7))  }\n\n"
+            + "  Text(\"Bar\")\n}\n"
         #expect(firstError(withCorpus(["Bar.nms": bar])) == "N0110 Bar.nms " + position(of: "ToolbarItem", 7, in: bar))
         let six = bar.replacingOccurrences(of: String(repeating: item, count: 7),
                                            with: String(repeating: item, count: 6))
@@ -122,10 +122,10 @@ struct BoundTests {
 
     @Test func aScreenHasAtMost16ParametersAnd64States() {
         let parameters = (1...17).map { "p\($0): integer plain" }.joined(separator: ", ")
-        let wide = "screen Wide(\(parameters)) {\n  body {\n    Text(\"Wide\")\n  }\n}\n"
+        let wide = "screen Wide(\(parameters)) {\n  Text(\"Wide\")\n}\n"
         #expect(firstError(withCorpus(["Wide.nms": wide])) == "N0110 Wide.nms " + position(of: "p17", in: wide))
         let states = (1...65).map { "  state s\($0): integer plain = 0\n" }.joined()
-        let full = "screen Full() {\n\(states)\n  body {\n    Text(\"Full\")\n  }\n}\n"
+        let full = "screen Full() {\n\(states)\n  Text(\"Full\")\n}\n"
         #expect(firstError(withCorpus(["Full.nms": full])) == "N0110 Full.nms 66:3")
     }
 
@@ -139,7 +139,7 @@ struct BoundTests {
         var screens = withCorpus([:])
         for index in 1...300 {
             let name = String(format: "S%03d", index)
-            screens[name + ".nms"] = "screen \(name)() {\n  body {\n    Text(\"\(name)\")\n  }\n}\n"
+            screens[name + ".nms"] = "screen \(name)() {\n  Text(\"\(name)\")\n}\n"
         }
         #expect(firstError(screens) == "N0110 S300.nms 1:1")
         var endpoints = withCorpus([:])

@@ -115,15 +115,18 @@ struct CheckerPropertyTests {
         }
     }
 
-    /// The end of a screen whose body draws one view.
-    private static let body = "\n\n  body {\n    Text(verbatim(\"Run\"))\n  }\n}\n"
+    /// The end of a screen whose root view is one view.
+    private static let body = "\n\n  Text(verbatim(\"Run\"))\n}\n"
 
-    /// Where a run of tokens is put: a screen's members, its body, an action's block, a state's value, a parameter's
-    /// type, an endpoint's parameters, the manifest's members, or a file of its own.
+    /// Where a run of tokens is put: a screen's members (its root view among them), a view call's block, a `bottom`
+    /// block, an action's block, a state's value, a parameter's type, an endpoint's parameters, the manifest's
+    /// members, or a file of its own.
     private static let contexts: [Context] = [
         Context("Run.nms", "screen Run(items: list<integer> plain, name: string? plain) {\n  ", "\n}\n"),
         Context("Run.nms", "screen Run(items: list<integer> plain) {\n  state count: integer plain = 0\n\n"
-                + "  body {\n    ", "\n  }\n}\n"),
+                + "  VStack {\n    ", "\n  }\n}\n"),
+        Context("Run.nms", "screen Run(items: list<integer> plain) {\n  state count: integer plain = 0\n\n"
+                + "  Text(verbatim(\"Run\"))\n\n  bottom {\n    ", "\n  }\n}\n"),
         Context("Run.nms", "screen Run() {\n  state count: integer plain = 0\n\n  action go() {\n    ", "\n  }" + body),
         Context("Run.nms", "screen Run() {\n  state count: integer plain = ", body),
         Context("Run.nms", "screen Run(value: ", " plain) {" + body.dropFirst()),
@@ -228,8 +231,8 @@ struct CheckerPropertyTests {
         /// The project: the corpus, and a screen that holds as many repeats as fit in the size limit.
         var files: [ProjectFile] {
             let head = "screen Deep(items: list<integer> plain, name: string? plain) {\n"
-                + "  state count: integer plain = 0\n\n  body {\n    if "
-            let tail = " {\n      Text(verbatim(\"Deep\"))\n    }\n  }\n}\n"
+                + "  state count: integer plain = 0\n\n  if "
+            let tail = " {\n    Text(verbatim(\"Deep\"))\n  }\n}\n"
             let text = switch self {
             case .additions: Self.filled(head + "count", " + 1", "", "", " > 0" + tail)
             case .conjunctions: Self.filled(head, "count > 0 && ", "true", "", tail)
@@ -240,8 +243,8 @@ struct CheckerPropertyTests {
             case .calls: Self.filled(head + "count", "()", "", "", tail)
             case .indexes: Self.filled(head + "items", "[0]", "", "", " > 0" + tail)
             case .typeArguments:
-                Self.filled("screen Deep(cells: ", "list<", "integer", ">", " plain) {\n  body {\n    Text(verbatim("
-                            + "\"Deep\"))\n  }\n}\n")
+                Self.filled("screen Deep(cells: ", "list<", "integer", ">", " plain) {\n  Text(verbatim("
+                            + "\"Deep\"))\n}\n")
             case .elseIfs:
                 Self.filled(head + "count > 0 {\n      Text(verbatim(\"A\"))\n    }", " else if count > 1 {\n"
                             + "      Text(verbatim(\"B\"))\n    }", "", "", "\n  }\n}\n")

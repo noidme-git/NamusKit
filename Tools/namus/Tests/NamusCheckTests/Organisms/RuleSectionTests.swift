@@ -30,18 +30,18 @@ struct RuleSectionTests {
         ["app.nms": corpusManifest.replacingOccurrences(of: old, with: new)]
     }
 
-    /// A screen named `name` with the parameters `parameters`, whose body is `if condition { Text("Yes") }`.
+    /// A screen named `name` with the parameters `parameters`, whose root view is `if condition { Text("Yes") }`.
     private static func condition(_ name: String, _ parameters: String, _ condition: String) -> [String: String] {
-        ["\(name).nms": "screen \(name)(\(parameters)) {\n  body {\n    if \(condition) {\n      Text(\"Yes\")\n"
-            + "    }\n  }\n}\n"]
+        ["\(name).nms": "screen \(name)(\(parameters)) {\n  if \(condition) {\n    Text(\"Yes\")\n"
+            + "  }\n}\n"]
     }
 
     /// A screen that asks for `permission` in an action, with the manifest that needs `permission.request`.
     private static let asking = manifest("  theme: \"plain\"\n", "  theme: \"plain\"\n\n  needs permission.request\n")
         .merging(["Ask.nms": "screen Ask() {\n  state asked: bool plain = false\n\n  action ask() {\n    do {\n"
-            + "      let granted = try await permission.request(\"cam\" + \"era\")\n      asked = granted\n"
-            + "    } catch {\n      asked = false\n    }\n  }\n\n  body {\n    Button(\"Ask\") {\n"
-            + "      on tap { ask() }\n    }\n  }\n}\n"]) { $1 }
+            + "      let granted = await permission.request(\"cam\" + \"era\")\n      asked = granted\n"
+            + "    } catch {\n      asked = false\n    }\n  }\n\n  Button(\"Ask\") {\n"
+            + "    on tap { ask() }\n  }\n}\n"]) { $1 }
 
     static let examples: [Example] = [
         Example("a root with arguments", manifest("root: Home()", "root: Home(code: \"a\")"),
@@ -57,20 +57,20 @@ struct RuleSectionTests {
                 manifest("    route: .direct\n", "    route: .direct\n    writeBudget: 5\n"),
                 at: "5\n", in: "app.nms", rule: "8.8.1"),
         Example("a screen's search given by a number",
-                ["Find.nms": "screen Find() {\n  search: 5\n\n  body {\n    Text(\"Find\")\n  }\n}\n"],
+                ["Find.nms": "screen Find() {\n  search: 5\n\n  Text(\"Find\")\n}\n"],
                 at: "5\n", in: "Find.nms", rule: "8.8.2"),
         Example("an endpoint's query given by a string",
                 ["feeds.nms": "endpoint posts() -> list<string> plain {\n  backend: .api\n  method: .get\n"
                     + "  path: \"posts\"\n  query: \"page\"\n}\n"],
                 at: "\"page\"", in: "feeds.nms", rule: "8.8.5"),
         Example("a theme chosen by an expression",
-                ["Shelf.nms": "screen Shelf() {\n  body {\n    Button(\"Theme\") {\n"
-                    + "      on tap { theme.choose(\"pl\" + \"ain\") }\n    }\n  }\n}\n"],
+                ["Shelf.nms": "screen Shelf() {\n  Button(\"Theme\") {\n"
+                    + "    on tap { theme.choose(\"pl\" + \"ain\") }\n  }\n}\n"],
                 at: "\"pl\"", in: "Shelf.nms", rule: "8.11.2"),
         Example("a permission given by an expression", asking, at: "\"cam\"", in: "Ask.nms", rule: "8.11.2"),
         Example("a match over a string",
-                ["Pick.nms": "screen Pick(name: string plain) {\n  body {\n    match name {\n"
-                    + "      case _ => Text(\"Any\")\n    }\n  }\n}\n"],
+                ["Pick.nms": "screen Pick(name: string plain) {\n  match name {\n"
+                    + "    case _ => Text(\"Any\")\n  }\n}\n"],
                 at: "name {", in: "Pick.nms", rule: "8.10.5"),
         Example("a prefix minus on a string", condition("Sign", "name: string plain", "-name == \"\""),
                 at: "name ==", in: "Sign.nms", rule: "8.5.5"),

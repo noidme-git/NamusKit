@@ -3,13 +3,13 @@ import Testing
 
 /// The structure checks of 5.2 and 5.4, which a compiler applies after parsing, and the text rule of 4.11.6.
 struct StructureCheckTests {
-    private static let screen = "screen Extra() {\n  body {\n    Text(\"Extra\")\n  }\n}\n"
+    private static let screen = "screen Extra() {\n  Text(\"Extra\")\n}\n"
 
     // MARK: - N1045: a file's declarations fit its kind
 
     @Test func aSecondDeclarationInADeclarationFileIsN1045AtIt() {
         let text = Self.screen + "type Product {\n  id: id plain\n}\n"
-        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1045 Extra.nms 6:1")
+        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1045 Extra.nms 4:1")
     }
 
     @Test func aScreenInALibraryFileIsN1045AtIt() {
@@ -65,12 +65,12 @@ struct StructureCheckTests {
         ("  event done()\n", "2:3")
     ])
     func aMemberTheDeclarationDoesNotTakeIsN1048AtItsFirstToken(member: String, place: String) {
-        let text = "screen Keep() {\n" + member + "  body {\n    Text(\"Keep\")\n  }\n}\n"
+        let text = "screen Keep() {\n" + member + "  Text(\"Keep\")\n}\n"
         #expect(firstError(withCorpus(["Keep.nms": text])) == "N1048 Keep.nms \(place)")
     }
 
     @Test func aPropertyInAComponentIsN1048() {
-        let text = "molecule Card() {\n  title: \"Card\"\n  Text(\"Card\")\n}\n"
+        let text = "component Card() {\n  title: \"Card\"\n  Text(\"Card\")\n}\n"
         #expect(firstError(withCorpus(["Card.nms": text])) == "N1048 Card.nms 2:3")
     }
 
@@ -82,15 +82,15 @@ struct StructureCheckTests {
         ("()", "Text(\"\\u{0007}\")")
     ])
     func aLiteralThatBreaksTheTextRuleIsN1006AtTheLiteral(parameters: String, call: String) {
-        let text = "screen Extra\(parameters) {\n  body {\n    \(call)\n  }\n}\n"
-        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1006 Extra.nms 3:10")
+        let text = "screen Extra\(parameters) {\n  \(call)\n}\n"
+        #expect(firstError(withCorpus(["Extra.nms": text])) == "N1006 Extra.nms 2:8")
     }
 
     @Test func aLongLiteralCountsEachInterpolationAsOneCharacter() {
         let fits = String(repeating: "a", count: 4_095)
-        let text = "screen Extra(name: string plain) {\n  body {\n    Text(\"\(fits){name}\")\n  }\n}\n"
+        let text = "screen Extra(name: string plain) {\n  Text(\"\(fits){name}\")\n}\n"
         #expect(firstError(withCorpus(["Extra.nms": text])) == nil)
         let long = text.replacing("{name}", with: "{name}b")
-        #expect(firstError(withCorpus(["Extra.nms": long])) == "N1006 Extra.nms 3:10")
+        #expect(firstError(withCorpus(["Extra.nms": long])) == "N1006 Extra.nms 2:8")
     }
 }

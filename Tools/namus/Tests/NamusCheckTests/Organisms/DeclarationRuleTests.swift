@@ -27,12 +27,12 @@ struct DeclarationRuleTests {
     // MARK: - 8.8
 
     @Test func aPropertyGivenTwiceIsN1104AtTheSecondOnesName() {
-        let titles = "screen Titles() {\n  title: \"One\"\n  title: \"Two\"\n\n  body {\n    Text(\"Titles\")\n  }\n}\n"
+        let titles = "screen Titles() {\n  title: \"One\"\n  title: \"Two\"\n\n  Text(\"Titles\")\n}\n"
         #expect(firstError(withCorpus(["Titles.nms": titles])) == "N1104 Titles.nms 3:3")
     }
 
     @Test func anUnknownScreenPropertyListsComponentTokensAmongTheCandidates() {
-        let heading = "screen Heading() {\n  heading: \"Shop\"\n\n  body {\n    Text(\"Shop\")\n  }\n}\n"
+        let heading = "screen Heading() {\n  heading: \"Shop\"\n\n  Text(\"Shop\")\n}\n"
         let first = checked(withCorpus(["Heading.nms": heading])).firstError
         #expect(first.map(written) == "N0402 Heading.nms 2:3")
         #expect(first?.candidates.contains("componentTokens") == true)
@@ -108,23 +108,23 @@ struct DeclarationRuleTests {
     }
 
     @Test func anAlertWithNoTitleOrNoButtonIsN0403AtItsName() {
-        let untitled = "screen Ask() {\n  alert gone {\n    message: \"Gone\"\n    button \"OK\"\n  }\n\n  body {\n"
-            + "    Text(\"Ask\")\n  }\n}\n"
+        let untitled = "screen Ask() {\n  alert gone {\n    message: \"Gone\"\n    button \"OK\"\n  }\n\n"
+            + "  Text(\"Ask\")\n}\n"
         #expect(firstError(withCorpus(["Ask.nms": untitled])) == "N0403 Ask.nms 2:9")
-        let buttonless = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n  body {\n"
-            + "    Text(\"Ask\")\n  }\n}\n"
+        let buttonless = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n"
+            + "  Text(\"Ask\")\n}\n"
         #expect(firstError(withCorpus(["Ask.nms": buttonless])) == "N0403 Ask.nms 2:9")
     }
 
     @Test func anAlertWithNoButtonIsAnErrorOfStep3() {
-        let ask = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n  body {\n    Text(\"Ask\")\n  }\n}\n"
-        let later = "screen Zed() {\n  body {\n    Text(cuont)\n  }\n}\n"
+        let ask = "screen Ask() {\n  alert gone {\n    title: \"Gone\"\n  }\n\n  Text(\"Ask\")\n}\n"
+        let later = "screen Zed() {\n  Text(cuont)\n}\n"
         #expect(firstError(withCorpus(["Ask.nms": ask, "Zed.nms": later])) == "N0403 Ask.nms 2:9")
     }
 
     @Test func aSecondHandlerOfOneEventIsN1104AtItsEvent() {
         let screen = "screen Twice() {\n  state count: integer plain = 0\n\n  on appear { count = 1 }\n"
-            + "  on appear { count = 2 }\n\n  body {\n    Text(\"Twice\")\n  }\n}\n"
+            + "  on appear { count = 2 }\n\n  Text(\"Twice\")\n}\n"
         #expect(firstError(withCorpus(["Twice.nms": screen])) == "N1104 Twice.nms 5:6")
     }
 
@@ -220,8 +220,8 @@ struct DeclarationRuleTests {
     @Test func aSourceOfAnEndpointThatIsNoSourceEndpointIsN1107AtTheCallee() {
         let posting = "endpoint send(text: string plain) -> integer plain {\n  backend: .api\n  method: .post\n"
             + "  path: \"posts\"\n}\n"
-        let feed = "screen Feed() {\n  source posts: loadable<integer> = posting.send(text: \"hi\")\n\n  body {\n"
-            + "    Text(\"Feed\")\n  }\n}\n"
+        let feed = "screen Feed() {\n  source posts: loadable<integer> = posting.send(text: \"hi\")\n\n"
+            + "  Text(\"Feed\")\n}\n"
         #expect(firstError(withCorpus(["posting.nms": posting, "Feed.nms": feed])) == "N1107 Feed.nms 2:37")
     }
 }
