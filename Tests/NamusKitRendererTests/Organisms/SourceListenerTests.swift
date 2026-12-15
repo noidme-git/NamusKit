@@ -57,7 +57,7 @@ struct SourceListenerTests {
         run.clock.advance(by: RendererLimits.standard.sourceArgumentsDelay - .milliseconds(1))
         #expect(loader.requests.count == 2)
         run.clock.advance(by: .milliseconds(1))
-        await settling.value
+        #expect(await run.ended(settling))
         await loader.waitForEnd(of: 1)
 
         #expect(loader.requests.count == 3)
@@ -79,7 +79,7 @@ struct SourceListenerTests {
         await run.clock.waitForSleepers(count: sleeping + 1)
         let settling = try #require(timeline.settling)
         run.clock.advance(by: RendererLimits.standard.sourceArgumentsDelay)
-        await settling.value
+        #expect(await run.ended(settling))
         #expect(loader.requests.count == 2)
         #expect(!loader.hasEnded(1))
     }
@@ -98,13 +98,13 @@ struct SourceListenerTests {
             source: "chat.timeline",
             definition: definition,
             valueType: .list(.named("MessageRow")),
+            isSensitive: false,
             arguments: {
                 query.evaluations += 1
                 return ["conversationID": .string(query.text)]
             },
             loader: loader,
-            types: run.runtime.types,
-            bounds: ContentBounds(Limits.standard),
+            decoder: ContentDecoder(app: run.runtime.app),
             pagedListLength: nil,
             delay: .milliseconds(300),
             stopwatch: run.runtime.configuration.stopwatch,
@@ -119,7 +119,7 @@ struct SourceListenerTests {
             await run.clock.waitForSleepers(count: sleeping + 1)
             let settling = try #require(listener.settling)
             run.clock.advance(by: .milliseconds(300))
-            await settling.value
+            #expect(await run.ended(settling))
         }
         _ = session
         let evaluated = query.evaluations
@@ -128,7 +128,7 @@ struct SourceListenerTests {
         await run.clock.waitForSleepers(count: sleeping + 1)
         let settling = try #require(listener.settling)
         run.clock.advance(by: .milliseconds(300))
-        await settling.value
+        #expect(await run.ended(settling))
         // Once the write has settled: computed once to see the change and once to ask, never once per earlier change.
         #expect(query.evaluations == evaluated + 2)
         #expect(cell.request?.arguments == ["conversationID": .string("q-6")])
@@ -201,19 +201,6 @@ struct SourceListenerTests {
         #expect(run.entries("renderer.data").contains { $0.level == .warning && $0.message.hasPrefix("Source timeline failed: the loader gave a value that doesn't fit") })
     }
 
-    @Test func contentBoundsHoldAtTheBoundAndRefuseOnePast() {
-        let bounds = ContentBounds(stringLength: 3, listLength: 2)
-        #expect(bounds.admits(.string("abc")))
-        #expect(!bounds.admits(.string("abcd")))
-        #expect(bounds.admits(.string("a\u{301}b")))
-        #expect(!bounds.admits(.string("a\u{301}b\u{301}")))
-        #expect(bounds.admits(.list([.integer(1), .integer(2)])))
-        #expect(!bounds.admits(.list([.integer(1), .integer(2), .integer(3)])))
-        #expect(!bounds.admits(.record(["inner": .list([.string("abcd")])])))
-        #expect(bounds.admits(.list([.integer(1), .integer(2), .integer(3)]), outerListLength: 3))
-        #expect(!bounds.admits(.list([.list([.integer(1), .integer(2), .integer(3)])]), outerListLength: 3))
-    }
-
     // MARK: Ending
 
     /// Leaving a screen ends its loader's stream and cancels a reload still running.
@@ -231,7 +218,7 @@ struct SourceListenerTests {
         #expect(run.runtime.navigation.back())
         run.runtime.releaseSessions()
         await loader.waitForEnd(of: 2)
-        await reload.value
+        #expect(await run.ended(reload))
         await loader.waitForCancelledReloads(1)
         #expect(session.isStopped)
     }

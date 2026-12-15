@@ -18,17 +18,25 @@ import NamusKitUI
 /// ``CapabilityPolicy``, started by a person's own action unless its kit allows any event, given arguments that fit,
 /// granted the system permission it declares, and not already running when it runs one call at a time. The renderer's
 /// own four (`link.open`, `api.send`, `share.show`, `permission.request`) always need a person's action, and each runs
-/// through the seam the app's configuration gives it, refused as unavailable when there's none. Work outside the app
-/// that may never return has a timeout: a capability the one its registration states, or the limits'
-/// `capabilityTimeout` when it states none, a source's reload the limits' `loadTimeout`, and either one reading an
-/// endpoint that declares a `timeout` that one. Once it passes, the action fails and frees its node; a capability that
-/// runs one call at a time keeps its slot until the call really ends, and a result that comes after is dropped and
-/// noted, as is one that comes after its list was cancelled. A person isn't hurried: a link's question, a permission's
-/// prompt and the share sheet wait, and so does a capability that waits on the person and states it has no timeout.
+/// through the seam the app's configuration gives it, refused as unavailable when there's none. Every wait an action
+/// makes has a bound (see ``Wait``). Work outside the app that may never return has a timeout: a capability the one
+/// its registration states, or the limits' `capabilityTimeout` when it states none, which is also what the system's
+/// status of a permission and the app's routes opening a link have; a source's reload the limits' `loadTimeout`; and
+/// either one reading an endpoint that declares a `timeout` that one. Once it passes, the action fails and frees its
+/// node; a capability that runs one call at a time keeps its slot until the call really ends, and a result that comes
+/// after is dropped and noted, as is one that comes after its list was cancelled. A person isn't hurried: a link's
+/// question and the system opening the link, a permission's prompt and the share sheet wait for them, and so does a
+/// capability that waits on the person and states it has no timeout; each ends when they answer, or when its screen
+/// leaves, and none starts in a list that runs as its screen leaves, where no one would answer it: there the action
+/// ends at once, cancelled.
+///
+/// A capability's result reaches `then` only as the runtime's `ContentDecoder` rebuilds it, as content of its declared
+/// type: a kit's Swift built it, often from what people sent, so it's held to every rule content from the network is,
+/// and one that doesn't fit as a whole fails the action.
 ///
 /// A run its budget ends (see below) stops where it is, as a cancelled one does: no `then`, `catch` or `finally` runs
 /// after, because a `finally` that ran could start the very lists the budget stopped. A definition mustn't count on its
-/// `finally` to undo state when a run takes a thousand actions; the log notes the run at warning.
+/// `finally` to undo state when a run takes a thousand actions or all its time; the log notes the run at warning.
 ///
 /// Nothing is checked again that the validator proved: the types of formulas, the run graph, and the remote gate's
 /// verdicts, which leave a node a remote setting gates holding no action that navigates, writes state or reaches
@@ -40,28 +48,33 @@ import NamusKitUI
 /// presenting or waiting for a person who will never see the question. The runner holds the runtime weakly: once the
 /// host lets the runtime go, nothing more runs.
 ///
-/// A run is bounded twice: named lists nest at most the limits' `runDepth`, and the whole run, every list nested in
-/// it counted, takes at most the limits' `actionsPerRun` actions, so lists that each run many others can't multiply
-/// without end. A change handler can't feed itself either: only a person's edit through a bound control runs a node's
-/// `change`, never a `state.set`.
+/// A run is bounded three ways: named lists nest at most the limits' `runDepth`, and the whole run, every list nested
+/// in it counted, takes at most the limits' `actionsPerRun` actions and their `timePerRun` on the app's clock, less the
+/// time it waits on the person (see ``RunBudget``), so lists that each run many others, or wait many times, can't
+/// multiply without end. Each wait for work outside the app ends by the run's time at the latest, as cancelled when
+/// the run's time is what ends it. A run its budget ends says so on its screen too, with the renderer's own words,
+/// so it never ends in silence. A change handler can't feed itself either: only a person's edit through a bound
+/// control runs a node's `change`, never a `state.set`.
 ///
 /// One rule holds for a list that runs as its screen leaves (a ``RunningList`` that is leaving): it may write state
-/// and call capabilities, but never navigate, show an alert or the renderer's own words, or ask about a link. A
-/// screen's `disappear` list is one from its start, whether the screen left every stack or is only covered. A list
-/// becomes one when its own navigation takes its screen off every stack: the actions after its `navigate.back` or
-/// `navigate.dismiss`, and the `finally` around them, still run, held to the rule. Its session's stopping spares it,
-/// and letting the runtime go cancels it, as it does every other list.
+/// and call capabilities, but never navigate, show an alert or the renderer's own words, or ask the person anything,
+/// so an action that would wait on their answer, a link's question or a capability that states no timeout among
+/// them, ends at once, cancelled. A screen's `disappear` list is one from its start, whether the screen left every
+/// stack or is only covered. A list becomes one when its own navigation takes its screen off every stack: the actions
+/// after its `navigate.back` or `navigate.dismiss`, and the `finally` around them, still run, held to the rule. Its
+/// session's stopping spares it, and letting the runtime go cancels it, as it does every other list.
 ///
 /// It writes under "renderer.actions": at info each list run, by event and node, each permission asked for, and each
 /// capability that succeeded or was cancelled; at debug each second tap dropped, each list that ended because its
 /// screen went, each list whose own navigation took its screen away, and each capability that ended after its call
 /// was cancelled; at warning each refusal, by capability and reason, each capability that ended after its timeout,
-/// each action that names something the screen doesn't hold, each navigation or alert a leaving list asked for, and
-/// each run its budget ended; at error each failure, with the error's summary. Never an argument, a value or a word.
+/// the items of a capability's result dropped as not fitting, each action that names something the screen doesn't
+/// hold, each navigation or alert a leaving list asked for, and each run its budget ended, by the bound it reached; at
+/// error each failure, with the error's summary. Never an argument, a value or a word.
 @MainActor
 final class ActionRunner {
     /// Where an action list runs: its screen, the names in scope, whether a person started it, how deeply named lists
-    /// nest, the result or error a `then` or `catch` reads, and the list as it runs.
+    /// nest, the result or error a `then` or `catch` reads, the list as it runs, and what its run may still spend.
     @MainActor
     struct Origin {
         var session: ScreenSession?
@@ -72,11 +85,20 @@ final class ActionRunner {
         /// The list as it runs, shared with the lists nested in it, so a navigation deep in a `then` makes the rest of
         /// the outer list leaving too.
         var list = RunningList()
+        /// What the run may still spend, shared with the lists nested in it.
+        let budget: RunBudget
 
         /// Whether the list may move the person or ask them anything: navigate, show an alert or the renderer's own
         /// words, or ask about a link. Only a list that isn't leaving, on a screen still on a stack or on none, may.
         var mayInteract: Bool {
             !list.isLeaving && session?.isStopped != true
+        }
+
+        /// Whether a person can still answer what the list would ask them now: it may interact, and it hasn't been
+        /// cancelled. A wait on the person starts only then (see ``ActionRunner/Wait/onThePerson``), so nothing waits
+        /// for an answer no one will give.
+        var canAskThePerson: Bool {
+            mayInteract && !Task.isCancelled
         }
     }
 
@@ -130,7 +152,7 @@ final class ActionRunner {
     private(set) weak var runtime: AppRuntime?
     let log: Log
     /// The events running outside any screen, such as a tab's.
-    private var runningEvents: Set<String> = []
+    var runningEvents: Set<String> = []
     /// The capabilities that run one call at a time and are running now.
     var runningExclusive: Set<QualifiedName> = []
 
@@ -141,108 +163,12 @@ final class ActionRunner {
         self.log = log
     }
 
-    // MARK: Events
-
-    /// Runs `actions` for a node's `event`, unless the same node's event still runs a list, as a task its screen's
-    /// session owns, or the runtime outside a screen.
-    ///
-    /// - Returns: The task running the list, or nil when it was dropped or its screen has gone.
-    @discardableResult
-    func perform(
-        _ actions: [Action],
-        event: String,
-        at path: String,
-        locals: LocalScope,
-        in session: ScreenSession?,
-        isUserAction: Bool
-    ) -> Task<Void, Never>? {
-        let key = "\(path)|\(locals.rowKeys.joined(separator: "/"))|\(event)"
-        let isRunning = session.map { $0.runningEvents.contains(key) } ?? runningEvents.contains(key)
-        guard !isRunning else {
-            log.debug("Dropped \(public: event) on \(public: path): its list still runs")
-            return nil
-        }
-        let origin = Origin(session: session, locals: locals, isUserAction: isUserAction)
-        let task = own(origin) { [self] in
-            await run(actions, from: origin)
-            if let session { session.runningEvents.remove(key) } else { runningEvents.remove(key) }
-        }
-        guard let task else {
-            log.debug("Dropped \(public: event) on \(public: path): its screen has gone")
-            return nil
-        }
-        if let session { session.runningEvents.insert(key) } else { runningEvents.insert(key) }
-        log.info("Ran \(public: event) on \(public: path): \(actions.count) action(s)")
-        return task
-    }
-
-    /// Starts `work` as a task `origin`'s session owns, or the runtime when it has none; nil when the session has
-    /// stopped and the list isn't leaving, or the runtime has gone.
-    private func own(_ origin: Origin, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
-        if let session = origin.session { return session.run(origin.list, work) }
-        return runtime?.run(work)
-    }
-
-    /// Runs the list a screen's own `event` holds, such as `appear` or a pull to `refresh`, and returns when it ends.
-    ///
-    /// `disappear` is leaving from its start, whether the screen left every stack or is only covered: it may write
-    /// state and call capabilities, but never navigate or ask the person anything.
-    ///
-    /// - Parameter list: The list as it runs; a new one, leaving for `disappear`, when nil.
-    func run(_ event: ScreenDefinition.Event, of session: ScreenSession, as list: RunningList? = nil) async {
-        guard let actions = session.definition?.events[event], !actions.isEmpty else { return }
-        let list = list ?? RunningList(isLeaving: event == .disappear)
-        let origin = Origin(session: session, locals: LocalScope(), isUserAction: event.isUserAction, list: list)
-        guard list.isLeaving || !session.isStopped else {
-            log.debug("Skipped \(public: event.rawValue) on \(public: session.instance.screen): the screen has gone")
-            return
-        }
-        log.info("Ran \(public: event.rawValue) on \(public: session.instance.screen): \(actions.count) action(s)")
-        await run(actions, from: origin)
-    }
-
-    /// Starts the list a screen's own `event` holds as a task the screen's session owns, as `appear` and `disappear`
-    /// do from the screen's view. A `disappear` list starts even once the session has stopped, and stopping doesn't
-    /// cancel it.
-    @discardableResult
-    func start(_ event: ScreenDefinition.Event, of session: ScreenSession) -> Task<Void, Never>? {
-        let list = RunningList(isLeaving: event == .disappear)
-        return session.run(list) { [self] in await run(event, of: session, as: list) }
-    }
-
-    /// Runs the actions of an alert's option the person chose: a person's action.
-    ///
-    /// - Returns: The task running them, or nil when the option holds none or the screen has gone.
-    @discardableResult
-    func choose(_ option: ScreenDefinition.Alert.Option, in session: ScreenSession) -> Task<Void, Never>? {
-        session.alert = nil
-        guard !option.actions.isEmpty else { return nil }
-        let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
-        let task = session.run(origin.list) { [self] in await run(option.actions, from: origin) }
-        if task != nil {
-            log.info("Ran an alert option on \(public: session.instance.screen): \(option.actions.count) action(s)")
-        }
-        return task
-    }
-
-    /// Loads `source` again when the person taps the renderer's own Try Again, under a failed source the definition
-    /// gave no `failed` slot.
-    ///
-    /// - Returns: The task loading it, or nil when the screen has gone.
-    @discardableResult
-    func retry(_ source: Identifier, in session: ScreenSession) -> Task<Void, Never>? {
-        let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
-        let task = session.run(origin.list) { [self] in _ = await load(source, more: false, from: origin) }
-        if task != nil { log.info("Ran retry on \(public: source)") }
-        return task
-    }
-
     // MARK: Lists
 
     /// How many actions a run takes between the times it lets the main actor draw and handle other work.
     static let actionsPerYield = 32
 
-    /// Runs `actions` in order, while the list is live and its run has actions left in its budget.
+    /// Runs `actions` in order, while the list is live and its run has budget left.
     func run(_ actions: [Action], from origin: Origin) async {
         for action in actions {
             guard await mayTakeAction(origin) else { return }
@@ -250,19 +176,49 @@ final class ActionRunner {
         }
     }
 
-    /// Whether the run `origin` belongs to may take its next action: it's live, and it hasn't taken every action the
-    /// limits allow one run, counted across the lists nested in it. Every ``actionsPerYield`` actions it first lets
-    /// the main actor go, so a long run never holds the screen still. Writes at warning when the budget ends a run.
+    /// Whether the run `origin` belongs to may take its next action: it's live, and its budget has an action and time
+    /// left. Every ``actionsPerYield`` actions it first lets the main actor go, so a long run never holds the screen
+    /// still.
     private func mayTakeAction(_ origin: Origin) async -> Bool {
-        let list = origin.list
-        if list.actionsTaken > 0, list.actionsTaken.isMultiple(of: Self.actionsPerYield) { await Task.yield() }
-        guard isLive(origin), let budget = runtime?.configuration.limits.actionsPerRun else { return false }
-        let wasSpent = list.isSpent
-        guard list.takeAction(within: budget) else {
-            if !wasSpent { log.warning("Ended a run: it took the \(budget) actions one run may take") }
+        let budget = origin.budget
+        if budget.actionsTaken > 0, budget.actionsTaken.isMultiple(of: Self.actionsPerYield) { await Task.yield() }
+        return isLive(origin) && goesOn(origin, budget.takeAction())
+    }
+
+    /// Whether the run `origin` belongs to goes on once an effect it waited for has ended: it's live, and has time
+    /// left. A run whose time the wait spent ends here, and says so, as ``goesOn(_:_:)`` does, so a run its time cut
+    /// short never ends in silence, whatever would have come next.
+    func goesOnAfterAWait(_ origin: Origin) -> Bool {
+        isLive(origin) && goesOn(origin, origin.budget.nextStep())
+    }
+
+    /// Whether `step` lets the run `origin` belongs to go on. A budget spent now ends the run where it is: it writes so
+    /// at warning, once, naming the bound it reached as ``RendererLimits`` does, `actionsPerRun` or `timePerRun`, a
+    /// token that stays the same whatever the bound's value, and has the screen say the action didn't work, so a run
+    /// its budget cut short never ends in silence.
+    private func goesOn(_ origin: Origin, _ step: RunBudget.Step) -> Bool {
+        switch step {
+        case .goesOn:
+            return true
+        case .ended:
             return false
+        case .ends(.actions(let limit)):
+            log.warning("Ended a run at actionsPerRun: it took the \(limit) actions one run may take")
+        case .ends(.time(let limit)):
+            log.warning("Ended a run at timePerRun: it took the \(limit) one run may take")
         }
-        return true
+        say(.failed, from: origin)
+        return false
+    }
+
+    /// Has `origin`'s screen say `notice`, the renderer's own words; a list running as its screen leaves says nothing.
+    private func say(_ notice: Notice, from origin: Origin) {
+        guard let session = origin.session else { return }
+        if origin.mayInteract {
+            session.notice = notice
+        } else {
+            log.debug("Didn't say an action failed: its list runs as its screen leaves")
+        }
     }
 
     /// Whether a list started from `origin` may run its next action: its task isn't cancelled, the run is still there
@@ -351,29 +307,34 @@ final class ActionRunner {
         }
     }
 
-    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, the screen shows the
-    /// outcome's ``Outcome/notice``, the renderer's own words, when it has one.
+    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`, once the run is live and has time left for
+    /// them. `then` reads the result as sensitive as the language's one rule makes it, so what it shows or passes on is
+    /// redacted as the validator proved. With no `catch`, the screen shows the outcome's ``Outcome/notice``, the
+    /// renderer's own words, when it has one.
     private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
-        guard isLive(origin) else { return }
+        guard goesOnAfterAWait(origin) else { return }
         var inner = origin
         switch outcome {
-        case .succeeded(let result):
+        case .succeeded(let value):
+            guard let result = result(value, of: action.effect, from: origin) else { return }
             inner.roots.result = result
             await run(action.onSuccess, from: inner)
         case .failed(let kind, _):
             if action.onFailure.isEmpty {
-                if let notice = outcome.notice, let session = origin.session {
-                    if origin.mayInteract {
-                        session.notice = notice
-                    } else {
-                        log.debug("Didn't say an action failed: its list runs as its screen leaves")
-                    }
-                }
+                if let notice = outcome.notice { say(notice, from: origin) }
             } else {
                 inner.roots.error = .record(["kind": .string(kind.rawValue)])
                 await run(action.onFailure, from: inner)
             }
         }
         await run(action.onCompletion, from: origin)
+    }
+
+    /// What `then` reads as `result` once `effect` gave `value` (see `ScreenContext.result(_:of:locals:roots:)`); nil
+    /// once the runtime has gone.
+    private func result(_ value: Value, of effect: Action.Effect, from origin: Origin) -> ScreenContext.ActionResult? {
+        guard let runtime else { return nil }
+        let context = ScreenContext(runtime: runtime, session: origin.session)
+        return context.result(value, of: effect, locals: origin.locals, roots: origin.roots)
     }
 }

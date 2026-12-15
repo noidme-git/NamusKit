@@ -115,6 +115,9 @@
           "response": {
             "$ref": "common.schema.json#/$defs/type"
           },
+          "sensitive": {
+            "type": "boolean"
+          },
           "timeout": {
             "$ref": "common.schema.json#/$defs/duration"
           }

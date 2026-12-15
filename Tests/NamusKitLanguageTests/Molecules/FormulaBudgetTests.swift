@@ -65,6 +65,28 @@ import Testing
         #expect(costs("search(screen.long, 'b')", 105))
     }
 
+    /// An evaluation says the steps it took, native work included: the least budget it has a value in.
+    @Test(arguments: [
+        ("screen.quantity + 1", 4),
+        ("contains(screen.big, 1000)", 1_004),
+        ("take(screen.big, 600)", 604),
+        ("screen.big == screen.big", 1_005),
+        ("length(screen.long)", 104),
+        ("search(screen.long, 'b')", 105)
+    ])
+    func anEvaluationSaysTheStepsItTook(_ source: String, _ steps: Int) throws {
+        let evaluation = FormulaEvaluator().evaluation(of: try Formula(parsing: source), in: scope)
+        #expect(evaluation.steps == steps)
+        #expect(costs(source, evaluation.steps))
+    }
+
+    @Test func anEvaluationThatRunsOutTookTheWholeBudget() throws {
+        let formula = try Formula(parsing: "count(screen.big, contains(screen.big, it))")
+        let evaluation = FormulaEvaluator().evaluation(of: formula, in: scope)
+        #expect(evaluation.steps == Limits.standard.formulaSteps)
+        #expect(evaluation.value == .failure(.formulaUnavailable(.budgetExhausted)))
+    }
+
     @Test func aListSearchedForEachOfItsElementsRunsOutOfBudget() {
         // A million comparisons once cost about 3,000 steps; each is now a step.
         #expect(throws: LanguageError.formulaUnavailable(.budgetExhausted)) {

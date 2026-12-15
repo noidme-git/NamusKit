@@ -94,10 +94,18 @@ import Testing
         return .binary(symbol, term(depth: depth - 1, using: &generator), term(depth: depth - 1, using: &generator))
     }
 
-    /// Room for the longest generated formula; the budget is what each check sets.
+    /// A generated formula short enough for a definition: at most the standard limits' formula length.
+    static func fittingTerm(depth: Int, using generator: inout SplitMix) -> Term {
+        var term = term(depth: depth, using: &generator)
+        while term.description.count > Limits.standard.formulaLength {
+            term = Self.term(depth: depth, using: &generator)
+        }
+        return term
+    }
+
+    /// The standard limits with the budget each check sets.
     static func limits(steps: Int) -> Limits {
         var limits = Limits.standard
-        limits.formulaLength = 4_096
         limits.formulaSteps = steps
         return limits
     }
@@ -116,7 +124,7 @@ import Testing
     func theEvaluatorAgreesWithTheReferenceAndStaysInItsBudget(seed: UInt64) {
         var generator = SplitMix(state: seed)
         for _ in 0..<250 {
-            let term = Self.term(depth: 5, using: &generator)
+            let term = Self.fittingTerm(depth: 5, using: &generator)
             let expected: Result<Value, LanguageError> = switch term.reference {
             case .success(let value): .success(.integer(value))
             case .failure(let failure): .failure(.formulaUnavailable(failure))
@@ -127,6 +135,23 @@ import Testing
             if case .success = Self.evaluate(term, steps: term.nodes - 1) {
                 Issue.record("\(term) gave a value with one step fewer than its \(term.nodes) nodes")
             }
+        }
+    }
+
+    /// An evaluation says the steps it took: one a node for a formula with a value, no more for one that fails on the
+    /// way, and the value `evaluate` gives.
+    @Test(arguments: (0..<4).map(UInt64.init))
+    func anEvaluationSaysItTookOneStepANode(seed: UInt64) throws {
+        var generator = SplitMix(state: seed)
+        for _ in 0..<250 {
+            let term = Self.fittingTerm(depth: 5, using: &generator)
+            let formula = try Formula(parsing: term.description)
+            let evaluation = FormulaEvaluator().evaluation(of: formula, in: EvaluationScope())
+            switch term.reference {
+            case .success: #expect(evaluation.steps == term.nodes, "\(term)")
+            case .failure: #expect(evaluation.steps <= term.nodes, "\(term)")
+            }
+            #expect(evaluation.value == Self.evaluate(term, steps: Limits.standard.formulaSteps), "\(term)")
         }
     }
 }

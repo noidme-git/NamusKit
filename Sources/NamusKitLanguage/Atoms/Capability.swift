@@ -43,8 +43,6 @@ public struct Capability: Sendable {
 
         /// The effects a person must start themselves, never an event such as a screen appearing.
         static let needsPersonsAction: Set<Effect> = [.money, .communication, .camera, .microphone, .location]
-        /// The effects that read a person's own sources, whose results hold personal data.
-        static let readsPersonalData: Set<Effect> = [.location, .contacts, .camera, .microphone]
     }
 
     /// Which events may run a capability.
@@ -75,18 +73,19 @@ public struct Capability: Sendable {
         /// less, at which every call would fail.
         case after(Duration)
         /// No time limit, for a capability that waits on the person, such as a purchase whose system sheet they're
-        /// reading. A call still ends when it's cancelled, as when the person leaves the screen.
+        /// reading. A call still ends when it's cancelled, as when the person leaves the screen, and a list that runs
+        /// as its screen leaves, where no one would answer it, never starts one: the action ends at once, cancelled.
         case never
     }
 
     /// Whether a capability's result holds personal data, which decides where `then` may put it.
     public enum ResultSensitivity: String, Hashable, Sendable {
         /// The result is as sensitive as what the capability was given: sensitive when any argument is, since a
-        /// result computed from personal data, such as a search's matches, holds it. The default for a capability
-        /// that reads none of a person's own sources.
+        /// result computed from personal data, such as a search's matches, holds it. The kit that registers the
+        /// capability states it, for a result computed only from what it was given.
         case followsArguments
-        /// The result always holds personal data, such as a contact a person picks. The default for a capability
-        /// that reads the location, the contacts, the camera or the microphone.
+        /// The result always holds personal data, such as a contact a person picks. The default: a result whose
+        /// registration doesn't say how sensitive it is is treated as personal data.
         case always
         /// The result never holds personal data, whatever the capability was given, such as whether a purchase went
         /// through. The kit that registers the capability vouches for it.
@@ -130,9 +129,9 @@ public struct Capability: Sendable {
     ///
     /// - Parameters:
     ///   - resultSensitivity: Whether the result holds personal data; nil for the default,
-    ///     ``ResultSensitivity-swift.enum/always`` when `effects` or `permission` reach the location, the contacts, the
-    ///     camera or the microphone, and ``ResultSensitivity-swift.enum/followsArguments`` otherwise. Only an
-    ///     explicit ``ResultSensitivity-swift.enum/never`` lets a result go where personal data may not.
+    ///     ``ResultSensitivity-swift.enum/always``, so a result whose registration doesn't say is treated as personal
+    ///     data. Only an explicit ``ResultSensitivity-swift.enum/followsArguments`` or
+    ///     ``ResultSensitivity-swift.enum/never`` lets a result go where personal data may not.
     ///   - exclusivity: Whether calls may overlap; nil for the default, ``Exclusivity-swift.enum/exclusive`` when
     ///     `effects` hold money or communication, and ``Exclusivity-swift.enum/concurrent`` otherwise.
     ///   - timeout: How long a call may run: the renderer's standard time unless the capability states its own, or
@@ -152,9 +151,7 @@ public struct Capability: Sendable {
         self.name = name
         self.parameters = parameters
         self.result = result
-        let readsPersonalData = !effects.isDisjoint(with: Effect.readsPersonalData)
-            || permission.map(SystemPermission.readsPersonalData.contains) == true
-        self.resultSensitivity = resultSensitivity ?? (readsPersonalData ? .always : .followsArguments)
+        self.resultSensitivity = resultSensitivity ?? .always
         self.effects = effects
         self.trigger = trigger
         self.permission = permission
@@ -167,4 +164,16 @@ public struct Capability: Sendable {
     /// The capabilities the renderer provides itself. A manifest must declare each it uses, like any other, but no
     /// kit registers them: their arguments are checked against the endpoint, link or permission they name.
     static let builtInNames: Set<QualifiedName> = ["api.send", "link.open", "share.show", "permission.request"]
+}
+
+extension Capability.ResultSensitivity {
+    /// Whether a result is sensitive, given whether any value that produced it was: the one rule for a capability's
+    /// result and an endpoint's response.
+    func isSensitive(givenSensitiveArguments: Bool) -> Bool {
+        switch self {
+        case .followsArguments: givenSensitiveArguments
+        case .always: true
+        case .never: false
+        }
+    }
 }

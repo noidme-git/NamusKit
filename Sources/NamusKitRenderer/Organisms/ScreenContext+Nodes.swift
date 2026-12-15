@@ -4,7 +4,7 @@ import NamusKitUI
 import SwiftUI
 
 /// What the renderer draws for a node now.
-enum NodeResolution {
+package enum NodeResolution {
     /// Nothing: the node's `if` is false or has no value.
     case hidden
     /// The node's component, with its properties resolved.
@@ -25,30 +25,30 @@ enum AccessibilityElement: Hashable {
 }
 
 /// A node's modifiers and accessibility, resolved: every formula computed, every word looked up.
-struct ResolvedModifiers: Hashable {
-    var padding: Node.Modifiers.Padding?
-    var surface: SurfaceRole?
-    var frame: Node.Modifiers.Frame?
-    var isDisabled = false
-    var isConcealed = false
-    var isSkeleton = false
-    var isPrivacySensitive = false
-    var scrim: Node.Modifiers.ScrimEdge?
-    var label: String?
-    var hint: String?
-    var value: String?
-    var isHidden = false
-    var isHeader = false
-    var combinesChildren = false
+package struct ResolvedModifiers: Hashable {
+    package var padding: Node.Modifiers.Padding?
+    package var surface: SurfaceRole?
+    package var frame: Node.Modifiers.Frame?
+    package var isDisabled = false
+    package var isConcealed = false
+    package var isSkeleton = false
+    package var isPrivacySensitive = false
+    package var scrim: Node.Modifiers.ScrimEdge?
+    package var label: String?
+    package var hint: String?
+    package var value: String?
+    package var isHidden = false
+    package var isHeader = false
+    package var combinesChildren = false
     /// The element the node's accessibility is applied to.
     var element = AccessibilityElement.own
-    var sortPriority: Int?
+    package var sortPriority: Int?
     /// The named actions VoiceOver offers, by their words, with the index of the action in the node's list.
-    var actionNames: [String] = []
+    package var actionNames: [String] = []
 }
 
 /// The fragment a `Fragment` node inserts, or why it can't.
-enum FragmentResolution {
+package enum FragmentResolution {
     /// The fragment, and the scope its tree is drawn in.
     case fragment(FragmentDefinition, LocalScope)
     /// The reason the node's fallback is drawn instead.
@@ -56,14 +56,14 @@ enum FragmentResolution {
 }
 
 /// One row of a `ForEach`: what tells it apart, and the names it brings into scope.
-struct ForEachRow: Identifiable {
-    let id: String
-    let locals: LocalScope
+package struct ForEachRow: Identifiable {
+    package let id: String
+    package let locals: LocalScope
 }
 
 /// What a `ForEach` draws: its rows, or its fallback when it had items and dropped every one, so the person sees that
 /// something is missing. Either way it counts the items it dropped, for the report.
-enum ForEachContent {
+package enum ForEachContent {
     /// The rows to draw, and how many items were dropped.
     case rows([ForEachRow], dropped: Int)
     /// The node's fallback, because every one of its items, `dropped` of them, was dropped.
@@ -81,7 +81,7 @@ enum ForEachContent {
     }
 
     /// How many items were dropped.
-    var dropped: Int {
+    package var dropped: Int {
         switch self {
         case .rows(_, let dropped), .fallback(let dropped): dropped
         }
@@ -101,7 +101,7 @@ extension ScreenContext {
     }
 
     /// What to draw for `node`, at `path` in its screen, with `locals` in scope.
-    func resolve(_ node: Node, at path: JSONPointer, locals: LocalScope) -> NodeResolution {
+    package func resolve(_ node: Node, at path: JSONPointer, locals: LocalScope) -> NodeResolution {
         if let condition = node.condition, !isTrue(condition, locals: locals) { return .hidden }
         guard let schema = schema(of: node.type) else { return .fallback(.noAdapter, node.fallback) }
         var entries: [Identifier: ResolvedProperties.Entry] = [:]
@@ -309,7 +309,7 @@ extension ScreenContext {
     ///
     /// Once the list holds as many rows as it may draw, the items left are counted as dropped without computing their
     /// keys, so a list far past the limit costs no more to draw than one at it.
-    func forEachContent(of node: ResolvedNode) -> ForEachContent {
+    package func forEachContent(of node: ResolvedNode) -> ForEachContent {
         guard let items = node.properties.list("items") else { return .rows([], dropped: 0) }
         let name = Self.elementName(of: node.node)
         let isSensitive = node.node.properties["items"].map { self.isSensitive($0, locals: node.locals) } ?? false
@@ -328,7 +328,10 @@ extension ScreenContext {
             var locals = node.locals
             locals.elements[name] = item
             locals.index = index
-            if isSensitive { locals.sensitiveNames.insert(name.rawValue) }
+            // The element and its place are as sensitive as the list, whatever an enclosing list bound to the names.
+            for bound in [name.rawValue, "index"] {
+                if isSensitive { locals.sensitiveNames.insert(bound) } else { locals.sensitiveNames.remove(bound) }
+            }
             let key: String? = switch evaluate(keyFormula, locals: locals) {
             case .string(let text)?: "s:" + text
             case .integer(let whole)?: "i:\(whole)"
@@ -353,14 +356,14 @@ extension ScreenContext {
     }
 
     /// The source a `DataPhase` node switches on, and its cell; nil outside a screen or for a source it doesn't name.
-    func source(of node: Node) -> (name: Identifier, cell: SourceCell)? {
+    package func source(of node: Node) -> (name: Identifier, cell: SourceCell)? {
         guard case .literal(.string(let text))? = node.properties["data"], let name = Identifier(rawValue: text),
               let cell = session?.sources[name] else { return nil }
         return (name, cell)
     }
 
     /// The fragment a `Fragment` node inserts and the scope its tree is drawn in; a fallback reason when it can't be.
-    func fragment(of node: Node, locals: LocalScope) -> FragmentResolution {
+    package func fragment(of node: Node, locals: LocalScope) -> FragmentResolution {
         guard case .literal(.string(let text))? = node.properties["fragment"], let id = Identifier(rawValue: text),
               let fragment = runtime.app.fragments[id] else {
             return .unavailable(.propertyUnavailable("fragment"))

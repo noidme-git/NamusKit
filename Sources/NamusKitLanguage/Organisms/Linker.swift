@@ -82,6 +82,9 @@ struct Linker {
     var discoveredBoundedParameters: Set<ParameterKey> = []
     /// The named action lists of each screen that run from an event that isn't a person's own.
     var nonUserLists: [Identifier: Set<Identifier>] = [:]
+    /// The data of each screen whose value is sensitive as a whole: its source's or endpoint's declaration says so,
+    /// or the screen's request of it sends a sensitive value. Set by each pass; the last one's is the app's.
+    var sensitiveData: [Identifier: Set<Identifier>] = [:]
     /// The fragments that insert themselves, directly or through others.
     var cyclicFragments: Set<Identifier> = []
 
@@ -156,7 +159,8 @@ struct Linker {
             records: records,
             enumerations: enumerations,
             limits: limits,
-            bundledContent: bundledContent
+            bundledContent: bundledContent,
+            sensitiveData: sensitiveData
         )
     }
 

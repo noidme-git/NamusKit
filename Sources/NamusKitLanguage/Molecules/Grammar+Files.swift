@@ -170,6 +170,7 @@ extension Grammar {
                 maximum: 32
             )),
             .key("response", .reference("type")),
+            .optionalKey("sensitive", .boolean),
             .optionalKey("maxResponseBytes", .integer(minimum: 1_024, maximum: Limits.standard.declaredResponseBytes)),
             .optionalKey("isIdempotent", .boolean),
             .optionalKey("timeout", .reference("duration"))

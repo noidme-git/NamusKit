@@ -85,7 +85,8 @@ extension ActionRunner {
                 return
             }
             values[name] = fitted
-            if case .formula(let formula)? = arguments[name], context.isSensitive(formula, locals: origin.locals) {
+            if case .formula(let formula)? = arguments[name],
+               context.isSensitive(formula, locals: origin.locals, roots: origin.roots) {
                 sensitive.insert(name)
             }
         }
@@ -119,12 +120,9 @@ extension ActionRunner {
             limits.loadTimeout
         }
         do {
-            try await Deadline.run(
-                within: timeout,
-                on: configuration.stopwatch,
-                orThrow: StoppedWaiting.init,
-                { if more { try await loader.loadMore(request) } else { try await loader.reload(request) } }
-            )
+            try await wait(.outside(within: timeout), from: origin) {
+                if more { try await loader.loadMore(request) } else { try await loader.reload(request) }
+            }
             return .succeeded(.null)
         } catch StoppedWaiting.timedOut {
             dataLog.error("Source \(public: source) failed to \(public: verb): it didn't end within \(timeout)")

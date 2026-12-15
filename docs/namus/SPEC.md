@@ -102,8 +102,8 @@ Every definition file is a JSON object that starts with the same three keys:
 | `decimal` | an exact decimal, up to 18 digits and 8 places | `"499.00"` (a string) |
 | `string` | text, held to the content string rule below | `"Blue mug"` |
 | `id` | an opaque identifier, 1–128 characters, no whitespace | `"p-1042"` |
-| `date` | a moment | `"2026-12-11T09:30:00Z"` (RFC 3339 with an offset) |
-| `duration` | a length of time | `"PT5M"` (ISO 8601) |
+| `date` | a moment, from the year 0000 to 9999 in UTC | `"2026-12-11T09:30:00Z"` (RFC 3339 with an offset) |
+| `duration` | a length of time, from none to 9,999 days | `"PT5M"` (ISO 8601) |
 | `money` | an amount and an ISO 4217 currency | `{"amount": "499.00", "currency": "EUR"}` |
 | `image` | an `https` image on a declared host | `{"url": "https://img.example.com/a.jpg", "label": "…"}` |
 | `text` | words for a person to read: only a component property's type | |
@@ -117,16 +117,23 @@ data file declares, so the language itself holds no product's rules.
 
 **Content is rebuilt, never passed along.** Content read from an endpoint, a socket, a provider or a bundled file is
 rebuilt field by field from its declared type. There's no type for a node, a formula, an action, a string key, a
-screen or a URL to open, so no content can become one.
+screen or a URL to open, so no content can become one. A value a kit's or the app's Swift built, a provider's, a data
+loader's or a capability's result, is rebuilt by the same rules, read as the JSON content would carry for it, so it
+fits exactly when that JSON would; only a moment and a length of time keep their fractions of a second, held to the
+same range.
 
 - **A record is all or nothing.** It keeps only its declared fields, counting the others as dropped. A required field
   that's missing or doesn't fit, or an optional field that's present but doesn't fit, makes the whole record unfit;
   an optional field that's missing or `null` is nothing.
-- **A list keeps the items that fit** and counts the ones it drops; a page holds at most 10,000 items.
+- **A list keeps the items that fit**, at any depth, and counts the ones it drops; a page holds at most 10,000
+  items. Content nests at most 128 deep, each list, record, money and image a level, as JSON's arrays and objects
+  do; content nested deeper is refused as a whole.
 - **Money and images keep their own members** (`amount` and `currency`; `url` and `label`) and count any other as
   dropped.
 - **An integer** is a JSON number within ±2⁵³, which every JSON reader carries exactly, or, for the rest of the
   64-bit range, a string of digits with an optional `-` and no leading zero.
+- **A date** names a moment from the first of the year 0000 to the last of 9999, in UTC: a longer year, or an offset
+  that carries the moment past either end, names none.
 - **A string** keeps what writing needs and nothing that hides or reorders it. It's refused when it holds a control
   character other than tab, line feed and carriage return (C0, DEL or C1), a bidi embedding, override or isolate, an
   interlinear annotation character (U+FFF9–U+FFFB), or a default-ignorable code point (Unicode's invisible
@@ -213,9 +220,14 @@ the node or an enclosing node that checks it, inside a `DataPhase`'s `loaded` or
 `value`, or after `data.x.phase == 'loaded'`. Elsewhere `??` gives a fallback.
 
 **Sensitivity is part of the type.** A value is sensitive when it comes from sensitive state, a sensitive source, a
-sensitive record field, a parameter that receives one, the response to a request that sent one, or a capability's
-result that its registration marks always sensitive (the default for one that reads the location, the contacts, the
-camera or the microphone) or that follows its arguments (the default otherwise) when one of them was.
+sensitive record field, a parameter that receives one, the response to a request that sent one, or a result whose
+declaration doesn't say otherwise. A result takes the sensitivity its declaration states, and one that states none
+is sensitive: what `api.send` gives is sensitive unless its endpoint says `"sensitive": false`, and a capability's
+result unless its registration says it follows its arguments (sensitive when one of them was) or is never sensitive.
+A source is sensitive when it says so or its endpoint says `"sensitive": true`, and on a screen that asks it with a
+sensitive value, since what it gives back is the response to that request. An endpoint that doesn't say makes
+`api.send`'s result sensitive, but not a source that reads it: the source is as sensitive as it says and as its
+request sent.
 Every operator and function carries the flag, and a selection is as sensitive as what made it: `count`, `any`, `all`,
 `contains`, `sum`, `first` and `last` are sensitive when the list, the predicate, the term or the count is, and so is
 the list `filter` or `take` gives, since which elements it holds can tell what chose them.
@@ -345,11 +357,13 @@ later, optional `then` (with `result`), `catch` (with `error.kind`) and `finally
 | `link.open` | `link`, `with` | yes |
 | `share.show` | `text`, or `link` and `with` | yes |
 | `permission.request` | `permission` | yes, `result` is whether it was granted |
-| any registered capability, by name | `with` | yes, `result` is its declared result |
+| any registered capability, by name | `with` | yes, `result` is its result rebuilt as content of its declared type (section 3); one that doesn't fit fails the action |
 
 The areas of these actions, `state`, `navigate`, `alert`, `data`, `theme`, `api`, `link`, `share` and `permission`,
 belong to the language: a capability registered under one, such as `state.clear`, is refused as a `reservedName`, so
-a misspelt action is reported as one, with the actions there are, and never runs a kit's capability instead.
+a misspelt action is reported as one, with the actions there are, and never runs a kit's capability instead. The
+manifest's `capabilities` keep to the same rule: there, any of these actions but the four capabilities below, such
+as `state.set` or `run`, and any other name in their areas is a `reservedName` too.
 
 `api.send`, `link.open`, `share.show`, `permission.request` and every registered capability are **capabilities**:
 the manifest declares each one used, and each runs only from an event its trigger allows. The built-in four always
@@ -370,7 +384,7 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
 "endpoints": {
   "product": {
     "backend": "shop", "method": "GET", "path": ["products", { "param": "id" }],
-    "params": { "id": "id" }, "response": "Product"
+    "params": { "id": "id" }, "response": "Product", "sensitive": false
   }
 },
 "sources": {
@@ -382,10 +396,14 @@ A data file declares record and enumeration `types`, `endpoints` and `sources`.
   it's read (section 15).
 - An **endpoint** names a backend, a method, a path of fixed segments and whole `{"param": …}` segments, a fixed
   `query`, a `body` built from parameters, the `response` type and limits. There are no headers: credentials come
-  from the app's Swift.
+  from the app's Swift. `"sensitive": false` says the response holds personal data only when the request sent some;
+  `"sensitive": true` says it always does, and makes a source that reads it sensitive too. An endpoint that doesn't
+  say is treated as returning personal data to `api.send`; a source that reads it is as sensitive as it says and as
+  its request sent (section 4).
 - A **source** reads with one of: a `GET` `endpoint` of the same file, a registered `provider`, a `socket` on a
   backend, or `static` content bundled beside the data file with its `staticType`. A source may be `sensitive`; a
-  sensitive source is never cached on disk. `pageSize` is for sources that page.
+  sensitive source is never cached on disk, and nor is what a source gives back to a screen that asks it with a
+  sensitive value: a source cached on disk refuses such a request. `pageSize` is for sources that page.
 - A screen uses a source as `data.<name>` with `{"source": "<data file>.<source>", "with": {…}}`.
 - An endpoint's `timeout` and a cache's `maxAge` are longer than no time: one of no time, such as `PT0S`, is refused
   as `outOfRange`. A limit of no time has always passed, so a call to that endpoint would fail as it starts while its
@@ -506,7 +524,7 @@ A project can only use what the app's Swift registers, through a `Registry`, bef
 | Registration | What it adds |
 |---|---|
 | `ComponentSchema` | a component: its properties (each a value, a constant or a binding, with a type), slots, events (each a person's action or not), whether it takes children, and whether VoiceOver needs a name for it |
-| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default when its effects or permission reach the location, the contacts, the camera or the microphone, and `followsArguments`, sensitive when an argument was, by default otherwise; `never` only when the kit says so, for a result it vouches for, such as a yes or no), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission, its exclusivity (`exclusive` by default for money and communication) and its timeout (the renderer's standard one by default, a time of its own longer than none, or none for one that waits on the person) |
+| `Capability` | an action effect with typed parameters (each accepting sensitive values or not), a result type and its sensitivity (`always` by default; `followsArguments`, sensitive when an argument was, or `never`, for a result it vouches for such as a yes or no, only when the kit says so), effects, a trigger (`userAction` by default, or `anyEvent` when a kit opts in), a permission, its exclusivity (`exclusive` by default for money and communication) and its timeout (the renderer's standard one by default, a time of its own longer than none, or none for one that waits on the person) |
 | `DataProvider` | a source of on-device records, live and paged or not, with typed parameters |
 | `NativeScreen` | a screen drawn in Swift that navigation may reach, with typed parameters |
 | `RecordType`, `EnumerationType` | types content and parameters may use |
@@ -574,11 +592,12 @@ Every input is untrusted: files, content, providers' values and remote payloads.
   (the marks stay) and hidden text (section 3), so a name from a server can't reorder what's drawn beside it or carry
   text nothing shows.
 - **Sensitive values** (section 4) may flow only where the table below allows. Anywhere else is a `sensitiveFlow`
-  error, as is sensitive state that persists or a sensitive source cached on disk.
+  error. Sensitive state that persists, a sensitive source cached on disk, and a source cached on disk that a screen
+  asks with a sensitive value are `sensitivePersisted` errors.
 
   | A sensitive value… | into | |
   |---|---|---|
-  | from sensitive state, a sensitive source or record field, a parameter given one, a response to a request that sent one, a capability's sensitive result, or a selection one made | sensitive state | allowed |
+  | from sensitive state, a sensitive source or record field, a parameter given one, a response to a request that sent one, a response or a capability's result whose declaration doesn't say otherwise, or a selection one made | sensitive state | allowed |
   | | a capability's or a native screen's parameter marked sensitive | allowed |
   | | an endpoint on a backend with `allowsSensitive` | allowed |
   | | the screen, in a component's properties | allowed |
@@ -602,7 +621,7 @@ Every input is untrusted: files, content, providers' values and remote payloads.
 
 ## 16. Limits
 
-| Limit | Default |
+| Limit | At most |
 |---|---|
 | A file | 512 KB (a String Catalog: 2 MB) |
 | A project | 500 files, 4 MB |
@@ -620,13 +639,14 @@ Every input is untrusted: files, content, providers' values and remote payloads.
 | Endpoints | 256 |
 | Links, deep links | 64 each |
 | A response | 1 MB, or as declared up to 8 MB |
-| Items in a page | 10,000 |
+| Items in a page, and in a list gathered from pages | 10,000 each |
 | Remote settings | 64 KB, 256 keys, valid for at most 30 days |
 | A content string | 4,096 characters; a content `id`, 128 |
 
-Every bound above is a `Limits` value an app may tighten; the kit's tests hold each at its value and one past it. The
-grammar's own counts, such as the properties a node holds or the cases of an enumeration, are in the published JSON
-Schemas in `schema/`.
+Every bound above is a `Limits` value an app may tighten and never loosen: each is the most this version of the
+language allows, so no app accepts more than the table says, and setting a `Limits` value past one stops the program.
+The kit's tests hold each at its value and one past it. The grammar's own counts, such as the properties a node holds
+or the cases of an enumeration, are in the published JSON Schemas in `schema/`.
 
 ## 17. Versions and migrations
 
@@ -654,14 +674,17 @@ old for. 0.1 is the first version.
 This section states what a renderer does while a project runs. The key words "MUST" and "MUST NOT" in it are to be
 interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119),
 [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all capitals, as shown here.
-They bind a renderer, not a definition. Where NamusKitRenderer lets an app tune a bound, its `RendererLimits` name
-and default follow in parentheses.
+They bind a renderer, not a definition. Where NamusKitRenderer lets an app tighten a bound, never loosen it, its
+`RendererLimits` name and default follow in parentheses.
 
 **A run's budget.** A run is the action list one event starts, with every list it runs: its `then`, `catch` and
 `finally`, and the named lists it runs. A renderer MUST bound the actions one run takes, counted across all of them
-(`actionsPerRun`, 1,000). A run that reaches the bound MUST stop where it is, as a cancelled run does: no `then`,
-`catch` or `finally` of it runs after, since one that ran could start the very lists the bound stopped. So a
-definition can't count on a `finally` to undo state in a run that long.
+(`actionsPerRun`, 1,000), and the time they take on the app's clock (`timePerRun`, 10 minutes), less the time the run
+waits on the person, who is never hurried (see the time limits below). A run that reaches either bound MUST stop where
+it is, at the step that reached it, as a cancelled run does: no `then`, `catch` or `finally` of it runs after, since
+one that ran could start the very lists the bound stopped. So a definition can't count on a `finally` to undo state
+in a run that long. A wait for work outside the app MUST end by the time its run has left, whatever its own time
+limit: when the run's time is what ends it, the work is cancelled, no `catch` runs, and the run stops there.
 
 **Time limits.** A renderer MUST stop waiting for work outside the app once its time limit on the app's clock has
 passed:
@@ -670,15 +693,20 @@ passed:
 |---|---|
 | `api.send` | its endpoint's `timeout`, or else the standard one (`capabilityTimeout`, 60 seconds) |
 | a registered capability | the timeout its registration states (section 13), or else the standard one |
+| the status of the permission a capability or `permission.request` needs | the standard one |
+| `link.open` of a link into the app | the standard one |
 | `data.reload`, `data.loadMore` | the `timeout` of the endpoint the source reads, when it declares one, or else the load time (`loadTimeout`, 60 seconds) |
 | a fetch of the remote settings | the settings endpoint's `timeout`, or else the load time |
 
-Work that waits on the person has none: `link.open`, `share.show`, `permission.request`, and a capability registered
-with none. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind` `offline`
-while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as a fetch
-that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A capability
-that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that another call
-is refused meanwhile.
+Work that waits on the person has none: a permission's prompt, the share sheet, the question before a link leaves the
+app and the system opening the link, and a capability registered with none. Such a wait MUST end when the person
+answers, and at once, as cancelled, when its screen leaves every stack, even when what shows the question goes on
+showing it. A list that runs as its screen leaves MUST NOT start one: no one is left to answer it, so the action ends at
+once, as cancelled. When a time limit passes, the call MUST fail at once: an action's `catch` runs with `error.kind`
+`offline` while the device is known to be offline, and `failed` otherwise, and a fetch of the remote settings counts as
+a fetch that failed. A result that comes after its time limit, or after its list was cancelled, MUST be dropped. A
+capability that runs one call at a time MUST stay busy until the call itself ends, whatever its time limit, so that
+another call is refused meanwhile, and a call that never started MUST NOT keep it busy.
 
 **When `change` runs.** A control's `change` list MUST run only when a person's edit of the control has changed the
 state it's bound to: never for an edit the state refused, and never when that state changes any other way, such as

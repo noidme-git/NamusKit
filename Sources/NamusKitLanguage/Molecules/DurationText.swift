@@ -1,6 +1,9 @@
 /// Reads the ISO 8601 durations definitions write: `PnD`, or `PT` with hours, minutes and seconds in that order, each
 /// part at most once, such as `PT5M` or `PT1H30M`.
 enum DurationText {
+    /// The lengths of time content holds: from none to 9,999 days, the longest the text writes (`P9999D`).
+    static let lengths = Duration.zero...Duration.seconds(9_999 * 86_400)
+
     /// The duration `text` writes, or nil when it isn't in the subset.
     static func duration(from text: String) -> Duration? {
         let bytes = Array(text.utf8)
