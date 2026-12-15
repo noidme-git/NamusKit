@@ -157,8 +157,10 @@ extension AccessibilityCoverageTests {
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
 
+    // One case a sample, so it grows with the gallery.
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the display samples.
-    static func displayReading(of sample: DisplaySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+    static func displayReading(of sample: DisplaySample) -> Reading {
         switch sample {
         case .priceLabel, .priceLabelDiscounted:
             .element(PriceLabel.accessibility(isAvailable: true))
@@ -203,8 +205,17 @@ extension AccessibilityCoverageTests {
             .element(RatingIndicatorLook.accessibility(DisplaySampleView.ratings))
         case .ratingBreakdownEmpty:
             .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
+        case .productCard, .productCardList:
+            productCard(offers: [.save, .add, .explain], isSaved: false)
+        case .productCardCompact:
+            productCard(offers: [], isSaved: nil)
+        case .productCardSoldOut:
+            productCard(offers: [.unsave], isSaved: true)
+        case .productCardLoading:
+            .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
         }
     }
+    // swiftlint:enable cyclomatic_complexity function_body_length
 
     /// A poll option's row for `option`, with `share` of the votes once the results show: one button.
     private static func poll(_ option: PollOption, share: Double?) -> Reading {

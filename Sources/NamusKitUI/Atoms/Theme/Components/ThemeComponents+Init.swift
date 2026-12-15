@@ -84,12 +84,13 @@ extension Theme.Components {
     ///   - mediaThumbnail: How photo and video thumbnails look.
     ///   - mediaControls: How a video's or a piece of audio's controls are laid out and step.
     ///   - zoomableImage: How far zoomable images magnify.
-    ///   - optionSearchList: How lists people search lay out their title, search and rows..
-    ///   - notificationRow: How the entries of a list of what happened lay out..
+    ///   - optionSearchList: How lists people search lay out their title, search and rows.
+    ///   - notificationRow: How the entries of a list of what happened lay out.
     ///   - peoplePicker: How lists of people to choose from lay out.
     ///   - threadRow: How a conversation's row lays out its picture and its words.
     ///   - shipmentTimeline: How a shipment's tracking lays out its parts and its items' photos.
-    public init(
+    ///   - productCard: How a product's card lays out its photo, its words and its colours.
+    public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
         bubble: BubbleTokens = BubbleTokens(),
@@ -176,7 +177,8 @@ extension Theme.Components {
         notificationRow: NotificationRowTokens = NotificationRowTokens(),
         peoplePicker: PeoplePickerTokens = PeoplePickerTokens(),
         threadRow: ThreadRowTokens = ThreadRowTokens(),
-        shipmentTimeline: ShipmentTimelineTokens = ShipmentTimelineTokens()
+        shipmentTimeline: ShipmentTimelineTokens = ShipmentTimelineTokens(),
+        productCard: ProductCardTokens = ProductCardTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -265,5 +267,6 @@ extension Theme.Components {
         self.peoplePicker = peoplePicker
         self.threadRow = threadRow
         self.shipmentTimeline = shipmentTimeline
+        self.productCard = productCard
     }
 }

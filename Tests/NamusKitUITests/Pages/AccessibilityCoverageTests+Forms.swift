@@ -71,7 +71,7 @@ extension AccessibilityCoverageTests {
         case .sponsoredMark:
             .control(
                 name: IconButton(
-                    title: Text(SponsoredMarkLook.explain),
+                    title: Text(KitWords.whyThisAd),
                     otherNames: [Text(SponsoredMarkLook.explainShort)],
                     systemImage: SponsoredMarkLook.explainSymbol,
                     style: .borderless,

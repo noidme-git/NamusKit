@@ -84,7 +84,9 @@ struct StringCatalogTests {
         "This device doesn't allow it, so it can't be turned on here.",
         // The report form.
         "Details", "Send report", "Add details to send your report.", "Thanks for letting us know.",
-        "Couldn't send your report. Try again."
+        "Couldn't send your report. Try again.",
+        // A product's card.
+        "Unsave", "Saved", "Add to cart", "In cart", "%lld colours"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

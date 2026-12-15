@@ -225,6 +225,8 @@ extension LogCoverageTests {
             .writes(.priceBreakdown)
         case .ratingBreakdown, .ratingBreakdownEmpty:
             .writes(.ratingBreakdown)
+        case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading:
+            .writes(.productCard)
         }
     }
 }

@@ -28,7 +28,7 @@ import SwiftUI
 ///   ``SearchSuggestionRow``, ``TimestampLine``, ``CallHeader``, ``ActionTile``, ``CapacityGaugeStyle``,
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
 ///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar``, ``OptionSearchList``, ``NotificationRow``,
-///   ``PermissionPrompt``, ``PeoplePicker`` and ``ShipmentTimeline``.
+///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline`` and ``ProductCard``.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set

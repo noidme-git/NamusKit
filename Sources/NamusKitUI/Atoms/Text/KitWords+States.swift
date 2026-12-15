@@ -154,6 +154,19 @@ extension KitWords {
         )
     }
 
+    /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions or a
+    /// product's colours.
+    static func overflow(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "+\(count)",
+            bundle: #bundle,
+            comment: """
+                A count of the things there's no room to show, after those shown, such as +2: the chip after a \
+                message's reactions, and the count after the colours shown on a product's card.
+                """
+        )
+    }
+
     /// "You can choose up to 5": what VoiceOver announces when a tap past a limit on how many may be chosen is refused.
     static func choiceLimit(_ limit: Int) -> LocalizedStringResource {
         LocalizedStringResource(

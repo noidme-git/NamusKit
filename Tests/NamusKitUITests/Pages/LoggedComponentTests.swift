@@ -180,6 +180,8 @@ enum LoggedComponent: String, CaseIterable {
     case mediaControls
     /// ``ZoomableImage``: shown and closed, and the zooms people make.
     case zoomableImage
+    /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
+    case productCard
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -268,6 +270,7 @@ enum LoggedComponent: String, CaseIterable {
         case .mediaThumbnail: MediaThumbnailEvents.category
         case .mediaControls: MediaControlsEvents.category
         case .zoomableImage: ZoomableImageEvents.category
+        case .productCard: ProductCardEvents.category
         }
     }
 

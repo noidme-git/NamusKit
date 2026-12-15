@@ -50,7 +50,7 @@ struct ReactionTests {
         let count = ReactionStripLook.overflowAccessibility(2, isButton: false)
         #expect(count.traits == [])
         #expect(count.inputLabels.isEmpty)
-        #expect(BuiltStrings.string(ReactionStripLook.overflow(2), in: Locale(identifier: "en_IN")) == "+2")
+        #expect(BuiltStrings.string(KitWords.overflow(2), in: Locale(identifier: "en_IN")) == "+2")
     }
 
     @Test("A tap on a reaction hands its identifier to the app and writes its place and whether it's yours, only")

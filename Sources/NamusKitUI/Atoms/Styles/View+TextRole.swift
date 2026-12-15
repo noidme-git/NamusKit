@@ -19,11 +19,12 @@ extension View {
     ///   ``FeatureRow``, ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``,
     ///   ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``NotificationRow``, ``NumberPad``,
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PeoplePicker``, ``PermissionPrompt``,
-    ///   ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``,
-    ///   ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``ReportForm``,
-    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,
-    ///   ``ShipmentTimeline``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``,
-    ///   ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
+    ///   ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``,
+    ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``,
+    ///   ``ReportForm``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``,
+    ///   ``SharedContactCard``, ``ShipmentTimeline``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``,
+    ///   ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an
+    ///   app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

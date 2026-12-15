@@ -122,6 +122,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.permission-prompt` | ``PermissionPrompt`` | `shown` at notice, with the status it shows with; `statusChanged` at debug, from and to; `continueTapped`, and `settingsTapped` with the status; its note writes its own; never what it's for or the app's words |
 | `ui.notification-row` | ``NotificationRow`` | `opened` and `deleted`, with the entry's identifier redacted; its thumbnail writes its own loads; never its words, who it's about or when |
 | `ui.zoomable-image` | ``ZoomableImage`` | `shown` and `dismissed`, with how, at notice; `zoomed` with its band and how, where a zoom changed band; `scale` at debug with the band a pinch settled in; its image writes its own loads; never the picture or its exact magnification |
+| `ui.product-card` | ``ProductCard`` | `appeared` at debug and `opened` at info, with the product's identifier redacted; `saveToggled` at info, on or off; `quickAdded` and `explainTapped` at info; each action with whether its control, the card's menu or VoiceOver's action asked; its photo, colours and heart write their own; never the product's words, price or stock |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles

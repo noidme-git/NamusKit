@@ -25,11 +25,11 @@ import SwiftUI
 ///   ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``, ``DeliveryMark``,
 ///   ``EmptyState``, ``FeatureRow``, ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``,
 ///   ``IconTile``, ``ImagePlaceholder``, ``InlineNotice``, ``MediaThumbnail``, ``PermissionPrompt``, ``PhoneField``,
-///   ``PriceBreakdown``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``ReportForm``, ``SearchField``,
-///   ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``,
-///   ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``, ``VerificationBadge``,
-///   ``VoiceClipPlayer``, ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark,
-///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
+///   ``PriceBreakdown``, ``ProductCard``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``ReportForm``,
+///   ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``, ``StepMarker``,
+///   ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``,
+///   ``VerificationBadge``, ``VoiceClipPlayer``, ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks,
+///   ``PlaceRow``'s checkmark, `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.

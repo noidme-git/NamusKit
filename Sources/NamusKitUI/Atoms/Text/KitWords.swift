@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again", "Play", "Pause", "Mute", "Unmute", "Clear all", "Remove Red", "Search"), shared
-/// things ("Voice message"), shared states ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "No
-/// results") and shared counts ("3 new", "3 left", "You can choose up to 5").
+/// "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play", "Pause", "Mute", "Unmute", "Clear all",
+/// "Remove Red", "Search"), shared things ("Voice message"), shared states ("Unavailable", "Unlimited", "Unread",
+/// "Pinned", "Couldn't play", "No results") and shared counts ("3 new", "3 left", "+2", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -158,6 +158,33 @@ enum KitWords {
                 The name of a button or an action that lets something silenced sound again: under a video or a piece \
                 of audio, it turns the sound back on; on a muted conversation's row, as a swipe button, a menu item \
                 and an action, it lets the conversation's notifications sound again.
+                """
+        )
+    }
+
+    /// "Why am I seeing this ad?": the action that explains why an advert shows, such as a sponsored mark's
+    /// information button or a sponsored product card's menu item.
+    static var whyThisAd: LocalizedStringResource {
+        LocalizedStringResource(
+            "Why am I seeing this ad?",
+            bundle: #bundle,
+            comment: """
+                The spoken name of the information button beside a Sponsored label, and the name of the menu item \
+                and VoiceOver action on a sponsored product's card; each explains why the advert shows.
+                """
+        )
+    }
+
+    /// "Save": the action that keeps something, such as a message being edited, or a product among the person's saved
+    /// ones.
+    static var save: LocalizedStringResource {
+        LocalizedStringResource(
+            "Save",
+            bundle: #bundle,
+            comment: """
+                The name of a button, a toggle or an action that keeps something: the button that saves a message \
+                being edited; and, on a product's card, the heart that saves the product among the person's saved \
+                ones, as a wishlist does, which VoiceOver also offers as an action.
                 """
         )
     }

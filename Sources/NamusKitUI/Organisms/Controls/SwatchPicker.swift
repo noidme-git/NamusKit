@@ -183,14 +183,7 @@ public struct SwatchPicker: View {
         Button {
             SwatchPickerLook.choose(option, at: index, selection: selection, events: SwatchPickerEvents(log: log))
         } label: {
-            switch option.fill {
-            case .color(let color):
-                Swatch(color, isSelected: isSelected, isAvailable: option.isAvailable)
-            case .image(let reference):
-                Swatch(isSelected: isSelected, isAvailable: option.isAvailable) {
-                    LoadedImage(reference)
-                }
-            }
+            FilledSwatch(fill: option.fill, isSelected: isSelected, isAvailable: option.isAvailable)
         }
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.squareControl))
         .viewAccessibility(SwatchPickerLook.accessibility(option, isSelected: isSelected, index: index)) { (_: Int) in

@@ -273,6 +273,7 @@ it's made of and what uses it.
 - ``NotificationRowTokens``
 - ``PeoplePickerTokens``
 - ``ThreadRowTokens``
+- ``ProductCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -539,3 +540,9 @@ it's made of and what uses it.
 - ``SwiftUI/View/qrCodeCopyable(_:)``
 - ``SecurityCodeCard``
 - ``ThemePicker``
+
+### Organisms: shopping
+
+- ``ProductCard``
+- ``ProductCardStyle``
+- ``SwiftUI/View/productCardStyle(_:)``

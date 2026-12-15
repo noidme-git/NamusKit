@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
-/// failed empty state, the action bar, the allowance meter and a message's receipt rows.
+/// failed empty state, the action bar, the allowance meter, a message's receipt rows and a product's card.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -23,6 +23,11 @@ enum DisplaySample: String, CaseIterable {
     case priceBreakdown
     case ratingBreakdown
     case ratingBreakdownEmpty
+    case productCard
+    case productCardList
+    case productCardCompact
+    case productCardSoldOut
+    case productCardLoading
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -38,7 +43,29 @@ struct DisplaySampleView: View {
         Fact(id: "delivery", label: Text(verbatim: "Delivery"), value: .shown(Text(verbatim: "Free"))),
         Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40")))
     ]
+    /// A sponsored shirt on sale, rated, with few left, in six colours.
+    static let product = ProductSummary(
+        id: "sample-shirt",
+        title: Text(verbatim: "Cotton shirt"),
+        subtitle: Text(verbatim: "Indigo, slim fit"),
+        image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Blue cotton shirt")),
+        price: price,
+        originalPrice: original,
+        rating: rating,
+        highlights: [Highlight(Text(verbatim: "Bestseller"), systemImage: "flame", tone: .warning)],
+        stock: .limited(remaining: 3),
+        isSponsored: true,
+        swatches: [.color(.indigo), .color(.red), .color(.green), .color(.black), .color(.white), .color(.gray)]
+    )
+    /// The same shirt, not sponsored and sold out.
+    static var soldOut: ProductSummary {
+        var product = product
+        product.isSponsored = false
+        product.stock = .outOfStock
+        return product
+    }
     private static let photoSide: CGFloat = 120
+    private static let cardWidth: CGFloat = 180
     private static let barWidth: CGFloat = 340
     private static let rowWidth: CGFloat = 280
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
@@ -123,6 +150,29 @@ struct DisplaySampleView: View {
         case .ratingBreakdownEmpty:
             RatingBreakdown(RatingSummary(average: 0, count: 0), selection: .constant(nil)) {}
                 .frame(width: Self.rowWidth)
+        case .productCard:
+            ProductCardSample()
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .productCardList:
+            ProductCardSample()
+                .productCardStyle(.list)
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .productCardCompact:
+            ProductCard(Self.product) {}
+                .productCardStyle(.compact)
+                .frame(width: Self.photoSide)
+                .imageLoader(loader)
+        case .productCardSoldOut:
+            ProductCard(Self.soldOut, isSaved: .constant(true), onAdd: {}, onOpen: {})
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .productCardLoading:
+            // While the app's products load, it draws placeholder ones under a skeleton.
+            ProductCard(Self.product) {}
+                .skeleton(true)
+                .frame(width: Self.cardWidth)
         }
     }
 }
@@ -136,6 +186,23 @@ private struct RenewingQuotaSample: View {
         QuotaMeter(
             .limited(remaining: 3, total: 5, renewalDate: start.addingTimeInterval(4 * 60 * 60)),
             noun: Text(verbatim: "Super Likes")
+        )
+    }
+}
+
+/// A product's card whose heart and plus button change what it shows, as an app's state would.
+private struct ProductCardSample: View {
+    @State private var isSaved = false
+    @State private var isInCart = false
+
+    var body: some View {
+        ProductCard(
+            DisplaySampleView.product,
+            isSaved: $isSaved,
+            isInCart: isInCart,
+            onAdd: { isInCart = true },
+            onExplainSponsored: {},
+            onOpen: {}
         )
     }
 }

@@ -725,6 +725,83 @@
         }
       }
     },
+    "%lld colours" : {
+      "comment" : "VoiceOver's reading of the small colour swatches on a product's card: how many colours or patterns the product comes in, such as 6 colours. The one form is for a single colour.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld colour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld colours"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld रंग"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld रंग"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld நிறம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld நிறங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld రంగు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld రంగులు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld in common" : {
       "comment" : "VoiceOver's value for a list of tags, such as a profile's interests, saying how many the person reading shares, such as 2 in common. The one form is for a single tag.",
       "localizations" : {
@@ -2202,7 +2279,7 @@
       }
     },
     "+%lld" : {
-      "comment" : "The chip after a message's reactions that counts the ones there's no room for, such as +2.",
+      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, and the count after the colours shown on a product's card.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2303,6 +2380,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రిపోర్ట్ పంపడానికి వివరాలను జోడించండి."
+          }
+        }
+      }
+    },
+    "Add to cart" : {
+      "comment" : "The name of the plus button on a product's card, and of its menu item and VoiceOver action, which put the product in the person's shopping cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to cart"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कार्ट में डालें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கார்ட்டில் சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కార్ట్‌కు జోడించండి"
           }
         }
       }
@@ -4130,6 +4236,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "గుర్తింపు ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "In cart" : {
+      "comment" : "Shown on a product's card, with a check mark, while the product is in the person's shopping cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In cart"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कार्ट में है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கார்ட்டில் உள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కార్ట్‌లో ఉంది"
           }
         }
       }
@@ -6551,7 +6686,7 @@
       }
     },
     "Save" : {
-      "comment" : "The name of the button that saves a message being edited.",
+      "comment" : "The name of a button, a toggle or an action that keeps something: the button that saves a message being edited; and, on a product's card, the heart that saves the product among the person's saved ones, as a wishlist does, which VoiceOver also offers as an action.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6575,6 +6710,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "comment" : "VoiceOver's value on a product's card while the person has saved the product, as in a wishlist; the card shows it as a filled heart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయబడింది"
           }
         }
       }
@@ -8164,6 +8328,35 @@
         }
       }
     },
+    "Unsave" : {
+      "comment" : "The name of the menu item and VoiceOver action on a saved product's card that takes it out of the person's saved products, as a wishlist does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsave"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजे गए से हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமித்தவற்றிலிருந்து நீக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేసినవాటి నుండి తీసివేయండి"
+          }
+        }
+      }
+    },
     "Use Face ID" : {
       "comment" : "The name of the key on a passcode pad that unlocks with Face ID instead. Face ID is Apple's name.",
       "localizations" : {
@@ -8455,7 +8648,7 @@
       }
     },
     "Why am I seeing this ad?" : {
-      "comment" : "The spoken name of the information button beside a Sponsored label; it explains why the advert shows.",
+      "comment" : "The spoken name of the information button beside a Sponsored label, and the name of the menu item and VoiceOver action on a sponsored product's card; each explains why the advert shows.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

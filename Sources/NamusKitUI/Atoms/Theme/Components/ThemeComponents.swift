@@ -207,6 +207,8 @@ extension Theme {
         public var threadRow = ThreadRowTokens()
         /// How a shipment's tracking lays out its parts and its items' photos: ``ShipmentTimeline``.
         public var shipmentTimeline = ShipmentTimelineTokens()
+        /// How a product's card lays out its photo, its words and its colours: ``ProductCard``.
+        public var productCard = ProductCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
