@@ -102,6 +102,8 @@ struct StringCatalogTests {
         "None", "%lld chosen", "%lld and up",
         // The bar above a composer.
         "Editing", "Commenting on %@", "Cancel reply", "Cancel editing", "Cancel comment",
+        // A person's title.
+        "Active today",
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

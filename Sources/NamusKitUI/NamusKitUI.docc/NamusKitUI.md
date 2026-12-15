@@ -283,6 +283,7 @@ it's made of and what uses it.
 - ``CardStackTokens``
 - ``QuoteBarTokens``
 - ``OngoingBarTokens``
+- ``PersonTitleTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -528,6 +529,7 @@ it's made of and what uses it.
 - ``LinkCard``
 - ``ThreadRow``
 - ``QuoteBar``
+- ``PersonTitle``
 
 ### Organisms: media
 

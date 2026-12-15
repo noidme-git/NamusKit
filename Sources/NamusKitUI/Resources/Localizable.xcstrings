@@ -2586,6 +2586,35 @@
         }
       }
     },
+    "Active today" : {
+      "comment" : "Under a person's name at the top of a conversation or their profile: they used the app earlier today, without saying when.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active today"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आज सक्रिय"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்று செயலில் இருந்தார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈరోజు యాక్టివ్‌గా ఉన్నారు"
+          }
+        }
+      }
+    },
     "Add details to send your report." : {
       "comment" : "Under the details field of a form that reports a person or a listing, when the app asks for details and the person tried to send it without any.",
       "localizations" : {

@@ -295,6 +295,7 @@ extension LogCoverageTests {
         case .cardStack: driveCardStack(log)
         case .quoteBar: driveQuoteBar(log)
         case .ongoingBar: driveOngoingBar(log)
+        case .personTitle: drivePersonTitle(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

@@ -115,6 +115,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.carousel` | ``Carousel`` | `settled` at debug, with the page's index, each time it comes to rest on another page, and `swiped`, with the index, where a person swiped there; its indicator writes its own under `ui.page-indicator`; never what's on a page |
 | `ui.quote-block` | ``QuoteBlock`` | `tapped`, where a person jumps to the original; never the author or the words |
 | `ui.quote-bar` | ``QuoteBar`` | `closed` at info, with what the bar was for: `reply`, `edit` or `comment`; never the quote's author or words |
+| `ui.person-title` | ``PersonTitle`` | `tapped` at info; never the name or the line under it |
 | `ui.link-card` | ``LinkCard`` | `tapped`, which asks before the link opens, and `removed`; the question writes its own under `ui.link-confirmation`; never the address, the host or the page's words |
 | `ui.media-thumbnail` | ``MediaThumbnail`` | `opened`, with its kind, and `viewOnce=true` for a view-once item; its image and its transfer overlay write their own; never the image or what it shows |
 | `ui.media-controls` | ``MediaControls`` | `playTapped`, `pauseTapped`, `retryTapped`, `seeked` with the band of where it went, `muteToggled` on or off and `pictureInPictureTapped`; `stateChanged` at debug and `playbackFailed` at warning; its buttons and its position write their own; never what plays, its exact position or its length |

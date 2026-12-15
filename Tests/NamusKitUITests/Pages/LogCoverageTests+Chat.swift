@@ -35,6 +35,8 @@ extension LogCoverageTests {
             .writes(.threadRow)
         case .quoteBar, .quoteBarEdit:
             .writes(.quoteBar)
+        case .personTitle, .personTitleComposing:
+            .writes(.personTitle)
         }
     }
 

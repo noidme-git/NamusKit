@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
-/// message, a quote of an earlier one and a link's preview; and a conversation's row in a list of them.
+/// message, a quote of an earlier one and a link's preview; a conversation's row in a list of them; the bar above the
+/// composer for a reply or an edit; and the title of a conversation with one person.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -45,6 +46,8 @@ enum ChatSample: String, CaseIterable {
     case threadRowQuiet
     case quoteBar
     case quoteBarEdit
+    case personTitle
+    case personTitleComposing
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -183,6 +186,12 @@ struct ChatSampleView: View {
                 QuoteBar(quote, kind: sample == .quoteBarEdit ? .edit : .reply) {}
                     .frame(width: Self.width)
             }
+        case .personTitle:
+            PersonTitle(Self.author, presence: .online) {}
+                .frame(width: Self.width)
+        case .personTitleComposing:
+            PersonTitle(Self.author, presence: .composing(.text)) {}
+                .frame(width: Self.width)
         }
     }
 

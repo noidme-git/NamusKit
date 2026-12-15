@@ -40,4 +40,11 @@ extension LogCoverageTests {
         ]
     }
 
+    /// Draws a ``PersonTitle`` that opens a profile, taps it through the seam its button calls, and returns what it
+    /// writes.
+    static func drivePersonTitle(_ log: Log) -> [Written] {
+        _ = Stage(PersonTitle(appText, presence: .online) {}.log(log))
+        PersonTitleLook.tap(events: PersonTitleEvents(log: log)) {}
+        return [Written(.info, "tapped")]
+    }
 }

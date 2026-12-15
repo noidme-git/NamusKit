@@ -61,6 +61,8 @@ extension AccessibilityCoverageTests {
             sample.quote.map { quote in
                 .element(QuoteBarLook.quoteAccessibility(quote, kind: sample == .quoteBarEdit ? .edit : .reply))
             } ?? .addsNothing("no quote")
+        case .personTitle, .personTitleComposing:
+            .element(PersonTitleLook.accessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
