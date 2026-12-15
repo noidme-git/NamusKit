@@ -172,6 +172,8 @@ enum LoggedComponent: String, CaseIterable {
     /// ``LockTemplate``: its phase as it appears and goes, locking, each tap to unlock and each unlock, each failed
     /// attempt, and each failure.
     case lockTemplate
+    /// ``ShareCodeTemplate``: its phase as it appears and goes, each tap on share or scan, and each reset confirmed.
+    case shareCodeTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -256,6 +258,7 @@ enum LoggedComponent: String, CaseIterable {
         case .conversationTemplate: ConversationTemplateEvents.category
         case .onboardingTemplate: OnboardingTemplateEvents.category
         case .lockTemplate: LockTemplateEvents.category
+        case .shareCodeTemplate: ShareCodeTemplateEvents.category
         }
     }
 

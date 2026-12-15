@@ -4,7 +4,7 @@ import SwiftUI
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
-/// of cards; a conversation; an onboarding's first page; and an app's lock.
+/// of cards; a conversation; an onboarding's first page; an app's lock; and a code to share.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -26,6 +26,7 @@ enum TemplateSample: String, CaseIterable {
     case conversationTemplate
     case onboardingTemplate
     case lockTemplate
+    case shareCodeTemplate
 }
 
 /// The fields of the form sample.
@@ -126,7 +127,7 @@ struct TemplateSampleView: View {
         case .outcomeTemplate, .signInTemplate, .callTemplate, .discoveryTemplate, .conversationTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
-        case .onboardingTemplate, .lockTemplate:
+        case .onboardingTemplate, .lockTemplate, .shareCodeTemplate:
             utilitySample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -213,7 +214,8 @@ struct TemplateSampleView: View {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
-             .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate:
+             .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
+             .shareCodeTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -323,7 +325,8 @@ extension TemplateSampleView {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
-             .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate:
+             .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
+             .shareCodeTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -332,7 +335,7 @@ extension TemplateSampleView {
 
 /// The samples of the templates for an app's utility screens, apart from the view's body so it stays short.
 extension TemplateSampleView {
-    /// The samples of the templates for an app's utility screens: its onboarding and its lock.
+    /// The samples of the templates for an app's utility screens: its onboarding, its lock and a code to share.
     @ViewBuilder
     var utilitySample: some View {
         switch sample {
@@ -371,6 +374,22 @@ extension TemplateSampleView {
                 // As if people cancelled the system's prompt, so the sample counts no failed attempt.
                 throw CancellationError()
             }
+        case .shareCodeTemplate:
+            ShareCodeTemplate(
+                resetTitle: Text(verbatim: "Reset Link"),
+                resetMessage: Text(verbatim: "Your old link and code stop working.")
+            ) {
+                QRCodeImage(String("https://example.com/add/asha"), label: Text(verbatim: "Asha's code"))
+            } header: {
+                Text(verbatim: "Asha Rao")
+                    .textRole(.title)
+            } link: {
+                CopyableText(String("https://example.com/add/asha"), label: Text(verbatim: "Link"))
+            } share: {
+                ShareLink(item: String("https://example.com/add/asha"))
+            } scan: {
+                Button(String("Scan a Code"), systemImage: "qrcode.viewfinder") {}
+            } reset: {}
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,

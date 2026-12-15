@@ -23,8 +23,8 @@ extension View {
     /// - Used by: ``LoadedImage``, the templates ``CallTemplate``, ``ConversationTemplate``, ``DetailTemplate``,
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
     ///   ``LockTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate``,
-    ///   ``SignInTemplate`` and ``StepFlowTemplate`` while their content loads, and an app's rows and cards while their
-    ///   content loads.
+    ///   ``ShareCodeTemplate``, ``SignInTemplate`` and ``StepFlowTemplate`` while their content loads, and an app's
+    ///   rows and cards while their content loads.
     public func skeleton(_ isLoading: Bool) -> some View {
         modifier(SkeletonModifier(isLoading: isLoading))
     }

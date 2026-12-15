@@ -51,8 +51,8 @@ extension View {
     /// - Used by: the templates' offline bar in ``CallTemplate``, ``ConversationTemplate``, ``DetailTemplate``,
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
     ///   ``LockTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate``,
-    ///   ``SignInTemplate`` and ``StepFlowTemplate``, and an app's screens with a banner about the whole screen, such
-    ///   as "You're offline".
+    ///   ``ShareCodeTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``, and an app's screens with a banner about
+    ///   the whole screen, such as "You're offline".
     ///
     /// - Parameter style: How the banners sit on their screen.
     public func bannerStyle(_ style: BannerStyle) -> some View {

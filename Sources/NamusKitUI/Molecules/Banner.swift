@@ -70,8 +70,8 @@ import SwiftUI
 /// - Used by: ``SecurityCodeCard``'s warning, ``FormTemplate``'s failed save, the templates' offline bar in
 ///   ``CallTemplate``, ``ConversationTemplate``, ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``,
 ///   ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``LockTemplate``, ``OnboardingTemplate``,
-///   ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``, and an
-///   app's screens, above their content, or docked under their navigation bar.
+///   ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate``, ``SignInTemplate`` and
+///   ``StepFlowTemplate``, and an app's screens, above their content, or docked under their navigation bar.
 public struct Banner<Actions: View>: View {
     private let title: Text
     private let message: Text?

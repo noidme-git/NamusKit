@@ -36,7 +36,8 @@ for one purpose: ``OutcomeTemplate`` says how something people asked for went, b
 ``SignInTemplate`` signs people in with an identifier and a code, ``CallTemplate`` lays out a call over its video,
 ``DiscoveryTemplate`` lays out a deck of cards people swipe through, ``ConversationTemplate`` keeps a
 conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
-they start, and ``LockTemplate`` covers an app while it's locked.
+they start, ``LockTemplate`` covers an app while it's locked, and ``ShareCodeTemplate`` shares a code to scan and its
+link.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -542,10 +543,11 @@ it's made of and what uses it.
 - ``ConversationProxy``
 - ``ConversationScrollToNewest``
 
-### Templates: security
+### Templates: security and sharing
 
 - ``LockTemplate``
 - ``LockProxy``
+- ``ShareCodeTemplate``
 
 ### Templates: calls
 

@@ -281,6 +281,7 @@ extension LogCoverageTests {
         case .conversationTemplate: driveConversationTemplate(log)
         case .onboardingTemplate: driveOnboardingTemplate(log)
         case .lockTemplate: driveLockTemplate(log)
+        case .shareCodeTemplate: driveShareCodeTemplate(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

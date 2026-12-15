@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 /// The drives of the templates that take the screen for one purpose: an outcome, a sign-in, a call, a deck of
-/// cards, a conversation, an onboarding and a lock.
+/// cards, a conversation, an onboarding, a lock and a code to share.
 extension LogCoverageTests {
     /// Draws an ``OutcomeTemplate`` pending, then settled, then gone; then refreshes it through the seam its wait
     /// calls.
@@ -219,6 +219,35 @@ extension LogCoverageTests {
             Written(.info, "unlocked method=biometrics"),
             Written(.warning, "failedAttempt count=1"),
             Written(.error, "unlockFailed method=passcode error=LockTestFailure.unavailable")
+        ]
+    }
+
+    /// Draws a ``ShareCodeTemplate``, then gone; then taps share and scan, and confirms a reset, through the seams its
+    /// buttons and its dialog call.
+    static func driveShareCodeTemplate(_ log: Log) -> [Written] {
+        func shareCode(isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                ShareCodeTemplate(resetTitle: Text(verbatim: appText), resetMessage: Text(verbatim: appText)) {
+                    Text(verbatim: appText)
+                } link: {
+                    Text(verbatim: appText)
+                } reset: {}
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(shareCode())
+        stage.show(shareCode(isShown: false))
+        let events = ShareCodeTemplateEvents(log: log)
+        ShareCodeTemplateLook.run(.share, events: events) {}
+        ShareCodeTemplateLook.run(.scan, events: events) {}
+        ShareCodeTemplateLook.confirmReset(events: events) {}
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "disappeared"),
+            Written(.info, "shareTapped"),
+            Written(.info, "scanTapped"),
+            Written(.info, "resetConfirmed")
         ]
     }
 }
