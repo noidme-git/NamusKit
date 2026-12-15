@@ -9,7 +9,7 @@ import Testing
 ///
 /// Each of them is a bare text, whose frame is its lines' box, and the marks these scripts draw above and below the
 /// line reach past that box, as they do from any text. So each is drawn inside the room the kit's views keep where
-/// words meet their edges (``TextMarkRoom``), and held to that frame, as it is in every view that holds it.
+/// words meet their edges (``TextMarkRoom``), and held to that frame, as the kit's views that hold it keep it.
 extension ScriptRenderingTests {
     /// A locale of its own, as a formatter that writes Latin digits whatever the reader's locale is given.
     static let fixedLocale = Locale(identifier: "en_US_POSIX")
@@ -196,8 +196,9 @@ struct ClusterSample: CustomTestStringConvertible, Sendable {
 
     var testDescription: String { language }
 
-    /// Hindi's "क्ष", Tamil's "க்ஷ" and Telugu's "క్ష", each starting a word, with the vowel sign on it: "excuse me",
-    /// "well-being" and "sorry". Swift counts Hindi's and Telugu's as one character, and Tamil's as two.
+    /// Hindi's "क्ष", Tamil's "க்ஷ" and Telugu's "క్ష", each starting a word: "excuse me", "well-being" and "sorry".
+    /// Swift counts Hindi's and Telugu's as one character, and Tamil's as two. Tamil's sample takes in its vowel sign,
+    /// "க்ஷே", which Swift keeps in the cluster's last character.
     static let all = [
         ClusterSample(language: "hi", words: "क्षमा करें", cluster: "क्ष"),
         ClusterSample(language: "ta", words: "க்ஷேமம்", cluster: "க்ஷே"),
