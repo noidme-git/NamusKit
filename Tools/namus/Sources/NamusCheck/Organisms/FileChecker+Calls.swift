@@ -218,10 +218,12 @@ extension FileChecker {
     // MARK: - Arguments
 
     /// Matches the arguments of a call to `parameters` (8.9.2, CheckArguments), and checks each value.
+    @discardableResult
     mutating func checkArguments(
         _ arguments: SyntaxNode?, of parameters: [CallParameter], forAtomOrComponent: Bool, closing: SourceSpan,
         in scope: LocalScope
-    ) {
+    ) -> [String: Typed] {
+        var given: [String: Typed] = [:]
         var taken: Set<String> = []
         var lastLabelled = -1
         var sawLabel = false
@@ -235,16 +237,16 @@ extension FileChecker {
                     let labels = parameters.filter { !$0.isPositional }.map(\.name)
                     let code: DiagnosticCode = forAtomOrComponent ? .unknownProperty : .parameterMismatch
                     reportUnknown(code, name, at: span(label), rule: "8.9.2", among: labels, "among the labels here")
-                    return
+                    return given
                 }
                 if taken.contains(name) {
                     report(.givenTwice, at: span(label), rule: "8.9.2", found: name, "`\(name)` is given already.")
-                    return
+                    return given
                 }
                 if index < lastLabelled {
                     report(.argumentOrder, at: argument.span, rule: "8.9.2", "Labelled arguments are written in "
                            + "the order of the parameters.")
-                    return
+                    return given
                 }
                 lastLabelled = index
                 parameter = parameters[index]
@@ -252,55 +254,59 @@ extension FileChecker {
                 if sawLabel {
                     report(.argumentOrder, at: argument.span, rule: "8.9.2", "An argument without a label comes "
                            + "before the labelled ones.")
-                    return
+                    return given
                 }
                 guard let next = parameters.first(where: { $0.isPositional && !taken.contains($0.name) }) else {
                     report(.wrongArgumentCount, at: argument.span, rule: "8.9.2", "This takes no more arguments "
                            + "without a label.")
-                    return
+                    return given
                 }
                 parameter = next
             }
             taken.insert(parameter.name)
-            checkValue(valueNode, for: parameter, in: scope)
+            given[parameter.name] = checkValue(valueNode, for: parameter, in: scope)
         }
         if let missing = parameters.first(where: { $0.isRequired && !taken.contains($0.name) }) {
             report(.missingProperty, at: closing, rule: "8.9.2", found: missing.name,
                    "`\(missing.name)` is required, and has no argument.")
         }
+        return given
     }
 
     /// Holds an argument's or a property's value to its parameter (8.9.2, CheckValue). An argument that draws a view
-    /// is the call 8.9.1 says it is.
-    mutating func checkValue(_ node: SyntaxNode, for parameter: CallParameter, in scope: LocalScope) {
+    /// is the call 8.9.1 says it is. Gives the value when the parameter takes it.
+    @discardableResult
+    mutating func checkValue(_ node: SyntaxNode, for parameter: CallParameter, in scope: LocalScope) -> Typed? {
         if let place = parameter.drawnAt {
             drawnArgument(node, at: place, in: scope)
-            return
+            return nil
         }
         if parameter.input == .binding {
             guard node.kind == .bindingReference else {
                 report(.bindingRequired, at: node.span, rule: "8.9.2", "This parameter takes a binding to a state: "
                        + "write `$` and the state's name.")
-                return
+                return nil
             }
             binding(node, as: parameter.type, in: scope)
-            return
+            return nil
         }
         guard node.kind != .bindingReference else {
             report(.typeMismatch, at: node.span, rule: "8.9.2", "This parameter takes a value, not a binding.")
-            return
+            return nil
         }
         guard let expected = parameter.type else {
             _ = value(node, in: scope)
-            return
+            return nil
         }
-        guard let typed = value(node, expecting: expected, in: scope) else { return }
+        guard let typed = value(node, expecting: expected, in: scope) else { return nil }
         if parameter.input == .constant, !typed.isConstant {
             report(.constantRequired, at: node.span, rule: "8.5.7", "This takes a constant: a literal, a case, or "
                    + "a list of them.")
-            return
+            return nil
         }
-        if accept(typed, at: node, as: expected, in: scope) { flow(typed, at: node, into: parameter.sink) }
+        guard accept(typed, at: node, as: expected, in: scope) else { return nil }
+        flow(typed, at: node, into: parameter.sink)
+        return typed
     }
 
     /// A binding reference `$x`, where a binding to a state of `type` is expected (8.9.2).

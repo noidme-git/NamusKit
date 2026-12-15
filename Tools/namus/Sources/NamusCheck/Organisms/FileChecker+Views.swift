@@ -101,7 +101,8 @@ extension FileChecker {
         }
     }
 
-    /// A view statement's call of an atom or a component (8.9.1), and its modifiers (8.9.3).
+    /// A view statement's call of an atom or a component (8.9.1), and its modifiers (8.9.3). The value of a
+    /// `disabled` modifier decides the call it modifies, with its block, when it is sensitive (8.6).
     mutating func viewCall(_ node: SyntaxNode, in scope: LocalScope) {
         guard let calleeNode = node.node(.callee) else { return }
         let names = calleeNode.ownTokens.filter { $0.kind == .name }
@@ -110,8 +111,10 @@ extension FileChecker {
             reportLater("a qualified component name", at: calleeNode.span)
             return
         }
-        guard drawnCall(node, callee: calleeNode, name: last, at: .view, in: scope) else { return }
-        modifiers(node.nodes.filter { $0.kind == .modifier }, in: scope)
+        let modifierNodes = node.nodes.filter { $0.kind == .modifier }
+        let disabled = modifiers(modifierNodes, in: scope)
+        _ = drawnCall(node, callee: calleeNode, name: last, at: .view,
+                      in: deciding(scope, by: disabled?.typed, at: disabled?.node ?? calleeNode))
     }
 
     /// The argument of a parameter whose argument draws a view at `place`: the `fallback` modifier's one view call
@@ -275,40 +278,49 @@ extension FileChecker {
     private static let atLeastOneArgument: Set<String> = ["a11y", "frame"]
 
     /// The modifiers of a call (8.9.3). They are keyed: a second one of a name is N1104, at its name.
-    private mutating func modifiers(_ nodes: [SyntaxNode], in scope: LocalScope) {
+    /// Gives the value of the `disabled` modifier, with its node, when the call has one and its value is taken.
+    private mutating func modifiers(
+        _ nodes: [SyntaxNode], in scope: LocalScope
+    ) -> (typed: Typed, node: SyntaxNode)? {
         var seen: Set<String> = []
+        var disabled: (typed: Typed, node: SyntaxNode)?
         for node in nodes {
             guard let name = node.ownTokens.first(where: { $0.kind == .name }) else { continue }
             if !seen.insert(text(name)).inserted {
                 report(.givenTwice, at: span(name), rule: "8.9.3", found: text(name), "The call has `.\(text(name))` "
                        + "already: a modifier names one key of its node, so a call gives it once.")
             }
-            modifier(node, in: scope)
+            let given = modifier(node, in: scope)
+            if text(name) == "disabled", disabled == nil, let value = given["value"] {
+                disabled = (value, node)
+            }
         }
+        return disabled
     }
 
     /// A modifier (8.9.3): its name, and its arguments matched to its parameters. One whose row asks for at least
-    /// one argument and that has none is N0403 at its `)`.
-    private mutating func modifier(_ node: SyntaxNode, in scope: LocalScope) {
-        guard let name = node.ownTokens.first(where: { $0.kind == .name }) else { return }
+    /// one argument and that has none is N0403 at its `)`. Gives the values its parameters take, by name.
+    private mutating func modifier(_ node: SyntaxNode, in scope: LocalScope) -> [String: Typed] {
+        guard let name = node.ownTokens.first(where: { $0.kind == .name }) else { return [:] }
         let modifier = text(name)
         if modifier == "componentTokens" {
             reportLater("`componentTokens`", at: span(name))
-            return
+            return [:]
         }
         guard let parameters = Self.modifierParameters[modifier] else {
             reportUnknown(.unknownModifier, modifier, at: span(name), rule: "8.9.3", among: PropertyTables.modifiers,
                           "among the modifiers")
-            return
+            return [:]
         }
         let arguments = node.node(.arguments)
-        checkArguments(arguments, of: parameters, forAtomOrComponent: false,
-                       closing: arguments?.ownTokens.last.map(span) ?? span(name), in: scope)
+        let given = checkArguments(arguments, of: parameters, forAtomOrComponent: false,
+                                   closing: arguments?.ownTokens.last.map(span) ?? span(name), in: scope)
         let values = arguments?.nodes.filter { $0.kind == .argument } ?? []
         if Self.atLeastOneArgument.contains(modifier), values.isEmpty, let close = arguments?.ownTokens.last {
             report(.missingProperty, at: span(close), rule: "8.9.3", "`.\(modifier)` takes at least one argument.")
         }
         modifierBounds(modifier, values)
+        return given
     }
 
     /// The bounds of a modifier's values (8.9.3), rules of the IR that step 5 finds (8.12), at the argument's value:

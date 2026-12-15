@@ -144,6 +144,21 @@ struct SensitivityTests {
         #expect(NamusCheckTests.firstError(project(undecided)) == nil)
     }
 
+    /// The value of a `disabled` modifier decides the call it modifies, with its block (8.6): a disabled node takes
+    /// no input, so its handlers run only when that value lets them, and a component it draws is decided at its
+    /// call.
+    @Test func aSensitiveDisabledValueDecidesTheCallItModifies() {
+        let state = "  state visits: integer plain = 0\n"
+        let tap = "  Button(\"Go\") {\n    on tap { visits = visits + 1 }\n  }\n    .disabled(visit == \"\")\n"
+        #expect(firstError(state, body: tap) == "N0505 " + at("visits = visits", in: state, body: tap))
+        let plain = tap.replacingOccurrences(of: "visit == \"\"", with: "visits > 3")
+        #expect(firstError(state, body: plain) == nil)
+        let next = "component Next() {\n  Button(\"Next\") {\n    on tap { navigate.push(Step(number: 2)) }\n  }\n}\n"
+        let drawn = "  Next()\n    .disabled(visit == \"\")\n"
+        let files = ["Next.nms": next, "Notes.nms": notes("", body: drawn)]
+        #expect(NamusCheckTests.firstError(project(files)) == "N0505 " + at("Next()", in: "", body: drawn))
+    }
+
     @Test func aDecisionMadeOnlyFromASourceAllowsItsOwnReloadAndNextPage() {
         func visit(_ arm: String) -> String {
             "screen Visit() {\n  source record: loadable<Record> = clinic.record()\n"
