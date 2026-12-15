@@ -7,12 +7,12 @@ import Synchronization
 /// level of nesting takes about 14 KiB of stack, so 64 levels don't fit in the 512 KiB of a secondary thread, the
 /// kind a test or a task runs on. Work that may go that deep runs here, on a thread with ``size`` bytes of stack,
 /// and the caller waits for it: a short, bounded wait that a file with shallow nesting never needs.
-enum LargeStack {
+package enum LargeStack {
     /// The stack the thread gets: room for the deepest file many times over.
     static let size = 16 << 20
 
     /// The result of `work`, run on a thread with a stack of ``size`` bytes. The calling thread waits for it.
-    static func run<Result: Sendable>(_ work: @escaping @Sendable () -> Result) -> Result {
+    package static func run<Result: Sendable>(_ work: @escaping @Sendable () -> Result) -> Result {
         let outcome = Outcome<Result>()
         let finished = DispatchSemaphore(value: 0)
         let thread = Thread {

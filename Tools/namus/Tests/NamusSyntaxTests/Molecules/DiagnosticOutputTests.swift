@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NamusSyntax
 
@@ -114,6 +115,33 @@ struct DiagnosticOutputTests {
             }
 
             """)
+    }
+
+    @Test func theJSONFormEscapesEveryCharacterATerminalActsOnInEveryString() throws {
+        // U+009B starts a terminal command, like ESC [; DEL, U+0085, the bidi override and isolate and the line
+        // separator act on a terminal or reorder the line around them. A file name, a found text, a note or a
+        // message may hold any of them, so each string writes them as escapes, which decode to the same text.
+        let tricky = "screens/a\u{9B}2K\u{7F}\u{85}\u{202E}\u{2066}\u{2028}b.nms"
+        let edit = Diagnostic.Fix.Edit(span: SourceSpan(start: 1, end: 2, line: 1, column: 2), text: tricky)
+        let diagnostic = Diagnostic(
+            .forbiddenCharacter, file: tricky, at: span(1, 2), rule: "4.2", found: tricky, candidates: [tricky],
+            related: [Diagnostic.Related(file: tricky, location: .pointer("/" + tricky), note: tricky)],
+            fix: Diagnostic.Fix(edits: [edit]), message: tricky
+        )
+        let json = Diagnostic.json(of: [diagnostic])
+
+        let escaped = "screens/a\\u009b2K\\u007f\\u0085\\u202e\\u2066\\u2028b.nms"
+        #expect(json.contains("\"file\": \"\(escaped)\""))
+        let shown = json.unicodeScalars.filter { $0 != "\n" }
+        #expect(shown.allSatisfy { $0.value >= 0x20 && !CharacterClasses.isForbidden($0.value) })
+        let object = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: [[String: Any]]])
+        let item = try #require(object["diagnostics"]?.first)
+        #expect(item["file"] as? String == tricky)
+        #expect(item["found"] as? String == tricky)
+        #expect(item["candidates"] as? [String] == [tricky])
+        #expect(item["message"] as? String == tricky)
+        let related = try #require((item["related"] as? [[String: String]])?.first)
+        #expect(related == ["file": tricky, "pointer": "/" + tricky, "note": tricky])
     }
 
     @Test func noDiagnosticsIsAnEmptyList() {

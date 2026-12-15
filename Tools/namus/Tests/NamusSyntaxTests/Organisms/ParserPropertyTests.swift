@@ -1,4 +1,5 @@
 import Foundation
+import NamusTestSupport
 import Testing
 @testable import NamusSyntax
 

@@ -52,7 +52,7 @@ enum NumberRunReading {
     }
 
     /// Seconds in one of each unit a duration may end with.
-    private static let secondsPerUnit: [UInt8: Int] = [
+    static let secondsPerUnit: [UInt8: Int] = [
         UInt8(ascii: "s"): 1, UInt8(ascii: "m"): 60, UInt8(ascii: "h"): 3_600
     ]
 

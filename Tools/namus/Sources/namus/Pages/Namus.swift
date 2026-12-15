@@ -1,6 +1,7 @@
 import Foundation
 
-/// The `namus` command: `namus check [--json] <folder or file>…`.
+/// The `namus` command: `namus check [--json] <folder or file>…` and
+/// `namus fmt [--check] [--json] <folder or file>…`.
 @main
 struct Namus {
     static func main() {

@@ -12,8 +12,13 @@ let package = Package(
     ],
     targets: [
         .target(name: "NamusSyntax"),
-        .executableTarget(name: "namus", dependencies: ["NamusSyntax"]),
-        .testTarget(name: "NamusSyntaxTests", dependencies: ["NamusSyntax", "namus"])
+        // NamusFormat prints a source file in the canonical format (spec chapter 6): `namus fmt`.
+        .target(name: "NamusFormat", dependencies: ["NamusSyntax"]),
+        .executableTarget(name: "namus", dependencies: ["NamusSyntax", "NamusFormat"]),
+        // What the test targets share: seeded random numbers, the shrinker and the property check.
+        .target(name: "NamusTestSupport", path: "Tests/NamusTestSupport"),
+        .testTarget(name: "NamusSyntaxTests", dependencies: ["NamusSyntax", "namus", "NamusTestSupport"]),
+        .testTarget(name: "NamusFormatTests", dependencies: ["NamusFormat", "NamusSyntax", "NamusTestSupport"])
     ],
     swiftLanguageModes: [.v6]
 )
