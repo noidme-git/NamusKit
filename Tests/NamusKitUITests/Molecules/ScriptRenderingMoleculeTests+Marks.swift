@@ -148,4 +148,40 @@ extension ScriptRenderingMoleculeTests {
     /// The size of the photo the overlays are drawn over, in points: as wide as a narrow phone shows a photo in a
     /// card, and less tall.
     static let photo = CGSize(width: 320, height: 240)
+
+    @Test(
+        "A checkbox's label shows whole beside its mark, wrapped on a narrow phone, over neither, on and off",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func selectionMarkToggle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        for isOn in [false, true] {
+            try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
+                Toggle(isOn: .constant(isOn)) { label }
+                    .toggleStyle(.selectionMark)
+            }
+        }
+    }
+
+    @Test(
+        "A checkbox's label sits after its mark on the line, and under it at the leading edge at accessibility sizes",
+        arguments: ScriptRenderingTests.textSizes, ComponentDirection.directions
+    )
+    func selectionMarkToggleStacks(textSize: DynamicTypeSize, direction: LayoutDirection) throws {
+        let palette = Theme.solid.palette(for: .light)
+        for sample in ScriptSample.all {
+            let toggle = Toggle(isOn: .constant(true)) { Text(verbatim: sample.title) }
+                .toggleStyle(.selectionMark)
+                .environment(\.dynamicTypeSize, textSize)
+            // On, the mark is drawn in the accent; the label is in the primary text colour.
+            let placement = try PartPlacement.of(
+                palette.primaryText,
+                against: palette.accent.text,
+                in: try ComponentDirection.draw(toggle, in: .solid, direction: direction),
+                direction: direction,
+                tolerance: Self.scriptTextTolerance
+            )
+            let expected = textSize.isAccessibilitySize ? PartPlacement.below(.leading) : .after
+            #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
+        }
+    }
 }
