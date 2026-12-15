@@ -7525,35 +7525,6 @@
         }
       }
     },
-    "Save" : {
-      "comment" : "The name of a button, a toggle or an action that keeps something: the button that saves a message being edited; and, on a product's card, the heart that saves the product among the person's saved ones, as a wishlist does, which VoiceOver also offers as an action.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "सहेजें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "சேமி"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "సేవ్ చేయండి"
-          }
-        }
-      }
-    },
     "Save for later" : {
       "comment" : "The name of a button on a line of a shopping cart, and of its VoiceOver action, that moves the line out of the cart into a list the person keeps to buy later.",
       "localizations" : {
@@ -10840,6 +10811,35 @@
         }
       }
     },
+    "product-card.save" : {
+      "comment" : "The name of the heart on a product's card, and of its menu item and VoiceOver action, that keeps the product among the person's saved products, as a wishlist does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
     "recording audio…" : {
       "comment" : "A conversation's row, in place of its last message, while the other person records a voice clip.",
       "localizations" : {
@@ -10865,6 +10865,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఆడియో రికార్డ్ చేస్తున్నారు…"
+          }
+        }
+      }
+    },
+    "send-button.save" : {
+      "comment" : "The name of the button, and its VoiceOver action, that keeps the changes to a message being edited, where the send button is while there's no edit.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
           }
         }
       }

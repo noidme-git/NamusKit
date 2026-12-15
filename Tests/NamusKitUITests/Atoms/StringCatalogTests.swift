@@ -43,7 +43,7 @@ struct StringCatalogTests {
         "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
         "Cancel download",
         "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
-        "Send", "Record voice message", "Save", "Send later", "Cancel", "Recording", "Recording cancelled",
+        "Send", "Record voice message", "Send later", "Cancel", "Recording", "Recording cancelled",
         "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
         "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
@@ -117,6 +117,9 @@ struct StringCatalogTests {
         "cart-line.remove": "Remove",
         // The coupon field's button that takes an applied code away.
         "coupon-field.remove": "Remove",
+        // A product card's heart, which keeps a product among the saved ones, and the button that keeps the changes to
+        // a message being edited: the same English, which other languages may say apart.
+        "product-card.save": "Save", "send-button.save": "Save",
         // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
         "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
