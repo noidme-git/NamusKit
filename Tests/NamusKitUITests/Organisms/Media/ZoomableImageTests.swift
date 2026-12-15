@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct ZoomableImageTests {
     static let photo = ImageReference(id: "photo-1", accessibilityLabel: Text(verbatim: "A beach"))
-    static let frame = CGSize(width: 300, height: 400)
+    static let frame = ZoomFrame(CGSize(width: 300, height: 400), picture: nil)
 
     @Test("A pinch magnifies within fitting and the most, around the fingers, and the picture never leaves its frame")
     func pinching() {

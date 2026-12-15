@@ -2,10 +2,11 @@ import NamusKitCore
 import SwiftUI
 
 /// How far a zoomable image is magnified and moved: pure value code, which keeps the picture between fitting its frame
-/// and the most magnification, and never lets it leave the frame's edges while it's magnified.
+/// and the most magnification, and never lets its edges come inside the frame while it's magnified.
 ///
-/// Points are measured from the frame's centre. The picture is taken to fill its frame, so a magnified picture moves
-/// as far as the part of the frame's size past its edges.
+/// Points are measured from the frame's centre, where the picture sits, fitting it. A magnified picture moves only as
+/// far as it reaches past the frame, so the bars beside a photo that doesn't fill its frame never show past its edges:
+/// while it's still narrower or shorter than the frame, it stays in the middle that way.
 struct ZoomGeometry: Hashable {
     /// How many times the picture is magnified: 1 where it fits its frame.
     var scale: CGFloat
@@ -29,28 +30,29 @@ struct ZoomGeometry: Hashable {
     }
 
     /// This zoom magnified `factor` times around `anchor`, so the point of the picture under it stays there: kept
-    /// between fitting and `maximum`, and within the frame of `size`. A factor that isn't a positive number changes
-    /// nothing.
-    func magnified(by factor: CGFloat, around anchor: CGPoint, in size: CGSize, maximum: CGFloat) -> ZoomGeometry {
+    /// between fitting and `maximum`, and to the picture's edges in `frame`. A factor that isn't a positive number
+    /// changes nothing.
+    func magnified(by factor: CGFloat, around anchor: CGPoint, in frame: ZoomFrame, maximum: CGFloat) -> ZoomGeometry {
         guard factor.isFinite, factor > 0 else { return self }
         let target = min(max(scale * factor, 1), max(maximum, 1))
-        return zoomed(to: target, around: anchor, in: size)
+        return zoomed(to: target, around: anchor, in: frame)
     }
 
-    /// This zoom at `target` times around `anchor`, the point under it staying there, kept within the frame of `size`.
-    func zoomed(to target: CGFloat, around anchor: CGPoint, in size: CGSize) -> ZoomGeometry {
+    /// This zoom at `target` times around `anchor`, the point under it staying there, kept to the picture's edges in
+    /// `frame`.
+    func zoomed(to target: CGFloat, around anchor: CGPoint, in frame: ZoomFrame) -> ZoomGeometry {
         let ratio = target / max(scale, Self.tolerance)
         let moved = CGSize(
             width: anchor.x - (anchor.x - offset.width) * ratio,
             height: anchor.y - (anchor.y - offset.height) * ratio
         )
-        return ZoomGeometry(scale: target, offset: moved).kept(in: size)
+        return ZoomGeometry(scale: target, offset: moved).kept(in: frame)
     }
 
-    /// This zoom moved by `delta`, kept within the frame of `size`.
-    func panned(by delta: CGSize, in size: CGSize) -> ZoomGeometry {
+    /// This zoom moved by `delta`, kept to the picture's edges in `frame`.
+    func panned(by delta: CGSize, in frame: ZoomFrame) -> ZoomGeometry {
         let moved = CGSize(width: offset.width + delta.width, height: offset.height + delta.height)
-        return ZoomGeometry(scale: scale, offset: moved).kept(in: size)
+        return ZoomGeometry(scale: scale, offset: moved).kept(in: frame)
     }
 
     /// A fitting picture pulled down by `delta`'s height, as a swipe that closes it does: never above where it fits,
@@ -60,30 +62,61 @@ struct ZoomGeometry: Hashable {
     }
 
     /// A double tap at `anchor`: from fitting, `zoomedScale` times around it; magnified, fitting again.
-    func toggled(at anchor: CGPoint, in size: CGSize, zoomedScale: CGFloat) -> ZoomGeometry {
-        isZoomed ? .fit : Self.fit.zoomed(to: max(zoomedScale, 1), around: anchor, in: size)
+    func toggled(at anchor: CGPoint, in frame: ZoomFrame, zoomedScale: CGFloat) -> ZoomGeometry {
+        isZoomed ? .fit : Self.fit.zoomed(to: max(zoomedScale, 1), around: anchor, in: frame)
     }
 
     /// The next of `levels` up or down from this zoom, around the frame's centre; nil where there's none that way.
-    func stepped(_ direction: StepDirection, through levels: [CGFloat], in size: CGSize) -> ZoomGeometry? {
+    func stepped(_ direction: StepDirection, through levels: [CGFloat], in frame: ZoomFrame) -> ZoomGeometry? {
         let sorted = levels.sorted()
         let next = direction == .increment
             ? sorted.first { $0 > scale + Self.tolerance }
             : sorted.last { $0 < scale - Self.tolerance }
-        return next.map { zoomed(to: $0, around: .zero, in: size) }
+        return next.map { zoomed(to: $0, around: .zero, in: frame) }
     }
 
-    /// This zoom with its offset kept within the part of the picture past the frame of `size` on each side.
-    func kept(in size: CGSize) -> ZoomGeometry {
-        let reach = CGSize(
-            width: max(size.width * (scale - 1) / 2, 0),
-            height: max(size.height * (scale - 1) / 2, 0)
-        )
+    /// This zoom with its offset kept within how far the picture reaches past `frame` on each side.
+    func kept(in frame: ZoomFrame) -> ZoomGeometry {
+        let reach = frame.reach(at: scale)
         let kept = CGSize(
             width: min(max(offset.width, -reach.width), reach.width),
             height: min(max(offset.height, -reach.height), reach.height)
         )
         return ZoomGeometry(scale: scale, offset: kept)
+    }
+}
+
+/// The frame a zoomable picture draws in, and the picture's size fitting it, unmagnified, in its middle: what a zoom
+/// keeps the picture's edges to.
+struct ZoomFrame: Hashable {
+    /// The frame's size.
+    let size: CGSize
+    /// The picture's size fitting the frame: the frame's own until the picture is drawn, and never larger.
+    let picture: CGSize
+
+    /// The frame of `size`, its picture drawn `picture` big, fitting it; nil, or a size that isn't one, for a picture
+    /// not drawn yet, taken to fill the frame.
+    init(_ size: CGSize, picture: CGSize?) {
+        self.size = size
+        guard let picture, Self.isDrawn(picture) else {
+            self.picture = size
+            return
+        }
+        self.picture = CGSize(width: min(picture.width, size.width), height: min(picture.height, size.height))
+    }
+
+    /// How far the picture magnified `scale` times reaches past the frame on each side: nothing where it's still
+    /// narrower or shorter than the frame.
+    func reach(at scale: CGFloat) -> CGSize {
+        CGSize(
+            width: max((picture.width * scale - size.width) / 2, 0),
+            height: max((picture.height * scale - size.height) / 2, 0)
+        )
+    }
+
+    /// Whether `size` is one a picture is drawn at: finite, and more than nothing both ways.
+    private static func isDrawn(_ size: CGSize) -> Bool {
+        size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0
     }
 }
 

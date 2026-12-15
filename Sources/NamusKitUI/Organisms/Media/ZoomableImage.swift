@@ -56,6 +56,8 @@ public struct ZoomableImage: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var zoom = ZoomGeometry.fit
+    /// The size the picture is drawn at, fitting the frame, as its image tells once it shows: what a zoom keeps to.
+    @State private var pictureSize: CGSize?
     /// The pinch in progress: its last magnification and the band it began in; nil between pinches.
     @State private var pinch: ZoomGesture?
     /// The drag in progress: its last translation and the band it began in; nil between drags.
@@ -101,6 +103,7 @@ public struct ZoomableImage: View {
         .onChange(of: isDragging) { _, isDragging in
             if !isDragging { endDrag(predicted: .zero, height: 0) }
         }
+        .onPreferenceChange(LoadedPictureSizeKey.self) { pictureSize = $0 }
     }
 
     /// The pinch: zooms around where the fingers went down, by how far they've spread since the last change.
@@ -115,7 +118,7 @@ public struct ZoomableImage: View {
                 zoom = zoom.magnified(
                     by: factor,
                     around: Self.anchor(value.startLocation, in: size),
-                    in: size,
+                    in: ZoomFrame(size, picture: pictureSize),
                     maximum: maximum
                 )
             }
@@ -136,7 +139,7 @@ public struct ZoomableImage: View {
                 drag = progress
                 guard pinch == nil else { return }
                 if zoom.isZoomed {
-                    zoom = zoom.panned(by: delta, in: size)
+                    zoom = zoom.panned(by: delta, in: ZoomFrame(size, picture: pictureSize))
                 } else if onDismiss != nil {
                     zoom = zoom.pulled(by: delta)
                 }
@@ -178,7 +181,7 @@ public struct ZoomableImage: View {
         let before = zoom.band
         let zoomedScale = min(ZoomableImageLook.doubleTapScale, maximum)
         withAnimation(theme.motion.animation(.standard)) {
-            zoom = zoom.toggled(at: anchor, in: size, zoomedScale: zoomedScale)
+            zoom = zoom.toggled(at: anchor, in: ZoomFrame(size, picture: pictureSize), zoomedScale: zoomedScale)
         }
         ZoomableImageEvents(log: log).ended(.doubleTap, from: before, at: zoom)
     }
@@ -188,7 +191,9 @@ public struct ZoomableImage: View {
         switch action {
         case .zoom(let direction):
             let levels = ZoomableImageLook.levels(maximum: maximum)
-            guard let next = zoom.stepped(direction, through: levels, in: size) else { return }
+            guard let next = zoom.stepped(direction, through: levels, in: ZoomFrame(size, picture: pictureSize)) else {
+                return
+            }
             let before = zoom.band
             withAnimation(theme.motion.animation(.standard)) { zoom = next }
             ZoomableImageEvents(log: log).ended(.accessibility, from: before, at: next)

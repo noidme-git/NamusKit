@@ -11,7 +11,8 @@ import SwiftUI
 /// loads again. A `nil` reference is an image the person may not see yet: it shows the lock, and the app keeps the
 /// image off the device until then. Given a `preview`, a small image the sender made, it shows that, scaled up and
 /// blurred, while the full image loads or stays hidden. With no loader in the environment, it shows an empty
-/// placeholder. The image fades in in the theme's motion.
+/// placeholder. The image fades in in the theme's motion, and tells the views around it the size it draws the picture
+/// at, which a ``ZoomableImage`` keeps a magnified photo's edges to.
 ///
 /// ```swift
 /// LoadedImage(product.photo)
@@ -81,6 +82,8 @@ public struct LoadedImage: View {
     @State private var loadedPreview: KeptImage?
     @State private var attempt = 0
     @State private var lastRequest: LoadedImageRequest?
+    /// The size the loaded picture is drawn at, as last laid out: what it tells the views around it.
+    @State private var pictureSize: CGSize?
 
     /// The image, or what stands for it.
     public var body: some View {
@@ -112,7 +115,9 @@ public struct LoadedImage: View {
             image
                 .resizable()
                 .aspectRatio(contentMode: contentMode)
+                .onGeometryChange(for: CGSize.self, of: \.size) { pictureSize = $0 }
                 .frame(width: size.width, height: size.height)
+                .preference(key: LoadedPictureSizeKey.self, value: pictureSize)
                 .viewAccessibility(LoadedImageLook.imageAccessibility(label: reference?.accessibilityLabel))
                 .transition(.opacity)
         case .failed:
