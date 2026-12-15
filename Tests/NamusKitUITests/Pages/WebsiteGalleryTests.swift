@@ -271,6 +271,7 @@ extension WebsiteGalleryTests {
         "entry.numberPadLocked",
         "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
         "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
+        "feedback.cardStack", "feedback.cardStackEmpty",
         "people.addressCard", "people.addressCardSelectable", "people.addressCardUnavailable",
         "people.avatarDecorated", "people.avatarEditable", "people.avatarPhoto", "people.avatarPresence",
         "people.avatarPresenceLarge",

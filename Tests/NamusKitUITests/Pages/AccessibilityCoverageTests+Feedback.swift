@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the feedback samples.
-    static func feedbackReading(of sample: FeedbackSample) -> Reading {
+    static func feedbackReading(of sample: FeedbackSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .toast:
             .element(ToastLook.wordsAccessibility)
@@ -33,6 +33,10 @@ extension AccessibilityCoverageTests {
             histogram("1 ★", fraction: 0, count: 0, isSelected: false, isInteractive: false)
         case .swipeActionBarBoosted:
             .element(SwipeActionBarLook.buttonAccessibility(quota: .unlimited, effectProgress: 0.4))
+        case .cardStack:
+            .element(CardStackLook.topAccessibility(directions: [.left: .pass, .right: .like], canUndo: false))
+        case .cardStackEmpty:
+            .addsNothing("An empty deck shows only the app's own view for it, read as the app made it.")
         }
     }
 

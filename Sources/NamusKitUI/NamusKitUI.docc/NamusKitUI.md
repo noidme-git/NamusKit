@@ -280,6 +280,7 @@ it's made of and what uses it.
 - ``ProductGalleryTokens``
 - ``ReviewRowTokens``
 - ``FacetSectionTokens``
+- ``CardStackTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -489,6 +490,10 @@ it's made of and what uses it.
 
 - ``HistogramRow``
 - ``SwipeActionBar``
+- ``CardStack``
+- ``CardStackState``
+- ``CardSwipe``
+- ``SwipeDirection``
 - ``CodeField``
 - ``AddressCard``
 - ``Avatar/photo(_:)``

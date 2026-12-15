@@ -195,6 +195,9 @@ enum LoggedComponent: String, CaseIterable {
     case productGallery
     /// ``ReviewRow``: Helpful turned on and off, photos opened and reports, with the review redacted.
     case reviewRow
+    /// ``CardStack``: each swipe and undo, with how and the card redacted, a drag's start, arming and return, asks for
+    /// more, and the deck emptied.
+    case cardStack
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -290,6 +293,7 @@ enum LoggedComponent: String, CaseIterable {
         case .deliveryCheck: DeliveryCheckEvents.category
         case .productGallery: ProductGalleryEvents.category
         case .reviewRow: ReviewRowEvents.category
+        case .cardStack: CardStackEvents.category
         }
     }
 

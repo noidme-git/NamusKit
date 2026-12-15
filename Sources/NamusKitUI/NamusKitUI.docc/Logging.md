@@ -65,6 +65,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.section-header` | ``SectionHeader`` | `actionTapped` when a person taps its action |
 | `ui.expandable-text` | ``ExpandableText`` | `expanded` and `collapsed` when a person shows the words whole or cuts them again; never the words |
 | `ui.histogram-row` | ``HistogramRow`` | `tapped` and, at debug, `selected`, with its bucket; never its words, count or share |
+| `ui.card-stack` | ``CardStack`` | `swiped` at info, with the direction, the meaning, whether a drag, VoiceOver or the app swiped, and the card's identifier redacted; `undone` at info, the card redacted; `undoUnavailable` at warning; `emptied` at notice; `dragBegan`, `thresholdCrossed` with its direction, `returned` and `prefetchRequested` with the cards left, at debug |
 | `ui.swipe-action-bar` | ``SwipeActionBar`` | `actionTapped`, with its kind, or `custom` and the redacted identifier; `enabled` at debug when a button turns on or off; `quota` at debug when a button's allowance moves between `some`, `none` and `unlimited`, never the count |
 | `ui.search-field` | ``SearchField`` | `submitted`, with the search's length, and `cleared`; `focusChanged` and `submitting`, as the app starts or stops searching, at debug; never the words |
 | `ui.search-suggestion-row` | ``SearchSuggestionRow`` | `chosen`, with its kind and place; `filled`; `recentDeleted`, with whether a swipe or the named action deleted it; never the words |
