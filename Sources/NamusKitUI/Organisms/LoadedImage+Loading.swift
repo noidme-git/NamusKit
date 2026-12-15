@@ -1,18 +1,19 @@
 import NamusKitCore
 import SwiftUI
 
-/// A preview a loaded image loaded, with the identifier of the reference it came from.
-struct LoadedPreview {
-    /// The preview reference's identifier.
+/// An image a view loaded through the app's loader, such as a loaded image's preview or an avatar's photo, with the
+/// identifier of the reference it came from.
+struct KeptImage {
+    /// The identifier of the reference it was loaded for.
     let id: String
-    /// The preview.
+    /// The image.
     let image: Image
 
-    /// `loaded` where it's the preview `preview` names, else nil: a view that keeps its identity while its preview
-    /// changes, such as a reused row or a pager's page, drops the last image's preview rather than show it, even
-    /// under a lock.
-    static func kept(_ loaded: LoadedPreview?, for preview: ImageReference?) -> LoadedPreview? {
-        guard let loaded, let preview, loaded.id == preview.id else { return nil }
+    /// `loaded` where it's the image `reference` names, else nil: a view that keeps its identity while its reference
+    /// changes, such as a reused row or a pager's page, drops the last image rather than show it, even under a lock,
+    /// so a row never shows the last person's face or the last item's preview.
+    static func kept(_ loaded: KeptImage?, for reference: ImageReference?) -> KeptImage? {
+        guard let loaded, let reference, loaded.id == reference.id else { return nil }
         return loaded
     }
 }

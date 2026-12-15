@@ -4,14 +4,14 @@ import SwiftUI
 /// An image loaded through the app's ``ImageLoader``: placeholders while it loads, the image once it's there, a
 /// failed placeholder people tap to try again, and a lock while it's hidden.
 ///
-/// It's the one view in the kit that asks the loader for an image. It fills the frame it's given, asks the loader for
-/// that size in pixels, and draws the image to fill or fit the frame, clipped to the theme's card shape unless its
-/// tokens say otherwise. While it loads it pulses as a placeholder, and VoiceOver reads "Loading"; if it fails it
-/// shows the failed placeholder, which a tap, or VoiceOver's activation, loads again. A `nil` reference is an image
-/// the person may not see yet: it shows the lock, and the app keeps the image off the device until then. Given a
-/// `preview`, a small image the sender made, it shows that, scaled up and blurred, while the full image loads or stays
-/// hidden. With no loader in the environment, it shows an empty placeholder. The image fades in in the theme's
-/// motion.
+/// Its load is the one way the kit asks the loader for an image, which an avatar's `photo(_:)` goes through too. It
+/// fills the frame it's given, asks the loader for that size in pixels, and draws the image to fill or fit the frame,
+/// clipped to the theme's card shape unless its tokens say otherwise. While it loads it pulses as a placeholder, and
+/// VoiceOver reads "Loading"; if it fails it shows the failed placeholder, which a tap, or VoiceOver's activation,
+/// loads again. A `nil` reference is an image the person may not see yet: it shows the lock, and the app keeps the
+/// image off the device until then. Given a `preview`, a small image the sender made, it shows that, scaled up and
+/// blurred, while the full image loads or stays hidden. With no loader in the environment, it shows an empty
+/// placeholder. The image fades in in the theme's motion.
 ///
 /// ```swift
 /// LoadedImage(product.photo)
@@ -63,7 +63,7 @@ public struct LoadedImage: View {
     @Environment(\.displayScale) private var displayScale
     @EnvironmentLog private var log
     @State private var phase = LoadedImagePhase.loading
-    @State private var loadedPreview: LoadedPreview?
+    @State private var loadedPreview: KeptImage?
     @State private var attempt = 0
     @State private var lastRequest: LoadedImageRequest?
 
@@ -91,7 +91,7 @@ public struct LoadedImage: View {
     private func content(size: CGSize, tokens: LoadedImageTokens) -> some View {
         let shown = LoadedImagePhase.shown(phase, hasReference: reference != nil, hasLoader: loader != nil)
         // Only the preview of this image: one loaded for another, before this view's preview changed, never shows.
-        let previewImage = LoadedPreview.kept(loadedPreview, for: preview)?.image
+        let previewImage = KeptImage.kept(loadedPreview, for: preview)?.image
         switch shown {
         case .loaded(let image):
             image
@@ -143,11 +143,11 @@ public struct LoadedImage: View {
         lastRequest = request
         let events = LoadedImageEvents(log: log)
         // A preview loaded for another image is dropped; then this one's loads first, so it shows while the image does.
-        loadedPreview = LoadedPreview.kept(loadedPreview, for: preview)
+        loadedPreview = KeptImage.kept(loadedPreview, for: preview)
         if loadedPreview == nil, let preview, let loader {
             let image = await LoadedImageLook.preview(preview, loader: loader, pixelSize: pixelSize, events: events)
             guard !Task.isCancelled else { return }
-            loadedPreview = image.map { LoadedPreview(id: preview.id, image: $0) }
+            loadedPreview = image.map { KeptImage(id: preview.id, image: $0) }
         }
         let loaded = await LoadedImageLook.run(
             reference,

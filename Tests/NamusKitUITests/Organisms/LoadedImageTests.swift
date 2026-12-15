@@ -168,11 +168,11 @@ struct LoadedImageTests {
 
     @Test("A preview shows only for the reference it came from: a new preview, or none, drops the last one's")
     func previewKeptForItsOwnReference() {
-        let loaded = LoadedPreview(id: "first", image: Image(systemName: "photo"))
-        #expect(LoadedPreview.kept(loaded, for: ImageReference(id: "first"))?.id == "first")
-        #expect(LoadedPreview.kept(loaded, for: ImageReference(id: "second")) == nil, "never another image's preview")
-        #expect(LoadedPreview.kept(loaded, for: nil) == nil)
-        #expect(LoadedPreview.kept(nil, for: ImageReference(id: "first")) == nil)
+        let loaded = KeptImage(id: "first", image: Image(systemName: "photo"))
+        #expect(KeptImage.kept(loaded, for: ImageReference(id: "first"))?.id == "first")
+        #expect(KeptImage.kept(loaded, for: ImageReference(id: "second")) == nil, "never another image's preview")
+        #expect(KeptImage.kept(loaded, for: nil) == nil)
+        #expect(KeptImage.kept(nil, for: ImageReference(id: "first")) == nil)
     }
 
     @Test("What shows: concealed without a reference, the placeholder without a loader, else the load's phase")

@@ -1,31 +1,36 @@
+import NamusKitCore
 import SwiftUI
 
-/// An ``Avatar`` with what the kit draws on it: a ring around it, a dot while the person is online, and a button that
-/// changes the picture, in any combination.
+/// An ``Avatar`` with what the kit draws on it: the person's photo loaded through the app's loader, a ring around it,
+/// a dot while the person is online, and a button that changes the picture, in any combination.
 ///
-/// Make one with `presence(_:)`, `ring(_:)` or `editable(action:)` on an ``Avatar``, and add the others with the same
-/// methods here, in any order: each adds its part, or replaces the one it already has. The parts share one layout: the
-/// ring outside the circle, the dot on the edge of the ring, or of the circle without one, and the edit button at the
-/// bottom trailing corner. Each part's look comes from its own tokens, ``AvatarRingTokens``,
-/// ``AvatarPresenceTokens`` and ``AvatarEditableTokens``.
+/// Make one with `photo(_:)`, `presence(_:)`, `ring(_:)` or `editable(action:)` on an ``Avatar``, and add the others
+/// with the same methods here, in any order: each adds its part, or replaces the one it already has. The parts share
+/// one layout: the photo in the circle, the ring outside it, the dot on the edge of the ring, or of the circle without
+/// one, and the edit button at the bottom trailing corner. Each part's look comes from its own tokens,
+/// ``AvatarRingTokens``, ``AvatarPresenceTokens`` and ``AvatarEditableTokens``.
 ///
 /// ```swift
-/// Avatar(contact.name, image: contact.photo)
+/// Avatar(contact.name, colorSeed: contact.id)
+///     .photo(contact.photo)
 ///     .ring(.segments(seen: contact.updates.map(\.isSeen)))
 ///     .presence(contact.presence)
 /// ```
 ///
 /// VoiceOver reads the circle, its ring and its dot as one element: the name, then the ring's value and "Online",
-/// as each part says; the edit button is read after it, on its own. It writes nothing to the log: the parts show what
-/// the app gives, and the edit button, an ``IconButton``, writes its taps.
+/// as each part says; the edit button is read after it, on its own. The photo's loads write what every loaded image's
+/// do, under "ui.loaded-image"; nothing else is written: the other parts show what the app gives, and the edit
+/// button, an ``IconButton``, writes its taps.
 ///
 /// Don't build one yourself: start from an ``Avatar``.
 ///
-/// - Made of: an ``Avatar``, with a ``SegmentedRing`` or a progress ring, an ``IndicatorDot`` and an ``IconButton``.
-/// - Used by: `presence(_:)`, `ring(_:)` and `editable(action:)` on ``Avatar``, and an app's conversation rows, update
-///   lists, profile cards and profile editors.
+/// - Made of: an ``Avatar``, with its photo from `\.imageLoader`, a ``SegmentedRing`` or a progress ring, an
+///   ``IndicatorDot`` and an ``IconButton``.
+/// - Used by: `photo(_:)`, `presence(_:)`, `ring(_:)` and `editable(action:)` on ``Avatar``, and an app's conversation
+///   rows, update lists, profile cards and profile editors.
 public struct DecoratedAvatar: View {
     private let avatar: Avatar
+    private var photoShown: ImageReference?
     private var presenceShown: Presence?
     private var ringShown: AvatarRing?
     private var editAction: (() -> Void)?
@@ -33,6 +38,15 @@ public struct DecoratedAvatar: View {
     /// `avatar`, with nothing on it yet.
     init(_ avatar: Avatar) {
         self.avatar = avatar
+    }
+
+    /// Shows the person's photo, loaded through the app's ``ImageLoader``, as `photo(_:)` on ``Avatar`` does.
+    ///
+    /// - Parameter reference: The photo to load; nil for none, which keeps the initials.
+    public func photo(_ reference: ImageReference?) -> DecoratedAvatar {
+        var decorated = self
+        decorated.photoShown = reference
+        return decorated
     }
 
     /// Marks the avatar with a dot while the person is online, as `presence(_:)` on ``Avatar`` does.
@@ -64,10 +78,28 @@ public struct DecoratedAvatar: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.imageLoader) private var loader
+    @Environment(\.viewClock) private var clock
+    @EnvironmentLog private var log
     @TextScale(relativeTo: .body) private var textScale
+    @State private var loadedPhoto: KeptImage?
 
     /// The avatar and what's on it.
     public var body: some View {
+        let request = AvatarPhotoLook.request(
+            for: photoShown,
+            diameter: avatar.size.diameter(density: theme.density, textScale: textScale),
+            displayScale: displayScale
+        )
+        parts
+            .task(id: request) {
+                await loadPhoto(request)
+            }
+    }
+
+    /// The circle and its parts, with the edit button where there is one.
+    @ViewBuilder
+    private var parts: some View {
         if let editAction {
             circle
                 .overlay(alignment: .bottomTrailing) {
@@ -78,6 +110,30 @@ public struct DecoratedAvatar: View {
         } else {
             circle
         }
+    }
+
+    /// The avatar, with its photo once it's loaded for the reference it shows now.
+    private var drawnAvatar: Avatar {
+        guard let photo = KeptImage.kept(loadedPhoto, for: photoShown) else { return avatar }
+        return avatar.showing(photo.image)
+    }
+
+    /// Loads the photo `request` asks for, where it isn't already showing at that size: the photo of another person,
+    /// in a reused row, is dropped at once, and one loaded at another size stays until the new one arrives.
+    private func loadPhoto(_ request: LoadedImageRequest) async {
+        if loadedPhoto != nil, KeptImage.kept(loadedPhoto, for: photoShown) == nil {
+            loadedPhoto = nil
+        }
+        guard let photoShown else { return }
+        let loaded = await AvatarPhotoLook.load(
+            photoShown,
+            loader: loader,
+            pixelSize: request.pixelSize,
+            stopwatch: clock.stopwatch(),
+            events: LoadedImageEvents(log: log)
+        )
+        guard !Task.isCancelled, let loaded else { return }
+        loadedPhoto = loaded
     }
 
     /// The avatar inside its ring, with its dot: one element for VoiceOver.
@@ -92,7 +148,7 @@ public struct DecoratedAvatar: View {
             return gap + widest.points(displayScale: displayScale)
         } ?? 0
         let outerDiameter = avatar.size.diameter(density: theme.density, textScale: textScale) + 2 * ringRoom
-        return avatar
+        return drawnAvatar
             .padding(ringRoom)
             .overlay {
                 if let ringShown {

@@ -20,6 +20,8 @@ extension AccessibilityCoverageTests {
             .element(DecoratedAvatarLook.accessibility(presence: nil, ring: .progress(0.4, tone: .warning)))
         case .avatarDecorated:
             .element(DecoratedAvatarLook.accessibility(presence: .online, ring: .segments(seen: [true, false])))
+        case .avatarPhoto:
+            .element(DecoratedAvatarLook.accessibility(presence: .online, ring: nil))
         case .addressCard:
             address(.notChosen, offers: [.edit, .delete])
         case .addressCardSelectable:

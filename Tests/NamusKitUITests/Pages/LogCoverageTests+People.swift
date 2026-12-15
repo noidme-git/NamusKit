@@ -13,6 +13,8 @@ extension LogCoverageTests {
             .writes(.iconButton)
         case .avatarRingSegments, .avatarRingProgress, .avatarDecorated:
             .silent(.avatarRing)
+        case .avatarPhoto:
+            .writes(.loadedImage)
         case .addressCard, .addressCardSelectable, .addressCardUnavailable:
             .writes(.addressCard)
         case .avatarStack, .avatarStackOverflow:

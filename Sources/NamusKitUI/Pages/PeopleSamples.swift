@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the components about a person and where they live: an avatar's presence dot, edit button and ring,
-/// alone and together, a saved address on a card, and a stack of faces.
+/// The samples of the components about a person and where they live: an avatar's photo, presence dot, edit button and
+/// ring, alone and together, a saved address on a card, and a stack of faces.
 enum PeopleSample: String, CaseIterable {
     case avatarPresence
     case avatarPresenceLarge
@@ -9,6 +9,7 @@ enum PeopleSample: String, CaseIterable {
     case avatarRingSegments
     case avatarRingProgress
     case avatarDecorated
+    case avatarPhoto
     case addressCard
     case addressCardSelectable
     case addressCardUnavailable
@@ -70,6 +71,8 @@ struct PeopleSampleView: View {
             Avatar(Self.other, size: .large).ring(AvatarRing.progress(0.4, tone: .warning))
         case .avatarDecorated:
             Avatar(Self.other, size: .large).ring(AvatarRing.segments(seen: [true, false])).presence(.online)
+        case .avatarPhoto:
+            Avatar(Self.name, size: .large).photo(ImageReference(id: "person-photo")).presence(.online)
         case .addressCard:
             AddressCard(Self.home, onEdit: {}, onDelete: {})
                 .frame(width: Self.width)

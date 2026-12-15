@@ -92,6 +92,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.cooldown-button` | ``CooldownButton`` | `phaseChanged` at debug, with `cooling`, `ready` or `working`; `tapped`; never its title or the time left. While it cools down, its ``CountdownText`` writes `appeared` under `ui.countdown` too, each time the button appears |
 | `ui.footnote` | ``Footnote`` | `learnMoreTapped`; `sheetShown` and `sheetDismissed` at notice |
 | `ui.gated-content` | ``GatedContent`` | `appeared`, `changed` and `disappeared` at notice, with its state and reason; `actionTapped`, with the reason; never the message or the content |
+| `ui.loaded-image` | ``LoadedImage``, and an avatar's `photo(_:)` | `loading` at debug, with the reference redacted, and `loaded` at debug, with how long it took in milliseconds; `previewFailed` at debug; `loadFailed` at warning, with the error's summary; `retryTapped`; `fallback` at notice where no loader was given; never the reference, its label or the name |
 | `ui.sponsored-mark` | ``SponsoredMark`` | `explainTapped` when a person taps its information button |
 | `ui.link-confirmation` | `confirmsOpeningLinks(_:)` | `asked` at notice, with whether the host is in another alphabet and whether the address names a user; `opened`, with whether it asked, and `cancelled` at info; `refused` at warning for a link that isn't a web link; never the address or the host |
 | `ui.threshold-note` | ``ThresholdNote`` | `reached` and `belowAgain` at debug; never the sentence, an amount or the progress |

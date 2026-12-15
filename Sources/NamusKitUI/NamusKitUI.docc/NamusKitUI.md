@@ -477,6 +477,7 @@ it's made of and what uses it.
 - ``SwipeActionBar``
 - ``CodeField``
 - ``AddressCard``
+- ``Avatar/photo(_:)``
 - ``Avatar/presence(_:)``
 - ``Avatar/editable(action:)``
 - ``AvatarRing``
