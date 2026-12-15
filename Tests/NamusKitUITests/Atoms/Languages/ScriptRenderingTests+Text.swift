@@ -69,6 +69,25 @@ extension ScriptRenderingTests {
             try TextScripts.expectNativeDigits(DurationText(length), sample: sample, textSize: textSize, name)
         }
     }
+
+    @Test(
+        "A distance and its unit are drawn in the script and its own digits, under the floor and in whole kilometres",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func distanceText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let floor = Measurement(value: 1, unit: UnitLength.kilometers)
+        let distances: [(String, Measurement<UnitLength>)] = [
+            ("metres, under the floor", Measurement(value: 800, unit: .meters)),
+            ("kilometres", Measurement(value: 12.4, unit: .kilometers))
+        ]
+        for (name, distance) in distances {
+            try TextScripts.expectNativeDigits(DistanceText(distance), sample: sample, textSize: textSize, name)
+            // The unit's words come from the reader's locale, so they're the language's own, not "km".
+            let shown = try #require(ShownDistance(distance, floor: floor, locale: sample.nativeDigits))
+            let unit = shown.measurement.formatted(DistanceFormat.style(.abbreviated, locale: sample.nativeDigits))
+            #expect(!unit.contains { $0.isASCII && $0.isLetter }, "\(name): \(unit) is written in the script")
+        }
+    }
 }
 
 /// How the script tests check a text atom: drawn inside the room the kit's views keep around words, in a sample's
