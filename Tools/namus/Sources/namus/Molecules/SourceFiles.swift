@@ -1,6 +1,7 @@
 import NamusSyntax
 
-/// The source files the paths of `namus fmt` name, each with the path it is reported by (spec 7.1), and their bytes.
+/// The source files the paths of `namus check` and `namus fmt` name, each with the path it is reported by (spec 7.1),
+/// and their bytes.
 ///
 /// A folder is read with the folders inside it. A folder given alone is the project's folder, and its files are
 /// reported by their paths from it, folders joined by `/`. When several paths are given, a folder's files are reported
