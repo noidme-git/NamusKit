@@ -134,6 +134,13 @@ public struct ResolvedTheme: Equatable, Sendable {
         theme.sizes.scaled(for: density)
     }
 
+    /// How screens are laid out here: the theme's ``Theme/Layout`` at the resolved ``density``, its margins and
+    /// gutters scaled onto the 2-point grid. At accessibility text sizes lay out one column, as ``stacksContent``
+    /// says, whatever the width: the kit's templates do.
+    public var layout: Theme.Layout {
+        theme.layout.scaled(for: density)
+    }
+
     /// The theme's motion, ``Theme/MotionStyle/reduced`` while Reduce Motion is on.
     public var motion: Theme.MotionStyle {
         theme.motion.resolved(for: settings)
