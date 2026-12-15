@@ -1527,6 +1527,83 @@
         }
       }
     },
+    "%lld people found this helpful" : {
+      "comment" : "Under a review: how many people said it helped them, the person reading among them once they have, such as 12 people found this helpful.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person found this helpful"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people found this helpful"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld व्यक्ति को यह उपयोगी लगा"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld लोगों को यह उपयोगी लगा"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld நபருக்கு இது பயனுள்ளதாக இருந்தது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பேருக்கு இது பயனுள்ளதாக இருந்தது"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వ్యక్తికి ఇది ఉపయోగకరంగా అనిపించింది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld మందికి ఇది ఉపయోగకరంగా అనిపించింది"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld percent off" : {
       "comment" : "VoiceOver's reading of a badge's discount, such as 50 percent off.",
       "localizations" : {
@@ -4356,6 +4433,35 @@
         }
       }
     },
+    "Helpful" : {
+      "comment" : "A chip under a review that the person turns on when the review helped them, which counts them among the people it helped, and turns off again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helpful"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "उपयोगी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பயனுள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఉపయోగకరం"
+          }
+        }
+      }
+    },
     "Hidden" : {
       "comment" : "What VoiceOver reads for anything hidden until the person may see it: after an image's label, or as the value of a detail such as a profile's income.",
       "localizations" : {
@@ -7145,6 +7251,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ కి జవాబు"
+          }
+        }
+      }
+    },
+    "Report" : {
+      "comment" : "The button under a review that starts reporting it to the app's moderators, such as for abuse or for not being about the product.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिपोर्ट करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகாரளி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రిపోర్ట్ చేయండి"
+          }
+        }
+      }
+    },
+    "Reported" : {
+      "comment" : "Shown under a review in place of its Report button once the person has reported it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reported"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिपोर्ट किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகாரளிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రిపోర్ట్ చేయబడింది"
           }
         }
       }

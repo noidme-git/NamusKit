@@ -217,6 +217,8 @@ extension Theme {
         public var deliveryCheck = DeliveryCheckTokens()
         /// How a product's gallery spaces its pages and its strip of small pictures: ``ProductGallery``.
         public var productGallery = ProductGalleryTokens()
+        /// How a review's row spaces its parts and draws its photos: ``ReviewRow``.
+        public var reviewRow = ReviewRowTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

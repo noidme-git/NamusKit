@@ -96,13 +96,15 @@ WindowGroup {
 ### Honest values
 
 Some values carry the rules of an honest interface in their shape. ``ProductSummary`` has no default for
-``ProductSummary/isSponsored``, so no paid placement goes unlabelled by accident. ``StockStatus`` and
-``AuctionState`` show only the counts and dates the app passes in, and an auction the app's server closed has ended
-whatever the phone's clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the availability the app
-counted, and a ``Highlight`` only what the app says is true. A ``ProfileSummary/Photo`` or a ``Fact`` the person may
-not see yet is concealed by the app, and a concealed value can't hold what it hides: the photo, or the fact's value,
-stays off the phone until it's allowed. A distance, on a profile or a place, is only as exact as the app makes it.
-A ``FilterSelection`` keeps only choices that fit the facets the app shows, and fits them again when they change.
+``ProductSummary/isSponsored``, so no paid placement goes unlabelled by accident. ``StockStatus`` and ``AuctionState``
+show only the counts and dates the app passes in, and an auction the app's server closed has ended whatever the phone's
+clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the availability the app counted, and a
+``Highlight`` only what the app says is true. A ``ReviewSummary`` shows only the rating, the count and the verification
+the app gives; the one thing its row adds is the person's own Helpful while it's on. A ``ProfileSummary/Photo`` or a
+``Fact`` the person may not see yet is concealed by the app, and a concealed value can't hold what it hides: the photo,
+or the fact's value, stays off the phone until it's allowed. A distance, on a profile or a place, is only as exact as
+the app makes it. A ``FilterSelection`` keeps only choices that fit the facets the app shows, and fits them again when
+they change.
 
 ## Topics
 
@@ -134,6 +136,7 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 
 - ``ProductSummary``
 - ``CartLine``
+- ``ReviewSummary``
 - ``VariantDimension``
 - ``VariantDimension/Option``
 - ``Highlight``

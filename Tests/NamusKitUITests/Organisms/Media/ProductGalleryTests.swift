@@ -97,20 +97,24 @@ struct ProductGalleryTests {
 
     @Test("Full screen, the photo is zoomable, its X button closes it, and VoiceOver's escape closes it")
     func viewer() throws {
-        let log = ComponentLog()
         var closed = 0
-        let theme = ResolvedTheme(theme: .glass, settings: .standard)
-        let metrics = ProductGalleryMetrics(ProductGalleryTokens(), in: theme)
-        let viewer = ProductGalleryViewer(
+        var chosen: [Int] = []
+        let viewer = GalleryViewer(
             items: Self.items,
-            selection: .constant(0),
-            metrics: metrics,
-            events: ProductGalleryEvents(log: log.log)
-        ) {
+            selection: 0,
+            thumbnailSide: 44,
+            thumbnailSpacing: 4,
+            spacing: 8
+        ) { index in
+            chosen.append(index)
+        } close: {
             closed += 1
         }
         let drawn = DrawnAccessibility(viewer.frame(width: 390, height: 700))
         #expect(drawn.applied.contains(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true)))
+        // Its strip asks its owner to show another picture, which the owner writes and shows.
+        try drawn.activate { $0 == ThumbnailStripLook.accessibility(Self.clip, at: 2, of: 3, isSelected: false) }
+        #expect(chosen == [2])
         try drawn.escape()
         #expect(closed == 1)
     }

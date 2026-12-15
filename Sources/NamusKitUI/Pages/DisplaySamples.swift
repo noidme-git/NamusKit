@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
-/// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card and a cart's
-/// rows.
+/// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows
+/// and a review's row.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -32,6 +32,8 @@ enum DisplaySample: String, CaseIterable {
     case cartRow
     case cartRowSaved
     case cartRowOutOfStock
+    case reviewRow
+    case reviewRowReported
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -86,6 +88,29 @@ struct DisplaySampleView: View {
         line.stock = .outOfStock
         return line
     }
+    /// Four stars from a verified buyer, with a title, words and two photos, which twelve others found helpful.
+    static let review = ReviewSummary(
+        id: "sample-review",
+        rating: 4,
+        title: Text(verbatim: "Fits well"),
+        body: Text(verbatim: "Soft cotton that keeps its shape after washing. The indigo is darker than shown."),
+        author: Text(verbatim: "Asha"),
+        date: moment,
+        verification: .purchase,
+        photos: [
+            GalleryItem(id: "sample-worn", image: ImageReference(id: "sample-photo")),
+            GalleryItem(id: "sample-clip", image: ImageReference(id: "sample-photo"), kind: .video(length: .seconds(9)))
+        ],
+        helpfulCount: 12
+    )
+    /// Three stars without a title, words or photos, which the person reading reported.
+    static let reportedReview = ReviewSummary(
+        id: "sample-reported",
+        rating: 3,
+        author: Text(verbatim: "A buyer"),
+        date: moment,
+        isReported: true
+    )
     private static let photoSide: CGFloat = 120
     private static let cardWidth: CGFloat = 180
     private static let barWidth: CGFloat = 340
@@ -207,6 +232,13 @@ struct DisplaySampleView: View {
             CartRow(Self.soldOutLine, quantity: .constant(1), onSaveForLater: {}, onRemove: {})
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
+        case .reviewRow:
+            ReviewRowSample()
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .reviewRowReported:
+            ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
+                .frame(width: Self.barWidth)
         }
     }
 }
@@ -247,6 +279,15 @@ private struct CartRowSample: View {
 
     var body: some View {
         CartRow(DisplaySampleView.cartLine, quantity: $quantity, onSaveForLater: {}, onRemove: {})
+    }
+}
+
+/// A review's row whose Helpful chip changes the count, as an app's state would.
+private struct ReviewRowSample: View {
+    @State private var isHelpful = false
+
+    var body: some View {
+        ReviewRow(DisplaySampleView.review, isHelpful: $isHelpful) {}
     }
 }
 

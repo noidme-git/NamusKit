@@ -34,7 +34,7 @@ import SwiftUI
 /// sits in.
 ///
 /// - Made of: a ``LoadedImage``, with a pinch, a double tap and a drag.
-/// - Used by: ``ProductGallery``'s photos shown full screen, and an app's photo viewers.
+/// - Used by: ``ProductGallery``'s and ``ReviewRow``'s photos shown full screen, and an app's photo viewers.
 public struct ZoomableImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?

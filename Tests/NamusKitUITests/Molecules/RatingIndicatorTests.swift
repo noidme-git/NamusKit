@@ -37,7 +37,27 @@ struct RatingIndicatorTests {
     )
     func drawn(style: RatingIndicator.Style) {
         let applied = AppliedAccessibilityReading.values(in: RatingIndicator(Self.rated, style: style))
-        #expect(applied.contains(RatingIndicatorLook.accessibility(Self.rated)))
+        #expect(applied.contains(RatingIndicatorLook.accessibility(Self.rated, style: style)))
+    }
+
+    @Test("The symbols style draws one person's rating: the symbols alone, read as a whole number where it is one")
+    func symbols() {
+        let one = RatingSummary(average: 4, count: 1)
+        #expect(RatingIndicatorLook.fills(one, style: .symbols) == [1, 1, 1, 1, 0])
+        let full = RatingIndicatorLook.fills(Self.rated, style: .full)
+        #expect(RatingIndicatorLook.fills(Self.rated, style: .symbols) == full)
+        let words = AccessibilityWords(RatingIndicatorLook.accessibility(one, style: .symbols))
+        #expect(words.label == "Rated 4 out of 5")
+        #expect(words.value == nil)
+        let half = RatingSummary(average: 3.5, count: 2)
+        let halfWords = AccessibilityWords(RatingIndicatorLook.accessibility(half, style: .symbols))
+        #expect(halfWords.label == "Rated 3.5 out of 5")
+        // Before anyone has rated, it says so, as the other styles do.
+        let none = RatingSummary(average: 0, count: 0)
+        #expect(AccessibilityWords(RatingIndicatorLook.accessibility(none, style: .symbols)).label == "No ratings yet")
+        // The styles that show the numbers read as they always have.
+        let compact = RatingIndicatorLook.accessibility(Self.rated, style: .compact)
+        #expect(compact == RatingIndicatorLook.accessibility(Self.rated))
     }
 
     @Test(
@@ -72,12 +92,12 @@ struct RatingIndicatorTests {
     }
 
     @Test(
-        "Each style draws in each script's digits inside a narrow phone, and No ratings yet fits, at both sizes",
+        "Each style with numbers draws them in each script's digits inside a narrow phone, and the rest fits",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         // On a narrow phone, so a rating that kept its parts side by side at the accessibility sizes overflows.
-        for style in RatingIndicator.Style.allCases {
+        for style in RatingIndicator.Style.allCases where style != .symbols {
             try ComponentScripts.expectNativeDigits(
                 RatingIndicator(Self.rated, style: style),
                 sample: sample,
@@ -85,6 +105,12 @@ struct RatingIndicatorTests {
                 width: ComponentScripts.narrowWidth
             )
         }
+        // The symbols style draws no numbers: its symbols stay inside.
+        try ComponentScripts.expectInside(
+            RatingIndicator(Self.rated, style: .symbols),
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
         try ComponentScripts.expectInside(
             RatingIndicator(RatingSummary(average: 0, count: 0)),
             textSize: textSize,

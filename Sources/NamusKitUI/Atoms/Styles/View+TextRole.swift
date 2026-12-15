@@ -21,10 +21,10 @@ extension View {
     ///   ``NumberPad``, ``OptionSearchList``, ``OriginalPriceText``, ``PaymentMethodRow``, ``PeoplePicker``,
     ///   ``PermissionPrompt``, ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``,
     ///   ``ProductCard``, ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
-    ///   ``ReceiptRow``, ``ReportForm``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``,
-    ///   ``SectionHeader``, ``SharedContactCard``, ``ShipmentTimeline``, ``SortMenu``, ``StatusTimeline``,
-    ///   ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``,
-    ///   ``VoiceClipPlayer``, and an app's own text.
+    ///   ``ReceiptRow``, ``ReportForm``, ``ReviewRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``,
+    ///   ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``, ``ShipmentTimeline``, ``SortMenu``,
+    ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``,
+    ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

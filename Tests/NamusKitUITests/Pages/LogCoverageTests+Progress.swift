@@ -231,6 +231,8 @@ extension LogCoverageTests {
             .writes(.productCard)
         case .cartRow, .cartRowSaved, .cartRowOutOfStock:
             .writes(.cartRow)
+        case .reviewRow, .reviewRowReported:
+            .writes(.reviewRow)
         }
     }
 }

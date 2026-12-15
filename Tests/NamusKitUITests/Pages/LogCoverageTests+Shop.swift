@@ -145,4 +145,32 @@ extension LogCoverageTests {
         /// As a network would.
         case offline
     }
+
+    /// Draws a ``ReviewRow`` whose review is identified, titled, written and signed with the app's text, then turns
+    /// Helpful on, opens a photo and reports the review through the seams its toggle, its photos and its button call,
+    /// and returns what it writes.
+    static func driveReviewRow(_ log: Log) -> [Written] {
+        let review = ReviewSummary(
+            id: appText,
+            rating: 4,
+            title: Text(verbatim: appText),
+            body: Text(verbatim: appText),
+            author: Text(verbatim: appText),
+            date: Date(timeIntervalSince1970: 1_765_000_000),
+            verification: .purchase,
+            photos: [GalleryItem(id: appText, image: ImageReference(id: appText))],
+            helpfulCount: 3
+        )
+        _ = Stage(ReviewRow(review, isHelpful: .constant(false)) {}.frame(width: 360).log(log))
+        let events = ReviewRowEvents(log: log)
+        let isHelpful = HeldValue(false)
+        ReviewRowLook.helpful(isHelpful.binding, id: appText, events: events).wrappedValue = true
+        events.photoOpened(id: appText, index: 0)
+        ReviewRowLook.report(id: appText, events: events) {}
+        return [
+            Written(.info, "helpfulToggled review=<redacted> isOn=true"),
+            Written(.info, "photoOpened review=<redacted> index=0"),
+            Written(.info, "reportTapped review=<redacted>")
+        ]
+    }
 }

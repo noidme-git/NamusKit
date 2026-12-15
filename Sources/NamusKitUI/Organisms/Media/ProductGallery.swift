@@ -88,7 +88,15 @@ public struct ProductGallery: View {
         .presentsFullScreen(isPresented: $isFullScreen) {
             events.fullScreenDismissed()
         } content: {
-            ProductGalleryViewer(items: items, selection: selection, metrics: metrics, events: events) {
+            GalleryViewer(
+                items: items,
+                selection: selection.wrappedValue,
+                thumbnailSide: metrics.thumbnailSide,
+                thumbnailSpacing: metrics.thumbnailSpacing,
+                spacing: metrics.spacing
+            ) { index in
+                ProductGalleryLook.tapThumbnail(index, selection: selection, events: events)
+            } close: {
                 isFullScreen = false
             }
         }
@@ -105,47 +113,6 @@ public struct ProductGallery: View {
             events.fullScreenShown(index: index)
             isFullScreen = true
         }
-    }
-}
-
-/// The photos full screen: the one showing as a ``ZoomableImage``, its X button, and the strip to change photos.
-///
-/// Internal: the gallery's own full-screen view, until a viewer with captions and actions takes its place.
-struct ProductGalleryViewer: View {
-    let items: [GalleryItem]
-    let selection: Binding<Int>
-    let metrics: ProductGalleryMetrics
-    let events: ProductGalleryEvents
-    let close: () -> Void
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        let shown = CarouselLook.shown(selection.wrappedValue, count: items.count)
-        VStack(spacing: metrics.spacing) {
-            if items.indices.contains(shown) {
-                ZoomableImage(items[shown].image, preview: items[shown].preview, onDismiss: close)
-                    .id(items[shown].id)
-            }
-            if items.count > 1 {
-                ThumbnailStrip(
-                    items: items,
-                    selection: shown,
-                    side: metrics.thumbnailSide,
-                    spacing: metrics.thumbnailSpacing
-                ) { index in
-                    ProductGalleryLook.tapThumbnail(index, selection: selection, events: events)
-                }
-                .padding(.horizontal, metrics.spacing)
-            }
-        }
-        .padding(.vertical, metrics.spacing)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) {
-            IconButton(Text(KitWords.close), systemImage: "xmark", style: .floating, action: close)
-                .padding(metrics.spacing)
-        }
-        .surface(.background)
     }
 }
 

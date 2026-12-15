@@ -219,6 +219,9 @@ extension AccessibilityCoverageTests {
             .element(CartRowLook.accessibility(offers: [.saveForLater, .remove]))
         case .cartRowSaved:
             .element(CartRowLook.accessibility(offers: [.moveToCart, .remove]))
+        case .reviewRow, .reviewRowReported:
+            // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
+            .element(ReviewRowLook.headerAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
