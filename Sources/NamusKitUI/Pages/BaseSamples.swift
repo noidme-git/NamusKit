@@ -126,14 +126,14 @@ struct BaseSampleView: View {
                     .buttonStyle(.floating(over: .media))
             }
         case .textButton:
-            Button { } label: { Text(verbatim: "See All") }
+            Button { } label: { Text(verbatim: "See all") }
                 .buttonStyle(TextButtonStyle())
         case .textButtonDestructive:
             Button(role: .destructive) { } label: { Text(verbatim: "Remove") }
                 .buttonStyle(TextButtonStyle())
         case .textButtonDisabled:
             // Nothing to clear yet.
-            Button { } label: { Text(verbatim: "Clear All") }
+            Button { } label: { Text(verbatim: "Clear all") }
                 .buttonStyle(TextButtonStyle())
                 .disabled(true)
         case .iconButtonBorderless:
