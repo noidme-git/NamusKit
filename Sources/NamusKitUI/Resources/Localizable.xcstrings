@@ -6887,6 +6887,35 @@
         }
       }
     },
+    "Quoting %@" : {
+      "comment" : "VoiceOver's name for a quote of an earlier post or message inside one that shares it with a comment: the quoted person's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quoting %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को उद्धृत करते हुए"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ இன் மேற்கோள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ను ఉల్లేఖిస్తూ"
+          }
+        }
+      }
+    },
     "Rated %@ out of %@" : {
       "comment" : "VoiceOver's reading of a rating: its average, then the highest on the scale: Rated 4.3 out of 5.",
       "localizations" : {

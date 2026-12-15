@@ -69,7 +69,7 @@ struct StringCatalogTests {
         "Shows the price details", "Write a review", "%lld stars", "Show %lld more", "Filters", "Clear all",
         "%lld applied",
         // Quotes, link previews and thumbnails.
-        "Replying to %@", "Original message not found", "Remove preview", "View once", "Opened",
+        "Replying to %@", "Quoting %@", "Original message not found", "Remove preview", "View once", "Opened",
         // Media controls.
         "Playback position", "Mute", "Unmute", "Picture in Picture",
         // Lists people search, and lists of what happened.
