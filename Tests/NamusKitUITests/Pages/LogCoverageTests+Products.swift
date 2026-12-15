@@ -151,8 +151,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``ReviewRow`` whose review is identified, titled, written and signed with the app's text, then turns
-    /// Helpful on, opens a photo and reports the review through the seams its toggle, its photos and its button call,
-    /// and returns what it writes.
+    /// Helpful on, opens a photo, asks for a video and reports the review through the seams its toggle, its photos and
+    /// its button call, and returns what it writes.
     static func driveReviewRow(_ log: Log) -> [Written] {
         let review = ReviewSummary(
             id: appText,
@@ -162,18 +162,23 @@ extension LogCoverageTests {
             author: Text(verbatim: appText),
             date: Date(timeIntervalSince1970: 1_765_000_000),
             verification: .purchase,
-            photos: [GalleryItem(id: appText, image: ImageReference(id: appText))],
+            photos: [
+                GalleryItem(id: appText, image: ImageReference(id: appText)),
+                GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))
+            ],
             helpfulCount: 3
         )
         _ = Stage(ReviewRow(review, isHelpful: .constant(false)) {}.frame(width: 360).log(log))
         let events = ReviewRowEvents(log: log)
         let isHelpful = HeldValue(false)
         ReviewRowLook.helpful(isHelpful.binding, id: appText, events: events).wrappedValue = true
-        events.photoOpened(id: appText, index: 0)
+        ReviewRowLook.open(0, of: review, onPlayVideo: nil, events: events) { _ in }
+        ReviewRowLook.open(1, of: review, onPlayVideo: { _ in }, events: events, showPhotos: { _ in })
         ReviewRowLook.report(id: appText, events: events) {}
         return [
             Written(.info, "helpfulToggled review=<redacted> isOn=true"),
             Written(.info, "photoOpened review=<redacted> index=0"),
+            Written(.info, "videoTapped review=<redacted> index=1"),
             Written(.info, "reportTapped review=<redacted>")
         ]
     }

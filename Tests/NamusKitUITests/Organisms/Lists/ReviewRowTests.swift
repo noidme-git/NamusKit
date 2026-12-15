@@ -137,6 +137,59 @@ struct ReviewRowTests {
         GalleryItemReading(photos[index], stage: .loading, hasLoader: false)
     }
 
+    /// A twelve-second video the person took of the shirt.
+    static let clip = GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(12)))
+
+    /// The review with its two photos and, third, the video.
+    static var withVideo: ReviewSummary {
+        var review = review
+        review.photos.append(clip)
+        return review
+    }
+
+    /// A review's video showed its frame full screen even where the app plays videos, while a gallery's page asked
+    /// the app to play it: one item, two rules.
+    @Test("A tap on a video asks the app to play it by its index, as a gallery's page does; else it opens full screen")
+    func openVideo() {
+        let log = ComponentLog()
+        let events = ReviewRowEvents(log: log.log)
+        var played: [Int] = []
+        var shown: [Int] = []
+        let play: (Int) -> Void = { played.append($0) }
+        ReviewRowLook.open(2, of: Self.withVideo, onPlayVideo: play, events: events) { shown.append($0) }
+        #expect(played == [2])
+        #expect(shown.isEmpty)
+        // Where the app plays no videos, the video's frame opens full screen, as a photo does.
+        ReviewRowLook.open(2, of: Self.withVideo, onPlayVideo: nil, events: events) { shown.append($0) }
+        // A photo opens full screen, even where the app plays videos.
+        ReviewRowLook.open(0, of: Self.withVideo, onPlayVideo: play, events: events) { shown.append($0) }
+        // A photo the app has just taken away opens nothing.
+        ReviewRowLook.open(3, of: Self.withVideo, onPlayVideo: play, events: events) { shown.append($0) }
+        #expect(played == [2])
+        #expect(shown == [2, 0])
+        #expect(log.written == [
+            Written(.info, "videoTapped review=<redacted> index=2"),
+            Written(.info, "photoOpened review=<redacted> index=2"),
+            Written(.info, "photoOpened review=<redacted> index=0")
+        ])
+        #expect(!log.sink.entries.contains { $0.message.contains("review-1") || $0.message.contains("clip") })
+    }
+
+    @Test("VoiceOver's activation of a video, where the app plays videos, asks the app to play it")
+    func activateVideo() throws {
+        let log = ComponentLog()
+        var played: [Int] = []
+        let drawn = DrawnAccessibility(
+            ReviewRow(Self.withVideo, onPlayVideo: { played.append($0) }).frame(width: 360).log(log.log)
+        )
+        let video = GalleryItemReading(Self.clip, stage: .loading, hasLoader: false)
+        try drawn.activate {
+            $0 == ThumbnailStripLook.accessibility(video, at: 2, of: 3, isSelected: false)
+        }
+        #expect(played == [2])
+        #expect(log.written.contains(Written(.info, "videoTapped review=<redacted> index=2")))
+    }
+
     @Test(
         "The title starts at the leading edge, in every theme and direction",
         arguments: Theme.Family.allCases, ComponentDirection.directions

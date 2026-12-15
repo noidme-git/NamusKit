@@ -192,7 +192,7 @@ enum LoggedComponent: String, CaseIterable {
     case deliveryCheck
     /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
     case productGallery
-    /// ``ReviewRow``: Helpful turned on and off, photos opened and reports, with the review redacted.
+    /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
     case reviewRow
 
     /// The category its entries carry, as its events declare it.
