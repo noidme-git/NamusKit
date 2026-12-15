@@ -39,9 +39,10 @@ extension View {
     ///
     /// - Made of: an environment value the banners below read.
     /// - Used by: ``SecurityCodeCard``'s banner, the templates' offline bar in ``CallTemplate``, ``DetailTemplate``,
-    ///   ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``OutcomeTemplate``,
-    ///   ``SearchTemplate``, ``SettingsTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``, and an app's screens
-    ///   that show a banner by adding it, or whose banner says what something else on them already says.
+    ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
+    ///   ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``,
+    ///   and an app's screens that show a banner by adding it, or whose banner says what something else on them already
+    ///   says.
     ///
     /// - Parameter announcement: When banners announce themselves.
     public func bannerAnnounces(_ announcement: BannerAnnouncement) -> some View {

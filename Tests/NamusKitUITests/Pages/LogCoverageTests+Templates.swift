@@ -18,6 +18,7 @@ extension LogCoverageTests {
         case .outcomeTemplate: .writes(.outcomeTemplate)
         case .signInTemplate: .writes(.signInTemplate)
         case .callTemplate: .writes(.callTemplate)
+        case .discoveryTemplate: .writes(.discoveryTemplate)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -361,6 +362,34 @@ extension LogCoverageTests {
             Written(.notice, "disappeared"),
             Written(.notice, "restored"),
             Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "disappeared")
+        ]
+    }
+
+    /// Draws a ``DiscoveryTemplate`` loading, then with its cards, then with none left, then gone.
+    static func driveDiscoveryTemplate(_ log: Log) -> [Written] {
+        func discovery(_ phase: ContentPhase, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                DiscoveryTemplate(phase: phase) {
+                    Text(verbatim: appText)
+                } header: {
+                    Text(verbatim: appText)
+                } empty: {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 844)
+            }
+            .log(log)
+        }
+        let stage = Stage(discovery(.loading))
+        stage.show(discovery(.loaded))
+        stage.show(discovery(.empty))
+        stage.show(discovery(.empty, isShown: false))
+        return [
+            Written(.notice, "appeared phase=loading"),
+            Written(.notice, "phaseChanged phase=loaded"),
+            Written(.notice, "phaseChanged phase=empty"),
+            Written(.notice, "stackEmptied"),
             Written(.notice, "disappeared")
         ]
     }

@@ -33,8 +33,8 @@ Templates lay out whole screens from slots the app fills: ``ListTemplate``, ``Gr
 the content it last had under a bar that says so) and lays its columns out with the theme's ``Theme/Layout``: one column
 on a phone and at accessibility text sizes, a side column beside the main one on a wide screen. Others take the screen
 for one purpose: ``OutcomeTemplate`` says how something people asked for went, by its ``OutcomeStatus``, and
-``SignInTemplate`` signs people in with an identifier and a code, and ``CallTemplate`` lays out a call over its
-video.
+``SignInTemplate`` signs people in with an identifier and a code, ``CallTemplate`` lays out a call over its video,
+and ``DiscoveryTemplate`` lays out a deck of cards people swipe through.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -535,3 +535,7 @@ it's made of and what uses it.
 ### Templates: calls
 
 - ``CallTemplate``
+
+### Templates: media
+
+- ``DiscoveryTemplate``

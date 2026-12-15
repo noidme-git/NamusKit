@@ -19,7 +19,7 @@ extension View {
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: ``RatingPicker``, ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
-    ///   ``CallTemplate`` as its chrome fades, and an app's own changes.
+    ///   ``CallTemplate`` and ``DiscoveryTemplate`` as their chrome fades, and an app's own changes.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
     }

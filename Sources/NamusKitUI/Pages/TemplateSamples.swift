@@ -3,7 +3,8 @@ import SwiftUI
 /// The samples of the kit's templates, each a phone's screen: a list with its filters and sections, loading and
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
-/// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; and a call.
+/// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; and a
+/// deck of cards.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -21,6 +22,7 @@ enum TemplateSample: String, CaseIterable {
     case outcomeTemplate
     case signInTemplate
     case callTemplate
+    case discoveryTemplate
 }
 
 /// The fields of the form sample.
@@ -118,7 +120,7 @@ struct TemplateSampleView: View {
         case .infoTemplate, .settingsTemplate, .formTemplate, .searchTemplate, .searchTemplateIdle:
             pageSample
                 .frame(width: Self.width, height: Self.height)
-        case .outcomeTemplate, .signInTemplate, .callTemplate:
+        case .outcomeTemplate, .signInTemplate, .callTemplate, .discoveryTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -205,15 +207,51 @@ struct TemplateSampleView: View {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
-             .callTemplate:
+             .callTemplate, .discoveryTemplate:
             // Drawn by the body itself or as a screen.
             EmptyView()
         }
     }
 
+    /// What's wrong with the form sample's email.
+    private static var emailProblem: ValidationMessage {
+        ValidationMessage(String("Enter an email address like name@example.com"), reason: .format)
+    }
+
+    /// Two days of orders, each a section of rows.
+    @ViewBuilder
+    private var orders: some View {
+        Section {
+            ListRow(Text(verbatim: "Linen shirt"), subtitle: Text(verbatim: "Delivered"))
+            ListRow(Text(verbatim: "Desk lamp"), subtitle: Text(verbatim: "On the way"))
+        } header: {
+            Text(verbatim: "Today")
+        }
+        Section {
+            ListRow(Text(verbatim: "Running shoes"), subtitle: Text(verbatim: "Delivered"))
+        } header: {
+            Text(verbatim: "Last week")
+        }
+    }
+
+    /// Four cards, each a picture's place on the theme's card surface over its name.
+    private var cards: some View {
+        ForEach(["Linen shirt", "Desk lamp", "Running shoes", "Water bottle"], id: \.self) { name in
+            VStack(alignment: .leading) {
+                Color.clear
+                    .aspectRatio(1, contentMode: .fit)
+                    .surface(.card)
+                Text(verbatim: name)
+            }
+        }
+    }
+}
+
+/// The samples of the templates that take the screen for one purpose, apart from the view's body so it stays short.
+extension TemplateSampleView {
     /// The samples of the templates that take the screen for one purpose.
     @ViewBuilder
-    private var screenSample: some View {
+    var screenSample: some View {
         switch sample {
         case .outcomeTemplate:
             OutcomeTemplate(
@@ -256,44 +294,23 @@ struct TemplateSampleView: View {
             } corner: {
                 Avatar("You", size: .large)
             }
+        case .discoveryTemplate:
+            DiscoveryTemplate {
+                VStack(alignment: .leading) {
+                    Color.clear
+                        .surface(.card)
+                    Text(verbatim: "Asha, 29 · Designer in Pune")
+                }
+            } actions: {
+                SwipeActionBar(actions: [.init(.pass), .init(.like)]) { _ in }
+            } header: {
+                Text(verbatim: "Nearby · Ages 25 to 35")
+            }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle:
             // Drawn by the body itself or as a page.
             EmptyView()
-        }
-    }
-
-    /// What's wrong with the form sample's email.
-    private static var emailProblem: ValidationMessage {
-        ValidationMessage(String("Enter an email address like name@example.com"), reason: .format)
-    }
-
-    /// Two days of orders, each a section of rows.
-    @ViewBuilder
-    private var orders: some View {
-        Section {
-            ListRow(Text(verbatim: "Linen shirt"), subtitle: Text(verbatim: "Delivered"))
-            ListRow(Text(verbatim: "Desk lamp"), subtitle: Text(verbatim: "On the way"))
-        } header: {
-            Text(verbatim: "Today")
-        }
-        Section {
-            ListRow(Text(verbatim: "Running shoes"), subtitle: Text(verbatim: "Delivered"))
-        } header: {
-            Text(verbatim: "Last week")
-        }
-    }
-
-    /// Four cards, each a picture's place on the theme's card surface over its name.
-    private var cards: some View {
-        ForEach(["Linen shirt", "Desk lamp", "Running shoes", "Water bottle"], id: \.self) { name in
-            VStack(alignment: .leading) {
-                Color.clear
-                    .aspectRatio(1, contentMode: .fit)
-                    .surface(.card)
-                Text(verbatim: name)
-            }
         }
     }
 }
