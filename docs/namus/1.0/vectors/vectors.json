@@ -6655,6 +6655,50 @@
    "note": "`message` reaches a text place through `Tag`, so a screen call given by `navigate.present` gives words to a parameter that reaches one (8.7.1)."
   },
   {
+   "id": "check-N1208-component-parameter-given-by-a-handler",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-component-parameter-given-by-a-handler",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Home.nms",
+    "span": {
+     "start": 29,
+     "end": 38,
+     "line": 2,
+     "column": 14
+    }
+   },
+   "note": "The tap handler of `Button` in `Row` shows `Page` with `label`, so `label` reaches `Page`'s title: a declaration's arguments include those of the screen calls an atom call's handler shows (8.7.1)."
+  },
+  {
+   "id": "check-N1208-screen-parameter-given-by-an-alert-button",
+   "kind": "check",
+   "classes": [
+    "compiler"
+   ],
+   "rule": "8.7.1",
+   "input": "check/N1208-screen-parameter-given-by-an-alert-button",
+   "corpus": true,
+   "expect": {
+    "outcome": "refused",
+    "code": "N1208",
+    "file": "Home.nms",
+    "span": {
+     "start": 70,
+     "end": 79,
+     "line": 2,
+     "column": 55
+    }
+   },
+   "note": "An alert button of `Help` shows `Page` with `topic`, so `topic` reaches `Page`'s title, and the words `Home` gives it would show untranslated (8.7.1)."
+  },
+  {
    "id": "check-N1208-literal-beside-a-value",
    "kind": "check",
    "classes": [

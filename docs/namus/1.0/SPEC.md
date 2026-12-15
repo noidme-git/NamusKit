@@ -4136,13 +4136,14 @@ each branch or each operand can give. So `isNew ? name : "New"` can give `name` 
 `code == "vip" ? a : b` can give `a` and `b`, but not `code` or `"vip"`.
 
 A parameter of a component or a screen **reaches a text place** when a text place of its declaration reads
-it, in its value or in an interpolation, or when the value of an argument in its declaration can give it and
-that argument goes to a parameter, of a component or a screen, that reaches a text place in turn. A
+it, in its value or in an interpolation, or when the value of one of its declaration's arguments can give it
+and that argument goes to a parameter, of a component or a screen, that reaches a text place in turn. A
+declaration's arguments are all those written in it: those of the calls in its views, and those of the
+screen calls that its actions, `on` handlers (its own or an atom call's) and alert buttons show (8.11.2). A
 component's text places are those of its root view. A screen's are all those it holds, such as its `title`,
-its views and its alerts, and its arguments include those of the screen calls that its actions and handlers
-show (8.11.2). Reaching is the least relation these two clauses give, so a parameter reaches a text place only
-through a finite chain of calls: a walk that visits each parameter once finds it, and ends even when
-declarations call one another in a cycle, as screens may and components may not (N0603).
+its views and its alerts. Reaching is the least relation these two clauses give, so a parameter reaches a
+text place only through a finite chain of calls: a walk that visits each parameter once finds it, and ends
+even when declarations call one another in a cycle, as screens may and components may not (N0603).
 
 An argument given to a parameter of type `string` or `string?` that reaches a text place is N1208, with the
 span of the argument's value, when the value can give a string literal without an interpolation: the literal
