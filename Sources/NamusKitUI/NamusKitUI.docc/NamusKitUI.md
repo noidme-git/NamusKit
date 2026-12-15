@@ -35,8 +35,8 @@ on a phone and at accessibility text sizes, a side column beside the main one on
 for one purpose: ``OutcomeTemplate`` says how something people asked for went, by its ``OutcomeStatus``, and
 ``SignInTemplate`` signs people in with an identifier and a code, ``CallTemplate`` lays out a call over its video,
 ``DiscoveryTemplate`` lays out a deck of cards people swipe through, ``ConversationTemplate`` keeps a
-conversation's timeline at its newest item, and ``OnboardingTemplate`` pages through what an app shows people before
-they start.
+conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
+they start, and ``LockTemplate`` covers an app while it's locked.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -541,6 +541,11 @@ it's made of and what uses it.
 - ``ConversationTemplate``
 - ``ConversationProxy``
 - ``ConversationScrollToNewest``
+
+### Templates: security
+
+- ``LockTemplate``
+- ``LockProxy``
 
 ### Templates: calls
 

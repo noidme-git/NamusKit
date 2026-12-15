@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 /// The drives of the templates that take the screen for one purpose: an outcome, a sign-in, a call, a deck of
-/// cards, a conversation and an onboarding.
+/// cards, a conversation, an onboarding and a lock.
 extension LogCoverageTests {
     /// Draws an ``OutcomeTemplate`` pending, then settled, then gone; then refreshes it through the seam its wait
     /// calls.
@@ -187,6 +187,38 @@ extension LogCoverageTests {
             Written(.notice, "disappeared"),
             Written(.info, "skipped atPage=0"),
             Written(.info, "completed")
+        ]
+    }
+
+    /// Draws a ``LockTemplate``, then gone; then taps to unlock, and ends an unlock unlocked, one refused and one
+    /// failed, through the seams its button and its unlock call.
+    static func driveLockTemplate(_ log: Log) -> [Written] {
+        func lock(isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                LockTemplate { _ in
+                    Text(verbatim: appText)
+                } brand: {
+                    Text(verbatim: appText)
+                } unlock: { _ in false }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let stage = Stage(lock())
+        stage.show(lock(isShown: false))
+        let events = LockTemplateEvents(log: log)
+        _ = LockTemplateLook.start(.biometrics, isTapped: true, isUnlocking: false, events: events)
+        events.unlocked(.biometrics)
+        _ = LockTemplateLook.failures(after: .refused, from: 0, events: events)
+        events.unlockFailed(.passcode, LockTestFailure.unavailable)
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "locked"),
+            Written(.notice, "disappeared"),
+            Written(.info, "unlockTapped method=biometrics"),
+            Written(.info, "unlocked method=biometrics"),
+            Written(.warning, "failedAttempt count=1"),
+            Written(.error, "unlockFailed method=passcode error=LockTestFailure.unavailable")
         ]
     }
 }

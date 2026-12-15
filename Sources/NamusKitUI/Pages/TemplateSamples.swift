@@ -4,7 +4,7 @@ import SwiftUI
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
-/// of cards; a conversation; and an onboarding's first page.
+/// of cards; a conversation; an onboarding's first page; and an app's lock.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -25,6 +25,7 @@ enum TemplateSample: String, CaseIterable {
     case discoveryTemplate
     case conversationTemplate
     case onboardingTemplate
+    case lockTemplate
 }
 
 /// The fields of the form sample.
@@ -125,7 +126,7 @@ struct TemplateSampleView: View {
         case .outcomeTemplate, .signInTemplate, .callTemplate, .discoveryTemplate, .conversationTemplate:
             screenSample
                 .frame(width: Self.width, height: Self.height)
-        case .onboardingTemplate:
+        case .onboardingTemplate, .lockTemplate:
             utilitySample
                 .frame(width: Self.width, height: Self.height)
         }
@@ -212,8 +213,8 @@ struct TemplateSampleView: View {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
-             .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate:
-            // Drawn by the body itself or as a screen.
+             .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate:
+            // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
     }
@@ -322,7 +323,7 @@ extension TemplateSampleView {
             }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
-             .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate:
+             .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -331,7 +332,7 @@ extension TemplateSampleView {
 
 /// The samples of the templates for an app's utility screens, apart from the view's body so it stays short.
 extension TemplateSampleView {
-    /// The samples of the templates for an app's utility screens: its onboarding.
+    /// The samples of the templates for an app's utility screens: its onboarding and its lock.
     @ViewBuilder
     var utilitySample: some View {
         switch sample {
@@ -355,6 +356,21 @@ extension TemplateSampleView {
                     secondary: BarAction(Text(verbatim: "Skip")) { onboarding.skip() }
                 )
             } complete: {}
+        case .lockTemplate:
+            LockTemplate { lock in
+                NumberPad(code: .constant("12"), length: 6, rejections: lock.failedAttempts)
+            } brand: {
+                Text(verbatim: "Locked")
+                    .textRole(.title)
+            } biometrics: {
+                Label(String("Unlock with Face ID"), systemImage: "faceid")
+            } note: { _ in
+                Text(verbatim: "5 attempts left")
+                    .textRole(.secondary)
+            } unlock: { _ in
+                // As if people cancelled the system's prompt, so the sample counts no failed attempt.
+                throw CancellationError()
+            }
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
