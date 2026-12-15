@@ -5564,7 +5564,7 @@
       }
     },
     "Move to cart" : {
-      "comment" : "The name of a button on a line the person saved for later, and of its VoiceOver action, that moves it back into their shopping cart.",
+      "comment" : "The name of a button on a line the person saved for later that moves it back into their shopping cart.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7526,7 +7526,7 @@
       }
     },
     "Save for later" : {
-      "comment" : "The name of a button on a line of a shopping cart, and of its VoiceOver action, that moves the line out of the cart into a list the person keeps to buy later.",
+      "comment" : "The name of a button on a line of a shopping cart that moves the line out of the cart into a list the person keeps to buy later.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

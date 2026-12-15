@@ -52,6 +52,43 @@ struct CartRowTests {
         #expect(CartRowLook.quantityRange(for: line) == nil)
     }
 
+    /// Each price is for one of the product: a line of two at an unchanged price read "Price went up", with the
+    /// price for two compared with the price of one when it was added.
+    @Test("A line of two at the price it was added at shows no change and writes none")
+    func pricePerItem() {
+        let log = ComponentLog()
+        var line = Self.shirt
+        line.stock = .inStock
+        line.previousPrice = line.price
+        #expect(CartRowLook.priceChange(of: line) == nil)
+        let stage = Stage(CartRow(line, quantity: .constant(2)) {}.frame(width: 360).log(log.log))
+        stage.show(CartRow(line, quantity: .constant(2)) {}.frame(width: 360).log(log.log))
+        #expect(!log.written.contains { $0.message.hasPrefix("priceChangedShown") })
+        func changeWords(_ line: CartLine) -> [String] {
+            AppliedAccessibilityReading.values(in: CartRow(line, quantity: .constant(2)) {}.frame(width: 360))
+                .compactMap { AccessibilityWords($0).label }
+                .filter { $0.hasPrefix("Price dropped") || $0.hasPrefix("Price went up") }
+        }
+        #expect(changeWords(line).isEmpty)
+        line.previousPrice = Price(amount: 599, currencyCode: "INR")
+        #expect(changeWords(line).count == 1, "one that did change shows")
+    }
+
+    /// The stepper showed a quantity above the stock as the stock, so the row read 3 while the app ordered 5.
+    @Test("A quantity above what's left shows as the app holds it, with no plus, and only goes down")
+    func quantityAboveStock() throws {
+        #expect(CartRowLook.stepperRange(1...3, quantity: 5) == 1...5)
+        #expect(CartRowLook.stepperRange(1...3, quantity: 2) == 1...3)
+        let quantity = HeldValue(5)
+        let drawn = DrawnAccessibility(CartRow(Self.shirt, quantity: quantity.binding) {}.frame(width: 360))
+        let number = try #require(drawn.applied.first { $0.adjustment != nil })
+        #expect(AccessibilityWords(number).value == "5")
+        try drawn.adjust(.increment)
+        #expect(quantity.value == 5, "no more than the app holds")
+        try drawn.adjust(.decrement)
+        #expect(quantity.value == 4)
+    }
+
     @Test("A price that dropped or went up since the line was added shows; the same, or another currency, doesn't")
     func priceChange() {
         var line = Self.shirt
@@ -69,13 +106,11 @@ struct CartRowTests {
         #expect(CartRowLook.priceChange(of: line) == nil, "no price to compare")
     }
 
-    @Test("VoiceOver reads its words as one element, with its actions by name, and the price change in words")
+    @Test("VoiceOver reads the row as a group, its words as one element with no actions, and the price change in words")
     func accessibilityWords() throws {
-        let inCart = AccessibilityWords(CartRowLook.accessibility(offers: [.saveForLater, .remove]))
-        #expect(inCart.actionNames == ["Save for later", "Remove"])
-        #expect(CartRowLook.accessibility(offers: []).element == .combined)
-        let saved = AccessibilityWords(CartRowLook.accessibility(offers: [.moveToCart, .remove]))
-        #expect(saved.actionNames == ["Move to cart", "Remove"])
+        #expect(CartRowLook.rowAccessibility.element == .container)
+        #expect(CartRowLook.wordsAccessibility.element == .combined)
+        #expect(CartRowLook.wordsAccessibility.actions.isEmpty, "the buttons are their own")
         let earlier = Price(amount: 599, currencyCode: "INR")
         let droppedWords = AccessibilityWords(CartRowLook.priceChangeAccessibility(.dropped(from: earlier)))
         let dropped = try #require(droppedWords.label)
@@ -85,37 +120,54 @@ struct CartRowTests {
         #expect(rose.contains("went up") && rose.contains("399"), "\(rose)")
     }
 
-    @Test("The row, as drawn, offers its actions; running one does what the app gave and writes it")
-    func drawnActions() throws {
+    /// The row hid its buttons and offered them only as the words' actions, so touch found nothing on them, and
+    /// Voice Control couldn't name them.
+    @Test("As drawn, the row is a group: its words, the stepper, then each button as its own element, never hidden")
+    func drawnElements() {
+        func values(_ row: CartRow) -> [ViewAccessibility] {
+            AppliedAccessibilityReading.values(in: row.frame(width: 360))
+        }
+        let both = values(CartRow(Self.shirt, quantity: .constant(1), onSaveForLater: {}, onRemove: {}))
+        let removeOnly = values(CartRow(Self.shirt, quantity: .constant(1), onRemove: {}))
+        func count(_ accessibility: ViewAccessibility, in values: [ViewAccessibility]) -> Int {
+            values.filter { $0 == accessibility }.count
+        }
+        #expect(count(.hidden, in: both) == count(.hidden, in: removeOnly), "Save for later isn't hidden")
+        let control = ButtonChromeLook.labelAccessibility
+        #expect(count(control, in: both) == count(control, in: removeOnly) + 1, "it's a button of its own")
+        #expect(both.contains(CartRowLook.wordsAccessibility))
+        #expect(count(CartRowLook.rowAccessibility, in: both) == 2, "the row's group, and the stepper's in it")
+        let names = both.flatMap(\.actions).map(\.name.spokenEnglish)
+        #expect(!names.contains("Save for later") && !names.contains("Move to cart"), "\(names)")
+    }
+
+    @Test("The stepper's Remove, as drawn, removes the line and writes it once")
+    func drawnRemove() throws {
         let log = ComponentLog()
         var removed = 0
-        var saved = 0
         let drawn = DrawnAccessibility(
-            CartRow(Self.shirt, quantity: .constant(1), onSaveForLater: { saved += 1 }, onRemove: { removed += 1 })
+            CartRow(Self.shirt, quantity: .constant(1), onSaveForLater: {}, onRemove: { removed += 1 })
                 .frame(width: 360)
                 .log(log.log)
         )
-        try drawn.performAction(named: "Save for later")
         try drawn.performAction(named: "Remove")
-        #expect(saved == 1)
         #expect(removed == 1)
         let own = log.sink.entries.filter { $0.category == CartRowEvents.category }.map(Written.init)
         #expect(own == [
             Written(.debug, "priceChangedShown direction=down"),
-            Written(.info, "savedForLater item=<redacted> source=accessibility"),
-            Written(.info, "removed item=<redacted> source=accessibility")
+            Written(.info, "removed item=<redacted>")
         ])
+        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Save for later") }
     }
 
-    @Test("A saved line offers moving it to the cart, as drawn, and not saving it again")
-    func drawnSaved() throws {
-        var moved = 0
-        let drawn = DrawnAccessibility(
-            CartRow(savedForLater: Self.shirt, onMoveToCart: { moved += 1 }, onRemove: {}).frame(width: 360)
+    @Test("A saved line, as drawn, is a group with its words and its buttons, and no stepper")
+    func drawnSaved() {
+        let values = AppliedAccessibilityReading.values(
+            in: CartRow(savedForLater: Self.shirt, onMoveToCart: {}, onRemove: {}).frame(width: 360)
         )
-        try drawn.performAction(named: "Move to cart")
-        #expect(moved == 1)
-        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Save for later") }
+        #expect(values.contains(CartRowLook.wordsAccessibility))
+        #expect(values.filter { $0 == CartRowLook.rowAccessibility }.count == 1, "the row's group alone")
+        #expect(!values.contains { $0.adjustment != nil }, "no stepper")
     }
 
     @Test("Saving, moving and removing are written at info with the line redacted; never its words or identifier")
@@ -123,15 +175,15 @@ struct CartRowTests {
         let log = ComponentLog()
         let events = CartRowEvents(log: log.log)
         var ran = 0
-        CartRowLook.run(.saveForLater, id: "line-1", from: .control, events: events) { ran += 1 }
-        CartRowLook.run(.moveToCart, id: "line-1", from: .accessibility, events: events) { ran += 1 }
-        CartRowLook.run(.remove, id: "line-1", from: .control, events: events) { ran += 1 }
-        CartRowLook.run(.remove, id: "line-1", from: .control, events: events, handler: nil)
+        CartRowLook.run(.saveForLater, id: "line-1", events: events) { ran += 1 }
+        CartRowLook.run(.moveToCart, id: "line-1", events: events) { ran += 1 }
+        CartRowLook.run(.remove, id: "line-1", events: events) { ran += 1 }
+        CartRowLook.run(.remove, id: "line-1", events: events, handler: nil)
         #expect(ran == 3)
         #expect(log.written == [
-            Written(.info, "savedForLater item=<redacted> source=control"),
-            Written(.info, "movedToCart item=<redacted> source=accessibility"),
-            Written(.info, "removed item=<redacted> source=control")
+            Written(.info, "savedForLater item=<redacted>"),
+            Written(.info, "movedToCart item=<redacted>"),
+            Written(.info, "removed item=<redacted>")
         ], "an action the app didn't give writes nothing")
         #expect(!log.written.contains { $0.message.contains("line-1") })
     }

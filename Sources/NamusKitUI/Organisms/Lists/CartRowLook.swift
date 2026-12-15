@@ -4,7 +4,7 @@ import SwiftUI
 /// What a cart's row offers, how many its quantity may reach, whether its price changed, what VoiceOver hears of it,
 /// what its actions do, and its words.
 ///
-/// Pure value code but ``run(_:id:from:events:handler:)`` and ``shown(_:events:)``, which write to the log.
+/// Pure value code but ``run(_:id:events:handler:)`` and ``shown(_:events:)``, which write to the log.
 enum CartRowLook {
     /// What a person can do to a line from its row, besides changing how many.
     enum Action: Hashable, Sendable {
@@ -14,14 +14,6 @@ enum CartRowLook {
         case moveToCart
         /// Take it out of the cart or the list.
         case remove
-    }
-
-    /// How a person chose an action: one of the row's own buttons, its stepper's trash, or VoiceOver's actions.
-    enum Source: String, Sendable {
-        /// A button on the row, or its stepper's trash.
-        case control
-        /// VoiceOver's, Voice Control's or a keyboard's named action.
-        case accessibility
     }
 
     /// How a line's price changed since it was added, from the price it had then.
@@ -84,6 +76,13 @@ enum CartRowLook {
         return 1...max(limit, 1)
     }
 
+    /// The range the stepper runs over for the app's `quantity`, the line's `range` of quantities: that range, or, for
+    /// a quantity above it, as when the stock fell, up to the quantity, so the stepper shows what the app holds, with
+    /// its plus disabled, and only takes it down.
+    static func stepperRange(_ range: ClosedRange<Int>, quantity: Int) -> ClosedRange<Int> {
+        range.lowerBound...max(range.upperBound, quantity)
+    }
+
     /// How `line`'s price changed since it was added: nil without both prices, in one currency, apart.
     static func priceChange(of line: CartLine) -> PriceChange? {
         guard let price = line.price, let previous = line.previousPrice,
@@ -92,15 +91,14 @@ enum CartRowLook {
         return price.amount < previous.amount ? .dropped(from: previous) : .rose(from: previous)
     }
 
-    /// What VoiceOver hears of the row's words: one element, read as drawn, with the `offers` as actions by name.
-    static func accessibility(offers: [Action]) -> ViewAccessibility {
-        ViewAccessibility(
-            element: .combined,
-            actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: $0) }
-        )
-    }
+    /// What VoiceOver hears of the row: a group whose parts keep their own elements, in the order drawn: the words,
+    /// the stepper, then each button.
+    static let rowAccessibility = ViewAccessibility(element: .container)
 
-    /// The name of `action`, as its button and VoiceOver say it.
+    /// What VoiceOver hears of the row's words: one element, read as drawn. The buttons after them are their own.
+    static let wordsAccessibility = ViewAccessibility(element: .combined)
+
+    /// The name of `action`, as its button says it.
     static func name(of action: Action) -> LocalizedStringResource {
         switch action {
         case .saveForLater: saveForLater
@@ -116,20 +114,14 @@ enum CartRowLook {
         )
     }
 
-    /// Runs the app's `handler` for `action` on the line `id`, chosen from `source`, written to `events` first;
-    /// nothing where the app gave none.
-    static func run(
-        _ action: Action,
-        id: String,
-        from source: Source,
-        events: CartRowEvents,
-        handler: (() -> Void)?
-    ) {
+    /// Runs the app's `handler` for `action` on the line `id`, written to `events` first; nothing where the app gave
+    /// none.
+    static func run(_ action: Action, id: String, events: CartRowEvents, handler: (() -> Void)?) {
         guard let handler else { return }
         switch action {
-        case .saveForLater: events.savedForLater(id: id, source: source)
-        case .moveToCart: events.movedToCart(id: id, source: source)
-        case .remove: events.removed(id: id, source: source)
+        case .saveForLater: events.savedForLater(id: id)
+        case .moveToCart: events.movedToCart(id: id)
+        case .remove: events.removed(id: id)
         }
         handler()
     }
@@ -150,8 +142,8 @@ enum CartRowLook {
             "Save for later",
             bundle: #bundle,
             comment: """
-                The name of a button on a line of a shopping cart, and of its VoiceOver action, that moves the line \
-                out of the cart into a list the person keeps to buy later.
+                The name of a button on a line of a shopping cart that moves the line out of the cart into a list the \
+                person keeps to buy later.
                 """
         )
     }
@@ -162,8 +154,8 @@ enum CartRowLook {
             "Move to cart",
             bundle: #bundle,
             comment: """
-                The name of a button on a line the person saved for later, and of its VoiceOver action, that moves it \
-                back into their shopping cart.
+                The name of a button on a line the person saved for later that moves it back into their shopping \
+                cart.
                 """
         )
     }
@@ -198,9 +190,9 @@ enum CartRowLook {
 }
 
 /// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart
-/// or removing it, with the line's identifier redacted and how they chose to; a line shown that can't be bought, and a
-/// price shown that changed. Never the product's name, its options, its price or its identifier as it is; its stepper
-/// writes the quantity's changes.
+/// or removing it, with the line's identifier redacted; a line shown that can't be bought, and a price shown that
+/// changed. Never the product's name, its options, its price or its identifier as it is; its stepper writes the
+/// quantity's changes.
 struct CartRowEvents {
     private let log: Log
 
@@ -212,19 +204,19 @@ struct CartRowEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person saved the line `id` for later, from `source`.
-    func savedForLater(id: String, source: CartRowLook.Source) {
-        log.info("savedForLater item=\(redacted: id) source=\(public: source.rawValue)")
+    /// A person saved the line `id` for later.
+    func savedForLater(id: String) {
+        log.info("savedForLater item=\(redacted: id)")
     }
 
-    /// A person moved the line `id` to the cart, from `source`.
-    func movedToCart(id: String, source: CartRowLook.Source) {
-        log.info("movedToCart item=\(redacted: id) source=\(public: source.rawValue)")
+    /// A person moved the line `id` to the cart.
+    func movedToCart(id: String) {
+        log.info("movedToCart item=\(redacted: id)")
     }
 
-    /// A person removed the line `id`, from `source`.
-    func removed(id: String, source: CartRowLook.Source) {
-        log.info("removed item=\(redacted: id) source=\(public: source.rawValue)")
+    /// A person removed the line `id`, with its button or the stepper's trash.
+    func removed(id: String) {
+        log.info("removed item=\(redacted: id)")
     }
 
     /// A line shows that can't be bought, with its `status`: sold out or not sold here.

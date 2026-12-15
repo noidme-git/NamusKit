@@ -184,8 +184,7 @@ enum LoggedComponent: String, CaseIterable {
     case zoomableImage
     /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
     case productCard
-    /// ``CartRow``: saved for later, moved to the cart and removed, with how; a line that can't be bought, a changed
-    /// price.
+    /// ``CartRow``: saved for later, moved to the cart and removed; a line that can't be bought, a changed price.
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker

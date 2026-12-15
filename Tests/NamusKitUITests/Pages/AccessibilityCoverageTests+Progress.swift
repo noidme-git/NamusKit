@@ -231,10 +231,9 @@ extension AccessibilityCoverageTests {
             productCard(offers: [.unsave], isSaved: true)
         case .productCardLoading:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
-        case .cartRow, .cartRowOutOfStock:
-            .element(CartRowLook.accessibility(offers: [.saveForLater, .remove]))
-        case .cartRowSaved:
-            .element(CartRowLook.accessibility(offers: [.moveToCart, .remove]))
+        case .cartRow, .cartRowOutOfStock, .cartRowSaved:
+            // A group: the words as one element, then the stepper, then each button as its own.
+            .element(CartRowLook.wordsAccessibility)
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)
