@@ -80,7 +80,7 @@ extension LogCoverageTests {
             offersSizeChart: true
         )
         _ = Stage(
-            VariantPicker([dimension], selection: .constant([:]), showsMissing: true) {}
+            VariantPicker([dimension], selection: .constant([:]), showsMissing: true) { _ in }
                 .environment(\.announcer, Announcer { _ in })
                 .frame(width: 360)
                 .log(log)
@@ -89,7 +89,8 @@ extension LogCoverageTests {
         let selection = HeldValue<[String: String]>([:])
         VariantPickerLook.choose("b", in: dimension, at: 0, selection: selection.binding, events: events)
         VariantPickerLook.choose(nil, in: dimension, at: 0, selection: selection.binding, events: events)
-        VariantPickerLook.openSizeChart(dimension: 0, events: events) {}
+        let sizeChart = VariantPickerLook.sizeChart(of: dimension, at: 0, events: events, open: { _ in })
+        sizeChart?()
         return [
             Written(.warning, "missingRequired dimension=0"),
             Written(.info, "chosen dimension=0 option=1"),

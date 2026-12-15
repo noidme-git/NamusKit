@@ -161,7 +161,7 @@ struct InputSampleView: View {
                 .frame(width: Self.rowWidth)
         case .variantPickerMissing:
             // After a tap on "Add to cart" with a colour and no size.
-            VariantPicker(Self.variants, selection: .constant(["colour": "navy"]), showsMissing: true) {}
+            VariantPicker(Self.variants, selection: .constant(["colour": "navy"]), showsMissing: true) { _ in }
                 .frame(width: Self.rowWidth)
         case .facetSection:
             FacetSection(Self.facets[0], selection: .constant(Self.filters))
@@ -292,6 +292,6 @@ private struct VariantPickerSample: View {
     @State private var selection = ["colour": "navy", "size": "L"]
 
     var body: some View {
-        VariantPicker(InputSampleView.variants, selection: $selection) {}
+        VariantPicker(InputSampleView.variants, selection: $selection) { _ in }
     }
 }

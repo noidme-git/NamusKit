@@ -4,30 +4,30 @@ import SwiftUI
 /// The ways a product varies, such as its colour, its size or its storage, each with its options to choose one of.
 ///
 /// Each ``VariantDimension`` shows in the app's order under its title: as a ``SwatchPicker`` where every option has a
-/// colour or pattern, else as a ``ChipGroup`` of the options' names. A colour that can't be had is struck through and
-/// can still be chosen, so the app can say when it's back; a size that can't be had is dimmed and can't be chosen.
-/// Under each, the chosen option's stock shows where few are left or it can't be had, "Only 2 left", and "Size chart"
-/// where the dimension offers one and the app opens it. Asked to show what's missing, such as after a tap on "Add to
+/// colour or pattern, else as a ``ChipGroup`` of the options' names. An option that can't be had, a colour or a size
+/// alike, is struck through and can still be chosen, so the app can say when it's back. Under each, the chosen
+/// option's stock shows where few are left or it can't be had, "Only 2 left", and "Size chart" where the dimension
+/// offers one and the app opens it, for that dimension. Asked to show what's missing, such as after a tap on "Add to
 /// cart", each required dimension with nothing chosen is marked "Choose one".
 ///
 /// ```swift
-/// VariantPicker(product.dimensions, selection: $variant, showsMissing: triedToBuy) {
-///     showSizeChart = true
+/// VariantPicker(product.dimensions, selection: $variant, showsMissing: triedToBuy) { dimension in
+///     sizeChart = dimension
 /// }
 /// ```
 ///
 /// - States: chosen; unavailable; few left; required but missing.
 /// - Interactions: a tap chooses an option; "Size chart" opens the app's chart.
 ///
-/// VoiceOver reads each dimension as its picker does: a container named by its title, with a button for each swatch
-/// or a toggle for each chip, by its name, selected while it's chosen and unavailable where it can't be had. The stock
-/// and "Choose one" follow in words, and VoiceOver announces "Choose the missing options" as they're marked. The
-/// options wrap from the leading edge, so they mirror in right-to-left languages. The space between its dimensions
-/// comes from ``VariantPickerTokens``; each picker's look from its own tokens.
+/// VoiceOver reads each dimension as its picker does: a container named by its title, with a button for each swatch or
+/// a toggle for each chip, by its name, selected while it's chosen and unavailable where it can't be had. The stock and
+/// "Choose one" follow in words, and VoiceOver announces "Choose the missing options" as dimensions are newly marked,
+/// never again for one still marked. The options wrap from the leading edge, so they mirror in right-to-left languages.
+/// The space between its dimensions comes from ``VariantPickerTokens``; each picker's look from its own tokens.
 ///
 /// It writes to the log under "ui.variant-picker": at info each option a person chooses or clears, by its position and
 /// its dimension's, and a person asking for the size chart; at warning an option chosen that can't be had, and each
-/// dimension marked as needing a choice. Never a name or an identifier. Its pickers write their own taps.
+/// dimension as it's marked as needing a choice. Never a name or an identifier. Its pickers write their own taps.
 ///
 /// Don't use it for a choice that isn't between a product's variants, such as filters: that's a ``ChipGroup`` or a
 /// ``FilterBar``.
@@ -39,7 +39,7 @@ public struct VariantPicker: View {
     private let dimensions: [VariantDimension]
     private let selection: Binding<[String: String]>
     private let showsMissing: Bool
-    private let onSizeChart: (() -> Void)?
+    private let onSizeChart: ((String) -> Void)?
 
     /// Creates a variant picker.
     ///
@@ -49,12 +49,13 @@ public struct VariantPicker: View {
     ///     has no entry.
     ///   - showsMissing: Whether each required dimension with nothing chosen is marked "Choose one", such as after a
     ///     tap on "Add to cart". False by default.
-    ///   - onSizeChart: What "Size chart" does, beside each dimension that offers one; nil, the default, shows none.
+    ///   - onSizeChart: What "Size chart" does, beside each dimension that offers one: open that dimension's chart,
+    ///     given its identifier. Nil, the default, shows none.
     public init(
         _ dimensions: [VariantDimension],
         selection: Binding<[String: String]>,
         showsMissing: Bool = false,
-        onSizeChart: (() -> Void)? = nil
+        onSizeChart: ((String) -> Void)? = nil
     ) {
         self.dimensions = dimensions
         self.selection = selection
@@ -78,7 +79,12 @@ public struct VariantPicker: View {
                     dimension: dimension,
                     choice: choice(of: dimension, at: index, events: events),
                     isMissing: missing.contains(index),
-                    onSizeChart: sizeChart(of: dimension, at: index, events: events)
+                    onSizeChart: VariantPickerLook.sizeChart(
+                        of: dimension,
+                        at: index,
+                        events: events,
+                        open: onSizeChart
+                    )
                 )
             }
         }
@@ -86,20 +92,14 @@ public struct VariantPicker: View {
         .onAppear {
             VariantPickerLook.missingShown(missing, events: events, announcer: announcer, locale: locale)
         }
-        .onChange(of: missing) {
-            VariantPickerLook.missingShown(missing, events: events, announcer: announcer, locale: locale)
+        .onChange(of: missing) { shown, missing in
+            VariantPickerLook.missingShown(
+                VariantPickerLook.newlyMissing(missing, after: shown),
+                events: events,
+                announcer: announcer,
+                locale: locale
+            )
         }
-    }
-
-    /// What "Size chart" beside `dimension`, at `index`, does: written, then the app's action; nil where the dimension
-    /// offers no chart, or the app opens none.
-    private func sizeChart(
-        of dimension: VariantDimension,
-        at index: Int,
-        events: VariantPickerEvents
-    ) -> (() -> Void)? {
-        guard dimension.offersSizeChart, let onSizeChart else { return nil }
-        return { VariantPickerLook.openSizeChart(dimension: index, events: events, action: onSizeChart) }
     }
 
     /// The choice of `dimension`, at `index`, as its picker reads and sets it: each change a person makes is written
@@ -171,11 +171,12 @@ private struct VariantDimensionSection: View {
             )
         case .chips:
             ChipGroup(
-                dimension.title,
-                options: dimension.options.map { option in
-                    FilterFacet.Option(id: option.id, title: option.name, isEnabled: option.stock.isAvailable)
-                },
-                selection: choice
+                title: dimension.title,
+                options: VariantPickerLook.chipOptions(of: dimension),
+                selection: .single(choice),
+                layout: .wrapping,
+                accessory: EmptyView(),
+                unavailable: VariantPickerLook.unavailable(in: dimension)
             )
         }
     }
@@ -207,7 +208,7 @@ private struct VariantDimensionSection: View {
             ],
             selection: $selection,
             showsMissing: showsMissing,
-            onSizeChart: {}
+            onSizeChart: { _ in }
         )
         Button {
             showsMissing = true

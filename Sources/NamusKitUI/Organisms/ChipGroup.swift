@@ -49,6 +49,7 @@ public struct ChipGroup<Accessory: View>: View {
     private let layout: Layout
     private let accessory: Accessory
     private let showsTitle: Bool
+    private let unavailable: Set<String>
 
     /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized
     /// string from the app's main bundle.
@@ -213,15 +214,20 @@ public struct ChipGroup<Accessory: View>: View {
 
     /// Creates a chip group choosing into `selection`.
     ///
-    /// - Parameter showsTitle: Whether it draws its title, and the count beside it, above its chips: `false` under a
-    ///   heading that already names it, as a facet's section is. VoiceOver names the group by its title either way.
+    /// - Parameters:
+    ///   - showsTitle: Whether it draws its title, and the count beside it, above its chips: `false` under a heading
+    ///     that already names it, as a facet's section is. VoiceOver names the group by its title either way.
+    ///   - unavailable: The identifiers of the options that can't be had now, such as a variant picker's size that's
+    ///     sold out: each is struck through and read as unavailable, and can still be chosen, as a swatch picker's
+    ///     colour can, so the app can say when it's back. None by default.
     init(
         title: Text,
         options: [FilterFacet.Option],
         selection: OptionSelection<String>,
         layout: Layout,
         accessory: Accessory,
-        showsTitle: Bool = true
+        showsTitle: Bool = true,
+        unavailable: Set<String> = []
     ) {
         self.title = title
         self.options = options
@@ -229,6 +235,7 @@ public struct ChipGroup<Accessory: View>: View {
         self.layout = layout
         self.accessory = accessory
         self.showsTitle = showsTitle
+        self.unavailable = unavailable
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -284,15 +291,18 @@ public struct ChipGroup<Accessory: View>: View {
     }
 
     /// A chip toggle for each option, keyed by its identifier so it keeps its identity and VoiceOver's focus as the
-    /// options change, then the accessory.
+    /// options change, then the accessory. An option that can't be had is struck through and read as unavailable.
     @ViewBuilder
     private func chips(chosen: Set<String>) -> some View {
         ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+            let isUnavailable = unavailable.contains(option.id)
             Toggle(isOn: isOn(option, at: index, chosen: chosen)) {
                 option.title
+                    .strikethrough(isUnavailable)
             }
             .toggleStyle(.chip)
             .disabled(!ChipGroupLook.isTakingTaps(option, chosen: chosen))
+            .viewAccessibility(ChipGroupLook.chipAccessibility(isUnavailable: isUnavailable))
         }
         accessory
     }
@@ -323,6 +333,13 @@ enum ChipGroupLook {
     /// What VoiceOver hears of the group: a container named by its title, whose chips keep their own elements.
     static func accessibility(title: Text) -> ViewAccessibility {
         ViewAccessibility(element: .container, label: .words(.given(title)))
+    }
+
+    /// What VoiceOver hears of a chip besides its title, as a toggle: "Unavailable" as its value where its option can't
+    /// be had now, as a swatch picker's colour that can't be had reads; nothing more otherwise. One value either way,
+    /// so a chip keeps its identity, and VoiceOver's focus, as its option comes and goes.
+    static func chipAccessibility(isUnavailable: Bool) -> ViewAccessibility {
+        ViewAccessibility(value: isUnavailable ? .kit(KitWords.unavailable) : nil)
     }
 
     /// Whether the chip for `option` takes taps: an enabled option's always does, and a disabled one's only while it's

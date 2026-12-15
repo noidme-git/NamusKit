@@ -3,7 +3,7 @@ import SwiftUI
 
 /// How a variant picker shows each dimension, which dimensions still need a choice, what a choice does, and its words.
 ///
-/// Pure value code but ``choose(_:in:at:selection:events:)``, ``openSizeChart(dimension:events:action:)`` and
+/// Pure value code but ``choose(_:in:at:selection:events:)``, the action ``sizeChart(of:at:events:open:)`` gives, and
 /// ``missingShown(_:events:announcer:locale:)``, which write to the log.
 enum VariantPickerLook {
     /// How a dimension's options are chosen.
@@ -21,6 +21,18 @@ enum VariantPickerLook {
     static func style(of dimension: VariantDimension) -> Style {
         let allHaveSwatches = !dimension.options.isEmpty && dimension.options.allSatisfy { $0.swatch != nil }
         return allHaveSwatches ? .swatches : .chips
+    }
+
+    /// The chips for `dimension`'s options, by their names, each of which can be chosen: one that can't be had is
+    /// marked, ``unavailable(in:)``, never disabled, as a swatch that can't be had can still be chosen.
+    static func chipOptions(of dimension: VariantDimension) -> [FilterFacet.Option] {
+        dimension.options.map { FilterFacet.Option(id: $0.id, title: $0.name) }
+    }
+
+    /// The identifiers of `dimension`'s options that can't be had now, which its picker strikes through and reads as
+    /// unavailable.
+    static func unavailable(in dimension: VariantDimension) -> Set<String> {
+        Set(dimension.options.filter { !$0.stock.isAvailable }.map(\.id))
     }
 
     /// The positions of the required `dimensions` with none of their options chosen in `selection`, in order.
@@ -63,10 +75,26 @@ enum VariantPickerLook {
         selection.wrappedValue[dimension.id] = id
     }
 
-    /// What "Size chart" beside the dimension at `index` does: writes it to `events`, then runs the app's `action`.
-    static func openSizeChart(dimension index: Int, events: VariantPickerEvents, action: () -> Void) {
-        events.sizeChartTapped(dimension: index)
-        action()
+    /// What "Size chart" beside `dimension`, at `index` among the picker's, does: writes it to `events` by position,
+    /// then runs the app's `open` with the dimension's identifier, so the app opens that dimension's chart; nil where
+    /// the dimension offers no chart, or the app opens none.
+    static func sizeChart(
+        of dimension: VariantDimension,
+        at index: Int,
+        events: VariantPickerEvents,
+        open: ((String) -> Void)?
+    ) -> (() -> Void)? {
+        guard dimension.offersSizeChart, let open else { return nil }
+        return {
+            events.sizeChartTapped(dimension: index)
+            open(dimension.id)
+        }
+    }
+
+    /// The dimensions of `missing` that weren't marked as needing a choice before, among `shown`: those to write and
+    /// announce as they're marked. One still marked, as a person chooses another, is neither.
+    static func newlyMissing(_ missing: [Int], after shown: [Int]) -> [Int] {
+        missing.filter { !shown.contains($0) }
     }
 
     /// The `missing` dimensions shown as needing a choice: a warning for each, and one announcement through
