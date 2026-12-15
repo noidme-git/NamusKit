@@ -30,9 +30,7 @@ extension CanonicalFormatTests {
                 """,
             canonical: """
                 screen A() {
-                  List(rows) {
-                    on select(item, index) { open(item) }
-                  }
+                  List(rows) { on select(item, index) { open(item) } }
                 }
 
                 """

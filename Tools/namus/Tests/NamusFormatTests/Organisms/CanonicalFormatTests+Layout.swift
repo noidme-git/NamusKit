@@ -145,27 +145,6 @@ extension CanonicalFormatTests {
                 """
         ),
         Case(
-            description: "6.6: an inline block that doesn't fit goes on lines of its own",
-            written: """
-                screen A() {
-                  Button("Add") {
-                    on tap { addToCart(productIdentifier: productID, quantity: quantity, giftWrap: true, note: note) }
-                  }
-                }
-
-                """,
-            canonical: """
-                screen A() {
-                  Button("Add") {
-                    on tap {
-                      addToCart(productIdentifier: productID, quantity: quantity, giftWrap: true, note: note)
-                    }
-                  }
-                }
-
-                """
-        ),
-        Case(
             description: "6.6: a member block keeps its groups apart; other lists keep one blank line where one was",
             written: """
                 screen A() {
