@@ -37,6 +37,19 @@ struct CanonicalFormatTests {
         }
     }
 
+    /// 6.6's list, read from the spec, is the order the formatter prints: the nine modifiers a runtime applies,
+    /// written in reverse beside `fallback`, `id` and another name, print in the spec's order, then `fallback` and
+    /// `id`, then the other name.
+    @Test func modifiersPrintInTheOrderSixPointSixLists() throws {
+        let applied = try FormatCorpus.appliedModifiers()
+        #expect(applied.count == 9)
+        let names = applied + ["fallback", "id", "badge"]
+        func file(_ names: [String]) -> String {
+            "screen A() {\n  Text(\"a\")" + names.map { "\n    .\($0)()" }.joined() + "\n}\n"
+        }
+        #expect(Self.formatted(file(names.reversed())) == file(names))
+    }
+
     @Test func theCounterExampleOf6Point8IsRefusedWithN1035() throws {
         let written = """
             func total(price: money, count: integer) -> money {
