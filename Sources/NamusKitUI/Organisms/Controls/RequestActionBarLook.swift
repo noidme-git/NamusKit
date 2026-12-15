@@ -96,22 +96,9 @@ enum RequestActionBarLook {
     /// Announces, in `locale` through `announcer`, that an action failed.
     @MainActor
     static func announceFailure(in locale: Locale, through announcer: Announcer) {
-        var words = failedWords
+        var words = KitWords.couldNotDoThat
         words.locale = locale
         announcer.announce(String(localized: words))
-    }
-
-    /// "Couldn't do that. Try again.": what the bar says, and VoiceOver hears, when the app couldn't perform an
-    /// action.
-    static var failedWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Couldn't do that. Try again.",
-            bundle: #bundle,
-            comment: """
-                Shown above a request's buttons, such as Accept or Send request, and announced by VoiceOver, when the \
-                app couldn't do what the person tapped; the buttons stay to try again.
-                """
-        )
     }
 }
 

@@ -110,7 +110,9 @@ struct StringCatalogTests {
         "Request sent", "Accepted", "Declined", "Expired", "Send request", "Accept", "Decline", "Withdraw", "Remind",
         "Decline this request?", "Couldn't do that. Try again.",
         // A profile's tile kept hidden.
-        "Hidden profile"
+        "Hidden profile",
+        // A person's safety menu.
+        "More options", "Report…", "Block", "Block %@?"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

@@ -162,7 +162,7 @@ public struct RequestActionBar: View {
                     CountdownText(until: expiresAt, endedText: Text(RequestStatus.expiredWords))
                 }
                 if hasFailed {
-                    Text(RequestActionBarLook.failedWords)
+                    Text(KitWords.couldNotDoThat)
                         .textRole(.danger)
                 }
             }

@@ -47,9 +47,9 @@ extension View {
     ///   ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
     ///   ``OngoingBar``, ``OptionSearchList``, ``ParticipantTile``, ``PeoplePicker``, ``PriceBreakdown``,
     ///   ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``,
-    ///   ``ReactionPicker``, ``ReviewRow``, ``SearchField``, ``SecurityCodeCard``, ``ShutterButton``,
-    ///   ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``,
-    ///   ``TransferOverlay``, ``TypingIndicator``, ``VoiceClipPlayer``, `concealed(_:label:)`,
+    ///   ``ReactionPicker``, ``RequestActionBar``, ``ReviewRow``, ``SearchField``, ``SecurityCodeCard``,
+    ///   ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``,
+    ///   ``Toast``, ``TransferOverlay``, ``TypingIndicator``, ``VoiceClipPlayer``, `concealed(_:label:)`,
     ///   `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
     ///
     /// - Parameters:

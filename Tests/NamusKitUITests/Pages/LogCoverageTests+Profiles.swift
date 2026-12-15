@@ -13,6 +13,8 @@ extension LogCoverageTests {
             .writes(.requestRow)
         case .profileTile, .profileTileHidden:
             .writes(.profileTile)
+        case .safetyMenu:
+            .writes(.safetyMenu)
         }
     }
 
@@ -46,5 +48,22 @@ extension LogCoverageTests {
         _ = Stage(ProfileTile(profile, isNew: true) {}.frame(width: 180).log(log))
         ProfileTileLook.open(profile.id, events: ProfileTileEvents(log: log)) {}
         return [Written(.info, "opened id=<redacted>")]
+    }
+
+    /// Draws a ``SafetyMenu``, then chooses Report through the seam its item calls, and returns what it writes.
+    /// Blocking and reporting are async, so its tests drive them, with their failures.
+    static func driveSafetyMenu(_ log: Log) -> [Written] {
+        _ = Stage(
+            SafetyMenu(
+                name: appText,
+                reasons: [ReportForm.Reason(id: appText, title: Text(verbatim: appText))],
+                reportQuestion: Text(verbatim: appText),
+                report: { _, _ in },
+                block: {}
+            )
+            .log(log)
+        )
+        _ = SafetyMenuLook.choose(.report, events: SafetyMenuEvents(log: log))
+        return [Written(.info, "chosen action=report")]
     }
 }

@@ -178,4 +178,18 @@ extension KitWords {
                 """
         )
     }
+
+    /// "Couldn't do that. Try again.": what a view says, and VoiceOver hears, when the app couldn't do what the person
+    /// chose, such as a request's action or blocking someone.
+    static var couldNotDoThat: LocalizedStringResource {
+        LocalizedStringResource(
+            "Couldn't do that. Try again.",
+            bundle: #bundle,
+            comment: """
+                Shown, and announced by VoiceOver, when the app couldn't do what the person chose, such as accepting \
+                a request from its bar, which keeps its buttons to try again, or blocking someone from a profile's \
+                menu, in an alert.
+                """
+        )
+    }
 }

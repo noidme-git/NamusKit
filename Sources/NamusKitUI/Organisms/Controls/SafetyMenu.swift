@@ -1,0 +1,241 @@
+import NamusKitCore
+import SwiftUI
+
+/// The menu on a person's profile, or a conversation with them, that keeps the person using the app safe: report them,
+/// through the kit's ``ReportForm`` in a sheet, and block them, once they confirm; with the app's own actions, such as
+/// hiding the profile or ending a match, above them.
+///
+/// The kit owns the two actions every app with people in it needs, in the same words everywhere: "Report…" opens the
+/// report form with the app's reasons, and "Block" asks first, in a dialog naming the person, with what blocking does
+/// in the app's words, and Cancel. The app passes its other actions as buttons, each with its own words and, where it
+/// can't be undone, its own confirmation. While the app blocks, the menu waits on it; if blocking or reporting fails,
+/// the person is told and can try again.
+///
+/// ```swift
+/// .toolbar {
+///     SafetyMenu(
+///         name: profile.name,
+///         reasons: reportReasons,
+///         reportQuestion: Text("Why are you reporting \(profile.name)?"),
+///         blockMessage: Text("They won't be able to find your profile or message you."),
+///         report: { reason, details in try await safety.report(profile.id, reason: reason, details: details) },
+///         block: { try await safety.block(profile.id) }
+///     ) {
+///         Button("Hide profile", systemImage: "eye.slash") { profiles.hide(profile.id) }
+///     }
+/// }
+/// ```
+///
+/// - States: closed, open, reporting, confirming a block, waiting on the app, failed.
+/// - Interactions: a tap opens the menu; choosing an action; sending or leaving the report; confirming or cancelling
+///   a block.
+///
+/// VoiceOver hears the menu as a button named "More options", and its items by their names, Block as destructive; the
+/// block dialog reads its question, what blocking does, and its buttons; a failure is an alert it reads. The menu's
+/// button takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard. It
+/// mirrors in right-to-left languages.
+///
+/// It writes to the log under "ui.safety-menu": at info each action chosen, a block confirmed, a block or a report
+/// cancelled, and each completed, by the action's name; at error an action that failed, by its name and the error's
+/// kind. Never the person's name, the reason or the details. Its report form writes its own under "ui.report-form".
+///
+/// Don't use it for everyday actions, such as sharing a profile: those belong in the screen's toolbar or menu.
+///
+/// - Made of: a `Menu` labelled by an ``Icon``, the app's buttons, a ``ReportForm`` in a sheet, a confirmation dialog
+///   and an alert.
+/// - Used by: an app's profile screens and conversations with people.
+public struct SafetyMenu<More: View>: View {
+    private let name: String
+    private let reasons: [ReportForm.Reason]
+    private let reportQuestion: Text
+    private let detailsRequired: Bool
+    private let blockMessage: Text?
+    private let report: @MainActor (String, String) async throws -> Void
+    private let block: (@MainActor () async throws -> Void)?
+    private let more: More
+
+    /// Creates a safety menu with the app's own actions above the kit's.
+    ///
+    /// - Parameters:
+    ///   - name: The person's name, as the block dialog's question names them: "Block Asha?".
+    ///   - reasons: The reasons the report form offers.
+    ///   - reportQuestion: The report form's title, such as "Why are you reporting Asha?".
+    ///   - detailsRequired: Whether a report needs details written as well as a reason; not by default.
+    ///   - blockMessage: What blocking does, in the app's words, under the block dialog's question; none by default.
+    ///   - report: How the app sends a report: the chosen reason's identifier and the details, trimmed. Throw to say
+    ///     it failed, and the form keeps what the person chose and wrote.
+    ///   - block: How the app blocks the person; throw to say it failed. Nil leaves Block out, such as once they're
+    ///     blocked, when the app offers its own way to unblock them. Nil by default.
+    ///   - more: The app's own actions, as buttons, shown above the kit's.
+    public init(
+        name: String,
+        reasons: [ReportForm.Reason],
+        reportQuestion: Text,
+        detailsRequired: Bool = false,
+        blockMessage: Text? = nil,
+        report: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void,
+        block: (@MainActor () async throws -> Void)? = nil,
+        @ViewBuilder more: () -> More
+    ) {
+        self.name = name
+        self.reasons = reasons
+        self.reportQuestion = reportQuestion
+        self.detailsRequired = detailsRequired
+        self.blockMessage = blockMessage
+        self.report = report
+        self.block = block
+        self.more = more()
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+    @State private var isReporting = false
+    @State private var hasReported = false
+    @State private var isConfirmingBlock = false
+    @State private var hasFailed = false
+
+    /// The menu's button.
+    public var body: some View {
+        let events = SafetyMenuEvents(log: log)
+        Menu {
+            more
+            if More.self != EmptyView.self {
+                Divider()
+            }
+            ForEach(SafetyMenuLook.actions(canBlock: block != nil), id: \.self) { action in
+                Button(role: action == .block ? .destructive : nil) {
+                    choose(action, events: events)
+                } label: {
+                    Label {
+                        Text(SafetyMenuLook.title(of: action))
+                    } icon: {
+                        Image(systemName: SafetyMenuLook.systemImage(of: action))
+                    }
+                }
+            }
+        } label: {
+            Icon(systemImage: SafetyMenuLook.menuSymbol)
+                .frame(minWidth: HitArea.minimumSize, minHeight: HitArea.minimumSize)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(MarkButtonStyle(focusShape: SurfaceShape.circle))
+        .menuIndicator(.hidden)
+        .viewAccessibility(SafetyMenuLook.labelAccessibility)
+        .sheet(
+            isPresented: $isReporting,
+            onDismiss: { SafetyMenuLook.reportDismissed(hasReported: hasReported, events: events) },
+            content: { reportSheet(events: events) }
+        )
+        .confirmationDialog(
+            Text(SafetyMenuLook.blockQuestion(name: name)),
+            isPresented: $isConfirmingBlock,
+            titleVisibility: .visible
+        ) {
+            Button(role: .destructive) {
+                events.confirmed(.block)
+                startBlocking(events: events)
+            } label: {
+                Text(SafetyMenuLook.blockWords)
+            }
+            Button(role: .cancel) {
+                events.cancelled(.block)
+            } label: {
+                Text(KitWords.cancel)
+            }
+        } message: {
+            if let blockMessage {
+                blockMessage
+            }
+        }
+        .alert(Text(KitWords.couldNotDoThat), isPresented: $hasFailed) {}
+    }
+
+    /// The report form, in a sheet the person closes once it's sent or to leave it.
+    private func reportSheet(events: SafetyMenuEvents) -> some View {
+        NavigationStack {
+            ReportForm(reportQuestion, reasons: reasons, detailsRequired: detailsRequired) { reasonID, details in
+                try await SafetyMenuLook.submit(reasonID: reasonID, details: details, events: events, report: report)
+                hasReported = true
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        isReporting = false
+                    } label: {
+                        Text(KitWords.close)
+                    }
+                }
+            }
+        }
+    }
+
+    /// What choosing `action` does: reporting opens the form; blocking asks first.
+    private func choose(_ action: SafetyMenuLook.Action, events: SafetyMenuEvents) {
+        switch SafetyMenuLook.choose(action, events: events) {
+        case .showForm:
+            hasReported = false
+            isReporting = true
+        case .confirm:
+            isConfirmingBlock = true
+        }
+    }
+
+    /// Blocks the person through the app, and says so where it fails.
+    private func startBlocking(events: SafetyMenuEvents) {
+        guard let block else { return }
+        Task { @MainActor in
+            let went = await SafetyMenuLook.block(events: events, perform: block)
+            if !went {
+                hasFailed = true
+            }
+        }
+    }
+}
+
+extension SafetyMenu where More == EmptyView {
+    /// Creates a safety menu with the kit's actions alone: report, and block where the app can.
+    ///
+    /// - Parameters:
+    ///   - name: The person's name, as the block dialog's question names them: "Block Asha?".
+    ///   - reasons: The reasons the report form offers.
+    ///   - reportQuestion: The report form's title, such as "Why are you reporting Asha?".
+    ///   - detailsRequired: Whether a report needs details written as well as a reason; not by default.
+    ///   - blockMessage: What blocking does, in the app's words, under the block dialog's question; none by default.
+    ///   - report: How the app sends a report; throw to say it failed.
+    ///   - block: How the app blocks the person; throw to say it failed. Nil leaves Block out. Nil by default.
+    public init(
+        name: String,
+        reasons: [ReportForm.Reason],
+        reportQuestion: Text,
+        detailsRequired: Bool = false,
+        blockMessage: Text? = nil,
+        report: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void,
+        block: (@MainActor () async throws -> Void)? = nil
+    ) {
+        self.init(
+            name: name,
+            reasons: reasons,
+            reportQuestion: reportQuestion,
+            detailsRequired: detailsRequired,
+            blockMessage: blockMessage,
+            report: report,
+            block: block
+        ) {
+            EmptyView()
+        }
+    }
+}
+
+#Preview("Safety menu") {
+    ThemesPreview {
+        SafetyMenu(
+            name: "Asha",
+            reasons: [ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile"))],
+            reportQuestion: Text(verbatim: "Why are you reporting Asha?"),
+            report: { _, _ in },
+            block: {},
+            more: { Button(String("Hide profile"), systemImage: "eye.slash") {} }
+        )
+    }
+}

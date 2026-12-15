@@ -3021,6 +3021,64 @@
         }
       }
     },
+    "Block" : {
+      "comment" : "The item in a person's menu that asks before blocking them, and the button in that question that blocks them, so they can no longer reach the person using the app.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ब्लॉक करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "బ్లాక్ చేయండి"
+          }
+        }
+      }
+    },
+    "Block %@?" : {
+      "comment" : "The title of the dialog that asks before blocking a person, with their name, such as Block Asha?, over what blocking does and the buttons Block and Cancel.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block %@?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को ब्लॉक करें?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ஐத் தடுக்கவா?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ను బ్లాక్ చేయాలా?"
+          }
+        }
+      }
+    },
     "Boost" : {
       "comment" : "The name of a button under profile cards: shows the person's own profile to more people.",
       "localizations" : {
@@ -3863,7 +3921,7 @@
       }
     },
     "Couldn't do that. Try again." : {
-      "comment" : "Shown above a request's buttons, such as Accept or Send request, and announced by VoiceOver, when the app couldn't do what the person tapped; the buttons stay to try again.",
+      "comment" : "Shown, and announced by VoiceOver, when the app couldn't do what the person chose, such as accepting a request from its bar, which keeps its buttons to try again, or blocking someone from a profile's menu, in an alert.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5830,6 +5888,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "మిస్డ్ వాయిస్ కాల్"
+          }
+        }
+      }
+    },
+    "More options" : {
+      "comment" : "What VoiceOver calls the button with an ellipsis on a person's profile or conversation that opens a menu of actions about them, such as reporting or blocking them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More options"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "और विकल्प"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேலும் விருப்பங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మరిన్ని ఎంపికలు"
           }
         }
       }
@@ -7985,6 +8072,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రిపోర్ట్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "Report…" : {
+      "comment" : "The item in a person's menu that opens a form to report them to the app, such as for a fake profile or abuse. The ellipsis says the form asks why before anything is sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिपोर्ट करें…"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகாரளி…"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నివేదించండి…"
           }
         }
       }

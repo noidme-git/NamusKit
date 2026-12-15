@@ -131,7 +131,7 @@ struct RequestActionBarTests {
         let heard = HeardAnnouncements()
         Look.announceFailure(in: Self.english, through: Announcer { heard.announce($0) })
         #expect(heard.words == ["Couldn't do that. Try again."])
-        #expect(String(localized: Look.failedWords) == "Couldn't do that. Try again.")
+        #expect(String(localized: KitWords.couldNotDoThat) == "Couldn't do that. Try again.")
         #expect(String(localized: RequestAction.declineQuestion) == "Decline this request?")
     }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row, and a profile's tile.
+/// its row, a profile's tile, and the safety menu.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -11,6 +11,7 @@ enum ProfileSample: String, CaseIterable {
     case requestRowSent
     case profileTile
     case profileTileHidden
+    case safetyMenu
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -72,6 +73,15 @@ struct ProfileSampleView: View {
         case .profileTileHidden:
             ProfileTile(Self.asha, isConcealed: true) {}
                 .frame(width: Self.tileWidth)
+        case .safetyMenu:
+            SafetyMenu(
+                name: "Asha",
+                reasons: [ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile"))],
+                reportQuestion: Text(verbatim: "Why are you reporting Asha?"),
+                report: { _, _ in },
+                block: {},
+                more: { Button(String("Hide profile"), systemImage: "eye.slash") {} }
+            )
         }
     }
 }

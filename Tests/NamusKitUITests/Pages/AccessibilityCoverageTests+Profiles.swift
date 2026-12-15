@@ -20,6 +20,9 @@ extension AccessibilityCoverageTests {
         case .profileTileHidden:
             // "Hidden profile", never the name.
             .element(ProfileTileLook.accessibility(isConcealed: true, isNew: false))
+        case .safetyMenu:
+            // A button named More options, whose items are the app's and Report… and Block.
+            .element(SafetyMenuLook.labelAccessibility)
         }
     }
 }
