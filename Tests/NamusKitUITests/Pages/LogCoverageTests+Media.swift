@@ -17,8 +17,8 @@ extension LogCoverageTests {
         _ = Stage(Carousel(appText, pages, selection: .constant(0)) { Text(verbatim: $0.id) }.log(log))
         let selection = HeldValue(0)
         let events = CarouselEvents(log: log)
-        CarouselLook.settle(on: 1, from: 0, byPerson: true, selection: selection.binding, events: events)
-        CarouselLook.settle(on: 0, from: 1, byPerson: false, selection: selection.binding, events: events)
+        CarouselLook.arrive(CarouselArrival(page: 1, byPerson: true), selection: selection.binding, events: events)
+        CarouselLook.arrive(CarouselArrival(page: 0, byPerson: false), selection: selection.binding, events: events)
         return [
             Written(.debug, "settled page=1"),
             Written(.info, "swiped page=1"),

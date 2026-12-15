@@ -18,23 +18,83 @@ struct CarouselTests {
         }
     }
 
-    @Test("A scroll that comes to rest on another page selects it: written at debug, and at info when a person swiped")
+    @Test("A person's swipe comes to rest on a new page as theirs, the app's move as the app's, a spring back on none")
+    func scrollPhases() {
+        var scroll = CarouselScroll(settledPage: 0)
+        // A person drags, lets go, and the fling settles on the next page.
+        #expect(scroll.step(.interacting, restingOn: 0) == nil)
+        #expect(scroll.step(.decelerating, restingOn: 1) == nil)
+        #expect(scroll.isPersonScrolling)
+        #expect(scroll.step(.idle, restingOn: 1) == CarouselArrival(page: 1, byPerson: true))
+        #expect(scroll == CarouselScroll(settledPage: 1, isPersonScrolling: false))
+        // The app, or the indicator, moves it: the scroll animates there, and comes to rest as theirs.
+        #expect(scroll.step(.animating, restingOn: 1) == nil)
+        #expect(scroll.step(.idle, restingOn: 2) == CarouselArrival(page: 2, byPerson: false))
+        // A drag that springs back to the page it left arrives nowhere.
+        #expect(scroll.step(.tracking, restingOn: 2) == nil)
+        #expect(scroll.step(.idle, restingOn: 2) == nil)
+        #expect(scroll == CarouselScroll(settledPage: 2, isPersonScrolling: false))
+        // At rest on no page, such as while the pages change, nothing moves.
+        #expect(scroll.step(.idle, restingOn: nil) == nil)
+        #expect(scroll.settledPage == 2)
+    }
+
+    @Test("Coming to rest on another page selects it: written at debug, and at info when a person swiped")
     func settling() {
         let log = ComponentLog()
         let events = CarouselEvents(log: log.log)
         let selection = HeldValue(0)
-        CarouselLook.settle(on: 1, from: 0, byPerson: true, selection: selection.binding, events: events)
+        CarouselLook.arrive(CarouselArrival(page: 1, byPerson: true), selection: selection.binding, events: events)
         #expect(selection.value == 1)
         // The app or the indicator moved it: the scroll settles there, and only the page is written.
-        CarouselLook.settle(on: 2, from: 1, byPerson: false, selection: selection.binding, events: events)
+        CarouselLook.arrive(CarouselArrival(page: 2, byPerson: false), selection: selection.binding, events: events)
         #expect(selection.value == 2)
-        // A swipe that springs back to the page it left writes nothing.
-        CarouselLook.settle(on: 2, from: 2, byPerson: true, selection: selection.binding, events: events)
         #expect(log.written == [
             LogCoverageTests.Written(.debug, "settled page=1"),
             LogCoverageTests.Written(.info, "swiped page=1"),
             LogCoverageTests.Written(.debug, "settled page=2")
         ])
+    }
+
+    @Test("When the app changes the pages, it stays on the page it showed, the selection following it, if it's there")
+    func pagesChange() {
+        func rest(_ ids: [String], at position: String?, selection: Int) -> CarouselRest<String> {
+            CarouselLook.rest(in: ids, position: position, selection: selection)
+        }
+        // A page added before the side one: the side shows still, now third.
+        #expect(rest(["new", "front", "side", "back"], at: "side", selection: 1)
+            == CarouselRest(page: 2, position: "side", selection: 2))
+        // The page before it removed: the side shows still, now first.
+        #expect(rest(["side", "back"], at: "side", selection: 1)
+            == CarouselRest(page: 0, position: "side", selection: 0))
+        // The pages after it changed: nothing moves.
+        #expect(rest(["front", "side"], at: "side", selection: 1)
+            == CarouselRest(page: 1, position: "side", selection: nil))
+        // The side page removed: the selection's page shows, the nearest end for one past the pages.
+        #expect(rest(["front", "back"], at: "side", selection: 1)
+            == CarouselRest(page: 1, position: "back", selection: nil))
+        #expect(rest(["front"], at: "back", selection: 2) == CarouselRest(page: 0, position: "front", selection: nil))
+        // Pages that arrive after the carousel showed none: the selection's page.
+        #expect(rest(["front", "side", "back"], at: nil, selection: 2)
+            == CarouselRest(page: 2, position: "back", selection: nil))
+        // Every page removed.
+        #expect(rest([], at: "side", selection: 1) == CarouselRest(page: 0, position: nil, selection: nil))
+    }
+
+    @Test("A page the app adds before the one showing keeps that page showing: the app's selection follows it")
+    func pagesChangeDrawn() {
+        let selection = HeldValue(1)
+        func carousel(_ ids: [String]) -> some View {
+            Carousel(String("Photos"), ids.map(Page.init), selection: selection.binding) { page in
+                Text(verbatim: page.id)
+            }
+            .frame(width: 240, height: 160)
+        }
+        let stage = Stage(carousel(["front", "side", "back"]))
+        stage.show(carousel(["new", "front", "side", "back"]))
+        #expect(selection.value == 2, "the side page, now third")
+        // Drawn offscreen, the scroll view doesn't scroll to the page it shows, so what follows a page the scroll
+        // moved to is the rule's, which the test above checks.
     }
 
     @Test("The page at rest is the one the scroll position names; a selection outside the pages shows the nearest end")
@@ -66,7 +126,7 @@ struct CarouselTests {
         "It draws inside its frame in every theme and direction, and at the largest text size",
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
-    func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+    func drawsInside(family: Theme.Family, direction: LayoutDirection) throws {
         try ComponentDirection.expectDraws(
             Self.carousel(selection: 0),
             width: 280,
@@ -81,6 +141,23 @@ struct CarouselTests {
             family: family,
             direction: direction
         )
+    }
+
+    /// The pages are in a lazy stack, which a drawing offscreen doesn't build, so where the first page draws is the
+    /// scroll view's to keep; the indicator under them, drawn, shows the first page at the same edge.
+    @Test(
+        "Its indicator shows the first page at the leading edge: the left, or the right right to left",
+        arguments: Theme.Family.allCases
+    )
+    func indicatorMirrors(family: Theme.Family) throws {
+        let carousel = Carousel(String("Photos"), Self.pages, selection: .constant(0), style: .segments(progress: 1)) {
+            Text(verbatim: $0.id)
+        }
+        .frame(width: 240, height: 160)
+        let fill = family.theme.palette(for: .light).accent.text
+        for direction in ComponentDirection.directions {
+            try ComponentDirection.expect(fill, isLeading: true, in: carousel, family: family, direction: direction)
+        }
     }
 
     @Test("The space between the pages and the indicator comes from its tokens, over the theme's")

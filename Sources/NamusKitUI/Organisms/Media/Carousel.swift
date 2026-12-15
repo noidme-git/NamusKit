@@ -8,7 +8,8 @@ import SwiftUI
 /// carousel lays each page across its whole width and settles on one page at a time. The selection is the current
 /// page's index, from 0, and moves both ways: a person's swipe, or a tap on the indicator, changes it, and a change the
 /// app makes scrolls to that page in the theme's motion. One outside the pages shows as the nearest end. It never moves
-/// on its own.
+/// on its own: when the app adds or removes pages, it stays on the page it showed, by its identity, and the selection
+/// follows that page to its new index; where that page is gone, it shows the selection's page, without motion.
 ///
 /// ```swift
 /// @State private var photo = 0
@@ -106,14 +107,16 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
         self.page = page
         let shown = CarouselLook.shown(selection.wrappedValue, count: data.count)
         _position = State(initialValue: data.dropFirst(shown).first?.id)
-        _settledPage = State(initialValue: shown)
+        _scroll = State(initialValue: CarouselScroll(settledPage: shown))
     }
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// The identity of the page the scroll shows. Seeded once, from the selection the carousel is first given: after
+    /// that, a change of the selection scrolls to its page, and a change of the pages keeps the page it showed.
     @State private var position: Data.Element.ID?
-    @State private var settledPage: Int
-    @State private var isPersonScrolling = false
+    /// The page the scroll last came to rest on, and whether a person is moving it. Seeded once, as `position` is.
+    @State private var scroll: CarouselScroll
 
     /// The pages and the indicator.
     public var body: some View {
@@ -134,7 +137,10 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
             .scrollIndicators(.hidden)
             .scrollPosition(id: $position)
             .onScrollPhaseChange { _, phase in
-                settle(phase, ids: ids)
+                let resting = CarouselLook.page(atRest: position, in: ids)
+                if let arrival = scroll.step(phase, restingOn: resting) {
+                    CarouselLook.arrive(arrival, selection: selection, events: CarouselEvents(log: log))
+                }
             }
             PageIndicator(count: ids.count, selection: selection, style: style)
         }
@@ -145,31 +151,68 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
                 position = ids[shown]
             }
         }
+        .onChange(of: ids) { _, ids in
+            let rest = CarouselLook.rest(in: ids, position: position, selection: selection.wrappedValue)
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                position = rest.position
+            }
+            scroll.settledPage = rest.page
+            if let selected = rest.selection {
+                selection.wrappedValue = selected
+            }
+        }
     }
+}
 
-    /// Follows the scroll through `phase`: whether a person is moving it, and, once it comes to rest, the page it
-    /// rests on.
-    private func settle(_ phase: ScrollPhase, ids: [Data.Element.ID]) {
+/// A carousel's scroll as it moves: the page it last came to rest on, and whether a person is moving it.
+struct CarouselScroll: Equatable {
+    /// The page it last came to rest on.
+    var settledPage: Int
+    /// Whether a person is moving it, with a drag or the fling after one.
+    var isPersonScrolling = false
+
+    /// Follows the scroll into `phase`, resting on `page` among the pages, nil where its position names none: a
+    /// person's drag or fling marks the scroll theirs, and the app's move doesn't; once it comes to rest, the page it
+    /// came to, where that's another than the last, and whether a person moved it there.
+    mutating func step(_ phase: ScrollPhase, restingOn page: Int?) -> CarouselArrival? {
         switch phase {
         case .tracking, .interacting, .decelerating:
             isPersonScrolling = true
+            return nil
         case .animating:
             isPersonScrolling = false
+            return nil
         case .idle:
-            guard let page = CarouselLook.page(atRest: position, in: ids) else { return }
-            CarouselLook.settle(
-                on: page,
-                from: settledPage,
-                byPerson: isPersonScrolling,
-                selection: selection,
-                events: CarouselEvents(log: log)
-            )
+            guard let page else { return nil }
+            let arrival = page == settledPage ? nil : CarouselArrival(page: page, byPerson: isPersonScrolling)
             settledPage = page
             isPersonScrolling = false
+            return arrival
         @unknown default:
-            break
+            return nil
         }
     }
+}
+
+/// A page a carousel's scroll came to rest on, after another, and whether a person moved it there.
+struct CarouselArrival: Equatable {
+    /// The page's index.
+    let page: Int
+    /// Whether a person's swipe moved it there, rather than the app or the indicator.
+    let byPerson: Bool
+}
+
+/// Where a carousel rests once the app changes its pages.
+struct CarouselRest<ID: Hashable>: Equatable {
+    /// The page's index.
+    let page: Int
+    /// The page's identity, which the scroll shows; nil without pages.
+    let position: ID?
+    /// The index the app's selection takes, where the page shown moved to another; nil to leave the selection as it
+    /// is.
+    let selection: Int?
 }
 
 /// Which page a carousel shows, what VoiceOver hears of it, and what coming to rest on a page does.
@@ -184,23 +227,26 @@ enum CarouselLook {
         position.flatMap { ids.firstIndex(of: $0) }
     }
 
-    /// What coming to rest on `page`, after `previous`, does: selects it, and writes it, with a person's swipe at
-    /// info. A scroll that comes back to the page it left writes nothing.
-    static func settle(
-        on page: Int,
-        from previous: Int,
-        byPerson: Bool,
-        selection: Binding<Int>,
-        events: CarouselEvents
-    ) {
-        guard page != previous else { return }
-        if selection.wrappedValue != page {
-            selection.wrappedValue = page
+    /// What coming to rest on another page does: selects it, and writes it, with a person's swipe at info.
+    static func arrive(_ arrival: CarouselArrival, selection: Binding<Int>, events: CarouselEvents) {
+        if selection.wrappedValue != arrival.page {
+            selection.wrappedValue = arrival.page
         }
-        events.settled(page: page)
-        if byPerson {
-            events.swiped(page: page)
+        events.settled(page: arrival.page)
+        if arrival.byPerson {
+            events.swiped(page: arrival.page)
         }
+    }
+
+    /// Where a carousel rests once its pages become `ids`, its scroll at `position` and the app's selection at
+    /// `selection`: on the page it showed, by its identity, wherever that moved, the selection following it; or, where
+    /// that page is gone, or none showed, on the selection's page, the nearest end for one outside the pages.
+    static func rest<ID: Hashable>(in ids: [ID], position: ID?, selection: Int) -> CarouselRest<ID> {
+        if let position, let page = ids.firstIndex(of: position) {
+            return CarouselRest(page: page, position: position, selection: page == selection ? nil : page)
+        }
+        let page = shown(selection, count: ids.count)
+        return CarouselRest(page: page, position: ids.indices.contains(page) ? ids[page] : nil, selection: nil)
     }
 
     /// What VoiceOver hears of the pages: a group named by `title`.
