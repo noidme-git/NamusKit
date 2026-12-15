@@ -70,13 +70,8 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
                 VStack(spacing: spacing) {
                     if !rows.isEmpty {
                         LazyVStack(spacing: 0) {
-                            ForEach(Array(rows.enumerated()), id: \.element.id) { position, row in
-                                VStack(spacing: 0) {
-                                    if position > 0 {
-                                        Separator()
-                                    }
-                                    choiceRow(row, isSelected: chosen.contains(row.option.id))
-                                }
+                            SearchableChoiceListRows(rows: rows) { row in
+                                choiceRow(row, isSelected: chosen.contains(row.option.id))
                             }
                         }
                         .surface(.card)
@@ -181,6 +176,26 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
             outcome.announce(in: locale, through: announcer)
         } content: {
             self.row(row.option)
+        }
+    }
+}
+
+/// The rows a search found, for a lazy stack: each option one view, its row with the separator above it but the
+/// first's, so the stack keys each option's view by its id alone and builds only the rows on screen.
+struct SearchableChoiceListRows<Option: SearchableOption, Content: View>: View {
+    /// The rows, in the order they show.
+    let rows: [SearchableChoiceListRow<Option>]
+    /// Draws a row's content.
+    @ViewBuilder let content: (SearchableChoiceListRow<Option>) -> Content
+
+    var body: some View {
+        ForEach(Array(rows.enumerated()), id: \.element.id) { position, row in
+            VStack(spacing: 0) {
+                if position > 0 {
+                    Separator()
+                }
+                content(row)
+            }
         }
     }
 }

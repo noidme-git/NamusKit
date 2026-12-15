@@ -6,7 +6,7 @@ import Testing
 /// How a long list stays quick to search: it builds only the rows on screen, folds its options' words once, and says
 /// where an option can't be found; and the forms its title takes.
 extension OptionSearchListTests {
-    @Test("However long the list, it builds only the rows on screen: each option is one view, with its separator")
+    @Test("However long the list, it builds only the rows on screen")
     func buildsRowsOnScreen() {
         let options = (0..<1_000).map { number in
             FilterFacet.Option(id: "o\(number)", title: Text(verbatim: "Option"), searchTerms: ["Option"])
@@ -29,6 +29,20 @@ extension OptionSearchListTests {
         _ = AppliedAccessibilityReading.values(in: list)
         #expect(built.ids.contains("o0"), "the first rows show")
         #expect(built.ids.count < 100, "not all 1,000: built \(built.ids.count)")
+    }
+
+    @Test("Each option the search finds is one view, its row with the separator above it, however many it finds")
+    func oneViewPerRow() throws {
+        try #require(Self.shown("").count > 2, "several rows, so each but the first has a separator above it")
+        for query in ["", "TAM", "zz"] {
+            let rows = SearchableChoiceListLook.rows(Self.languages, query: SearchQuery(query, locale: Self.locale))
+            let counted = CountedViews()
+            let stack = Group(subviews: SearchableChoiceListRows(rows: rows) { row in Text(verbatim: row.option.id) }) {
+                counted.count($0)
+            }
+            _ = AppliedAccessibilityReading.values(in: stack)
+            #expect(counted.value == rows.count, "\(rows.count) found for \"\(query)\"")
+        }
     }
 
     @Test("Options no search can find are written at warning, by how many, as it appears and as that changes")
@@ -112,5 +126,17 @@ private final class BuiltRows {
     func row(_ id: String) -> Text {
         ids.insert(id)
         return Text(verbatim: "Option")
+    }
+}
+
+/// How many views a drawing resolved a stack's content to.
+@MainActor
+private final class CountedViews {
+    var value: Int?
+
+    /// Notes how many `subviews` there are, and draws none of them.
+    func count(_ subviews: SubviewsCollection) -> Color {
+        value = subviews.count
+        return .clear
     }
 }
