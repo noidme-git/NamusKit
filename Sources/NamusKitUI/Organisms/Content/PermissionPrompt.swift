@@ -12,7 +12,7 @@ import SwiftUI
 /// closed or skipped, and moves on once the status allows use.
 ///
 /// ```swift
-/// PermissionPrompt(Text("Take photos and videos"), systemImage: "camera.fill", status: cameraStatus) {
+/// PermissionPrompt("Take photos and videos", systemImage: "camera.fill", status: cameraStatus) {
 ///     FeatureRow("Share a moment", detail: Text("Send photos the moment you take them."), systemImage: "photo")
 /// } request: {
 ///     cameraStatus = await camera.requestAccess() ? .authorized : .denied
@@ -22,23 +22,24 @@ import SwiftUI
 /// ```
 ///
 /// - States: not asked yet; said no; part allowed; not allowed on the device; allowed, with no action. While the
-///   system's question is up, Continue waits for it.
+///   system's question is up, Continue shows a spinner and waits for it.
 /// - Interactions: Continue; Open Settings.
 ///
-/// VoiceOver reads the title as a heading, then the reasons, what the screen says of the status, and the button; it
-/// skips the symbol, which the title explains. The words wrap at every text size, start at the leading edge, so they
-/// mirror in right-to-left languages, and scroll where they're longer than the screen, with the button kept in view
-/// under them. It takes its spacing from the theme.
+/// VoiceOver reads the title as a heading, then the reasons, what the screen says of the status, and the button, with
+/// "In progress" as its value while the system's question is up, which it announces; it skips the symbol, which the
+/// title explains. The words wrap at every text size, start at the leading edge, so they mirror in right-to-left
+/// languages, and scroll where they're longer than the screen, with the button kept in view under them, on the bar
+/// along the screen's bottom. It takes its spacing from the theme, and its bar's from ``ActionBarTokens``.
 ///
 /// It writes to the log under "ui.permission-prompt": at notice the status it shows with; at debug each change of it;
 /// at info Continue and Open Settings, with the status. Never what it's for or the app's words. Its note writes its
-/// own under "ui.footnote".
+/// own under "ui.footnote", and its bar its own under "ui.action-bar".
 ///
 /// Don't use it after the person allowed use: go on to the feature. Don't use it to ask again and again: the system
 /// asks once, and after that only Settings changes the answer.
 ///
 /// - Made of: an ``IconTile`` of the symbol, the title in the title text role with a ``TextMarkRoom``, the app's
-///   reasons, such as ``FeatureRow``s, a ``Footnote`` for the status, and a button in the ``PrimaryButtonStyle``.
+///   reasons, such as ``FeatureRow``s, a ``Footnote`` for the status, and an ``ActionBar`` with its one action.
 /// - Used by: an app's onboarding and the screens before it first uses the camera, photos, contacts or location.
 public struct PermissionPrompt<Reasons: View>: View {
     private let title: Text
@@ -48,15 +49,76 @@ public struct PermissionPrompt<Reasons: View>: View {
     private let request: @MainActor () async -> Void
     private let openSettings: () -> Void
 
-    /// Creates the screen shown before the system asks for a permission.
+    /// Creates the screen shown before the system asks for a permission, titled by a localized string from the app's
+    /// main bundle.
     ///
     /// - Parameters:
-    ///   - title: What the permission lets the app do, such as "Take photos and videos".
+    ///   - titleKey: What the permission lets the app do, such as "Take photos and videos".
     ///   - systemImage: The SF Symbol of what's asked for, such as "camera.fill".
     ///   - status: What the person allowed, as the app last read it from the system.
     ///   - reasons: Why the app asks, such as ``FeatureRow``s.
     ///   - request: What Continue does: show the system's question, and update `status` with its answer.
     ///   - openSettings: What Open Settings does: open the app's page in the Settings app.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        systemImage: String,
+        status: PermissionStatus,
+        @ViewBuilder reasons: () -> Reasons,
+        request: @escaping @MainActor () async -> Void,
+        openSettings: @escaping () -> Void
+    ) {
+        self.init(
+            Text(titleKey),
+            systemImage: systemImage,
+            status: status,
+            reasons: reasons,
+            request: request,
+            openSettings: openSettings
+        )
+    }
+
+    /// Creates the screen shown before the system asks for a permission, titled by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        systemImage: String,
+        status: PermissionStatus,
+        @ViewBuilder reasons: () -> Reasons,
+        request: @escaping @MainActor () async -> Void,
+        openSettings: @escaping () -> Void
+    ) {
+        self.init(
+            Text(titleResource),
+            systemImage: systemImage,
+            status: status,
+            reasons: reasons,
+            request: request,
+            openSettings: openSettings
+        )
+    }
+
+    /// Creates the screen shown before the system asks for a permission, titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        systemImage: String,
+        status: PermissionStatus,
+        @ViewBuilder reasons: () -> Reasons,
+        request: @escaping @MainActor () async -> Void,
+        openSettings: @escaping () -> Void
+    ) {
+        self.init(
+            Text(title),
+            systemImage: systemImage,
+            status: status,
+            reasons: reasons,
+            request: request,
+            openSettings: openSettings
+        )
+    }
+
+    /// Creates the screen shown before the system asks for a permission, titled by a `Text` you have formatted or
+    /// styled.
     public init(
         _ title: Text,
         systemImage: String,
@@ -65,17 +127,41 @@ public struct PermissionPrompt<Reasons: View>: View {
         request: @escaping @MainActor () async -> Void,
         openSettings: @escaping () -> Void
     ) {
+        self.init(
+            title: title,
+            systemImage: systemImage,
+            status: status,
+            reasons: reasons(),
+            request: request,
+            openSettings: openSettings,
+            isAsking: false
+        )
+    }
+
+    /// The screen titled `title`, as the public initialisers make it, already waiting for the system's question where
+    /// `isAsking`.
+    init(
+        title: Text,
+        systemImage: String,
+        status: PermissionStatus,
+        reasons: Reasons,
+        request: @escaping @MainActor () async -> Void,
+        openSettings: @escaping () -> Void,
+        isAsking: Bool
+    ) {
         self.title = title
         self.systemImage = systemImage
         self.status = status
-        self.reasons = reasons()
+        self.reasons = reasons
         self.request = request
         self.openSettings = openSettings
+        _isAsking = State(initialValue: isAsking)
     }
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
-    @State private var isAsking = false
+    /// Whether the system's question is up: Continue shows a spinner and waits until the app's `request` returns.
+    @State private var isAsking: Bool
 
     /// The screen.
     public var body: some View {
@@ -100,9 +186,9 @@ public struct PermissionPrompt<Reasons: View>: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let action = PermissionPromptLook.action(for: status) {
-                button(for: action)
-                    .padding(.horizontal, theme.spacing.large)
-                    .padding(.vertical, theme.spacing.medium)
+                ActionBar(isLoading: isAsking, primary: BarAction(PermissionPromptLook.words(for: action)) {
+                    run(action)
+                })
             }
         }
         .onAppear {
@@ -113,27 +199,20 @@ public struct PermissionPrompt<Reasons: View>: View {
         }
     }
 
-    /// The screen's one button: Continue, which waits while the system's question is up, or Open Settings.
-    private func button(for action: PermissionPromptLook.Action) -> some View {
-        Button {
-            let events = PermissionPromptEvents(log: log)
-            switch action {
-            case .ask:
-                isAsking = true
-                Task { @MainActor in
-                    await PermissionPromptLook.ask(events: events, request: request)
-                    isAsking = false
-                }
-            case .openSettings:
-                PermissionPromptLook.openSettings(status: status, events: events, openSettings: openSettings)
+    /// What the screen's one action does: Continue asks through the app, and the bar waits until the system's
+    /// question is answered; Open Settings runs the app's way there.
+    private func run(_ action: PermissionPromptLook.Action) {
+        let events = PermissionPromptEvents(log: log)
+        switch action {
+        case .ask:
+            isAsking = true
+            Task { @MainActor in
+                await PermissionPromptLook.ask(events: events, request: request)
+                isAsking = false
             }
-        } label: {
-            Text(PermissionPromptLook.words(for: action))
-                .frame(maxWidth: .infinity)
+        case .openSettings:
+            PermissionPromptLook.openSettings(status: status, events: events, openSettings: openSettings)
         }
-        .buttonStyle(.primary)
-        .controlSize(.large)
-        .disabled(isAsking)
     }
 }
 
