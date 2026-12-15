@@ -65,7 +65,7 @@ extension ScriptRenderingMoleculeTests {
                 against: palette.accent.text,
                 in: try ComponentDirection.draw(badge, in: .solid, direction: direction),
                 direction: direction,
-                tolerance: Self.scriptTextTolerance
+                tolerance: PartPlacement.scriptTextTolerance
             )
             let expected = textSize.isAccessibilitySize ? PartPlacement.below(.leading) : .after
             #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
@@ -181,7 +181,7 @@ extension ScriptRenderingMoleculeTests {
                 against: palette.accent.text,
                 in: try ComponentDirection.draw(toggle, in: .solid, direction: direction),
                 direction: direction,
-                tolerance: Self.scriptTextTolerance
+                tolerance: PartPlacement.scriptTextTolerance
             )
             let expected = textSize.isAccessibilitySize ? PartPlacement.below(.leading) : .after
             #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
