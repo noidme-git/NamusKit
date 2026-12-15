@@ -27,7 +27,8 @@ import SwiftUI
 /// Don't use it for words people must read before they act, such as terms they agree to: show those whole.
 ///
 /// - Made of: the words in a text role, and a button in ``TextButtonStyle``, inside room for script marks.
-/// - Used by: ``ReviewRow``'s words, and an app's descriptions, profiles and captions.
+/// - Used by: ``FactList``'s words before its facts in a ``ProfileSection``, ``ReviewRow``'s words, and an app's
+///   descriptions, profiles and captions.
 public struct ExpandableText: View {
     private let text: Text
     private let collapsedLines: Int

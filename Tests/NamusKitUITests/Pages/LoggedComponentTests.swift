@@ -218,6 +218,8 @@ enum LoggedComponent: String, CaseIterable {
     case filterSheet
     /// ``ProfilePhotoGallery``: a tap on a photo's half, with its side.
     case profilePhotoGallery
+    /// ``ProfileSection``: a request for its hidden facts, with how many are hidden.
+    case profileSection
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -323,6 +325,7 @@ enum LoggedComponent: String, CaseIterable {
         case .safetyMenu: SafetyMenuEvents.category
         case .filterSheet: FilterSheetEvents.category
         case .profilePhotoGallery: ProfilePhotoGalleryEvents.category
+        case .profileSection: ProfileSectionEvents.category
         }
     }
 

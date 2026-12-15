@@ -8105,6 +8105,35 @@
         }
       }
     },
+    "Request details" : {
+      "comment" : "The button at the end of a part of a person's profile, such as Family, that asks them to let the person viewing see the details hidden there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request details"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विवरण का अनुरोध करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விவரங்களைக் கோருங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వివరాలను అభ్యర్థించండి"
+          }
+        }
+      }
+    },
     "Request sent" : {
       "comment" : "Where a request the person sent stands, such as a request to connect: it waits for the other person's answer.",
       "localizations" : {

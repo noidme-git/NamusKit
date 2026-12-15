@@ -17,6 +17,8 @@ extension LogCoverageTests {
             .writes(.safetyMenu)
         case .profilePhotoGallery, .profilePhotoGalleryConcealed:
             .writes(.profilePhotoGallery)
+        case .profileSection:
+            .writes(.profileSection)
         }
     }
 
@@ -85,5 +87,17 @@ extension LogCoverageTests {
             events: ProfilePhotoGalleryEvents(log: log)
         )
         return [Written(.info, "halfTapped side=trailing")]
+    }
+
+    /// Draws a ``ProfileSection`` with a hidden fact, then asks for it through the seam its button calls, and returns
+    /// what it writes.
+    static func driveProfileSection(_ log: Log) -> [Written] {
+        let facts = [Fact(id: appText, label: Text(verbatim: appText), value: .concealed)]
+        _ = Stage(ProfileSection(Text(verbatim: appText), facts: facts) {}.frame(width: 360).log(log))
+        ProfileSectionLook.requestTapped(
+            hiddenCount: ProfileSectionLook.hiddenCount(facts),
+            events: ProfileSectionEvents(log: log)
+        ) {}
+        return [Written(.info, "requestTapped hidden=1")]
     }
 }

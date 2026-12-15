@@ -304,6 +304,6 @@ extension WebsiteGalleryTests {
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
         "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu",
-        "profile.profilePhotoGallery", "profile.profilePhotoGalleryConcealed"
+        "profile.profilePhotoGallery", "profile.profilePhotoGalleryConcealed", "profile.profileSection"
     ]
 }

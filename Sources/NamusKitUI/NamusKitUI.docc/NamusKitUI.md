@@ -585,3 +585,4 @@ it's made of and what uses it.
 - ``ProfileTile``
 - ``SafetyMenu``
 - ``ProfilePhotoGallery``
+- ``ProfileSection``

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row, a profile's tile and photo gallery, and the safety menu.
+/// its row, a profile's tile, photo gallery and sections, and the safety menu.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -14,6 +14,7 @@ enum ProfileSample: String, CaseIterable {
     case safetyMenu
     case profilePhotoGallery
     case profilePhotoGalleryConcealed
+    case profileSection
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -103,6 +104,16 @@ struct ProfileSampleView: View {
                 requestTitle: Text(verbatim: "Request photos")
             ) {}
             .frame(width: Self.galleryWidth, height: Self.galleryHeight)
+        case .profileSection:
+            ProfileSection(
+                Text(verbatim: "Family"),
+                about: Text(verbatim: "A close family of four, settled in Pune."),
+                facts: [
+                    Fact(id: "father", label: Text(verbatim: "Father"), value: .shown(Text(verbatim: "Teacher"))),
+                    Fact(id: "income", label: Text(verbatim: "Family income"), value: .concealed)
+                ]
+            ) {}
+            .frame(width: Self.barWidth)
         }
     }
 }
