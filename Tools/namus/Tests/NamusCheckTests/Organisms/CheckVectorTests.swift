@@ -9,12 +9,12 @@ struct CheckVectorTests {
     /// They are 8.1 to 8.5 with the reading rules they rest on, marks and sensitive values (8.6), the declarations
     /// of 8.8, the calls and modifiers of 8.9, the views of 8.10, effects and the statements of actions (8.11.2,
     /// 8.11.3), text places and words (8.7.1 to 8.7.3), the rules of the IR (8.12), and the constructs of chapter 10
-    /// (10.1).
+    /// (10.1, 10.2, 10.4).
     static let implemented: Set<String> = [
         "4.4", "4.9", "4.11.1", "4.11.6", "5.2", "5.4", "8", "8.3", "8.4.1", "8.4.3", "8.4.4", "8.4.5", "8.5.2",
         "8.5.3", "8.5.4", "8.5.5", "8.5.6", "8.5.7", "8.5.8", "8.6", "8.7.1", "8.7.2", "8.7.3", "8.8", "8.8.1",
         "8.8.2", "8.8.4", "8.8.6", "8.9.1", "8.9.2", "8.9.3", "8.10.1", "8.10.2", "8.10.5", "8.11.2", "8.11.3",
-        "8.12", "10.1"
+        "8.12", "10.1", "10.2", "10.4"
     ]
 
     /// Vectors of an implemented section whose rule the checker does not implement yet, and why. They are run, but

@@ -6,13 +6,22 @@ import NamusSyntax
 extension FileChecker {
     /// Checks the expression `node` where `expected` is expected, and gives its value; nil when an error stopped it,
     /// which is reported (8.5.5). The value is as sensitive as what it reads (8.6), which the enclosing expression
-    /// reads too.
+    /// reads too. An expression that stands alone and is no constant lowers to a formula, which holds no list: a
+    /// list literal in it is D38, at its `[` (9.3).
     mutating func value(_ node: SyntaxNode, expecting expected: StaticType? = nil, in scope: LocalScope) -> Typed? {
         let enclosing = reading
         reading = .plain
-        defer { reading = enclosing.joined(reading) }
+        expressionDepth += 1
+        defer {
+            reading = enclosing.joined(reading)
+            expressionDepth -= 1
+        }
         switch meaning(node, expecting: expected, in: scope) {
         case .value(var typed)?:
+            if expressionDepth == 1, !typed.isConstant, let bracket = Self.firstListBracket(in: node) {
+                reportLater("a list literal that would be part of a formula", at: span(bracket))
+                return nil
+            }
             if let type = typed.type { model.types[CheckedModel.NodeID(node, in: tree)] = type }
             typed.sensitivity = reading
             return typed
@@ -30,6 +39,16 @@ extension FileChecker {
     mutating func place(_ node: SyntaxNode, as expected: StaticType, in scope: LocalScope) -> Typed? {
         guard let typed = value(node, expecting: expected, in: scope) else { return nil }
         return accept(typed, at: node, as: expected, in: scope) ? typed : nil
+    }
+
+    /// The `[` of the first list literal in `node`, in source order, if it holds one.
+    static func firstListBracket(in node: SyntaxNode) -> Token? {
+        var pending = [node]
+        while let next = pending.popLast() {
+            if next.kind == .listLiteral { return next.tokens.first }
+            pending += next.nodes.reversed()
+        }
+        return nil
     }
 
     /// Whether `typed`, the value of `node`, is accepted where `expected` is expected; reports why not. In a text

@@ -341,6 +341,11 @@ extension FileChecker {
             reportLater("a `for` name the runtime keeps", at: span(name))
             return
         }
+        if list.kind == .listLiteral, let bracket = list.tokens.first {
+            reportLater("a list literal as the list of a `for`", at: span(bracket))
+            readNames(in: node, in: scope)
+            return
+        }
         var elementType: StaticType?
         var sensitivity = Sensitivity.plain
         if let typed = value(list, in: scope), let type = present(typed, at: list, in: scope) {

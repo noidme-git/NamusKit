@@ -65,7 +65,7 @@ struct TypeResolver: Sendable {
         let type = resolve(expression, in: tree, allowsLoadable: allowsLoadable, into: &findings)
         if let refinement = node.node(.refinement), let word = refinement.tokens.first,
            !allowsRefinement || (type?.unwrapped.isList == true && tree.text(word) == "max") {
-            findings.report(LaterConstructs.diagnostic(tree, refinement.span, "a refinement anywhere but on a state"))
+            findings.report(LaterConstructs.diagnostic(tree, tree.span(word), "a refinement anywhere but on a state"))
         }
         if let type { model.types[id] = type }
         return type

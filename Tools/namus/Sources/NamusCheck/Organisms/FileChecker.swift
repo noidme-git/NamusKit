@@ -39,6 +39,8 @@ struct FileChecker {
     var usedCapabilities: Set<String> = []
     /// What the expression being checked reads, joined: its sensitivity so far (8.6).
     var reading = Sensitivity.plain
+    /// How many expressions enclose the one being checked, itself included: 1 for an expression that stands alone.
+    var expressionDepth = 0
     /// What the sensitive decisions of the declaration being checked decide (8.6).
     var decisions = DecisionGraph()
     /// The sources of the declaration being checked whose requests may carry a sensitive value (8.6).
