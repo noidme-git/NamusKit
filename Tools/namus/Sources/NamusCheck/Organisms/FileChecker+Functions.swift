@@ -111,7 +111,7 @@ extension FileChecker {
             reportLater("a lambda with two parameters", at: node.span)
             return nil
         }
-        let symbol = Symbol(text(name), .local(text(name)), type: parameter, at: span(name), sensitivity: elements)
+        let symbol = Symbol(text(name), .lambdaParameter, type: parameter, at: span(name), sensitivity: elements)
         let inner = introducing([symbol], into: scope)
         guard let typed = value(body, expecting: results.count == 1 ? results.first : nil, in: inner),
               let type = present(typed, at: body, in: inner) else { return nil }

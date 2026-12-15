@@ -13,10 +13,27 @@ enum Callee: Sendable {
     case effect(String)
     /// An endpoint of a library file.
     case endpoint(library: String, name: String)
-    /// A screen, a component, an atom, or a record or enumeration type.
-    case typeName(Resolution)
+    /// A screen, a native screen, a component, an atom, or a record or enumeration type.
+    case typeName(NamedType)
     /// A value, which can't be called.
     case value
+
+    /// What the model keeps at the callee's node (9.2): what runs, nil for a TypeName or a value, which no call of
+    /// a callee runs. An effect whose first name is an effect area is built in; any other is a capability's.
+    var resolution: Resolution? {
+        switch self {
+        case .function(let name): .function(name)
+        case .action(let name): .action(name)
+        case .effect(let name):
+            if EffectArea(rawValue: String(name.prefix { $0 != "." })) == nil {
+                .capability(name)
+            } else {
+                .effect(name)
+            }
+        case .endpoint(let library, let name): .endpoint(library: library, name: name)
+        case .typeName, .value: nil
+        }
+    }
 }
 
 /// Where a callee stands, which decides the code of an unknown name in it (8.4.3).
@@ -54,9 +71,8 @@ extension FileChecker {
         switch callee(calleeNode, at: .expression, in: scope) {
         case .function(let name)?:
             return functionCall(name, arguments, at: calleeNode, expecting: expected, in: scope).map(Meaning.value)
-        case .typeName(.field(let name))?:
+        case .typeName(.type)?:
             reportLater("building a record of the project in an expression", at: calleeNode.span)
-            _ = name
             return nil
         case .typeName?, .value?:
             report(.wrongCallee, at: calleeNode.span, rule: "8.5.6", "This names no function, and no value can be "
@@ -77,10 +93,14 @@ extension FileChecker {
         }
     }
 
-    /// What the callee `node` names (8.5.6), with an unknown name reported as 8.4.3 says for `place`.
+    /// What the callee `node` names (8.5.6), with an unknown name reported as 8.4.3 says for `place`. The model
+    /// keeps what runs at the callee's node.
     mutating func callee(_ node: SyntaxNode, at place: CalleePlace, in scope: LocalScope) -> Callee? {
         guard let names = Self.names(of: node) else { return .value }
-        return names.count == 1 ? nameCallee(names[0], at: place, in: scope) : pathCallee(names, at: place, in: scope)
+        let found = names.count == 1 ? nameCallee(names[0], at: place, in: scope)
+            : pathCallee(names, at: place, in: scope)
+        if let resolution = found?.resolution { model.resolutions[CheckedModel.NodeID(node, in: tree)] = resolution }
+        return found
     }
 
     /// A callee of one name: a built-in function, an action of the declaration, or a TypeName.
@@ -93,7 +113,7 @@ extension FileChecker {
         }
         if lookup(name, in: scope) != nil { return .value }
         switch global(name) {
-        case .typeName(let resolution)?: return .typeName(resolution)
+        case .typeName(let named)?: return .typeName(named)
         case .namespace?, .value?: return .value
         case nil: break
         }

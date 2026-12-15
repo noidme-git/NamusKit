@@ -1,3 +1,4 @@
+import NamusSyntax
 import Testing
 @testable import NamusCheck
 
@@ -23,6 +24,13 @@ struct NativeScreenTests {
 
     @Test func aNativeScreenIsPushedByItsIdentifierWithTheFirstLetterMadeUpperCase() {
         #expect(firstError(Self.pushing("Scanner(prompt: \"Point at a code\")"), vocabulary: Self.vocabulary) == nil)
+    }
+
+    @Test func theModelKeepsAPushedNativeScreenByItsIdentifier() throws {
+        let project = checked(Self.pushing("Scanner()"), vocabulary: Self.vocabulary)
+        let tree = try #require(project.sources.first { $0.source.path == "Shelf.nms" })
+        let callee = try #require(firstNode(in: tree) { $0.kind == .nameExpression && $0.text == "Scanner" })
+        #expect(project.model.resolutions[CheckedModel.NodeID(callee, in: tree)] == .nativeScreen("scanner"))
     }
 
     @Test func anUnknownScreenListsANativeScreenByTheNameItIsCalledBy() throws {

@@ -356,10 +356,10 @@ extension FileChecker {
             elementType = inner
             sensitivity = typed.sensitivity
         }
-        var symbols = [Symbol(text(element), .local(text(element)), type: elementType, at: span(element),
+        var symbols = [Symbol(text(element), .forElement(text(element)), type: elementType, at: span(element),
                               path: text(element), sensitivity: sensitivity)]
         if own.count > 1 {
-            symbols.append(Symbol(text(own[1]), .local(text(own[1])), type: .integer, at: span(own[1]),
+            symbols.append(Symbol(text(own[1]), .forPosition, type: .integer, at: span(own[1]),
                                   mustBeRead: true, sensitivity: sensitivity))
         }
         let inner = introducing(symbols, into: scope)

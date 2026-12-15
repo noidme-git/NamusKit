@@ -137,7 +137,7 @@ extension FileChecker {
             return CheckedStatement()
         }
         let effect = effectStatement(value, at: place, in: scope)
-        let symbol = Symbol(text(name), .local(text(name)), type: effect?.result, at: span(name), mustBeRead: true,
+        let symbol = Symbol(text(name), .letResult, type: effect?.result, at: span(name), mustBeRead: true,
                             sensitivity: effect?.resultSensitivity ?? .plain)
         return CheckedStatement(introduced: symbol, opensThen: effect?.opensThen ?? false)
     }
@@ -198,7 +198,7 @@ extension FileChecker {
         var stateNames = 1
         if names.count > 1, first == Root.app.rawValue, lookup(first, in: scope) == nil {
             let field = text(names[1])
-            guard memberMeaning(of: .namespace(.root(first)), field, at: span(names[1]), baseSpan: span(names[0]),
+            guard memberMeaning(of: .namespace(.root(.app)), field, at: span(names[1]), baseSpan: span(names[0]),
                                 in: scope) != nil else { return .none }
             guard let state = context.signatures.appStates.first(where: { $0.name == field }) else {
                 reportNotAssignable(target, "`app.\(field)` is no state of the manifest")
@@ -319,7 +319,7 @@ extension FileChecker {
         scope.effectNames.enterCatch()
         var caught: [Symbol] = []
         if let name = Self.tokenAfter(catchWord, in: node), name.kind == .name {
-            let symbol = Symbol(text(name), .local(text(name)), type: .error, at: span(name), mustBeRead: true)
+            let symbol = Symbol(text(name), .catchName, type: .error, at: span(name), mustBeRead: true)
             caught = [symbol]
             scope = introducing(caught, into: scope)
             scope.effectNames.addCatch(at: span(name).start)

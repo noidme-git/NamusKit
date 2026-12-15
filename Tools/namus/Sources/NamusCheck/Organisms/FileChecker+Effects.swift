@@ -184,8 +184,9 @@ extension FileChecker {
             default: false
             }
         }
-        if members.contains(where: { $0.name == name }) {
+        if let member = members.first(where: { $0.name == name }) {
             _ = lookup(name, in: scope)
+            model.resolutions[CheckedModel.NodeID(node, in: tree)] = member.resolution
             return
         }
         let code: DiagnosticCode = kind == .alert ? .unknownAlert : kind == .source ? .unknownSource : .unknownState

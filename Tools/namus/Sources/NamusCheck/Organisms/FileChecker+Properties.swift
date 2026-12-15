@@ -190,16 +190,17 @@ extension FileChecker {
         let parameters: [CallParameter]
         if context.scope.types[name]?.kind == .screen {
             parameters = self.parameters(of: context.signatures.parameters[name] ?? [])
+            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .screen(name)
         } else if let native = context.vocabulary.nativeScreen(named: name) {
             parameters = native.parameters.map {
                 CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
                               input: $0.input, sink: Self.sink(of: $0))
             }
+            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .nativeScreen(native.id)
         } else {
             reportUnknownScreen(name, at: span(token))
             return
         }
-        model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .screen(name)
         let arguments = node.node(.arguments)
         checkArguments(arguments, of: parameters, forAtomOrComponent: false,
                        closing: arguments?.ownTokens.last.map(span) ?? span(token), in: scope)
@@ -211,7 +212,11 @@ extension FileChecker {
             _ = mismatch(node, "a screen's name")
             return
         }
-        if context.scope.types[text(token)]?.kind != .screen { reportUnknownScreen(text(token), at: span(token)) }
+        guard context.scope.types[text(token)]?.kind == .screen else {
+            reportUnknownScreen(text(token), at: span(token))
+            return
+        }
+        model.resolutions[CheckedModel.NodeID(node, in: tree)] = .screen(text(token))
     }
 
     /// N0301 about `name`, where a screen is taken (8.4.3).

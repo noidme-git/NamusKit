@@ -14,6 +14,8 @@ extension FileChecker {
         let payloads: [String: StaticType]
         /// Whether the enumeration is open: a built-in one, or one of the vocabulary.
         let isOpen: Bool
+        /// The source whose phases are matched, if they are a source's.
+        var source: String?
     }
 
     /// `match` in a view: each arm's patterns, the names they give, and its view; then whether every case is
@@ -22,7 +24,7 @@ extension FileChecker {
     /// arm names is sensitive, and its `.failed` error kind is a status value.
     mutating func matchView(_ node: SyntaxNode, in scope: LocalScope) {
         guard let subject = node.nodes.first, let typed = value(subject, in: scope) else { return }
-        guard let matched = matched(typed.type) else {
+        guard let matched = matched(typed) else {
             _ = mismatch(subject, "a source or a value of an enumeration")
             return
         }
@@ -60,12 +62,14 @@ extension FileChecker {
         }
     }
 
-    /// The cases of a value of `type`, or nil when it is neither a source nor of an enumeration.
-    private func matched(_ type: StaticType?) -> Matched? {
-        switch type {
+    /// The cases of `typed`, or nil when it is neither a source's value nor of an enumeration.
+    private func matched(_ typed: Typed) -> Matched? {
+        switch typed.type {
         case .loadable(let element)?:
+            guard let source = typed.source else { return nil }
             return Matched(cases: ["loading", "empty", "failed", "loaded"],
-                           payloads: ["loaded": element, "failed": .builtInEnumeration(.errorKind)], isOpen: false)
+                           payloads: ["loaded": element, "failed": .builtInEnumeration(.errorKind)], isOpen: false,
+                           source: source)
         case .enumeration(let name)?:
             return Matched(cases: context.signatures.cases[name] ?? [], payloads: [:],
                            isOpen: context.vocabulary.enumerations.contains { $0.name == name })
@@ -112,6 +116,9 @@ extension FileChecker {
                    : "Only an arm of one pattern names a payload, and with one name.")
             return nil
         }
-        return Symbol(text(names[0]), .local(text(names[0])), type: payload, at: span(names[0]), mustBeRead: true)
+        guard let source = matched.source else { return nil }
+        let resolution: Resolution = text(name) == "loaded" ? .loadedPayload(source: source)
+            : .failedPayload(source: source)
+        return Symbol(text(names[0]), resolution, type: payload, at: span(names[0]), mustBeRead: true)
     }
 }

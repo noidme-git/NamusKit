@@ -174,12 +174,13 @@ extension FileChecker {
         return typed
     }
 
-    /// Binds an interpolation's path, written at `range`: its first name, then each field (8.4.2). Gives its value,
-    /// or nil when an error stopped it.
+    /// Binds an interpolation's path, written at `range`: its first name, then each field (8.4.2), each kept where
+    /// it is written for lowering. Gives its value, or nil when an error stopped it.
     private mutating func interpolation(_ path: String, at range: Range<Int>, in scope: LocalScope) -> Typed? {
         let first = path.prefix { $0 != "." && $0 != "[" }
         let firstSpan = tree.source.span(range.lowerBound..<range.lowerBound + first.utf8.count)
         guard var current = nameMeaning(String(first), at: firstSpan, in: scope) else { return nil }
+        keep(current, writtenAt: range.lowerBound)
         var offset = range.lowerBound + first.utf8.count
         var rest = path.dropFirst(first.count)
         while let next = rest.first {
@@ -195,6 +196,7 @@ extension FileChecker {
             let fieldSpan = tree.source.span(offset + 1..<offset + 1 + field.utf8.count)
             guard let found = memberMeaning(of: current, String(field), at: fieldSpan, baseSpan: firstSpan,
                                             in: scope) else { return nil }
+            keep(found, writtenAt: offset + 1)
             current = found
             rest = rest.dropFirst(field.count + 1)
             offset += field.utf8.count + 1
@@ -212,10 +214,20 @@ extension FileChecker {
     private mutating func name(_ node: SyntaxNode, in scope: LocalScope) -> Meaning? {
         guard let token = node.tokens.first else { return nil }
         let found = nameMeaning(text(token), at: span(token), in: scope)
-        if case .value = found, let symbol = scope.lookup(text(token)) ?? declaration[text(token)] {
-            model.resolutions[CheckedModel.NodeID(node, in: tree)] = symbol.resolution
-        }
+        keep(found, at: node)
         return found
+    }
+
+    /// Keeps what the name or path `node` resolves to, when it gives a value, for lowering (9.2).
+    private mutating func keep(_ meaning: Meaning?, at node: SyntaxNode) {
+        guard case .value(let typed)? = meaning, let resolution = typed.resolution else { return }
+        model.resolutions[CheckedModel.NodeID(node, in: tree)] = resolution
+    }
+
+    /// Keeps what a name of an interpolation, written at `offset`, resolves to, when it gives a value (9.2).
+    private mutating func keep(_ meaning: Meaning, writtenAt offset: Int) {
+        guard case .value(let typed) = meaning, let resolution = typed.resolution else { return }
+        model.interpolations[CheckedModel.TextID(file: tree.source.path, offset: offset)] = resolution
     }
 
     /// What the name `name`, written at `span`, means where `scope` is; reports a name nothing declares (8.4.3).
@@ -228,7 +240,7 @@ extension FileChecker {
                 return nil
             }
             reading.join(symbol.sensitivity)
-            return .value(Typed(symbol.type, path: name)).withSource(symbol)
+            return .value(Typed(symbol.type, path: name, resolution: symbol.resolution)).withSource(symbol)
         }
         if let global = global(name) { return global }
         if name.first?.isUppercase == true {
@@ -243,7 +255,9 @@ extension FileChecker {
     private mutating func member(_ node: SyntaxNode, in scope: LocalScope) -> Meaning? {
         guard let base = node.nodes.first, let field = node.ownTokens.last(where: { $0.kind == .name }),
               let meaning = meaning(base, expecting: nil, in: scope) else { return nil }
-        return memberMeaning(of: meaning, text(field), at: span(field), baseSpan: base.span, in: scope)
+        let found = memberMeaning(of: meaning, text(field), at: span(field), baseSpan: base.span, in: scope)
+        keep(found, at: node)
+        return found
     }
 
     /// What `field`, written at `span` after a `.`, names inside `base` (8.4.2).
@@ -251,8 +265,8 @@ extension FileChecker {
         of base: Meaning, _ field: String, at span: SourceSpan, baseSpan: SourceSpan, in scope: LocalScope
     ) -> Meaning? {
         switch base {
-        case .namespace(let resolution):
-            return namespaceMember(resolution, field, at: span)
+        case .namespace(let namespace):
+            return namespaceMember(namespace, field, at: span)
         case .typeName:
             report(.typeMismatch, at: baseSpan, rule: "8.5.4", "A TypeName names no value.")
             return nil
@@ -269,7 +283,7 @@ extension FileChecker {
                 }
                 type = wrapped
             }
-            let fields = fields(of: type, source: typed.isSource)
+            let fields = fields(of: type, source: typed.source != nil)
             guard let fieldType = fields[field] else {
                 reportUnknown(.unknownName, field, at: span, among: Array(fields.keys), "in this value")
                 return nil
@@ -278,7 +292,8 @@ extension FileChecker {
                let symbol = context.signatures.fields[record]?.first(where: { $0.name == field }) {
                 reading.join(symbol.sensitivity)
             }
-            return .value(Typed(fieldType, path: typed.path.map { $0 + "." + field }))
+            let resolution = typed.source.map { Resolution.sourceStatus(source: $0, field: field) } ?? .field(field)
+            return .value(Typed(fieldType, path: typed.path.map { $0 + "." + field }, resolution: resolution))
         }
     }
 
@@ -298,27 +313,15 @@ extension FileChecker {
     }
 
     /// What `field` names inside a root, an effect area, a capability or a library file (8.4.2).
-    private mutating func namespaceMember(_ resolution: Resolution, _ field: String, at span: SourceSpan) -> Meaning? {
-        switch resolution {
-        case .root("app"):
-            if let state = context.signatures.appStates.first(where: { $0.name == field }) {
-                reading.join(state.sensitivity)
-                return .value(Typed(state.type, path: "app." + field))
-            }
-            reportUnknown(.unknownState, field, at: span, among: context.signatures.appStates.map(\.name),
-                          "among the manifest's states")
-        case .root("settings"):
-            guard let settings = context.signatures.settings else { return nil }
-            if let type = settings[field] { return .value(Typed(type, path: "settings." + field)) }
-            reportUnknown(.unknownName, field, at: span, among: Array(settings.keys), "in the settings file")
-        case .root("env"):
-            if let type = Self.environment[field] { return .value(Typed(type, path: "env." + field)) }
-            reportUnknown(.unknownName, field, at: span, among: Array(Self.environment.keys), "in `env`")
+    private mutating func namespaceMember(_ namespace: Namespace, _ field: String, at span: SourceSpan) -> Meaning? {
+        switch namespace {
+        case .root(let root):
+            return rootMember(root, field, at: span).map(Meaning.value)
         case .effectArea(let area):
-            let effects = EffectArea(rawValue: area).flatMap { Effects.byArea[$0] } ?? [:]
-            if effects[field] != nil { return .namespace(.effect(area + "." + field)) }
-            reportUnknown(.unknownName, field, at: span, among: Array(effects.keys), "in `\(area)`")
-        case .capability(let first):
+            let effects = Effects.byArea[area] ?? [:]
+            if effects[field] != nil { return .namespace(.effect(area.rawValue + "." + field)) }
+            reportUnknown(.unknownName, field, at: span, among: Array(effects.keys), "in `\(area.rawValue)`")
+        case .capabilities(let first):
             let names = context.vocabulary.capabilities.map(\.name).filter { $0.hasPrefix(first + ".") }
             if names.contains(first + "." + field) { return .namespace(.effect(first + "." + field)) }
             reportUnknown(.unknownName, field, at: span, among: names.map { String($0.dropFirst(first.count + 1)) },
@@ -327,8 +330,32 @@ extension FileChecker {
             let endpoints = context.signatures.endpoints[library] ?? [:]
             if endpoints[field] != nil { return .namespace(.endpoint(library: library, name: field)) }
             reportUnknown(.unknownEndpoint, field, at: span, among: Array(endpoints.keys), "in `\(library)`")
-        default:
+        case .effect, .endpoint:
             break
+        }
+        return nil
+    }
+
+    /// What `field` names inside `root` (8.4.2): a state of the manifest, a value of the settings file, or a value of
+    /// `env`, each the path 9.2 gives it.
+    private mutating func rootMember(_ root: Root, _ field: String, at span: SourceSpan) -> Typed? {
+        switch root {
+        case .app:
+            if let state = context.signatures.appStates.first(where: { $0.name == field }) {
+                reading.join(state.sensitivity)
+                return Typed(state.type, path: "app." + field, resolution: .appState(field))
+            }
+            reportUnknown(.unknownState, field, at: span, among: context.signatures.appStates.map(\.name),
+                          "among the manifest's states")
+        case .settings:
+            guard let settings = context.signatures.settings else { return nil }
+            if let type = settings[field] { return Typed(type, path: "settings." + field, resolution: .setting(field)) }
+            reportUnknown(.unknownName, field, at: span, among: Array(settings.keys), "in the settings file")
+        case .env:
+            if let type = Self.environment[field] {
+                return Typed(type, path: "env." + field, resolution: .environment(field))
+            }
+            reportUnknown(.unknownName, field, at: span, among: Array(Self.environment.keys), "in `env`")
         }
         return nil
     }
@@ -358,8 +385,8 @@ extension FileChecker {
 extension Meaning {
     /// The meaning, with what `symbol` is: a source's value has the fields of a source (8.4.2).
     func withSource(_ symbol: Symbol) -> Meaning {
-        guard case .value(var typed) = self, case .source = symbol.resolution else { return self }
-        typed.isSource = true
+        guard case .value(var typed) = self, case .source(let source) = symbol.resolution else { return self }
+        typed.source = source
         return .value(typed)
     }
 }

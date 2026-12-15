@@ -77,22 +77,31 @@ struct FileChecker {
 
     /// What `name` names in the scopes of the language, the vocabulary and the project (8.4.1), if anything.
     func global(_ name: String) -> Meaning? {
-        let scope = context.scope
-        let vocabulary = context.vocabulary
-        if let root = Root(rawValue: name) { return .namespace(.root(root.rawValue)) }
-        if let area = EffectArea(rawValue: name) { return .namespace(.effectArea(area.rawValue)) }
-        if vocabulary.capabilityFirstNames.contains(name) { return .namespace(.capability(name)) }
-        if scope.libraries[name] != nil { return .namespace(.library(name)) }
-        if let declared = scope.types[name] {
+        if let namespace = namespace(name) { return .namespace(namespace) }
+        return namedType(name).map(Meaning.typeName)
+    }
+
+    /// The root, effect area, capabilities' first name or library file `name` is (8.4.1), if any.
+    private func namespace(_ name: String) -> Namespace? {
+        if let root = Root(rawValue: name) { return .root(root) }
+        if let area = EffectArea(rawValue: name) { return .effectArea(area) }
+        if context.vocabulary.capabilityFirstNames.contains(name) { return .capabilities(name) }
+        if context.scope.libraries[name] != nil { return .library(name) }
+        return nil
+    }
+
+    /// What the TypeName `name` names (8.4.1), if anything.
+    private func namedType(_ name: String) -> NamedType? {
+        if let declared = context.scope.types[name] {
             switch declared.kind {
-            case .screen: return .typeName(.screen(name))
-            case .component: return .typeName(.component(name))
-            default: return .typeName(.field(name))
+            case .screen: return .screen(name)
+            case .component: return .component(name)
+            default: return .type(name)
             }
         }
-        if vocabulary.atoms.contains(where: { $0.name == name }) { return .typeName(.atom(name)) }
-        if vocabulary.nativeScreen(named: name) != nil { return .typeName(.screen(name)) }
-        if context.types.typeNames.contains(name) { return .typeName(.field(name)) }
+        if context.vocabulary.atoms.contains(where: { $0.name == name }) { return .atom(name) }
+        if context.vocabulary.nativeScreen(named: name) != nil { return .nativeScreen(name) }
+        if context.types.typeNames.contains(name) { return .type(name) }
         return nil
     }
 
@@ -131,7 +140,7 @@ struct FileChecker {
         switch global(name) {
         case .namespace(.root)?: return "the root `\(name)`"
         case .namespace(.effectArea)?: return "the effect area `\(name)`"
-        case .namespace(.capability)?: return "a capability's first name"
+        case .namespace(.capabilities)?: return "a capability's first name"
         case .namespace(.library)?: return "the library file `\(name)`"
         default: return nil
         }
@@ -188,10 +197,11 @@ struct FileChecker {
 enum Meaning: Sendable {
     /// A value.
     case value(Typed)
-    /// A root, an effect area, a capability's first name or a library file.
-    case namespace(Resolution)
-    /// A TypeName: a screen, a component, an atom, or a record or enumeration type.
-    case typeName(Resolution)
+    /// A root, an effect area, a capability's first name or a library file, which a path continues; or the effect
+    /// or the endpoint a path of them names, which a call continues.
+    case namespace(Namespace)
+    /// A TypeName: a screen, a native screen, a component, an atom, or a record or enumeration type.
+    case typeName(NamedType)
 }
 
 /// A value's type, and what the rules of 8.5 need to know about it.
@@ -216,17 +226,23 @@ struct Typed: Sendable {
     var path: String?
     /// The words it lowers to, when it is a string literal in a text place (8.7.3).
     var words: Words?
-    /// Whether it is a source's value, which has the fields of a source (8.4.2).
-    var isSource = false
+    /// The source whose value it is, if it is one: such a value has the fields of a source (8.4.2).
+    var source: String?
+    /// What it resolves to when it is a name or a path (9.2), which the model keeps at its node.
+    var resolution: Resolution?
     /// What makes it sensitive (8.6): what it reads, joined.
     var sensitivity = Sensitivity.plain
 
-    /// A value of `type`.
-    init(_ type: StaticType?, constant: Bool = false, literal: Literal? = nil, path: String? = nil) {
+    /// A value of `type`, which resolves to `resolution` when it is a name or a path.
+    init(
+        _ type: StaticType?, constant: Bool = false, literal: Literal? = nil, path: String? = nil,
+        resolution: Resolution? = nil
+    ) {
         self.type = type
         isConstant = constant
         self.literal = literal
         self.path = path
+        self.resolution = resolution
     }
 
     /// `null`.
