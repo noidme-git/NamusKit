@@ -20,7 +20,7 @@ enum CallControlsLook {
         case .end: Face(title: endWords, systemImage: "phone.down.fill")
         case .mute: Face(title: KitWords.mute, systemImage: "mic.slash.fill")
         case .speaker: Face(title: speakerWords, systemImage: "speaker.wave.2.fill")
-        case .camera: Face(title: cameraWords, systemImage: "video.fill")
+        case .camera: Face(title: KitWords.camera, systemImage: "video.fill")
         case .flipCamera: Face(title: flipWords, systemImage: "arrow.triangle.2.circlepath.camera.fill")
         case .addParticipant: Face(title: addPeopleWords, systemImage: "person.badge.plus")
         case .callAgain: Face(title: callAgainWords, systemImage: "phone.fill")
@@ -110,17 +110,6 @@ enum CallControlsLook {
             comment: """
                 The word under a call's toggle that puts its sound on the device's loudspeaker, and VoiceOver's name \
                 for it: the loudspeaker, never a person speaking.
-                """
-        )
-    }
-
-    /// "Camera".
-    private static var cameraWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Camera",
-            bundle: #bundle,
-            comment: """
-                The word under a call's toggle that turns the person's camera on and off, and VoiceOver's name for it.
                 """
         )
     }

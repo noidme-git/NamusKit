@@ -271,4 +271,30 @@ enum KitWords {
                 """
         )
     }
+
+    /// "Online": a person using the app now, under their name in a conversation and on their card, and VoiceOver's
+    /// value for their picture with a green dot.
+    static var online: LocalizedStringResource {
+        LocalizedStringResource(
+            "Online",
+            bundle: #bundle,
+            comment: """
+                A person who is using the app now: the words under their name at the top of a conversation and on \
+                their profile's card, and VoiceOver's value for their picture with a green dot on it.
+                """
+        )
+    }
+
+    /// "Camera": a call's camera toggle, and the button beside a message being written that opens the camera.
+    static var camera: LocalizedStringResource {
+        LocalizedStringResource(
+            "Camera",
+            bundle: #bundle,
+            comment: """
+                The camera: the word under a call's toggle that turns the person's camera on and off, and \
+                VoiceOver's name for it; and the name of the button beside a message being written that opens the \
+                camera, to send a photo or a video.
+                """
+        )
+    }
 }

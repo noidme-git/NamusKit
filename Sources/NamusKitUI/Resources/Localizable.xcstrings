@@ -3167,7 +3167,7 @@
       }
     },
     "Camera" : {
-      "comment" : "The word under a call's toggle that turns the person's camera on and off, and VoiceOver's name for it.",
+      "comment" : "The camera: the word under a call's toggle that turns the person's camera on and off, and VoiceOver's name for it; and the name of the button beside a message being written that opens the camera, to send a photo or a video.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6695,7 +6695,7 @@
       }
     },
     "Online" : {
-      "comment" : "VoiceOver's value for a person's picture with a green dot on it: the person is using the app now.",
+      "comment" : "A person who is using the app now: the words under their name at the top of a conversation and on their profile's card, and VoiceOver's value for their picture with a green dot on it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

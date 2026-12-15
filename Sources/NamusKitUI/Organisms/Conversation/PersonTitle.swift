@@ -169,7 +169,7 @@ enum PersonTitleLook {
     static func kitWords(of line: Line) -> LocalizedStringResource? {
         switch line {
         case .composing(let kind): ThreadRowLook.composingWords(kind)
-        case .online: AvatarPresenceLook.onlineWords
+        case .online: KitWords.online
         case .recentlyActive: activeTodayWords
         case .subtitle, .lastSeen: nil
         }

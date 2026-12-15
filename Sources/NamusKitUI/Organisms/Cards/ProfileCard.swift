@@ -152,7 +152,7 @@ public struct ProfileCard: View {
                 case .online:
                     HStack(spacing: theme.spacing.xxSmall) {
                         IndicatorDot(tone: .success, size: .small)
-                        Text(AvatarPresenceLook.onlineWords)
+                        Text(KitWords.online)
                     }
                 case .recentlyActive:
                     Text(PersonTitleLook.activeTodayWords)
