@@ -1,0 +1,111 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// The molecules that mark or cover something with words, a verification badge's caption, a swipe stamp, a watermark,
+/// a checkbox's label, the solid and floating buttons' labels and the cover over hidden content, drawn in Hindi, Tamil
+/// and Telugu at the default text size and the largest: their words show whole, wrapped, or shrunk where that's how
+/// the part fits them, over nothing but their own background, and what they draw stays inside their frame; where words
+/// sit beside a mark, they sit after it on the line, and under it at the leading edge at accessibility sizes. See
+/// ``ScriptRenderingTests`` for the checks the script tests share.
+///
+/// Each part is drawn as an app shows it, with no room added around it, so words that meet its edges are held to its
+/// own frame.
+extension ScriptRenderingMoleculeTests {
+    @Test(
+        "A verification badge's words, the kit's own for each kind in the script's language, stay whole inside it",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func verificationBadgeWords(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let locale = try #require(BuiltStrings.languages[sample.language])
+        let width = ScriptRenderingTests.labelWidth
+        for kind in VerificationBadgeTests.builtInKinds {
+            let badge = VerificationBadge(kind, showsCaption: true)
+            let line = try ScriptDrawing.draw(badge, textSize: textSize, locale: locale)
+            let narrow = try ScriptDrawing.draw(badge, textSize: textSize, locale: locale, width: width)
+            #expect(line.pixels.isVisible(inside: line.frame), "\(kind): draws")
+            #expect(TextScripts.keepsInk(of: line, in: narrow), "\(kind): cut short at \(width) points")
+            try Self.withBadgeRoomAwaited {
+                #expect(!line.overflows, "drawn outside the view: \(kind)")
+                #expect(!narrow.overflows, "drawn outside the view at \(width) points: \(kind)")
+            }
+        }
+    }
+
+    @Test(
+        "A badge's words for an app's own kind show whole beside its mark, wrapped in a narrow space, over neither",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func verificationBadgeTitle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let width = ScriptRenderingTests.labelWidth
+        try Self.withBadgeRoomAwaited {
+            try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width) { title in
+                let kind = VerificationKind.custom(id: "background", title: title, systemImage: "checkmark.seal.fill")
+                return VerificationBadge(kind, showsCaption: true)
+            }
+        }
+    }
+
+    @Test(
+        "A badge's words sit after its mark on the line, and under it at the leading edge at accessibility sizes",
+        arguments: ScriptRenderingTests.textSizes, ComponentDirection.directions
+    )
+    func verificationBadgeStacks(textSize: DynamicTypeSize, direction: LayoutDirection) throws {
+        let palette = Theme.solid.palette(for: .light)
+        for sample in ScriptSample.all {
+            let badge = VerificationBadge(.photo, showsCaption: true)
+                .environment(\.dynamicTypeSize, textSize)
+                .environment(\.locale, try #require(BuiltStrings.languages[sample.language]))
+            // The mark is drawn in the accent, the words in the secondary text colour.
+            let placement = try PartPlacement.of(
+                palette.secondaryText,
+                against: palette.accent.text,
+                in: try ComponentDirection.draw(badge, in: .solid, direction: direction),
+                direction: direction,
+                tolerance: Self.scriptTextTolerance
+            )
+            let expected = textSize.isAccessibilitySize ? PartPlacement.below(.leading) : .after
+            #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
+        }
+    }
+
+    /// The badge's known issue holds only while its words are drawn past its frame: this fails once they aren't, so
+    /// the known issue comes out with the fix.
+    @Test(
+        "Until a badge keeps room around its words, its Telugu words are drawn past its frame",
+        .enabled(if: ScriptRenderingMoleculeTests.badgeAwaitsMerge, "The badge's words are held to its frame")
+    )
+    func badgeWaitsForItsRoom() throws {
+        let kind = VerificationKind.custom(
+            id: "identity",
+            title: Text(verbatim: Self.teluguBelowTheLine),
+            systemImage: "checkmark.seal.fill"
+        )
+        let drawn = try ScriptDrawing.draw(VerificationBadge(kind, showsCaption: true), textSize: .large)
+        #expect(drawn.overflows, "The badge keeps room around its words now: set badgeAwaitsMerge to false")
+    }
+
+    /// Whether the verification badge waits for the organisms merge to keep room around its caption: its file changes
+    /// on both organisms branches, so it can't change here until they merge. Until then, the marks Tamil and Telugu
+    /// draw above and below a line, and Devanagari's at its leading edge, are drawn past the badge's frame, and so is
+    /// the phone kind's symbol, which reaches past its own frame in every language; ``badgeWaitsForItsRoom()`` shows
+    /// the words still are. Once the badge keeps its room, set this false, so its tests hold it to its frame.
+    nonisolated static let badgeAwaitsMerge = true
+
+    /// Telugu words with a vowel sign that reaches well below the line: "identity verified", as the kit's catalogue
+    /// writes it, given as they are so the drawing doesn't rest on a compiled catalogue.
+    static let teluguBelowTheLine = "గుర్తింపు ధృవీకరించబడింది"
+
+    /// Runs `checks`, a verification badge's checks, with their "drawn outside the view" issues known while
+    /// ``badgeAwaitsMerge``: issues that may not occur, as for Hindi's words at the default text size, which a badge's
+    /// symbol is taller than.
+    private static func withBadgeRoomAwaited(_ checks: () throws -> Void) throws {
+        try withKnownIssue("Its words take their room after the organisms merge", isIntermittent: true) {
+            try checks()
+        } when: {
+            badgeAwaitsMerge
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("drawn outside the view") }
+        }
+    }
+}
