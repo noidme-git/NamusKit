@@ -13,6 +13,17 @@ enum ReportFormPhase: Sendable, Hashable, CaseIterable {
     case failed
 }
 
+/// Where a report form goes once a person sent it: the phase it's in, whether the details field says they're missing,
+/// and what VoiceOver announces, if anything.
+struct ReportFormStep: Equatable {
+    /// The phase the form is in.
+    let phase: ReportFormPhase
+    /// Whether the details field says details are needed.
+    let isDetailsMissing: Bool
+    /// What VoiceOver announces; nil where the form's own words say it, as the details field's error does.
+    let announcement: LocalizedStringResource?
+}
+
 /// What sending a report does, and what a person sees and hears of it.
 enum ReportFormLook {
     /// What came of a person sending the form.
@@ -30,23 +41,28 @@ enum ReportFormLook {
         reasonID != nil && (phase == .editing || phase == .failed)
     }
 
-    /// What sending does: writes the tap; where the app asks for details and there are none, writes that and stops;
-    /// else sends the reason and the details, without the spaces around them, through `submit`, and writes how it went.
-    /// Never writes the reason or the details.
+    /// What a tap on send does before anything is sent: writes the tap, and gives the details to send, without the
+    /// spaces around them; where the app asks for details and there are none, writes that and gives nil, so the form
+    /// stops where it is, without starting to send. Never writes the details.
+    static func detailsToSend(_ details: String, detailsRequired: Bool, events: ReportFormEvents) -> String? {
+        events.submitTapped()
+        let details = details.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !detailsRequired || !details.isEmpty else {
+            events.detailsMissing()
+            return nil
+        }
+        return details
+    }
+
+    /// What sending does, once the details are there: sends the reason and the details through `submit`, and writes
+    /// how it went: sent, or failed. Never writes the reason or the details.
     @MainActor
-    static func send(
+    static func submit(
         reasonID: String,
         details: String,
-        detailsRequired: Bool,
         events: ReportFormEvents,
         submit: @MainActor (String, String) async throws -> Void
     ) async -> Outcome {
-        events.submitTapped()
-        let details = details.trimmingCharacters(in: .whitespacesAndNewlines)
-        if detailsRequired, details.isEmpty {
-            events.detailsMissing()
-            return .detailsMissing
-        }
         events.submitting()
         do {
             try await submit(reasonID, details)
@@ -58,16 +74,21 @@ enum ReportFormLook {
         }
     }
 
-    /// Tells VoiceOver what came of sending, in `locale`, through `announcer`: sent, or failed. Details missing shows
-    /// as the details field's own error, which the field reads.
-    @MainActor
-    static func announce(_ outcome: Outcome, in locale: Locale, through announcer: Announcer) {
-        let words: LocalizedStringResource? = switch outcome {
-        case .sent: sentWords
-        case .failed: failedWords
-        case .detailsMissing: nil
+    /// Where the form goes once a send came out as `outcome`, from `phase`, where it was when the person tapped send:
+    /// sent, with the thanks announced; failed, with the failure announced, to send again; or, with details missing,
+    /// where it was, its details field saying so, which the field reads, so nothing is announced.
+    static func step(after outcome: Outcome, from phase: ReportFormPhase) -> ReportFormStep {
+        switch outcome {
+        case .sent: ReportFormStep(phase: .sent, isDetailsMissing: false, announcement: sentWords)
+        case .failed: ReportFormStep(phase: .failed, isDetailsMissing: false, announcement: failedWords)
+        case .detailsMissing: ReportFormStep(phase: phase, isDetailsMissing: true, announcement: nil)
         }
-        guard var words else { return }
+    }
+
+    /// Tells VoiceOver what `step` announces, in `locale`, through `announcer`; nothing where it announces nothing.
+    @MainActor
+    static func announce(_ step: ReportFormStep, in locale: Locale, through announcer: Announcer) {
+        guard var words = step.announcement else { return }
         words.locale = locale
         announcer.announce(String(localized: words))
     }

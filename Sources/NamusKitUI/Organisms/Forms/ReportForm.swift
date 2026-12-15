@@ -11,11 +11,11 @@ import SwiftUI
 /// wrote, to send again.
 ///
 /// ```swift
-/// ReportForm(Text("Why are you reporting Asha?"), reasons: [
+/// ReportForm("Why are you reporting this profile?", reasons: [
 ///     ReportForm.Reason(id: "fake", title: Text("Fake profile")),
 ///     ReportForm.Reason(id: "abuse", title: Text("Abusive messages")),
 /// ]) { reason, details in
-///     try await reports.send(profile: asha.id, reason: reason, details: details)
+///     try await reports.send(profile: profile.id, reason: reason, details: details)
 /// }
 /// ```
 ///
@@ -61,14 +61,46 @@ public struct ReportForm: View {
     private let detailsRequired: Bool
     private let submit: @MainActor (String, String) async throws -> Void
 
-    /// Creates a report form.
+    /// Creates a report form, titled by a localized string from the app's main bundle.
     ///
     /// - Parameters:
-    ///   - title: What the person is asked, such as "Why are you reporting Asha?".
+    ///   - titleKey: What the person is asked, such as "Why are you reporting this profile?".
     ///   - reasons: The reasons they may choose from, in order.
     ///   - detailsRequired: Whether details must be written before it sends; false by default.
     ///   - submit: How the app sends the report: the chosen reason's identifier and the details, without the spaces
     ///     around them. Throw where it fails, and the form says so.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        reasons: [Reason],
+        detailsRequired: Bool = false,
+        submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
+    ) {
+        self.init(Text(titleKey), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+    }
+
+    /// Creates a report form, titled by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        reasons: [Reason],
+        detailsRequired: Bool = false,
+        submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
+    ) {
+        self.init(Text(titleResource), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+    }
+
+    /// Creates a report form, titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        reasons: [Reason],
+        detailsRequired: Bool = false,
+        submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
+    ) {
+        self.init(Text(title), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+    }
+
+    /// Creates a report form, titled by a `Text` you have formatted or styled.
     public init(
         _ title: Text,
         reasons: [Reason],
@@ -152,29 +184,33 @@ public struct ReportForm: View {
         }
     }
 
-    /// Sends the report through the app, and shows and announces how it went.
+    /// Sends the report through the app, and shows and announces how it went; with details missing, says so without
+    /// starting to send.
     private func send() {
         guard let reasonID, ReportFormLook.canSend(reasonID: reasonID, phase: phase) else { return }
         let events = ReportFormEvents(log: log)
-        let previous = phase
+        let toSend = ReportFormLook.detailsToSend(details, detailsRequired: detailsRequired, events: events)
+        guard let toSend else {
+            show(ReportFormLook.step(after: .detailsMissing, from: phase))
+            return
+        }
         phase = .sending
         Task { @MainActor in
-            let outcome = await ReportFormLook.send(
+            let outcome = await ReportFormLook.submit(
                 reasonID: reasonID,
-                details: details,
-                detailsRequired: detailsRequired,
+                details: toSend,
                 events: events,
                 submit: submit
             )
-            switch outcome {
-            case .sent: phase = .sent
-            case .failed: phase = .failed
-            case .detailsMissing:
-                phase = previous
-                isDetailsMissing = true
-            }
-            ReportFormLook.announce(outcome, in: locale, through: announcer)
+            show(ReportFormLook.step(after: outcome, from: .sending))
         }
+    }
+
+    /// Shows `step`: the form's phase, whether its details field says they're missing, and what VoiceOver hears.
+    private func show(_ step: ReportFormStep) {
+        phase = step.phase
+        isDetailsMissing = step.isDetailsMissing
+        ReportFormLook.announce(step, in: locale, through: announcer)
     }
 }
 
