@@ -2586,6 +2586,64 @@
         }
       }
     },
+    "Accept" : {
+      "comment" : "The button and action that accept a request another person sent, such as one to connect.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्वीकार करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అంగీకరించండి"
+          }
+        }
+      }
+    },
+    "Accepted" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it was accepted.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepted"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అంగీకరించబడింది"
+          }
+        }
+      }
+    },
     "Active today" : {
       "comment" : "Under a person's name at the top of a conversation or their profile: they used the app earlier today, without saying when.",
       "localizations" : {
@@ -3804,6 +3862,35 @@
         }
       }
     },
+    "Couldn't do that. Try again." : {
+      "comment" : "Shown above a request's buttons, such as Accept or Send request, and announced by VoiceOver, when the app couldn't do what the person tapped; the buttons stay to try again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't do that. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह नहीं हो सका। फिर से कोशिश करें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அதைச் செய்ய முடியவில்லை. மீண்டும் முயலவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అది చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."
+          }
+        }
+      }
+    },
     "Couldn't load" : {
       "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
       "localizations" : {
@@ -3945,6 +4032,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కూపన్ కోడ్"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "comment" : "The button and action that decline a request another person sent, such as one to connect, and the button that confirms it. A neutral word: never one that blames or shames.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decline"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अस्वीकार करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறுக்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిరాకరించండి"
+          }
+        }
+      }
+    },
+    "Decline this request?" : {
+      "comment" : "The title of the dialog that asks before declining a request another person sent, such as one to connect, with the buttons Decline and Cancel. Neutral: never blames or shames either person.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decline this request?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह अनुरोध अस्वीकार करें?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்தக் கோரிக்கையை மறுக்கவா?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ అభ్యర్థనను నిరాకరించాలా?"
+          }
+        }
+      }
+    },
+    "Declined" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it was declined.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अस्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறுக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిరాకరించబడింది"
           }
         }
       }
@@ -4641,6 +4815,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సరైన పిన్ కోడ్ నమోదు చేయండి"
+          }
+        }
+      }
+    },
+    "Expired" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it ran out before anyone answered it. Also what its time left turns to as it runs out.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समय समाप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காலாவதியானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గడువు ముగిసింది"
           }
         }
       }
@@ -7496,6 +7699,35 @@
         }
       }
     },
+    "Remind" : {
+      "comment" : "The button and action that remind another person of a request the person sent them, which still waits for an answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "याद दिलाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நினைவூட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గుర్తు చేయండి"
+          }
+        }
+      }
+    },
     "Remove %@" : {
       "comment" : "The name of an X button that takes one thing a person chose away again, then that thing's words: another name Voice Control answers to for the button on an applied filter, such as Remove Red; and the name of the button on the face of a person chosen from a list of people, such as Remove Asha.",
       "localizations" : {
@@ -7724,6 +7956,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రిపోర్ట్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "Request sent" : {
+      "comment" : "Where a request the person sent stands, such as a request to connect: it waits for the other person's answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुरोध भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கோரிக்கை அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అభ్యర్థన పంపబడింది"
           }
         }
       }
@@ -8014,6 +8275,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రిపోర్ట్ పంపండి"
+          }
+        }
+      }
+    },
+    "Send request" : {
+      "comment" : "The button that sends a request to another person, such as a request to connect, where the app gives no words of its own.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send request"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुरोध भेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கோரிக்கை அனுப்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అభ్యర్థన పంపండి"
           }
         }
       }
@@ -9889,6 +10179,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ ప్రకటన ఎందుకు"
+          }
+        }
+      }
+    },
+    "Withdraw" : {
+      "comment" : "The button and action that take back a request the person sent, which still waits for an answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वापस लें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திரும்பப் பெறு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఉపసంహరించండి"
           }
         }
       }

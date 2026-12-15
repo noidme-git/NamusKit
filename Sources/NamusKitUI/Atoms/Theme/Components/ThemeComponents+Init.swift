@@ -101,6 +101,7 @@ extension Theme.Components {
     ///   - ongoingBar: How the bar for something still going on spaces its parts.
     ///   - personTitle: How a person's title sizes its avatar and spaces its parts.
     ///   - participantTile: How a call's tile insets its parts and sizes its avatar.
+    ///   - requestActionBar: How a request's action bar spaces its summary.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -200,7 +201,8 @@ extension Theme.Components {
         quoteBar: QuoteBarTokens = QuoteBarTokens(),
         ongoingBar: OngoingBarTokens = OngoingBarTokens(),
         personTitle: PersonTitleTokens = PersonTitleTokens(),
-        participantTile: ParticipantTileTokens = ParticipantTileTokens()
+        participantTile: ParticipantTileTokens = ParticipantTileTokens(),
+        requestActionBar: RequestActionBarTokens = RequestActionBarTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -301,5 +303,6 @@ extension Theme.Components {
         self.ongoingBar = ongoingBar
         self.personTitle = personTitle
         self.participantTile = participantTile
+        self.requestActionBar = requestActionBar
     }
 }

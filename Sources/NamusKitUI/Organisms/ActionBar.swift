@@ -38,11 +38,12 @@ import SwiftUI
 ///
 /// - Made of: the theme's bar surface, the caller's summary, and buttons in the ``PrimaryButtonStyle`` and
 ///   ``SecondaryButtonStyle`` with a `ProgressView`.
-/// - Used by: an app's product, cart, checkout and profile screens.
+/// - Used by: ``RequestActionBar``, and an app's product, cart, checkout and profile screens.
 public struct ActionBar<Summary: View>: View {
     private let isLoading: Bool
     private let primary: BarAction
     private let secondary: BarAction?
+    private let summaryAccessibility: ViewAccessibility
     private let summary: Summary
 
     /// Creates an action bar with a summary.
@@ -58,9 +59,28 @@ public struct ActionBar<Summary: View>: View {
         secondary: BarAction? = nil,
         @ViewBuilder summary: () -> Summary
     ) {
+        self.init(
+            isLoading: isLoading,
+            primary: primary,
+            secondary: secondary,
+            summaryAccessibility: ActionBarLook.summaryAccessibility,
+            summary: summary
+        )
+    }
+
+    /// Creates an action bar whose summary VoiceOver hears as `summaryAccessibility` says: for a kit bar whose summary
+    /// holds controls of its own, such as a toggle, which must stay elements of their own.
+    init(
+        isLoading: Bool,
+        primary: BarAction,
+        secondary: BarAction?,
+        summaryAccessibility: ViewAccessibility,
+        @ViewBuilder summary: () -> Summary
+    ) {
         self.isLoading = isLoading
         self.primary = primary
         self.secondary = secondary
+        self.summaryAccessibility = summaryAccessibility
         self.summary = summary()
     }
 
@@ -82,7 +102,7 @@ public struct ActionBar<Summary: View>: View {
             if hasSummary {
                 summary
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .viewAccessibility(ActionBarLook.summaryAccessibility)
+                    .viewAccessibility(summaryAccessibility)
             }
             HStack(spacing: metrics.spacing) {
                 if let secondary {

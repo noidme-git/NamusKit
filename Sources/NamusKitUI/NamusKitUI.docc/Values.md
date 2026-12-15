@@ -153,6 +153,8 @@ they change.
 - ``VerificationKind``
 - ``Presence``
 - ``Quota``
+- ``RequestStatus``
+- ``RequestAction``
 
 ### Conversations
 

@@ -105,7 +105,10 @@ struct StringCatalogTests {
         // A person's title.
         "Active today",
         // A person's tile in a call.
-        "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen"
+        "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen",
+        // A request's bar: where it stands, its actions, the question before declining, and a failure.
+        "Request sent", "Accepted", "Declined", "Expired", "Send request", "Accept", "Decline", "Withdraw", "Remind",
+        "Decline this request?", "Couldn't do that. Try again."
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

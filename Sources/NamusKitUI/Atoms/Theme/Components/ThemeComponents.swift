@@ -231,6 +231,8 @@ extension Theme {
         public var personTitle = PersonTitleTokens()
         /// How a call's tile insets its parts and sizes its avatar: ``ParticipantTile``.
         public var participantTile = ParticipantTileTokens()
+        /// How a request's action bar spaces its summary: ``RequestActionBar``.
+        public var requestActionBar = RequestActionBarTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

@@ -285,6 +285,7 @@ it's made of and what uses it.
 - ``OngoingBarTokens``
 - ``PersonTitleTokens``
 - ``ParticipantTileTokens``
+- ``RequestActionBarTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -572,3 +573,7 @@ it's made of and what uses it.
 - ``VariantPicker``
 - ``DeliveryCheck``
 - ``ReviewRow``
+
+### Organisms: profiles and requests
+
+- ``RequestActionBar``

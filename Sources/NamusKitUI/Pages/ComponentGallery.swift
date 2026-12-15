@@ -55,6 +55,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case media(MediaSample)
     /// A sample of a component an app's settings are made of: the theme picker.
     case setting(SettingSample)
+    /// A sample of a component about people's profiles and the requests between them: a request's action bar.
+    case profile(ProfileSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
@@ -73,6 +75,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + ShareSample.allCases.map(Self.share)
             + MediaSample.allCases.map(Self.media)
             + SettingSample.allCases.map(Self.setting)
+            + ProfileSample.allCases.map(Self.profile)
     }
 
     var id: Self {
@@ -103,6 +106,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .share(let sample): sample.rawValue
         case .media(let sample): sample.rawValue
         case .setting(let sample): sample.rawValue
+        case .profile(let sample): sample.rawValue
         }
     }
 }
@@ -134,6 +138,7 @@ struct ComponentSampleView: View {
         case .share(let sample): ShareSampleView(sample: sample)
         case .media(let sample): MediaSampleView(sample: sample)
         case .setting(let sample): SettingSampleView(sample: sample)
+        case .profile(let sample): ProfileSampleView(sample: sample)
         }
     }
 }
