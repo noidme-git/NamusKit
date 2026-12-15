@@ -14,6 +14,7 @@ extension FileChecker {
             switch member.kind {
             case .stateMember:
                 if let symbol = declaredSymbol(of: member) { stateValue(member, symbol, in: scope) }
+                notSensitiveIfPersisted(member)
             case .entry:
                 entry(member, in: scope)
             default:
@@ -113,12 +114,61 @@ extension FileChecker {
         let inner = word == EntryWord.link.rawValue ? scope.adding(linkParameters(nodes)) : scope
         let given = properties(nodes, table: table, what: "a `\(word)` entry", in: inner)
         requireProperties(table.required, of: given, at: span(own[1]), rule: "8.8.1", what: "this `\(word)` entry")
+        if word == "deepLink" {
+            deepLinkPattern(own[1], screen: given.value("screen"))
+        }
         if word == EntryWord.link.rawValue, given.node("params") == nil,
            let url = given.value("url").flatMap(stringToken), let value = tree.value(ofString: url),
            value.plainText == nil {
             report(.missingProperty, at: span(own[1]), rule: "8.8.1", found: "params", "The link's `url` has an "
                    + "interpolation, so the link has `params`, which gives each one's kind.")
         }
+    }
+
+    /// A deep link's pattern, the string literal `token`, whose interpolations each name a parameter of the link's
+    /// `screen` (8.8.1): another is N0407, with the parameters as candidates. At step 5, a pattern that names one
+    /// twice, names one whose type has no place in a URL, or leaves out one that isn't optional is N0607 at the
+    /// pattern (8.12), as 0.1 §9 holds a deep link.
+    private mutating func deepLinkPattern(_ token: Token, screen: SyntaxNode?) {
+        guard let screen, screen.kind == .nameExpression, let name = screen.tokens.first.map(text),
+              let parameters = self.screen(named: name)?.parameters, let value = tree.value(ofString: token)
+        else { return }
+        var named: [CallParameter] = []
+        for case .interpolation(let path, let range) in value.parts {
+            guard let parameter = parameters.first(where: { $0.name == path }) else {
+                reportUnknown(.unknownName, path, at: tree.source.span(range), rule: "8.8.1",
+                              among: parameters.map(\.name), "among the parameters of `\(name)`")
+                return
+            }
+            named.append(parameter)
+        }
+        let names = Set(named.map(\.name))
+        let covers = parameters.allSatisfy { $0.type?.isOptional == true || names.contains($0.name) }
+        guard names.count < named.count || !named.allSatisfy({ $0.type.map(Self.fitsAURL) == true }) || !covers
+        else { return }
+        report(.deepLinkParameters, at: span(token), rule: "8.12", step: .intermediateRepresentation,
+               "A deep link's pattern names each parameter of `\(name)` that isn't optional, once, and only those "
+               + "whose type has a place in a URL.")
+    }
+
+    /// Whether a value of `type` has a place in a deep link's URL, as 0.1 §9 says: a scalar, or a record or an
+    /// enumeration by its name, optional or not.
+    private static func fitsAURL(_ type: StaticType) -> Bool {
+        switch type {
+        case .optional(let wrapped): fitsAURL(wrapped)
+        case .bool, .integer, .number, .decimal, .string, .id, .date, .duration, .record, .enumeration,
+             .builtInEnumeration: true
+        default: false
+        }
+    }
+
+    /// State kept between runs is never sensitive (0.1 §6): a `persist state` marked `sensitive` is N0507 at
+    /// `persist`, found at step 5 (8.12).
+    private mutating func notSensitiveIfPersisted(_ member: SyntaxNode) {
+        guard let persist = member.ownTokens.first, text(persist) == "persist",
+              member.node(.typeSpec).flatMap({ Mark(of: $0, in: tree) }) == .sensitive else { return }
+        report(.sensitivePersisted, at: span(persist), rule: "8.12", step: .intermediateRepresentation,
+               "State kept between runs is never sensitive. Mark it `plain`, or leave out `persist`.")
     }
 
     /// The parameters a link's `params` gives it: one for each key, an `id` or a `string` as its case says.

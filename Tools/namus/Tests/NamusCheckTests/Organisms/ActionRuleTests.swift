@@ -203,6 +203,25 @@ struct ActionRuleTests {
         #expect(error(four) == nil)
     }
 
+    /// `permission.request` asks for one of the six permissions of 0.1 §8: another is N0111 at the string, found
+    /// at step 5 (8.12).
+    @Test func aPermissionThatIsNoneOfTheSixIsN0111AtItsString() {
+        let teleport = action("    try await permission.request(\"teleport\")\n")
+        #expect(error(teleport) == "N0111 " + at("\"teleport\"", in: teleport))
+        #expect(error(action("    try await permission.request(\"bluetooth\")\n")) == nil)
+    }
+
+    /// Actions that call one another in a cycle never end: N0602 at the call of the cycle whose span comes first,
+    /// found at step 5 (8.12). An action that calls itself is a cycle of one call.
+    @Test func actionsThatCallEachOtherInACycleAreN0602AtTheFirstCall() {
+        let itself = action("    run()\n")
+        #expect(error(itself) == "N0602 " + at("run()", 2, in: itself))
+        let cycle = action("    other()\n") + action("    isOn = true\n    run()\n", named: "other")
+        #expect(error(cycle) == "N0602 " + at("other()", in: cycle))
+        let chain = action("    other()\n") + action("    isOn = true\n", named: "other")
+        #expect(error(chain) == nil)
+    }
+
     @Test func aListTooDeepIsFoundAtStep5AfterTheSourceRules() {
         let deep = action("    try await receipts.first()\n    try await receipts.first()\n"
             + "    try await receipts.first()\n    try await receipts.first()\n    isOn = true\n")

@@ -94,6 +94,10 @@ struct Signatures: Sendable {
     var settings: [String: StaticType]?
     /// The ids of the theme files.
     var themes: [String] = []
+    /// The manifest's `themeChoices`, each a plain string, in order.
+    var themeChoices: [String] = []
+    /// The id of the settings file the project holds: the one the manifest names, or any when it can't say (8.3).
+    var settingsFile: String?
     /// The entries of the manifest, by word and then name: `tab`, `backend` and `link`.
     var entries: [EntryWord: [String]] = [:]
     /// The capabilities the manifest's `needs` names (8.8.1).

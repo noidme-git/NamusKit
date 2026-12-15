@@ -149,9 +149,7 @@ extension FileChecker {
     ) {
         guard let first = values.first else { return }
         switch arguments {
-        case .screenCall:
-            screenCall(first, in: scope)
-            for value in values.dropFirst() { place(value, as: .builtInEnumeration(.presentStyle), in: scope) }
+        case .screenCall: navigation(first, values.dropFirst(), in: scope)
         case .tab: place(first, as: .entries(.tab), in: scope)
         case .link:
             place(first, as: .entries(.link), in: scope)
@@ -159,9 +157,28 @@ extension FileChecker {
         case .state, .alert, .source: memberArgument(first, arguments, in: scope)
         case .share:
             for value in values { _ = self.value(value, in: scope) }
-        case .themeID, .permission: place(first, as: .string, in: scope)
+        case .themeID: stringName(first, .themeChoice)
+        case .permission: permission(first)
         case .none: break
         }
+    }
+
+    /// The arguments of `navigate.push` and `navigate.present` (8.11.2): a screen call, then `present`'s `style`.
+    private mutating func navigation(_ call: SyntaxNode, _ styles: ArraySlice<SyntaxNode>, in scope: LocalScope) {
+        screenCall(call, in: scope)
+        for style in styles { place(style, as: .builtInEnumeration(.presentStyle), in: scope) }
+    }
+
+    /// The permission `permission.request` asks for (8.11.2): a string literal. One that is none of the six of 0.1 §8
+    /// is N0111 at the literal, found at step 5 (8.12).
+    private mutating func permission(_ node: SyntaxNode) {
+        guard let name = plainString(node) else {
+            _ = mismatch(node, "a string literal with no interpolation")
+            return
+        }
+        guard !Effects.permissions.contains(name) else { return }
+        report(.notOneOf, at: node.span, rule: "8.12", found: name, step: .intermediateRepresentation,
+               "A permission is one of " + Effects.permissions.map { "`\($0)`" }.joined(separator: ", ") + ".")
     }
 
     /// The values a `link.open` gives its link's parameters: a link leaves the device, so none is sensitive (0.1 §15).

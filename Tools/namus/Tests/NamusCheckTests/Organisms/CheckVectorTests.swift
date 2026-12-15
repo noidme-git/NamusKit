@@ -114,7 +114,8 @@ struct CheckVectorTests {
         ]
         let checked = Checker.check(files, with: .conformance)
         #expect(checked.firstError.map { written($0, withCandidates: false) } == vector.expected)
-        #expect(checked.diagnostics.map { written($0, withCandidates: false) }.contains { $0.hasPrefix("N1046 \(library)") })
+        let all = checked.diagnostics.map { written($0, withCandidates: false) }
+        #expect(all.contains { $0.hasPrefix("N1046 \(library)") })
     }
 
     /// `namus check --json` writes the first diagnostic as the vector writes its expectation (7.10): the JSON the

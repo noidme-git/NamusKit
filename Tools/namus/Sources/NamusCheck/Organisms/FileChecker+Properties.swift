@@ -56,32 +56,48 @@ extension FileChecker {
             url(value, in: scope)
         case .stringLiterals:
             _ = place(value, as: .list(.string), in: scope)
-        case .screenCall:
-            screenCall(value, in: scope)
+        case .named(let what):
+            stringName(value, what)
+        case .namedList(let what):
+            stringNames(value, what)
+        case .rootScreen:
+            rootScreen(value)
         case .screenName:
             screenName(value)
         case .map(let values):
             map(value, of: values, in: scope)
         case .record(let record):
             builtInRecord(value, record, in: scope)
-        case .provider:
-            provider(value)
         case .later(let construct):
             reportLater(construct, at: span(name))
         }
     }
 
-    /// A data provider's name (8.8.5): a string literal that names one the vocabulary registers, N0314 otherwise.
-    private mutating func provider(_ node: SyntaxNode) {
+    /// A list literal of names given by strings, each as ``stringName(_:_:)`` checks it.
+    private mutating func stringNames(_ node: SyntaxNode, _ what: StringName) {
+        guard node.kind == .listLiteral else {
+            _ = mismatch(node, "a list of string literals")
+            return
+        }
+        for element in node.nodes { stringName(element, what) }
+    }
+
+    /// A name given by a string (8.4.3): a string literal with no interpolation, whose value is one of the names of
+    /// `what`. Another value is `what`'s code at the literal, with the names as candidates when `what` has them.
+    mutating func stringName(_ node: SyntaxNode, _ what: StringName) {
         guard let name = plainString(node) else {
             _ = mismatch(node, "a string literal with no interpolation")
             return
         }
-        guard context.vocabulary.providers.contains(name) else {
-            reportUnknown(.unknownProvider, name, at: node.span, rule: "8.8.5", among: context.vocabulary.providers,
-                          "among the data providers")
-            return
+        let names = switch what {
+        case .theme: context.signatures.themes
+        case .themeChoice: context.signatures.themeChoices
+        case .provider: context.vocabulary.providers
+        case .settingsFile: context.signatures.settingsFile.map { [$0] } ?? []
         }
+        guard !names.contains(name) else { return }
+        reportUnknown(what.code, name, at: node.span, rule: what.rule, among: what.hasCandidates ? names : [],
+                      what.place)
     }
 
     /// A map literal (8.8.1, 8.8.5): each key a string literal, each value as the table says.
@@ -186,37 +202,60 @@ extension FileChecker {
             _ = mismatch(node, "a call of a screen, such as `Home()`")
             return
         }
-        let name = text(token)
-        let parameters: [CallParameter]
-        if context.scope.types[name]?.kind == .screen {
-            parameters = self.parameters(of: context.signatures.parameters[name] ?? [])
-            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .screen(name)
-        } else if let native = context.vocabulary.nativeScreen(named: name) {
-            parameters = native.parameters.map {
-                CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
-                              input: $0.input, sink: Self.sink(of: $0))
-            }
-            model.resolutions[CheckedModel.NodeID(calleeNode, in: tree)] = .nativeScreen(native.id)
-        } else {
-            reportUnknownScreen(name, at: span(token))
-            return
-        }
+        guard let parameters = screen(calleeNode) else { return }
         let arguments = node.node(.arguments)
         checkArguments(arguments, of: parameters, forAtomOrComponent: false,
                        closing: arguments?.ownTokens.last.map(span) ?? span(token), in: scope)
     }
 
+    /// A root (8.8.1): a call, with no arguments, of a screen with no parameters, which is shown with none. Any other
+    /// call is N0401 at the value.
+    private mutating func rootScreen(_ node: SyntaxNode) {
+        let form = "a call, with no arguments, of a screen with no parameters, such as `Home()`"
+        guard node.kind == .callExpression, let calleeNode = node.nodes.first, calleeNode.kind == .nameExpression
+        else {
+            _ = mismatch(node, form)
+            return
+        }
+        guard let parameters = screen(calleeNode) else { return }
+        let arguments = node.node(.arguments)?.nodes.filter { $0.kind == .argument } ?? []
+        if !arguments.isEmpty || !parameters.isEmpty {
+            _ = mismatch(node, form)
+        }
+    }
+
     /// A screen's name, written without arguments.
     private mutating func screenName(_ node: SyntaxNode) {
-        guard node.kind == .nameExpression, let token = node.tokens.first else {
+        guard node.kind == .nameExpression, node.tokens.count == 1 else {
             _ = mismatch(node, "a screen's name")
             return
         }
-        guard context.scope.types[text(token)]?.kind == .screen else {
+        _ = screen(node)
+    }
+
+    /// The parameters of the screen the name `node` names, whose resolution the model keeps; nil, after N0301, when
+    /// it names none.
+    mutating func screen(_ node: SyntaxNode) -> [CallParameter]? {
+        guard let token = node.tokens.first else { return nil }
+        guard let screen = screen(named: text(token)) else {
             reportUnknownScreen(text(token), at: span(token))
-            return
+            return nil
         }
-        model.resolutions[CheckedModel.NodeID(node, in: tree)] = .screen(text(token))
+        model.resolutions[CheckedModel.NodeID(node, in: tree)] = screen.resolution
+        return screen.parameters
+    }
+
+    /// The screen `name` names where 8.9.1 takes one, of the project or native, with its parameters; nil when there
+    /// is none.
+    func screen(named name: String) -> (resolution: Resolution, parameters: [CallParameter])? {
+        if context.scope.types[name]?.kind == .screen {
+            return (.screen(name), parameters(of: context.signatures.parameters[name] ?? []))
+        }
+        guard let native = context.vocabulary.nativeScreen(named: name) else { return nil }
+        return (.nativeScreen(native.id), native.parameters.map {
+            CallParameter(name: $0.name, type: $0.type, isPositional: false, isRequired: $0.isRequired,
+                          input: $0.input, sink: Self.sink(of: $0))
+        })
     }
 
     /// N0301 about `name`, where a screen is taken (8.4.3).

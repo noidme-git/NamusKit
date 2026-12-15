@@ -25,6 +25,67 @@ extension FileChecker {
         return ActionFacts.closing(own)
     }
 
+    /// N0602 for each cycle of actions that call one another, found at step 5 (8.12): at the call of the cycle whose
+    /// span comes first. An action that calls itself is a cycle of one call. `actions` are the action members, each
+    /// its name and its block.
+    mutating func actionCycles(of actions: [(name: String, block: SyntaxNode?)]) {
+        var calls: [String: [ActionCall]] = [:]
+        for action in actions where calls[action.name] == nil {
+            calls[action.name] = actionCalls(in: action.block?.nodes ?? [])
+        }
+        let reached = Dictionary(uniqueKeysWithValues: calls.keys.map { ($0, Self.reached(from: $0, calls)) })
+        var reported: Set<String> = []
+        for name in calls.keys.sorted() where reached[name]?.contains(name) == true && !reported.contains(name) {
+            let cycle = reached[name, default: []].filter { reached[$0]?.contains(name) == true }
+            reported.formUnion(cycle)
+            let first = cycle.flatMap { calls[$0, default: []] }.filter { cycle.contains($0.callee) }
+                .min { $0.span.start < $1.span.start }
+            guard let first else { continue }
+            report(.runCycle, at: first.span, rule: "8.12", found: first.callee, step: .intermediateRepresentation,
+                   "These actions call one another in a cycle, which never ends. Break the cycle.")
+        }
+    }
+
+    /// A call of an action, in the block of another: the callee's name, and the call's span.
+    struct ActionCall {
+        /// The action called.
+        let callee: String
+        /// The call's span.
+        let span: SourceSpan
+    }
+
+    /// The calls of actions among the statements `nodes`, at any depth that ``facts(of:)`` reads.
+    private func actionCalls(in nodes: [SyntaxNode]) -> [ActionCall] {
+        var calls: [ActionCall] = []
+        var pending = nodes
+        while let node = pending.popLast() {
+            switch node.kind {
+            case .expressionStatement, .effectCall, .letStatement:
+                if let call = Self.call(of: node), case .action(let name)? = runs(call) {
+                    calls.append(ActionCall(callee: name, span: call.span))
+                }
+            case .ifStatement:
+                pending += node.node(.block)?.nodes ?? []
+            case .doStatement:
+                pending += node.nodes.filter { $0.kind == .block }.flatMap(\.nodes)
+            default:
+                break
+            }
+        }
+        return calls
+    }
+
+    /// The actions that `start` runs, directly or through others.
+    private static func reached(from start: String, _ calls: [String: [ActionCall]]) -> Set<String> {
+        var reached: Set<String> = []
+        var pending = calls[start, default: []].map(\.callee)
+        while let next = pending.popLast() {
+            guard reached.insert(next).inserted else { continue }
+            pending += calls[next, default: []].map(\.callee)
+        }
+        return reached
+    }
+
     /// What the statements `nodes` do themselves, at any depth: whether one calls an effect that finishes later, the
     /// states they write, and the actions they run. An `else` branch, a `for` and a `match` are chapter 10's, and do
     /// nothing here.

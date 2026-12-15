@@ -15,10 +15,6 @@ extension DiagnosticCode {
 // MARK: - The 0.1 format (0.1 §14)
 
 extension DiagnosticCode {
-    /// N0103: objects and lists nested too deeply in a file of the bundle.
-    static let tooDeep = Self(.tooDeep)
-    /// N0104: a file of the bundle larger than its limit.
-    static let fileTooLarge = Self(.fileTooLarge)
     /// N0109: a value that doesn't have its form, or a list that holds one value twice.
     static let invalidFormat = Self(.invalidFormat)
     /// N0110: a value, a count or a length outside its bounds.
@@ -35,8 +31,6 @@ extension DiagnosticCode {
     static let missingManifest = Self(.missingManifest)
     /// N0202: a file a project never holds.
     static let unexpectedFile = Self(.unexpectedFile)
-    /// N0203: a bundle with more files or bytes than its limits.
-    static let projectTooLarge = Self(.projectTooLarge)
     /// N0301: a screen nothing declares.
     static let unknownScreen = Self(.unknownScreen)
     /// N0303: a source the screen doesn't have.
@@ -113,8 +107,8 @@ extension DiagnosticCode {
     static let sensitiveFlow = Self(.sensitiveFlow)
     /// N0507: state both sensitive and kept between runs.
     static let sensitivePersisted = Self(.sensitivePersisted)
-    /// N0605: a screen or an app with more nodes than its limits.
-    static let tooManyNodes = Self(.tooManyNodes)
+    /// N0602: actions that run one another in a cycle.
+    static let runCycle = Self(.runCycle)
     /// N0606: actions nested too deeply, or a list of actions too long.
     static let actionsTooDeep = Self(.actionsTooDeep)
     /// N0607: a deep link's pattern that doesn't cover its screen's parameters.
@@ -125,8 +119,6 @@ extension DiagnosticCode {
     static let missingLocalization = Self(.missingLocalization)
     /// N0703: a translation that leaves out a position of its text.
     static let argumentCountMismatch = Self(.argumentCountMismatch)
-    /// N0801: bundled content that doesn't fit its type.
-    static let contentMismatch = Self(.contentMismatch)
 }
 
 // MARK: - Structure checks (spec 5.12)

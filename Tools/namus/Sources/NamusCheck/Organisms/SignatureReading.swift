@@ -229,6 +229,8 @@ struct SignatureReading {
             signatures.locales = property.nodes.last?.nodes.compactMap(plain) ?? []
         case "sourceLocale"?:
             signatures.sourceLocale = plain(property.nodes.last)
+        case "themeChoices"?:
+            signatures.themeChoices = property.nodes.last?.nodes.compactMap(plain) ?? []
         default:
             break
         }
@@ -240,11 +242,10 @@ struct SignatureReading {
             guard file.path.hasPrefix("themes/"), file.path.hasSuffix(".namus.json") else { return nil }
             return String(file.path.dropFirst("themes/".count).dropLast(".namus.json".count))
         }
+        let settings = project.resources.first { !$0.path.contains("/") && $0.path.hasSuffix(".namus.json") }
+        signatures.settingsFile = settings.map { String($0.path.dropLast(".namus.json".count)) }
+        signatures.settings = settings.flatMap { SettingsValues.read($0.bytes) }
         let layout = ProjectLayout(manifest: project.manifest)
-        if case .named(let name) = layout.settings,
-           let file = project.resources.first(where: { $0.path == name + ".namus.json" }) {
-            signatures.settings = SettingsValues.read(file.bytes)
-        }
         if case .named(let name) = layout.stringTable,
            let file = project.resources.first(where: { $0.path == name + ".xcstrings" }) {
             signatures.catalog = Catalog.read(file.bytes)

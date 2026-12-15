@@ -13,16 +13,18 @@ enum PropertyTables {
         case url
         /// A list of string literals.
         case stringLiterals
-        /// A call, with no arguments, of a screen with no parameters.
-        case screenCall
+        /// A string literal that names what `StringName` says (8.4.3).
+        case named(StringName)
+        /// A list of string literals, each of which names what `StringName` says.
+        case namedList(StringName)
+        /// A root: a call, with no arguments, of a screen with no parameters (8.8.1).
+        case rootScreen
         /// A screen's name, written without arguments.
         case screenName
         /// A map literal from string literals to values of a kind, which only such a property takes (8.8.1).
         case map(MapValue)
         /// A built-in record (8.5.1), its fields labelled.
         case record(BuiltInRecord)
-        /// A string literal that names a data provider of the vocabulary (8.8.5).
-        case provider
         /// A construct a later revision defines (chapter 10), named as its message names it.
         case later(String)
     }
@@ -48,14 +50,14 @@ enum PropertyTables {
     /// The properties of the manifest (8.8.1). `edition` and `root` are required by rules of their own.
     static let manifest = Table(values: [
         "edition": .typed(.integer, constant: true), "sourceLocale": .stringLiteral, "locales": .stringLiterals,
-        "stringTable": .stringLiteral, "theme": .stringLiteral, "themeChoices": .stringLiterals,
-        "root": .screenCall, "imageHosts": .stringLiterals, "settings": .stringLiteral
+        "stringTable": .stringLiteral, "theme": .named(.theme), "themeChoices": .namedList(.theme),
+        "root": .rootScreen, "imageHosts": .stringLiterals, "settings": .named(.settingsFile)
     ], required: ["locales", "sourceLocale", "stringTable", "theme"])
 
     /// The properties of each entry word of the manifest (8.8.1).
     static let entries: [String: Table] = [
         "tab": Table(values: [
-            "title": .typed(.text, constant: false), "systemImage": .stringLiteral, "root": .screenCall,
+            "title": .typed(.text, constant: false), "systemImage": .stringLiteral, "root": .rootScreen,
             "badge": .typed(.optional(.integer), constant: false),
             "role": .typed(.builtInEnumeration(.tabRole), constant: true)
         ], required: ["root", "systemImage", "title"]),
@@ -87,7 +89,7 @@ enum PropertyTables {
 
     /// The properties of an endpoint (8.8.5). Which of them each endpoint takes is ``endpointUses``.
     static let endpoint = Table(values: [
-        "backend": .typed(.entries(.backend), constant: true), "provider": .provider,
+        "backend": .typed(.entries(.backend), constant: true), "provider": .named(.provider),
         "socket": .typed(.entries(.backend), constant: true), "bundled": .stringLiteral,
         "method": .typed(.builtInEnumeration(.method), constant: true), "path": .url,
         "query": .map(.queryValue), "body": .map(.parameterName), "cache": .record(.cache),

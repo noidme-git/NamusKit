@@ -55,8 +55,9 @@ struct ProjectFilesTests {
             "  theme: \"plain\"\n", with: "  theme: \"plain\"\n  settings: \"remote\"\n"
         )
         #expect(firstError(withCorpus(["app.nms": manifest, "remote.namus.json": "{}"])) == nil)
-        #expect(firstError(withCorpus(["app.nms": manifest, "settings.namus.json": "{}"]))
-            == "N0202 settings.namus.json the whole file")
+        // The manifest names a file the project doesn't hold (N0315), which comes first in the order of 7.4.
+        let other = checked(withCorpus(["app.nms": manifest, "settings.namus.json": "{}"])).diagnostics.map(written)
+        #expect(other == ["N0315 app.nms 8:13", "N0202 settings.namus.json the whole file"])
     }
 
     @Test func theCatalogIsTheOneTheManifestNames() {

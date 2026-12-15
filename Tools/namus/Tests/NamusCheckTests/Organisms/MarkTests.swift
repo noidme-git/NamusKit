@@ -36,6 +36,17 @@ struct MarkTests {
         #expect(firstError(withCorpus(["app.nms": manifest])) == "N0901 app.nms 9:16")
     }
 
+    /// State kept between runs is never sensitive (0.1 §6): N0507 at `persist`, found at step 5 (8.12).
+    @Test func aSensitiveStateKeptBetweenRunsIsN0507AtPersist() {
+        let kept = { (mark: String) in
+            corpusManifest.replacingOccurrences(of: "  theme: \"plain\"\n", with: "  theme: \"plain\"\n\n"
+                + "  persist state token: string \(mark) = \"\"\n")
+        }
+        #expect(firstError(withCorpus(["app.nms": kept("sensitive")]))
+            == "N0507 app.nms " + position(of: "persist", in: kept("sensitive")))
+        #expect(firstError(withCorpus(["app.nms": kept("plain")])) == nil)
+    }
+
     @Test func aMarkOnASourceIsN0902AtTheMark() {
         let feeds = "endpoint posts() -> list<string> plain {\n  backend: .api\n  method: .get\n  path: \"posts\"\n}\n"
         let feed = "screen Feed() {\n  source posts: loadable<list<string>> sensitive = feeds.posts()\n\n  body {\n"
