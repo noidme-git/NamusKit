@@ -6181,6 +6181,64 @@
         }
       }
     },
+    "Live location ended" : {
+      "comment" : "A line on a live location shared in a conversation, once it stops moving with the person.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live location ended"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लाइव लोकेशन बंद हो गई"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேரலை இருப்பிடம் முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లైవ్ లొకేషన్ ముగిసింది"
+          }
+        }
+      }
+    },
+    "Live until %@" : {
+      "comment" : "A line on a live location shared in a conversation: until when it moves with the person. The time is already written as the language writes one, such as 15:30.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live until %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ तक लाइव"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ வரை நேரலை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ వరకు లైవ్"
+          }
+        }
+      }
+    },
     "Live voice message, %@" : {
       "comment" : "VoiceOver's name for a voice message's player while the message is still being recorded and arriving as it's played, with the length that has arrived in words: Live voice message, 8 seconds.",
       "localizations" : {
@@ -10114,6 +10172,35 @@
         }
       }
     },
+    "Stop sharing" : {
+      "comment" : "The button under a person's own live location in a conversation: others no longer see where they are.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop sharing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शेयर करना बंद करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகிர்வதை நிறுத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "షేర్ చేయడం ఆపండి"
+          }
+        }
+      }
+    },
     "Suggestion" : {
       "comment" : "VoiceOver's value for a row under a search field: a search the app suggests.",
       "localizations" : {
@@ -10951,6 +11038,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సేవ్ చేసినవాటి నుండి తీసివేయండి"
+          }
+        }
+      }
+    },
+    "Updated %@" : {
+      "comment" : "A line on a live location shared in a conversation: when it last moved, already written as the language says how long ago, such as 2 min. ago, or now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ अपडेट हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ புதுப்பிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ అప్‌డేట్ అయింది"
           }
         }
       }

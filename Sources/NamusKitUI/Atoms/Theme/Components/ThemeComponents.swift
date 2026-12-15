@@ -260,6 +260,8 @@ extension Theme {
         public var mediaMosaic = MediaMosaicTokens()
         /// How a poll's card spaces its question, what may be chosen, its options and View votes.
         public var pollCard = PollCardTokens()
+        /// How a shared location's card spaces its map, its words, where a live location stands and Stop sharing.
+        public var locationCard = LocationCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

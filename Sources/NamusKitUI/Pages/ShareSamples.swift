@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components for what people share or check with each other: a place, a contact
-/// someone shared, a document, a poll and a security code two people compare.
+/// someone shared, a document, a poll, a location shared once or live, and a security code two people compare.
 enum ShareSample: String, CaseIterable {
     case placeRow
     case placeRowCurrentLocation
@@ -15,6 +15,8 @@ enum ShareSample: String, CaseIterable {
     case fileCardOnDevice
     case pollCard
     case pollCardResults
+    case locationCard
+    case locationCardLive
 }
 
 /// One of the sharing samples, drawn with the theme above it.
@@ -32,6 +34,14 @@ struct ShareSampleView: View {
     private static let nothing = {}
     static let pollQuestion = Text(verbatim: "Where shall we meet?")
     private static let vote: (PollOption.ID) -> Void = { _ in }
+    static let placeAddress = Text(verbatim: "12 Market Road")
+    private static let place = PlaceSummary(
+        id: "corner-cafe",
+        name: placeName,
+        address: placeAddress,
+        systemImage: "cup.and.saucer.fill",
+        snapshot: ImageReference(id: "corner-cafe-map")
+    )
 
     /// Two options, with their votes and the person's choice where the results show.
     static func pollOptions(hasResults: Bool) -> [PollOption] {
@@ -95,6 +105,17 @@ struct ShareSampleView: View {
                 allowsMultiple: hasResults,
                 onVote: Self.vote,
                 onViewVotes: hasResults ? Self.nothing : nil
+            )
+            .frame(width: Self.width)
+        case .locationCard:
+            LocationCard(Self.place, onOpen: Self.nothing)
+                .frame(width: Self.width)
+        case .locationCardLive:
+            LocationCard(
+                Self.place,
+                sharing: .live(until: .now.addingTimeInterval(45 * 60), updated: .now.addingTimeInterval(-120)),
+                onOpen: Self.nothing,
+                onStop: Self.nothing
             )
             .frame(width: Self.width)
         }

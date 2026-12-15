@@ -38,7 +38,8 @@ import SwiftUI
 ///
 /// - Made of: a ``SkeletonBlock`` marked with `skeleton(_:)`, an ``ImagePlaceholder``, a preview under
 ///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
-/// - Used by: ``CartRow``, ``LinkCard``, ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
+/// - Used by: ``CartRow``, ``LinkCard``, ``LocationCard``'s map,
+///   ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
 ///   ``ProfilePhotoGallery``, ``ProfileTile``, ``QuoteBar``, ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s
 ///   items, ``SwatchPicker``'s image swatches, ``ZoomableImage``, and an app's product photos, profile photos,
 ///   thumbnails and media.

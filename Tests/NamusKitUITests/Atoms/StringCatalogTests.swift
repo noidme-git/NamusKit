@@ -138,7 +138,9 @@ struct StringCatalogTests {
         // An album's name.
         "%lld photos", "%lld videos", "%lld photos and videos",
         // A poll's card.
-        "Select one", "Select one or more", "Poll closed", "View votes"
+        "Select one", "Select one or more", "Poll closed", "View votes",
+        // A shared location's card.
+        "Live until %@", "Updated %@", "Live location ended", "Stop sharing"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

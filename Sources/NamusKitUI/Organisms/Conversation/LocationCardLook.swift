@@ -1,0 +1,180 @@
+import NamusKitCore
+import SwiftUI
+
+/// What a shared location's card says, when it's live, what VoiceOver hears of it, and what its taps do: pure value
+/// code, and the seams its view goes through.
+enum LocationCardLook {
+    /// The one thing VoiceOver's activation does: open the place.
+    enum Action: Hashable, Sendable {
+        /// Open the place, as a tap on the card does.
+        case open
+    }
+
+    /// Where a card's sharing stands.
+    enum Phase: String, Sendable, Hashable, CaseIterable {
+        /// A place, shared once.
+        case place
+        /// A live location, still moving with the person.
+        case live
+        /// A live location that has stopped.
+        case ended
+    }
+
+    /// Where `sharing` stands at `now`: a live location ends at its end, whether or not the app has said so yet.
+    static func phase(_ sharing: LocationCard.Sharing, at now: Date) -> Phase {
+        switch sharing {
+        case .place: .place
+        case .live(let end, _): now < end ? .live : .ended
+        case .ended: .ended
+        }
+    }
+
+    /// When the card updates: each minute of a live location, so how long ago it moved stays true, and at its end;
+    /// never for a place or a location that has ended.
+    static func schedule(_ sharing: LocationCard.Sharing) -> CountdownSchedule {
+        if case .live(let end, _) = sharing {
+            return CountdownSchedule(end: end, step: .minute)
+        }
+        return CountdownSchedule(end: .distantPast, step: .minute)
+    }
+
+    /// The symbol in the middle of the map, or before the name without one: the place's own, else the kit's pin, as a
+    /// place's row shows it.
+    static func symbol(_ place: PlaceSummary) -> String {
+        PlaceRowLook.symbol(place.systemImage, isCurrentLocation: false)
+    }
+
+    /// The symbol before where a live location stands: the location arrow, as a place's row shows the person's own.
+    static let liveSymbol = PlaceRowLook.currentLocationSymbol
+
+    /// The lines under the address: "Live until 15:30" and "Updated 2 min. ago" while it's live, "Live location
+    /// ended" once it has, and none for a place. The times are written in `locale` and `timeZone`, as a timestamp is.
+    static func status(
+        _ sharing: LocationCard.Sharing,
+        at now: Date,
+        calendar: Calendar,
+        timeZone: TimeZone,
+        locale: Locale
+    ) -> [LocalizedStringResource] {
+        switch (sharing, phase(sharing, at: now)) {
+        case (.live(let end, let updated), .live):
+            let time = TimestampFormat.timeStyle(calendar: calendar, timeZone: timeZone).locale(locale)
+            let ago = TimestampFormat.relativeStyle(for: updated, now: now, calendar: calendar).locale(locale)
+            return [
+                LocalizedStringResource(
+                    "Live until \(end, format: time)",
+                    locale: locale,
+                    bundle: #bundle,
+                    comment: """
+                        A line on a live location shared in a conversation: until when it moves with the person. The \
+                        time is already written as the language writes one, such as 15:30.
+                        """
+                ),
+                LocalizedStringResource(
+                    "Updated \(now, format: ago)",
+                    locale: locale,
+                    bundle: #bundle,
+                    comment: """
+                        A line on a live location shared in a conversation: when it last moved, already written as \
+                        the language says how long ago, such as 2 min. ago, or now.
+                        """
+                )
+            ]
+        case (_, .ended):
+            return [
+                LocalizedStringResource(
+                    "Live location ended",
+                    locale: locale,
+                    bundle: #bundle,
+                    comment: "A line on a live location shared in a conversation, once it stops moving with the person."
+                )
+            ]
+        default:
+            return []
+        }
+    }
+
+    /// "Stop sharing": the button under one's own live location.
+    static let stopWords = LocalizedStringResource(
+        "Stop sharing",
+        bundle: #bundle,
+        comment: "The button under a person's own live location in a conversation: others no longer see where they are."
+    )
+
+    /// Whether Stop sharing shows: while the location is live, where the app can stop it, as for the person's own.
+    static func showsStop(_ phase: Phase, canStop: Bool) -> Bool {
+        canStop && phase == .live
+    }
+
+    /// What VoiceOver hears of the card: one button by the place's name, with `details`, its address and where the
+    /// sharing stands, as its value; a double tap opens it, and Voice Control answers to the name.
+    static func accessibility(name: Text, details: [Text]) -> ViewAccessibility {
+        ViewAccessibility(
+            element: .ignoringParts,
+            label: .words(.given(name)),
+            value: SpokenList.joined(details).map(ViewAccessibility.Words.given),
+            traits: .isButton,
+            activation: ViewAccessibility.ActionValue(Action.open),
+            inputLabels: [.given(name)]
+        )
+    }
+
+    /// What a tap on the card does: writes it, then runs the app's `onOpen`, such as showing the place on its map.
+    static func open(events: LocationCardEvents, onOpen: () -> Void) {
+        events.opened()
+        onOpen()
+    }
+
+    /// What Stop sharing does: writes the tap, then runs the app's `onStop`.
+    static func stop(events: LocationCardEvents, onStop: () -> Void) {
+        events.stopTapped()
+        onStop()
+    }
+}
+
+/// What a shared location's card writes to the log, under "ui.location-card": where its sharing stands as it appears
+/// and as that changes, each tap that opens it, and Stop sharing. Never the place's name or address, a distance, or
+/// where anyone is.
+struct LocationCardEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.location-card"
+
+    /// Events written to `log`, under the card's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// The card appeared in `phase`.
+    func appeared(_ phase: LocationCardLook.Phase) {
+        log.debug("appeared phase=\(name: phase)")
+    }
+
+    /// The card's sharing moved to `phase`, such as a live location reaching its end.
+    func changed(to phase: LocationCardLook.Phase) {
+        log.debug("phaseChanged phase=\(name: phase)")
+    }
+
+    /// A person opened the place.
+    func opened() {
+        log.info("opened")
+    }
+
+    /// A person tapped Stop sharing.
+    func stopTapped() {
+        log.info("stopTapped")
+    }
+}
+
+/// The space between a location card's parts where it's drawn: the location card tokens over the theme's, at the
+/// density there.
+struct LocationCardSpacing: Hashable {
+    /// The space between the map, the place's words, where the sharing stands and Stop sharing.
+    let spacing: CGFloat
+
+    /// The spacing of a card with `tokens` in `theme`.
+    init(_ tokens: LocationCardTokens, in theme: ResolvedTheme) {
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
+    }
+}

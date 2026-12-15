@@ -243,6 +243,8 @@ enum LoggedComponent: String, CaseIterable {
     case mediaMosaic
     /// ``PollCard``: votes and votes taken back, with the option's place, View votes, and whether results show.
     case pollCard
+    /// ``LocationCard``: where its sharing stands as it appears and changes, a tap that opens it, and Stop sharing.
+    case locationCard
     /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
     /// their kind.
     case mediaViewer
@@ -362,6 +364,7 @@ enum LoggedComponent: String, CaseIterable {
         case .fileCard: FileCardEvents.category
         case .mediaMosaic: MediaMosaicEvents.category
         case .pollCard: PollCardEvents.category
+        case .locationCard: LocationCardEvents.category
         case .mediaViewer: MediaViewerEvents.category
         }
     }

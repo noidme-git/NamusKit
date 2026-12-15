@@ -149,6 +149,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.bubble` | ``Bubble`` | `appeared` at debug, with its side, `leading` or `trailing`, and its place in its run; `retryTapped` and `quoteTapped` at info; never the message, its sender, its time or its quote |
 | `ui.file-card` | ``FileCard`` | `opened` at info; its transfer's control writes as the transfer overlay; never the file's name, type or size |
 | `ui.poll-card` | ``PollCard`` | `voted` and `unvoted` at info, with the option's place; `viewVotesTapped` at info; `results` at debug, shown or not; its rows write their own; never the question, an option's words, the votes or who voted |
+| `ui.location-card` | ``LocationCard`` | `appeared` and `phaseChanged` at debug, with the phase (place, live, ended); `opened` and `stopTapped` at info; never the place's name or address, a distance, or where anyone is |
 | `ui.media-viewer` | ``MediaViewer`` | `shown` at notice, with the index and the count, and `dismissed` at notice, with how, `closeButton`, `picture` or `escape`; `chromeToggled` at info, with whether the bars show; `actionTapped` at info, with the action's kind and the index; `page` at debug, with the index it rested on; its pages, photos and caption write their own; never an item's words, its identifier or what it shows |
 | `ui.media-mosaic` | ``MediaMosaic`` | `opened` at info, with the tile's position; its tiles write their own; never an item's identifier or what it shows |
 

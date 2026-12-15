@@ -24,6 +24,7 @@ extension LogCoverageTests {
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
         case .fileCard, .fileCardOnDevice: .writes(.fileCard)
         case .pollCard, .pollCardResults: .writes(.pollCard)
+        case .locationCard, .locationCardLive: .writes(.locationCard)
         }
     }
 
@@ -177,6 +178,22 @@ extension LogCoverageTests {
         _ = Stage(MediaMosaic(MediaSampleView.album(6), onOpen: open).frame(width: 240).log(log))
         MediaMosaicLook.open(2, events: MediaMosaicEvents(log: log), onOpen: open)
         return [Written(.info, "opened index=2")]
+    }
+
+    /// Draws one's own live location, then opens it and stops sharing through the seams they call, and returns what it
+    /// writes.
+    static func driveLocationCard(_ log: Log) -> [Written] {
+        let place = PlaceSummary(id: appText, name: Text(verbatim: appText), address: Text(verbatim: appText))
+        let live = LocationCard.Sharing.live(until: .now.addingTimeInterval(60 * 60), updated: .now)
+        _ = Stage(LocationCard(place, sharing: live, onOpen: {}, onStop: {}).log(log))
+        let events = LocationCardEvents(log: log)
+        LocationCardLook.open(events: events) {}
+        LocationCardLook.stop(events: events) {}
+        return [
+            Written(.debug, "appeared phase=live"),
+            Written(.info, "opened"),
+            Written(.info, "stopTapped")
+        ]
     }
 
     /// Draws a poll with its results, then votes, takes a vote back and opens View votes through the seams they call,

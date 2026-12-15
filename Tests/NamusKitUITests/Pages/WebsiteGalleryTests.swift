@@ -300,7 +300,7 @@ extension WebsiteGalleryTests {
         "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
         "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
         "share.sharedContactCardKnown", "share.sharedContactCardYou", "share.fileCard", "share.fileCardOnDevice",
-        "share.pollCard", "share.pollCardResults",
+        "share.pollCard", "share.pollCardResults", "share.locationCard", "share.locationCardLive",
         "media.carousel", "media.carouselSegments", "media.productGallery", "media.mediaControls",
         "media.mediaControlsFailed", "media.mediaMosaic", "media.mediaMosaicThree",
         "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",
