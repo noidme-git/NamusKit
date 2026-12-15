@@ -10550,6 +10550,35 @@
         }
       }
     },
+    "View profile" : {
+      "comment" : "A button on a person's card, in a deck people swipe through or a feed, that opens the person's whole profile; also the name of VoiceOver's action for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View profile"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "प्रोफ़ाइल देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுயவிவரத்தைப் பார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రొఫైల్ చూడండి"
+          }
+        }
+      }
+    },
     "Voice message" : {
       "comment" : "A recorded spoken clip: a name Voice Control answers to for a voice message's player, and the word a quote of one, or a list row, shows for what it holds.",
       "localizations" : {

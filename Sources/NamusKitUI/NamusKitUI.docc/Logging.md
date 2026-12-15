@@ -142,6 +142,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.profile-section` | ``ProfileSection`` | `requestTapped` at info, with how many facts are hidden; never the title, the words or a fact |
 | `ui.call-controls` | ``CallControls`` | `tapped` and `toggled` at info, with the control's name and, for a toggle, what it turns to; `audioOutputChosen` at info, with the place's position in the menu; `hidden` and `shown` at debug; never the app's words or a place's identifier |
 | `ui.participant-grid` | ``ParticipantGrid`` | `layout` at debug, with how many tiles and the arrangement, `oneToOne`, `grid` or `focused`, as it appears and as that changes; `pinned` at info, with the tile's position, and `unpinned` at info; `selfMoved` at info, with the corner your tile moved to; never a name or an identifier |
+| `ui.profile-card` | ``ProfileCard`` | `appeared` at debug and `expandTapped` at info, each with the profile's identifier redacted; never the name or what the card shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

@@ -226,6 +226,8 @@ enum LoggedComponent: String, CaseIterable {
     /// ``ParticipantGrid``: how it arranges the people, with how many tiles, a person shown large, by position, and
     /// everyone shown again, and the corner your tile moves to.
     case participantGrid
+    /// ``ProfileCard``: its appearing, and each tap that opens the whole profile, with the profile redacted.
+    case profileCard
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -334,6 +336,7 @@ enum LoggedComponent: String, CaseIterable {
         case .profileSection: ProfileSectionEvents.category
         case .callControls: CallControlsEvents.category
         case .participantGrid: ParticipantGridEvents.category
+        case .profileCard: ProfileCardEvents.category
         }
     }
 

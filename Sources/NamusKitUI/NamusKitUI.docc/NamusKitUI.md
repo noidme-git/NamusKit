@@ -291,6 +291,7 @@ it's made of and what uses it.
 - ``FilterSheetTokens``
 - ``CallControlsTokens``
 - ``ParticipantGridTokens``
+- ``ProfileCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -587,6 +588,7 @@ it's made of and what uses it.
 - ``RequestActionBar``
 - ``RequestRow``
 - ``ProfileTile``
+- ``ProfileCard``
 - ``SafetyMenu``
 - ``ProfilePhotoGallery``
 - ``ProfileSection``

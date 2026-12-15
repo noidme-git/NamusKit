@@ -244,6 +244,8 @@ extension Theme {
         /// How a call's grid of people spaces its tiles and sizes your own and the row under someone shown large:
         /// ``ParticipantGrid``.
         public var participantGrid = ParticipantGridTokens()
+        /// How a person's card pads and spaces the details under the photos: ``ProfileCard``.
+        public var profileCard = ProfileCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

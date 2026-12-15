@@ -46,7 +46,7 @@ import SwiftUI
 ///
 /// - Made of: a ``Carousel`` with segments, a ``LoadedImage`` for each photo, and ``GatedContent`` around a concealed
 ///   one.
-/// - Used by: an app's profile screens and profile cards.
+/// - Used by: ``ProfileCard``, and an app's profile screens.
 public struct ProfilePhotoGallery: View {
     private let photos: [ProfileSummary.Photo]
     private let selection: Binding<Int>

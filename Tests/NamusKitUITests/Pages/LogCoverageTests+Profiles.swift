@@ -19,7 +19,18 @@ extension LogCoverageTests {
             .writes(.profilePhotoGallery)
         case .profileSection:
             .writes(.profileSection)
+        case .profileCard, .profileCardShort:
+            .writes(.profileCard)
         }
+    }
+
+    /// Draws a ``ProfileCard``, then opens the whole profile through the seam its button and its action call, and
+    /// returns what it writes.
+    static func driveProfileCard(_ log: Log) -> [Written] {
+        let profile = ProfileSummary(id: appText, name: appText, age: 30, headline: Text(verbatim: appText))
+        _ = Stage(ProfileCard(profile) {}.frame(width: 300, height: 560).log(log))
+        ProfileCardLook.expand(profile.id, events: ProfileCardEvents(log: log)) {}
+        return [Written(.debug, "appeared id=<redacted>"), Written(.info, "expandTapped id=<redacted>")]
     }
 
     /// Draws a ``RequestRow`` for a request received, then opens it and taps Accept through the seams its button and

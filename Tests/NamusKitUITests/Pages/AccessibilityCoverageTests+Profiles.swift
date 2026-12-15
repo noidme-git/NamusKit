@@ -30,6 +30,9 @@ extension AccessibilityCoverageTests {
         case .profileSection:
             // The title as a heading, the words, each fact as one element, the hidden one as Hidden, then the button.
             .element(FactRowLook.accessibility)
+        case .profileCard, .profileCardShort:
+            // One element, the details' words in order, with View profile as its action; the photos skipped.
+            .element(ProfileCardLook.accessibility(canExpand: true))
         }
     }
 }

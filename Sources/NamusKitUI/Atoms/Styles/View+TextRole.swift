@@ -20,12 +20,12 @@ extension View {
     ///   ``GatedContent``, ``LinkCard``, ``ListRow``, ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``,
     ///   ``NotificationRow``, ``NumberPad``, ``OptionSearchList``, ``OriginalPriceText``, ``ParticipantGrid``,
     ///   ``PaymentMethodRow``, ``PeoplePicker``, ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``,
-    ///   ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileTile``,
-    ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBar``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
-    ///   ``ReceiptRow``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``, ``RingGaugeStyle``,
-    ///   ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``, ``ShipmentTimeline``,
-    ///   ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``,
-    ///   ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
+    ///   ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``,
+    ///   ``ProfileTile``, ``QuantityStepper``, ``QuotaMeter``, ``QuoteBar``, ``QuoteBlock``, ``RangeSlider``,
+    ///   ``RatingIndicator``, ``ReceiptRow``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
+    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,
+    ///   ``ShipmentTimeline``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``,
+    ///   ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

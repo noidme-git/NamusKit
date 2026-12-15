@@ -120,7 +120,9 @@ struct StringCatalogTests {
         // A call's controls; Accept, Decline, Mute and Close are the kit's shared words.
         "End call", "Speaker", "Camera", "Flip", "Add people", "Call again",
         // A call's grid of people: VoiceOver's hints on a tile.
-        "Shows this person large", "Shows everyone again"
+        "Shows this person large", "Shows everyone again",
+        // A person's card: the button that opens the whole profile.
+        "View profile"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

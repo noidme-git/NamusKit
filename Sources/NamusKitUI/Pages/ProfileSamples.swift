@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row, a profile's tile, photo gallery and sections, and the safety menu.
+/// its row, a profile's tile, card, photo gallery and sections, and the safety menu.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -15,6 +15,8 @@ enum ProfileSample: String, CaseIterable {
     case profilePhotoGallery
     case profilePhotoGalleryConcealed
     case profileSection
+    case profileCard
+    case profileCardShort
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -114,6 +116,34 @@ struct ProfileSampleView: View {
                 ]
             ) {}
             .frame(width: Self.barWidth)
+        case .profileCard:
+            ProfileCard(Self.ravi) {}
+                .surface(.card)
+                .frame(width: Self.galleryWidth, height: Self.cardHeight)
+        case .profileCardShort:
+            // Too short for every detail: the facts and tags give way, the name stays.
+            ProfileCard(Self.ravi) {}
+                .surface(.card)
+                .frame(width: Self.galleryWidth, height: Self.galleryHeight)
         }
     }
+
+    /// A person with every detail a card shows, a visible photo and a concealed one.
+    private static let ravi = ProfileSummary(
+        id: "sample-card",
+        name: "Ravi",
+        age: 31,
+        headline: Text(verbatim: "Teaches music, cooks for friends"),
+        photos: Self.photos,
+        verifications: [.photo],
+        tags: ["Music", "Cooking", "Cricket"].map { Text(verbatim: $0) },
+        facts: [
+            Fact(id: "height", label: Text(verbatim: "Height"), value: .shown(Text(verbatim: "5′ 10″"))),
+            Fact(id: "work", label: Text(verbatim: "Work"), value: .shown(Text(verbatim: "Teacher")))
+        ],
+        highlights: [Highlight(Text(verbatim: "New here"), systemImage: "sparkles")],
+        distance: Measurement(value: 4, unit: .kilometers),
+        presence: .online
+    )
+    private static let cardHeight: CGFloat = 620
 }
