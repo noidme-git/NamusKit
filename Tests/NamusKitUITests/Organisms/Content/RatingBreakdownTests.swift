@@ -118,11 +118,15 @@ struct RatingBreakdownTests {
         )
     }
 
-    @Test("The space between its parts comes from its tokens, over the theme's")
+    @Test("Its padding and the space between its parts come from its tokens, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        #expect(RatingBreakdownTokens().padding(in: theme) == theme.spacing.medium)
         #expect(RatingBreakdownTokens().spacing(in: theme) == theme.spacing.small)
-        let custom = RatingBreakdownTokens(spacing: 5)
+        let custom = RatingBreakdownTokens(padding: 7, spacing: 5)
+        #expect(custom.padding(in: theme) == TokenSafety.length((7 * theme.density.scale).rounded()))
         #expect(custom.spacing(in: theme) == TokenSafety.length((5 * theme.density.scale).rounded()))
+        let layered = RatingBreakdownTokens(padding: 7).overridden(by: RatingBreakdownTokens(spacing: 5))
+        #expect(layered == custom, "an override keeps each value it leaves out")
     }
 }

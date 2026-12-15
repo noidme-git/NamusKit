@@ -21,7 +21,7 @@ import SwiftUI
 ///
 /// VoiceOver reads the average and the count, "Rated 4.3 out of 5, 1,204 ratings", then each bar as a button, "5 stars,
 /// 812 ratings, 67 percent", selected while it filters, then "Write a review". The numbers are in the person's locale.
-/// The space between its parts comes from ``RatingBreakdownTokens``.
+/// Its padding and the space between its parts come from ``RatingBreakdownTokens``.
 ///
 /// It writes to the log under "ui.rating-breakdown": at info a person tapping "Write a review". Each bar writes its own
 /// taps and selection under "ui.histogram-row", by its stars. Never a rating's words.
@@ -30,7 +30,7 @@ import SwiftUI
 /// that's a ``RatingPicker``.
 ///
 /// - Made of: a ``RatingIndicator``, a ``HistogramRow`` for each star level, and a `Button` in
-///   ``SecondaryButtonStyle``.
+///   ``SecondaryButtonStyle``, on the card `surface(_:)`.
 /// - Used by: an app's product, place and seller reviews.
 public struct RatingBreakdown: View {
     private let summary: RatingSummary
@@ -54,8 +54,8 @@ public struct RatingBreakdown: View {
 
     /// The breakdown.
     public var body: some View {
-        let spacing = theme.components.ratingBreakdown.spacing(in: theme)
-        VStack(alignment: .leading, spacing: spacing) {
+        let tokens = theme.components.ratingBreakdown
+        VStack(alignment: .leading, spacing: tokens.spacing(in: theme)) {
             RatingIndicator(summary)
             ForEach(RatingBreakdownLook.buckets(summary), id: \.self) { stars in
                 HistogramRow(
@@ -78,6 +78,8 @@ public struct RatingBreakdown: View {
                 .buttonStyle(.secondary)
             }
         }
+        .padding(tokens.padding(in: theme))
+        .surface(.card)
     }
 }
 
