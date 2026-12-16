@@ -160,6 +160,19 @@ enum ZoomableImageLook {
         isZoomed || canDismiss
     }
 
+    /// How many times its frame a picture is drawn at, for its load, where its zoom is in `band`, the band it settled
+    /// in or a pinch began in: the top of the band, and never past `maximum`, so the loader is asked for a sharper
+    /// picture once a zoom settles, and only where the band changed, never on each frame of a pinch.
+    static func drawScale(in band: ZoomBand, maximum: CGFloat) -> CGFloat {
+        let top: CGFloat = switch band {
+        case .fit: 1
+        case .upToTwice: 2
+        case .upToFourTimes: 4
+        case .beyondFourTimes: maximum
+        }
+        return min(top, max(maximum, 1))
+    }
+
     /// The magnifications VoiceOver's swipes step through: fitting, twice, and the most.
     static func levels(maximum: CGFloat) -> [CGFloat] {
         let maximum = max(maximum, 1)

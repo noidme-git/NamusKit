@@ -49,6 +49,7 @@ public struct LoadedImage: View {
     private let failure: LoadedImageFailure
     private let retries: Int
     private let clip: LoadedImageClip
+    private let drawScale: CGFloat
 
     /// Creates a loaded image.
     ///
@@ -64,14 +65,17 @@ public struct LoadedImage: View {
     /// Creates a loaded image whose failed load shows as `failure` says: the kit's own views that draw an image inside
     /// a control of theirs show the placeholder alone, so the control keeps every tap. A control that offers to try
     /// again counts its `retries`, each of which loads the image again; none by default. It's clipped as `clip` says:
-    /// as the theme's tokens say by default, or to its frame, for a view of the kit's that draws it edge to edge.
+    /// as the theme's tokens say by default, or to its frame, for a view of the kit's that draws it edge to edge. A
+    /// view of the kit's that draws it larger than its frame, as a zoom does, gives the `drawScale` it draws it at, so
+    /// the loader is asked for the pixels drawn: its frame's, at 1, by default.
     init(
         _ reference: ImageReference?,
         preview: ImageReference? = nil,
         contentMode: ContentMode = .fill,
         failure: LoadedImageFailure,
         retries: Int = 0,
-        clip: LoadedImageClip = .themed
+        clip: LoadedImageClip = .themed,
+        drawScale: CGFloat = 1
     ) {
         self.reference = reference
         self.preview = preview
@@ -79,6 +83,7 @@ public struct LoadedImage: View {
         self.failure = failure
         self.retries = retries
         self.clip = clip
+        self.drawScale = drawScale
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -94,13 +99,14 @@ public struct LoadedImage: View {
     /// The image, or what stands for it.
     public var body: some View {
         let tokens = theme.components.loadedImage
+        let scale = displayScale * LoadedImageRequest.drawn(drawScale)
         GeometryReader { proxy in
             let size = proxy.size
             let request = LoadedImageRequest(
                 referenceID: reference?.id,
                 previewID: preview?.id,
                 attempt: attempt + retries,
-                pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)
+                pixelSize: LoadedImageRequest.pixelSize(size, scale: scale)
             )
             content(size: size, tokens: tokens)
                 .frame(width: size.width, height: size.height)

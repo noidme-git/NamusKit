@@ -4,7 +4,9 @@ import SwiftUI
 /// A photo people zoom into and move around, full screen or in a viewer's page, and swipe down to close.
 ///
 /// It fills the frame it's given with a ``LoadedImage`` fitting inside it, clipped only by its frame, and the app's
-/// ``ImageLoader`` loads it as every image in the kit loads.
+/// ``ImageLoader`` loads it as every image in the kit loads. It asks the loader for the pixels it draws: its frame's
+/// while it fits, and, once a zoom settles in a band, as many more as the top of the band, up to the most it zooms, so
+/// a zoomed photo shows its detail; the picture showing stays while the sharper one loads.
 ///
 /// ```swift
 /// ZoomableImage(photo.reference, preview: photo.preview) {
@@ -93,9 +95,19 @@ public struct ZoomableImage: View {
         let maximum = theme.components.zoomableImage.resolvedMaximumScale
         let canDismiss = onDismiss != nil
         let reading = LoadedImageReading(picture, of: reference, hasLoader: loader != nil)
+        // The scale the zoom settled at, or a pinch began at, so a pinch in progress starts no load.
+        let drawScale = ZoomableImageLook.drawScale(in: pinch?.band ?? zoom.band, maximum: maximum)
         GeometryReader { proxy in
             let size = proxy.size
-            LoadedImage(reference, preview: preview, contentMode: .fit, failure: .retry, retries: retries, clip: .frame)
+            LoadedImage(
+                reference,
+                preview: preview,
+                contentMode: .fit,
+                failure: .retry,
+                retries: retries,
+                clip: .frame,
+                drawScale: drawScale
+            )
                 .frame(width: size.width, height: size.height)
                 .scaleEffect(zoom.scale)
                 .offset(zoom.offset)

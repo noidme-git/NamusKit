@@ -73,6 +73,12 @@ struct LoadedImageRequest: Hashable {
         CGSize(width: (size.width * scale).rounded(.up), height: (size.height * scale).rounded(.up))
     }
 
+    /// How many times its frame an image is drawn at, as a view that magnifies it says: `scale`, and never under 1,
+    /// since a view never draws it smaller than its frame; 1 for a scale that isn't a number.
+    static func drawn(_ scale: CGFloat) -> CGFloat {
+        scale.isFinite ? max(scale, 1) : 1
+    }
+
     /// Whether this asks for the same image as `previous`, in the same attempt, only at another size.
     func isResize(of previous: LoadedImageRequest?) -> Bool {
         guard let previous else { return false }
