@@ -59,6 +59,7 @@ extension LogCoverageTests {
         case avatarStack, receiptRow
         case timestampLine, callHeader, participantTile
         case scaleIndicator
+        case textButtonStyle
 
         /// Why it writes nothing.
         var reason: String {
@@ -173,6 +174,9 @@ extension LogCoverageTests {
             case .scaleIndicator:
                 "ScaleIndicator only shows where the app's value sits between two ends; nothing in it can be tapped, "
                     + "and the app writes the change that moves it."
+            case .textButtonStyle:
+                "TextButtonStyle only draws a button as its words in a tone; the action the app or the owning "
+                    + "component gives the button writes the tap."
             }
         }
     }
@@ -224,6 +228,8 @@ extension LogCoverageTests {
             .writes(.theme)
         case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
             .silent(.buttonStyles)
+        case .textButton, .textButtonDestructive, .textButtonDisabled:
+            .silent(.textButtonStyle)
         case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
              .iconButtonFloatingDisabled, .iconButtonOverMedia, .iconButtonWithTokens:
             .writes(.iconButton)

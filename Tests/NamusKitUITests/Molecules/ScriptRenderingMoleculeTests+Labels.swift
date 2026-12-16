@@ -43,7 +43,7 @@ extension ScriptRenderingMoleculeTests {
             // One digit more after the number: alike only if the number already ended in an ellipsis.
             let longer = try drawn(number * 10 + 1, locale: sample.nativeDigits)
             #expect(ScriptDrawing.differ(native, longer), "\(number) is cut short")
-            let latin = try drawn(number, locale: ScriptRenderingTests.latinDigits)
+            let latin = try drawn(number, locale: sample.latinDigits)
             #expect(ScriptDrawing.differ(native, latin), "\(number) is drawn in the script's digits")
         }
     }
@@ -65,7 +65,7 @@ extension ScriptRenderingMoleculeTests {
         }
         for (name, badge) in badges.prefix(2) {
             let native = try ScriptDrawing.draw(badge, textSize: textSize, locale: sample.nativeDigits)
-            let latin = try ScriptDrawing.draw(badge, textSize: textSize, locale: ScriptRenderingTests.latinDigits)
+            let latin = try ScriptDrawing.draw(badge, textSize: textSize, locale: sample.latinDigits)
             #expect(ScriptDrawing.differ(native, latin), "\(name) is drawn in the script's digits")
         }
     }

@@ -7,10 +7,11 @@ import SwiftUI
 /// The string is drawn as it is, in the theme's type with every character one width, sized by the body style unless
 /// ``CopyableTextTokens`` give another, and it wraps rather than being cut short. Beside it, the kit's borderless
 /// ``IconButton`` copies it; for a couple of seconds after, the button shows a checkmark in the success tone, the
-/// theme's success haptic plays, and VoiceOver announces "Copied". The string goes on this device's pasteboard only,
-/// never synced to the person's other devices, and on iOS it leaves the pasteboard after two minutes, as everything
-/// the kit copies does: long enough to paste it into a message or a form, short enough that it doesn't linger for
-/// other apps. The Mac's pasteboard has no such limit and keeps it until something else is copied.
+/// theme's success haptic plays, and VoiceOver announces "Copied". A tap swaps the copy symbol for the checkmark with
+/// the system's replace effect, or with a fade where motion is reduced. The string goes on this device's pasteboard
+/// only, never synced to the person's other devices, and on iOS it leaves the pasteboard after two minutes, as
+/// everything the kit copies does: long enough to paste it into a message or a form, short enough that it doesn't
+/// linger for other apps. The Mac's pasteboard has no such limit and keeps it until something else is copied.
 ///
 /// ```swift
 /// CopyableText("SAVE10")
@@ -68,7 +69,7 @@ public struct CopyableText: View {
                 action: copy
             )
             .controlSize(.small)
-            .contentTransition(.symbolEffect(.replace))
+            .motionSymbolSwap()
         }
         .viewAccessibility(CopyableTextLook.accessibility(text: text, label: label)) { (_: CopyableTextLook.Copy) in
             copy()

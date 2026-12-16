@@ -21,6 +21,12 @@ struct ScriptSample: CustomTestStringConvertible, Sendable {
     /// The script's digit seven, as `nativeDigits` writes 7.
     let seven: String
 
+    /// The sample's language with Latin digits: what ``nativeDigits`` writes, but for the digits, so a view drawn in
+    /// each differs only where it writes a number as the locale does.
+    var latinDigits: Locale {
+        Locale(identifier: "\(language)_IN@numbers=latn")
+    }
+
     var testDescription: String { language }
 
     /// Hindi, in Devanagari.
@@ -192,6 +198,13 @@ enum ScriptDrawing {
     /// The fewest pixels two drawings differ by for one to show something the other doesn't: a point's worth, more
     /// than rounding moves.
     nonisolated static let noticeableDifference = scale * scale
+
+    /// Whether a text drawn in a narrow space, with `narrow` pixels of ink, keeps the `ideal` pixels it draws at its
+    /// ideal width: all of them but the anti-aliasing where its lines break. Wrapped, it draws the same glyphs; cut
+    /// short to an ellipsis, it loses some.
+    nonisolated static func keepsInk(_ narrow: Int, of ideal: Int) -> Bool {
+        Double(narrow) >= Double(ideal) * 0.97
+    }
 
     /// Whether `one` and `other` look different: they're of different sizes, or more than ``noticeableDifference``
     /// of their pixels differ.

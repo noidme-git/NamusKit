@@ -15,9 +15,10 @@ enum ComponentDirection {
     /// A colour no theme draws with: the second probe.
     static let blue = SRGBColor(red: 0, green: 0, blue: 255)
 
-    /// Solid squares in `colour`, where a component shows the app's words.
-    static func probe(_ colour: SRGBColor) -> Text {
-        Text(verbatim: "■■■").foregroundStyle(Color(colour))
+    /// Solid squares in `colour`, three unless a test asks for another count, where a component shows the app's words.
+    /// Two probes of different lengths that line up in the middle don't also line up at an edge.
+    static func probe(_ colour: SRGBColor, squares: Int = 3) -> Text {
+        Text(verbatim: String(repeating: "■", count: squares)).foregroundStyle(Color(colour))
     }
 
     /// A photo all in `colour`, where a component shows the app's image, such as a face.
@@ -139,54 +140,6 @@ enum ComponentDirection {
             .environment(\.layoutDirection, direction)
         let pixels = try #require(OffscreenDrawing.image(of: drawn).flatMap(Pixels.init))
         return pixels.centreColumn(of: colour).map { $0 / Double(pixels.width) }
-    }
-}
-
-/// How the component tests check a component holding words in Hindi, Tamil and Telugu: drawn whole, inside its frame.
-@MainActor
-enum ComponentScripts {
-    /// A narrow phone's width less its margins, in points: the atoms' fixture, ``ScriptRenderingTests/narrowWidth``.
-    static let narrowWidth = ScriptRenderingTests.narrowWidth
-
-    /// Checks, as ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)`` does, that `title` shows whole in the
-    /// view `make` builds around it, on a narrow phone at `textSize`.
-    static func checkNarrowTitle(_ title: String, textSize: DynamicTypeSize, make: (Text) -> some View) throws {
-        try ScriptRenderingTests.checkTitle(title, textSize: textSize, width: narrowWidth, make: make)
-    }
-
-    /// Checks that `view`, at `textSize`, `width` points wide or at its ideal width, draws inside its own frame, in
-    /// the script's own digits where `locale` writes them.
-    static func expectInside(
-        _ view: some View,
-        textSize: DynamicTypeSize,
-        locale: Locale = Locale(identifier: "en_IN"),
-        width: CGFloat? = nil,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) throws {
-        let drawn = try ScriptDrawing.draw(view, textSize: textSize, locale: locale, width: width)
-        #expect(drawn.pixels.isVisible(inside: drawn.frame), sourceLocation: sourceLocation)
-        #expect(!drawn.overflows, "drawn outside its frame", sourceLocation: sourceLocation)
-    }
-
-    /// Checks that `view`'s numbers draw in the script's own digits, not Latin ones, and inside its frame, `width`
-    /// points wide or at its ideal width.
-    static func expectNativeDigits(
-        _ view: some View,
-        sample: ScriptSample,
-        textSize: DynamicTypeSize,
-        width: CGFloat? = nil,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) throws {
-        let native = try ScriptDrawing.draw(view, textSize: textSize, locale: sample.nativeDigits, width: width)
-        #expect(native.pixels.isVisible(inside: native.frame), sourceLocation: sourceLocation)
-        #expect(!native.overflows, "drawn outside its frame", sourceLocation: sourceLocation)
-        let latin = try ScriptDrawing.draw(
-            view,
-            textSize: textSize,
-            locale: ScriptRenderingTests.latinDigits,
-            width: width
-        )
-        #expect(ScriptDrawing.differ(native, latin), "drawn in the script's digits", sourceLocation: sourceLocation)
     }
 }
 
