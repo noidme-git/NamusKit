@@ -8,10 +8,11 @@ import SwiftUI
 /// the writer, the date and a ``VerificationBadge`` with its words; the words cut to a few lines with "Read more"; and
 /// the photos in a strip of small pictures. A tap on a photo shows the review's photos full screen, from that one, to
 /// zoom into and to change between. A tap on a video asks the app to play it, through `onPlayVideo`, as a
-/// ``ProductGallery``'s page does; without it, a video's frame shows full screen as a photo does. Given `isHelpful`, a
-/// "Helpful" chip counts the person among those the review helped while it's on, and the count, "12 people found this
-/// helpful", follows at once. Given `onReport`, a "Report" button asks the app to report it; once the app says the
-/// person has, "Reported" takes its place.
+/// ``ProductGallery``'s page does; without it, a video's frame shows full screen as a photo does. Full screen plays
+/// nothing, even given `onPlayVideo`: a video chosen there shows as its frame, and a hidden one opens there with its
+/// lock, never asking the app to play it. Given `isHelpful`, a "Helpful" chip counts the person among those the review
+/// helped while it's on, and the count, "12 people found this helpful", follows at once. Given `onReport`, a "Report"
+/// button asks the app to report it; once the app says the person has, "Reported" takes its place.
 ///
 /// ```swift
 /// ReviewRow(review, isHelpful: $isHelpful) {

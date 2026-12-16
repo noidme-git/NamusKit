@@ -177,12 +177,17 @@ struct ReviewRowTests {
         ReviewRowLook.open(0, of: Self.withVideo, onPlayVideo: play, events: events) { shown.append($0) }
         // A photo the app has just taken away opens nothing.
         ReviewRowLook.open(3, of: Self.withVideo, onPlayVideo: play, events: events) { shown.append($0) }
+        // A video the person may not see yet opens full screen with its lock, as a hidden photo does: never played.
+        var hidden = Self.withVideo
+        hidden.photos[2].image = nil
+        ReviewRowLook.open(2, of: hidden, onPlayVideo: play, events: events) { shown.append($0) }
         #expect(played == [2])
-        #expect(shown == [2, 0])
+        #expect(shown == [2, 0, 2])
         #expect(log.written == [
             Written(.info, "videoTapped review=<redacted> index=2"),
             Written(.info, "photoOpened review=<redacted> index=2"),
-            Written(.info, "photoOpened review=<redacted> index=0")
+            Written(.info, "photoOpened review=<redacted> index=0"),
+            Written(.info, "photoOpened review=<redacted> index=2")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("review-1") || $0.message.contains("clip") })
     }

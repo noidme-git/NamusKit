@@ -9,7 +9,9 @@ import SwiftUI
 /// screen, as a ``ZoomableImage`` the person pinches, double taps and pans, with the strip to change photos, and
 /// closes with its X button, a swipe down or VoiceOver's escape; the page shown full screen is the one showing after.
 /// A tap on a video asks the app to play it, through `onPlayVideo`; without it, a video's frame shows full screen as a
-/// photo does. With one picture there's no strip.
+/// photo does. Full screen plays nothing, even given `onPlayVideo`: a video chosen there, from the strip, shows as its
+/// frame. A hidden video, one the person may not see yet, opens full screen with its lock, as a hidden photo does,
+/// never asking the app to play it. With one picture there's no strip.
 ///
 /// ```swift
 /// @State private var page = 0

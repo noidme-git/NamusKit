@@ -4,7 +4,8 @@ import SwiftUI
 ///
 /// The app makes one for each picture it shows, with an identifier that outlives the item's place among the others.
 /// A video's `image` is the frame the app shows for it; the kit never plays a video, the app does when it's asked. A
-/// nil `image` is a picture the person may not see yet, which shows a lock, as ``LoadedImage`` shows one.
+/// nil `image` is a picture the person may not see yet, which shows a lock, as ``LoadedImage`` shows one: a hidden
+/// video is never asked to play, and opens full screen with its lock, as a hidden photo does.
 ///
 /// ```swift
 /// let items = listing.media.map { media in
@@ -59,9 +60,10 @@ extension GalleryItem {
 
     /// What opening it does, wherever a person opens it, a gallery's page or a review's photo: a video plays where the
     /// app can play it (`canPlayVideo`); a photo, or a video the app doesn't play, shows full screen, the video as its
-    /// frame.
+    /// frame; and a video the person may not see yet, whose `image` is nil, shows full screen as a hidden photo does,
+    /// with its lock, never playing.
     func opening(canPlayVideo: Bool) -> Opening {
-        kind.isVideo && canPlayVideo ? .playVideo : .showFullScreen
+        kind.isVideo && canPlayVideo && image != nil ? .playVideo : .showFullScreen
     }
 }
 
