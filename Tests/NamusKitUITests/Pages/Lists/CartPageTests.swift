@@ -1,0 +1,112 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// The cart: its totals and every fee in them, the way to free delivery, a coupon, lines saved for later, a line
+/// that's sold out, what it writes, and its drawing in both directions.
+@MainActor
+struct CartPageTests {
+    @Test("Three lines add up, with what's saved on the MRP, the delivery fee, and what's left to free delivery")
+    func totals() {
+        let cart = CartContents(.lines)
+        #expect(cart.items.count == 3)
+        #expect(cart.subtotal == 1_347)
+        #expect(cart.savings == 400)
+        #expect(cart.delivery == CartContents.deliveryFee)
+        #expect(cart.total == 1_347 + CartContents.deliveryFee)
+        #expect(cart.toFreeDelivery == CartContents.freeDeliveryFrom - 1_347)
+        #expect(abs(cart.deliveryProgress - 1_347.0 / 1_499.0) < 0.000_1)
+        #expect(cart.breakdown.map(\.id) == ["items", "discount", "delivery"])
+    }
+
+    @Test("A quantity changed changes the totals, and past the threshold delivery is free")
+    func quantity() throws {
+        var cart = CartContents(.lines)
+        let bottle = try #require(cart.items.first { $0.product.name == "Steel water bottle" })
+        cart[quantity: bottle.id] = 2
+        #expect(cart[quantity: bottle.id] == 2)
+        #expect(cart.subtotal == 1_347 + bottle.product.price)
+        #expect(cart.delivery == 0)
+        #expect(cart.toFreeDelivery == 0)
+        #expect(cart.deliveryProgress == 1)
+    }
+
+    @Test("The coupon's code takes its amount off; a code that isn't known is turned down in plain words")
+    func coupon() {
+        var cart = CartContents(.lines)
+        cart.apply(SampleShop.couponCode)
+        #expect(cart.coupon == .applied(message: nil))
+        #expect(cart.total == 1_347 + CartContents.deliveryFee - CartContents.couponAmount)
+        #expect(cart.breakdown.map(\.id) == ["items", "discount", "coupon", "delivery"])
+        cart.removeCoupon()
+        #expect(cart.coupon == .unapplied)
+        cart.apply("NOTACODE")
+        #expect(cart.total == 1_347 + CartContents.deliveryFee)
+        guard case .rejected(.invalid, _) = cart.coupon else {
+            Issue.record("an unknown code isn't turned down as not valid: \(cart.coupon)")
+            return
+        }
+    }
+
+    @Test("A price that changed since the line was added shows what it was")
+    func priceChanged() throws {
+        let cart = CartContents(.priceChanged)
+        let changed = try #require(cart.items.first { $0.previousPrice != nil })
+        #expect(changed.line.previousPrice != nil)
+        #expect(changed.previousPrice != changed.product.price)
+    }
+
+    @Test("A sold-out line keeps checkout from going on until it's saved for later or removed")
+    func soldOut() throws {
+        var cart = CartContents(.outOfStock)
+        #expect(cart.hasUnavailable)
+        #expect(!cart.canCheckout)
+        let soldOut = try #require(cart.items.first { !$0.stock.isAvailable })
+        let available = cart.items.filter(\.stock.isAvailable)
+        #expect(cart.subtotal == available.reduce(0) { $0 + $1.product.price * Decimal($1.quantity) })
+        cart.saveForLater(soldOut.id)
+        #expect(cart.canCheckout)
+        #expect(cart.saved.contains { $0.id == soldOut.id })
+        cart.moveToCart(soldOut.id)
+        #expect(cart.items.contains { $0.id == soldOut.id })
+        cart.remove(soldOut.id)
+        #expect(!cart.items.contains { $0.id == soldOut.id })
+        #expect(cart.canCheckout)
+    }
+
+    @Test("An empty cart shows the empty content; loading shows placeholders")
+    func phases() {
+        #expect(CartContents(.lines).phase == .loaded)
+        #expect(CartContents(.empty).phase == .empty)
+        #expect(CartContents(.loading).phase == .loading)
+    }
+
+    @Test("Each state is drawn under its template's phase, and nothing written carries the shop's words", arguments: [
+        (CartState.lines, "appeared phase=loaded"),
+        (.priceChanged, "appeared phase=loaded"),
+        (.outOfStock, "appeared phase=loaded"),
+        (.empty, "appeared phase=empty"),
+        (.loading, "appeared phase=loading")
+    ])
+    func states(state: CartState, appeared: String) {
+        let entries = PageChecks.entries(of: NavigationStack { CartPage(state: state) })
+        let written = PageChecks.written(entries, in: ListTemplateEvents.category)
+        #expect(written.first == LogCoverageTests.Written(.notice, appeared))
+        PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.shopWords + ["1347", "1,347", "1396"])
+    }
+
+    @Test("Each state draws inside a phone's screen, left to right and right to left", arguments: CartState.allCases)
+    func draws(state: CartState) throws {
+        try PageChecks.expectDraws(CartPage(state: state))
+    }
+
+    @Test("VoiceOver reads the cart as its template's container, with its bar of actions")
+    func accessibility() {
+        let applied = AppliedAccessibilityReading.values(
+            in: CartPage(state: .lines).frame(width: PageChecks.width, height: PageChecks.height)
+        )
+        #expect(applied.contains(TemplateFrameLook.frame))
+        #expect(applied.contains(ActionBarLook.accessibility))
+    }
+}
