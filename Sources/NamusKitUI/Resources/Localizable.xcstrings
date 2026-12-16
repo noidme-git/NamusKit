@@ -7817,6 +7817,35 @@
         }
       }
     },
+    "form-template.problem %@ %@" : {
+      "comment" : "A line of the list at the top of a form people tried to save, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        }
+      }
+    },
     "form-template.problems %lld" : {
       "comment" : "The heading of a list at the top of a form people tried to save, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
       "localizations" : {

@@ -229,8 +229,8 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``FormTemplate`` with two fields in error and saves through its bar's proxy, then hides it; then ends a
-    /// save each way and answers leaving each way, through the seams its views call.
+    /// Draws a ``FormTemplate`` with two fields in error and saves through its bar's proxy, then hides it; then saves
+    /// with a save that works and one that throws, and answers leaving each way, through the seams its views call.
     static func driveFormTemplate(_ log: Log) -> [Written] {
         let kept = KeptFormProxy()
         func form(isShown: Bool = true) -> some View {
@@ -244,8 +244,11 @@ extension LogCoverageTests {
         kept.proxy?.save()
         stage.show(form(isShown: false))
         let events = FormTemplateEvents(log: log)
-        events.saved()
-        events.saveFailed(FormSaveFailure.offline)
+        // Saves that don't wait end as they start.
+        FormTemplateLook.save(HeldValue(FormSaveState()).binding, problemCount: 0, events: events, save: {})
+        FormTemplateLook.save(HeldValue(FormSaveState()).binding, problemCount: 0, events: events) {
+            throw FormSaveFailure.offline
+        }
         FormTemplateLook.answer(discards: false, events: events) {}
         FormTemplateLook.answer(discards: true, events: events) {}
         return [
@@ -253,7 +256,9 @@ extension LogCoverageTests {
             Written(.info, "saveTapped"),
             Written(.warning, "validationFailed fieldCount=2"),
             Written(.notice, "disappeared"),
+            Written(.info, "saveTapped"),
             Written(.info, "saved"),
+            Written(.info, "saveTapped"),
             Written(.error, "saveFailed error=FormSaveFailure.offline"),
             Written(.info, "discardCancelled"),
             Written(.info, "discardConfirmed")

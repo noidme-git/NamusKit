@@ -181,7 +181,7 @@ struct TemplateSampleView: View {
             FormTemplate(
                 focus: $focus,
                 fields: [TemplateSampleField.name, .email],
-                problems: [FormProblem(TemplateSampleField.email, Self.emailProblem)],
+                problems: [FormProblem(TemplateSampleField.email, name: Text(verbatim: "Email"), Self.emailProblem)],
                 hasChanges: true
             ) {
                 Section {
