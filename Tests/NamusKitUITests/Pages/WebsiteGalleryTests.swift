@@ -313,6 +313,7 @@ extension WebsiteGalleryTests {
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
         "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu",
         "profile.profilePhotoGallery", "profile.profilePhotoGalleryConcealed", "profile.profileSection",
-        "profile.profileCard", "profile.profileCardShort"
+        "profile.profileCard", "profile.profileCardShort",
+        "profile.verificationList"
     ]
 }

@@ -248,6 +248,8 @@ enum LoggedComponent: String, CaseIterable {
     /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
     /// their kind.
     case mediaViewer
+    /// ``VerificationList``: how many checks are verified as it appears and changes, and each tap to verify.
+    case verificationList
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -366,6 +368,7 @@ enum LoggedComponent: String, CaseIterable {
         case .pollCard: PollCardEvents.category
         case .locationCard: LocationCardEvents.category
         case .mediaViewer: MediaViewerEvents.category
+        case .verificationList: VerificationListEvents.category
         }
     }
 }

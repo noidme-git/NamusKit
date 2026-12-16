@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row, a profile's tile, card, photo gallery and sections, and the safety menu.
+/// its row, a profile's tile, card, photo gallery and sections, the safety menu, and a person's own checks.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -17,6 +17,7 @@ enum ProfileSample: String, CaseIterable {
     case profileSection
     case profileCard
     case profileCardShort
+    case verificationList
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -125,8 +126,24 @@ struct ProfileSampleView: View {
             ProfileCard(Self.ravi) {}
                 .surface(.card)
                 .frame(width: Self.galleryWidth, height: Self.galleryHeight)
+        case .verificationList:
+            VerificationList(Self.checks) { _ in }
+                .frame(width: Self.barWidth)
         }
     }
+
+    /// A person's own checks, one in each status.
+    private static let checks: [VerificationList.Item] = [
+        .init(Text(verbatim: "Photo"), kind: .photo, status: .verified),
+        .init(
+            Text(verbatim: "Government ID"),
+            kind: .identity,
+            status: .pending,
+            detail: Text(verbatim: "Usually a day")
+        ),
+        .init(Text(verbatim: "Phone number"), kind: .phone, status: .notStarted),
+        .init(Text(verbatim: "Email"), kind: .email, status: .failed, detail: Text(verbatim: "The link expired"))
+    ]
 
     /// A person with every detail a card shows, a visible photo and a concealed one.
     private static let ravi = ProfileSummary(

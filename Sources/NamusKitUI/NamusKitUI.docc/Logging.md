@@ -155,6 +155,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.location-card` | ``LocationCard`` | `appeared` and `phaseChanged` at debug, with the phase (place, live, ended); `opened` and `stopTapped` at info; never the place's name or address, a distance, or where anyone is |
 | `ui.media-viewer` | ``MediaViewer`` | `shown` at notice, with the index and the count, and `dismissed` at notice, with how, `closeButton`, `picture` or `escape`; `chromeToggled` at info, with whether the bars show; `actionTapped` at info, with the action's kind and the index; `page` at debug, with the index it rested on; its pages, photos and caption write their own; never an item's words, its identifier or what it shows |
 | `ui.media-mosaic` | ``MediaMosaic`` | `opened` at info, with the tile's position; its tiles write their own; never an item's identifier or what it shows |
+| `ui.verification-list` | ``VerificationList`` | `shown` at debug, with how many checks are verified and how many there are, as it appears and as that changes; `verifyTapped` at info, with the kind: the kit's name for its own kinds, `custom` and the redacted identifier for an app's; never the app's words |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

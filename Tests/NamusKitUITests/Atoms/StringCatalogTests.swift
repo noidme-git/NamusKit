@@ -140,7 +140,9 @@ struct StringCatalogTests {
         // A poll's card.
         "Select one", "Select one or more", "Poll closed", "View votes",
         // A shared location's card.
-        "Live until %@", "Updated %@", "Live location ended", "Stop sharing"
+        "Live until %@", "Updated %@", "Live location ended", "Stop sharing",
+        // A person's own checks.
+        "Verify"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -191,7 +193,10 @@ struct StringCatalogTests {
         // A badge on a profile not seen yet: "New" is also a verb's word, as in a new message.
         "profile-tile.new": "New",
         // The menu of where a call's sound goes: "Audio" is also a kind of content.
-        "call-controls.audio": "Audio"
+        "call-controls.audio": "Audio",
+        // Where a person's own check stands: "Verified" also marks someone else's check, as a badge's words do.
+        "verification-status.verified": "Verified", "verification-status.pending": "In review",
+        "verification-status.not-started": "Not verified", "verification-status.failed": "Couldn't verify"
     ]
 
     let catalog: StringCatalog

@@ -33,6 +33,9 @@ extension AccessibilityCoverageTests {
         case .profileCard, .profileCardShort:
             // One element, the details' words in order, with View profile as its action; the photos skipped.
             .element(ProfileCardLook.accessibility(canExpand: true))
+        case .verificationList:
+            // Each row one element: the check's name, the app's line, where it stands, then its action, as a button.
+            .element(VerificationListLook.statusAccessibility(.verified))
         }
     }
 }

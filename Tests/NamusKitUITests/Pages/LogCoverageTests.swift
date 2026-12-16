@@ -315,6 +315,7 @@ extension LogCoverageTests {
         case .pollCard: drivePollCard(log)
         case .locationCard: driveLocationCard(log)
         case .mediaViewer: driveMediaViewer(log)
+        case .verificationList: driveVerificationList(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

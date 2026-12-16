@@ -11245,6 +11245,35 @@
         }
       }
     },
+    "Verify" : {
+      "comment" : "At the end of a row in a list of a person's own checks, such as their phone number, that they haven't started: a tap starts the check.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించండి"
+          }
+        }
+      }
+    },
     "Video off" : {
       "comment" : "VoiceOver's words for a person's tile in a call, after their name: they turned their camera off.",
       "localizations" : {
@@ -13638,6 +13667,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "టైప్ చేస్తున్నారు…"
+          }
+        }
+      }
+    },
+    "verification-status.failed" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their photos: it didn't pass, and they can try again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't verify"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित नहीं हो सका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்க முடியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించలేకపోయాము"
+          }
+        }
+      }
+    },
+    "verification-status.not-started" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their email address: they haven't started it yet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்படவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడలేదు"
+          }
+        }
+      }
+    },
+    "verification-status.pending" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their ID: it was started and is waiting to be reviewed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In review"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समीक्षा में"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மதிப்பாய்வில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సమీక్షలో ఉంది"
+          }
+        }
+      }
+    },
+    "verification-status.verified" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their phone number: it passed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడింది"
           }
         }
       }

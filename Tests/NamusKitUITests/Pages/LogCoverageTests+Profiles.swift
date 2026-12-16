@@ -21,7 +21,27 @@ extension LogCoverageTests {
             .writes(.profileSection)
         case .profileCard, .profileCardShort:
             .writes(.profileCard)
+        case .verificationList:
+            .writes(.verificationList)
         }
+    }
+
+    /// Draws a ``VerificationList``, which writes how many checks are verified, then taps Verify on a check of the
+    /// app's own through the seam its rows call, and returns what it writes.
+    static func driveVerificationList(_ log: Log) -> [Written] {
+        let kind = VerificationKind.custom(id: appText, title: Text(verbatim: appText), systemImage: "shield")
+        let items = [
+            VerificationList.Item(Text(verbatim: appText), kind: .phone, status: .verified),
+            VerificationList.Item(
+                Text(verbatim: appText),
+                kind: kind,
+                status: .notStarted,
+                detail: Text(verbatim: appText)
+            )
+        ]
+        _ = Stage(VerificationList(items) { _ in }.frame(width: 360).log(log))
+        VerificationListLook.verify(kind, events: VerificationListEvents(log: log)) { _ in }
+        return [Written(.debug, "shown verified=1 total=2"), Written(.info, "verifyTapped kind=custom id=<redacted>")]
     }
 
     /// Draws a ``ProfileCard``, then opens the whole profile through the seam its button and its action call, and

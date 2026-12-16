@@ -614,3 +614,4 @@ it's made of and what uses it.
 - ``SafetyMenu``
 - ``ProfilePhotoGallery``
 - ``ProfileSection``
+- ``VerificationList``

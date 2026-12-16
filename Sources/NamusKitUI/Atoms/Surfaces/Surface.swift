@@ -50,7 +50,8 @@ extension View {
     ///   ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``,
     ///   ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``, ``SearchField``,
     ///   ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``,
-    ///   ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``, ``VoiceClipPlayer``,
+    ///   ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``, ``VerificationList``,
+    ///   ``VoiceClipPlayer``,
     ///   `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
