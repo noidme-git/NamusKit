@@ -1681,6 +1681,35 @@
         }
       }
     },
+    "%lld of %lld match" : {
+      "comment" : "Under the title of a breakdown of how well something matches what a person asked for, such as a profile against their partner preferences: how many of the criteria match, then how many there are. Use %1$lld and %2$lld to change their order.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld match"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld में से %1$lld मेल खाते हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld-இல் %1$lld பொருந்துகின்றன"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld లో %1$lld సరిపోలాయి"
+          }
+        }
+      }
+    },
     "%lld people found this helpful" : {
       "comment" : "Under a review: how many people said it helped them, the person reading among them once they have, such as 12 people found this helpful.",
       "localizations" : {
@@ -5655,6 +5684,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పాస్‌వర్డ్‌ను దాచు"
+          }
+        }
+      }
+    },
+    "Hides the criteria" : {
+      "comment" : "VoiceOver's hint for the header of a breakdown of how well something matches what a person asked for, while its criteria show: activating it hides them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides the criteria"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मापदंड छिपाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவுகோல்களை மறைக்கும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రమాణాలను దాచిపెడుతుంది"
           }
         }
       }
@@ -9795,6 +9853,35 @@
         }
       }
     },
+    "Shows the criteria" : {
+      "comment" : "VoiceOver's hint for the header of a breakdown of how well something matches what a person asked for, while its criteria are hidden: activating it shows them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the criteria"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मापदंड दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவுகோல்களைக் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రమాణాలను చూపిస్తుంది"
+          }
+        }
+      }
+    },
     "Shows the details" : {
       "comment" : "VoiceOver's hint for a step of an order's history with details: activating it shows them.",
       "localizations" : {
@@ -12971,6 +13058,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "తెరువు"
+          }
+        }
+      }
+    },
+    "match-status.differs" : {
+      "comment" : "VoiceOver's reading of a criterion, such as a diet, that differs from what someone asked for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doesn't match"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मेल नहीं खाता"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பொருந்தவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సరిపోలలేదు"
+          }
+        }
+      }
+    },
+    "match-status.matches" : {
+      "comment" : "VoiceOver's reading of a criterion, such as an age range, that matches what was asked for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मेल खाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பொருந்துகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సరిపోలుతుంది"
+          }
+        }
+      }
+    },
+    "match-status.unknown" : {
+      "comment" : "VoiceOver's reading of a criterion, such as smoking, where it isn't known whether it matches what a person asked for, as when the other side hasn't shared it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not known"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पता नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தெரியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తెలియదు"
           }
         }
       }

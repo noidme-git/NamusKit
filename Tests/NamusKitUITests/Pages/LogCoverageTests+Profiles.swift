@@ -23,7 +23,20 @@ extension LogCoverageTests {
             .writes(.profileCard)
         case .verificationList:
             .writes(.verificationList)
+        case .matchBreakdown, .matchBreakdownNoScore:
+            .writes(.matchBreakdown)
         }
+    }
+
+    /// Draws a ``MatchBreakdown``, which writes nothing as it shows, then hides its criteria through the seam its
+    /// header calls, and returns what it writes.
+    static func driveMatchBreakdown(_ log: Log) -> [Written] {
+        let criterion = MatchBreakdown.Criterion(id: appText, title: Text(verbatim: appText), match: .matches)
+        _ = Stage(MatchBreakdown(Text(verbatim: appText), score: 0.5, criteria: [criterion]).frame(width: 340).log(log))
+        let motion = ResolvedTheme(theme: .solid, settings: .standard).motion
+        let isExpanded = HeldValue(true)
+        MatchBreakdownLook.toggle(isExpanded.binding, motion: motion, events: MatchBreakdownEvents(log: log))
+        return [Written(.info, "criteriaToggled isExpanded=false")]
     }
 
     /// Draws a ``VerificationList``, which writes how many checks are verified, then taps Verify on a check of the

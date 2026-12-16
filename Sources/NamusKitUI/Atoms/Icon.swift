@@ -25,7 +25,7 @@ import SwiftUI
 ///   ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
-///   ``InlineNotice``, ``LocationCard``,
+///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,
 ///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``ParticipantTile``, ``PermissionPrompt``,
 ///   ``PhoneField``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``ProfileCard``, ``ProfileTile``,
 ///   ``QuoteBar``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row, a profile's tile, card, photo gallery and sections, the safety menu, and a person's own checks.
+/// its row, a profile's tile, card, photo gallery and sections, the safety menu, a person's own checks, and how well a
+/// profile matches what a person asked for.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -18,6 +19,8 @@ enum ProfileSample: String, CaseIterable {
     case profileCard
     case profileCardShort
     case verificationList
+    case matchBreakdown
+    case matchBreakdownNoScore
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -129,8 +132,21 @@ struct ProfileSampleView: View {
         case .verificationList:
             VerificationList(Self.checks) { _ in }
                 .frame(width: Self.barWidth)
+        case .matchBreakdown:
+            MatchBreakdown(Text(verbatim: "Your preferences"), score: 0.78, criteria: Self.criteria)
+                .frame(width: Self.barWidth)
+        case .matchBreakdownNoScore:
+            MatchBreakdown(Text(verbatim: "What they're looking for"), criteria: Array(Self.criteria.prefix(2)))
+                .frame(width: Self.barWidth)
         }
     }
+
+    /// What a person asked for, against a profile: one criterion that matches, one that doesn't, one not known.
+    static let criteria: [MatchBreakdown.Criterion] = [
+        .init(id: "age", title: Text(verbatim: "Age"), detail: Text(verbatim: "28 to 32"), match: .matches),
+        .init(id: "diet", title: Text(verbatim: "Diet"), detail: Text(verbatim: "Vegetarian"), match: .differs),
+        .init(id: "smoking", title: Text(verbatim: "Smoking"), match: .unknown)
+    ]
 
     /// A person's own checks, one in each status.
     private static let checks: [VerificationList.Item] = [

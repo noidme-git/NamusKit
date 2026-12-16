@@ -252,6 +252,8 @@ enum LoggedComponent: String, CaseIterable {
     case verificationList
     /// ``FindBar``: how many matches there are, in bands, and each step, with how it was asked for.
     case findBar
+    /// ``MatchBreakdown``: a person hiding or showing the criteria.
+    case matchBreakdown
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -372,6 +374,7 @@ enum LoggedComponent: String, CaseIterable {
         case .mediaViewer: MediaViewerEvents.category
         case .verificationList: VerificationListEvents.category
         case .findBar: FindBarEvents.category
+        case .matchBreakdown: MatchBreakdownEvents.category
         }
     }
 }

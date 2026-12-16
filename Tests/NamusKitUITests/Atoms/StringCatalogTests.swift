@@ -144,7 +144,9 @@ struct StringCatalogTests {
         // A person's own checks.
         "Verify",
         // The bar that finds words in a conversation or a page.
-        "Find", "Previous result", "Next result", "Result %lld of %lld"
+        "Find", "Previous result", "Next result", "Result %lld of %lld",
+        // How well something matches what a person asked for.
+        "%lld of %lld match", "Hides the criteria", "Shows the criteria"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -198,7 +200,10 @@ struct StringCatalogTests {
         "call-controls.audio": "Audio",
         // Where a person's own check stands: "Verified" also marks someone else's check, as a badge's words do.
         "verification-status.verified": "Verified", "verification-status.pending": "In review",
-        "verification-status.not-started": "Not verified", "verification-status.failed": "Couldn't verify"
+        "verification-status.not-started": "Not verified", "verification-status.failed": "Couldn't verify",
+        // How a criterion matches what a person asked for: "Matches" is also a noun, the plural of a match.
+        "match-status.matches": "Matches", "match-status.differs": "Doesn't match",
+        "match-status.unknown": "Not known"
     ]
 
     let catalog: StringCatalog

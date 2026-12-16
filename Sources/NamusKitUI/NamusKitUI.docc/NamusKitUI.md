@@ -615,6 +615,7 @@ it's made of and what uses it.
 - ``ProfilePhotoGallery``
 - ``ProfileSection``
 - ``VerificationList``
+- ``MatchBreakdown``
 
 ### Organisms: finding
 

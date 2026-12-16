@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the profile samples.
-    static func profileReading(of sample: ProfileSample) -> Reading {
+    static func profileReading(of sample: ProfileSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .requestActionBarNotSent, .requestActionBarReceived, .requestActionBarSent, .requestActionBarAccepted:
             // Where the request stands and the save toggle first, each its own element; then the buttons.
@@ -36,6 +36,9 @@ extension AccessibilityCoverageTests {
         case .verificationList:
             // Each row one element: the check's name, the app's line, where it stands, then its action, as a button.
             .element(VerificationListLook.statusAccessibility(.verified))
+        case .matchBreakdown, .matchBreakdownNoScore:
+            // The header as a button, with the score as a percentage where there's one; each criterion one element.
+            .element(MatchBreakdownLook.criterionAccessibility(ProfileSampleView.criteria[0]))
         }
     }
 }
