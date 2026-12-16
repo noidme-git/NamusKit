@@ -246,6 +246,7 @@ extension WebsiteGalleryTests {
         "content.factList", "content.factListCollapsed", "content.factRow", "content.factRowConcealed",
         "content.factRowEmphasized", "content.tagList", "content.tagListPlain",
         "input.chipGroup", "input.chipGroupScrolling", "input.choiceGroup", "input.choiceGroupMultiple",
+        "input.facetSectionCounts", "input.facetSectionToggle",
         "input.filterBar", "input.filterToken", "input.optionSearchList", "input.optionSearchListSingle",
         "input.paymentMethodRow", "input.pollOptionRow",
         "input.pollOptionRowResults", "input.suggestionChips", "input.swatchPicker", "input.swatchPickerOverflow",

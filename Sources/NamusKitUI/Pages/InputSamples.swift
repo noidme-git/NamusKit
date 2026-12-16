@@ -28,6 +28,8 @@ enum InputSample: String, CaseIterable {
     case variantPicker
     case variantPickerMissing
     case facetSection
+    case facetSectionCounts
+    case facetSectionToggle
     case facetSectionRange
     case facetSectionRating
     case facetSectionSearchable
@@ -166,6 +168,12 @@ struct InputSampleView: View {
         case .facetSection:
             FacetSection(Self.facets[0], selection: .constant(Self.filters))
                 .frame(width: Self.rowWidth)
+        case .facetSectionCounts:
+            FacetSection(Self.fabric, selection: .constant(FilterSelection()))
+                .frame(width: Self.rowWidth)
+        case .facetSectionToggle:
+            FacetSection(Self.facets[1], selection: .constant(Self.filters))
+                .frame(width: Self.rowWidth)
         case .facetSectionRange:
             FacetSection(Self.price, selection: .constant(Self.facetChoices))
                 .frame(width: Self.rowWidth)
@@ -248,6 +256,12 @@ struct InputSampleView: View {
         ], allowsMultiple: true)),
         FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
     ]
+    /// Fabrics, each with how many results it has, the one with none disabled.
+    static let fabric = FilterFacet(id: "fabric", title: Text(verbatim: "Fabric"), kind: .options([
+        FilterFacet.Option(id: "cotton", title: Text(verbatim: "Cotton"), count: 128),
+        FilterFacet.Option(id: "linen", title: Text(verbatim: "Linen"), count: 42),
+        FilterFacet.Option(id: "silk", title: Text(verbatim: "Silk"), count: 0, isEnabled: false)
+    ], allowsMultiple: true))
     static let languages = [
         FilterFacet.Option(id: "any", title: Text(verbatim: "Doesn't matter"), isExclusive: true),
         FilterFacet.Option(id: "hindi", title: Text(verbatim: "Hindi"), searchTerms: ["Hindi", "हिन्दी"]),

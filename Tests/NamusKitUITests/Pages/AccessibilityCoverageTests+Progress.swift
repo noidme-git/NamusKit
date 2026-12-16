@@ -169,6 +169,11 @@ extension AccessibilityCoverageTests {
             ))
         case .facetSectionRating:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .facetSectionCounts:
+            // Each chip reads its count after its title, and Voice Control answers to the title alone.
+            .element(ChipGroupLook.chipAccessibility(isUnavailable: false, countedTitle: Text(verbatim: "Cotton")))
+        case .facetSectionToggle:
+            .system("A toggle facet is the system's switch, named by the facet's title, with no heading above it")
         case .facetSectionSearchable:
             .element(FacetSectionLook.listAccessibility(title: Text(verbatim: "Mother tongue"), summary: .several(2)))
         }

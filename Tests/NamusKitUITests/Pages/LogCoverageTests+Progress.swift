@@ -205,7 +205,8 @@ extension LogCoverageTests {
             .writes(.optionSearchList)
         case .variantPicker, .variantPickerMissing:
             .writes(.variantPicker)
-        case .facetSection, .facetSectionRange, .facetSectionRating, .facetSectionSearchable:
+        case .facetSection, .facetSectionCounts, .facetSectionToggle, .facetSectionRange, .facetSectionRating,
+             .facetSectionSearchable:
             .writes(.facetSection)
         }
     }
