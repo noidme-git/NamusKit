@@ -9,7 +9,8 @@ import SwiftUI
 /// `.extraLarge`, and grows with Dynamic Type up to half as large again. The gauge's label sits below it in the theme's
 /// footnote type and the secondary text colour, and the current value's label inside it, in the caption type,
 /// shrinking to fit the square inside the ring as far as 60% of its size; where it can't fit even then, as a long
-/// label in a small ring, it doesn't show.
+/// label in a small ring, it doesn't show. The label's words meet the gauge's bottom, so it keeps room below them for
+/// the marks Devanagari, Tamil and Telugu draw past a line's box, as ``TextMarkRoom`` keeps.
 ///
 /// ```swift
 /// Gauge(value: completeness) {
@@ -46,7 +47,7 @@ import SwiftUI
 /// the app hasn't worked out: the kit doesn't make one up.
 ///
 /// - Made of: the kit's ring renderer, filled to the value in the track's colours, the value's label inside, and the
-///   label below in a text role.
+///   label below in a text role, with ``TextMarkRoom`` below it.
 /// - Used by: ``CompletenessCard``, and an app's scores, such as compatibility, and completeness.
 public struct RingGaugeStyle: GaugeStyle {
     private let tone: Tone
@@ -104,6 +105,7 @@ private struct RingGauge: View {
             .frame(width: side, height: side)
             configuration.label
                 .textRole(.footnote)
+                .textMarkRoom(.bottom)
         }
         .gaugeAccessibility(configuration)
     }

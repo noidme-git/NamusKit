@@ -7,10 +7,11 @@ import SwiftUI
 /// The mark is a ``SelectionMark`` for several choices: an empty box in the palette's outline colour while off, and a
 /// box with a check in it in the accent while on, so on and off differ by shape as well as colour. The label sits
 /// beside it in the theme's body type and wraps over as many lines as it needs; at accessibility text sizes the mark
-/// sits above the label instead, as the system's own toggles stack. A tap anywhere on the row turns it over, over at
-/// least ``HitArea/minimumSize``; each change plays the theme's selection haptic and moves in its quick motion, or
-/// fades where motion is reduced. Disabled, as `.disabled(true)` makes it, the mark and the label take the kit's
-/// disabled colour.
+/// sits above the label instead, as the system's own toggles stack. The label's words meet the row's top and bottom,
+/// so it keeps room above and below them for the marks Devanagari, Tamil and Telugu draw past a line's box, as
+/// ``TextMarkRoom`` keeps. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``; each change
+/// plays the theme's selection haptic and moves in its quick motion, or fades where motion is reduced. Disabled, as
+/// `.disabled(true)` makes it, the mark and the label take the kit's disabled colour.
 ///
 /// ```swift
 /// @State private var sharesLocation = false
@@ -32,7 +33,8 @@ import SwiftUI
 /// It writes to the log under "ui.selection-mark-toggle": each tap at info, and each change of its value, by a person
 /// or by the app, at debug. Never its label.
 ///
-/// - Made of: a ``SelectionMark`` of the checkbox kind beside the toggle's label, in a button over the whole row.
+/// - Made of: a ``SelectionMark`` of the checkbox kind beside the toggle's label, with ``TextMarkRoom`` above and
+///   below it, in a button over the whole row.
 /// - Used by: an app's consent rows, one purpose each, agreeing to terms, and "select all" over a list.
 public struct SelectionMarkToggleStyle: ToggleStyle {
     /// Creates the style.
@@ -79,6 +81,7 @@ struct SelectionMarkToggle: View {
                     .foregroundStyle(SelectionMarkToggleLook.labelColor(isEnabled: isEnabled, in: theme.palette))
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .textMarkRoom(.vertical)
             }
             .contentShape(Rectangle())
         }

@@ -82,7 +82,7 @@ struct ConversationSampleView: View {
                 .padding(theme.spacing.medium)
                 .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, in: theme))
         case .captionLabel:
-            Label(String("Forwarded"), systemImage: "arrowshape.turn.up.right")
+            Label(String("Forwarded"), systemImage: "arrowshape.turn.up.forward")
                 .labelStyle(.caption)
         case .captionLabelToned:
             Label(String("Verified purchase"), systemImage: "checkmark.seal")

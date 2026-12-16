@@ -5,10 +5,11 @@ import SwiftUI
 /// · View", "Removed · Undo", or, at the top, something that arrived elsewhere in the app.
 ///
 /// It's drawn on the theme's ``SurfaceRole/floatingControl`` surface, in its shape, the words in the theme's body type,
-/// with an optional leading view, such as an ``Avatar``. Given an action and its words, it has a borderless button at
-/// its trailing end in the accent; given an action alone, the whole toast is a button, such as one that opens what
-/// arrived. Its spacing, how wide it grows and the action's tone come from ``ToastTokens``. It plays no haptic of its
-/// own: the action that shows it plays the theme's, as `haptic(_:trigger:)` says.
+/// with an optional leading view, such as an ``Avatar``. Given an action and its words, it has a borderless button in
+/// the accent at its trailing end, or under its words at accessibility text sizes, so they keep their width; given an
+/// action alone, the whole toast is a button, such as one that opens what arrived. Its spacing, how wide it grows and
+/// the action's tone come from ``ToastTokens``. It plays no haptic of its own: the action that shows it plays the
+/// theme's, as `haptic(_:trigger:)` says.
 ///
 /// Show it with `toast(item:edge:duration:content:)`, which slides it in from its edge in the theme's motion, or fades
 /// it where motion is reduced, and takes it away after `duration`, twice as long while VoiceOver runs. People swipe it
@@ -155,6 +156,7 @@ public struct Toast<Leading: View>: View {
         let padding = TokenSafety.padding(
             (tokens.padding ?? theme.theme.sizes.controlPadding(.large)).scaled(by: theme.density.scale)
         )
+        let layout = theme.sideBySideLayout(spacing: theme.spacing.medium, stackedSpacing: theme.spacing.small)
         Group {
             if let action, actionTitle == nil {
                 Button {
@@ -170,7 +172,7 @@ public struct Toast<Leading: View>: View {
                     dismissal?.dismiss(.accessibility)
                 }
             } else {
-                HStack(spacing: theme.spacing.medium) {
+                layout {
                     words
                         .viewAccessibility(ToastLook.wordsAccessibility) { (_: ToastLook.DismissAction) in
                             dismissal?.dismiss(.accessibility)

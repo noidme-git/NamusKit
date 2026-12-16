@@ -1,7 +1,7 @@
 import Foundation
 
-/// Which of the kit's public components use which, read from its sources, so each component's "Used by" line can be
-/// checked against the components that use it.
+/// Which of the kit's public components use which of its components and internal parts, read from its sources, so
+/// each "Used by" line can be checked against the components that use it.
 ///
 /// A component uses another where its code names it: a type by its name, a modifier by a call on a view, a style by its
 /// shorthand, as `.buttonStyle(.primary)` names ``PrimaryButtonStyle``; directly, or through the kit's internal types
@@ -13,6 +13,10 @@ struct ComponentUses {
 
     /// The public components each public component is used by, by name: a type's, or a modifier's.
     let users: [String: Set<String>]
+
+    /// What each public component's code reaches: the components and the kit's internal types and modifiers it uses,
+    /// and what those internal ones use in turn, but not what another public component uses.
+    private let reached: [String: Set<String>]
 
     /// The uses, in `files`, of `components`, the public components' names.
     init(files: [KitSources.File], components: Set<String>) {
@@ -28,6 +32,7 @@ struct ComponentUses {
         for block in blocks {
             edges[block.owner, default: []].formUnion(block.uses(types: types, modifiers: modifiers, styles: styles))
         }
+        var reached: [String: Set<String>] = [:]
         var users: [String: Set<String>] = [:]
         for user in components {
             var seen: Set<String> = []
@@ -42,8 +47,16 @@ struct ComponentUses {
                     pending.append(contentsOf: edges[next] ?? [])
                 }
             }
+            reached[user] = seen
         }
+        self.reached = reached
         self.users = users
+    }
+
+    /// The public components that use `part`, one of the kit's internal types or modifiers, by name: directly, or
+    /// through its other internal types and modifiers, but never through another public component.
+    func users(ofInternal part: String) -> Set<String> {
+        Set(reached.filter { $0.value.contains(part) }.keys)
     }
 }
 

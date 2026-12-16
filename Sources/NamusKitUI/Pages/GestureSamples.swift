@@ -26,7 +26,7 @@ struct GestureSampleView: View {
     private static let name = "Ada Lovelace"
     private static let message = "See you at six"
     private static var reply: Text { Text(verbatim: "Reply") }
-    private static let replySymbol = "arrowshape.turn.up.left"
+    private static let replySymbol = "arrowshape.turn.up.backward"
     private static let pastThreshold: CGFloat = 12
     private static let rowWidth: CGFloat = 240
     private static let area = CGSize(width: 200, height: 140)

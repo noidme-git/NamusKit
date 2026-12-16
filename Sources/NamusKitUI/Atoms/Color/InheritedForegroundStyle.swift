@@ -11,7 +11,7 @@ extension View {
     /// Whether there's a colour should stay the same for a view's life, as an icon's or a text look's colouring does:
     /// content that goes from a colour to none, or back, is drawn as a new view.
     ///
-    /// - Used by: ``Icon`` and the kit's text looks.
+    /// - Used by: every kit view that draws words or a symbol, mostly through the kit's text looks and icons.
     func foregroundStyle(orInherited color: Color?) -> some View {
         modifier(InheritedForegroundStyle(color: color))
     }
