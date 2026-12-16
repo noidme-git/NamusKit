@@ -27,8 +27,9 @@ import SwiftUI
 /// Don't show blocks without `skeleton(_:)` around them: alone, they tell VoiceOver nothing is loading.
 ///
 /// - Made of: a shape in the palette's fill and the theme's corners.
-/// - Used by: ``LoadedImage`` while it loads with no preview, and `skeleton(_:)` containers, in an app's loading rows
-///   and cards.
+/// - Used by: ``LoadedImage`` while it loads with no preview, the placeholders of ``ConversationTemplate``,
+///   ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
+///   ``SearchTemplate`` and ``SettingsTemplate``, and `skeleton(_:)` containers, in an app's loading rows and cards.
 public struct SkeletonBlock: View {
     /// The shape of a block.
     public enum Kind: Sendable, Hashable, CaseIterable {

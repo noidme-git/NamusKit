@@ -208,6 +208,7 @@ extension LogCoverageTests {
         case .media(let sample): mediaDuty(of: sample)
         case .setting(let sample): settingDuty(of: sample)
         case .profile(let sample): profileDuty(of: sample)
+        case .template(let sample): templateDuty(of: sample)
         }
     }
     // swiftlint:enable cyclomatic_complexity

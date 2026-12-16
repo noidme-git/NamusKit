@@ -17,17 +17,18 @@ extension View {
     /// - Used by: ``ActionTile``, ``AddressCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
     ///   ``DeliveryCheck``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``, ``FileCard``,
-    ///   ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``, ``LocationCard``,
-    ///   ``MatchHighlightText``,
-    ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
-    ///   ``OptionSearchList``, ``OriginalPriceText``, ``ParticipantGrid``, ``PaymentMethodRow``, ``PeoplePicker``,
-    ///   ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``, ``PreferenceForm``,
-    ///   ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``, ``ProfileTile``,
-    ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBar``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
-    ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
-    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,
-    ///   ``ShipmentTimeline``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``,
-    ///   ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
+    ///   ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``, ``ListRow``,
+    ///   ``LocationCard``, ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``,
+    ///   ``NotificationRow``, ``NumberPad``, ``OptionSearchList``, ``OriginalPriceText``, ``OutcomeTemplate``,
+    ///   ``ParticipantGrid``, ``PaymentMethodRow``, ``PeoplePicker``, ``PermissionPrompt``, ``PersonTitle``,
+    ///   ``PlaceRow``, ``PollCard``, ``PollOptionRow``, ``PreferenceForm``, ``PriceBreakdown``, ``PriceLabel``,
+    ///   ``PriceText``, ``ProductCard``, ``ProfileCard``, ``ProfileTile``, ``QuantityStepper``, ``QuotaMeter``,
+    ///   ``QuoteBar``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``, ``ReceiptRow``, ``RecordingBar``,
+    ///   ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``, ``RingGaugeStyle``,
+    ///   ``RingProgressViewStyle``, ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``, ``SettingsTemplate``,
+    ///   ``SharedContactCard``, ``ShipmentTimeline``, ``SignInTemplate``, ``SortMenu``, ``StatusTimeline``,
+    ///   ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``,
+    ///   ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

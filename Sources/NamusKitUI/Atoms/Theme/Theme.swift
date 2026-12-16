@@ -3,7 +3,8 @@ import Synchronization
 
 /// A complete design system: a palette for every appearance, type, and every other visual choice the kit's views
 /// make: the material of each kind of surface, corners, borders, elevation, density, the sizes controls share, how
-/// controls fade and settle, motion, haptics, and how each kind of component differs from the standard look.
+/// screens are laid out at each width, how controls fade and settle, motion, haptics, and how each kind of component
+/// differs from the standard look.
 ///
 /// Pick one of the built-in families (``Family``), each made from your ``Brand``, or make your own from the same
 /// parts:
@@ -122,6 +123,9 @@ public struct Theme: Sendable, Equatable {
     public var density: Density
     /// The sizes controls share, at the regular density: ``density`` scales them where they're drawn.
     public var sizes: Sizes
+    /// How screens are laid out at each width class: margins, gutters, columns, the widest readable line and the side
+    /// column, at the regular density: ``density`` scales its spaces where they're drawn.
+    public var layout: Layout
     /// How far controls fade and settle to show their state.
     public var opacities: Opacities
     /// How things move.
@@ -142,6 +146,7 @@ public struct Theme: Sendable, Equatable {
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
     ///   - sizes: The sizes controls share, at the regular density.
+    ///   - layout: How screens are laid out at each width class, at the regular density.
     ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
@@ -154,6 +159,7 @@ public struct Theme: Sendable, Equatable {
         elevation: Elevation = .flat,
         density: Density = .regular,
         sizes: Sizes = .standard,
+        layout: Layout = .standard,
         opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard,
@@ -170,6 +176,7 @@ public struct Theme: Sendable, Equatable {
             elevation: elevation,
             density: density,
             sizes: sizes,
+            layout: layout,
             opacities: opacities,
             motion: motion,
             haptics: haptics,
@@ -203,6 +210,7 @@ public struct Theme: Sendable, Equatable {
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
     ///   - sizes: The sizes controls share, at the regular density.
+    ///   - layout: How screens are laid out at each width class, at the regular density.
     ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
@@ -216,6 +224,7 @@ public struct Theme: Sendable, Equatable {
         elevation: Elevation = .flat,
         density: Density = .regular,
         sizes: Sizes = .standard,
+        layout: Layout = .standard,
         opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard,
@@ -230,6 +239,7 @@ public struct Theme: Sendable, Equatable {
             elevation: elevation,
             density: density,
             sizes: sizes,
+            layout: layout,
             opacities: opacities,
             motion: motion,
             haptics: haptics,
@@ -245,6 +255,7 @@ public struct Theme: Sendable, Equatable {
         elevation: Elevation,
         density: Density,
         sizes: Sizes,
+        layout: Layout,
         opacities: Opacities,
         motion: MotionStyle,
         haptics: Haptics,
@@ -257,6 +268,7 @@ public struct Theme: Sendable, Equatable {
         self.elevation = elevation
         self.density = density
         self.sizes = sizes
+        self.layout = layout
         self.opacities = opacities
         self.motion = motion
         self.haptics = haptics
@@ -356,6 +368,7 @@ public struct Theme: Sendable, Equatable {
             && lhs.elevation == rhs.elevation
             && lhs.density == rhs.density
             && lhs.sizes == rhs.sizes
+            && lhs.layout == rhs.layout
             && lhs.opacities == rhs.opacities
             && lhs.motion == rhs.motion
             && lhs.haptics == rhs.haptics

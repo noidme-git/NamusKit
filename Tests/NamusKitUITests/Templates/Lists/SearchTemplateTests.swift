@@ -1,0 +1,174 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// The search template: its phases from what was typed and how the results stand, what it draws in each, the phases,
+/// scopes and opened results it writes, never what was typed, and its results leading in both directions.
+@MainActor
+struct SearchTemplateTests {
+    @Test(
+        "The search is idle with nothing typed, typing while results load, then has results or none",
+        arguments: [
+            SearchCase(query: "", results: .loaded, phase: .idle),
+            SearchCase(query: "", results: .loading, phase: .idle),
+            SearchCase(query: "  ", results: .empty, phase: .idle),
+            SearchCase(query: "shoes", results: .loading, phase: .typing),
+            SearchCase(query: "shoes", results: .loaded, phase: .results),
+            SearchCase(query: "shoes", results: .offline(lastUpdated: nil), phase: .results),
+            SearchCase(query: "shoes", results: .failed, phase: .results),
+            SearchCase(query: "shoes", results: .empty, phase: .noResults)
+        ]
+    )
+    func phase(of search: SearchCase) {
+        #expect(SearchTemplateLook.phase(query: search.query, results: search.results) == search.phase)
+    }
+
+    @Test("Idle shows the suggestions, typing the placeholders, then the results as they stand, or none as empty")
+    func framePhase() {
+        let offline = ContentPhase.offline(lastUpdated: Date(timeIntervalSince1970: 1_000))
+        #expect(SearchTemplateLook.framePhase(.idle, results: .failed) == .loaded)
+        #expect(SearchTemplateLook.framePhase(.typing, results: .loading) == .loading)
+        #expect(SearchTemplateLook.framePhase(.results, results: .loaded) == .loaded)
+        #expect(SearchTemplateLook.framePhase(.results, results: offline) == offline)
+        #expect(SearchTemplateLook.framePhase(.results, results: .failed) == .failed)
+        #expect(SearchTemplateLook.framePhase(.noResults, results: .empty) == .empty)
+    }
+
+    @Test("A search drawn under a log writes each phase it moves to at debug, and never what was typed")
+    func drawnPhases() {
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        func search(_ query: String, _ results: ContentPhase) -> some View {
+            SearchTemplate(text: .constant(query), phase: results) {
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                } header: {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+            } suggestions: {
+                Text(verbatim: LogCoverageTests.appText)
+            }
+            .frame(width: 390, height: 640)
+            .log(log)
+        }
+        let stage = Stage(search("", .loaded))
+        stage.show(search(LogCoverageTests.appText, .loading))
+        // More typed while the results load: still typing.
+        stage.show(search("\(LogCoverageTests.appText) more", .loading))
+        stage.show(search(LogCoverageTests.appText, .loaded))
+        stage.show(search(LogCoverageTests.appText, .empty))
+        let phases = sink.entries.filter { $0.category == SearchTemplateEvents.category && $0.level == .debug }
+        #expect(phases.map(\.message) == [
+            "searchPhase phase=idle", "searchPhase phase=typing", "searchPhase phase=results",
+            "searchPhase phase=noResults"
+        ])
+        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+    }
+
+    @Test("Idle, the suggestions show and not the results; with results, the results and not the suggestions")
+    func showsWhatTheSearchIsAt() throws {
+        func shows(_ query: String) throws -> (suggestions: Bool, results: Bool) {
+            let search = SearchTemplate(text: .constant(query)) {
+                Section {
+                    Rectangle().fill(Color(ComponentDirection.blue)).frame(height: 24)
+                }
+            } suggestions: {
+                Rectangle().fill(Color(ComponentDirection.red)).frame(height: 24)
+            }
+            .frame(width: 390, height: 640)
+            let pixels = try ComponentDirection.draw(search, in: .solid, direction: .leftToRight)
+            return (
+                pixels.centreColumn(of: ComponentDirection.red) != nil,
+                pixels.centreColumn(of: ComponentDirection.blue) != nil
+            )
+        }
+        let idle = try shows("")
+        #expect(idle.suggestions && !idle.results)
+        let found = try shows("shoes")
+        #expect(!found.suggestions && found.results)
+    }
+
+    @Test("A scope people choose is written by its place; the app setting the scope itself writes nothing")
+    func scopeChosen() {
+        let sink = InMemoryLogSink()
+        let events = SearchTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        let state = ScopeState()
+        let choice = SearchTemplateLook.scopeChoice(
+            state.binding,
+            scopes: [SearchScopeSample.all, .people, .products]
+        ) {
+            events
+        }
+        choice.wrappedValue = .products
+        #expect(state.scope == .products)
+        #expect(choice.wrappedValue == .products)
+        state.scope = .people
+        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
+            LogCoverageTests.Written(.info, "scopeChosen index=2")
+        ])
+    }
+
+    @Test("An opened result is written at info by its section and its place in it")
+    func resultOpened() {
+        let sink = InMemoryLogSink()
+        let events = SearchTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        events.resultOpened(TemplateRowPosition(section: 1, index: 0))
+        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
+            LogCoverageTests.Written(.info, "resultOpened section=1 index=0")
+        ])
+        #expect(sink.entries.map(\.category) == [SearchTemplateEvents.category])
+    }
+
+    // SwiftUI's scroll views take the mode from the environment and give their content the default, so no view the
+    // app puts in a search can read it, on any platform: the rule is checked here, and its use in the code.
+    @Test("Scrolling the screen hides the keyboard at once, as the scroll starts")
+    func keyboardHidesOnScroll() {
+        #expect(SearchTemplateLook.keyboardDismissal == .immediately)
+    }
+
+    @Test(
+        "A section of results starts at the leading side: the left, or the right right to left",
+        arguments: ComponentDirection.directions
+    )
+    func resultsLead(direction: LayoutDirection) throws {
+        let search = SearchTemplate(text: .constant("shoes")) {
+            Section {
+                Rectangle().fill(Color(ComponentDirection.blue)).frame(height: 24)
+            } header: {
+                ComponentDirection.probe(ComponentDirection.red)
+            }
+        }
+        .frame(width: 390, height: 640)
+        try ComponentDirection.expect(
+            ComponentDirection.red,
+            isLeading: true,
+            in: search,
+            family: .solid,
+            direction: direction
+        )
+    }
+}
+
+/// What was typed and how the results stand, and the search's phase they make.
+struct SearchCase: Sendable {
+    let query: String
+    let results: ContentPhase
+    let phase: SearchTemplatePhase
+}
+
+/// The scopes of the test's search.
+enum SearchScopeSample: Hashable, CaseIterable {
+    case all, people, products
+}
+
+/// Where a test keeps its search's scope, as an app's state would.
+@MainActor
+private final class ScopeState {
+    var scope = SearchScopeSample.all
+
+    /// A binding to the scope, as an app's state gives one.
+    var binding: Binding<SearchScopeSample> {
+        Binding(get: { self.scope }, set: { self.scope = $0 })
+    }
+}

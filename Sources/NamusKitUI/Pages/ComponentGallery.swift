@@ -59,6 +59,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a component about people's profiles and the requests between them: a request's action bar and
     /// its row, a profile's tile, photo gallery and sections, and the safety menu.
     case profile(ProfileSample)
+    /// A sample of a template: a screen's layout, with its slots filled.
+    case template(TemplateSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
@@ -78,6 +80,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + MediaSample.allCases.map(Self.media)
             + SettingSample.allCases.map(Self.setting)
             + ProfileSample.allCases.map(Self.profile)
+            + TemplateSample.allCases.map(Self.template)
     }
 
     var id: Self {
@@ -109,6 +112,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .media(let sample): sample.rawValue
         case .setting(let sample): sample.rawValue
         case .profile(let sample): sample.rawValue
+        case .template(let sample): sample.rawValue
         }
     }
 }
@@ -141,6 +145,7 @@ struct ComponentSampleView: View {
         case .media(let sample): MediaSampleView(sample: sample)
         case .setting(let sample): SettingSampleView(sample: sample)
         case .profile(let sample): ProfileSampleView(sample: sample)
+        case .template(let sample): TemplateSampleView(sample: sample)
         }
     }
 }

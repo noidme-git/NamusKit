@@ -191,7 +191,23 @@ struct StringCatalogTests {
         // A badge on a profile not seen yet: "New" is also a verb's word, as in a new message.
         "profile-tile.new": "New",
         // The menu of where a call's sound goes: "Audio" is also a kind of content.
-        "call-controls.audio": "Audio"
+        "call-controls.audio": "Audio",
+        // The templates' words, keyed to the template that says them: the offline bar's title and how long ago its
+        // content was updated, and a flow of steps' back button, a verb, and its summary's label.
+        "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@",
+        "step-flow-template.back": "Back", "step-flow-template.summary": "Summary",
+        // A form's question before leaving with unsaved changes and its answers, its summary's heading, and a failed
+        // save's message: "Discard" and "Keep" read otherwise elsewhere.
+        "form-template.discard": "Discard Changes", "form-template.keep-editing": "Keep Editing",
+        "form-template.discard-question": "Discard your changes?", "form-template.problems %lld": "%lld fields to fix",
+        "form-template.save-failed": "Couldn't save. Try again.",
+        // An outcome's status, as its symbol is named: "Failed" and "Pending" read otherwise on a message or a step.
+        "outcome-template.success": "Success", "outcome-template.failure": "Failed",
+        "outcome-template.pending": "Pending",
+        // A sign-in's line under its consent checkbox after a refused submit.
+        "sign-in-template.consent-needed": "Agree to continue.",
+        // A place picker's button that moves its map back to where people are.
+        "place-picker-template.recentre": "Show My Location"
     ]
 
     let catalog: StringCatalog

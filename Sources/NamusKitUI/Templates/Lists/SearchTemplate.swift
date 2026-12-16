@@ -1,0 +1,321 @@
+import NamusKitCore
+import SwiftUI
+
+/// A screen for searching: the system's search field, what to search for before people type, and what was found in
+/// sections as they do.
+///
+/// The app searches: it watches `text`, waits for a pause in the typing as it sees fit, and passes the results in
+/// `phase` and `results`, as SwiftUI `Section`s with their headers. The template shows where the search stands:
+///
+/// - Nothing typed: the app's `suggestions`, such as recent searches and suggested ones, each a
+///   ``SearchSuggestionRow``, in sections under their headers.
+/// - Typed, while `phase` is loading: placeholders where the results go.
+/// - Results: the app's sections, each under its header, such as a ``SectionHeader`` with "See all"; while offline,
+///   under a bar that says so; failed, the app's `failure` content.
+/// - No results, where `phase` is empty: the app's `noResults` content, such as an ``EmptyState``.
+///
+/// Given scopes, the search field has the system's scope bar, such as All, People and Groups, which sets `scope`.
+/// Scrolling anything on the screen hides the keyboard: the suggestions, the results, or the no-results content.
+///
+/// ```swift
+/// SearchTemplate(
+///     text: $search.query,
+///     scope: $search.scope,
+///     scopes: SearchScope.allCases,
+///     scopeTitle: { Text($0.title) },
+///     phase: search.phase
+/// ) {
+///     ForEach(search.groups) { group in
+///         Section {
+///             ForEach(group.results.prefix(3)) { result in
+///                 NavigationLink(value: result) { ResultRow(result) }
+///             }
+///         } header: {
+///             SectionHeader(group.title, actionTitle: "See all") { search.showAll(group) }
+///         }
+///     }
+/// } suggestions: {
+///     Section("Recent") {
+///         ForEach(search.recents.indices, id: \.self) { index in
+///             SearchSuggestionRow(search.recents[index], kind: .recent, index: index) { search.run(index) }
+///         }
+///     }
+/// } noResults: {
+///     EmptyState("No results", systemImage: "magnifyingglass")
+/// }
+/// ```
+///
+/// A button or link in a result is drawn as its row: its label at the row's full width, taking taps all over, with
+/// the theme's focus ring. VoiceOver reads the template as a container: the suggestions or the results, each section's
+/// header as the app drew it, then its rows. The template writes to the log under "ui.search-template": at notice when
+/// it appears and goes and as what it shows changes; at debug each step of the search, `idle`, `typing`, `results` or
+/// `noResults`; at info a scope people chose, by its place among the scopes, and each result opened, by its section's
+/// place and its own. Never what was typed, a scope's title or a result's words.
+///
+/// A button the app gives a style of its own keeps it, and its taps aren't written: give a result's button no style.
+///
+/// - Made of: the template frame, `searchable` and `searchScopes`, `scrollDismissesKeyboard`, a scroll view of the
+///   app's sections, ``SkeletonBlock``s while results load, a ``Banner`` in the bar style while offline, and the
+///   theme's background surface.
+/// - Used by: an app's search screens: people, messages, products, places.
+public struct SearchTemplate<
+    Scope: Hashable & Sendable, Results: View, Suggestions: View, NoResults: View, Failure: View
+>: View {
+    private let text: Binding<String>
+    private let prompt: Text?
+    private let scope: Binding<Scope>?
+    private let scopes: [Scope]
+    private let scopeTitle: ((Scope) -> Text)?
+    private let phase: ContentPhase
+    private let results: Results
+    private let suggestions: Suggestions
+    private let noResults: NoResults
+    private let failure: Failure
+
+    /// Creates a search screen without scopes.
+    ///
+    /// - Parameters:
+    ///   - text: What people typed in the search field.
+    ///   - prompt: The words in the empty search field; the system's by default.
+    ///   - phase: What the results are doing: loading while the app searches, loaded with what it found, empty where
+    ///     it found nothing, failed. Loaded by default.
+    ///   - results: The results, as `Section`s with their headers.
+    ///   - suggestions: What shows before people type, such as recent searches. Nothing by default.
+    ///   - noResults: What shows when a search finds nothing. Nothing by default.
+    ///   - failure: What shows when a search failed. Nothing by default.
+    public init(
+        text: Binding<String>,
+        prompt: Text? = nil,
+        phase: ContentPhase = .loaded,
+        @ViewBuilder results: () -> Results,
+        @ViewBuilder suggestions: () -> Suggestions = { EmptyView() },
+        @ViewBuilder noResults: () -> NoResults = { EmptyView() },
+        @ViewBuilder failure: () -> Failure = { EmptyView() }
+    ) where Scope == Never {
+        self.text = text
+        self.prompt = prompt
+        scope = nil
+        scopes = []
+        scopeTitle = nil
+        self.phase = phase
+        self.results = results()
+        self.suggestions = suggestions()
+        self.noResults = noResults()
+        self.failure = failure()
+    }
+
+    /// Creates a search screen with a scope bar.
+    ///
+    /// - Parameters:
+    ///   - text: What people typed in the search field.
+    ///   - scope: The scope the search is in, which the scope bar sets.
+    ///   - scopes: The scopes, in the order the scope bar shows them.
+    ///   - scopeTitle: Each scope's title in the scope bar.
+    ///   - prompt: The words in the empty search field; the system's by default.
+    ///   - phase: What the results are doing: loading while the app searches, loaded with what it found, empty where
+    ///     it found nothing, failed. Loaded by default.
+    ///   - results: The results, as `Section`s with their headers.
+    ///   - suggestions: What shows before people type, such as recent searches. Nothing by default.
+    ///   - noResults: What shows when a search finds nothing. Nothing by default.
+    ///   - failure: What shows when a search failed. Nothing by default.
+    public init(
+        text: Binding<String>,
+        scope: Binding<Scope>,
+        scopes: [Scope],
+        scopeTitle: @escaping (Scope) -> Text,
+        prompt: Text? = nil,
+        phase: ContentPhase = .loaded,
+        @ViewBuilder results: () -> Results,
+        @ViewBuilder suggestions: () -> Suggestions = { EmptyView() },
+        @ViewBuilder noResults: () -> NoResults = { EmptyView() },
+        @ViewBuilder failure: () -> Failure = { EmptyView() }
+    ) {
+        self.text = text
+        self.prompt = prompt
+        self.scope = scope
+        self.scopes = scopes
+        self.scopeTitle = scopeTitle
+        self.phase = phase
+        self.results = results()
+        self.suggestions = suggestions()
+        self.noResults = noResults()
+        self.failure = failure()
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    /// The search screen.
+    public var body: some View {
+        let searchPhase = SearchTemplateLook.phase(query: text.wrappedValue, results: phase)
+        TemplateFrame(
+            SearchTemplateEvents.self,
+            phase: SearchTemplateLook.framePhase(searchPhase, results: phase),
+            refresh: nil,
+            hasSideColumn: false
+        ) { arrangement in
+            ScrollView {
+                Group {
+                    if searchPhase == .idle {
+                        Group(sections: suggestions) { configurations in
+                            TemplateSectionList(sections: configurations, style: .plain)
+                        }
+                    } else {
+                        Group(sections: results) { configurations in
+                            TemplateSectionList(
+                                sections: configurations,
+                                style: .plain,
+                                report: TemplateSectionReport(rowTapped: resultOpened)
+                            )
+                        }
+                    }
+                }
+                .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
+                .padding(.vertical, theme.spacing.large)
+            }
+        } placeholder: { arrangement in
+            TemplateSectionsPlaceholder(style: .plain)
+                .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
+                .padding(.vertical, theme.spacing.large)
+        } empty: {
+            noResults
+        } failure: {
+            failure
+        } top: { _ in
+            EmptyView()
+        } bottom: {
+            EmptyView()
+        }
+        .scrollDismissesKeyboard(SearchTemplateLook.keyboardDismissal)
+        .searchable(text: text, prompt: prompt)
+        .modifier(SearchTemplateScopes(scope: scopeChoice, scopes: scopes, title: scopeTitle))
+        .onChange(of: searchPhase, initial: true) { _, searchPhase in
+            SearchTemplateEvents(log: log).searchPhase(searchPhase)
+        }
+    }
+
+    /// The scope binding the scope bar sets, which writes each scope people choose; nil without scopes.
+    private var scopeChoice: Binding<Scope>? {
+        scope.map { scope in
+            SearchTemplateLook.scopeChoice(scope, scopes: scopes) {
+                SearchTemplateEvents(log: log)
+            }
+        }
+    }
+
+    /// Writes the result at `position` opened.
+    private func resultOpened(_ position: TemplateRowPosition) {
+        SearchTemplateEvents(log: log).resultOpened(position)
+    }
+}
+
+/// The system's scope bar under a search field, a title for each scope, where the template has scopes.
+private struct SearchTemplateScopes<Scope: Hashable & Sendable>: ViewModifier {
+    let scope: Binding<Scope>?
+    let scopes: [Scope]
+    let title: ((Scope) -> Text)?
+
+    func body(content: Content) -> some View {
+        if let scope, let title {
+            content.searchScopes(scope) {
+                ForEach(scopes, id: \.self) { scope in
+                    title(scope)
+                        .tag(scope)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Where a search stands, from what was typed and what the app's results are doing: a step of the search, beside the
+/// results' own ``ContentPhase``.
+enum SearchTemplatePhase: Hashable, Sendable, CaseIterable {
+    /// Nothing typed: the suggestions show.
+    case idle
+    /// Typed, and the app is searching: placeholders show.
+    case typing
+    /// The app's results show, as they are: loaded, offline or failed.
+    case results
+    /// The search found nothing.
+    case noResults
+}
+
+/// A search's rules: its step from what was typed and the results, what the frame shows at each step, when the
+/// keyboard goes, and the scope binding that writes people's choices. Pure value code, apart from the events it's
+/// handed to write through.
+enum SearchTemplateLook {
+    /// How the keyboard goes as people scroll anything on the screen: at once, as the scroll starts, since people
+    /// who scroll what was found have finished typing.
+    static let keyboardDismissal = ScrollDismissesKeyboardMode.immediately
+
+    /// The step a search is at with `query` typed and the app's `results`: idle while nothing but spaces is typed,
+    /// whatever the results; then typing while they load, no results where they're empty, and results otherwise.
+    static func phase(query: String, results: ContentPhase) -> SearchTemplatePhase {
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .idle }
+        switch results {
+        case .loading: return .typing
+        case .empty: return .noResults
+        case .loaded, .offline, .failed: return .results
+        }
+    }
+
+    /// What the frame draws at `phase` with the app's `results`: the suggestions, as loaded content, while idle;
+    /// placeholders while typing; the results as they stand; and the no-results content as empty.
+    static func framePhase(_ phase: SearchTemplatePhase, results: ContentPhase) -> ContentPhase {
+        switch phase {
+        case .idle: .loaded
+        case .typing: .loading
+        case .results: results
+        case .noResults: .empty
+        }
+    }
+
+    /// A binding to `scope` that writes, through `events`, each scope people choose that differs from the current
+    /// one, by its place in `scopes`. The app setting `scope` itself writes nothing.
+    @MainActor
+    static func scopeChoice<Scope: Hashable & Sendable>(
+        _ scope: Binding<Scope>,
+        scopes: [Scope],
+        events: @escaping @MainActor () -> SearchTemplateEvents
+    ) -> Binding<Scope> {
+        Binding {
+            scope.wrappedValue
+        } set: { chosen in
+            if chosen != scope.wrappedValue, let index = scopes.firstIndex(of: chosen) {
+                events().scopeChosen(index: index)
+            }
+            scope.wrappedValue = chosen
+        }
+    }
+}
+
+/// What a search template writes to the log, under "ui.search-template": the entries every template writes, each
+/// step of the search, each scope people choose, and each result opened. Never what was typed.
+struct SearchTemplateEvents: TemplateEvents {
+    /// The category its entries carry.
+    static let category = "ui.search-template"
+
+    let log: Log
+
+    /// Events written to `log`, under the search template's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// The search moved to `phase`, or showed it as it appeared.
+    func searchPhase(_ phase: SearchTemplatePhase) {
+        log.debug("searchPhase phase=\(name: phase)")
+    }
+
+    /// A person chose the scope at `index` among the scopes, from 0.
+    func scopeChosen(index: Int) {
+        log.info("scopeChosen index=\(index)")
+    }
+
+    /// A person opened the result at `position`.
+    func resultOpened(_ position: TemplateRowPosition) {
+        log.info("resultOpened section=\(position.section) index=\(position.index)")
+    }
+}

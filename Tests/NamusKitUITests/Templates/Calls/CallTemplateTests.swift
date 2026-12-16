@@ -1,0 +1,166 @@
+import NamusKitCore
+import NamusKitTesting
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// The call template: its phases, when its chrome hides and for how long it waits, what VoiceOver reads of hidden
+/// chrome, what it writes as the call moves on and is made small, and its layout in both directions and landscape.
+@MainActor
+struct CallTemplateTests {
+    @Test("A call's phases, in the order a call goes through them")
+    func phases() {
+        #expect(CallPhase.allCases == [.incoming, .outgoing, .connecting, .connected, .reconnecting, .onHold, .ended])
+    }
+
+    @Test("The chrome hides only on a connected call the app times, and never while VoiceOver or Switch Control runs")
+    func chromeHides() {
+        #expect(CallTemplateLook.chromeHides(phase: .connected, after: .seconds(5), isAssistiveTechnologyOn: false))
+        #expect(!CallTemplateLook.chromeHides(phase: .connected, after: nil, isAssistiveTechnologyOn: false))
+        #expect(!CallTemplateLook.chromeHides(phase: .connected, after: .seconds(5), isAssistiveTechnologyOn: true))
+        for phase in CallPhase.allCases where phase != .connected {
+            #expect(
+                !CallTemplateLook.chromeHides(phase: phase, after: .seconds(5), isAssistiveTechnologyOn: false),
+                "\(phase)"
+            )
+        }
+    }
+
+    @Test("The chrome waits the app's idle time on the clock it's given before it hides")
+    func idleWaits() async {
+        let clock = ImmediateClock()
+        #expect(await CallTemplateLook.idle(for: .seconds(6), stopwatch: Stopwatch(clock)))
+        #expect(clock.sleeps == [.seconds(6)])
+    }
+
+    @Test("A wait cut short, as by a touch or the call's end, hides nothing")
+    func idleCancelled() async {
+        let wait = Task { @MainActor in
+            await CallTemplateLook.idle(for: .seconds(6), stopwatch: Stopwatch(ManualClock()))
+        }
+        wait.cancel()
+        #expect(await wait.value == false)
+    }
+
+    @Test("Hidden chrome is skipped by VoiceOver; shown, each part of it is a group read in order")
+    func chromeReading() {
+        #expect(TemplateStageLook.chrome(isShown: false).isHidden)
+        #expect(!TemplateStageLook.chrome(isShown: true).isHidden)
+        #expect(TemplateStageLook.chrome(isShown: true).element == .container)
+    }
+
+    @Test("The events write the phase, and the call made small and restored, at notice")
+    func entries() {
+        let log = ComponentLog()
+        let events = CallTemplateEvents(log: log.log)
+        events.callPhase(.reconnecting)
+        events.minimized()
+        events.restored()
+        #expect(log.written == [
+            LogCoverageTests.Written(.notice, "callPhase phase=reconnecting"),
+            LogCoverageTests.Written(.notice, "minimized"),
+            LogCoverageTests.Written(.notice, "restored")
+        ])
+        #expect(log.sink.entries.map(\.category) == Array(repeating: CallTemplateEvents.category, count: 3))
+    }
+
+    @Test("Drawn under a log, it writes each phase the call goes through, never the app's words")
+    func drawnPhases() {
+        let log = ComponentLog()
+        func call(_ phase: CallPhase) -> some View {
+            CallTemplate(phase: phase) {
+                Text(verbatim: LogCoverageTests.appText)
+            } header: {
+                Text(verbatim: LogCoverageTests.appText)
+            }
+            .frame(width: 390, height: 844)
+            .log(log.log)
+        }
+        let stage = Stage(call(.outgoing))
+        stage.show(call(.connecting))
+        stage.show(call(.connected))
+        let written = log.sink.entries.filter { $0.category == CallTemplateEvents.category }
+        // The first phase is written as the call is first drawn, before the frame writes that it appeared.
+        #expect(written.map(LogCoverageTests.Written.init) == [
+            LogCoverageTests.Written(.notice, "callPhase phase=outgoing"),
+            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
+            LogCoverageTests.Written(.notice, "callPhase phase=connecting"),
+            LogCoverageTests.Written(.notice, "callPhase phase=connected")
+        ])
+        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+    }
+
+    @Test("Made small it draws only the app's tile, and writes so; made full again, it writes that it's restored")
+    func drawnMinimized() {
+        let log = ComponentLog()
+        func call(isMinimized: Bool) -> some View {
+            CallTemplate(phase: .connected, isMinimized: .constant(isMinimized)) {
+                Text(verbatim: LogCoverageTests.appText)
+            } minimizedTile: {
+                Text(verbatim: LogCoverageTests.appText)
+            }
+            .frame(width: 390, height: 844)
+            .log(log.log)
+        }
+        let stage = Stage(call(isMinimized: false))
+        stage.show(call(isMinimized: true))
+        stage.show(call(isMinimized: false))
+        let messages = log.sink.entries.filter { $0.category == CallTemplateEvents.category }.map(\.message)
+        #expect(messages.filter { ["minimized", "restored"].contains($0) } == ["minimized", "restored"])
+        #expect(messages.filter { $0 == "appeared phase=loaded" }.count == 2, "the full call shows twice")
+        #expect(messages.contains("disappeared"), "and goes while it's small")
+    }
+
+    @Test("Made small, VoiceOver reads only the app's tile, not the call's screen")
+    func minimizedReading() {
+        func applied(isMinimized: Bool) -> [ViewAccessibility] {
+            AppliedAccessibilityReading.values(
+                in: CallTemplate(phase: .connected, isMinimized: .constant(isMinimized)) {
+                    Text(verbatim: "Mute")
+                } minimizedTile: {
+                    Text(verbatim: "Asha Rao, 3:12")
+                }
+                .frame(width: 390, height: 844)
+            )
+        }
+        #expect(applied(isMinimized: false).contains(TemplateFrameLook.frame))
+        #expect(!applied(isMinimized: true).contains(TemplateFrameLook.frame))
+    }
+
+    @Test(
+        "Your own camera rests at the top trailing corner: the right, or the left right to left",
+        arguments: ComponentDirection.directions
+    )
+    func cornerTrails(direction: LayoutDirection) throws {
+        let call = CallTemplate(phase: .connected) {
+            EmptyView()
+        } corner: {
+            ComponentDirection.probe(ComponentDirection.red)
+        }
+        .frame(width: 390, height: 844)
+        let centre = try #require(
+            try ComponentDirection.centre(of: ComponentDirection.red, in: call, family: .solid, direction: direction)
+        )
+        #expect(direction == .leftToRight ? centre > 0.5 : centre < 0.5, "\(direction): \(centre)")
+    }
+
+    @Test("In landscape its header, stage, controls and corner draw inside the screen")
+    func landscape() throws {
+        let call = CallTemplate(phase: .connected, chromeHidesAfter: .seconds(5)) {
+            HStack {
+                Text(verbatim: "Mute")
+                Text(verbatim: "Camera")
+                Text(verbatim: "End")
+            }
+        } header: {
+            Text(verbatim: "Asha Rao · 3:12")
+        } stage: {
+            Text(verbatim: "Video")
+        } notices: {
+            Text(verbatim: "Poor connection")
+        } corner: {
+            Text(verbatim: "You")
+        }
+        try ComponentDirection.expectDraws(call, width: 844, height: 390, family: .solid, direction: .leftToRight)
+    }
+}

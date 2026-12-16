@@ -1,0 +1,307 @@
+import SwiftUI
+
+/// Where a row sits among a template's sections: its section's position and its own within the section, each from 0.
+struct TemplateRowPosition: Hashable, Sendable {
+    /// The section's position among the app's sections.
+    let section: Int
+    /// The row's position within its section.
+    let index: Int
+}
+
+/// How a template draws the app's sections.
+enum TemplateSectionStyle: Hashable, Sendable {
+    /// Each section's rows together on the theme's card surface, with a line between rows, its header above the card,
+    /// read as a heading, and its footer under it: a page of grouped rows, such as settings, a form or a person's
+    /// info.
+    case grouped
+    /// Each section's header, then its rows on the screen's background, as the app draws them: results under their
+    /// headers, such as a search's.
+    case plain
+}
+
+/// What a template learns from its sections as people use them. Each is optional: a template asks only for what it
+/// writes.
+struct TemplateSectionReport {
+    /// Called with a row's place when a button or link in it runs, before its own action.
+    var rowTapped: (@MainActor (TemplateRowPosition) -> Void)?
+    /// Called with a section's position each time it comes a quarter into view, or leaves it.
+    var sectionVisibility: (@MainActor (_ section: Int, _ isVisible: Bool) -> Void)?
+}
+
+/// The app's sections, one under another, in the template's style: the one owner of how the templates draw a
+/// section in a scrolling column, so a contact's info, settings, a form and a search's results look and behave alike.
+///
+/// The template reads the app's `Section`s with `Group(sections:)`, where it can count their rows, and hands them
+/// over; rows outside a section form one of their own. Each row is drawn as the app made it, at the full width, and a
+/// button or link in it draws as the row itself: its label's own look, the whole row taking taps, dimmed while
+/// pressed, with the theme's focus ring. A plain label takes the accent, or the danger tone for a destructive button,
+/// as the kit's other buttons do; a ``ListRow`` keeps its own colours. A button that the app gives a style of its own
+/// keeps it, and isn't reported.
+///
+/// Pure layout: it writes nothing to the log itself. The template that draws it writes what the report tells it.
+struct TemplateSectionList: View {
+    let sections: SectionCollection
+    let style: TemplateSectionStyle
+    var report = TemplateSectionReport()
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.large) {
+            ForEach(sections.enumerated(), id: \.element.id) { index, section in
+                TemplateSection(section: section, index: index, style: style, report: report)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One section: its header, its rows, then its footer.
+private struct TemplateSection: View {
+    let section: SectionConfiguration
+    let index: Int
+    let style: TemplateSectionStyle
+    let report: TemplateSectionReport
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let inset = style == .grouped ? theme.spacing.medium : 0
+        VStack(alignment: .leading, spacing: theme.spacing.small) {
+            if !section.header.isEmpty {
+                section.header
+                    .textRole(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, inset)
+                    .modifier(TemplateGroupedHeading(isShown: style == .grouped))
+            }
+            TemplateRows(rows: section.content, section: index, style: style, rowTapped: report.rowTapped)
+            if !section.footer.isEmpty {
+                section.footer
+                    .textRole(.footnote)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, inset)
+            }
+        }
+        .modifier(TemplateSectionVisibility(index: index, report: report.sectionVisibility))
+    }
+}
+
+/// A grouped section's header read as a heading; a plain one as the app drew it, such as a ``SectionHeader``, whose
+/// title is already a heading and whose action mustn't be read as one.
+private struct TemplateGroupedHeading: ViewModifier {
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        if isShown {
+            content.viewAccessibility(TemplateSectionsLook.groupedHeader)
+        } else {
+            content
+        }
+    }
+}
+
+/// Tells the report when a section comes a quarter into view and when it leaves, where the template asks.
+private struct TemplateSectionVisibility: ViewModifier {
+    let index: Int
+    let report: (@MainActor (Int, Bool) -> Void)?
+
+    func body(content: Content) -> some View {
+        if let report {
+            content.onScrollVisibilityChange(threshold: TemplateSectionsLook.visibleShare) { isVisible in
+                report(index, isVisible)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Rows the app gave as one group, drawn as a grouped section's rows on the theme's card surface: what a template
+/// puts beside its sections, such as a profile row above settings or the destructive actions at the end of an info
+/// page.
+struct TemplateGroupedRows<Content: View>: View {
+    let content: Content
+    var rowTapped: (@MainActor (TemplateRowPosition) -> Void)?
+    /// The section number the rows report, where they're tapped.
+    var section = 0
+
+    var body: some View {
+        Group(subviews: content) { rows in
+            TemplateRows(rows: rows, section: section, style: .grouped, rowTapped: rowTapped)
+        }
+    }
+}
+
+/// A section's rows, one under another: in the grouped style at the card's inner margin on the card surface, with
+/// the theme's separator between them; in the plain style as they are.
+private struct TemplateRows: View {
+    let rows: SubviewsCollection
+    let section: Int
+    let style: TemplateSectionStyle
+    let rowTapped: (@MainActor (TemplateRowPosition) -> Void)?
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        if !rows.isEmpty {
+            let isGrouped = style == .grouped
+            VStack(alignment: .leading, spacing: isGrouped ? 0 : theme.spacing.small) {
+                ForEach(rows.enumerated(), id: \.element.id) { index, row in
+                    TemplateRow(
+                        row: row,
+                        isGrouped: isGrouped,
+                        showsSeparator: isGrouped && index < rows.count - 1
+                    ) {
+                        rowTapped?(TemplateRowPosition(section: section, index: index))
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(TemplateCardSurface(isShown: isGrouped))
+        }
+    }
+}
+
+/// One row: the app's view with its buttons drawn as the row, and in the grouped style its inner margins and the line
+/// under it.
+private struct TemplateRow: View {
+    let row: Subview
+    let isGrouped: Bool
+    let showsSeparator: Bool
+    let tapped: @MainActor () -> Void
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row
+                .buttonStyle(TemplateRowButtonStyle(tapped: tapped))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, isGrouped ? theme.spacing.medium : 0)
+                .padding(.vertical, isGrouped ? theme.spacing.xSmall : 0)
+            if showsSeparator {
+                Separator(leadingInset: \.medium)
+            }
+        }
+    }
+}
+
+/// The card surface under a grouped section's rows, or nothing.
+private struct TemplateCardSurface: ViewModifier {
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        if isShown {
+            content.surface(.card)
+        } else {
+            content
+        }
+    }
+}
+
+/// Draws a button or link in a template's row as the row itself, and tells the template before its own action runs.
+///
+/// A primitive style, so it sees every way a button runs: a tap, VoiceOver, Voice Control, a keyboard. It hands the
+/// press to ``TemplateRowChrome``, which draws the row.
+struct TemplateRowButtonStyle: PrimitiveButtonStyle {
+    let tapped: @MainActor () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role) {
+            TemplateSectionsLook.run(tapped: tapped, action: configuration.trigger)
+        } label: {
+            configuration.label
+        }
+        .buttonStyle(TemplateRowChrome())
+    }
+}
+
+/// A row's button as the row: the label at the row's full width and least height, taking taps all over, in the
+/// borderless colours every kit button shares, the theme's focus ring round it, and a dimmed press that doesn't
+/// settle.
+private struct TemplateRowChrome: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TemplateRowChromeBody(configuration: configuration)
+    }
+}
+
+private struct TemplateRowChromeBody: View {
+    let configuration: ButtonStyleConfiguration
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        let tone = ButtonColors.tone(.accent, role: configuration.role)
+        let colors = ButtonColors.colors(.borderless, tone: tone, isEnabled: isEnabled, in: theme.palette)
+        configuration.label
+            .foregroundStyle(colors.label)
+            .frame(maxWidth: .infinity, minHeight: theme.density.minimumRowHeight, alignment: .leading)
+            .contentShape(Rectangle())
+            .focusRing(isFocused: isFocused, in: SurfaceShape.rectangle)
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
+            .pressResponse(isPressed: configuration.isPressed, settles: false)
+    }
+}
+
+/// What stands for a template's sections while they load, as blocks: cards of rows in the grouped style, and rows on
+/// the background in the plain style, each row a line at the theme's least row height.
+struct TemplateSectionsPlaceholder: View {
+    let style: TemplateSectionStyle
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let isGrouped = style == .grouped
+        VStack(alignment: .leading, spacing: theme.spacing.large) {
+            ForEach(0..<TemplateSectionsLook.placeholderSections, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(0..<TemplateSectionsLook.placeholderRows, id: \.self) { _ in
+                        SkeletonBlock()
+                            .frame(maxWidth: .infinity, minHeight: theme.density.minimumRowHeight)
+                            .padding(.horizontal, isGrouped ? theme.spacing.medium : 0)
+                    }
+                }
+                .modifier(TemplateCardSurface(isShown: isGrouped))
+            }
+        }
+    }
+}
+
+/// The sections' rules: how rows are counted, when a section counts as in view, what VoiceOver reads of a grouped
+/// header, the order a row's tap runs in, and how many blocks stand for the sections while they load. Pure value code:
+/// it writes nothing to the log.
+enum TemplateSectionsLook {
+    /// A grouped section's header: a heading, so the rotor moves from section to section.
+    static let groupedHeader = ViewAccessibility(traits: .isHeader)
+
+    /// How much of a section must be in view for it to count as seen.
+    static let visibleShare = 0.25
+
+    /// How many sections of blocks stand for the sections while they load.
+    static let placeholderSections = 2
+
+    /// How many rows of blocks each placeholder section has.
+    static let placeholderRows = 3
+
+    /// How many rows the sections hold, from the number in each.
+    static func rowCount(_ sectionCounts: [Int]) -> Int {
+        sectionCounts.reduce(0, +)
+    }
+
+    /// A row's button running: first `tapped`, which tells the template, then the button's own `action`, which is
+    /// SwiftUI's trigger for the button and so isn't isolated to the main actor.
+    @MainActor
+    static func run(tapped: @MainActor () -> Void, action: () -> Void) {
+        tapped()
+        action()
+    }
+
+    /// Whether the section at `index` coming into or out of view is its first sighting: true the first time it comes
+    /// into view, when it's added to `seen`; false after that, and going out of view.
+    static func firstSighting(_ index: Int, isVisible: Bool, seen: inout Set<Int>) -> Bool {
+        isVisible && seen.insert(index).inserted
+    }
+}

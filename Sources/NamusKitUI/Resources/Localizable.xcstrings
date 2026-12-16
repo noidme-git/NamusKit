@@ -12569,6 +12569,199 @@
         }
       }
     },
+    "form-template.discard" : {
+      "comment" : "The button that leaves a form without saving and throws away what people changed in it, in the question asked when they cancel.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard Changes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बदलाव हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாற்றங்களை நிராகரி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మార్పులను విస్మరించు"
+          }
+        }
+      }
+    },
+    "form-template.discard-question" : {
+      "comment" : "The question asked when people cancel a form, such as an edit of a profile, before saving what they changed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard your changes?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अपने बदलाव हटाएँ?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உங்கள் மாற்றங்களை நிராகரிக்கவா?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీ మార్పులను విస్మరించాలా?"
+          }
+        }
+      }
+    },
+    "form-template.keep-editing" : {
+      "comment" : "The button that stays in a form and keeps what people changed, in the question asked when they cancel without saving.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Editing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संपादन जारी रखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொடர்ந்து திருத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సవరించడం కొనసాగించు"
+          }
+        }
+      }
+    },
+    "form-template.problems %lld" : {
+      "comment" : "The heading of a list at the top of a form people tried to save, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld field to fix"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fields to fix"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "ठीक करने के लिए %lld फ़ील्ड"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "ठीक करने के लिए %lld फ़ील्ड"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "சரிசெய்ய %lld புலம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "சரிசெய்ய %lld புலங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "సరిచేయాల్సిన %lld ఫీల్డ్"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "సరిచేయాల్సిన %lld ఫీల్డ్‌లు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "form-template.save-failed" : {
+      "comment" : "A message at the top of a form, such as an edit of a profile, when saving it failed: what people typed is kept, and they can save again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजा नहीं जा सका। फिर से कोशिश करें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமிக்க முடியவில்லை. மீண்டும் முயலவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి."
+          }
+        }
+      }
+    },
     "gated-content.locked" : {
       "comment" : "What VoiceOver says when photos or details are hidden again until the person may see them.",
       "localizations" : {
@@ -12801,6 +12994,93 @@
         }
       }
     },
+    "outcome-template.failure" : {
+      "comment" : "The name of the cross at the top of a screen saying something people asked for, such as a payment, didn't go through.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विफल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தோல்வி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విఫలమైంది"
+          }
+        }
+      }
+    },
+    "outcome-template.pending" : {
+      "comment" : "The name of the clock at the top of a screen saying something people asked for isn't settled yet, such as a payment the bank is still checking.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लंबित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிலுவையில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పెండింగ్‌లో ఉంది"
+          }
+        }
+      }
+    },
+    "outcome-template.success" : {
+      "comment" : "The name of the check at the top of a screen saying something people asked for, such as a payment, went through.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Success"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सफल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வெற்றி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విజయవంతం"
+          }
+        }
+      }
+    },
     "page-indicator.name" : {
       "comment" : "VoiceOver's name for the dots that show which page of several shows; its value is 2 of 6.",
       "localizations" : {
@@ -12826,6 +13106,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పేజీ"
+          }
+        }
+      }
+    },
+    "place-picker-template.recentre" : {
+      "comment" : "The name of a button over a map that moves the map back to where the person is now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show My Location"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मेरी लोकेशन दिखाएं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எனது இருப்பிடத்தைக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నా లొకేషన్ చూపించు"
           }
         }
       }
@@ -13004,6 +13313,35 @@
         }
       }
     },
+    "sign-in-template.consent-needed" : {
+      "comment" : "Under a checkbox on a sign-in screen, such as agreeing to the terms, after people tried to go on without ticking it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree to continue."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जारी रखने के लिए सहमति दें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொடர ஒப்புக்கொள்ளவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కొనసాగించడానికి అంగీకరించండి."
+          }
+        }
+      }
+    },
     "status-timeline.name" : {
       "comment" : "VoiceOver's name for the steps an order or a request went through, such as Placed, Shipped.",
       "localizations" : {
@@ -13029,6 +13367,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "చరిత్ర"
+          }
+        }
+      }
+    },
+    "step-flow-template.back" : {
+      "comment" : "The button at the top of a task done in steps, such as checkout, that goes back to the step before.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वापस"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பின்செல்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వెనుకకు"
+          }
+        }
+      }
+    },
+    "step-flow-template.summary" : {
+      "comment" : "The label of a section people open to see what a task done in steps comes to, such as an order's lines and total during checkout.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summary"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सारांश"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுருக்கம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సారాంశం"
           }
         }
       }
@@ -13203,6 +13599,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ట్యాగ్‌లు"
+          }
+        }
+      }
+    },
+    "template-frame.offline" : {
+      "comment" : "The title of a bar at the top of a screen while the phone has no connection: the screen still shows what it last loaded.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आप ऑफ़लाइन हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు"
+          }
+        }
+      }
+    },
+    "template-frame.updated %@" : {
+      "comment" : "Under the title of a bar saying the phone is offline: how long ago the screen's content was last updated, such as Updated 5 min. ago.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ अपडेट किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ புதுப்பிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ అప్‌డేట్ చేయబడింది"
           }
         }
       }
