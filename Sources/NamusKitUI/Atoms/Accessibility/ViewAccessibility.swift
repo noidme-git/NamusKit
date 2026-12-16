@@ -164,10 +164,14 @@ struct ViewAccessibility: Equatable, Sendable {
         case own
         /// These words, in place of the view's own.
         case words(Words)
+        /// These words, then the view's own: a control the kit names, which reads what the app drew in it after its
+        /// name, such as a call made small, "Return to call", then who's on it. SwiftUI reads a view's own words only
+        /// into its label, never into its value, so they follow the name there.
+        case wordsThenOwn(Words)
         /// The label a style is given in its configuration, such as a toggle's or a gauge's, which the style reads in.
         case configuration
 
-        /// The words given in place of the view's own; nil where the label is the view's or the configuration's.
+        /// The words given in place of the view's own; nil for any other label.
         var words: Words? {
             if case .words(let words) = self { words } else { nil }
         }
@@ -386,11 +390,19 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
         }
     }
 
+    /// Gives the view the label a style reads in, or words before its own; any other label is applied with the rest.
     @ViewBuilder
     private func labelled(_ content: some View) -> some View {
-        if accessibility.label == .configuration {
+        switch accessibility.label {
+        case .configuration:
             content.accessibilityLabel { _ in configurationLabel }
-        } else {
+        case .wordsThenOwn(let words):
+            let locale = locale
+            content.accessibilityLabel { own in
+                words.text(in: locale)
+                own
+            }
+        case .own, .words:
             content
         }
     }
