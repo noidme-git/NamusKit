@@ -107,6 +107,27 @@ struct ReportFormTests {
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
     }
 
+    /// While the app sent a report the form only dimmed: no spinner and no "In progress", so a person on a slow
+    /// network couldn't tell sending from stuck, and VoiceOver said nothing until the thanks or the failure.
+    @Test("Send report sits on the screen's action bar, which waits, reading In progress, while the app sends")
+    func bar() {
+        let ready = AppliedAccessibilityReading.values(in: Self.form())
+        #expect(ready.contains(ActionBarLook.accessibility))
+        #expect(!ready.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        let sending = ReportForm(
+            title: Text(verbatim: "Why are you reporting this?"),
+            reasons: Self.reasons,
+            detailsRequired: false,
+            submit: { _, _ in },
+            phase: .sending
+        )
+        .frame(width: 360, height: 640)
+        let waiting = AppliedAccessibilityReading.values(in: sending)
+        #expect(waiting.contains(ActionBarLook.accessibility))
+        #expect(waiting.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        #expect(AccessibilityWords(ActionBarLook.buttonAccessibility(isLoading: true)).value == "In progress")
+    }
+
     @Test("Each form takes its title as a key, a resource, a string or a Text, the name of its group of reasons")
     func titleForms() {
         let resource = LocalizedStringResource("Why report this?", bundle: #bundle)
@@ -125,7 +146,15 @@ struct ReportFormTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        try ComponentDirection.expectDraws(Self.form(), width: 360, height: 640, family: family, direction: direction)
+        // Drawn dark, where no surface casts a shadow: its bar along the bottom edge reaches past it, as the system's
+        // bars do, and in light its shadow with it where the theme raises bars, as PermissionPrompt's does.
+        try ComponentDirection.expectDraws(
+            Self.form().environment(\.colorScheme, .dark),
+            width: 360,
+            height: 640,
+            family: family,
+            direction: direction
+        )
         let probe = ReportForm(
             Text(verbatim: "Report"),
             reasons: [ReportForm.Reason(id: "a", title: ComponentDirection.probe(ComponentDirection.red))]
