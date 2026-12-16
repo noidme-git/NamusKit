@@ -3,8 +3,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A product's page: choosing its variants, checking delivery to a postal code, its price as Indian listings must show
-/// it, its reviews, what it writes, and its drawing in both directions.
+/// A product's page: choosing its variants, its size chart, checking delivery to a postal code, its price as Indian
+/// listings must show it, its reviews, what it writes, and its drawing in both directions.
 @MainActor
 struct ProductDetailPageTests {
     @Test("Adding to the cart before a size and a colour are chosen shows which are missing, and adds nothing")
@@ -60,6 +60,31 @@ struct ProductDetailPageTests {
         #expect(product.mrp > product.price)
         let facts = Set(SampleShop.declarations(of: product).map(\.id))
         #expect(facts == ["mrp", "netQuantity", "unitPrice", "origin", "maker", "customerCare"])
+    }
+
+    @Test("The size chart has a row for each size the picker offers, in centimetres and in inches")
+    func sizeChartRows() throws {
+        let sizes = try #require(SampleShop.variants.first { $0.id == "size" }).options.map(\.id)
+        #expect(SampleShop.sizeChartUnits.map(\.id) == ["cm", "in"])
+        for unit in SampleShop.SizeChartUnit.allCases {
+            let rows = SampleShop.sizeChart(in: unit)
+            #expect(rows.map(\.id) == sizes, "\(unit)")
+            #expect(rows.allSatisfy { $0.cells.count == SampleShop.sizeChartColumns.count - 1 }, "\(unit)")
+        }
+    }
+
+    @Test("The size chart highlights the size chosen, sold out or not, and none before one is chosen", arguments: [
+        (ProductDetailState.variants, nil),
+        (.deliverable, 1),
+        (.unavailableSize, 3)
+    ] as [(ProductDetailState, Int?)])
+    func sizeChartHighlight(state: ProductDetailState, row: Int?) {
+        #expect(ProductDetailChoices(state).sizeChartRow == row)
+    }
+
+    @Test("The size chart draws inside a phone's screen, left to right and right to left")
+    func sizeChartDraws() throws {
+        try PageChecks.expectDraws(ProductSizeChart(highlightedRow: 1))
     }
 
     @Test("Choosing a rating shows only its reviews; a product with none shows none")

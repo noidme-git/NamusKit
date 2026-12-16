@@ -167,11 +167,7 @@ struct ProductGridPage: View {
     }
 
     var body: some View {
-        GridTemplate(
-            phase: results.phase,
-            refresh: { results.reload() },
-            loadMore: results.hasMore ? { results.loadMore() } : nil
-        ) {
+        GridTemplate(phase: results.phase, refresh: reload, loadMore: nextPage) {
             ForEach(results.shown) { product in
                 ProductCard(
                     product.summary,
@@ -224,6 +220,17 @@ struct ProductGridPage: View {
         .navigationDestination(item: $opened) { id in
             ProductDetailPage(state: .variants, product: SampleShop.product(id))
         }
+    }
+
+    /// Loads the results again from the first page, as a pull to refresh asks.
+    private func reload() {
+        results.reload()
+    }
+
+    /// What reaching the end of the grid does: shows the next page of results while there's one.
+    private var nextPage: (@MainActor () async -> Void)? {
+        guard results.hasMore else { return nil }
+        return { results.loadMore() }
     }
 
     /// Opens the filter sheet on a copy of the filters chosen, applied only when the person asks.

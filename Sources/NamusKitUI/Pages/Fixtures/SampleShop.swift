@@ -148,14 +148,14 @@ enum SampleShop {
 
     // MARK: A product's page
 
-    /// The sizes and colours the featured product comes in; extra large is sold out.
+    /// The sizes and colours the featured product comes in; extra large is sold out. The sizes offer a size chart.
     static let variants = [
         VariantDimension(id: "size", title: Text(verbatim: "Size"), options: [
             VariantDimension.Option(id: "s", name: Text(verbatim: "S")),
             VariantDimension.Option(id: "m", name: Text(verbatim: "M")),
             VariantDimension.Option(id: "l", name: Text(verbatim: "L")),
             VariantDimension.Option(id: "xl", name: Text(verbatim: "XL"), stock: .outOfStock)
-        ]),
+        ], offersSizeChart: true),
         VariantDimension(id: "colour", title: Text(verbatim: "Colour"), options: [
             VariantDimension.Option(id: "indigo", name: Text(verbatim: "Indigo")),
             VariantDimension.Option(id: "olive", name: Text(verbatim: "Olive"))

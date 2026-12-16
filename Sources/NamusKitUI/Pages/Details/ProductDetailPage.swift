@@ -87,6 +87,11 @@ struct ProductDetailChoices: Equatable {
         return .inStock
     }
 
+    /// The size chart's row of the size chosen, sold out or not, for the chart to highlight; nil before one is chosen.
+    var sizeChartRow: Int? {
+        SampleShop.variants.first { $0.id == "size" }?.options.firstIndex { $0.id == variants["size"] }
+    }
+
     /// Whether Add to Cart can be tapped: not for a sold-out choice, nor once the product is in the cart.
     var canAdd: Bool {
         chosenStock.isAvailable && !isInCart
@@ -132,11 +137,13 @@ struct ProductDetailChoices: Equatable {
 ///
 /// It fills the detail template with a ``ProductGallery``, a ``PriceLabel`` that shows the MRP inclusive of taxes and
 /// the discount on it, a ``RatingIndicator``, a ``VariantPicker`` that marks a sold-out size and the dimensions still
-/// to choose, a ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s shown, and an
+/// to choose and opens the size chart, a ``DataTable`` in centimetres or inches with the size chosen highlighted, a
+/// ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s shown, and an
 /// ``ActionBar`` whose button can't add a sold-out size. Its menu saves the product to the wishlist.
 struct ProductDetailPage: View {
     private let product: SampleProduct
     @State private var choices: ProductDetailChoices
+    @State private var isShowingSizeChart = false
 
     /// The page of `product` in `state`: the shop's featured kurta by default.
     init(state: ProductDetailState, product: SampleProduct = SampleShop.featured) {
@@ -147,7 +154,9 @@ struct ProductDetailPage: View {
     var body: some View {
         DetailTemplate(phase: choices.phase) {
             Section {
-                VariantPicker(SampleShop.variants, selection: $choices.variants, showsMissing: choices.showsMissing)
+                VariantPicker(SampleShop.variants, selection: $choices.variants, showsMissing: choices.showsMissing) {
+                    isShowingSizeChart = true
+                }
             }
             Section {
                 DeliveryCheck(
@@ -192,6 +201,48 @@ struct ProductDetailPage: View {
             }
         }
         .navigationTitle(Text(verbatim: product.name))
+        .sheet(isPresented: $isShowingSizeChart) {
+            ProductSizeChart(highlightedRow: choices.sizeChartRow)
+                .presentationDetents([.medium, .large])
+        }
+    }
+}
+
+/// The featured product's size chart, in a sheet of its own: the garment's chest and length in each size, in
+/// centimetres or inches, with the size chosen highlighted, sold out or not.
+struct ProductSizeChart: View {
+    /// The row of the size chosen; nil before one is chosen.
+    let highlightedRow: Int?
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var unit = SampleShop.SizeChartUnit.centimetres.rawValue
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: theme.spacing.medium) {
+                    DataTable(
+                        columns: SampleShop.sizeChartColumns,
+                        rows: SampleShop.sizeChart(in: SampleShop.SizeChartUnit(rawValue: unit) ?? .centimetres),
+                        highlightedRow: highlightedRow,
+                        units: SampleShop.sizeChartUnits,
+                        unit: $unit
+                    )
+                    Text(verbatim: "Measured flat across the garment, not on the body.")
+                        .textRole(.secondary)
+                }
+                .padding(theme.spacing.medium)
+            }
+            .navigationTitle(Text(verbatim: "Size chart"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String("Close")) {
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }
 
