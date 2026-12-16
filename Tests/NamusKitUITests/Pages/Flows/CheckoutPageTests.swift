@@ -1,0 +1,106 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// Checkout: its three steps and when each lets people go on, pay on delivery turned off over its limit, every fee
+/// shown before the order is placed, an add-on that starts off, what it writes, and its drawing in both directions.
+@MainActor
+struct CheckoutPageTests {
+    @Test("It starts at the address, with the default one chosen, and goes on once a deliverable one is")
+    func address() throws {
+        var order = CheckoutOrder(.address)
+        #expect(order.step == 0)
+        #expect(order.addressID == SampleShop.addresses.first(where: \.isDefault)?.id)
+        #expect(order.canContinue)
+        let away = try #require(SampleShop.addresses.first { !SampleShop.delivers(to: $0.postalCode) })
+        #expect(order.reason(for: away) != nil)
+        order.addressID = away.id
+        #expect(!order.canContinue, "an address that isn't delivered to can't be gone on from")
+    }
+
+    @Test("Each step shows as done, current or to come, and only a step that's done can be gone back to")
+    func steps() {
+        var order = CheckoutOrder(.payment)
+        #expect(order.steps.map(\.status) == [.complete, .current, .upcoming])
+        order.goBack(to: "review")
+        #expect(order.step == 1)
+        order.goBack(to: "address")
+        #expect(order.step == 0)
+        #expect(order.steps.map(\.status) == [.current, .upcoming, .upcoming])
+    }
+
+    @Test("Pay on delivery is turned off, with its reason, for an order over its limit, and only then")
+    func payOnDeliveryLimit() throws {
+        let method = try #require(SampleShop.paymentMethods.first { $0.isPayOnDelivery })
+        let large = CheckoutOrder(.payOnDeliveryUnavailable)
+        #expect(large.subtotal > CheckoutOrder.payOnDeliveryLimit)
+        #expect(!large.allows(method))
+        #expect(large.reason(for: method, in: Locale(identifier: "en_IN")) != nil)
+        for other in SampleShop.paymentMethods where !other.isPayOnDelivery {
+            #expect(large.allows(other))
+            #expect(large.reason(for: other, in: Locale(identifier: "en_IN")) == nil)
+        }
+        let small = CheckoutOrder(.payment)
+        #expect(small.allows(method))
+    }
+
+    @Test("Every fee is in the summary before the order is placed: delivery, paying on delivery and gift wrap")
+    func fees() throws {
+        var order = CheckoutOrder(.payment)
+        #expect(order.breakdown.map(\.id) == ["items", "delivery"])
+        #expect(order.total == order.subtotal + order.delivery)
+        let method = try #require(SampleShop.paymentMethods.first { $0.isPayOnDelivery })
+        order.methodID = method.id
+        #expect(order.breakdown.map(\.id) == ["items", "delivery", "paymentFee"])
+        #expect(order.total == order.subtotal + order.delivery + (method.fee ?? 0))
+    }
+
+    @Test("Gift wrap starts off, and once chosen its fee is a line of its own")
+    func giftWrap() {
+        var order = CheckoutOrder(.review)
+        #expect(!order.giftWrap)
+        let before = order.total
+        order.giftWrap = true
+        #expect(order.breakdown.map(\.id).contains("giftWrap"))
+        #expect(order.total == before + CheckoutOrder.giftWrapFee)
+    }
+
+    @Test("The order is placed only from the last step, with every step's choice made")
+    func placing() {
+        var order = CheckoutOrder(.payment)
+        order.place()
+        #expect(!order.isPlaced)
+        order.step = 2
+        order.place()
+        #expect(order.isPlaced)
+    }
+
+    @Test(
+        "Each state is drawn as its step, and nothing written carries the shop's words",
+        arguments: CheckoutState.allCases
+    )
+    func states(state: CheckoutState) {
+        let entries = PageChecks.entries(of: NavigationStack { CheckoutPage(state: state) })
+        let written = PageChecks.written(entries, in: StepFlowTemplateEvents.category)
+        #expect(written.first == LogCoverageTests.Written(.notice, "appeared phase=loaded"))
+        PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.shopWords + ["1347", "1,347", "1396"])
+    }
+
+    @Test(
+        "Each state draws inside a phone's screen, left to right and right to left",
+        arguments: CheckoutState.allCases
+    )
+    func draws(state: CheckoutState) throws {
+        try PageChecks.expectDraws(CheckoutPage(state: state))
+    }
+
+    @Test("VoiceOver reads checkout as its template's container, with its bar of actions")
+    func accessibility() {
+        let applied = AppliedAccessibilityReading.values(
+            in: CheckoutPage(state: .payment).frame(width: PageChecks.width, height: PageChecks.height)
+        )
+        #expect(applied.contains(TemplateFrameLook.frame))
+        #expect(applied.contains(ActionBarLook.accessibility))
+    }
+}
