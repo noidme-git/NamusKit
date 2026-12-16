@@ -20,10 +20,11 @@ struct PageShellTests {
     @Test("Each page is listed once, in its folder, by its name in words")
     func pages() {
         #expect(PageSample.allCases.map(\.title) == [
-            "Product grid", "Product detail", "Cart", "Checkout", "Outcome", "Profile detail", "Discovery", "Requests"
+            "Product grid", "Product detail", "Cart", "Checkout", "Outcome",
+            "Profile detail", "Discovery", "Requests", "Profile edit"
         ])
         #expect(PageSample.allCases.map(\.folder) == [
-            .lists, .details, .lists, .flows, .flows, .details, .media, .lists
+            .lists, .details, .lists, .flows, .flows, .details, .media, .lists, .forms
         ])
         #expect(ProductGridState.results.title == "Results")
     }

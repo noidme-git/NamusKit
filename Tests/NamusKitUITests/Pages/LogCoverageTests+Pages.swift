@@ -15,6 +15,7 @@ extension LogCoverageTests {
         case .profileDetail: .writes(.detailTemplate)
         case .discovery: .writes(.discoveryTemplate)
         case .requests: .writes(.listTemplate)
+        case .profileEdit: .writes(.formTemplate)
         }
     }
 
