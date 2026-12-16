@@ -238,3 +238,29 @@ struct DetailTemplateEvents: TemplateEvents {
         log.notice("sectionVisible index=\(index)")
     }
 }
+
+#Preview("Detail template") {
+    ThemesPreview {
+        ForEach([390, 1_180], id: \.self) { width in
+            DetailTemplate {
+                Section {
+                    Text(verbatim: "Ships in 2 days")
+                } header: {
+                    Text(verbatim: "Delivery")
+                }
+                Section {
+                    Text(verbatim: "Linen, washed")
+                } header: {
+                    SectionHeader(Text(verbatim: "Details"), actionTitle: Text(verbatim: "See all")) {}
+                }
+            } media: {
+                Color.clear
+                    .frame(height: 240)
+                    .surface(.card)
+            } header: {
+                Text(verbatim: "Linen shirt")
+            }
+            .frame(width: CGFloat(width), height: 640)
+        }
+    }
+}

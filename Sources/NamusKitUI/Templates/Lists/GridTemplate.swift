@@ -222,3 +222,20 @@ struct GridTemplateEvents: TemplateEvents {
         log.debug("columns count=\(count)")
     }
 }
+
+#Preview("Grid template") {
+    ThemesPreview {
+        ForEach([390, 1_180], id: \.self) { width in
+            GridTemplate {
+                ForEach(1..<7, id: \.self) { card in
+                    Text(verbatim: "Card \(card)")
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                        .surface(.card)
+                }
+            } header: {
+                Text(verbatim: "6 results")
+            }
+            .frame(width: CGFloat(width), height: 640)
+        }
+    }
+}

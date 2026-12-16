@@ -340,3 +340,22 @@ extension View {
             .listRowInsets(.horizontal, 0)
     }
 }
+
+#Preview("List template") {
+    ThemesPreview {
+        ForEach([390, 1_180], id: \.self) { width in
+            ListTemplate {
+                Section {
+                    ForEach(1..<4, id: \.self) { order in
+                        Text(verbatim: "Order \(order)")
+                    }
+                } header: {
+                    Text(verbatim: "Today")
+                }
+            } summary: {
+                Text(verbatim: "3 orders")
+            }
+            .frame(width: CGFloat(width), height: 640)
+        }
+    }
+}

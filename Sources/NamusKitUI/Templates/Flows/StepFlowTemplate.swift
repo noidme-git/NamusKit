@@ -264,3 +264,25 @@ struct StepFlowTemplateEvents: TemplateEvents {
         log.warning("stepBlocked step=\(max(step, 0) + 1)")
     }
 }
+
+#Preview("Step flow template") {
+    @Previewable @State var step = 0
+    ThemesPreview {
+        ForEach([390, 1_180], id: \.self) { width in
+            StepFlowTemplate(step: $step, count: 3) {
+                Text(verbatim: "Step \(step + 1)")
+            } progress: {
+                Text(verbatim: "Step \(step + 1) of 3")
+            } summary: {
+                Text(verbatim: "2 items")
+            } bar: { flow in
+                Button {
+                    flow.next()
+                } label: {
+                    Text(verbatim: flow.isLast ? "Place order" : "Continue")
+                }
+            }
+            .frame(width: CGFloat(width), height: 640)
+        }
+    }
+}
