@@ -58,8 +58,9 @@ struct CarouselTests {
 
     @Test("When the app changes the pages, it stays on the page it showed, the selection following it, if it's there")
     func pagesChange() {
+        // The selection names the page the scroll rested on, as it does once the scroll settles.
         func rest(_ ids: [String], at position: String?, selection: Int) -> CarouselRest<String> {
-            CarouselLook.rest(in: ids, position: position, selection: selection)
+            CarouselLook.rest(in: ids, position: position, settledPage: selection, selection: selection)
         }
         // A page added before the side one: the side shows still, now third.
         #expect(rest(["new", "front", "side", "back"], at: "side", selection: 1)
@@ -79,6 +80,21 @@ struct CarouselTests {
             == CarouselRest(page: 2, position: "back", selection: nil))
         // Every page removed.
         #expect(rest([], at: "side", selection: 1) == CarouselRest(page: 0, position: nil, selection: nil))
+    }
+
+    /// The pages' handler kept the page showing by its identity and moved the selection back to it, undoing the app's
+    /// own move to another page in the same change, where SwiftUI ran it before the selection's.
+    @Test("Where the app changes the pages and the selection at once, the selection's page shows, whatever runs first")
+    func pagesAndSelectionChange() {
+        // A photo two colours share, third, shows; the app picks another colour's photos and its first, at once.
+        let colour = ["blue-front", "blue-back", "lifestyle"]
+        #expect(CarouselLook.rest(in: colour, position: "lifestyle", settledPage: 2, selection: 0)
+            == CarouselRest(page: 0, position: "blue-front", selection: nil), "the pages' change runs first")
+        #expect(CarouselLook.rest(in: colour, position: "blue-front", settledPage: 2, selection: 0)
+            == CarouselRest(page: 0, position: "blue-front", selection: nil), "the selection's change ran first")
+        // The selection moved past the new pages: the nearest end, the selection left to the app.
+        #expect(CarouselLook.rest(in: colour, position: "lifestyle", settledPage: 2, selection: 7)
+            == CarouselRest(page: 2, position: "lifestyle", selection: nil))
     }
 
     @Test("A page the app adds before the one showing keeps that page showing: the app's selection follows it")

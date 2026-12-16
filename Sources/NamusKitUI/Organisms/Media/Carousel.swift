@@ -152,7 +152,12 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
             }
         }
         .onChange(of: ids) { _, ids in
-            let rest = CarouselLook.rest(in: ids, position: position, selection: selection.wrappedValue)
+            let rest = CarouselLook.rest(
+                in: ids,
+                position: position,
+                settledPage: scroll.settledPage,
+                selection: selection.wrappedValue
+            )
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) {
@@ -238,11 +243,19 @@ enum CarouselLook {
         }
     }
 
-    /// Where a carousel rests once its pages become `ids`, its scroll at `position` and the app's selection at
-    /// `selection`: on the page it showed, by its identity, wherever that moved, the selection following it; or, where
-    /// that page is gone, or none showed, on the selection's page, the nearest end for one outside the pages.
-    static func rest<ID: Hashable>(in ids: [ID], position: ID?, selection: Int) -> CarouselRest<ID> {
-        if let position, let page = ids.firstIndex(of: position) {
+    /// Where a carousel rests once its pages become `ids`, its scroll at `position`, having last come to rest on
+    /// `settledPage`, and the app's selection at `selection`. Where the selection still names the page it rested on,
+    /// on that page, by its identity, wherever it moved, the selection following it. Where the app moved the selection
+    /// too, in the same change, or the page is gone, or none showed, on the selection's page, the nearest end for one
+    /// outside the pages, the selection left as it is: so the result never hangs on which change SwiftUI hands over
+    /// first.
+    static func rest<ID: Hashable>(
+        in ids: [ID],
+        position: ID?,
+        settledPage: Int,
+        selection: Int
+    ) -> CarouselRest<ID> {
+        if selection == settledPage, let position, let page = ids.firstIndex(of: position) {
             return CarouselRest(page: page, position: position, selection: page == selection ? nil : page)
         }
         let page = shown(selection, count: ids.count)
