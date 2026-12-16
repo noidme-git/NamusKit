@@ -623,3 +623,4 @@ it's made of and what uses it.
 ### Organisms: finding
 
 - ``FindBar``
+- ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)``

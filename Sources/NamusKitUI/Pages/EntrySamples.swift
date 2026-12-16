@@ -22,6 +22,7 @@ enum EntrySample: String, CaseIterable {
     case numberPadLocked
     case findBar
     case findBarNoResults
+    case completionList
 }
 
 /// One of the entry samples, drawn with the theme above it.
@@ -93,8 +94,31 @@ struct EntrySampleView: View {
         case .findBarNoResults:
             FindBar(text: .constant("platform"), current: 0, total: 0) {} onNext: {}
                 .frame(width: Self.barWidth)
+        case .completionList:
+            // Room under the field for the list, which floats past its edge.
+            VStack(spacing: 0) {
+                SearchField(Self.peoplePrompt, text: .constant("a"))
+                    .completionList(isPresented: .constant(true), items: SampleName.people) { _ in } row: { name in
+                        ListRow(name.id) {
+                            Avatar(name.id, size: .small)
+                        }
+                    }
+                Spacer(minLength: 0)
+            }
+            .frame(width: Self.width, height: Self.completionHeight)
         }
     }
+
+    /// The field and the room the list takes under it.
+    private static let completionHeight: CGFloat = 260
+    private static let peoplePrompt = "Search people"
+}
+
+/// A person a completion list can name, by name.
+private struct SampleName: Identifiable {
+    let id: String
+
+    static let people = ["Asha Rao", "Arjun Mehta", "Ravi Kumar"].map(SampleName.init)
 }
 
 /// A passcode pad locked for five minutes from when it first appears, so it counts down rather than starting again at

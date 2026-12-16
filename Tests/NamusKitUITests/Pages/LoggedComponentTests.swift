@@ -259,6 +259,8 @@ enum LoggedComponent: String, CaseIterable {
     case answerCard
     /// ``CelebrationOverlay``: showing, with how many faces, going, and each action, with how the second was asked for.
     case celebrationOverlay
+    /// ``completionList(isPresented:items:edge:onChoose:row:)``: how many rows show, and each choice, with its source.
+    case completionList
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -382,6 +384,7 @@ enum LoggedComponent: String, CaseIterable {
         case .matchBreakdown: MatchBreakdownEvents.category
         case .answerCard: AnswerCardEvents.category
         case .celebrationOverlay: CelebrationOverlayEvents.category
+        case .completionList: CompletionListEvents.category
         }
     }
 }

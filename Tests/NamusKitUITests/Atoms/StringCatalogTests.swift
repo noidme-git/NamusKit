@@ -146,7 +146,9 @@ struct StringCatalogTests {
         // The bar that finds words in a conversation or a page.
         "Find", "Previous result", "Next result", "Result %lld of %lld",
         // How well something matches what a person asked for.
-        "%lld of %lld match", "Hides the criteria", "Shows the criteria"
+        "%lld of %lld match", "Hides the criteria", "Shows the criteria",
+        // A list of completions floating by a field.
+        "%lld suggestions"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

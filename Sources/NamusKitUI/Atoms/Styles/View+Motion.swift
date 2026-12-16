@@ -41,6 +41,7 @@ extension View {
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
     /// - Used by: ``CallControls``,
     ///   ``CelebrationOverlay``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
+    ///   `completionList(isPresented:items:edge:onChoose:row:)`,
     ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`, and an
     ///   app's views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {

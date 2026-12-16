@@ -320,6 +320,7 @@ extension LogCoverageTests {
         case .matchBreakdown: driveMatchBreakdown(log)
         case .answerCard: driveAnswerCard(log)
         case .celebrationOverlay: driveCelebrationOverlay(log)
+        case .completionList: driveCompletionList(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

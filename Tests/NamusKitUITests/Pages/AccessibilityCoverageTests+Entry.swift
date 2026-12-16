@@ -38,6 +38,9 @@ extension AccessibilityCoverageTests {
             .element(FindBarLook.positionAccessibility(FindBarLook.Position(current: 1, total: 12, hasWords: true)))
         case .findBarNoResults:
             .element(FindBarLook.positionAccessibility(FindBarLook.Position(current: 0, total: 0, hasWords: true)))
+        case .completionList:
+            // The field, then the list as a group whose escape closes it, each row a button.
+            .element(CompletionListLook.accessibility)
         }
     }
 

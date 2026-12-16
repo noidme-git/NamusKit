@@ -269,7 +269,7 @@ extension WebsiteGalleryTests {
         "common.permissionPrompt", "common.permissionPromptDenied",
         "entry.codeField", "entry.codeFieldAlphanumeric", "entry.codeFieldInvalid", "entry.codeFieldTyped",
         "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
-        "entry.numberPadLocked", "entry.findBar", "entry.findBarNoResults",
+        "entry.numberPadLocked", "entry.findBar", "entry.findBarNoResults", "entry.completionList",
         "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
         "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
         "feedback.cardStack", "feedback.cardStackEmpty",

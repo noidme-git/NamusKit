@@ -56,6 +56,7 @@ extension View {
     ///   ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``,
     ///   ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``, ``VerificationList``,
     ///   ``VoiceClipPlayer``,
+    ///   `completionList(isPresented:items:edge:onChoose:row:)`,
     ///   `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
