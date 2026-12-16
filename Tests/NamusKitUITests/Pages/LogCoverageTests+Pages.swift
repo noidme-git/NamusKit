@@ -13,6 +13,7 @@ extension LogCoverageTests {
         case .checkout: .writes(.stepFlowTemplate)
         case .outcome: .writes(.outcomeTemplate)
         case .profileDetail: .writes(.detailTemplate)
+        case .discovery: .writes(.discoveryTemplate)
         }
     }
 

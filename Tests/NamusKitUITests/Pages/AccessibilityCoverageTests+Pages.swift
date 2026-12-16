@@ -6,7 +6,7 @@ extension AccessibilityCoverageTests {
     /// the page's parts, each read as its own component reads it.
     static func pageReading(of sample: PageSample) -> Reading {
         switch sample {
-        case .productGrid, .productDetail, .cart, .checkout, .outcome, .profileDetail:
+        case .productGrid, .productDetail, .cart, .checkout, .outcome, .profileDetail, .discovery:
             .element(TemplateFrameLook.frame)
         }
     }

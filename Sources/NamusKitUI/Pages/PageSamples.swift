@@ -10,12 +10,14 @@ enum PageSample: String, CaseIterable, Identifiable {
     case checkout
     case outcome
     case profileDetail
+    case discovery
 
     /// The folders pages sit in, by what they do, as the templates' are.
     enum Folder: String, CaseIterable {
         case lists
         case details
         case flows
+        case media
 
         /// The folder's name.
         var title: String {
@@ -38,6 +40,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case .productGrid, .cart: .lists
         case .productDetail, .profileDetail: .details
         case .checkout, .outcome: .flows
+        case .discovery: .media
         }
     }
 }
@@ -60,6 +63,7 @@ struct PageSampleView: View {
             case .checkout: CheckoutPage(state: .gallery)
             case .outcome: OutcomePage(state: .gallery)
             case .profileDetail: ProfileDetailPage(state: .gallery)
+            case .discovery: DiscoveryPage(state: .gallery)
             }
         }
         .frame(width: Self.width, height: Self.height)
@@ -79,6 +83,7 @@ struct PageSampleRoot: View {
         case .checkout: PagePreview(sample) { (state: CheckoutState) in CheckoutPage(state: state) }
         case .outcome: PagePreview(sample) { (state: OutcomeState) in OutcomePage(state: state) }
         case .profileDetail: PagePreview(sample) { (state: ProfileDetailState) in ProfileDetailPage(state: state) }
+        case .discovery: PagePreview(sample) { (state: DiscoveryState) in DiscoveryPage(state: state) }
         }
     }
 }
