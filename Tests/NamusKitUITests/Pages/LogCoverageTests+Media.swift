@@ -167,4 +167,33 @@ extension LogCoverageTests {
             Written(.notice, "dismissed reason=closeButton")
         ]
     }
+
+    /// Draws a ``MediaGrid`` of one section, which writes its heading as it shows (a lazy grid makes several headings
+    /// in no promised order), then opens an item, ticks one of the second section and asks for more through the seams
+    /// its tiles call, and returns what it writes. Its tiles write their own.
+    static func driveMediaGrid(_ log: Log) -> [Written] {
+        let sections = [
+            MediaGrid.Section(
+                id: appText,
+                title: Text(verbatim: appText),
+                items: [GalleryItem(id: appText, image: ImageReference(id: appText))]
+            ),
+            MediaGrid.Section(
+                id: "later",
+                title: Text(verbatim: appText),
+                items: [GalleryItem(id: "clip", image: nil, kind: .video(length: .seconds(5)))]
+            )
+        ]
+        _ = Stage(MediaGrid(Array(sections.prefix(1))) { _ in }.frame(width: 300).log(log))
+        let events = MediaGridEvents(log: log)
+        MediaGridLook.open(appText, in: sections, events: events) { _ in }
+        let selection = HeldValue<Set<GalleryItem.ID>>([])
+        MediaGridLook.toggle("clip", in: sections, selection: selection.binding, events: events)
+        MediaGridLook.askForMore(sections: sections.count, events: events) {}
+        return [
+            Written(.debug, "section index=0"),
+            Written(.info, "opened index=0"), Written(.info, "toggled isOn=true index=1"),
+            Written(.debug, "needsMore sections=2")
+        ]
+    }
 }

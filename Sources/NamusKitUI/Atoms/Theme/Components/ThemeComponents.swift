@@ -264,6 +264,8 @@ extension Theme {
         public var locationCard = LocationCardTokens()
         /// How the card of a person's answer to a question tints its heart.
         public var answerCard = AnswerCardTokens()
+        /// How a grid of photos and videos sizes and spaces its tiles.
+        public var mediaGrid = MediaGridTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

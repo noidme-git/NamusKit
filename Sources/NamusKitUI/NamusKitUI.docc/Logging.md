@@ -161,6 +161,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.answer-card` | ``AnswerCard`` | `likeToggled` at info, with whether the answer is liked now; `commentTapped` at info; its heart, Comment and Read more write their own; never the question or the answer |
 | `ui.celebration-overlay` | ``CelebrationOverlay`` | `shown` at notice, with how many faces, as it appears; `dismissed` at notice as it goes; `primaryTapped` at info; `secondaryTapped` at info, with `source=button` or `source=escape`; never its words or whose faces show |
 | `ui.completion-list` | `completionList(isPresented:items:edge:onChoose:row:)` | `shown` at debug, with how many rows show, as it appears and as that changes; `chosen` at info, with the row's place and `source=tap` or `source=keyboard`; never the rows' words |
+| `ui.media-grid` | ``MediaGrid`` | `section` at debug, with the section's place, as its heading shows; `needsMore` at debug, with how many sections there are, as the last tile shows; `opened` at info and `toggled` at info, with whether the item is ticked now, each with the item's place among all the grid's items; its tiles write their own; never an item's identifier, a heading or what an item shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

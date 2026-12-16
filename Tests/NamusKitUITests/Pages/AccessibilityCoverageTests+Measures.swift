@@ -126,6 +126,12 @@ extension AccessibilityCoverageTests {
             // One container, which VoiceOver's escape closes; its bars' buttons are read by their names, and its
             // pages are a group named Photos and videos.
             .element(MediaViewerLook.accessibility)
+        case .mediaGrid:
+            // Each heading a heading, then each tile a group whose thumbnail is its own button.
+            .element(MediaGridLook.tileAccessibility(isSelecting: false, isSelected: false))
+        case .mediaGridSelecting:
+            // Each tile one button joining its thumbnail's words, selected while it's ticked.
+            .element(MediaGridLook.tileAccessibility(isSelecting: true, isSelected: true))
         }
     }
 

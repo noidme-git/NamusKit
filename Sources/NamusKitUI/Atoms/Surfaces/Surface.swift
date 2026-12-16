@@ -49,6 +49,7 @@ extension View {
     ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``,
     ///   ``GatedContent``, ``HistogramRow``, ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``,
     ///   ``MatchBreakdown``,
+    ///   ``MediaGrid``,
     ///   ``MediaControls``, ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
     ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``,
     ///   ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``,

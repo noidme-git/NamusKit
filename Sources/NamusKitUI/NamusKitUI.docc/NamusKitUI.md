@@ -302,6 +302,7 @@ it's made of and what uses it.
 - ``LocationCardTokens``
 - ``AnswerCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
+- ``MediaGridTokens``
 
 ### Atoms: colour and contrast
 
@@ -570,6 +571,7 @@ it's made of and what uses it.
 - ``MediaViewer``
 - ``MediaViewerAction``
 - ``MediaMosaic``
+- ``MediaGrid``
 
 ### Organisms: calls
 

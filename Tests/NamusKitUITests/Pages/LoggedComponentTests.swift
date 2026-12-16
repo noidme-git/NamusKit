@@ -261,6 +261,9 @@ enum LoggedComponent: String, CaseIterable {
     case celebrationOverlay
     /// ``completionList(isPresented:items:edge:onChoose:row:)``: how many rows show, and each choice, with its source.
     case completionList
+    /// ``MediaGrid``: each section's heading as it shows, a request for more, and each item opened or ticked, by its
+    /// place.
+    case mediaGrid
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -385,6 +388,7 @@ enum LoggedComponent: String, CaseIterable {
         case .answerCard: AnswerCardEvents.category
         case .celebrationOverlay: CelebrationOverlayEvents.category
         case .completionList: CompletionListEvents.category
+        case .mediaGrid: MediaGridEvents.category
         }
     }
 }

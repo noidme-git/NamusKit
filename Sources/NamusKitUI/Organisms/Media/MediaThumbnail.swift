@@ -38,8 +38,8 @@ import SwiftUI
 /// - Made of: a ``LoadedImage`` in a `Button` in the kit's mark style, an ``Icon`` of a play mark, a ``DurationText``
 ///   and the time on the theme's surface over media, a ``TransferOverlay``, and, for a view-once item, an ``Icon`` and
 ///   its words.
-/// - Used by: ``MediaMosaic``'s tiles, ``ProductGallery``'s pages, and an app's photo and video messages, media
-///   grids and quotes.
+/// - Used by: ``MediaGrid``'s and ``MediaMosaic``'s tiles, ``ProductGallery``'s pages, and an app's photo and video
+///   messages and quotes.
 public struct MediaThumbnail: View {
     /// Where a view-once item is: opened once, it's gone.
     public enum ViewOnce: Sendable, Hashable {
