@@ -34,7 +34,7 @@ extension AccessibilityPreferences {
     init(_ environment: EnvironmentValues) {
         let forced = environment.forcedAccessibility
         self.init(
-            contrast: environment.colorSchemeContrast,
+            contrast: forced.contains(.increasesContrast) ? .increased : environment.colorSchemeContrast,
             reducesTransparency: environment.accessibilityReduceTransparency
                 || forced.contains(.reducesTransparency),
             reducesMotion: environment.accessibilityReduceMotion || forced.contains(.reducesMotion),

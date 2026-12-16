@@ -21,6 +21,17 @@ struct ForcedAccessibilityTests {
         #expect(!both.differentiatesWithoutColor)
     }
 
+    @Test("Increase Contrast forced on reads as increased contrast, for the theme's settings and its colours alike")
+    func forcedContrast() {
+        var environment = EnvironmentValues()
+        environment.colorScheme = .dark
+        #expect(!AccessibilityPreferences(environment).increasesContrast)
+        #expect(Appearance(environment) == .dark)
+        environment.forcedAccessibility = .increasesContrast
+        #expect(AccessibilityPreferences(environment).increasesContrast)
+        #expect(Appearance(environment) == Appearance(colorScheme: .dark, contrast: .increased))
+    }
+
     @Test("Forced further down adds to what's forced further up, and the theme below answers both")
     func forcingAdds() throws {
         let probe = ResolvedThemeProbe()
