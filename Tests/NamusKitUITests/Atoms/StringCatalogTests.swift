@@ -113,7 +113,10 @@ struct StringCatalogTests {
         // A sign-in's line under its consent checkbox after a refused submit.
         "sign-in-template.consent-needed": "Agree to continue.",
         // A place picker's button that moves its map back to where people are.
-        "place-picker-template.recentre": "Show My Location"
+        "place-picker-template.recentre": "Show My Location",
+        // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's
+        // hidden controls back, such as a video call's.
+        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls"
     ]
 
     let catalog: StringCatalog

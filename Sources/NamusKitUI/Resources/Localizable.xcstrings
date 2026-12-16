@@ -7411,6 +7411,35 @@
         }
       }
     },
+    "call-template.return-to-call" : {
+      "comment" : "The name of a small tile showing a call in progress, such as its video, in a corner of the screen: activating it makes the call full screen again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to call"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कॉल पर लौटें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அழைப்புக்குத் திரும்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కాల్‌కు తిరిగి వెళ్ళు"
+          }
+        }
+      }
+    },
     "completeness-card.complete" : {
       "comment" : "An adjective, not a verb: the word under a ring that shows how complete something is, such as a profile, with its percentage inside the ring: read as 60 percent complete.",
       "localizations" : {
@@ -8789,6 +8818,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ అప్‌డేట్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "template-stage.show-controls" : {
+      "comment" : "The name of a button covering a full-screen video, such as a video call's, while its controls are hidden: activating it shows the controls again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show controls"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नियंत्रण दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கட்டுப்பாடுகளைக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నియంత్రణలను చూపించు"
           }
         }
       }

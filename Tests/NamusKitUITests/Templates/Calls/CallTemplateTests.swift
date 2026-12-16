@@ -5,7 +5,13 @@ import Testing
 @testable import NamusKitUI
 
 /// The call template: its phases, when its chrome hides and for how long it waits, what VoiceOver reads of hidden
-/// chrome, what it writes as the call moves on and is made small, and its layout in both directions and landscape.
+/// chrome and how it comes back, the notices that stay, the call made small and its name, what it writes as the call
+/// moves on and is made small, and its layout in both directions and landscape.
+///
+/// A tap can't be made off screen: the stage's tap anywhere runs the same action as its "Show controls", which the
+/// tests activate as Voice Control does. The tap itself is left to a device. The drawn tests on a clock wait for the
+/// template's own wait to start on it, with no time limit: in a whole-suite run, a test on the main actor can wait
+/// minutes for its turn.
 @MainActor
 struct CallTemplateTests {
     @Test("A call's phases, in the order a call goes through them")
@@ -47,6 +53,84 @@ struct CallTemplateTests {
         #expect(TemplateStageLook.chrome(isShown: false).isHidden)
         #expect(!TemplateStageLook.chrome(isShown: true).isHidden)
         #expect(TemplateStageLook.chrome(isShown: true).element == .container)
+    }
+
+    @Test("Show controls is one button, there only while the chrome is hidden, and Voice Control answers to its name")
+    func showControlsReading() {
+        let hidden = TemplateStageLook.showChrome(isChromeShown: false)
+        #expect(!hidden.isHidden)
+        #expect(hidden.traits.contains(.isButton))
+        #expect(hidden.element == .ignoringParts)
+        #expect(AccessibilityWords(hidden).label == "Show controls")
+        #expect(TemplateStageLook.showChrome(isChromeShown: true).isHidden)
+    }
+
+    @Test("Hidden chrome comes back from Show controls on a call with no stage and no corner, as from a tap anywhere")
+    func hiddenChromeComesBack() async throws {
+        let clock = ManualClock()
+        let drawn = DrawnAccessibility(
+            CallTemplate(phase: .connected, chromeHidesAfter: .seconds(5)) {
+                Text(verbatim: "End")
+            } background: {
+                Color.gray
+            } header: {
+                Text(verbatim: "Asha Rao")
+            }
+            .frame(width: 390, height: 844)
+            .environment(\.viewClock, ViewClock(clock))
+        )
+        // A shown bar is a container, as the frame is, so the bars are counted while hidden.
+        func hiddenBars() -> Int {
+            drawn.applied.filter { $0 == TemplateStageLook.chrome(isShown: false) }.count
+        }
+        func showControls() -> ViewAccessibility? {
+            drawn.applied.first { AccessibilityWords($0).label == "Show controls" }
+        }
+        #expect(hiddenBars() == 0)
+        #expect(showControls()?.isHidden != false, "nothing to bring back while the chrome shows")
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        await settle()
+        drawn.draw()
+        #expect(hiddenBars() == 2, "untouched, the header and the controls hide")
+        #expect(showControls()?.isHidden == false)
+        try drawn.activate { AccessibilityWords($0).label == "Show controls" }
+        await settle()
+        drawn.draw()
+        #expect(hiddenBars() == 0, "Show controls brings both back")
+        #expect(showControls()?.isHidden == true)
+    }
+
+    @Test("On video the header and the controls fade away, while the notices about the call stay")
+    func noticesStay() async throws {
+        let clock = ManualClock()
+        let drawn = DrawnAccessibility(
+            CallTemplate(phase: .connected, chromeHidesAfter: .seconds(5)) {
+                TemplateDrawing.bar(ComponentDirection.blue)
+            } header: {
+                TemplateDrawing.bar(ComponentDirection.red)
+            } notices: {
+                TemplateDrawing.bar(InfoTemplateTests.green)
+            }
+            .frame(width: 390, height: 844)
+            .environment(\.viewClock, ViewClock(clock))
+            .environment(\.colorScheme, .light)
+            .environment(\._accessibilityReduceTransparency, true),
+            theme: Theme.Family.solid.theme
+        )
+        let shown = try #require(drawn.draw().flatMap(Pixels.init))
+        #expect(shown.rows(showing: ComponentDirection.red) != nil)
+        #expect(shown.rows(showing: InfoTemplateTests.green) != nil)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        await settle()
+        let hidden = try #require(drawn.draw().flatMap(Pixels.init))
+        #expect(hidden.rows(showing: ComponentDirection.red) == nil, "the header fades")
+        #expect(hidden.rows(showing: ComponentDirection.blue) == nil, "the controls fade")
+        #expect(
+            hidden.rows(showing: InfoTemplateTests.green) == shown.rows(showing: InfoTemplateTests.green),
+            "the notices stay where they were"
+        )
     }
 
     @Test("The events write the phase, and the call made small and restored, at notice")
@@ -125,6 +209,29 @@ struct CallTemplateTests {
         }
         #expect(applied(isMinimized: false).contains(TemplateFrameLook.frame))
         #expect(!applied(isMinimized: true).contains(TemplateFrameLook.frame))
+    }
+
+    @Test("Made small, a tile of video alone is still named: Return to call, then any words the app put in it")
+    func minimizedTileNamed() throws {
+        let applied = AppliedAccessibilityReading.values(
+            in: CallTemplate(phase: .connected, isMinimized: .constant(true)) {
+                Text(verbatim: "Mute")
+            } minimizedTile: {
+                Color.gray
+                    .frame(width: 96, height: 128)
+            }
+            .frame(width: 390, height: 844)
+        )
+        let tile = try #require(applied.first { AccessibilityStructure($0).label == .wordsThenOwn })
+        #expect(AccessibilityWords(tile).label == "Return to call")
+        #expect(AccessibilityWords(tile).inputLabels == ["Return to call"], "Voice Control answers to it")
+        #expect(!tile.isHidden)
+    }
+
+    @Test("The call's words of its own are keyed to the call and its stage")
+    func words() {
+        #expect(CallTemplateLook.returnToCallWords.key == "call-template.return-to-call")
+        #expect(TemplateStageLook.showControlsWords.key == "template-stage.show-controls")
     }
 
     @Test(
