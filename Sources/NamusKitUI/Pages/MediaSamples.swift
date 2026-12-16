@@ -120,7 +120,11 @@ struct MediaSampleView: View {
 
     /// Forward, which a view-once photo doesn't offer, and Delete.
     private static let viewerActions = [
-        MediaViewerAction(Text(verbatim: "Forward"), kind: .forward, systemImage: "arrowshape.turn.up.right") { _ in },
+        MediaViewerAction(
+            Text(verbatim: "Forward"),
+            kind: .forward,
+            systemImage: "arrowshape.turn.up.forward"
+        ) { _ in },
         MediaViewerAction(Text(verbatim: "Delete"), kind: .delete, systemImage: "trash", role: .destructive) { _ in }
     ]
 

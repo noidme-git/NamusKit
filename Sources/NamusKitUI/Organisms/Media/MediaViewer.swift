@@ -268,7 +268,7 @@ private struct MediaViewerBottomBar: View {
     let forward = MediaViewerAction(
         Text(verbatim: "Forward"),
         kind: .forward,
-        systemImage: "arrowshape.turn.up.right"
+        systemImage: "arrowshape.turn.up.forward"
     ) { _ in }
     ThemesPreview {
         MediaViewer(items, selection: $shown, actions: [forward]) {}
