@@ -18,6 +18,27 @@ enum MediaMosaicLook {
         }
     }
 
+    /// One tile of an album: an item, and its position among the album's items, which a tap opens. It's known by its
+    /// item, so a tile and what it holds, such as a loaded picture, follow the item if the album changes.
+    struct Tile: Identifiable {
+        /// The item's position among the album's items.
+        let index: Int
+        /// The item.
+        let item: GalleryItem
+
+        /// The item's identifier.
+        var id: GalleryItem.ID {
+            item.id
+        }
+    }
+
+    /// The tiles of `items`, row by row, where ``rows(count:)`` places them.
+    static func tiles(_ items: [GalleryItem]) -> [[Tile]] {
+        rows(count: items.count).map { row in
+            row.map { Tile(index: $0, item: items[$0]) }
+        }
+    }
+
     /// How many items there's no room for, which the last tile counts: past the fourth, the rest; otherwise none.
     static func hidden(count: Int) -> Int {
         max(count - shownMost, 0)

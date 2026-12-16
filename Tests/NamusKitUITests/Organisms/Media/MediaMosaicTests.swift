@@ -25,6 +25,14 @@ struct MediaMosaicTests {
         #expect(Look.rows(count: 9) == [[0, 1], [2, 3]])
     }
 
+    @Test("Each tile is an item at its position, known by the item, so a tile follows its item as the album changes")
+    func tiles() {
+        let tiles = Look.tiles(Self.photos(6))
+        #expect(tiles.map { $0.map(\.index) } == [[0, 1], [2, 3]])
+        #expect(tiles.map { $0.map(\.id) } == [["beach-0", "beach-1"], ["beach-2", "beach-3"]])
+        #expect(Look.tiles([]).isEmpty)
+    }
+
     @Test("Past four, the last tile counts the items there's no room for")
     func hidden() {
         #expect(Look.hidden(count: 2) == 0)

@@ -56,15 +56,16 @@ public struct MediaMosaic: View {
         let events = MediaMosaicEvents(log: log)
         let hidden = MediaMosaicLook.hidden(count: items.count)
         VStack(spacing: spacing) {
-            ForEach(MediaMosaicLook.rows(count: items.count), id: \.self) { row in
+            // Each row is known by the item that leads it, each tile by its item.
+            ForEach(MediaMosaicLook.tiles(items), id: \.first?.id) { row in
                 // Each row half as tall as the album is wide, whatever the pictures' shapes.
                 Color.clear
                     .aspectRatio(2, contentMode: .fit)
                     .overlay {
                         HStack(spacing: spacing) {
-                            ForEach(row, id: \.self) { index in
-                                let isLast = index == MediaMosaicLook.shownMost - 1
-                                tile(index, hidden: isLast ? hidden : 0, events: events)
+                            ForEach(row) { tile in
+                                let isLast = tile.index == MediaMosaicLook.shownMost - 1
+                                thumbnail(tile, hidden: isLast ? hidden : 0, events: events)
                             }
                         }
                     }
@@ -73,12 +74,12 @@ public struct MediaMosaic: View {
         .viewAccessibility(MediaMosaicLook.accessibility(items))
     }
 
-    /// The thumbnail of the item at `index`, with the count of the `hidden` rest over it where there are some.
-    private func tile(_ index: Int, hidden: Int, events: MediaMosaicEvents) -> some View {
-        let item = items[index]
+    /// The thumbnail of `tile`'s item, with the count of the `hidden` rest over it where there are some.
+    private func thumbnail(_ tile: MediaMosaicLook.Tile, hidden: Int, events: MediaMosaicEvents) -> some View {
+        let item = tile.item
         let pictureShape = LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)
         return MediaThumbnail(item.image, preview: item.preview, kind: item.kind) {
-            MediaMosaicLook.open(index, events: events, onOpen: onOpen)
+            MediaMosaicLook.open(tile.index, events: events, onOpen: onOpen)
         }
         .overlay {
             if hidden > 0 {

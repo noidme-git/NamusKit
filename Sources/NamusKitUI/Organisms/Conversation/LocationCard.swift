@@ -174,7 +174,8 @@ private struct LocationCardFace: View {
                 }
                 .labelStyle(.caption)
             }
-            ForEach(Array(status.dropFirst().enumerated()), id: \.offset) { _, line in
+            // Each line is known by its words' key, one of the kit's own.
+            ForEach(Array(status.dropFirst()), id: \.key) { line in
                 Text(line)
                     .textRole(.caption)
                     .fixedSize(horizontal: false, vertical: true)
