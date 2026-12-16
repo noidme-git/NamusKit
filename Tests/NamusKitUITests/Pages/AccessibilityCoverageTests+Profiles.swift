@@ -42,6 +42,9 @@ extension AccessibilityCoverageTests {
         case .answerCard, .answerCardPoll:
             // A group: the question as a heading, the answer, then the heart as a toggle and Comment, each its own.
             .element(AnswerCardLook.cardAccessibility)
+        case .celebrationOverlay:
+            // A group VoiceOver stays inside: the faces by name, the title as a heading, the line, then the actions.
+            .element(CelebrationOverlayLook.accessibility(canEscape: true))
         }
     }
 }

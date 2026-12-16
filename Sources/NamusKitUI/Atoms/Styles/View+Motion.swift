@@ -39,7 +39,8 @@ extension View {
     /// takes ``SwiftUI/View/motion(_:value:)``.
     ///
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
-    /// - Used by: ``CallControls``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
+    /// - Used by: ``CallControls``,
+    ///   ``CelebrationOverlay``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
     ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`, and an
     ///   app's views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {

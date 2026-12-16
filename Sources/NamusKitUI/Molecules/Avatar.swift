@@ -26,7 +26,8 @@ import SwiftUI
 /// Don't use it for something that isn't a person or a group, such as a product: that's a picture, not an avatar.
 ///
 /// - Made of: a circle in the person's colours, their initials or an ``Icon``, and the photo it's given.
-/// - Used by: ``ListRow``'s leading content, ``AvatarStack``, ``CallHeader``, ``CallRow``, ``DecoratedAvatar``,
+/// - Used by: ``ListRow``'s leading content, ``AvatarStack``, ``CallHeader``, ``CallRow``,
+///   ``CelebrationOverlay``'s faces, ``DecoratedAvatar``,
 ///   ``LocationCard``,
 ///   ``ParticipantTile``, ``PeoplePicker``, ``PersonTitle``, ``PollCard``,
 ///   ``ReceiptRow``, ``RequestRow``, ``SharedContactCard``,

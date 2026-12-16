@@ -5,7 +5,7 @@ import SwiftUI
 extension LogCoverageTests {
     /// What one of the profile samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `ProfileSampleView`.
-    static func profileDuty(of sample: ProfileSample) -> Duty {
+    static func profileDuty(of sample: ProfileSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .requestActionBarNotSent, .requestActionBarReceived, .requestActionBarSent, .requestActionBarAccepted:
             .writes(.requestActionBar)
@@ -27,7 +27,38 @@ extension LogCoverageTests {
             .writes(.matchBreakdown)
         case .answerCard, .answerCardPoll:
             .writes(.answerCard)
+        case .celebrationOverlay:
+            .writes(.celebrationOverlay)
         }
+    }
+
+    /// Shows a ``CelebrationOverlay`` and takes it away, which it writes, then taps its actions through the seams its
+    /// buttons and VoiceOver's escape call, and returns what it writes.
+    static func driveCelebrationOverlay(_ log: Log) -> [Written] {
+        func overlay(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                CelebrationOverlay(
+                    Text(verbatim: appText),
+                    message: Text(verbatim: appText),
+                    people: [Avatar(appText)],
+                    primary: BarAction(appText) {}
+                )
+                .frame(width: 340, height: 520)
+            }
+            .log(log)
+        }
+        let stage = Stage(overlay(isShown: true))
+        stage.show(overlay(isShown: false))
+        let events = CelebrationOverlayEvents(log: log)
+        let action = BarAction(appText) {}
+        CelebrationOverlayLook.primary(action, events: events)
+        CelebrationOverlayLook.secondary(action, source: .escape, events: events)
+        return [
+            Written(.notice, "shown people=1"),
+            Written(.notice, "dismissed"),
+            Written(.info, "primaryTapped"),
+            Written(.info, "secondaryTapped source=escape")
+        ]
     }
 
     /// Draws an ``AnswerCard``, which writes nothing as it shows, then likes the answer and taps Comment through the

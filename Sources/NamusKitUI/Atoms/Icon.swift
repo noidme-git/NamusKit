@@ -22,7 +22,8 @@ import SwiftUI
 ///
 /// - Made of: an SF Symbol in one of the palette's colours, sized to a text style.
 /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``,
-///   ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
+///   ``CartRow``, ``CelebrationOverlay``,
+///   ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
 ///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,

@@ -319,6 +319,7 @@ extension LogCoverageTests {
         case .findBar: driveFindBar(log)
         case .matchBreakdown: driveMatchBreakdown(log)
         case .answerCard: driveAnswerCard(log)
+        case .celebrationOverlay: driveCelebrationOverlay(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

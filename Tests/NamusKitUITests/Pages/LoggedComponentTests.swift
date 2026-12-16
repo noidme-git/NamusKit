@@ -257,6 +257,8 @@ enum LoggedComponent: String, CaseIterable {
     case matchBreakdown
     /// ``AnswerCard``: a like given or taken back, and a tap on Comment.
     case answerCard
+    /// ``CelebrationOverlay``: showing, with how many faces, going, and each action, with how the second was asked for.
+    case celebrationOverlay
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -379,6 +381,7 @@ enum LoggedComponent: String, CaseIterable {
         case .findBar: FindBarEvents.category
         case .matchBreakdown: MatchBreakdownEvents.category
         case .answerCard: AnswerCardEvents.category
+        case .celebrationOverlay: CelebrationOverlayEvents.category
         }
     }
 }

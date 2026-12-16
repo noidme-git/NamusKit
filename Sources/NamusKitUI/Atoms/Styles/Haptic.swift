@@ -16,7 +16,8 @@ extension View {
     /// it does. Don't make it the only sign that something happened: show it too, for people who don't feel it.
     ///
     /// - Made of: the system's sensory feedback, at the strength the theme gives the event.
-    /// - Used by: ``ActionTile``, ``CardStack``, ``ChipGroup``, ``ChipToggleStyle``, ``CopyableText``, ``NumberPad``,
+    /// - Used by: ``ActionTile``, ``CardStack``,
+    ///   ``CelebrationOverlay``, ``ChipGroup``, ``ChipToggleStyle``, ``CopyableText``, ``NumberPad``,
     ///   ``OptionSearchList``, ``PageIndicator``, ``PeoplePicker``, ``PollOptionRow``, ``QuantityStepper``,
     ///   ``RangeSlider``, ``RatingPicker``, ``ReactionPicker``, ``RequestActionBar``, ``SelectionMarkToggleStyle``,
     ///   ``SendButton``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeActionBar``,

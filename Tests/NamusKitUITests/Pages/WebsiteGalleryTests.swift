@@ -315,6 +315,6 @@ extension WebsiteGalleryTests {
         "profile.profilePhotoGallery", "profile.profilePhotoGalleryConcealed", "profile.profileSection",
         "profile.profileCard", "profile.profileCardShort",
         "profile.verificationList", "profile.matchBreakdown", "profile.matchBreakdownNoScore",
-        "profile.answerCard", "profile.answerCardPoll"
+        "profile.answerCard", "profile.answerCardPoll", "profile.celebrationOverlay"
     ]
 }

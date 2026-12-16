@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
 /// its row, a profile's tile, card, photo gallery and sections, the safety menu, a person's own checks, how well a
-/// profile matches what a person asked for, and a person's answers to questions.
+/// profile matches what a person asked for, a person's answers to questions, and the moment two people match.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -23,6 +23,7 @@ enum ProfileSample: String, CaseIterable {
     case matchBreakdownNoScore
     case answerCard
     case answerCardPoll
+    case celebrationOverlay
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -153,8 +154,20 @@ struct ProfileSampleView: View {
                 PollCard(Text(verbatim: "Tea or coffee?"), options: Self.teaOrCoffee, total: 10) { _ in }
             } onComment: {}
             .frame(width: Self.barWidth)
+        case .celebrationOverlay:
+            CelebrationOverlay(
+                Text(verbatim: "It's a match"),
+                message: Text(verbatim: "You and Ravi like each other."),
+                people: [Avatar("Asha", size: .extraLarge), Avatar("Ravi", size: .extraLarge)],
+                primary: BarAction(String("Send a message")) {},
+                secondary: BarAction(String("Keep browsing")) {}
+            )
+            .frame(width: Self.barWidth, height: Self.celebrationHeight)
         }
     }
+
+    /// A phone's screen less its bars, which the celebration fills.
+    private static let celebrationHeight: CGFloat = 560
 
     /// A poll a person put on their profile, its results shown.
     private static let teaOrCoffee: [PollOption] = [

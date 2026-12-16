@@ -42,7 +42,8 @@ extension View {
     /// - Made of: the material, fill, edge and height the theme gives the role.
     /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``,
     ///   ``AnswerCard``, ``AvatarStack``, ``Banner``, ``Bubble``,
-    ///   ``CardStack``, ``CardSurfaceButtonStyle``, ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``,
+    ///   ``CardStack``, ``CardSurfaceButtonStyle``, ``CartRow``,
+    ///   ``CelebrationOverlay``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``,
     ///   ``CodeField``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``,
     ///   ``FacetSection``, ``FactList``, ``FilterBar``, ``FindBar``,
     ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``,
