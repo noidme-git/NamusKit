@@ -1,8 +1,9 @@
 import NamusKitCore
 import SwiftUI
 
-/// A sign-in's rules: where an accepted step goes, when Back shows, what a submit does and how it ends, when the
-/// alternatives take taps, and its words. Pure value code, but for the events it's handed.
+/// A sign-in's rules: where an accepted step goes, when Back shows, what a submit does, how it ends and what the
+/// template does then, when the alternatives take taps and what VoiceOver reads of them and of the consent's line,
+/// and its words. Pure value code, but for the events it's handed.
 enum SignInTemplateLook {
     /// What a submit does.
     enum Start: Hashable, Sendable {
@@ -24,6 +25,19 @@ enum SignInTemplateLook {
         case failed
         /// It was cancelled, as it is when the screen goes.
         case cancelled
+    }
+
+    /// What the template does once the app's submit has ended.
+    enum Settlement: Hashable, Sendable {
+        /// Nothing more.
+        case nothing
+        /// Moves on to this step.
+        case moveOn(SignInStep)
+        /// Hands the fields the app's reason for refusing the step, plays the warning haptic, and, where the field
+        /// doesn't say so itself, moves VoiceOver to the step's field.
+        case refuse(SignInRejection, focusesField: Bool)
+        /// Tells the fields the submit failed, plays the warning haptic, and moves VoiceOver to the step's field.
+        case fail
     }
 
     /// The step after `step` once the app accepts it: the code after the identifier; nil after the code, where the
@@ -81,11 +95,40 @@ enum SignInTemplateLook {
         }
     }
 
+    /// What the template does once the app's submit of `submitted` has ended as `ending`, with people now on `current`:
+    /// nothing where they left the step while it ran, as by going back from the code, since what the app said of the
+    /// code isn't the identifier's; it's written all the same. A refused code leaves VoiceOver where it is: the code
+    /// field says it wasn't accepted itself, which a move would cut short.
+    static func settle(_ ending: Ending, of submitted: SignInStep, on current: SignInStep) -> Settlement {
+        guard current == submitted else { return .nothing }
+        switch ending {
+        case .accepted:
+            return next(after: submitted).map(Settlement.moveOn) ?? .nothing
+        case .rejected(let reason):
+            return .refuse(reason, focusesField: submitted != .code)
+        case .failed:
+            return .fail
+        case .cancelled:
+            return .nothing
+        }
+    }
+
     /// Whether the alternatives take taps: once people agreed, where the app asks them to (`hasConsent`), and always
     /// where it asks nothing (nil).
     static func alternativesEnabled(hasConsent: Bool?) -> Bool {
         hasConsent != false
     }
+
+    /// Apple's sign-in and passkey buttons: while people haven't agreed to what the app asks (`hasConsent` false),
+    /// they take no taps, and VoiceOver says why after each, "Agree to continue."; once they have, or where the app
+    /// asks nothing (nil), each is read as it is.
+    static func alternatives(hasConsent: Bool?) -> ViewAccessibility {
+        ViewAccessibility(hint: alternativesEnabled(hasConsent: hasConsent) ? nil : .kit(consentNeededWords))
+    }
+
+    /// "Agree to continue." under the consent checkbox, once a submit was refused for want of it: one element,
+    /// which VoiceOver moves to.
+    static let consentNeeded = ViewAccessibility.reading(.kit(consentNeededWords))
 
     /// "Agree to continue.": under the consent checkbox, once a submit was refused because it was off.
     static var consentNeededWords: LocalizedStringResource {
