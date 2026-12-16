@@ -137,9 +137,7 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                                 show(field, with: reader)
                             }
                         }
-                        Group(sections: sections) { configurations in
-                            TemplateSectionList(sections: configurations, style: .grouped)
-                        }
+                        TemplateSectionList(sections: sections, style: .grouped)
                     }
                     .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
                     .padding(.vertical, theme.spacing.large)

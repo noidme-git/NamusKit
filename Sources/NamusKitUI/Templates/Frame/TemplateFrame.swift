@@ -16,11 +16,14 @@ import SwiftUI
 /// structure.
 ///
 /// It writes the shared entries through `Events`, under the template's category: the phase as it appears, changes and
-/// goes, a failure shown, a pull to refresh. VoiceOver reads it as a container of the template's parts.
+/// goes, a failure shown, a pull to refresh. The phase it writes is the one it draws, unless the template gives
+/// another: one that draws phases of its own making, such as a search's steps, writes the screen's phase at notice and
+/// those steps itself, at debug. VoiceOver reads it as a container of the template's parts.
 struct TemplateFrame<
     Events: TemplateEvents, Content: View, Placeholder: View, Empty: View, Failure: View, Top: View, Bottom: View
 >: View {
     private let phase: ContentPhase
+    private let loggedPhase: ContentPhase
     private let refresh: (@MainActor () async -> Void)?
     private let content: (TemplateArrangement) -> Content
     private let placeholder: (TemplateArrangement) -> Placeholder
@@ -33,7 +36,8 @@ struct TemplateFrame<
     ///
     /// - Parameters:
     ///   - events: The template's events, which give its category.
-    ///   - phase: What the content is doing.
+    ///   - phase: What the content is doing: the phase drawn.
+    ///   - loggedPhase: The phase written to the log; nil, the default, for `phase`.
     ///   - refresh: The app's refresh, which a pull to refresh runs; nil for none. Given or nil for the screen's life.
     ///   - content: The template's content, laid out in the arrangement given.
     ///   - placeholder: What stands for the content while it loads, as blocks.
@@ -44,6 +48,7 @@ struct TemplateFrame<
     init(
         _ events: Events.Type,
         phase: ContentPhase,
+        loggedPhase: ContentPhase? = nil,
         refresh: (@MainActor () async -> Void)?,
         @ViewBuilder content: @escaping (TemplateArrangement) -> Content,
         @ViewBuilder placeholder: @escaping (TemplateArrangement) -> Placeholder,
@@ -53,6 +58,7 @@ struct TemplateFrame<
         @ViewBuilder bottom: () -> Bottom
     ) {
         self.phase = phase
+        self.loggedPhase = loggedPhase ?? phase
         self.refresh = refresh
         self.content = content
         self.placeholder = placeholder
@@ -93,7 +99,7 @@ struct TemplateFrame<
         }
         .modifier(TemplateRefresh<Events>(refresh: refresh))
         .viewAccessibility(TemplateFrameLook.frame)
-        .logsShowing(phase.kind, as: Events.self)
+        .logsShowing(loggedPhase.kind, as: Events.self)
     }
 
     @ViewBuilder

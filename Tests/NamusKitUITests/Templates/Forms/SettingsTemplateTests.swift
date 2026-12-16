@@ -3,17 +3,19 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The settings template: a tap on a row written by its place, a search written by how many rows it found and never by
-/// what was typed, the header kept out of a search, and its sections leading in both directions.
+/// The settings template: a tap on a row's button written by its place, a search written by how many rows it found and
+/// never by what was typed, the app's phase written whatever a search finds, the header kept out of a search, and its
+/// sections leading in both directions.
 @MainActor
 struct SettingsTemplateTests {
-    @Test("A row's tap is written at info by its section and its place in it, never by its words")
-    func rowTapped() {
+    @Test("A tap on a row's button is written at info by its section and its place in it, never by its words")
+    func rowTapped() throws {
         let sink = InMemoryLogSink()
-        let events = SettingsTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        let report = SettingsTemplateLook.report(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        let rowTapped = try #require(report.rowTapped)
         var opened = false
         TemplateSectionsLook.run(
-            tapped: { events.rowTapped(TemplateRowPosition(section: 1, index: 2)) },
+            tapped: { rowTapped(TemplateRowPosition(section: 1, index: 2)) },
             action: { opened = true }
         )
         #expect(opened)
@@ -21,6 +23,40 @@ struct SettingsTemplateTests {
             LogCoverageTests.Written(.info, "rowTapped section=1 index=2")
         ])
         #expect(sink.entries.map(\.category) == [SettingsTemplateEvents.category])
+        // Settings write no section coming into view.
+        #expect(report.sectionVisibility == nil)
+    }
+
+    @Test("Drawn, a button in a row is drawn as the row, and its tap is written by the row's place, never its words")
+    func rowButtonIsTheRow() throws {
+        let sink = InMemoryLogSink()
+        let kept = KeptRowTaps()
+        func settings() -> some View {
+            SettingsTemplate {
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .info))
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
+        }
+        let stage = Stage(settings())
+        stage.show(settings())
+        let tapped = try #require(kept.handles.first?.tap.tapped)
+        tapped()
+        let written = sink.entries.filter { $0.category == SettingsTemplateEvents.category && $0.level == .info }
+        #expect(written.map(\.message) == ["rowTapped section=1 index=1"])
+        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        // The button's row is drawn as the row; the rows of words aren't buttons.
+        let applied = AppliedAccessibilityReading.values(in: settings())
+        #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count == 1)
     }
 
     @Test("A search writes how many rows it found as it starts and as that changes, and never what was typed")
@@ -52,6 +88,33 @@ struct SettingsTemplateTests {
         let searches = sink.entries.filter { $0.category == SettingsTemplateEvents.category && $0.level == .debug }
         #expect(searches.map(\.message) == ["searched resultCount=2", "searched resultCount=3"])
         #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+    }
+
+    @Test("Drawn, a search that finds nothing writes no phase: the app's settings are still loaded; the app's own do")
+    func nothingFoundWritesNoPhase() {
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .notice)
+        func settings(query: String, rows: Int, phase: ContentPhase = .loaded) -> some View {
+            SettingsTemplate(searchText: .constant(query), phase: phase) {
+                Section {
+                    ForEach(0..<rows, id: \.self) { row in
+                        Text(verbatim: "\(LogCoverageTests.appText) \(row)")
+                    }
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(log)
+        }
+        let stage = Stage(settings(query: LogCoverageTests.appText, rows: 0))
+        stage.show(settings(query: "", rows: 2))
+        stage.show(settings(query: LogCoverageTests.appText, rows: 0))
+        stage.show(settings(query: LogCoverageTests.appText, rows: 0, phase: .failed))
+        let written = sink.entries.filter { $0.category == SettingsTemplateEvents.category }
+        #expect(written.map(LogCoverageTests.Written.init) == [
+            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
+            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
+            LogCoverageTests.Written(.warning, "failedShown")
+        ])
     }
 
     @Test("A settings page opened on a search writes it as it appears")

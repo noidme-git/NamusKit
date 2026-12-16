@@ -192,15 +192,16 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``SettingsTemplate`` with its three rows, then searched down to one, then gone; then taps a row through
-    /// the seam its rows' buttons call.
+    /// Draws a ``SettingsTemplate`` with three rows, each a button, and taps the third as its button runs; then
+    /// searched down to one and to none, which leaves its phase as it is, then gone.
     static func driveSettingsTemplate(_ log: Log) -> [Written] {
+        let kept = KeptRowTaps()
         func settings(query: String, rows: Int, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 SettingsTemplate(searchText: .constant(query)) {
                     Section {
                         ForEach(0..<rows, id: \.self) { row in
-                            Text(verbatim: "\(appText) \(row)")
+                            Button {} label: { Text(verbatim: "\(appText) \(row)") }
                         }
                     } header: {
                         Text(verbatim: appText)
@@ -209,16 +210,22 @@ extension LogCoverageTests {
                 .frame(width: 390, height: 640)
             }
             .log(log)
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
         }
         let stage = Stage(settings(query: "", rows: 3))
+        stage.show(settings(query: "", rows: 3))
+        kept.handles.last?.tap.tapped?()
         stage.show(settings(query: appText, rows: 1))
-        stage.show(settings(query: appText, rows: 1, isShown: false))
-        SettingsTemplateEvents(log: log).rowTapped(TemplateRowPosition(section: 0, index: 2))
+        stage.show(settings(query: appText, rows: 0))
+        stage.show(settings(query: appText, rows: 0, isShown: false))
         return [
             Written(.notice, "appeared phase=loaded"),
+            Written(.info, "rowTapped section=0 index=2"),
             Written(.debug, "searched resultCount=1"),
-            Written(.notice, "disappeared"),
-            Written(.info, "rowTapped section=0 index=2")
+            Written(.debug, "searched resultCount=0"),
+            Written(.notice, "disappeared")
         ]
     }
 
@@ -253,14 +260,17 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``SearchTemplate`` with nothing typed, then with results, then finding nothing, then gone; then
-    /// chooses a scope and opens a result through the seams its scope bar and rows call.
+    /// Draws a ``SearchTemplate`` with nothing typed, then with results, two buttons, and opens the second as its
+    /// button runs; then finding nothing, then failed, then gone; then chooses a scope through the binding its scope
+    /// bar sets.
     static func driveSearchTemplate(_ log: Log) -> [Written] {
+        let kept = KeptRowTaps()
         func search(_ query: String, _ phase: ContentPhase, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 SearchTemplate(text: .constant(query), phase: phase) {
                     Section {
-                        Text(verbatim: appText)
+                        Button {} label: { Text(verbatim: appText) }
+                        Button {} label: { Text(verbatim: appText) }
                     } header: {
                         Text(verbatim: appText)
                     }
@@ -270,24 +280,32 @@ extension LogCoverageTests {
                 .frame(width: 390, height: 640)
             }
             .log(log)
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
         }
         let stage = Stage(search("", .loaded))
         stage.show(search(appText, .loaded))
+        stage.show(search(appText, .loaded))
+        kept.handles.last?.tap.tapped?()
         stage.show(search(appText, .empty))
-        stage.show(search(appText, .empty, isShown: false))
-        let events = SearchTemplateEvents(log: log)
-        events.scopeChosen(index: 1)
-        events.resultOpened(TemplateRowPosition(section: 0, index: 1))
-        // The search's first step is written as it's first drawn, before the frame writes that it appeared.
+        stage.show(search(appText, .failed))
+        stage.show(search(appText, .failed, isShown: false))
+        let scope = SearchTemplateLook.scopeChoice(HeldValue(0).binding, scopes: [0, 1], log: log)
+        scope?.wrappedValue = 1
+        // The search's first step is written as it's first drawn, before the frame writes that it appeared; its steps
+        // after that leave the screen's phase as it is, until the results fail.
         return [
             Written(.debug, "searchPhase phase=idle"),
             Written(.notice, "appeared phase=loaded"),
             Written(.debug, "searchPhase phase=results"),
-            Written(.notice, "phaseChanged phase=empty"),
+            Written(.info, "resultOpened section=0 index=1"),
             Written(.debug, "searchPhase phase=noResults"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown"),
+            Written(.debug, "searchPhase phase=results"),
             Written(.notice, "disappeared"),
-            Written(.info, "scopeChosen index=1"),
-            Written(.info, "resultOpened section=0 index=1")
+            Written(.info, "scopeChosen index=1")
         ]
     }
 }

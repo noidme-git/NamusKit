@@ -22,7 +22,9 @@ import SwiftUI
 ///     Section("Media, links and docs") { MediaStrip(contact.media) }
 ///     Section {
 ///         Toggle("Mute", isOn: $contact.isMuted)
-///         NavigationLink("Disappearing messages") { TimerPicker(contact) }
+///         NavigationLink { TimerPicker(contact) } label: {
+///             ListRow("Disappearing messages", trailing: { Icon(systemImage: "chevron.forward") })
+///         }
 ///     }
 /// } photo: {
 ///     Avatar(contact.name, image: contact.photo, size: .extraLarge)
@@ -38,9 +40,11 @@ import SwiftUI
 /// ```
 ///
 /// A button or link in a section is drawn as its row: its label at the row's full width, taking taps all over, in the
-/// accent, or the danger tone for a destructive one, with the theme's focus ring. The navigation bar's title is the
-/// template's title, shown only once the header's title has scrolled away, so the title shows once. Given `refresh`,
-/// people pull to refresh.
+/// accent, or the danger tone for a destructive one, with the theme's focus ring; a ``ListRow`` keeps its own colours.
+/// A row that opens a screen shows a chevron at its trailing edge, `Icon(systemImage: "chevron.forward")`, which turns
+/// with the reading direction, so it doesn't read as an action. The navigation bar's title is the template's title,
+/// shown only once the header's title has scrolled away, so the title shows once. Given `refresh`, people pull to
+/// refresh.
 ///
 /// VoiceOver reads the template as a container: the title first, as a heading, then the subtitle, the identifier, the
 /// actions, each section's header as a heading, its rows and footer, then the destructive actions. The photo is left
@@ -197,13 +201,13 @@ public struct InfoTemplate<
                     if Actions.self != EmptyView.self {
                         InfoTemplateActions(actions: actions)
                     }
-                    Group(sections: sections) { configurations in
-                        TemplateSectionList(
-                            sections: configurations,
-                            style: .grouped,
-                            report: TemplateSectionReport(sectionVisibility: sectionVisibility)
-                        )
-                    }
+                    TemplateSectionList(
+                        sections: sections,
+                        style: .grouped,
+                        report: .firstSightings(seen: $seenSections) { section in
+                            InfoTemplateEvents(log: log).sectionVisible(index: section)
+                        }
+                    )
                     TemplateGroupedRows(content: destructive)
                 }
                 .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
@@ -225,12 +229,6 @@ public struct InfoTemplate<
         .navigationTitle(title)
         .toolbarTitleDisplayMode(.inline)
         .toolbar(removing: InfoTemplateLook.barTitleRemoved(phase: phase, isTitleInView: isTitleInView) ? .title : nil)
-    }
-
-    /// Writes the section at `index` the first time it comes into view.
-    private func sectionVisibility(_ index: Int, isVisible: Bool) {
-        guard TemplateSectionsLook.firstSighting(index, isVisible: isVisible, seen: &seenSections) else { return }
-        InfoTemplateEvents(log: log).sectionVisible(index: index)
     }
 }
 

@@ -11,7 +11,8 @@ import SwiftUI
 ///   ``SearchSuggestionRow``, in sections under their headers.
 /// - Typed, while `phase` is loading: placeholders where the results go.
 /// - Results: the app's sections, each under its header, such as a ``SectionHeader`` with "See all"; while offline,
-///   under a bar that says so; failed, the app's `failure` content.
+///   under a bar that says so; failed, the app's `failure` content. The results are built as they come near the
+///   screen, so a section of hundreds of them costs only the rows people see.
 /// - No results, where `phase` is empty: the app's `noResults` content, such as an ``EmptyState``.
 ///
 /// Given scopes, the search field has the system's scope bar, such as All, People and Groups, which sets `scope`.
@@ -36,8 +37,10 @@ import SwiftUI
 ///     }
 /// } suggestions: {
 ///     Section("Recent") {
-///         ForEach(search.recents.indices, id: \.self) { index in
-///             SearchSuggestionRow(search.recents[index], kind: .recent, index: index) { search.run(index) }
+///         ForEach(search.recents.enumerated(), id: \.element.id) { index, recent in
+///             SearchSuggestionRow(recent.text, kind: .recent, index: index, onDelete: { search.remove(recent) }) {
+///                 search.run(recent)
+///             }
 ///         }
 ///     }
 /// } noResults: {
@@ -47,10 +50,12 @@ import SwiftUI
 ///
 /// A button or link in a result is drawn as its row: its label at the row's full width, taking taps all over, with
 /// the theme's focus ring. VoiceOver reads the template as a container: the suggestions or the results, each section's
-/// header as the app drew it, then its rows. The template writes to the log under "ui.search-template": at notice when
-/// it appears and goes and as what it shows changes; at debug each step of the search, `idle`, `typing`, `results` or
-/// `noResults`; at info a scope people chose, by its place among the scopes, and each result opened, by its section's
-/// place and its own. Never what was typed, a scope's title or a result's words.
+/// header as a heading, so the rotor moves from section to section, then its rows; a ``SectionHeader`` reads its
+/// title alone as the heading, not its action. The template writes to the log under "ui.search-template": at notice
+/// when it appears and goes, and as the results show offline or failed and come back; at debug each step of the
+/// search, `idle`, `typing`, `results` or `noResults`; at info a scope people chose, by its place among the scopes,
+/// and each result opened, by its section's place and its own. Never what was typed, a scope's title or a result's
+/// words.
 ///
 /// A button the app gives a style of its own keeps it, and its taps aren't written: give a result's button no style.
 ///
@@ -151,22 +156,19 @@ public struct SearchTemplate<
         TemplateFrame(
             SearchTemplateEvents.self,
             phase: SearchTemplateLook.framePhase(searchPhase, results: phase),
+            loggedPhase: SearchTemplateLook.loggedPhase(searchPhase, results: phase),
             refresh: nil
         ) { arrangement in
             ScrollView {
                 Group {
                     if searchPhase == .idle {
-                        Group(sections: suggestions) { configurations in
-                            TemplateSectionList(sections: configurations, style: .plain)
-                        }
+                        TemplateSectionList(sections: suggestions, style: .plain)
                     } else {
-                        Group(sections: results) { configurations in
-                            TemplateSectionList(
-                                sections: configurations,
-                                style: .plain,
-                                report: TemplateSectionReport(rowTapped: resultOpened)
-                            )
-                        }
+                        TemplateSectionList(
+                            sections: results,
+                            style: .plain,
+                            report: SearchTemplateLook.report(log: log)
+                        )
                     }
                 }
                 .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
@@ -187,24 +189,16 @@ public struct SearchTemplate<
         }
         .scrollDismissesKeyboard(SearchTemplateLook.keyboardDismissal)
         .searchable(text: text, prompt: prompt)
-        .modifier(SearchTemplateScopes(scope: scopeChoice, scopes: scopes, title: scopeTitle))
+        .modifier(
+            SearchTemplateScopes(
+                scope: SearchTemplateLook.scopeChoice(scope, scopes: scopes, log: log),
+                scopes: scopes,
+                title: scopeTitle
+            )
+        )
         .onChange(of: searchPhase, initial: true) { _, searchPhase in
             SearchTemplateEvents(log: log).searchPhase(searchPhase)
         }
-    }
-
-    /// The scope binding the scope bar sets, which writes each scope people choose; nil without scopes.
-    private var scopeChoice: Binding<Scope>? {
-        scope.map { scope in
-            SearchTemplateLook.scopeChoice(scope, scopes: scopes) {
-                SearchTemplateEvents(log: log)
-            }
-        }
-    }
-
-    /// Writes the result at `position` opened.
-    private func resultOpened(_ position: TemplateRowPosition) {
-        SearchTemplateEvents(log: log).resultOpened(position)
     }
 }
 
@@ -241,9 +235,9 @@ enum SearchTemplatePhase: Hashable, Sendable, CaseIterable {
     case noResults
 }
 
-/// A search's rules: its step from what was typed and the results, what the frame shows at each step, when the
-/// keyboard goes, and the scope binding that writes people's choices. Pure value code, apart from the events it's
-/// handed to write through.
+/// A search's rules: its step from what was typed and the results, what the frame shows and writes at each step, when
+/// the keyboard goes, and what its results and scope bar write. Pure value code, apart from the log it's handed to
+/// write to.
 enum SearchTemplateLook {
     /// How the keyboard goes as people scroll anything on the screen: at once, as the scroll starts, since people
     /// who scroll what was found have finished typing.
@@ -271,21 +265,39 @@ enum SearchTemplateLook {
         }
     }
 
-    /// A binding to `scope` that writes, through `events`, each scope people choose that differs from the current
-    /// one, by its place in `scopes`. The app setting `scope` itself writes nothing.
+    /// What the frame writes at `phase` with the app's `results`: the screen's phase, which a search's own steps don't
+    /// change, since `searchPhase` writes them at debug. Loaded while the suggestions show, while a search runs and
+    /// where it found nothing; where the results show, theirs: loaded, offline or failed.
+    static func loggedPhase(_ phase: SearchTemplatePhase, results: ContentPhase) -> ContentPhase {
+        phase == .results ? results : .loaded
+    }
+
+    /// What the results report: each result's button or link opened, written to `log` by its place.
+    @MainActor
+    static func report(log: Log) -> TemplateSectionReport {
+        TemplateSectionReport(rowTapped: { position in
+            SearchTemplateEvents(log: log).resultOpened(position)
+        })
+    }
+
+    /// The binding the scope bar sets, where the search has a `scope`: it sets `scope`, and writes to `log` each scope
+    /// people choose that differs from the current one, by its place in `scopes`. The app setting `scope` itself
+    /// writes nothing. Nil without a scope.
     @MainActor
     static func scopeChoice<Scope: Hashable & Sendable>(
-        _ scope: Binding<Scope>,
+        _ scope: Binding<Scope>?,
         scopes: [Scope],
-        events: @escaping @MainActor () -> SearchTemplateEvents
-    ) -> Binding<Scope> {
-        Binding {
-            scope.wrappedValue
-        } set: { chosen in
-            if chosen != scope.wrappedValue, let index = scopes.firstIndex(of: chosen) {
-                events().scopeChosen(index: index)
+        log: Log
+    ) -> Binding<Scope>? {
+        scope.map { scope in
+            Binding {
+                scope.wrappedValue
+            } set: { chosen in
+                if chosen != scope.wrappedValue, let index = scopes.firstIndex(of: chosen) {
+                    SearchTemplateEvents(log: log).scopeChosen(index: index)
+                }
+                scope.wrappedValue = chosen
             }
-            scope.wrappedValue = chosen
         }
     }
 }

@@ -3,10 +3,12 @@ import SwiftUI
 
 /// A screen about one thing: a product, a profile, an order.
 ///
-/// The app passes its sections, as SwiftUI `Section`s with their headers; the template lays them out in one scrolling
-/// column at the readable width, with the app's media above them on a narrow screen and in a column beside them on a
-/// wide one, and draws the phase the app gives: placeholders while loading, the app's empty and failure content, and
-/// while offline what it last had under a bar that says so. Each other part is a slot the app fills or leaves out:
+/// The app passes its sections, as SwiftUI `Section`s with their headers and footers; the template lays them out in
+/// one scrolling column at the readable width, each header above its rows and each footer under them, with the app's
+/// media above them on a narrow screen and in a column beside them on a wide one, and draws the phase the app gives:
+/// placeholders while loading, the app's empty and failure content, and while offline what it last had under a bar
+/// that says so. The sections are built as they come near the screen. Each other part is a slot the app fills or
+/// leaves out:
 ///
 /// - `media`: photos or a gallery, edge to edge above the rest on a narrow screen or at accessibility text sizes, and
 ///   in a leading column on a wide one.
@@ -20,6 +22,13 @@ import SwiftUI
 /// DetailTemplate(phase: product.phase) {
 ///     Section("Details") { ForEach(product.facts) { fact in FactRow(fact) } }
 ///     Section("Delivery") { AddressCard(address) }
+///     Section {
+///         NavigationLink { SellerPage(product.seller) } label: {
+///             ListRow(product.seller.name) { Avatar(product.seller.name) } trailing: {
+///                 Icon(systemImage: "chevron.forward")
+///             }
+///         }
+///     }
 /// } media: {
 ///     ProductGallery(product.images)
 /// } header: {
@@ -29,6 +38,10 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// A button or link in a section is drawn as its row: its label at the row's full width, taking taps all over, with
+/// the theme's focus ring. A row that opens a screen, such as the seller's, shows a chevron at its trailing edge,
+/// `Icon(systemImage: "chevron.forward")`, which turns with the reading direction.
+///
 /// Given `refresh`, people pull to refresh; give it, or nil, for the screen's life. VoiceOver reads the template as a
 /// container: on a wide screen the media's column, then the rest; each section's header as a heading, so the rotor
 /// moves from section to section, where the header is one part, such as a `Text`. Give a header with an action as a
@@ -37,8 +50,9 @@ import SwiftUI
 /// section comes into view, by its position; at warning when it shows the failure content; and at info for a pull to
 /// refresh. It never writes the sections' words.
 ///
-/// - Made of: the template frame, a scroll view of the app's media, header and sections, ``SkeletonBlock``s while
-///   loading, a ``Banner`` in the bar style while offline, and the theme's background and bar surfaces.
+/// - Made of: the template frame, a scroll view of the app's media, header and the sections the templates share,
+///   drawn plain, ``SkeletonBlock``s while loading, a ``Banner`` in the bar style while offline, and the theme's
+///   background and bar surfaces.
 /// - Used by: an app's product, profile and order screens.
 public struct DetailTemplate<
     Sections: View, Media: View, Header: View, Bar: View, MenuContent: View, Empty: View, Failure: View
@@ -91,6 +105,7 @@ public struct DetailTemplate<
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
 
     /// The detail screen.
     public var body: some View {
@@ -103,7 +118,14 @@ public struct DetailTemplate<
                         }
                         header
                             .padding(column.insets)
-                        DetailTemplateSections(sections: sections, insets: column.insets, seen: $seenSections)
+                        TemplateSectionList(
+                            sections: sections,
+                            style: .plain,
+                            report: .firstSightings(seen: $seenSections) { section in
+                                DetailTemplateEvents(log: log).sectionVisible(index: section)
+                            }
+                        )
+                        .padding(column.insets)
                     }
                     .padding(.bottom, theme.spacing.large)
                 }
@@ -125,39 +147,6 @@ public struct DetailTemplate<
             if MenuContent.self != EmptyView.self {
                 ToolbarItem(placement: .primaryAction) {
                     menu
-                }
-            }
-        }
-    }
-}
-
-/// The app's sections, one under another at the readable width, each header of one part a heading; each written once
-/// as it first comes into view.
-private struct DetailTemplateSections<Sections: View>: View {
-    let sections: Sections
-    let insets: EdgeInsets
-    @Binding var seen: Set<Int>
-
-    @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
-
-    var body: some View {
-        Group(sections: sections) { configurations in
-            ForEach(Array(configurations.enumerated()), id: \.element.id) { index, section in
-                VStack(alignment: .leading, spacing: theme.spacing.small) {
-                    TemplateSectionHeading(header: section.header)
-                    section.content
-                    section.footer
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(insets)
-                .onScrollVisibilityChange(threshold: TemplateSectionsLook.visibleShare) { isVisible in
-                    DetailTemplateLook.section(
-                        index,
-                        isVisible: isVisible,
-                        seen: &seen,
-                        events: DetailTemplateEvents(log: log)
-                    )
                 }
             }
         }
@@ -200,8 +189,8 @@ private struct DetailTemplatePlaceholder<Media: View>: View {
     }
 }
 
-/// A detail screen's rules: what a section coming into view writes, and the placeholders' shape. Which headers read as
-/// headings, and how much of a section counts as in view, are the shared sections' (`TemplateSectionsLook`).
+/// A detail screen's rules: the placeholders' shape. How its sections are drawn, which headers read as headings and
+/// when a section is first in view are the shared sections' (``TemplateSectionList``).
 enum DetailTemplateLook {
     /// How many full lines of blocks stand for the header and the first section while they load.
     static let placeholderLines = 3
@@ -210,13 +199,6 @@ enum DetailTemplateLook {
     /// landscape.
     static func mediaHeight(_ width: CGFloat) -> CGFloat {
         max(width, 0) * 3 / 4
-    }
-
-    /// What the section at `index` coming into or out of view does: the first time it comes into view, it's added to
-    /// `seen` and written to `events`; after that, and going out of view, nothing.
-    static func section(_ index: Int, isVisible: Bool, seen: inout Set<Int>, events: DetailTemplateEvents) {
-        guard isVisible, seen.insert(index).inserted else { return }
-        events.sectionVisible(index: index)
     }
 }
 

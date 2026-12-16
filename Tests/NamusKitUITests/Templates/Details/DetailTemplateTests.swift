@@ -3,26 +3,35 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The detail template: each section written once as it first comes into view, its headers read as headings, and its
-/// media's side in both directions.
+/// The detail template: each section written as it first comes into view, which the shared sections decide
+/// (``TemplateSectionsTests``), its headers read as headings, and its media's side in both directions.
 @MainActor
 struct DetailTemplateTests {
-    @Test("A section is written the first time it comes into view, by its position, and never again")
+    @Test("Each section is written the first time it comes into view, by its position, and never again")
     func sectionsOnce() {
         let sink = InMemoryLogSink()
-        let events = DetailTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
-        var seen: Set<Int> = []
-        DetailTemplateLook.section(1, isVisible: false, seen: &seen, events: events)
-        DetailTemplateLook.section(0, isVisible: true, seen: &seen, events: events)
-        DetailTemplateLook.section(1, isVisible: true, seen: &seen, events: events)
-        DetailTemplateLook.section(0, isVisible: false, seen: &seen, events: events)
-        DetailTemplateLook.section(0, isVisible: true, seen: &seen, events: events)
-        #expect(seen == [0, 1])
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "sectionVisible index=0"),
-            LogCoverageTests.Written(.notice, "sectionVisible index=1")
+        func detail(header: String) -> some View {
+            DetailTemplate {
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+            } header: {
+                Text(verbatim: header)
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
+        }
+        let stage = Stage(detail(header: "A"))
+        // Drawn anew, as the app's header changes: both sections stay in view, and nothing more is written.
+        stage.show(detail(header: "B"))
+        let written = sink.entries.filter { $0.category == DetailTemplateEvents.category }.map(\.message)
+        // Once each, in the order SwiftUI reports them.
+        #expect(written.filter { $0.hasPrefix("sectionVisible") }.sorted() == [
+            "sectionVisible index=0", "sectionVisible index=1"
         ])
-        #expect(Set(sink.entries.map(\.category)) == [DetailTemplateEvents.category])
     }
 
     @Test("A section's header is read as a heading, so the rotor moves from section to section")
