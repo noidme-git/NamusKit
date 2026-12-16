@@ -324,9 +324,16 @@ extension FacetSectionTests {
                 selection: .constant(FilterSelection())
             )
         }
-        // A rating's words beside its stars, or under them at the accessibility sizes.
+        // A rating's words beside its stars, or under them at the accessibility sizes, in the group its facet shows.
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
-            FacetRatingRow(rating: 4, maximum: 5, words: words)
+            ChoiceGroup(
+                title: Text(verbatim: "Rating"),
+                options: [FacetRating(id: 4)],
+                selection: .single(.constant(nil)),
+                row: { rating in FacetRatingRow(rating: rating.id, maximum: 5, words: words) },
+                disabledReason: { _ in nil },
+                showsTitle: false
+            )
         }
         let price = FilterFacet(id: "price", title: Text(verbatim: sample.label), kind: .range(0...5_000, step: 100))
         try ComponentScripts.expectNativeDigits(
