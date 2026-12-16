@@ -78,11 +78,11 @@ struct CelebrationOverlayTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func directions(family: Theme.Family, direction: LayoutDirection) throws {
-        // Room around it for an elevated theme's shadow under its surface.
+        // Room around it for an elevated theme's shadow under its surface, which spreads past its blur's radius.
         try ComponentDirection.expectDraws(
-            Self.overlay().padding(20),
-            width: 400,
-            height: 600,
+            Self.overlay().padding(48),
+            width: 456,
+            height: 656,
             family: family,
             direction: direction
         )
