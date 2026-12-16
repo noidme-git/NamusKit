@@ -97,10 +97,12 @@ final class DrawnAccessibility {
         throw Missing.namedAction(name)
     }
 
-    /// Runs the escape action of the first element that has one, as VoiceOver's two-finger scrub does.
-    func escape() throws {
-        guard let performer = recording.performers.first(where: { $0.accessibility.escape != nil }),
-              let escape = performer.accessibility.escape else {
+    /// Runs the escape action of the first element whose value `matches` and has one, as VoiceOver's two-finger scrub
+    /// does; inner views come first, so a view's escape is found before the one around it.
+    func escape(where matches: (ViewAccessibility) -> Bool = { _ in true }) throws {
+        guard let performer = recording.performers.first(where: {
+            $0.accessibility.escape != nil && matches($0.accessibility)
+        }), let escape = performer.accessibility.escape else {
             throw Missing.escape
         }
         performer.perform(escape)

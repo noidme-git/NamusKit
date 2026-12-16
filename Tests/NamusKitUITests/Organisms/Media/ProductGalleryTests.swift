@@ -199,7 +199,8 @@ struct ProductGalleryTests {
         #expect(log.written.contains(LogCoverageTests.Written(.info, "thumbnailTapped index=2")))
     }
 
-    /// The X button is a system button, which the drawing can't press; its action is the same `close`.
+    /// The X button is a system button, which the drawing can't press; its action is the same `close`. VoiceOver's
+    /// escape closed the viewer only from the picture: from the strip or the X button it went on to the screen around.
     @Test("Full screen, the photo is zoomable, its strip asks for another picture, and VoiceOver's escape closes it")
     func viewer() throws {
         var closed = 0
@@ -224,7 +225,35 @@ struct ProductGalleryTests {
         }
         #expect(chosen == [2])
         try drawn.escape()
-        #expect(closed == 1)
+        #expect(closed == 1, "from the picture")
+        try drawn.escape { $0 == GalleryViewerLook.accessibility }
+        #expect(closed == 2, "from anywhere else in the viewer")
+    }
+
+    /// The viewer's background kept inside the safe area, so the cover's own background showed as a band at the status
+    /// bar and another at the home indicator, of another colour where the theme tints its surfaces.
+    @Test("Full screen, the viewer's background reaches the screen's edges, under the status bar and home indicator")
+    func viewerFillsScreen() throws {
+        let viewer = GalleryViewer(
+            items: Self.items,
+            selection: 0,
+            thumbnailSide: 44,
+            thumbnailSpacing: 4,
+            spacing: 8
+        ) { _ in
+        } close: {
+        }
+        let screen = viewer
+            .safeAreaPadding(.top, 47)
+            .safeAreaPadding(.bottom, 34)
+            .frame(width: 320, height: 480)
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+        let image = try #require(OffscreenDrawing.image(of: screen, scale: 1))
+        let pixels = try #require(Pixels(image))
+        let middle = pixels.width / 2
+        #expect(pixels.colour(column: middle, row: 0).alpha == 255, "under the status bar")
+        #expect(pixels.colour(column: middle, row: pixels.height - 1).alpha == 255, "under the home indicator")
     }
 
     @Test(

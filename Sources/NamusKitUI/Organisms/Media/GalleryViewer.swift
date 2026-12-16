@@ -4,8 +4,9 @@ import SwiftUI
 /// the strip of small pictures to show another.
 ///
 /// Its owner keeps which picture shows and writes what people do: a tap on a small picture asks it, through `choose`,
-/// to show that one. The X button, a swipe down on the picture and VoiceOver's escape run `close`. With one picture
-/// there's no strip.
+/// to show that one. The X button, a swipe down on the picture and VoiceOver's escape, from any of its parts, run
+/// `close`. With one picture there's no strip. Its background fills the screen, under the status bar and the home
+/// indicator too.
 ///
 /// Internal: ``ProductGallery`` and ``ReviewRow`` open their pictures in it, until a viewer with captions and actions
 /// takes its place for both.
@@ -49,6 +50,24 @@ struct GalleryViewer: View {
             IconButton(Text(KitWords.close), systemImage: "xmark", style: .floating, action: close)
                 .padding(spacing)
         }
-        .surface(.background)
+        .surface(.background, extendingInto: .all)
+        .viewAccessibility(GalleryViewerLook.accessibility) { (_: GalleryViewerLook.Action) in
+            close()
+        }
     }
+}
+
+/// What VoiceOver hears of the pictures shown full screen.
+enum GalleryViewerLook {
+    /// What VoiceOver's escape asks of the viewer.
+    enum Action: Hashable, Sendable {
+        /// Close.
+        case close
+    }
+
+    /// A group of the picture, its strip and its X button, which VoiceOver's escape from any of them closes.
+    static let accessibility = ViewAccessibility(
+        element: .container,
+        escape: ViewAccessibility.ActionValue(Action.close)
+    )
 }
