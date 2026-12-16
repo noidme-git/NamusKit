@@ -168,7 +168,8 @@ enum LoggedComponent: String, CaseIterable {
     case swatchPicker
     /// ``FilterBar``: the filters opened, tokens removed, all cleared, and how many apply.
     case filterBar
-    /// ``FacetSection``: each change of a facet's choice, Clear, and a searchable facet's list showing and going.
+    /// ``FacetSection``: each change of a facet's choice, Clear, a toggle facet's switch turned, and a searchable
+    /// facet's list showing and going.
     case facetSection
     /// ``Carousel``: each page it settles on, and the pages people swipe to.
     case carousel

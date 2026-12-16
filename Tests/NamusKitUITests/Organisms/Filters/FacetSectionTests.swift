@@ -126,15 +126,22 @@ struct FacetSectionTests {
         #expect(selection.value.isEmpty)
     }
 
-    @Test("A toggle facet turns on and off")
+    /// A person's turn of the switch wrote nothing at info, where every other facet's taps do.
+    @Test("A toggle facet turns on and off, each turn of its switch written at info with the facet redacted")
     func toggle() {
+        let log = ComponentLog()
         let selection = HeldValue(FilterSelection())
-        let isOn = FacetSectionLook.isOn(selection.binding, facet: Self.delivery)
+        let events = FacetSectionEvents(log: log.log)
+        let isOn = FacetSectionLook.isOn(selection.binding, facet: Self.delivery, events: events)
         #expect(!isOn.wrappedValue)
         isOn.wrappedValue = true
         #expect(selection.value.choice(for: Self.delivery) == .toggledOn)
         isOn.wrappedValue = false
         #expect(selection.value.isEmpty)
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "toggled facet=<redacted> isOn=true"),
+            LogCoverageTests.Written(.info, "toggled facet=<redacted> isOn=false")
+        ])
     }
 
     @Test("Clear clears the facet alone, written at info with the facet redacted; never its title or options")

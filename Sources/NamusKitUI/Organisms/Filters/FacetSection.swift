@@ -31,9 +31,11 @@ import SwiftUI
 /// what's chosen. Every part mirrors in right-to-left languages and wraps or stacks at the largest text sizes, as its
 /// parts do. Its spacing comes from ``FacetSectionTokens``.
 ///
-/// It writes to the log under "ui.facet-section": at debug each change of the facet's choice, at info Clear, and at
-/// notice the searchable list showing and going, each with the facet's identifier redacted. Never a title, an option
-/// or a value. Its parts write their own: the chips, slider, ratings and list their taps, the heading its Clear.
+/// It writes to the log under "ui.facet-section": at debug each change of the facet's choice, a range's once a
+/// person's move of its slider settles rather than at each step of a drag; at info Clear, and each turn of a toggle
+/// facet's switch, with whether it's on; and at notice the searchable list showing and going; each with the facet's
+/// identifier redacted. Never a title, an option or a value. Its parts write their own: the chips, slider, ratings and
+/// list their taps, the heading its Clear.
 ///
 /// Don't use it to show what's applied above results: that's a ``FilterBar``.
 ///
@@ -63,7 +65,7 @@ public struct FacetSection: View {
         let choice = selection.choice(for: facet)
         Group {
             if case .toggle = facet.kind {
-                Toggle(isOn: FacetSectionLook.isOn($selection, facet: facet)) {
+                Toggle(isOn: FacetSectionLook.isOn($selection, facet: facet, events: FacetSectionEvents(log: log))) {
                     facet.title
                         .textRole(.body)
                         .fixedSize(horizontal: false, vertical: true)

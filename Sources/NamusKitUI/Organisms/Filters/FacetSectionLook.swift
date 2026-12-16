@@ -4,8 +4,8 @@ import SwiftUI
 /// What a facet's section chooses into, as the bindings its controls take; what it says and VoiceOver hears of a
 /// searchable facet; and what Clear does.
 ///
-/// Pure value code but ``clear(_:facet:events:)``, which writes to the log. Every binding writes through the app's
-/// ``FilterSelection``, which fits each choice to its facet.
+/// Pure value code but ``clear(_:facet:events:)`` and the switch of ``isOn(_:facet:events:)``, which write to the
+/// log. Every binding writes through the app's ``FilterSelection``, which fits each choice to its facet.
 enum FacetSectionLook {
     /// What a searchable facet's row says is chosen.
     enum ListSummary: Equatable {
@@ -138,11 +138,19 @@ enum FacetSectionLook {
         )
     }
 
-    /// Whether the toggle facet `facet` is on; turning it off clears it.
-    static func isOn(_ selection: Binding<FilterSelection>, facet: FilterFacet) -> Binding<Bool> {
+    /// Whether the toggle facet `facet` is on, for its switch: only a person turns it, so each turn is written to
+    /// `events`, then chooses the facet, or clears it when it's turned off.
+    static func isOn(
+        _ selection: Binding<FilterSelection>,
+        facet: FilterFacet,
+        events: FacetSectionEvents
+    ) -> Binding<Bool> {
         Binding(
             get: { selection.wrappedValue.choice(for: facet) == .toggledOn },
-            set: { isOn in selection.wrappedValue.set(isOn ? .toggledOn : nil, for: facet) }
+            set: { isOn in
+                events.toggled(facetID: facet.id, isOn: isOn)
+                selection.wrappedValue.set(isOn ? .toggledOn : nil, for: facet)
+            }
         )
     }
 
@@ -216,9 +224,9 @@ struct FacetSectionMetrics: Hashable {
     }
 }
 
-/// What a facet's section writes to the log, under "ui.facet-section": each change of the facet's choice, Clear, and
-/// a searchable facet's list showing and going, each with the facet's identifier redacted. Never a title, an option
-/// or a value.
+/// What a facet's section writes to the log, under "ui.facet-section": each change of the facet's choice, Clear, a
+/// toggle facet's switch turned, and a searchable facet's list showing and going, each with the facet's identifier
+/// redacted. Never a title, an option or a value.
 struct FacetSectionEvents {
     private let log: Log
 
@@ -238,6 +246,11 @@ struct FacetSectionEvents {
     /// A person cleared the facet.
     func cleared(facetID: String) {
         log.info("cleared facet=\(redacted: facetID)")
+    }
+
+    /// A person turned a toggle facet's switch on or off.
+    func toggled(facetID: String, isOn: Bool) {
+        log.info("toggled facet=\(redacted: facetID) isOn=\(isOn)")
     }
 
     /// A searchable facet's long list showed.
