@@ -122,6 +122,35 @@ struct LocationCardTests {
         try ComponentDirection.expectDraws(all, width: 300, height: 760, family: family, direction: direction)
     }
 
+    @Test("The sharer's face is the pin where the app gives one, and the card still opens by the place's name")
+    func sharer() throws {
+        var opened = 0
+        let sharing = LocationCard.Sharing.live(until: .now.addingTimeInterval(3_600), updated: .now)
+        let card = DrawnAccessibility(
+            LocationCard(Self.place, sharing: sharing, sharer: Avatar("Asha Rao", size: .small)) { opened += 1 }
+        )
+        #expect(card.applied.contains(AvatarLook.accessibility(name: "Asha Rao")))
+        try card.activate { AccessibilityWords($0).label == "Corner Café" }
+        #expect(opened == 1)
+        let symbol = DrawnAccessibility(LocationCard(Self.place, sharing: sharing) {})
+        #expect(!symbol.applied.contains(AvatarLook.accessibility(name: "Asha Rao")))
+    }
+
+    @Test(
+        "With the sharer's face as the pin it draws in each direction, in every theme, on a map and without one",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func sharerInEachDirection(family: Theme.Family, direction: LayoutDirection) throws {
+        let nothing = {}
+        let live = LocationCard.Sharing.live(until: .now.addingTimeInterval(3_600), updated: .now)
+        let face = Avatar("Asha Rao", size: .small)
+        let both = VStack(spacing: 16) {
+            LocationCard(Self.place, sharing: live, sharer: face, onOpen: nothing, onStop: nothing)
+            LocationCard(Self.bare, sharing: live, sharer: face, onOpen: nothing)
+        }
+        try ComponentDirection.expectDraws(both, width: 300, height: 560, family: family, direction: direction)
+    }
+
     @Test("At the largest text size it stays inside a narrow screen", arguments: ScriptRenderingTests.textSizes)
     func largest(textSize: DynamicTypeSize) throws {
         let nothing = {}

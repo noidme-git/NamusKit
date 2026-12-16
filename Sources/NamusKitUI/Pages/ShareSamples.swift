@@ -118,6 +118,7 @@ struct ShareSampleView: View {
             LocationCard(
                 Self.place,
                 sharing: .live(until: .now.addingTimeInterval(45 * 60), updated: .now.addingTimeInterval(-120)),
+                sharer: Avatar("Asha Rao", size: .small),
                 onOpen: Self.nothing,
                 onStop: Self.nothing
             )

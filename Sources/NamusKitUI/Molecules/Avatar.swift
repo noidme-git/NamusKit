@@ -27,6 +27,7 @@ import SwiftUI
 ///
 /// - Made of: a circle in the person's colours, their initials or an ``Icon``, and the photo it's given.
 /// - Used by: ``ListRow``'s leading content, ``AvatarStack``, ``CallHeader``, ``CallRow``, ``DecoratedAvatar``,
+///   ``LocationCard``,
 ///   ``ParticipantTile``, ``PeoplePicker``, ``PersonTitle``, ``PollCard``,
 ///   ``ReceiptRow``, ``RequestRow``, ``SharedContactCard``,
 ///   ``ThreadRow``, ``TypingIndicator``, ``VoiceClipPlayer``, and an app's people.
