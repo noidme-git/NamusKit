@@ -108,72 +108,10 @@ extension WebsiteGallery {
             })
         }
 
-        /// The words each case of the first `switch sample` in `text` names, by the case's name, with the words of
-        /// the helpers in the same file it calls, and theirs in turn; string literals and comments left out.
+        /// The words each case of the first `switch sample` in `text` names, by the case's name: the words of the code
+        /// it runs, its own and its helpers' (see ``KitSources/sampleCases(in:)``).
         static func caseNames(in text: String) -> [String: Set<String>] {
-            let code = KitSources.code(of: text)
-            let lines = code.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-            let helpers = helperWords(in: lines)
-            guard let start = lines.firstIndex(where: { $0.contains("switch sample {") }) else { return [:] }
-            var blocks: [(cases: [String], words: Set<String>)] = []
-            var depth = 0
-            for (index, line) in lines.enumerated().dropFirst(start) {
-                if depth == 1, let match = line.firstMatch(of: /^\s*case\s+(\.\w+(?:\s*,\s*\.\w+)*)\s*:(.*)$/) {
-                    let cases = match.output.1.split(separator: ",").map {
-                        String($0.trimmingCharacters(in: .whitespaces).dropFirst())
-                    }
-                    blocks.append((cases, KitSources.words(in: String(match.output.2))))
-                } else if depth >= 1, !blocks.isEmpty {
-                    blocks[blocks.count - 1].words.formUnion(KitSources.words(in: line))
-                }
-                depth += line.count { $0 == "{" } - line.count { $0 == "}" }
-                if depth <= 0, index > start {
-                    break
-                }
-            }
-            var names: [String: Set<String>] = [:]
-            for block in blocks {
-                let expanded = expand(block.words, with: helpers)
-                for sample in block.cases {
-                    names[sample] = expanded
-                }
-            }
-            return names
-        }
-
-        /// `words`, with the words of every helper among them, and of the helpers those name, once each.
-        private static func expand(_ words: Set<String>, with helpers: [String: Set<String>]) -> Set<String> {
-            var result = words
-            var pending = Array(words)
-            while let word = pending.popLast() {
-                for named in helpers[word] ?? [] where !result.contains(named) {
-                    result.insert(named)
-                    pending.append(named)
-                }
-            }
-            return result
-        }
-
-        /// The words of each function, computed property and type declared in `lines` with a body, by its name;
-        /// all but `body`, which holds the switch itself.
-        private static func helperWords(in lines: [String]) -> [String: Set<String>] {
-            let declaration = /\b(?:func|var|struct|enum|class)\s+(\w+)[^{]*\{/
-            var helpers: [String: Set<String>] = [:]
-            for (index, line) in lines.enumerated() {
-                guard let match = line.firstMatch(of: declaration), match.output.1 != "body" else { continue }
-                var depth = 0
-                var words = Set<String>()
-                for inner in lines[index...] {
-                    words.formUnion(KitSources.words(in: inner))
-                    depth += inner.count { $0 == "{" } - inner.count { $0 == "}" }
-                    if depth <= 0 {
-                        break
-                    }
-                }
-                words.remove(String(match.output.1))
-                helpers[String(match.output.1), default: []].formUnion(words)
-            }
-            return helpers
+            KitSources.sampleCases(in: text).mapValues(KitSources.words(in:))
         }
     }
 }

@@ -1,11 +1,12 @@
 import Foundation
 
-/// The kit's sources, read as text: the one reader the documentation tests and the gallery's levels share, so both see
-/// the kit's files, its public types, its code and its words the same way.
+/// The kit's sources, read as text: the one reader the documentation tests, the gallery's levels and the source checks
+/// share, so all see the kit's files, its public types, its code and its words the same way. Tests at every level use
+/// it, such as a molecule's check that it swaps its symbols through the theme, so it sits with the atoms.
 enum KitSources {
     /// The kit's sources, `Sources/NamusKitUI`, four folders up from this file.
     static let root = URL(filePath: #filePath)
-        .deletingLastPathComponent() // Pages
+        .deletingLastPathComponent() // Atoms
         .deletingLastPathComponent() // NamusKitUITests
         .deletingLastPathComponent() // Tests
         .deletingLastPathComponent()
