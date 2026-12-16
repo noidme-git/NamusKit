@@ -135,19 +135,28 @@ struct NotificationRowTests {
                 .frame(width: 40, height: 40)
         } onOpen: {}
         let drawn = DrawnAccessibility(row.frame(width: 360).imageLoader(FailsOne(face.id)))
-        func reading(_ stage: LoadedImageStage) -> ViewAccessibility {
-            NotificationRowLook.accessibility(
-                canDelete: false,
-                thumbnail: LoadedImageReading(stage, of: photo, hasLoader: true)
-            )
+        // Both loads run in their pictures' tasks, which a yield lets finish; the next drawing shows how they ended:
+        // the face's own button that tries again, and the thumbnail's picture. A row reads the same while its
+        // thumbnail loads as once it has, so it waits for both.
+        let thumbnailShown = LoadedImageLook.imageAccessibility(label: photo.accessibilityLabel)
+        func settled() -> Bool {
+            drawn.applied.contains(LoadedImageLook.retryAccessibility) && drawn.applied.contains(thumbnailShown)
         }
-        // Both loads run in their pictures' tasks, which a yield lets finish; the next drawing shows how they ended.
-        for _ in 0..<20 where !drawn.applied.contains(reading(.loaded)) {
+        for _ in 0..<20 where !settled() {
             await Task.yield()
             drawn.redraw()
         }
-        #expect(drawn.applied.contains(reading(.loaded)), "the row reads its thumbnail, which loaded")
-        #expect(!drawn.applied.contains(reading(.failed)), "the picture that failed isn't the thumbnail")
+        #expect(settled(), "the face failed to load and the thumbnail loaded")
+        // The row hears its thumbnail's stage as it's drawn, and reads it in the drawing after.
+        for _ in 0..<2 {
+            await Task.yield()
+            drawn.redraw()
+        }
+        let failed = NotificationRowLook.accessibility(
+            canDelete: false,
+            thumbnail: LoadedImageReading(.failed, of: photo, hasLoader: true)
+        )
+        #expect(!drawn.applied.contains(failed), "the picture that failed isn't the thumbnail")
     }
 
     @Test(
