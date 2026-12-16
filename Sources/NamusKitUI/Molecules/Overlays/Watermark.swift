@@ -101,7 +101,7 @@ enum WatermarkLayout {
     static let text = TextLook(.label, textStyle: .caption, coloring: .inherited)
     /// The angle the rows run at.
     static let angle = Angle.degrees(-30)
-    /// The blur of the dark edge around the light ink, in points.
+    /// The blur of the dark edge around the light ink, in points, the same at every density and text size.
     static let edgeRadius: CGFloat = 1
     /// What VoiceOver reads for the mark: nothing, so it never reads the text or gets in the way of the view.
     static let accessibility = ViewAccessibility.hidden

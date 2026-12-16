@@ -31,8 +31,7 @@ import SwiftUI
 /// info, each rating a person gives or clears, with how they gave it (a tap, a drag, VoiceOver, the keyboard). It
 /// writes the number of stars, never the title or what's being rated.
 ///
-/// Don't use it to show a rating people can't change, such as a product's average: that's a row of
-/// ``RatingSymbol``s with the average in words.
+/// Don't use it to show a rating people can't change, such as a product's average: that's a ``RatingIndicator``.
 ///
 /// - Made of: a ``RatingSymbol`` for each position, each as wide as the minimum tap area, in a row the theme spaces,
 ///   taking touches and arrow keys as every control of positions does (`takesPositionTouches` and

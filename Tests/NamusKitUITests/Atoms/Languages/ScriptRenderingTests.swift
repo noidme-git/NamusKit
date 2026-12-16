@@ -20,8 +20,6 @@ import Testing
 @MainActor
 struct ScriptRenderingTests {
     nonisolated static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
-    /// The locale whose digits the native-digit drawings are compared with.
-    nonisolated static let latinDigits = Locale(identifier: "en_IN")
     /// A narrow space for a chip's or a badge's words, in points: less than a several-word title needs on one line.
     static let labelWidth: CGFloat = 160
     /// A narrow phone's width less its margins, in points: where the components' script tests draw a view that holds a
@@ -74,7 +72,8 @@ struct ScriptRenderingTests {
     /// checks the same, and that it holds as much of the title, wrapped rather than cut short.
     ///
     /// A wrapped title draws the same glyphs as the one-line title, so the narrow drawing must hold all but the
-    /// anti-aliasing of the ideal one's title pixels; a title that lost its last word to an ellipsis falls short.
+    /// anti-aliasing of the ideal one's title pixels (``ScriptDrawing/keepsInk(_:of:)``); a title that lost its last
+    /// word to an ellipsis falls short.
     static func checkTitle(
         _ title: String,
         textSize: DynamicTypeSize,
@@ -95,7 +94,7 @@ struct ScriptRenderingTests {
         let shownNarrow = try drawn(shown, width: width)
         #expect(!shownNarrow.overflows, "drawn outside the view at \(width) points")
         let narrow = ScriptDrawing.titlePixels(shown: shownNarrow, hidden: try drawn(hidden, width: width))
-        #expect(Double(narrow.count) >= Double(ideal.count) * 0.97, "the title is cut short at \(width) points")
+        #expect(ScriptDrawing.keepsInk(narrow.count, of: ideal.count), "the title is cut short at \(width) points")
         #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")
     }
 }

@@ -53,7 +53,7 @@ struct TextSampleView: View {
                 }
             }
         case .icon:
-            Icon(systemImage: "chevron.right", textStyle: .body)
+            Icon(systemImage: "chevron.forward", textStyle: .body)
         case .iconNamed:
             Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent, textStyle: .title2)
         case .iconOverMedia:

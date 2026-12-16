@@ -170,7 +170,8 @@ struct AccessibilityCoverageTests {
             .element(ChipLook(isSelected: true).titleAccessibility)
         case .chipToggle:
             .control(name: ChipToggle.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
-        case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
+        case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia,
+             .textButton, .textButtonDestructive, .textButtonDisabled:
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .iconButtonBorderless, .iconButtonFloating:
             .control(name: iconButton("Share").accessibility, target: ButtonChromeLook.labelAccessibility)
@@ -206,7 +207,7 @@ struct AccessibilityCoverageTests {
         case .textRoles:
             .addsNothing("A text role only sets the font and colour of the words, which read themselves")
         case .icon, .iconOverMedia:
-            .hidden(Icon(systemImage: "chevron.right").accessibility)
+            .hidden(Icon(systemImage: "chevron.forward").accessibility)
         case .iconNamed:
             .element(Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill").accessibility)
         case .separator, .separatorInset:

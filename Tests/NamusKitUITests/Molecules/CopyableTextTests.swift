@@ -67,6 +67,13 @@ struct CopyableTextTests {
         #expect(applied.contains { $0.activation == ViewAccessibility.ActionValue(CopyableTextLook.Copy.copy) })
     }
 
+    /// The button's checkmark came in with the system's replace effect even under Reduce Motion. The Mac draws no
+    /// animation off screen, so the transition is read where the code sets it, through ``ContentTransitionSources``.
+    @Test("Its checkmark comes in as the theme swaps symbols, so it fades under Reduce Motion rather than moving")
+    func swapsAsTheThemeMoves() throws {
+        #expect(try ContentTransitionSources.swapsThroughTheOwner("Molecules/CopyableText.swift"))
+    }
+
     @Test(
         "The string and its button draw inside the frame in every theme and both directions",
         arguments: Theme.Family.allCases, ComponentDirection.directions

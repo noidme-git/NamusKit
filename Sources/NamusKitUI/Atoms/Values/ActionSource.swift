@@ -6,7 +6,7 @@
 ///
 /// ```swift
 /// MessageBubble(message)
-///     .edgeSwipeAction(edge: .leading, systemImage: "arrowshape.turn.up.left", label: "Reply") { source in
+///     .edgeSwipeAction(edge: .leading, systemImage: "arrowshape.turn.up.backward", label: "Reply") { source in
 ///         log.info("replied source=\(public: source)")
 ///         reply(to: message)
 ///     }

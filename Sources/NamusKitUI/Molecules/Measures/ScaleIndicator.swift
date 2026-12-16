@@ -21,7 +21,8 @@ import SwiftUI
 /// ```
 ///
 /// - States: the marker anywhere along the line; with words in the middle or without.
-/// - Interactions: none: it shows a value people read, not one they set. For one they set, use a `Slider`.
+/// - Interactions: none: it shows a value people read, not one they set. For one they set, use a ``RangeSlider``
+///   given one value.
 ///
 /// VoiceOver reads it as one element, the app's spoken value, such as "Fit: slightly large", since only the app knows
 /// what a position means; the line, the marker and the words under them are left out. It only draws, and writes

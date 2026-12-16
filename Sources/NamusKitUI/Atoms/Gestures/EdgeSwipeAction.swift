@@ -10,13 +10,14 @@ extension View {
     /// the palette's colour for marks to the accent and grows to its full size, and the theme's impact haptic plays;
     /// let go there and `action` runs, or let go before it and nothing does. Either way the view slides back in the
     /// theme's motion; where motion is reduced it eases back and the symbol only fades, without growing. `edge` is
-    /// leading or trailing, so the swipe mirrors in right-to-left languages. Disabled, as `.disabled(true)` makes it,
-    /// the view doesn't move, and the action isn't offered.
+    /// leading or trailing, so the swipe mirrors in right-to-left languages; give it a symbol that points backward or
+    /// forward, such as `arrowshape.turn.up.backward`, rather than left or right, and the symbol turns with it.
+    /// Disabled, as `.disabled(true)` makes it, the view doesn't move, and the action isn't offered.
     ///
     /// ```swift
     /// MessageBubble(message)
     ///     .accessibilityElement(children: .combine)
-    ///     .edgeSwipeAction(edge: .leading, systemImage: "arrowshape.turn.up.left", label: "Reply") { source in
+    ///     .edgeSwipeAction(edge: .leading, systemImage: "arrowshape.turn.up.backward", label: "Reply") { source in
     ///         log.info("replied source=\(public: source)")
     ///         reply(to: message)
     ///     }
@@ -365,7 +366,7 @@ private struct EdgeSwipePreview: View {
             .surface(.card)
             .edgeSwipeAction(
                 edge: .leading,
-                systemImage: "arrowshape.turn.up.left",
+                systemImage: "arrowshape.turn.up.backward",
                 label: Text(verbatim: "Reply"),
                 showing: EdgeSwipeDrag(distance: distance, threshold: EdgeSwipeMetrics.threshold)
             )

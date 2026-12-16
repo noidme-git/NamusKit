@@ -52,6 +52,33 @@ struct ConversationMoleculeTests {
         #expect(sink.entries.allSatisfy { $0.level == .info && $0.category == "ui.inline-notice" })
     }
 
+    /// Its words are wide and its action narrow, so words and action lined up in the middle don't line up at an edge
+    /// too. It holds before and after the notice's own stack moves to `sideBySideLayout`, which waits for a merge.
+    @Test(
+        "A notice's action sits after its words, and under them, centred, at accessibility text sizes",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func noticeActionReflows(family: Theme.Family, direction: LayoutDirection) throws {
+        func placement(at textSize: DynamicTypeSize) throws -> PartPlacement {
+            let notice = InlineNotice(
+                ComponentDirection.probe(ComponentDirection.red, squares: 6),
+                action: InlineNotice.Action(ComponentDirection.probe(ComponentDirection.blue, squares: 1)) {}
+            )
+            .environment(\.dynamicTypeSize, textSize)
+            return try PartPlacement.of(
+                ComponentDirection.blue,
+                against: ComponentDirection.red,
+                in: try ComponentDirection.draw(notice, in: family, direction: direction),
+                direction: direction,
+                tolerance: PartPlacement.textTolerance
+            )
+        }
+        let beside = try placement(at: .large)
+        #expect(beside == .after, "\(family), \(direction): \(beside)")
+        let stacked = try placement(at: .accessibility1)
+        #expect(stacked == .below(.center), "\(family), \(direction): \(stacked)")
+    }
+
     @Test("Their tokens change the theme's for them alone, and the log names each one a part of the app overrides")
     func tokens() {
         #expect(TimestampLineTokens().resolvedTextRole == .caption)
