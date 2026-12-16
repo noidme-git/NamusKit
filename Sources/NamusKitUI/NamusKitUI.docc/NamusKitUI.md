@@ -163,6 +163,7 @@ it's made of and what uses it.
 - <doc:CustomisingOneComponent>
 - <doc:Logging>
 - <doc:Values>
+- <doc:Pages>
 
 ### Atoms: themes
 

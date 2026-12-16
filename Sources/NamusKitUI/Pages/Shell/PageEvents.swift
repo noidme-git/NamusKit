@@ -1,0 +1,71 @@
+import NamusKitCore
+import SwiftUI
+
+/// What the pages' shell writes to the log, under "ui.page": the page, its state and its look as it appears, each
+/// state and look the shell switches to, and the page going.
+///
+/// It names the page, its state and its theme by the kit's own case names, and never writes a page's words or the
+/// accessibility settings the shell forces on: they can say something about a person's health.
+struct PageEvents {
+    /// The category its entries carry.
+    static let category = "ui.page"
+
+    private let log: Log
+
+    /// Events written to `log`, under the shell's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// `page` appeared in `state`, drawn in `look`.
+    func appeared(_ page: PageSample, state: some PageState, look: PageLook) {
+        log.notice("""
+            appeared page=\(name: page) state=\(name: state) family=\(name: look.family) \
+            appearance=\(name: look.colorScheme)
+            """)
+    }
+
+    /// The shell switched the page to `state`.
+    func stateChanged(to state: some PageState) {
+        log.debug("stateChanged state=\(name: state)")
+    }
+
+    /// The shell switched the page's theme family or appearance to `look`.
+    func lookChanged(to look: PageLook) {
+        log.debug("themeChanged family=\(name: look.family) appearance=\(name: look.colorScheme)")
+    }
+
+    /// `page` went.
+    func disappeared(_ page: PageSample) {
+        log.notice("disappeared page=\(name: page)")
+    }
+}
+
+/// Writes a page's events to the log from the environment: as the page appears, as the shell switches its state or
+/// its look, and as it goes.
+///
+/// Not `logsShowing(_:as:)`, which writes one change of everything a view shows and goes without a name: a page names
+/// itself as it goes, so a log of several pages reads plainly, and a switch of state is told apart from one of look.
+struct PageLogging<Shown: PageState>: ViewModifier {
+    let page: PageSample
+    let state: Shown
+    let look: PageLook
+
+    @EnvironmentLog private var log
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                PageEvents(log: log).appeared(page, state: state, look: look)
+            }
+            .onChange(of: state) { _, state in
+                PageEvents(log: log).stateChanged(to: state)
+            }
+            .onChange(of: look) { _, look in
+                PageEvents(log: log).lookChanged(to: look)
+            }
+            .onDisappear {
+                PageEvents(log: log).disappeared(page)
+            }
+    }
+}

@@ -1,0 +1,13 @@
+import SwiftUI
+@testable import NamusKitUI
+
+extension AccessibilityCoverageTests {
+    /// What VoiceOver gets from one of the pages' samples: the frame of the template the page fills, a container of
+    /// the page's parts, each read as its own component reads it.
+    static func pageReading(of sample: PageSample) -> Reading {
+        switch sample {
+        case .productGrid, .productDetail, .cart, .checkout, .outcome:
+            .element(TemplateFrameLook.frame)
+        }
+    }
+}

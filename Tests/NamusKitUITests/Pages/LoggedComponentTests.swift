@@ -287,6 +287,8 @@ enum LoggedComponent: String, CaseIterable {
     case mediaSendTemplate
     /// ``PlacePickerTemplate``: its phase as it appears and goes, each place and live length chosen, and each recentre.
     case placePickerTemplate
+    /// The pages' shell: a page and its state as it appears and goes, and each state and look it switches to.
+    case page
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -423,6 +425,7 @@ enum LoggedComponent: String, CaseIterable {
         case .shareCodeTemplate: ShareCodeTemplateEvents.category
         case .mediaSendTemplate: MediaSendTemplateEvents.category
         case .placePickerTemplate: PlacePickerTemplateEvents.category
+        case .page: PageEvents.category
         }
     }
 }

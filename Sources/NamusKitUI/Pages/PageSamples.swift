@@ -1,0 +1,81 @@
+import SwiftUI
+
+/// The pages: screens wired from a template, the kit's components and sample data, each in the states a person meets
+/// it in. Each is a gallery sample in its gallery state, and opens in the shell from its own preview and from the
+/// pages' gallery (``PageGallery``), where its states, the themes and the accessibility settings can be switched.
+enum PageSample: String, CaseIterable, Identifiable {
+    case productGrid
+    case productDetail
+    case cart
+    case checkout
+    case outcome
+
+    /// The folders pages sit in, by what they do, as the templates' are.
+    enum Folder: String, CaseIterable {
+        case lists
+        case details
+        case flows
+
+        /// The folder's name.
+        var title: String {
+            PageNames.words(rawValue)
+        }
+    }
+
+    var id: Self {
+        self
+    }
+
+    /// The page's name in words.
+    var title: String {
+        PageNames.words(rawValue)
+    }
+
+    /// The folder the page sits in.
+    var folder: Folder {
+        switch self {
+        case .productGrid, .cart: .lists
+        case .productDetail: .details
+        case .checkout, .outcome: .flows
+        }
+    }
+}
+
+/// One page in its gallery state, a phone's size, with the gallery's image loader and the theme above it.
+struct PageSampleView: View {
+    let sample: PageSample
+
+    @State private var images = SampleImageLoader()
+
+    private static let width: CGFloat = 358
+    private static let height: CGFloat = 520
+
+    var body: some View {
+        Group {
+            switch sample {
+            case .productGrid: ProductGridPage(state: .gallery)
+            case .productDetail: ProductDetailPage(state: .gallery)
+            case .cart: CartPage(state: .gallery)
+            case .checkout: CheckoutPage(state: .gallery)
+            case .outcome: OutcomePage(state: .gallery)
+            }
+        }
+        .frame(width: Self.width, height: Self.height)
+        .imageLoader(images)
+    }
+}
+
+/// One page in its shell, as its preview and the pages' gallery open it.
+struct PageSampleRoot: View {
+    let sample: PageSample
+
+    var body: some View {
+        switch sample {
+        case .productGrid: PagePreview(sample) { (state: ProductGridState) in ProductGridPage(state: state) }
+        case .productDetail: PagePreview(sample) { (state: ProductDetailState) in ProductDetailPage(state: state) }
+        case .cart: PagePreview(sample) { (state: CartState) in CartPage(state: state) }
+        case .checkout: PagePreview(sample) { (state: CheckoutState) in CheckoutPage(state: state) }
+        case .outcome: PagePreview(sample) { (state: OutcomeState) in OutcomePage(state: state) }
+        }
+    }
+}

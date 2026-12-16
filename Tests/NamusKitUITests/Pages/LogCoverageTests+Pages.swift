@@ -1,0 +1,46 @@
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    /// What one of the pages' samples writes: through the template it fills, in the state the gallery draws. The
+    /// page itself adds no entries; its shell does, and the shell isn't a sample (see ``drivePage(_:)``).
+    static func pageDuty(of sample: PageSample) -> Duty {
+        switch sample {
+        case .productGrid: .writes(.gridTemplate)
+        case .productDetail: .writes(.detailTemplate)
+        case .cart: .writes(.listTemplate)
+        case .checkout: .writes(.stepFlowTemplate)
+        case .outcome: .writes(.outcomeTemplate)
+        }
+    }
+
+    /// Draws the pages' shell around a page of the app's words under `log`, switches its state, then its look, then
+    /// an accessibility setting, which it never writes, and takes it away; returns what the shell writes, in order.
+    static func drivePage(_ log: Log) -> [Written] {
+        func shell(_ state: ProductGridState, _ settings: PageSettings, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                PageShell(.productGrid, state: .constant(state), settings: .constant(settings)) { _ in
+                    Text(verbatim: appText)
+                }
+            }
+            .frame(width: PageChecks.width, height: PageChecks.height)
+            .log(log)
+        }
+        var settings = PageSettings()
+        let stage = Stage(shell(.results, settings))
+        stage.show(shell(.failed, settings))
+        settings.family = .solid
+        settings.colorScheme = .dark
+        stage.show(shell(.failed, settings))
+        settings.reducesTransparency = true
+        stage.show(shell(.failed, settings))
+        stage.show(shell(.failed, settings, isShown: false))
+        return [
+            Written(.notice, "appeared page=productGrid state=results family=glass appearance=light"),
+            Written(.debug, "stateChanged state=failed"),
+            Written(.debug, "themeChanged family=solid appearance=dark"),
+            Written(.notice, "disappeared page=productGrid")
+        ]
+    }
+}
