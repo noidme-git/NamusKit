@@ -39,6 +39,25 @@ struct InfoTemplateTests {
         #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
     }
 
+    @Test("A section taller than four screens is written once its top comes into view")
+    func tallSectionSeen() {
+        let sink = InMemoryLogSink()
+        _ = Stage(
+            InfoTemplate(LogCoverageTests.appText) {
+                Section {
+                    Color.clear
+                        .frame(height: 2_800)
+                } header: {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .notice))
+        )
+        let written = sink.entries.filter { $0.category == InfoTemplateEvents.category }.map(\.message)
+        #expect(written.filter { $0.hasPrefix("sectionVisible") } == ["sectionVisible index=0"])
+    }
+
     @Test("The events write a section by its position, at notice, under the info template's category")
     func sectionEntry() {
         let sink = InMemoryLogSink()

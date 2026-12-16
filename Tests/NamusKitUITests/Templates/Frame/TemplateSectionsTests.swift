@@ -33,7 +33,7 @@ struct TemplateSectionsTests {
 
     @Test("A grouped section's header is read as a heading, so the rotor moves from section to section")
     func groupedHeaderIsAHeading() {
-        #expect(TemplateSectionsLook.groupedHeader.traits == .isHeader)
+        #expect(TemplateSectionsLook.heading.traits == .isHeader)
         let applied = AppliedAccessibilityReading.values(
             in: ScrollView {
                 Group(sections: Section {
@@ -46,7 +46,39 @@ struct TemplateSectionsTests {
             }
             .frame(width: 390, height: 640)
         )
-        #expect(applied.contains(TemplateSectionsLook.groupedHeader))
+        #expect(applied.contains(TemplateSectionsLook.heading))
+    }
+
+    @Test("A header reads as a heading only where it's one part that doesn't read a heading of its own")
+    func headingRule() {
+        #expect(TemplateSectionsLook.readsAsHeading([false]))
+        #expect(!TemplateSectionsLook.readsAsHeading([true]))
+        #expect(!TemplateSectionsLook.readsAsHeading([false, false]))
+        #expect(!TemplateSectionsLook.readsAsHeading([]))
+    }
+
+    @Test("Any of a section in view counts it as in view, so one many screens tall is still seen")
+    func anyOfASection() {
+        #expect(TemplateSectionsLook.visibleShare > 0)
+        // A section ten thousand screens tall shows more than the share with one screen of it in view.
+        #expect(TemplateSectionsLook.visibleShare < 1.0 / 10_000)
+    }
+
+    @Test("A grouped section headed by a section header keeps the header's own heading: its action isn't read as one")
+    func groupedSectionHeader() {
+        let applied = AppliedAccessibilityReading.values(
+            in: ScrollView {
+                Group(sections: Section {
+                    Text(verbatim: "Wi-Fi")
+                } header: {
+                    SectionHeader(Text(verbatim: "Network"), actionTitle: Text(verbatim: "Edit")) {}
+                }) { sections in
+                    TemplateSectionList(sections: sections, style: .grouped)
+                }
+            }
+            .frame(width: 390, height: 640)
+        )
+        #expect(applied.filter { $0.traits.contains(.isHeader) } == [SectionHeaderLook.titleAccessibility])
     }
 
     @Test("A plain section's header is drawn as the app made it, so a header's own action isn't read as a heading")
@@ -63,6 +95,6 @@ struct TemplateSectionsTests {
             }
             .frame(width: 390, height: 640)
         )
-        #expect(!applied.contains(TemplateSectionsLook.groupedHeader))
+        #expect(!applied.contains(TemplateSectionsLook.heading))
     }
 }

@@ -153,7 +153,7 @@ struct SettingsTemplateTests {
             }
             .frame(width: 390, height: 640)
         )
-        #expect(applied.contains(TemplateSectionsLook.groupedHeader))
+        #expect(applied.contains(TemplateSectionsLook.heading))
         #expect(applied.contains(TemplateFrameLook.frame))
     }
 }

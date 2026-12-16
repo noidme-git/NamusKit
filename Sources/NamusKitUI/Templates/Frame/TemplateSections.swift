@@ -24,7 +24,7 @@ enum TemplateSectionStyle: Hashable, Sendable {
 struct TemplateSectionReport {
     /// Called with a row's place when a button or link in it runs, before its own action.
     var rowTapped: (@MainActor (TemplateRowPosition) -> Void)?
-    /// Called with a section's position each time it comes a quarter into view, or leaves it.
+    /// Called with a section's position each time any of it comes into view, or it leaves it.
     var sectionVisibility: (@MainActor (_ section: Int, _ isVisible: Bool) -> Void)?
 }
 
@@ -69,11 +69,16 @@ private struct TemplateSection: View {
         let inset = style == .grouped ? theme.spacing.medium : 0
         VStack(alignment: .leading, spacing: theme.spacing.small) {
             if !section.header.isEmpty {
-                section.header
-                    .textRole(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, inset)
-                    .modifier(TemplateGroupedHeading(isShown: style == .grouped))
+                Group {
+                    if style == .grouped {
+                        TemplateSectionHeading(header: section.header)
+                    } else {
+                        section.header
+                    }
+                }
+                .textRole(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, inset)
             }
             TemplateRows(rows: section.content, section: index, style: style, rowTapped: report.rowTapped)
             if !section.footer.isEmpty {
@@ -87,21 +92,25 @@ private struct TemplateSection: View {
     }
 }
 
-/// A grouped section's header read as a heading; a plain one as the app drew it, such as a ``SectionHeader``, whose
-/// title is already a heading and whose action mustn't be read as one.
-private struct TemplateGroupedHeading: ViewModifier {
-    let isShown: Bool
+/// A section's header read as a heading, so the rotor moves from section to section: where it's one part, such as a
+/// `Text`, that doesn't read a heading of its own. A ``SectionHeader`` keeps its own, so its action isn't read as
+/// one; a header of several parts reads as the app made it.
+///
+/// The one owner of which section headers the templates read as headings: a grouped section's and a detail screen's.
+struct TemplateSectionHeading: View {
+    let header: SubviewsCollection
 
-    func body(content: Content) -> some View {
-        if isShown {
-            content.viewAccessibility(TemplateSectionsLook.groupedHeader)
+    var body: some View {
+        if TemplateSectionsLook.readsAsHeading(header.map(\.containerValues.carriesHeading)) {
+            header
+                .viewAccessibility(TemplateSectionsLook.heading)
         } else {
-            content
+            header
         }
     }
 }
 
-/// Tells the report when a section comes a quarter into view and when it leaves, where the template asks.
+/// Tells the report when any of a section comes into view and when it leaves, where the template asks.
 private struct TemplateSectionVisibility: ViewModifier {
     let index: Int
     let report: (@MainActor (Int, Bool) -> Void)?
@@ -270,21 +279,29 @@ struct TemplateSectionsPlaceholder: View {
     }
 }
 
-/// The sections' rules: how rows are counted, when a section counts as in view, what VoiceOver reads of a grouped
-/// header, the order a row's tap runs in, and how many blocks stand for the sections while they load. Pure value code:
-/// it writes nothing to the log.
+/// The sections' rules: how rows are counted, when a section counts as in view, which headers VoiceOver reads as
+/// headings, the order a row's tap runs in, and how many blocks stand for the sections while they load. Pure value
+/// code: it writes nothing to the log.
 enum TemplateSectionsLook {
-    /// A grouped section's header: a heading, so the rotor moves from section to section.
-    static let groupedHeader = ViewAccessibility(traits: .isHeader)
+    /// A section's header read as a heading, so the rotor moves from section to section.
+    static let heading = ViewAccessibility(traits: .isHeader)
 
-    /// How much of a section must be in view for it to count as seen.
-    static let visibleShare = 0.25
+    /// How much of a section must be in view for it to count as in view: the least share there is, so any of it. A
+    /// share such as a quarter would never come into view for a section four times taller than the screen, and none
+    /// at all would count a section that's out of view.
+    static let visibleShare = Double.ulpOfOne
 
     /// How many sections of blocks stand for the sections while they load.
     static let placeholderSections = 2
 
     /// How many rows of blocks each placeholder section has.
     static let placeholderRows = 3
+
+    /// Whether a section's header, of parts that each do or don't `carryHeadings` of their own, reads as a heading:
+    /// where it's one part that doesn't.
+    static func readsAsHeading(_ carryHeadings: [Bool]) -> Bool {
+        carryHeadings == [false]
+    }
 
     /// How many rows the sections hold, from the number in each.
     static func rowCount(_ sectionCounts: [Int]) -> Int {
