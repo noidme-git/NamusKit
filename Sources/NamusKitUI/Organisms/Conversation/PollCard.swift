@@ -7,6 +7,8 @@ import SwiftUI
 /// The app passes the options with their votes once it shows the results, as many polls do only after the person has
 /// voted, and the total their shares are of; it records each vote. Each option is a ``PollOptionRow``: a tap votes for
 /// it, or takes the vote back where the person had chosen it, and, once the results show, a bar fills to its share.
+/// Where the app gives the faces of who voted for an option, an ``AvatarStack`` of the first few shows beside its
+/// row with its results, counting the rest, and under the row at the accessibility text sizes.
 /// A closed poll says so under its question and takes no votes. The card draws on the surface it sits on, such as a
 /// ``Bubble``'s, and has none of its own.
 ///
@@ -23,7 +25,8 @@ import SwiftUI
 /// - Interactions: a tap on an option votes, or takes the vote back; View votes runs `onViewVotes`.
 ///
 /// VoiceOver reads the card as a group named by its question; in it, the instruction, then each option as its row's
-/// own button, "Tea, selected, 4 votes, 40 percent", then View votes. Every part wraps and grows with Dynamic Type, and
+/// own button, "Tea, selected, 4 votes, 40 percent", followed by who voted for it where their faces show, then View
+/// votes. Every part wraps and grows with Dynamic Type, and
 /// mirrors in right-to-left languages. The space between its parts comes from ``PollCardTokens``.
 ///
 /// It writes to the log under "ui.poll-card": at info each vote and each vote taken back, with the option's place, and
@@ -33,7 +36,7 @@ import SwiftUI
 /// Don't use it to make results up: pass no votes until the app shows them.
 ///
 /// - Made of: the question in a text role, a `Label` in the ``CaptionLabelStyle``, a ``PollOptionRow`` for each
-///   option, and View votes in the ``TextButtonStyle``.
+///   option with an ``AvatarStack`` of who voted for it, and View votes in the ``TextButtonStyle``.
 /// - Used by: an app's polls in conversations, groups and communities.
 public struct PollCard: View {
     private let question: Text
@@ -41,6 +44,7 @@ public struct PollCard: View {
     private let total: Int
     private let allowsMultiple: Bool
     private let isClosed: Bool
+    private let voters: [PollOption.ID: [Avatar]]
     private let onVote: (PollOption.ID) -> Void
     private let onViewVotes: (() -> Void)?
 
@@ -53,6 +57,8 @@ public struct PollCard: View {
     ///     choose several options.
     ///   - allowsMultiple: Whether people may vote for several options; one by default.
     ///   - isClosed: Whether the poll has closed: it shows its results and takes no votes. False by default.
+    ///   - voters: The faces of who voted for each option, by its identifier, first first, shown beside its row with
+    ///     its results; the count past the first few is its votes. None by default.
     ///   - onVote: What a tap on an option does, given its identifier: vote for it, or take the vote back.
     ///   - onViewVotes: What View votes does, such as showing who voted for what; nil, the default, for no button.
     public init(
@@ -61,6 +67,7 @@ public struct PollCard: View {
         total: Int,
         allowsMultiple: Bool = false,
         isClosed: Bool = false,
+        voters: [PollOption.ID: [Avatar]] = [:],
         onVote: @escaping (PollOption.ID) -> Void,
         onViewVotes: (() -> Void)? = nil
     ) {
@@ -69,11 +76,13 @@ public struct PollCard: View {
         self.total = total
         self.allowsMultiple = allowsMultiple
         self.isClosed = isClosed
+        self.voters = voters
         self.onVote = onVote
         self.onViewVotes = onViewVotes
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentLog private var log
 
     /// The card.
@@ -92,14 +101,23 @@ public struct PollCard: View {
             }
             .labelStyle(.caption)
             ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
-                PollOptionRow(
-                    option,
-                    total: total,
-                    index: index,
-                    style: allowsMultiple ? .multiple : .single,
-                    isClosed: isClosed
-                ) {
-                    PollCardLook.tap(option, index: index, events: events, onVote: onVote)
+                let layout = PollCardLook.voterLayout(
+                    isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+                    spacing: theme.spacing.xSmall
+                )
+                layout {
+                    PollOptionRow(
+                        option,
+                        total: total,
+                        index: index,
+                        style: allowsMultiple ? .multiple : .single,
+                        isClosed: isClosed
+                    ) {
+                        PollCardLook.tap(option, index: index, events: events, onVote: onVote)
+                    }
+                    if let faces = PollCardLook.faces(of: option, in: voters) {
+                        AvatarStack(faces, total: option.voteCount)
+                    }
                 }
             }
             if PollCardLook.offersVotes(options, canView: onViewVotes != nil), let onViewVotes {
@@ -131,6 +149,7 @@ public struct PollCard: View {
             Text(verbatim: "Where shall we meet?"),
             options: options,
             total: 4,
+            voters: ["station": [Avatar("Asha Rao", size: .small), Avatar("Ravi Kumar", size: .small)]],
             onVote: vote,
             onViewVotes: viewVotes
         )

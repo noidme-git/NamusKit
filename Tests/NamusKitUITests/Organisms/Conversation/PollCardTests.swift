@@ -55,6 +55,53 @@ struct PollCardTests {
         #expect(log.written == [Written(.info, "viewVotesTapped")])
     }
 
+    /// Who voted for the station.
+    static let faces = [Avatar("Asha Rao", size: .small), Avatar("Ravi Kumar", size: .small)]
+
+    @Test("The faces of who voted show beside an option once its results do, and only where the app gave some")
+    func voters() {
+        #expect(Look.faces(of: Self.open[0], in: ["station": Self.faces]) == nil, "hidden results hide who voted")
+        #expect(Look.faces(of: Self.voted[0], in: ["station": Self.faces])?.count == 2)
+        #expect(Look.faces(of: Self.voted[1], in: ["station": Self.faces]) == nil, "none given for the café")
+        #expect(Look.faces(of: Self.voted[0], in: ["station": []]) == nil)
+    }
+
+    @Test("Drawn with results, VoiceOver reads who voted by name after the option, the rest of its votes counted")
+    func votersDrawn() {
+        let drawn = DrawnAccessibility(
+            PollCard(Self.question, options: Self.voted, total: 4, voters: ["station": Self.faces], onVote: Self.vote)
+        )
+        // Three votes, two faces: the third is counted.
+        let stack = AvatarStackLook.accessibility(names: ["Asha Rao", "Ravi Kumar"], overflow: 1, label: nil)
+        #expect(drawn.applied.contains(stack))
+        let hidden = DrawnAccessibility(
+            PollCard(Self.question, options: Self.open, total: 0, voters: ["station": Self.faces], onVote: Self.vote)
+        )
+        #expect(!hidden.applied.contains(stack))
+    }
+
+    @Test("At the largest text size the faces go under their option, inside a narrow screen",
+          arguments: ScriptRenderingTests.textSizes)
+    func votersAtLargest(textSize: DynamicTypeSize) throws {
+        try ComponentScripts.expectInside(
+            PollCard(Self.question, options: Self.voted, total: 4, voters: ["station": Self.faces], onVote: Self.vote),
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
+    @Test(
+        "With the faces of who voted it draws in each direction, in every theme",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func votersInEachDirection(family: Theme.Family, direction: LayoutDirection) throws {
+        let card = PollCard(Self.question, options: Self.voted, total: 4, voters: ["station": Self.faces],
+                            onVote: Self.vote)
+            .frame(width: 320)
+            .padding(20)
+        try ComponentDirection.expectDraws(card, width: 360, height: 320, family: family, direction: direction)
+    }
+
     @Test("It writes whether the results show as it appears and as that changes, never an option's words")
     func resultsLogged() {
         let log = ComponentLog()
