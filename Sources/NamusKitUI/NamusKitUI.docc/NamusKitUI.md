@@ -300,6 +300,7 @@ it's made of and what uses it.
 - ``MediaMosaicTokens``
 - ``PollCardTokens``
 - ``LocationCardTokens``
+- ``AnswerCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -616,6 +617,7 @@ it's made of and what uses it.
 - ``ProfileSection``
 - ``VerificationList``
 - ``MatchBreakdown``
+- ``AnswerCard``
 
 ### Organisms: finding
 

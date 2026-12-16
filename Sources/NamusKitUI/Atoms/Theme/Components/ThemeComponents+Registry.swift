@@ -139,7 +139,8 @@ extension Theme.Components {
         Registered("fileCard", \.fileCard) { $0.overridden(by: $1) },
         Registered("mediaMosaic", \.mediaMosaic) { $0.overridden(by: $1) },
         Registered("pollCard", \.pollCard) { $0.overridden(by: $1) },
-        Registered("locationCard", \.locationCard) { $0.overridden(by: $1) }
+        Registered("locationCard", \.locationCard) { $0.overridden(by: $1) },
+        Registered("answerCard", \.answerCard) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

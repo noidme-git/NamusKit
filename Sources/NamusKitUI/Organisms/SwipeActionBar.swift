@@ -276,7 +276,7 @@ enum SwipeActionBarLook {
                 comment: "The name of a button under a profile card: likes it with more weight, such as a super like."
             )
         case .like:
-            Text("Like", bundle: #bundle, comment: "The name of a button under a profile or item card: likes it.")
+            Text(KitWords.like)
         case .boost:
             Text(
                 "Boost",

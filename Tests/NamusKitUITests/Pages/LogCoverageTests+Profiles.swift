@@ -25,7 +25,24 @@ extension LogCoverageTests {
             .writes(.verificationList)
         case .matchBreakdown, .matchBreakdownNoScore:
             .writes(.matchBreakdown)
+        case .answerCard, .answerCardPoll:
+            .writes(.answerCard)
         }
+    }
+
+    /// Draws an ``AnswerCard``, which writes nothing as it shows, then likes the answer and taps Comment through the
+    /// seams its heart and its button call, and returns what it writes.
+    static func driveAnswerCard(_ log: Log) -> [Written] {
+        let isLiked = HeldValue(false)
+        _ = Stage(
+            AnswerCard(Text(verbatim: appText), answer: Text(verbatim: appText), isLiked: isLiked.binding) {}
+                .frame(width: 340)
+                .log(log)
+        )
+        let events = AnswerCardEvents(log: log)
+        AnswerCardLook.liked(isLiked.binding, events: events).wrappedValue = true
+        AnswerCardLook.comment(events: events) {}
+        return [Written(.info, "likeToggled isOn=true"), Written(.info, "commentTapped")]
     }
 
     /// Draws a ``MatchBreakdown``, which writes nothing as it shows, then hides its criteria through the seam its

@@ -262,6 +262,8 @@ extension Theme {
         public var pollCard = PollCardTokens()
         /// How a shared location's card spaces its map, its words, where a live location stands and Stop sharing.
         public var locationCard = LocationCardTokens()
+        /// How the card of a person's answer to a question tints its heart.
+        public var answerCard = AnswerCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

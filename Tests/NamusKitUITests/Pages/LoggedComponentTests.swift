@@ -1,3 +1,4 @@
+// swiftlint:disable file_length - one case and one category a component that logs, so it grows with the kit
 import Foundation
 import NamusKitCore
 import Testing
@@ -254,6 +255,8 @@ enum LoggedComponent: String, CaseIterable {
     case findBar
     /// ``MatchBreakdown``: a person hiding or showing the criteria.
     case matchBreakdown
+    /// ``AnswerCard``: a like given or taken back, and a tap on Comment.
+    case answerCard
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -375,6 +378,7 @@ enum LoggedComponent: String, CaseIterable {
         case .verificationList: VerificationListEvents.category
         case .findBar: FindBarEvents.category
         case .matchBreakdown: MatchBreakdownEvents.category
+        case .answerCard: AnswerCardEvents.category
         }
     }
 }

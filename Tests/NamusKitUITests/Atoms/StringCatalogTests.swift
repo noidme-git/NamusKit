@@ -203,7 +203,9 @@ struct StringCatalogTests {
         "verification-status.not-started": "Not verified", "verification-status.failed": "Couldn't verify",
         // How a criterion matches what a person asked for: "Matches" is also a noun, the plural of a match.
         "match-status.matches": "Matches", "match-status.differs": "Doesn't match",
-        "match-status.unknown": "Not known"
+        "match-status.unknown": "Not known",
+        // The button on a person's answer that starts a comment on it: "Comment" is also a noun.
+        "answer-card.comment": "Comment"
     ]
 
     let catalog: StringCatalog

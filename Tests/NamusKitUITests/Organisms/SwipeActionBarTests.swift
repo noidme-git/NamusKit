@@ -215,7 +215,7 @@ struct SwipeActionBarTests {
         #expect(SwipeActionBarLook.title(of: .pass) == Text.kit("Pass"))
         #expect(SwipeActionBarLook.title(of: .undo) == Text.kit("Undo"))
         #expect(SwipeActionBarLook.title(of: .highlight) == Text.kit("Highlight"))
-        #expect(SwipeActionBarLook.title(of: .like) == Text.kit("Like"))
+        #expect(SwipeActionBarLook.title(of: .like) == Text(KitWords.like))
         #expect(SwipeActionBarLook.title(of: .boost) == Text.kit("Boost"))
         let name = Text(verbatim: "Rewind")
         #expect(SwipeActionBarLook.title(of: .custom(id: "rewind", systemImage: "backward", title: name)) == name)

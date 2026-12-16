@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Accept", "Decline",
 /// "Cancel", "Close", "Copy", "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play",
-/// "Pause", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
+/// "Pause", "Like", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
 /// message"), shared states ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "Couldn't do that", "No
 /// results") and shared counts ("3 new", "3 left", "+2", "3 more people", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
@@ -294,6 +294,20 @@ enum KitWords {
                 The camera: the word under a call's toggle that turns the person's camera on and off, and \
                 VoiceOver's name for it; and the name of the button beside a message being written that opens the \
                 camera, to send a photo or a video.
+                """
+        )
+    }
+
+    /// "Like": the action that likes something, such as a profile card in a deck, or a person's answer to a question
+    /// on their profile.
+    static var like: LocalizedStringResource {
+        LocalizedStringResource(
+            "Like",
+            bundle: #bundle,
+            comment: """
+                The name of a button that likes something: under a profile or item card in a deck, the button that \
+                likes it; and on a person's answer to a question on their profile, the heart that likes the answer, \
+                which VoiceOver reads as a toggle.
                 """
         )
     }

@@ -39,6 +39,9 @@ extension AccessibilityCoverageTests {
         case .matchBreakdown, .matchBreakdownNoScore:
             // The header as a button, with the score as a percentage where there's one; each criterion one element.
             .element(MatchBreakdownLook.criterionAccessibility(ProfileSampleView.criteria[0]))
+        case .answerCard, .answerCardPoll:
+            // A group: the question as a heading, the answer, then the heart as a toggle and Comment, each its own.
+            .element(AnswerCardLook.cardAccessibility)
         }
     }
 }

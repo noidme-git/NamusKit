@@ -314,6 +314,7 @@ extension WebsiteGalleryTests {
         "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu",
         "profile.profilePhotoGallery", "profile.profilePhotoGalleryConcealed", "profile.profileSection",
         "profile.profileCard", "profile.profileCardShort",
-        "profile.verificationList", "profile.matchBreakdown", "profile.matchBreakdownNoScore"
+        "profile.verificationList", "profile.matchBreakdown", "profile.matchBreakdownNoScore",
+        "profile.answerCard", "profile.answerCardPoll"
     ]
 }

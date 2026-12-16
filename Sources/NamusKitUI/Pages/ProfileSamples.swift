@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
-/// its row, a profile's tile, card, photo gallery and sections, the safety menu, a person's own checks, and how well a
-/// profile matches what a person asked for.
+/// its row, a profile's tile, card, photo gallery and sections, the safety menu, a person's own checks, how well a
+/// profile matches what a person asked for, and a person's answers to questions.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -21,6 +21,8 @@ enum ProfileSample: String, CaseIterable {
     case verificationList
     case matchBreakdown
     case matchBreakdownNoScore
+    case answerCard
+    case answerCardPoll
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -138,8 +140,27 @@ struct ProfileSampleView: View {
         case .matchBreakdownNoScore:
             MatchBreakdown(Text(verbatim: "What they're looking for"), criteria: Array(Self.criteria.prefix(2)))
                 .frame(width: Self.barWidth)
+        case .answerCard:
+            AnswerCard(
+                Text(verbatim: "The way to win me over"),
+                answer: Text(verbatim: "Cook me dinner, then let me choose the film. I'll do the dishes."),
+                isLiked: .constant(true)
+            ) {}
+            .frame(width: Self.barWidth)
+        case .answerCardPoll:
+            // The answer in the app's own view: a poll, whose results show.
+            AnswerCard(Text(verbatim: "Settle this for us"), isLiked: .constant(false)) {
+                PollCard(Text(verbatim: "Tea or coffee?"), options: Self.teaOrCoffee, total: 10) { _ in }
+            } onComment: {}
+            .frame(width: Self.barWidth)
         }
     }
+
+    /// A poll a person put on their profile, its results shown.
+    private static let teaOrCoffee: [PollOption] = [
+        PollOption(id: "tea", title: Text(verbatim: "Tea"), voteCount: 6),
+        PollOption(id: "coffee", title: Text(verbatim: "Coffee"), voteCount: 4)
+    ]
 
     /// What a person asked for, against a profile: one criterion that matches, one that doesn't, one not known.
     static let criteria: [MatchBreakdown.Criterion] = [
