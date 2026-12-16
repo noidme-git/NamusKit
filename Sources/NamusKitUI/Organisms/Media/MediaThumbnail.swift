@@ -8,13 +8,14 @@ import SwiftUI
 /// It fills the frame it's given, so give it the picture's shape, with `aspectRatio(_:contentMode:)` or a frame. The
 /// picture loads through ``LoadedImage``, showing the sender's `preview` scaled up and blurred until it's there. Until
 /// the transfer is complete, a ``TransferOverlay`` in the middle offers the download, or stops it or tries it again,
-/// and the play mark waits for it; the overlay stays in place as the transfer completes, so it announces and writes
-/// that it did. Given a `date`, it shows a ``TimestampLine`` with the item's `status` and `flags`, at the picture's
-/// corner on the theme's shade over media: a protected item, one kept from forwarding or saving, shows its lock there,
-/// with ``TimestampLine/Flags/protected``. A view-once item never shows its picture: before it's opened it shows the
-/// kind of item with a "1", and a tap opens it; once opened it says so, and can't be opened again; its time follows its
-/// words. It shows no transfer, since there's no picture to show it over: the app loads the item as it opens it. The
-/// space between the picture's edges and the marks comes from ``MediaThumbnailTokens``.
+/// and the play mark waits for it; the overlay stays in place as the transfer completes, so it writes that it did, and
+/// announces it where a person acted on the transfer. Given a `date`, it shows a ``TimestampLine`` with the item's
+/// `status` and `flags`, at the picture's corner on the theme's shade over media: a protected item, one kept from
+/// forwarding or saving, shows its lock there, with ``TimestampLine/Flags/protected``. A view-once item never shows its
+/// picture: before it's opened it shows the kind of item with a "1", and a tap opens it; once opened it says so, and
+/// can't be opened again; its time follows its words. It shows no transfer, since there's no picture to show it over:
+/// the app loads the item as it opens it. The space between the picture's edges and the marks comes from
+/// ``MediaThumbnailTokens``.
 ///
 /// ```swift
 /// MediaThumbnail(
@@ -163,7 +164,7 @@ public struct MediaThumbnail: View {
                 .clipShape(pictureShape)
                 .allowsHitTesting(false)
                 // Always in place, though it draws nothing once the transfer is complete: it hears the transfer
-                // complete, which it announces and writes.
+                // complete, which it writes, and announces where a person acted on it.
                 TransferOverlay(
                     transfer,
                     direction: direction,

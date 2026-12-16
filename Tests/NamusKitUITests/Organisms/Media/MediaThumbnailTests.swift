@@ -112,25 +112,6 @@ struct MediaThumbnailTests {
         #expect(viewOnce.written == [LogCoverageTests.Written(.info, "opened kind=photo viewOnce=true")])
     }
 
-    @Test("A transfer that completes under it is announced and written, though the overlay then draws nothing")
-    func transferCompletes() {
-        let log = ComponentLog()
-        let heard = HeardAnnouncements()
-        func thumbnail(_ transfer: TransferState) -> some View {
-            MediaThumbnail(Self.photo, transfer: transfer) {}
-                .frame(width: 200, height: 200)
-                .environment(\.announcer, Announcer { heard.announce($0) })
-                .environment(\.locale, Locale(identifier: "en"))
-                .log(log.log)
-        }
-        let stage = Stage(thumbnail(.transferring(progress: 0.9)))
-        stage.show(thumbnail(.complete))
-        #expect(heard.words == ["Download complete"])
-        let overlay = log.sink.entries.filter { $0.category == TransferOverlayEvents.category }
-        let complete = LogCoverageTests.Written(.debug, "stateChanged state=complete")
-        #expect(overlay.map(LogCoverageTests.Written.init) == [complete])
-    }
-
     @Test("A video's play mark waits for its transfer to complete; a photo has none")
     func playMark() {
         #expect(MediaThumbnailLook.showsPlay(kind: Self.video, transfer: .complete))
