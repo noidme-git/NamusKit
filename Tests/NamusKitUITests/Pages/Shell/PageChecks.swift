@@ -73,4 +73,11 @@ enum PageChecks {
             + SampleShop.addresses.flatMap { [$0.recipientName, $0.phoneNumber, $0.postalCode] + $0.lines }
             + [SampleShop.orderNumber, SampleShop.couponCode, "₹"]
     }
+
+    /// The words the people's sample data shows: names, cities, work, a person's own words, contact details, family
+    /// and horoscope details, and the viewer's member ID. None may reach a log.
+    static var peopleWords: [String] {
+        SamplePeople.everyone.flatMap { [$0.name, $0.city, $0.work, $0.headline, $0.phone, $0.email] }
+            + [SamplePeople.viewerID, "Thrissur", "Rohini", "Taurus"]
+    }
 }
