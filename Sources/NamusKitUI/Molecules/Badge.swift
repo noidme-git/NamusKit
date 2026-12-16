@@ -19,7 +19,8 @@ import SwiftUI
 ///
 /// VoiceOver reads its count or words; a count above the maximum as "More than 99", a discount as "50 percent off",
 /// and a symbol by its name, skipping one without a name, whose row already says what it means. The badge only
-/// draws, and writes nothing to the log: the app writes the change that sets it.
+/// draws: it never takes a tap, so one over a button's corner, even half outside it, leaves the tap to what's under
+/// it; and it writes nothing to the log: the app writes the change that sets it.
 ///
 /// Don't put a sentence in it: it holds a count, a word or two, or a symbol. Say more with a ``Banner`` or text
 /// beside it.
@@ -253,6 +254,8 @@ public struct Badge: View {
             .frame(minWidth: minimumSide, minHeight: minimumSide)
             .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
             .viewAccessibility(accessibility)
+            // A mark, never a target: a tap on it is the control's under it.
+            .allowsHitTesting(false)
     }
 }
 
