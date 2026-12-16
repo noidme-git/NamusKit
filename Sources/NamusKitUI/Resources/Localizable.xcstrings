@@ -3311,6 +3311,35 @@
         }
       }
     },
+    "Clear %@" : {
+      "comment" : "VoiceOver's name for the Clear button beside a filter's title: Clear, then that title, such as Clear Colour. It clears what's chosen in that filter alone. Voice Control also answers to it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ साफ़ करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ஐ அழி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ క్లియర్ చేయి"
+          }
+        }
+      }
+    },
     "Clear all" : {
       "comment" : "The button that clears every choice at once: after the filters applied to results, which removes every one of them; or beside the title of a long list people search and choose from, such as languages, which clears every option chosen.",
       "localizations" : {

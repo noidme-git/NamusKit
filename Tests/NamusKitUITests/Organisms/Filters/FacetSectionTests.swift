@@ -79,12 +79,20 @@ struct FacetSectionTests {
         #expect(selection.value.choice(for: rupees) == .range(0...paise))
         let shown = FacetValueStyle(.currency(code: "INR")).locale(Locale(identifier: "en_IN"))
         #expect(shown.format(span.wrappedValue.upperBound) == "₹2,049.49")
-        #expect(FacetSectionLook.stored(2_049.49, bounds: 0...5_000, step: nil, format: .currency(code: "JPY")) == 2_049)
-        #expect(FacetSectionLook.stored(2_049.49, bounds: 0...5_000, step: nil, format: .number) == 2_050)
-        #expect(FacetSectionLook.stored(0.489_8, bounds: 0...1, step: nil, format: .percent) == Decimal(string: "0.49"))
-        #expect(FacetSectionLook.stored(140.7, bounds: 140...200, step: nil, format: .number) == Decimal(string: "140.6"))
+        func stored(
+            _ value: Double,
+            in bounds: ClosedRange<Decimal>,
+            step: Decimal? = nil,
+            format: FilterFacet.RangeFormat
+        ) -> Decimal {
+            FacetSectionLook.stored(value, bounds: bounds, step: step, format: format)
+        }
+        #expect(stored(2_049.49, in: 0...5_000, format: .currency(code: "JPY")) == 2_049, "yen have no minor units")
+        #expect(stored(2_049.49, in: 0...5_000, format: .number) == 2_050, "a hundredth of the range is 50")
+        #expect(stored(0.489_8, in: 0...1, format: .percent) == Decimal(string: "0.49"))
+        #expect(stored(140.7, in: 140...200, format: .number) == Decimal(string: "140.6"), "a hundredth from 140")
         #expect(
-            FacetSectionLook.stored(2_049.49, bounds: 0...5_000, step: 100, format: .currency(code: "INR")) == paise,
+            stored(2_049.49, in: 0...5_000, step: 100, format: .currency(code: "INR")) == paise,
             "on a facet with steps, the selection fits it"
         )
     }
@@ -304,7 +312,7 @@ extension FacetSectionTests {
     }
 
     @Test(
-        "A facet's title in each script shows whole over its chips, and a range in the script's digits",
+        "A facet's title and a rating's words in each script show whole, and a range in the script's digits",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
@@ -315,6 +323,10 @@ extension FacetSectionTests {
                 ], allowsMultiple: true)),
                 selection: .constant(FilterSelection())
             )
+        }
+        // A rating's words beside its stars, or under them at the accessibility sizes.
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
+            FacetRatingRow(rating: 4, maximum: 5, words: words)
         }
         let price = FilterFacet(id: "price", title: Text(verbatim: sample.label), kind: .range(0...5_000, step: 100))
         try ComponentScripts.expectNativeDigits(
@@ -334,7 +346,7 @@ extension FacetSectionTests {
     }
 
     /// The options of an options facet.
-    private static func optionsOf(_ facet: FilterFacet) -> [FilterFacet.Option]? {
+    static func optionsOf(_ facet: FilterFacet) -> [FilterFacet.Option]? {
         if case .options(let options, _, _) = facet.kind { options } else { nil }
     }
 }

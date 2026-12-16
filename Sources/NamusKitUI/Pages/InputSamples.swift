@@ -256,12 +256,6 @@ struct InputSampleView: View {
         ], allowsMultiple: true)),
         FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
     ]
-    /// Fabrics, each with how many results it has, the one with none disabled.
-    static let fabric = FilterFacet(id: "fabric", title: Text(verbatim: "Fabric"), kind: .options([
-        FilterFacet.Option(id: "cotton", title: Text(verbatim: "Cotton"), count: 128),
-        FilterFacet.Option(id: "linen", title: Text(verbatim: "Linen"), count: 42),
-        FilterFacet.Option(id: "silk", title: Text(verbatim: "Silk"), count: 0, isEnabled: false)
-    ], allowsMultiple: true))
     static let languages = [
         FilterFacet.Option(id: "any", title: Text(verbatim: "Doesn't matter"), isExclusive: true),
         FilterFacet.Option(id: "hindi", title: Text(verbatim: "Hindi"), searchTerms: ["Hindi", "हिन्दी"]),
@@ -308,4 +302,13 @@ private struct VariantPickerSample: View {
     var body: some View {
         VariantPicker(InputSampleView.variants, selection: $selection) { _ in }
     }
+}
+
+extension InputSampleView {
+    /// Fabrics, each with how many results it has, the one with none disabled.
+    static let fabric = FilterFacet(id: "fabric", title: Text(verbatim: "Fabric"), kind: .options([
+        FilterFacet.Option(id: "cotton", title: Text(verbatim: "Cotton"), count: 128),
+        FilterFacet.Option(id: "linen", title: Text(verbatim: "Linen"), count: 42),
+        FilterFacet.Option(id: "silk", title: Text(verbatim: "Silk"), count: 0, isEnabled: false)
+    ], allowsMultiple: true))
 }

@@ -35,13 +35,28 @@ enum FacetSectionLook {
         }
     }
 
+    /// The options chosen in the options facet `facet` in `selection`: none while it's unfiltered.
+    static func chosen(in selection: FilterSelection, facet: FilterFacet) -> Set<String> {
+        if case .options(let chosen) = selection.choice(for: facet) { chosen } else { [] }
+    }
+
+    /// How an options facet's chips and its long list choose into `selection`: several at once where it
+    /// `allowsMultiple`, else one, which another moves; either by the kit's one rule for options.
+    static func optionSelection(
+        _ selection: Binding<FilterSelection>,
+        facet: FilterFacet,
+        allowsMultiple: Bool
+    ) -> OptionSelection<String> {
+        allowsMultiple
+            ? .multiple(chosenOptions(selection, facet: facet), limit: nil)
+            : .single(chosenOption(selection, facet: facet))
+    }
+
     /// The options chosen in `facet`, for chips or a list of which several may be chosen; setting them chooses them,
     /// fitted to the facet, and setting none clears it.
     static func chosenOptions(_ selection: Binding<FilterSelection>, facet: FilterFacet) -> Binding<Set<String>> {
         Binding(
-            get: {
-                if case .options(let chosen) = selection.wrappedValue.choice(for: facet) { chosen } else { [] }
-            },
+            get: { chosen(in: selection.wrappedValue, facet: facet) },
             set: { chosen in
                 selection.wrappedValue.set(chosen.isEmpty ? nil : .options(chosen), for: facet)
             }
@@ -186,6 +201,19 @@ enum FacetSectionLook {
     /// `value`, a facet's number, as a slider's.
     static func double(_ value: Decimal) -> Double {
         NSDecimalNumber(decimal: value).doubleValue
+    }
+
+    /// "Clear Colour": VoiceOver's name for the Clear beside a facet's `title`, and one Voice Control answers to, so
+    /// each facet's Clear says which it clears where a sheet holds several.
+    static func clearName(_ title: Text) -> Text {
+        Text(
+            "Clear \(title)",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's name for the Clear button beside a filter's title: Clear, then that title, such as Clear \
+                Colour. It clears what's chosen in that filter alone. Voice Control also answers to it.
+                """
+        )
     }
 
     /// "None": a searchable facet's row while nothing in it is chosen.

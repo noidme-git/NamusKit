@@ -67,7 +67,7 @@ struct StringCatalogTests {
         // Choosing, facts, prices, ratings, swatches and filters.
         "%@ fee", "Show all", "Price details", "Total", "You save %@", "Hides the price details",
         "Shows the price details", "Write a review", "%lld stars", "Show %lld more", "Filters", "Clear all",
-        "%lld applied",
+        "%lld applied", "Clear %@",
         // Quotes, link previews and thumbnails.
         "Replying to %@", "Quoting %@", "Original message not found", "Remove preview", "View once", "Opened",
         // Media controls.
