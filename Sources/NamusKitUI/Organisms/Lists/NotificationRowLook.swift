@@ -7,13 +7,17 @@ enum NotificationRowLook {
     enum Action: Hashable, Sendable {
         /// Deletes the entry.
         case delete
+        /// Loads a thumbnail that failed to load again.
+        case retry
     }
 
     /// What VoiceOver hears of the row's button, beyond what it reads of its parts: "Delete" among its actions where
-    /// the entry can be deleted, as a swipe deletes it in a list.
-    static func accessibility(canDelete: Bool) -> ViewAccessibility {
+    /// the entry can be deleted, as a swipe deletes it in a list; "Try Again" where its thumbnail, as `thumbnail`
+    /// reads it, failed to load.
+    static func accessibility(canDelete: Bool, thumbnail: LoadedImageReading? = nil) -> ViewAccessibility {
         let delete = ViewAccessibility.NamedAction(.kit(KitWords.delete), runs: Action.delete)
-        return ViewAccessibility(actions: canDelete ? [delete] : [])
+        let retry = thumbnail?.actions(retry: Action.retry) ?? []
+        return ViewAccessibility(actions: (canDelete ? [delete] : []) + retry)
     }
 
     /// What VoiceOver hears of the unread mark: "Unread", read first among the row's parts, so a person knows before
