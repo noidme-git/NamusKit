@@ -42,10 +42,14 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     private let selection: RangeSliderSelection
     private let scale: SliderScale
     private let format: Format
+    /// How VoiceOver reads its values: `format`, unless the slider was made with a spoken form of its own.
+    private let spokenFormat: Format
     /// How it behaves as a part of another control; nil for a slider of its own.
     private let part: RangeSliderPart?
     /// Whether its title shows beside its values over the track.
     private let showsTitle: Bool
+    /// Runs once each time a person moved a value and it settled somewhere new; nil for nothing.
+    private let onAdjusted: (() -> Void)?
 
     /// Creates a slider for a range, titled by a localized string from the app's main bundle.
     ///
@@ -157,21 +161,32 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     /// `format`; `part` says how it behaves as a part of another control, nil for a slider of its own. With
     /// `showsTitle` false its values show over the track without its title, under a heading that already names it, as
     /// a facet's section is; VoiceOver names its thumbs by the title either way.
+    ///
+    /// - Parameters:
+    ///   - spokenFormat: How VoiceOver reads the values, where it reads them otherwise than they show, as money with
+    ///     its currency's name; nil, the default, to read them as `format` writes them.
+    ///   - onAdjusted: Runs once each time a person moved a value and it settled somewhere new: a drag let go of or
+    ///     cancelled, or a swipe or an arrow key. Never for each step of a drag, nor for a tap or a step that moved
+    ///     nothing. Nil, the default, for nothing.
     init(
         title: Text,
         selection: RangeSliderSelection,
         bounds: ClosedRange<Double>,
         step: Double,
         format: Format,
+        spokenFormat: Format? = nil,
         part: RangeSliderPart? = nil,
-        showsTitle: Bool = true
+        showsTitle: Bool = true,
+        onAdjusted: (() -> Void)? = nil
     ) {
         self.title = title
         self.selection = selection
         scale = SliderScale(bounds: bounds, step: step)
         self.format = format
+        self.spokenFormat = spokenFormat ?? format
         self.part = part
         self.showsTitle = showsTitle
+        self.onAdjusted = onAdjusted
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -214,7 +229,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                                 thumb,
                                 title: title,
                                 value: values.value(of: thumb),
-                                format: format
+                                format: spokenFormat
                             ),
                             move: { direction, source in step(thumb, direction, source: source) }
                         )
@@ -259,15 +274,21 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     private func endDrag(isCancelled: Bool) {
         guard let ended = drag else { return }
         drag = nil
-        selection.end(ended, isCancelled: isCancelled, in: scale, events: RangeSliderEvents(log: log))
+        let moved = selection.end(ended, isCancelled: isCancelled, in: scale, events: RangeSliderEvents(log: log))
         part?.onSettle(selection.values(in: scale).value(of: ended.thumb))
+        if moved {
+            onAdjusted?()
+        }
     }
 
     /// Moves `thumb` a step in `direction`, asked for from `source`, and writes where it settled.
     private func step(_ thumb: RangeSliderThumb, _ direction: StepDirection, source: InputSource) {
         let steps = (direction == .increment ? 1 : -1) * (part?.stepsPerMove ?? 1)
-        selection.step(thumb, by: steps, source: source, in: scale, events: RangeSliderEvents(log: log))
+        let moved = selection.step(thumb, by: steps, source: source, in: scale, events: RangeSliderEvents(log: log))
         part?.onSettle(selection.values(in: scale).value(of: thumb))
+        if moved {
+            onAdjusted?()
+        }
     }
 }
 

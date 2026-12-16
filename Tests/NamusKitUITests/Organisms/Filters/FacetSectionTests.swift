@@ -27,7 +27,7 @@ struct FacetSectionTests {
     static let delivery = FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
 
     /// The entries the section itself wrote, leaving out its parts'.
-    private static func sectionEntries(_ log: ComponentLog) -> [LogCoverageTests.Written] {
+    static func sectionEntries(_ log: ComponentLog) -> [LogCoverageTests.Written] {
         log.sink.entries.filter { $0.category == FacetSectionEvents.category }.map(LogCoverageTests.Written.init)
     }
 
@@ -90,7 +90,7 @@ struct FacetSectionTests {
     }
 
     /// The binding a range facet's slider moves, as the section makes it from the facet's own bounds, step and format.
-    private static func span(
+    static func span(
         of facet: FilterFacet,
         in selection: HeldValue<FilterSelection>
     ) -> Binding<ClosedRange<Double>> {

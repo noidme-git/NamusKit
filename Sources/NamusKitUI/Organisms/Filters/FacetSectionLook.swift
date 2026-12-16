@@ -114,6 +114,12 @@ enum FacetSectionLook {
         return rounded
     }
 
+    /// Whether the section writes each change of `facet`'s choice as it happens: every kind's but a range's, whose
+    /// choice changes with each step of a drag, and which its slider writes once a person's move settles.
+    static func writesEachChange(of facet: FilterFacet) -> Bool {
+        if case .range = facet.kind { false } else { true }
+    }
+
     /// The least ratings a rating facet offers, highest first: each from just below the top of a scale of `maximum`
     /// down to one, and one alone on a scale of one or none.
     static func ratings(maximum: Int) -> [Int] {
@@ -224,7 +230,7 @@ struct FacetSectionEvents {
         self.log = log.component(Self.category)
     }
 
-    /// The facet's choice changed, by a person or by the app.
+    /// The facet's choice changed, by a person or by the app; a range's, once a person's move of its slider settled.
     func changed(facetID: String) {
         log.debug("changed facet=\(redacted: facetID)")
     }

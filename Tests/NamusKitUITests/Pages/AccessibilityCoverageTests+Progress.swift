@@ -165,7 +165,7 @@ extension AccessibilityCoverageTests {
                 .lower,
                 title: Text(verbatim: "Price"),
                 value: 1_000,
-                format: FacetValueStyle(.currency(code: "INR"))
+                format: FacetValueStyle(.currency(code: "INR"), reading: .spoken)
             ))
         case .facetSectionRating:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))

@@ -77,6 +77,8 @@ public struct FacetSection: View {
             }
         }
         .onChange(of: choice) { _, _ in
+            // A range's choice changes with each step of a drag; its slider says once the person settles it.
+            guard FacetSectionLook.writesEachChange(of: facet) else { return }
             FacetSectionEvents(log: log).changed(facetID: facet.id)
         }
     }
@@ -118,7 +120,9 @@ public struct FacetSection: View {
                 bounds: FacetSectionLook.double(bounds.lowerBound)...FacetSectionLook.double(bounds.upperBound),
                 step: step.map(FacetSectionLook.double) ?? 0,
                 format: FacetValueStyle(format),
-                showsTitle: false
+                spokenFormat: FacetValueStyle(format, reading: .spoken),
+                showsTitle: false,
+                onAdjusted: { FacetSectionEvents(log: log).changed(facetID: facet.id) }
             )
         case .minimumRating(let maximum):
             ChoiceGroup(
