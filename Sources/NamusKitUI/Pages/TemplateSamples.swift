@@ -322,7 +322,7 @@ extension TemplateSampleView {
                 Text(verbatim: ["Are we still on for tonight?", "Yes, at eight", "See you there"][item])
                     .frame(maxWidth: .infinity, alignment: item.isMultiple(of: 2) ? .leading : .trailing)
             } banners: {
-                Text(verbatim: "Not in your contacts")
+                Banner(String("Not in your contacts"), systemImage: "person.fill.questionmark")
             } composer: {
                 Text(verbatim: "Message")
             }

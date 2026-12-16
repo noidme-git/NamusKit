@@ -8,19 +8,21 @@ import SwiftUI
 /// the theme's ``Theme/Layout``. It draws the phase: the template's placeholders while loading, shown as one
 /// "Loading" element; the template's content when loaded; the app's empty and failure content, in the middle of a
 /// scroll view, so a pull to refresh still reaches them; and while offline, the content kept under a bar that says
-/// so. It pins the template's top bar, under the offline bar, and the app's bottom bar in the safe areas, so content
-/// scrolls under them with the system's scroll edge effect, and draws the screen on the theme's background surface.
-/// The content is given the room the bars leave, so a bar on top never pushes its foot off the screen. A top bar the
-/// template leaves empty, or fills with an `if` that's false, pins nothing. Given the app's refresh, it offers pull
-/// to refresh: the refresh must stay given, or stay nil, for the screen's life, as the pull is part of the screen's
-/// structure.
+/// so. It pins the template's top bar, under the offline bar and any banners the app gives, drawn as bars as the
+/// offline bar is, and the app's bottom bar in the safe areas, so content scrolls under them with the system's scroll
+/// edge effect, and draws the screen on the theme's background surface, or on the template's backdrop in its place,
+/// such as a conversation's wallpaper, in every phase. The content is given the room the bars leave, so a bar on top
+/// never pushes its foot off the screen. A top bar or banners the template leaves empty, or fills with an `if` that's
+/// false, pin nothing. Given the app's refresh, it offers pull to refresh: the refresh must stay given, or stay nil,
+/// for the screen's life, as the pull is part of the screen's structure.
 ///
 /// It writes the shared entries through `Events`, under the template's category: the phase as it appears, changes and
 /// goes, a failure shown, a pull to refresh. The phase it writes is the one it draws, unless the template gives
 /// another: one that draws phases of its own making, such as a search's steps, writes the screen's phase at notice and
 /// those steps itself, at debug. VoiceOver reads it as a container of the template's parts.
 struct TemplateFrame<
-    Events: TemplateEvents, Content: View, Placeholder: View, Empty: View, Failure: View, Top: View, Bottom: View
+    Events: TemplateEvents, Content: View, Placeholder: View, Empty: View, Failure: View, Top: View, Bottom: View,
+    Banners: View, Backdrop: View
 >: View {
     private let phase: ContentPhase
     private let loggedPhase: ContentPhase
@@ -31,6 +33,8 @@ struct TemplateFrame<
     private let failure: Failure
     private let top: (TemplateArrangement) -> Top
     private let bottom: Bottom
+    private let banners: Banners
+    private let backdrop: Backdrop
 
     /// A frame drawing `phase`, writing through `events`.
     ///
@@ -45,6 +49,9 @@ struct TemplateFrame<
     ///   - failure: The app's content for a failure.
     ///   - top: The template's pinned top bar; none where it's empty.
     ///   - bottom: The app's pinned bottom bar, which draws its own surface, as an action bar does.
+    ///   - banners: The app's banners, drawn as bars under the offline bar; none by default.
+    ///   - backdrop: What the screen is drawn on in place of the theme's background surface, such as a wallpaper;
+    ///     none by default, for the surface.
     init(
         _ events: Events.Type,
         phase: ContentPhase,
@@ -55,7 +62,9 @@ struct TemplateFrame<
         @ViewBuilder empty: () -> Empty,
         @ViewBuilder failure: () -> Failure,
         @ViewBuilder top: @escaping (TemplateArrangement) -> Top,
-        @ViewBuilder bottom: () -> Bottom
+        @ViewBuilder bottom: () -> Bottom,
+        @ViewBuilder banners: () -> Banners = { EmptyView() },
+        @ViewBuilder backdrop: () -> Backdrop = { EmptyView() }
     ) {
         self.phase = phase
         self.loggedPhase = loggedPhase ?? phase
@@ -66,6 +75,8 @@ struct TemplateFrame<
         self.failure = failure()
         self.top = top
         self.bottom = bottom()
+        self.banners = banners()
+        self.backdrop = backdrop()
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -82,7 +93,7 @@ struct TemplateFrame<
             phaseContent(arrangement)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    TemplateTopBar(phase: phase, margin: arrangement.margin) {
+                    TemplateTopBar(phase: phase, margin: arrangement.margin, banners: banners) {
                         top(arrangement)
                     }
                 }
@@ -94,8 +105,7 @@ struct TemplateFrame<
                 }
         }
         .background {
-            Color.clear
-                .surface(.background, extendingInto: .all)
+            TemplateBackground(backdrop: backdrop)
         }
         .modifier(TemplateRefresh<Events>(refresh: refresh))
         .viewAccessibility(TemplateFrameLook.frame)
@@ -124,11 +134,13 @@ struct TemplateFrame<
     }
 }
 
-/// The frame's pinned top bar: the offline bar while offline, then the template's own bar, such as its filters, at
-/// the margins on the theme's bar surface, where the template put something in it.
-private struct TemplateTopBar<Top: View>: View {
+/// The frame's pinned top bar: the offline bar while offline; the app's banners, as bars across the screen, each on
+/// its own surface, as the offline bar is; then the template's own bar, such as its filters, at the margins on the
+/// theme's bar surface, where the template put something in it.
+private struct TemplateTopBar<Banners: View, Top: View>: View {
     let phase: ContentPhase
     let margin: CGFloat
+    let banners: Banners
     @ViewBuilder let top: Top
 
     @Environment(\.resolvedTheme) private var theme
@@ -137,6 +149,16 @@ private struct TemplateTopBar<Top: View>: View {
         VStack(spacing: 0) {
             if case .offline(let lastUpdated) = phase {
                 TemplateOfflineBar(lastUpdated: lastUpdated)
+            }
+            if Banners.self != EmptyView.self {
+                // Styled before the slot reads them: SwiftUI gives nothing set on the parts it read to the views in
+                // them, so a style set there would leave each banner a card.
+                TemplateSlot(banners.bannerStyle(.bar)) { parts in
+                    VStack(spacing: 0) {
+                        parts
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             }
             TemplateSlot(top) { parts in
                 VStack(spacing: 0) {
@@ -148,6 +170,36 @@ private struct TemplateTopBar<Top: View>: View {
                 .surface(.bar)
             }
         }
+    }
+}
+
+/// What the frame draws the screen on: the template's backdrop, such as a conversation's wallpaper, where it gives one,
+/// in place of the theme's background surface, as a screen has one background; else the surface. Either reaches under
+/// the safe areas.
+private struct TemplateBackground<Backdrop: View>: View {
+    let backdrop: Backdrop
+
+    var body: some View {
+        // A backdrop left out is an `EmptyView`: nothing to look into.
+        if Backdrop.self == EmptyView.self {
+            surface
+        } else {
+            Group(subviews: backdrop) { parts in
+                if parts.isEmpty {
+                    surface
+                } else {
+                    ZStack {
+                        parts
+                    }
+                    .ignoresSafeArea()
+                }
+            }
+        }
+    }
+
+    private var surface: some View {
+        Color.clear
+            .surface(.background, extendingInto: .all)
     }
 }
 

@@ -10,8 +10,10 @@ import SwiftUI
 ///
 /// - `footer`: what follows the newest item, such as a ``TypingIndicator``.
 /// - `header`: the person or group, in the middle of the navigation bar.
-/// - `banners`: notices pinned over the timeline, such as ``Banner``s in the bar style.
-/// - `backdrop`: the conversation's wallpaper, behind the timeline and its bars; the theme's background when left out.
+/// - `banners`: notices pinned over the timeline, such as ``Banner``s, which the template draws as bars across the
+///   screen under the navigation bar, as it draws the offline bar.
+/// - `backdrop`: the conversation's wallpaper, behind the timeline and its bars in every phase, loading, empty and
+///   failed too, in place of the theme's background, which shows where it's left out.
 /// - `composer`: where people write, pinned at the bottom.
 /// - `selectionBar`: what people do with the items they select, such as an ``ActionBar``, in the composer's place
 ///   while `isSelecting`.
@@ -31,18 +33,24 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// The timeline works out where it opens once, as it first shows the items: at `unread` where the items hold it,
+/// else at the newest. While the conversation loads, it waits for the items. Where a screen shows another conversation
+/// in the same template, give the template that conversation's identity, as with `.id(chat.id)`, so its timeline
+/// opens anew rather than keeping where people were in the last one.
+///
 /// Older items load at the top without moving what people read: given `loadOlder`, the template asks for more each
-/// time the top comes into view, once the request before has returned. A scroll dismisses the keyboard as it goes. The
-/// ``ConversationProxy`` each item gets scrolls to the newest, the first unread or any item, with the theme's
-/// standard motion. The template leaves the items' direction alone: each item lines itself up.
+/// time the top comes into view, once the request before has returned, and an item that arrives meanwhile doesn't
+/// cancel it. A scroll dismisses the keyboard as it goes. The ``ConversationProxy`` each item gets scrolls to the
+/// newest, the first unread or any item, with the theme's standard motion. The template leaves the items' direction
+/// alone: each item lines itself up.
 ///
 /// VoiceOver reads the template as a container: the banners, the items oldest first, then the composer. The template
 /// writes to the log under "ui.conversation-template": at notice when it appears, its phase changes and it goes; at
 /// debug when people leave the newest and come back to it, and when it asks for older items; at info for each jump,
 /// by its target; at warning when it shows the failure content. Never the items or their identity.
 ///
-/// - Made of: the template frame, a lazy timeline anchored at its foot, ``SkeletonBlock``s while loading, and the
-///   standard motion for the jump button.
+/// - Made of: the template frame, which draws the banners as bars and the backdrop, a lazy timeline anchored at its
+///   foot, ``SkeletonBlock``s while loading, and the standard motion for the jump button.
 /// - Used by: an app's conversations, one to one and in groups.
 public struct ConversationTemplate<
     ItemID: Hashable & Sendable, Item: View, Footer: View, Header: View, Banners: View, Backdrop: View,
@@ -64,26 +72,20 @@ public struct ConversationTemplate<
     private let empty: Empty
     private let failure: Failure
 
-    @State private var position: ScrollPosition
-    @State private var isAtNewest: Bool
-    @State private var pager = TemplatePager()
-
-    @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
-
     /// A conversation of `items`, oldest first, each drawn by `item`.
     ///
     /// - Parameters:
     ///   - items: The items' identities, oldest first.
-    ///   - unread: The first item people haven't read, where the timeline opens; nil to open at the newest.
+    ///   - unread: The first item people haven't read, where the timeline opens; nil to open at the newest. Read once,
+    ///     as the timeline first shows its items.
     ///   - phase: What the items are doing.
     ///   - isSelecting: Whether people are selecting items: the selection bar takes the composer's place.
     ///   - loadOlder: Loads the items before the oldest; nil where there are none.
     ///   - item: One item, given its identity and the proxy that scrolls the timeline.
     ///   - footer: What follows the newest item.
     ///   - header: The person or group, in the navigation bar.
-    ///   - banners: Notices pinned over the timeline.
-    ///   - backdrop: The wallpaper behind the timeline.
+    ///   - banners: Notices pinned over the timeline, drawn as bars.
+    ///   - backdrop: The wallpaper behind the conversation, in place of the theme's background.
     ///   - composer: Where people write.
     ///   - selectionBar: What people do with the items they select.
     ///   - jump: A button back to the newest, given the scroll there.
@@ -121,20 +123,24 @@ public struct ConversationTemplate<
         self.jump = jump
         self.empty = empty()
         self.failure = failure()
-        let opening = ConversationTemplateLook.opening(unread: unread, in: items)
-        _position = State(initialValue: opening)
-        _isAtNewest = State(initialValue: opening.edge == .bottom)
     }
 
+    /// The conversation.
     public var body: some View {
-        let events = ConversationTemplateEvents(log: log)
-        let proxy = makeProxy(events: events)
         TemplateFrame(
             ConversationTemplateEvents.self,
             phase: phase,
             refresh: nil
         ) { arrangement in
-            timeline(proxy: proxy, events: events, margin: arrangement.margin)
+            ConversationTimeline(
+                items: items,
+                unread: unread,
+                loadOlder: loadOlder,
+                margin: arrangement.margin,
+                item: item,
+                footer: footer,
+                jump: jump
+            )
         } placeholder: { arrangement in
             ConversationTemplatePlaceholder(inset: arrangement.margin)
         } empty: {
@@ -142,13 +148,17 @@ public struct ConversationTemplate<
         } failure: {
             failure
         } top: { _ in
-            banners
+            EmptyView()
         } bottom: {
             if isSelecting {
                 selectionBar
             } else {
                 composer
             }
+        } banners: {
+            banners
+        } backdrop: {
+            backdrop
         }
         .toolbar {
             if Header.self != EmptyView.self {
@@ -158,13 +168,64 @@ public struct ConversationTemplate<
             }
         }
     }
+}
+
+/// A conversation's timeline: the items oldest first, the request for older ones at the top, and the footer, anchored
+/// at the newest, with the jump button over the foot while people are away from it.
+///
+/// The frame builds it only where it draws the content, loaded or offline, so where it opens is worked out from the
+/// items and the first unread it's first given there, never from a screen still loading. It keeps where people are,
+/// whether they're at the newest and its requests for older items for as long as it shows; given another
+/// conversation's items, the template is given another identity by the app, so the timeline opens anew.
+private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Footer: View, Jump: View>: View {
+    private let items: [ItemID]
+    private let unread: ItemID?
+    private let loadOlder: (@MainActor () async -> Void)?
+    private let margin: CGFloat
+    private let item: (ItemID, ConversationProxy<ItemID>) -> Item
+    private let footer: Footer
+    private let jump: (ConversationScrollToNewest) -> Jump
+
+    @State private var position: ScrollPosition
+    @State private var isAtNewest: Bool
+    @State private var pager = TemplatePager()
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    /// A timeline of `items`, opening at `unread` where it holds it, else at the newest.
+    init(
+        items: [ItemID],
+        unread: ItemID?,
+        loadOlder: (@MainActor () async -> Void)?,
+        margin: CGFloat,
+        item: @escaping (ItemID, ConversationProxy<ItemID>) -> Item,
+        footer: Footer,
+        jump: @escaping (ConversationScrollToNewest) -> Jump
+    ) {
+        self.items = items
+        self.unread = unread
+        self.loadOlder = loadOlder
+        self.margin = margin
+        self.item = item
+        self.footer = footer
+        self.jump = jump
+        // Read once: SwiftUI keeps the state it first gets for as long as the timeline shows.
+        let opening = ConversationTemplateLook.opening(unread: unread, in: items)
+        _position = State(initialValue: opening)
+        _isAtNewest = State(initialValue: opening.edge == .bottom)
+    }
+
+    var body: some View {
+        let events = ConversationTemplateEvents(log: log)
+        timeline(proxy: makeProxy(events: events), events: events)
+    }
 
     /// The items oldest first, the request for older ones at the top, and the footer, anchored at the newest; with
     /// the jump button over the foot while people are away from it.
-    private func timeline(proxy: ConversationProxy<ItemID>, events: ConversationTemplateEvents, margin: CGFloat)
-        -> some View {
+    private func timeline(proxy: ConversationProxy<ItemID>, events: ConversationTemplateEvents) -> some View {
         ScrollView {
-            itemStack(proxy: proxy, margin: margin)
+            itemStack(proxy: proxy)
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
@@ -206,15 +267,11 @@ public struct ConversationTemplate<
             }
             .motion(.standard, value: isAtNewest)
         }
-        .background {
-            backdrop
-                .ignoresSafeArea()
-        }
     }
 
     /// The request for older items, while there are any, the items oldest first, and the footer, each item a place
     /// the timeline can scroll to.
-    private func itemStack(proxy: ConversationProxy<ItemID>, margin: CGFloat) -> some View {
+    private func itemStack(proxy: ConversationProxy<ItemID>) -> some View {
         LazyVStack(spacing: 0) {
             if let loadOlder {
                 TemplateLoadMore<ConversationTemplateEvents>(pager: pager, loadMore: loadOlder)
