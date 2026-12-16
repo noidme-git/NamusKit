@@ -146,6 +146,55 @@ struct MediaThumbnailTests {
         #expect(await asked(.opened) == 0)
     }
 
+    /// The time was a VoiceOver stop of its own after the picture: a photo read "Photo, A beach, button", and only the
+    /// next swipe read its time and status.
+    @Test("VoiceOver reads the time, its marks and status in the item's one element, and leaves out the line it draws")
+    func timeWords() throws {
+        let moment = AccessibilityCoverageTests.moment
+        let calendar = Calendar(identifier: .gregorian)
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        let time = TimestampLineLook.spokenWords(
+            moment,
+            status: .read,
+            flags: [.starred, .edited],
+            calendar: calendar,
+            timeZone: utc
+        )
+        let full = TimestampFormat.spokenStyle(calendar: calendar, timeZone: utc)
+            .locale(Locale(identifier: "en_IN"))
+            .format(moment)
+        #expect(SpokenList.joined(time)?.spokenWords == "Starred, Edited, \(full), Read")
+        let beach = LoadedImageReading(.loaded, of: Self.photo, hasLoader: true)
+        let photo = MediaThumbnailLook.accessibility(kind: .photo, picture: beach, time: time)
+        #expect(AccessibilityWords(photo).label == "Photo")
+        #expect(AccessibilityWords(photo).value == "A beach, Starred, Edited, \(full), Read")
+        let unopened = MediaThumbnailLook.accessibility(kind: .photo, viewOnce: .unopened, time: time)
+        #expect(AccessibilityWords(unopened).value == "View once, Starred, Edited, \(full), Read")
+        let unloaded = LoadedImageReading(.loading, of: Self.photo, hasLoader: false)
+        for viewOnce in [nil, MediaThumbnail.ViewOnce.unopened] {
+            let applied = AppliedAccessibilityReading.values(
+                in: MediaThumbnail(
+                    Self.photo,
+                    viewOnce: viewOnce,
+                    date: moment,
+                    status: .read,
+                    flags: [.starred, .edited]
+                ) {}
+                    .frame(width: 200, height: 200)
+                    .environment(\.calendar, calendar)
+                    .environment(\.timeZone, utc)
+            )
+            let item = viewOnce.map { MediaThumbnailLook.accessibility(kind: .photo, viewOnce: $0, time: time) }
+                ?? MediaThumbnailLook.accessibility(kind: .photo, picture: unloaded, time: time)
+            #expect(applied.contains(item), "\(String(describing: viewOnce))")
+            // Values are applied inner views first: the line's own, then the one around it that leaves it out.
+            let lineLeftOut = zip(applied, applied.dropFirst()).contains {
+                $0 == TimestampLineLook.accessibility && $1.isHidden
+            }
+            #expect(lineLeftOut, "\(String(describing: viewOnce))")
+        }
+    }
+
     @Test("It builds its time line from the app's values: over the picture on the shade, a protected item's lock in it")
     func time() {
         let moment = Date(timeIntervalSince1970: 1_796_000_000)

@@ -141,6 +141,23 @@ struct TimestampLineLook: Equatable {
     /// time in full and the status, in the order they're drawn.
     static let accessibility = ViewAccessibility(element: .combined)
 
+    /// The words VoiceOver hears of a line for `date`, `status` and `flags`, read in `calendar` and `timeZone`, the
+    /// line's parts in the order it draws them: each flag's name, "Edited", the time in full and the status. For a
+    /// view that reads its time in its own element, such as a thumbnail over whose picture the line sits, and hides
+    /// the line.
+    static func spokenWords(
+        _ date: Date,
+        status: DeliveryStatus?,
+        flags: TimestampLine.Flags,
+        calendar: Calendar,
+        timeZone: TimeZone
+    ) -> [Text] {
+        let marks = symbols(for: flags).map { Text($0.name) }
+        let change = flags.contains(.edited) ? [Text(edited)] : []
+        let time = Text(date, format: TimestampFormat.spokenStyle(calendar: calendar, timeZone: timeZone))
+        return marks + change + [time] + (status.map { [Text($0.spokenName)] } ?? [])
+    }
+
     /// "Edited".
     static var edited: LocalizedStringResource {
         LocalizedStringResource(

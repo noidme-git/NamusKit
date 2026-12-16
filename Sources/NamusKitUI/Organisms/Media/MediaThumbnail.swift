@@ -35,11 +35,15 @@ import SwiftUI
 ///
 /// - States: a photo or a video; loading, with or without a preview; downloading, uploading, failed or complete;
 ///   protected; view once, unopened or opened.
-/// - Interactions: a tap, or VoiceOver's activation, opens it; the overlay starts, stops and retries the transfer.
+/// - Interactions: a tap, or VoiceOver's activation, opens it; VoiceOver's "Try Again" loads a picture that failed to
+///   load again; the overlay starts, stops and retries the transfer.
 ///
-/// VoiceOver reads the picture as one button, by its kind and, for a video, its length in words, as "Video, 1 minute,
-/// 2 seconds, button"; a view-once item as "Photo, View once", or "Photo, Opened", which isn't a button. The time and
-/// the overlay's controls read after it, as their own.
+/// VoiceOver reads the item as one button: its kind, the picture's label the app gave, why the picture doesn't show
+/// yet, "Loading" or "Couldn't load", or "Hidden" alone for one the person may not see yet, a video's length in words,
+/// then the time, its marks and status, as "Video, A beach, 1 minute, 2 seconds, Friday, 4 December 2026 at 2:05 PM,
+/// Read, button"; "Try Again" is among its actions once the picture failed to load. A view-once item reads as "Photo,
+/// View once", or "Photo, Opened", which isn't a button, then its time. The time line it draws is left out, being read
+/// in the item, and the overlay's controls read after it, as their own.
 ///
 /// It writes to the log under "ui.media-thumbnail": at info each time a person opens it, with its kind and whether it
 /// was view once. Never the image or what it shows; the image and the overlay write their own loads and taps.
@@ -125,6 +129,8 @@ public struct MediaThumbnail: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.imageLoader) private var loader
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
     @EnvironmentLog private var log
     /// Where the picture's load is, as the picture reports it.
     @State private var picture = LoadedImageStage.loading
@@ -137,11 +143,11 @@ public struct MediaThumbnail: View {
         let events = MediaThumbnailEvents(log: log)
         let open = { MediaThumbnailLook.open(kind: kind, viewOnce: viewOnce, events: events, onOpen: onOpen) }
         if let viewOnce {
-            MediaThumbnailViewOnce(kind: kind, viewOnce: viewOnce, timestamp: timestamp, open: open)
+            MediaThumbnailViewOnce(kind: kind, viewOnce: viewOnce, timestamp: timestamp, time: time, open: open)
         } else {
             let pictureShape = LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)
             let reading = LoadedImageReading(picture, of: image, hasLoader: loader != nil)
-            let accessibility = MediaThumbnailLook.accessibility(kind: kind, picture: reading)
+            let accessibility = MediaThumbnailLook.accessibility(kind: kind, picture: reading, time: time)
             ZStack {
                 Button(action: open) {
                     LoadedImage(image, preview: preview, failure: .placeholder, retries: retries)
@@ -154,7 +160,8 @@ public struct MediaThumbnail: View {
                     case .retry: LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
                     }
                 }
-                // The marks sit on the picture: a raised mark's shadow ends at its edge.
+                // The marks sit on the picture: a raised mark's shadow ends at its edge. VoiceOver hears them in the
+                // picture's button.
                 MediaThumbnailMarks(
                     kind: kind,
                     showsPlay: MediaThumbnailLook.showsPlay(kind: kind, transfer: transfer),
@@ -163,6 +170,7 @@ public struct MediaThumbnail: View {
                 )
                 .clipShape(pictureShape)
                 .allowsHitTesting(false)
+                .viewAccessibility(.hidden)
                 // Always in place, though it draws nothing once the transfer is complete: it hears the transfer
                 // complete, which it writes, and announces where a person acted on it.
                 TransferOverlay(
@@ -179,6 +187,13 @@ public struct MediaThumbnail: View {
     /// The time, status and flags at the item's corner.
     private var timestamp: TimestampLine? {
         MediaThumbnailLook.timestamp(date, status: status, flags: flags, viewOnce: viewOnce)
+    }
+
+    /// The time, status and flags as VoiceOver hears them, after the item's own words; none without a date.
+    private var time: [Text] {
+        date.map {
+            TimestampLineLook.spokenWords($0, status: status, flags: flags, calendar: calendar, timeZone: timeZone)
+        } ?? []
     }
 }
 
@@ -244,17 +259,18 @@ private struct MediaThumbnailLength: View {
 }
 
 /// A view-once item in its picture's place: a "1" and its kind before it's opened, a dashed circle and "Opened" after,
-/// with the time.
+/// with the time, which VoiceOver hears in the item's words.
 private struct MediaThumbnailViewOnce: View {
     let kind: GalleryItem.Kind
     let viewOnce: MediaThumbnail.ViewOnce
     let timestamp: TimestampLine?
+    let time: [Text]
     let open: () -> Void
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let accessibility = MediaThumbnailLook.accessibility(kind: kind, viewOnce: viewOnce)
+        let accessibility = MediaThumbnailLook.accessibility(kind: kind, viewOnce: viewOnce, time: time)
         let layout = theme.sideBySideLayout(
             alignment: .lastTextBaseline,
             spacing: theme.spacing.small,
@@ -274,6 +290,7 @@ private struct MediaThumbnailViewOnce: View {
                     .viewAccessibility(accessibility)
             }
             timestamp
+                .viewAccessibility(.hidden)
         }
     }
 }

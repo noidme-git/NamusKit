@@ -67,15 +67,20 @@ enum MediaThumbnailLook {
         }
     }
 
-    /// What VoiceOver hears of a thumbnail of `kind` showing its picture as `picture` reads it: one button, read as
-    /// ``GalleryItemReading`` reads a photo or a video, as "Video, A beach, 1 minute, 2 seconds"; with "Try Again"
-    /// among its actions once the picture failed to load.
-    static func accessibility(kind: GalleryItem.Kind, picture: LoadedImageReading) -> ViewAccessibility {
+    /// What VoiceOver hears of a thumbnail of `kind` showing its picture as `picture` reads it, then its `time`'s
+    /// words, which ``TimestampLineLook/spokenWords(_:status:flags:calendar:timeZone:)`` gives: one button, read as
+    /// ``GalleryItemReading`` reads a photo or a video, as "Video, A beach, 1 minute, 2 seconds", then the time, its
+    /// marks and status; with "Try Again" among its actions once the picture failed to load.
+    static func accessibility(
+        kind: GalleryItem.Kind,
+        picture: LoadedImageReading,
+        time: [Text] = []
+    ) -> ViewAccessibility {
         let reading = GalleryItemReading(kind: kind, picture: picture)
         return ViewAccessibility(
             element: .ignoringParts,
             label: .words(reading.label),
-            value: SpokenList.joined(reading.words).map { .given($0) },
+            value: SpokenList.joined(reading.words + time).map { .given($0) },
             traits: .isButton,
             activation: ViewAccessibility.ActionValue(Action.open),
             actions: reading.actions(retry: Action.retry)
@@ -83,13 +88,18 @@ enum MediaThumbnailLook {
     }
 
     /// What VoiceOver hears of a view-once item of `kind`: one element, by its kind, then "View once" or "Opened",
-    /// never its picture's words; a button until it's opened.
-    static func accessibility(kind: GalleryItem.Kind, viewOnce: MediaThumbnail.ViewOnce) -> ViewAccessibility {
+    /// never its picture's words, then its `time`'s words; a button until it's opened.
+    static func accessibility(
+        kind: GalleryItem.Kind,
+        viewOnce: MediaThumbnail.ViewOnce,
+        time: [Text] = []
+    ) -> ViewAccessibility {
         let isOpenable = isOpenable(viewOnce: viewOnce)
+        let state = Text(viewOnce == .unopened ? viewOnceWords : openedWords)
         return ViewAccessibility(
             element: .ignoringParts,
             label: .words(.kit(kind.words)),
-            value: .kit(viewOnce == .unopened ? viewOnceWords : openedWords),
+            value: SpokenList.joined([state] + time).map { .given($0) },
             traits: isOpenable ? .isButton : [],
             activation: isOpenable ? ViewAccessibility.ActionValue(Action.open) : nil
         )
