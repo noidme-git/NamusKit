@@ -121,7 +121,7 @@ struct NotificationRowTests {
     /// A row reads the first loaded image drawn in it: heard at the row's button, a picture of the app's own at the
     /// leading edge, drawn first, decided whether the row offered to load its thumbnail again.
     @Test("Only the thumbnail's own load decides the row's Try Again, never a picture of the app's at the leading edge")
-    func leadingPictureFails() async {
+    func leadingPictureFails() async throws {
         let photo = ImageReference(id: "photo-1", accessibilityLabel: Text(verbatim: "Your photo"))
         let face = ImageReference(id: "face-1", accessibilityLabel: Text(verbatim: "Meera"))
         let row = NotificationRow(
@@ -146,17 +146,14 @@ struct NotificationRowTests {
             await Task.yield()
             drawn.redraw()
         }
-        #expect(settled(), "the face failed to load and the thumbnail loaded")
+        try #require(settled(), "the face failed to load and the thumbnail loaded")
         // The row hears its thumbnail's stage as it's drawn, and reads it in the drawing after.
         for _ in 0..<2 {
             await Task.yield()
             drawn.redraw()
         }
-        let failed = NotificationRowLook.accessibility(
-            canDelete: false,
-            thumbnail: LoadedImageReading(.failed, of: photo, hasLoader: true)
-        )
-        #expect(!drawn.applied.contains(failed), "the picture that failed isn't the thumbnail")
+        let offersTryAgain = drawn.applied.contains { AccessibilityWords($0).actionNames.contains("Try Again") }
+        #expect(!offersTryAgain, "the picture that failed isn't the thumbnail")
     }
 
     @Test(
