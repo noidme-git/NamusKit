@@ -98,6 +98,13 @@ enum CartRowLook {
     /// What VoiceOver hears of the row's words: one element, read as drawn. The buttons after them are their own.
     static let wordsAccessibility = ViewAccessibility(element: .combined)
 
+    /// What VoiceOver hears of the photo, whose load is at `stage`: nothing, since the name says what it is, unless
+    /// its load failed, where its "Couldn't load" button, which tries again, stays an element of its own, read after
+    /// the row's controls.
+    static func photoAccessibility(_ stage: LoadedImageStage) -> ViewAccessibility {
+        stage == .failed ? ViewAccessibility(sortPriority: -1) : .hidden
+    }
+
     /// The name of `action`, as its button says it.
     static func name(of action: Action) -> LocalizedStringResource {
         switch action {

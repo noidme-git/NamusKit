@@ -25,10 +25,11 @@ import SwiftUI
 ///
 /// VoiceOver reads the row as a group: its words as one element, then the stepper, as its own adjustable element, then
 /// "Save for later" or "Move to cart", and "Remove", each a button of its own, which Voice Control answers to by name.
-/// The photo is left out: the name says what it is. The words wrap at every text size, the photo goes over the words at
-/// accessibility sizes, the buttons wrap onto the next line where they don't fit, and every part starts at the leading
-/// edge, so it mirrors in right-to-left languages. It looks the way ``CartRowTokens`` and the theme say: its photo's
-/// side, its spacing and its padding.
+/// The photo is left out, since the name says what it is, unless it failed to load: then its "Couldn't load" button,
+/// which tries again, is read after the row's controls. The words wrap at every text size, the photo goes over the
+/// words at accessibility sizes, the buttons wrap onto the next line where they don't fit, and every part starts at the
+/// leading edge, so it mirrors in right-to-left languages. It looks the way ``CartRowTokens`` and the theme say: its
+/// photo's side, its spacing and its padding.
 ///
 /// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart or
 /// removing it, with its identifier redacted; at warning, a line shown that can't be bought; at debug, a price shown
@@ -83,6 +84,8 @@ public struct CartRow: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// Where the photo's load is, as the photo reports it.
+    @State private var photoStage = LoadedImageStage.loading
 
     /// The row.
     public var body: some View {
@@ -130,12 +133,14 @@ public struct CartRow: View {
         }
     }
 
-    /// The product's photo, a square of the tokens' side; a placeholder where the app gives none.
+    /// The product's photo, a square of the tokens' side; a placeholder where the app gives none. VoiceOver skips it
+    /// unless it failed to load, where its button that tries again is the row's last element.
     private func photo(metrics: CartRowMetrics) -> some View {
         LoadedImage(line.image)
             .frame(width: metrics.imageSide, height: metrics.imageSide)
             .clipped()
-            .viewAccessibility(.hidden)
+            .hearsLoadedImage($photoStage)
+            .viewAccessibility(CartRowLook.photoAccessibility(photoStage))
     }
 
     /// The row's words, from the leading edge: the name, the options, the price, the stock where it isn't plainly in
