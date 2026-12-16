@@ -32,7 +32,8 @@ import SwiftUI
 ///   theme.
 /// - Used by: ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,
-///   ``CallRow``, ``Composer``'s attach and camera, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FormField``,
+///   ``CallRow``, ``Composer``'s attach and camera, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FindBar``'s up
+///   and down buttons, ``FormField``,
 ///   ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen, ``ProductCard``'s add button,
 ///   ``ProfileCard``'s View profile, ``OngoingBar``, ``QuantityStepper``, ``QuoteBar``, ``ReactionPicker``,
 ///   ``RecordingBar``, ``RequestRow``'s Accept and Decline, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``,

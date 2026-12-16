@@ -5398,6 +5398,35 @@
         }
       }
     },
+    "Find" : {
+      "comment" : "Shown in the field of a bar that finds words in one conversation or one page, until people type: what they type is found there, one match at a time.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "खोजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கண்டுபிடி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కనుగొనండి"
+          }
+        }
+      }
+    },
     "Flip" : {
       "comment" : "The word under a call's button that switches between the front and back cameras, and VoiceOver's name for it.",
       "localizations" : {
@@ -6867,6 +6896,35 @@
         }
       }
     },
+    "Next result" : {
+      "comment" : "The name of a button on a bar that finds words in one conversation or one page: it shows the match after the one shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next result"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अगला परिणाम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அடுத்த முடிவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తదుపరి ఫలితం"
+          }
+        }
+      }
+    },
     "No rating" : {
       "comment" : "VoiceOver's value for stars people rate something with, before they've chosen any.",
       "localizations" : {
@@ -7959,6 +8017,35 @@
         }
       }
     },
+    "Previous result" : {
+      "comment" : "The name of a button on a bar that finds words in one conversation or one page: it shows the match before the one shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous result"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पिछला परिणाम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முந்தைய முடிவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మునుపటి ఫలితం"
+          }
+        }
+      }
+    },
     "Price details" : {
       "comment" : "The button above an order's price lines, such as its fees and taxes, that hides or shows them.",
       "localizations" : {
@@ -8912,6 +8999,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అభ్యర్థన పంపబడింది"
+          }
+        }
+      }
+    },
+    "Result %lld of %lld" : {
+      "comment" : "What VoiceOver reads, and announces as it changes, of where a bar that finds words in one conversation or one page stands: the match shown, then how many there are. Use %1$lld and %2$lld to change their order.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result %lld of %lld"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld में से परिणाम %1$lld"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld-இல் முடிவு %1$lld"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld లో ఫలితం %1$lld"
           }
         }
       }

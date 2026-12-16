@@ -142,7 +142,9 @@ struct StringCatalogTests {
         // A shared location's card.
         "Live until %@", "Updated %@", "Live location ended", "Stop sharing",
         // A person's own checks.
-        "Verify"
+        "Verify",
+        // The bar that finds words in a conversation or a page.
+        "Find", "Previous result", "Next result", "Result %lld of %lld"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

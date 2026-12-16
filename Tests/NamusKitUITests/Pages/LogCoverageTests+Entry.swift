@@ -18,7 +18,26 @@ extension LogCoverageTests {
             .writes(.couponField)
         case .numberPad, .numberPadLocked:
             .writes(.numberPad)
+        case .findBar, .findBarNoResults:
+            .writes(.findBar)
         }
+    }
+
+    /// Draws a ``FindBar`` with many matches, which writes their band, then steps back, and on by the button and by
+    /// Return, through the seams its buttons and its field call, and returns what it writes.
+    static func driveFindBar(_ log: Log) -> [Written] {
+        _ = Stage(FindBar(text: .constant(appText), current: 1, total: 12) {} onNext: {}.frame(width: 360).log(log))
+        let events = FindBarEvents(log: log)
+        let position = FindBarLook.Position(current: 1, total: 12, hasWords: true)
+        FindBarLook.previous(position, events: events) {}
+        FindBarLook.next(position, source: .button, events: events) {}
+        FindBarLook.next(position, source: .returnKey, events: events) {}
+        return [
+            Written(.debug, "matches band=many"),
+            Written(.info, "previousTapped"),
+            Written(.info, "nextTapped source=button"),
+            Written(.info, "nextTapped source=return")
+        ]
     }
 
     static func driveSearchField(_ log: Log) -> [Written] {

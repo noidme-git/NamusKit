@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components people type or copy into: the search field, the suggestion rows under it, the code
-/// field, the copyable text, the coupon field and the passcode pad.
+/// field, the copyable text, the coupon field, the passcode pad, and the bar that finds words in a conversation.
 enum EntrySample: String, CaseIterable {
     case searchField
     case searchFieldWithText
@@ -20,6 +20,8 @@ enum EntrySample: String, CaseIterable {
     case couponFieldRejected
     case numberPad
     case numberPadLocked
+    case findBar
+    case findBarNoResults
 }
 
 /// One of the entry samples, drawn with the theme above it.
@@ -36,6 +38,7 @@ struct EntrySampleView: View {
     private static let reference = "ORD-4821-9930"
     private static var referenceLabel: Text { Text(verbatim: "Order ID") }
     private static let width: CGFloat = 280
+    private static let barWidth: CGFloat = 360
     /// The note under an applied coupon.
     static var couponMessage: Text { Text(verbatim: "₹100 off") }
 
@@ -84,6 +87,12 @@ struct EntrySampleView: View {
             NumberPad(code: .constant("48"), length: 6) {}
         case .numberPadLocked:
             LockedPadSample()
+        case .findBar:
+            FindBar(text: .constant("six"), current: 1, total: 12) {} onNext: {}
+                .frame(width: Self.barWidth)
+        case .findBarNoResults:
+            FindBar(text: .constant("platform"), current: 0, total: 0) {} onNext: {}
+                .frame(width: Self.barWidth)
         }
     }
 }
