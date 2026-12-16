@@ -45,14 +45,98 @@ struct GridTemplateTests {
         #expect(written.map(\.message) == ["columns count=2", "columns count=4"])
     }
 
+    @Test("A grid whose request brought nothing asks again when its end comes into view again, as after a refresh")
+    func asksAgainAfterNothingCame() async {
+        let sink = InMemoryLogSink()
+        let gate = LoadGate(isOpen: true)
+        let loadMore: @MainActor () async -> Void = { await gate.load() }
+        func grid(_ phase: ContentPhase) -> some View {
+            GridTemplate(phase: phase, loadMore: loadMore) {
+                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
+        }
+        let stage = Stage(grid(.loaded))
+        await settle()
+        // A pull to refresh brings back the same four cards.
+        stage.show(grid(.loading))
+        stage.show(grid(.loaded))
+        await settle()
+        #expect(Self.requests(in: sink) == ["loadMoreRequested request=1", "loadMoreRequested request=2"])
+        #expect(gate.finished == 2)
+    }
+
+    @Test("A card that arrives while a request runs neither cancels it nor starts another")
+    func requestRunsOn() async {
+        let sink = InMemoryLogSink()
+        let gate = LoadGate()
+        let loadMore: @MainActor () async -> Void = { await gate.load() }
+        func grid(cards: Int) -> some View {
+            GridTemplate(loadMore: loadMore) {
+                ForEach(0..<cards, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
+        }
+        let stage = Stage(grid(cards: 4))
+        await settle()
+        stage.show(grid(cards: 5))
+        await settle()
+        gate.open()
+        await settle()
+        #expect(Self.requests(in: sink) == ["loadMoreRequested request=1"])
+        #expect(gate.started == 1)
+        #expect(gate.finished == 1)
+        #expect(gate.cancelled == 0)
+    }
+
+    @Test("Filters the app leaves empty pin no bar: the cards draw where they do with no filters")
+    func emptyFilters() throws {
+        let showsFilters = false
+        let filtered = GridTemplate {
+            TemplateDrawing.bar(ComponentDirection.red)
+        } filters: {
+            if showsFilters {
+                Text(verbatim: "Size")
+            }
+        }
+        .frame(width: 390, height: 640)
+        let plain = GridTemplate {
+            TemplateDrawing.bar(ComponentDirection.red)
+        }
+        .frame(width: 390, height: 640)
+        let card = try #require(try TemplateDrawing.draw(plain).rows(showing: ComponentDirection.red))
+        #expect(try TemplateDrawing.draw(filtered).rows(showing: ComponentDirection.red) == card)
+    }
+
+    @Test("At accessibility text sizes the filters scroll with the cards, where the first card would start")
+    func filtersScrollAtLargeText() throws {
+        func grid(showsFilters: Bool) -> some View {
+            GridTemplate {
+                TemplateDrawing.bar(ComponentDirection.red)
+            } filters: {
+                if showsFilters {
+                    TemplateDrawing.bar(ComponentDirection.blue)
+                }
+            }
+            .frame(width: 390, height: 640)
+            .environment(\.dynamicTypeSize, .accessibility5)
+        }
+        let plain = try TemplateDrawing.draw(grid(showsFilters: false))
+        let filtered = try TemplateDrawing.draw(grid(showsFilters: true))
+        let card = try #require(plain.rows(showing: ComponentDirection.red))
+        let filters = try #require(filtered.rows(showing: ComponentDirection.blue))
+        #expect(filters.lowerBound == card.lowerBound)
+    }
+
     @Test("A card is the width between the margins, less the gutters, shared by the columns")
     func cardWidth() {
         let phone = TemplateArrangement(
             width: 390,
             sizeClass: .compact,
             layout: .standard,
-            stacksContent: false,
-            hasSideColumn: false
+            stacksContent: false
         )
         // 390 - 32 - 12 = 346, in two columns.
         #expect(GridTemplateLook.cardWidth(phone) == 173)
@@ -61,11 +145,17 @@ struct GridTemplateTests {
             width: 390,
             sizeClass: .compact,
             layout: .standard,
-            stacksContent: true,
-            hasSideColumn: false
+            stacksContent: true
         )
         #expect(GridTemplateLook.cardWidth(stacked) == 358)
         #expect(GridTemplateLook.columns(stacked).count == 1)
+    }
+
+    /// The requests for more a grid wrote to `sink`, first first.
+    private static func requests(in sink: InMemoryLogSink) -> [String] {
+        sink.entries
+            .filter { $0.category == GridTemplateEvents.category && $0.message.hasPrefix("loadMoreRequested") }
+            .map(\.message)
     }
 }
 

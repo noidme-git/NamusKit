@@ -31,8 +31,8 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// Older items load at the top without moving what people read: given `loadOlder`, the template asks for more once
-/// each time the top comes into view with a new count of items. A scroll dismisses the keyboard as it goes. The
+/// Older items load at the top without moving what people read: given `loadOlder`, the template asks for more each
+/// time the top comes into view, once the request before has returned. A scroll dismisses the keyboard as it goes. The
 /// ``ConversationProxy`` each item gets scrolls to the newest, the first unread or any item, with the theme's
 /// standard motion. The template leaves the items' direction alone: each item lines itself up.
 ///
@@ -66,7 +66,7 @@ public struct ConversationTemplate<
 
     @State private var position: ScrollPosition
     @State private var isAtNewest: Bool
-    @State private var paging = TemplatePaging()
+    @State private var pager = TemplatePager()
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
@@ -132,8 +132,7 @@ public struct ConversationTemplate<
         TemplateFrame(
             ConversationTemplateEvents.self,
             phase: phase,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             timeline(proxy: proxy, events: events, margin: arrangement.margin)
         } placeholder: { arrangement in
@@ -218,11 +217,7 @@ public struct ConversationTemplate<
     private func itemStack(proxy: ConversationProxy<ItemID>, margin: CGFloat) -> some View {
         LazyVStack(spacing: 0) {
             if let loadOlder {
-                TemplateLoadMore<ConversationTemplateEvents>(
-                    itemCount: items.count,
-                    paging: $paging,
-                    loadMore: loadOlder
-                )
+                TemplateLoadMore<ConversationTemplateEvents>(pager: pager, loadMore: loadOlder)
             }
             ForEach(items, id: \.self) { id in
                 item(id, proxy)

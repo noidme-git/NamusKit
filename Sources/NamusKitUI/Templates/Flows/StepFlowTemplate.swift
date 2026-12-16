@@ -8,11 +8,13 @@ import SwiftUI
 /// the app's progress above it, and pins the app's bar below it. The bar is given a ``StepFlowProxy`` to move on and
 /// back with. Each other part is a slot the app fills or leaves out:
 ///
-/// - `progress`: where the task is, pinned above the step, such as a ``StepProgress``.
+/// - `progress`: where the task is, pinned above the step, such as a ``StepProgress``, which tells VoiceOver each new
+///   step; without one, announce each new step yourself.
 /// - `summary`: what the task comes to, such as an order's lines and total: in a side column on a wide screen, and on a
-///   narrow one, or at accessibility text sizes, in a pinned disclosure that starts closed, labelled by
-///   `summaryLabel`, or "Summary" without one.
-/// - `bar`: the actions, built with the proxy, such as Continue and, on the last step, the app's own Place Order.
+///   narrow one, or at accessibility text sizes, in a disclosure that starts closed at the top of the step and
+///   scrolls with it, labelled by `summaryLabel`, or "Summary" without one.
+/// - `bar`: the actions, built with the proxy, such as Continue and, on the last step, the app's own Place Order. It
+///   draws its own surface, as an ``ActionBar`` does.
 ///
 /// ```swift
 /// StepFlowTemplate(step: $checkout.step, count: 3, canContinue: checkout.isStepComplete) {
@@ -37,9 +39,9 @@ import SwiftUI
 /// ```
 ///
 /// From the second step on, the toolbar's back button goes to the step before, in place of the navigation's own,
-/// which comes back on the first step to leave the task. A step people can't go on from yet stays put when they try,
-/// and the template writes that they tried: say on the step why, near what's missing. The step's content fades in
-/// as it changes, in the theme's motion.
+/// which comes back on the first step to leave the task. A step people can't go on from yet stays put when they try:
+/// the template plays the theme's warning haptic and writes that they tried. Say on the step why, near what's missing,
+/// and announce it, for people who don't see it. The step's content fades in as it changes, in the theme's motion.
 ///
 /// VoiceOver reads the template as a container: the progress, the summary's disclosure, the step, then the bar; on a
 /// wide screen the step's column, then the summary's. The template writes to the log under "ui.step-flow-template":
@@ -47,7 +49,8 @@ import SwiftUI
 /// to go on from a step that doesn't let them, each step numbered from 1. It never writes the steps' words.
 ///
 /// - Made of: the template frame, a scroll view of the app's step, a `DisclosureGroup` for the summary on a narrow
-///   screen, a toolbar back button, and the theme's background and bar surfaces and standard motion.
+///   screen, a toolbar back button, the theme's warning haptic, and the theme's background and bar surfaces and
+///   standard motion.
 /// - Used by: an app's checkout, returns, sign-up and report flows.
 public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, SummaryLabel: View, Bar: View>: View {
     @Binding private var step: Int
@@ -70,10 +73,11 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
     ///   - canContinue: Whether the step lets people go on to the next: true by default.
     ///   - content: The content of the step the task is on.
     ///   - progress: Where the task is, pinned above the step. None by default.
-    ///   - summary: What the task comes to: a side column on a wide screen, a pinned disclosure otherwise. None by
-    ///     default.
+    ///   - summary: What the task comes to: a side column on a wide screen, a disclosure at the top of the step
+    ///     otherwise. None by default.
     ///   - summaryLabel: The summary's disclosure label on a narrow screen: "Summary" by default.
-    ///   - bar: The actions, built with the proxy that moves the task on and back. None by default.
+    ///   - bar: The actions, built with the proxy that moves the task on and back, which draw their own surface, as an
+    ///     ``ActionBar`` does. None by default.
     public init(
         step: Binding<Int>,
         count: Int,
@@ -100,26 +104,29 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
     /// The flow.
     public var body: some View {
         let proxy = StepFlowProxy(step: $step, count: count, canContinue: canContinue, blocked: $blockedAttempts)
-        TemplateFrame(
-            StepFlowTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil,
-            hasSideColumn: Summary.self != EmptyView.self
-        ) { arrangement in
-            TemplateColumns(arrangement, sideEdge: .trailing) {
+        TemplateFrame(StepFlowTemplateEvents.self, phase: .loaded, refresh: nil) { arrangement in
+            TemplateColumns(arrangement, sideEdge: .trailing) { column in
                 TemplateStepContainer(step: step) {
                     ScrollView {
-                        content
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, arrangement.readableInset(in: arrangement.mainColumnWidth))
-                            .padding(.vertical, theme.spacing.large)
+                        VStack(alignment: .leading, spacing: theme.spacing.large) {
+                            if !column.isBesideSideColumn {
+                                StepFlowSummaryDisclosure(summary: summary, isExpanded: $isSummaryExpanded) {
+                                    if SummaryLabel.self != EmptyView.self {
+                                        summaryLabel
+                                    } else {
+                                        Text(StepFlowTemplateLook.summaryWords)
+                                    }
+                                }
+                            }
+                            content
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(column.insets)
+                        .padding(.vertical, theme.spacing.large)
                     }
                 }
             } side: {
-                ScrollView {
-                    summary
-                        .padding(.vertical, theme.spacing.large)
-                }
+                summary
             }
         } placeholder: { _ in
             EmptyView()
@@ -127,24 +134,13 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
             EmptyView()
         } failure: {
             EmptyView()
-        } top: { arrangement in
-            StepFlowTopBar(
-                progress: progress,
-                showsSummary: Summary.self != EmptyView.self && !arrangement.showsSideColumn,
-                isSummaryExpanded: $isSummaryExpanded
-            ) {
-                summary
-            } label: {
-                if SummaryLabel.self != EmptyView.self {
-                    summaryLabel
-                } else {
-                    Text(StepFlowTemplateLook.summaryWords)
-                }
-            }
+        } top: { _ in
+            progress
         } bottom: {
             bar(proxy)
         }
         .modifier(TemplateStepBack(isShown: step > 0) { proxy.back() })
+        .haptic(.warning, trigger: blockedAttempts)
         .onChange(of: step) { previous, current in
             StepFlowTemplateEvents(log: log).navigated(from: previous, to: current)
         }
@@ -154,25 +150,19 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
     }
 }
 
-/// The flow's pinned top bar: the app's progress, and on a narrow screen the summary in a disclosure.
-private struct StepFlowTopBar<Progress: View, Summary: View, SummaryLabel: View>: View {
-    let progress: Progress
-    let showsSummary: Bool
-    @Binding var isSummaryExpanded: Bool
-    @ViewBuilder let summary: Summary
-    @ViewBuilder let label: SummaryLabel
-
-    @Environment(\.resolvedTheme) private var theme
+/// The summary where it isn't beside the step: in a disclosure at the top of the step, which scrolls with it, so a
+/// long summary, or one at accessibility text sizes, never covers the step. Nothing where the summary is empty.
+private struct StepFlowSummaryDisclosure<Summary: View, DisclosureLabel: View>: View {
+    let summary: Summary
+    @Binding var isExpanded: Bool
+    @ViewBuilder let label: DisclosureLabel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
-            progress
-            if showsSummary {
-                DisclosureGroup(isExpanded: $isSummaryExpanded) {
-                    summary
-                } label: {
-                    label
-                }
+        TemplateSlot(summary) { parts in
+            DisclosureGroup(isExpanded: $isExpanded) {
+                parts
+            } label: {
+                label
             }
         }
     }
@@ -220,11 +210,11 @@ public struct StepFlowProxy {
     /// Goes on to the next step, where the step lets people go on; where it doesn't, stays and records that people
     /// tried. On the last step, does nothing: the task's end is the app's action.
     public func next() {
+        guard !isLast else { return }
         guard canContinue else {
             blocked.wrappedValue += 1
             return
         }
-        guard !isLast else { return }
         current.wrappedValue = max(step, 0) + 1
     }
 

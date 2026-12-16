@@ -101,8 +101,7 @@ public struct LockTemplate<Pad: View, Brand: View, Biometrics: View, Note: View>
         TemplateFrame(
             LockTemplateEvents.self,
             phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 VStack(spacing: theme.spacing.xLarge) {

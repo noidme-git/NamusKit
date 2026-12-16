@@ -118,8 +118,7 @@ public struct MediaSendTemplate<
         TemplateFrame(
             MediaSendTemplateEvents.self,
             phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             TemplateStage {
                 preview

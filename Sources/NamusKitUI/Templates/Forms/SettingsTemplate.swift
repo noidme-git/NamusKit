@@ -124,8 +124,7 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
             TemplateFrame(
                 SettingsTemplateEvents.self,
                 phase: SettingsTemplateLook.framePhase(phase, search: search),
-                refresh: nil,
-                hasSideColumn: false
+                refresh: nil
             ) { arrangement in
                 ScrollView {
                     VStack(alignment: .leading, spacing: theme.spacing.large) {

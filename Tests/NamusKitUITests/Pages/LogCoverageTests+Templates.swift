@@ -51,11 +51,8 @@ extension LogCoverageTests {
         stage.show(list(.failed, rows: 5))
         stage.show(list(.failed, rows: 5, isShown: false))
         let events = ListTemplateEvents(log: log)
-        events.refreshPulled()
-        var paging = TemplatePaging()
-        if let request = paging.request(at: 5) {
-            events.loadMoreRequested(request: request)
-        }
+        pull(events)
+        TemplatePager().endAppeared(loadMore: {}, events: events)
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
@@ -116,7 +113,7 @@ extension LogCoverageTests {
         let stage = Stage(detail(.loading))
         stage.show(detail(.loaded))
         stage.show(detail(.loaded, isShown: false))
-        DetailTemplateEvents(log: log).refreshPulled()
+        pull(DetailTemplateEvents(log: log))
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
@@ -126,15 +123,18 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``StepFlowTemplate`` on its first step, then its second, then its first again, then gone; then tries
-    /// to go on from a step that doesn't let it, through the seam its bar's proxy calls.
+    /// Draws a ``StepFlowTemplate`` on its first step, then its second, then its first again, where it tries to go on
+    /// through the proxy its bar is given, though the step doesn't let it; then gone.
     static func driveStepFlowTemplate(_ log: Log) -> [Written] {
-        func flow(step: Int, isShown: Bool = true) -> some View {
+        let kept = KeptFlowProxy()
+        func flow(step: Int, canContinue: Bool = true, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
-                StepFlowTemplate(step: .constant(step), count: 3) {
+                StepFlowTemplate(step: .constant(step), count: 3, canContinue: canContinue) {
                     Text(verbatim: appText)
                 } summary: {
                     Text(verbatim: appText)
+                } bar: { proxy in
+                    kept.keep(proxy)
                 }
                 .frame(width: 390, height: 640)
             }
@@ -142,16 +142,25 @@ extension LogCoverageTests {
         }
         let stage = Stage(flow(step: 0))
         stage.show(flow(step: 1))
-        stage.show(flow(step: 0))
-        stage.show(flow(step: 0, isShown: false))
-        StepFlowTemplateEvents(log: log).stepBlocked(1)
+        stage.show(flow(step: 0, canContinue: false))
+        kept.proxy?.next()
+        stage.show(flow(step: 0, canContinue: false))
+        stage.show(flow(step: 0, canContinue: false, isShown: false))
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "navigated from=1 to=2"),
             Written(.notice, "navigated from=2 to=1"),
-            Written(.notice, "disappeared"),
-            Written(.warning, "stepBlocked step=2")
+            Written(.warning, "stepBlocked step=1"),
+            Written(.notice, "disappeared")
         ]
+    }
+
+    /// Pulls the template `events` writes for to refresh, through the step its pull to refresh runs, with a refresh
+    /// that returns at once.
+    private static func pull<Events: TemplateEvents>(_ events: Events) {
+        Task.immediate {
+            await TemplateRefresh<Events>.pull({}, events: events)
+        }
     }
 
     /// Draws an ``InfoTemplate`` loading, then loaded, which brings its one section into view, then gone; then pulls
@@ -173,7 +182,7 @@ extension LogCoverageTests {
         let stage = Stage(info(.loading))
         stage.show(info(.loaded))
         stage.show(info(.loaded, isShown: false))
-        InfoTemplateEvents(log: log).refreshPulled()
+        pull(InfoTemplateEvents(log: log))
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
@@ -280,5 +289,17 @@ extension LogCoverageTests {
             Written(.info, "scopeChosen index=1"),
             Written(.info, "resultOpened section=0 index=1")
         ]
+    }
+}
+
+/// Keeps the proxy a flow hands its bar, as an app's bar holds it to act on.
+@MainActor
+private final class KeptFlowProxy {
+    var proxy: StepFlowProxy?
+
+    /// Keeps `proxy`, and returns nothing to draw.
+    func keep(_ proxy: StepFlowProxy) -> EmptyView {
+        self.proxy = proxy
+        return EmptyView()
     }
 }

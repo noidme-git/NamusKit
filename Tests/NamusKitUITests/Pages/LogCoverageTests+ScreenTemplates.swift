@@ -146,10 +146,7 @@ extension LogCoverageTests {
         events.keptToNewest(isOn: false)
         events.jumped(target: .newest)
         events.keptToNewest(isOn: true)
-        var paging = TemplatePaging()
-        if let request = paging.request(at: 2) {
-            events.loadMoreRequested(request: request)
-        }
+        TemplatePager().endAppeared(loadMore: {}, events: events)
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),

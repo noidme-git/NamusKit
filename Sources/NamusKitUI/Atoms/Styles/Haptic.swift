@@ -19,7 +19,7 @@ extension View {
     /// - Used by: ``ActionTile``, ``ChipGroup``, ``ChipToggleStyle``, ``CopyableText``, ``NumberPad``,
     ///   ``PageIndicator``, ``PollOptionRow``, ``QuantityStepper``, ``RangeSlider``, ``RatingPicker``,
     ///   ``ReactionPicker``, ``SelectionMarkToggleStyle``, ``SendButton``, ``ShutterButton``, ``SignInTemplate``,
-    ///   ``SuggestionChips``, ``SwipeActionBar``, ``SymbolToggleStyle``, ``VoiceClipPlayer``,
+    ///   ``StepFlowTemplate``, ``SuggestionChips``, ``SwipeActionBar``, ``SymbolToggleStyle``, ``VoiceClipPlayer``,
     ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `holdAction(duration:progress:label:perform:)`,
     ///   `snapsToCorners(allowed:corner:)`, and an app's own controls.
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {

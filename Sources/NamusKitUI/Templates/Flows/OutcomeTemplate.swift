@@ -150,8 +150,7 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
         TemplateFrame(
             OutcomeTemplateEvents.self,
             phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 OutcomeTemplateContent(title: title, status: status, detail: detail, facts: facts)

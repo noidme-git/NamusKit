@@ -47,12 +47,12 @@ import SwiftUI
 /// - Made of: the template frame on the theme's background, the templates' centred column, the code on the theme's
 ///   card surface, buttons in ``SecondaryButtonStyle``, and a reset in ``TextButtonStyle`` that asks first.
 /// - Used by: an app's invite, add-contact and profile code screens, and pairing a device.
-public struct ShareCodeTemplate<Code: View, Header: View, Link: View, Share: View, Scan: View>: View {
+public struct ShareCodeTemplate<Code: View, Header: View, LinkContent: View, Share: View, Scan: View>: View {
     private let resetTitle: Text?
     private let resetMessage: Text?
     private let code: Code
     private let header: Header
-    private let link: Link
+    private let link: LinkContent
     private let share: Share
     private let scan: Scan
     private let reset: (@MainActor () -> Void)?
@@ -78,7 +78,7 @@ public struct ShareCodeTemplate<Code: View, Header: View, Link: View, Share: Vie
         resetMessage: Text? = nil,
         @ViewBuilder code: () -> Code,
         @ViewBuilder header: () -> Header = { EmptyView() },
-        @ViewBuilder link: () -> Link = { EmptyView() },
+        @ViewBuilder link: () -> LinkContent = { EmptyView() },
         @ViewBuilder share: () -> Share = { EmptyView() },
         @ViewBuilder scan: () -> Scan = { EmptyView() },
         reset: (@MainActor () -> Void)? = nil
@@ -101,8 +101,7 @@ public struct ShareCodeTemplate<Code: View, Header: View, Link: View, Share: Vie
         TemplateFrame(
             ShareCodeTemplateEvents.self,
             phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 VStack(spacing: theme.spacing.xLarge) {

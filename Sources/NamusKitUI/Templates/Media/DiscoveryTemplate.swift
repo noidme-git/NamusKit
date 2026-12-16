@@ -81,8 +81,7 @@ public struct DiscoveryTemplate<Stack: View, Actions: View, Header: View, Empty:
         TemplateFrame(
             DiscoveryTemplateEvents.self,
             phase: phase,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             TemplateStage(contentBleeds: .bottom) {
                 EmptyView()

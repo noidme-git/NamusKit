@@ -142,7 +142,8 @@ public struct InfoTemplate<
     ///     navigation bar's once the header has scrolled away.
     ///   - subtitle: A line under the title, such as a status or how many members; none by default.
     ///   - phase: What the content is doing: loaded by default.
-    ///   - refresh: What a pull to refresh runs; nil for no pull to refresh.
+    ///   - refresh: What a pull to refresh runs; nil for no pull to refresh. Give it, or nil, for the screen's life:
+    ///     to pause it, wait inside it.
     ///   - sections: The sections, as `Section`s with their headers and footers.
     ///   - photo: A large picture above the title. None by default.
     ///   - identifier: A line people can copy, under the subtitle. None by default.
@@ -184,8 +185,7 @@ public struct InfoTemplate<
         TemplateFrame(
             InfoTemplateEvents.self,
             phase: phase,
-            refresh: refresh,
-            hasSideColumn: false
+            refresh: refresh
         ) { arrangement in
             ScrollView {
                 VStack(alignment: .leading, spacing: theme.spacing.large) {

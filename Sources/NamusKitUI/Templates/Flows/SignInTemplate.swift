@@ -96,7 +96,8 @@ public struct SignInTemplate<
     ///   - alternatives: Apple's sign-in and passkey buttons, as the app makes them. None by default.
     ///   - consentLabel: The consent checkbox's label, shown where `consent` is given. None by default.
     ///   - footnote: A note under the checkbox, such as a link to the terms. None by default.
-    ///   - bar: What people press to go on, given the proxy, pinned at the bottom. None by default.
+    ///   - bar: What people press to go on, given the proxy, pinned at the bottom, which draws its own surface, as an
+    ///     ``ActionBar`` does. None by default.
     ///   - submit: Checks the step people submitted: returns once the app accepts it, throws a ``SignInRejection`` to
     ///     refuse it, or another error where it failed.
     public init(
@@ -140,8 +141,7 @@ public struct SignInTemplate<
         TemplateFrame(
             SignInTemplateEvents.self,
             phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 VStack(spacing: theme.spacing.xLarge) {

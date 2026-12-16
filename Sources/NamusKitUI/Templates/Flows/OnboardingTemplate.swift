@@ -65,7 +65,7 @@ public struct OnboardingTemplate<Pages: View, FinalPage: View, Bar: View>: View 
     ///   - finalPage: The page people end on, after the app's pages, such as a permission prompt or a call to action;
     ///     none by default, when the last of `pages` is the last page.
     ///   - bar: What people do on each page, pinned at the bottom, built with the proxy, such as an ``ActionBar`` with
-    ///     Continue and Skip. None by default.
+    ///     Continue and Skip, which draws its own surface. None by default.
     ///   - complete: What the template runs when people go on from the last page.
     public init(
         page: Binding<Int>,
@@ -92,8 +92,7 @@ public struct OnboardingTemplate<Pages: View, FinalPage: View, Bar: View>: View 
             TemplateFrame(
                 OnboardingTemplateEvents.self,
                 phase: .loaded,
-                refresh: nil,
-                hasSideColumn: false
+                refresh: nil
             ) { arrangement in
                 VStack(spacing: 0) {
                     OnboardingPager(

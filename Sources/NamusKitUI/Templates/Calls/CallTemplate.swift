@@ -156,8 +156,7 @@ public struct CallTemplate<
         TemplateFrame(
             CallTemplateEvents.self,
             phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             TemplateStage(isChromeShown: isChromeShown || !chromeHides) {
                 background

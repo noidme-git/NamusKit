@@ -27,7 +27,7 @@ struct DetailTemplateTests {
 
     @Test("A section's header is read as a heading, so the rotor moves from section to section")
     func headersAreHeadings() {
-        #expect(DetailTemplateLook.sectionHeader.traits == .isHeader)
+        #expect(TemplateSectionsLook.heading.traits == .isHeader)
         let applied = AppliedAccessibilityReading.values(
             in: DetailTemplate {
                 Section {
@@ -38,7 +38,79 @@ struct DetailTemplateTests {
             }
             .frame(width: 390, height: 640)
         )
-        #expect(applied.contains(DetailTemplateLook.sectionHeader))
+        #expect(applied.contains(TemplateSectionsLook.heading))
+    }
+
+    @Test("A section headed by a section header keeps the header's own heading: its action isn't read as one")
+    func headerWithAction() {
+        let applied = AppliedAccessibilityReading.values(
+            in: DetailTemplate {
+                Section {
+                    Text(verbatim: "Fits well")
+                } header: {
+                    SectionHeader(Text(verbatim: "Reviews"), count: 120, actionTitle: Text(verbatim: "See all")) {}
+                }
+            }
+            .frame(width: 390, height: 640)
+        )
+        #expect(applied.filter { $0.traits.contains(.isHeader) } == [SectionHeaderLook.titleAccessibility])
+    }
+
+    @Test("A header of several parts isn't made a heading: each part reads as the app made it")
+    func headerOfParts() {
+        let applied = AppliedAccessibilityReading.values(
+            in: DetailTemplate {
+                Section {
+                    Text(verbatim: "Fits well")
+                } header: {
+                    Text(verbatim: "Reviews")
+                    Button("See all") {}
+                }
+            }
+            .frame(width: 390, height: 640)
+        )
+        #expect(!applied.contains { $0.traits.contains(.isHeader) })
+    }
+
+    @Test("A section taller than four screens is written once its top comes into view, and one below it isn't yet")
+    func tallSectionSeen() {
+        let sink = InMemoryLogSink()
+        _ = Stage(
+            DetailTemplate {
+                Section {
+                    Color.clear
+                        .frame(height: 2_800)
+                } header: {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                } header: {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .notice))
+        )
+        let written = sink.entries.filter { $0.category == DetailTemplateEvents.category }.map(\.message)
+        #expect(written.filter { $0.hasPrefix("sectionVisible") } == ["sectionVisible index=0"])
+    }
+
+    @Test("Media the app leaves empty takes no side column: the sections keep the readable width in the middle")
+    func emptyMedia() throws {
+        let showsMedia = false
+        let detail = DetailTemplate {
+            Section {
+                TemplateDrawing.bar(ComponentDirection.red)
+            }
+        } media: {
+            if showsMedia {
+                TemplateDrawing.bar(ComponentDirection.blue)
+            }
+        }
+        .frame(width: 1_180, height: 400)
+        // 1,180 points, the 672-point readable width in the middle.
+        #expect(try TemplateDrawing.draw(detail).columns(showing: ComponentDirection.red) == 254...925)
     }
 
     @Test("A detail screen drawn under a log writes its phase and the section in view, and nothing of the app's words")

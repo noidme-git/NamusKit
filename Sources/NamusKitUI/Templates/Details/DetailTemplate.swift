@@ -11,7 +11,8 @@ import SwiftUI
 /// - `media`: photos or a gallery, edge to edge above the rest on a narrow screen or at accessibility text sizes, and
 ///   in a leading column on a wide one.
 /// - `header`: the title and what matters most, such as a price and a rating, or a name and what's verified.
-/// - `bar`: a pinned bar at the bottom, such as an action bar: add to cart, or send a request.
+/// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does: add to cart, or send a
+///   request.
 /// - `menu`: a menu in the toolbar, such as share, report and block.
 /// - `empty` and `failure`: the app's content for nothing to show and for a failure, usually an ``EmptyState``.
 ///
@@ -28,17 +29,19 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// Given `refresh`, people pull to refresh. VoiceOver reads the template as a container: on a wide screen the media's
-/// column, then the rest; each section's header as a heading, so the rotor moves from section to section. The
-/// template writes to the log under "ui.detail-template": at notice when it appears and goes, as its phase changes,
-/// and the first time each section comes into view, by its position; at warning when it shows the failure content;
-/// and at info for a pull to refresh. It never writes the sections' words.
+/// Given `refresh`, people pull to refresh; give it, or nil, for the screen's life. VoiceOver reads the template as a
+/// container: on a wide screen the media's column, then the rest; each section's header as a heading, so the rotor
+/// moves from section to section, where the header is one part, such as a `Text`. Give a header with an action as a
+/// ``SectionHeader``, whose title alone is read as the heading. The template writes to the log under
+/// "ui.detail-template": at notice when it appears and goes, as its phase changes, and the first time any of each
+/// section comes into view, by its position; at warning when it shows the failure content; and at info for a pull to
+/// refresh. It never writes the sections' words.
 ///
 /// - Made of: the template frame, a scroll view of the app's media, header and sections, ``SkeletonBlock``s while
 ///   loading, a ``Banner`` in the bar style while offline, and the theme's background and bar surfaces.
 /// - Used by: an app's product, profile and order screens.
 public struct DetailTemplate<
-    Sections: View, Media: View, Header: View, Bar: View, Menu: View, Empty: View, Failure: View
+    Sections: View, Media: View, Header: View, Bar: View, MenuContent: View, Empty: View, Failure: View
 >: View {
     private let phase: ContentPhase
     private let refresh: (@MainActor () async -> Void)?
@@ -46,7 +49,7 @@ public struct DetailTemplate<
     private let media: Media
     private let header: Header
     private let bar: Bar
-    private let menu: Menu
+    private let menu: MenuContent
     private let empty: Empty
     private let failure: Failure
 
@@ -56,11 +59,12 @@ public struct DetailTemplate<
     ///
     /// - Parameters:
     ///   - phase: What the content is doing: loaded by default.
-    ///   - refresh: What a pull to refresh runs; nil for no pull to refresh.
+    ///   - refresh: What a pull to refresh runs; nil for no pull to refresh. Give it, or nil, for the screen's life:
+    ///     to pause it, wait inside it.
     ///   - sections: The sections, as `Section`s with their headers.
     ///   - media: Photos or a gallery: above the rest, or beside it on a wide screen. None by default.
     ///   - header: The title and what matters most, above the sections. None by default.
-    ///   - bar: A pinned bar at the bottom. None by default.
+    ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
     ///   - menu: A menu in the toolbar. None by default.
     ///   - empty: What shows when there's nothing to show. Nothing by default.
     ///   - failure: What shows when the content failed to load. Nothing by default.
@@ -71,7 +75,7 @@ public struct DetailTemplate<
         @ViewBuilder media: () -> Media = { EmptyView() },
         @ViewBuilder header: () -> Header = { EmptyView() },
         @ViewBuilder bar: () -> Bar = { EmptyView() },
-        @ViewBuilder menu: () -> Menu = { EmptyView() },
+        @ViewBuilder menu: () -> MenuContent = { EmptyView() },
         @ViewBuilder empty: () -> Empty = { EmptyView() },
         @ViewBuilder failure: () -> Failure = { EmptyView() }
     ) {
@@ -90,33 +94,24 @@ public struct DetailTemplate<
 
     /// The detail screen.
     public var body: some View {
-        TemplateFrame(
-            DetailTemplateEvents.self,
-            phase: phase,
-            refresh: refresh,
-            hasSideColumn: Media.self != EmptyView.self
-        ) { arrangement in
-            let inset = arrangement.readableInset(in: arrangement.mainColumnWidth)
-            TemplateColumns(arrangement, sideEdge: .leading) {
+        TemplateFrame(DetailTemplateEvents.self, phase: phase, refresh: refresh) { arrangement in
+            TemplateColumns(arrangement, sideEdge: .leading) { column in
                 ScrollView {
                     VStack(alignment: .leading, spacing: theme.spacing.large) {
-                        if !arrangement.showsSideColumn {
+                        if !column.isBesideSideColumn {
                             media
                         }
                         header
-                            .padding(.horizontal, inset)
-                        DetailTemplateSections(sections: sections, inset: inset, seen: $seenSections)
+                            .padding(column.insets)
+                        DetailTemplateSections(sections: sections, insets: column.insets, seen: $seenSections)
                     }
                     .padding(.bottom, theme.spacing.large)
                 }
             } side: {
-                ScrollView {
-                    media
-                        .padding(.vertical, theme.spacing.large)
-                }
+                media
             }
         } placeholder: { arrangement in
-            DetailTemplatePlaceholder(arrangement: arrangement)
+            DetailTemplatePlaceholder(arrangement: arrangement, media: media)
         } empty: {
             empty
         } failure: {
@@ -127,7 +122,7 @@ public struct DetailTemplate<
             bar
         }
         .toolbar {
-            if Menu.self != EmptyView.self {
+            if MenuContent.self != EmptyView.self {
                 ToolbarItem(placement: .primaryAction) {
                     menu
                 }
@@ -136,11 +131,11 @@ public struct DetailTemplate<
     }
 }
 
-/// The app's sections, one under another at the readable width, each header a heading; each written once as it
-/// first comes into view.
+/// The app's sections, one under another at the readable width, each header of one part a heading; each written once
+/// as it first comes into view.
 private struct DetailTemplateSections<Sections: View>: View {
     let sections: Sections
-    let inset: CGFloat
+    let insets: EdgeInsets
     @Binding var seen: Set<Int>
 
     @Environment(\.resolvedTheme) private var theme
@@ -150,14 +145,13 @@ private struct DetailTemplateSections<Sections: View>: View {
         Group(sections: sections) { configurations in
             ForEach(Array(configurations.enumerated()), id: \.element.id) { index, section in
                 VStack(alignment: .leading, spacing: theme.spacing.small) {
-                    section.header
-                        .viewAccessibility(DetailTemplateLook.sectionHeader)
+                    TemplateSectionHeading(header: section.header)
                     section.content
                     section.footer
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, inset)
-                .onScrollVisibilityChange(threshold: DetailTemplateLook.visibleShare) { isVisible in
+                .padding(insets)
+                .onScrollVisibilityChange(threshold: TemplateSectionsLook.visibleShare) { isVisible in
                     DetailTemplateLook.section(
                         index,
                         isVisible: isVisible,
@@ -170,19 +164,21 @@ private struct DetailTemplateSections<Sections: View>: View {
     }
 }
 
-/// What stands for a detail screen while it loads: a block for the media, above the rest or beside it, then lines of
-/// blocks for the header and the first section.
-private struct DetailTemplatePlaceholder: View {
+/// What stands for a detail screen while it loads: where the app gives media, a block for it, above the rest or
+/// beside it; then lines of blocks for the header and the first section.
+private struct DetailTemplatePlaceholder<Media: View>: View {
     let arrangement: TemplateArrangement
+    let media: Media
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let inset = arrangement.readableInset(in: arrangement.mainColumnWidth)
-        TemplateColumns(arrangement, sideEdge: .leading) {
+        TemplateColumns(arrangement, sideEdge: .leading) { column in
             VStack(alignment: .leading, spacing: theme.spacing.large) {
-                if !arrangement.showsSideColumn {
-                    SkeletonBlock(.rectangle, height: DetailTemplateLook.mediaHeight(arrangement.width))
+                if !column.isBesideSideColumn {
+                    TemplateSlot(media) { _ in
+                        SkeletonBlock(.rectangle, height: DetailTemplateLook.mediaHeight(arrangement.width))
+                    }
                 }
                 VStack(alignment: .leading, spacing: theme.spacing.small) {
                     ForEach(0..<DetailTemplateLook.placeholderLines, id: \.self) { _ in
@@ -194,24 +190,19 @@ private struct DetailTemplatePlaceholder: View {
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(.horizontal, inset)
+                .padding(column.insets)
             }
         } side: {
-            SkeletonBlock(height: DetailTemplateLook.mediaHeight(arrangement.sideColumnWidth))
-                .padding(.vertical, theme.spacing.large)
+            TemplateSlot(media) { _ in
+                SkeletonBlock(height: DetailTemplateLook.mediaHeight(arrangement.sideColumnWidth))
+            }
         }
     }
 }
 
-/// A detail screen's rules: what VoiceOver reads of a section's header, when a section counts as seen, and the
-/// placeholders' shape.
+/// A detail screen's rules: what a section coming into view writes, and the placeholders' shape. Which headers read as
+/// headings, and how much of a section counts as in view, are the shared sections' (`TemplateSectionsLook`).
 enum DetailTemplateLook {
-    /// A section's header: a heading, so the rotor moves from section to section.
-    static let sectionHeader = ViewAccessibility(traits: .isHeader)
-
-    /// How much of a section must be in view for it to count as seen.
-    static let visibleShare = 0.25
-
     /// How many full lines of blocks stand for the header and the first section while they load.
     static let placeholderLines = 3
 

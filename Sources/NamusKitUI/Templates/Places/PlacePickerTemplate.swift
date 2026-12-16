@@ -83,7 +83,8 @@ public struct PlacePickerTemplate<
     ///   - completions: The places that match the search, built with the proxy; none by default.
     ///   - currentLocation: A row that sends where people are now, built with the proxy; none by default.
     ///   - places: The places nearby, built with the proxy; none by default.
-    ///   - bar: What people do with the place, pinned at the bottom, built with the proxy; none by default.
+    ///   - bar: What people do with the place, pinned at the bottom, built with the proxy, which draws its own
+    ///     surface, as an ``ActionBar`` does; none by default.
     ///   - recentre: The app's recentring of its map; none by default, for no button.
     ///   - choose: The app's choice of the place at a position, as the proxy asks; nothing by default.
     ///   - chooseLiveLength: The app's choice of the live length at a position, as the proxy asks; nothing by default.
@@ -126,8 +127,7 @@ public struct PlacePickerTemplate<
         TemplateFrame(
             PlacePickerTemplateEvents.self,
             phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             GeometryReader { geometry in
                 VStack(spacing: 0) {

@@ -151,8 +151,7 @@ public struct SearchTemplate<
         TemplateFrame(
             SearchTemplateEvents.self,
             phase: SearchTemplateLook.framePhase(searchPhase, results: phase),
-            refresh: nil,
-            hasSideColumn: false
+            refresh: nil
         ) { arrangement in
             ScrollView {
                 Group {

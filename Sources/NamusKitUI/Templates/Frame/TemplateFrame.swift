@@ -10,8 +10,10 @@ import SwiftUI
 /// scroll view, so a pull to refresh still reaches them; and while offline, the content kept under a bar that says
 /// so. It pins the template's top bar, under the offline bar, and the app's bottom bar in the safe areas, so content
 /// scrolls under them with the system's scroll edge effect, and draws the screen on the theme's background surface.
-/// The content is given the room the bars leave, so a bar on top never pushes its foot off the screen. Given the
-/// app's refresh, it offers pull to refresh.
+/// The content is given the room the bars leave, so a bar on top never pushes its foot off the screen. A top bar the
+/// template leaves empty, or fills with an `if` that's false, pins nothing. Given the app's refresh, it offers pull
+/// to refresh: the refresh must stay given, or stay nil, for the screen's life, as the pull is part of the screen's
+/// structure.
 ///
 /// It writes the shared entries through `Events`, under the template's category: the phase as it appears, changes and
 /// goes, a failure shown, a pull to refresh. VoiceOver reads it as a container of the template's parts.
@@ -20,7 +22,6 @@ struct TemplateFrame<
 >: View {
     private let phase: ContentPhase
     private let refresh: (@MainActor () async -> Void)?
-    private let hasSideColumn: Bool
     private let content: (TemplateArrangement) -> Content
     private let placeholder: (TemplateArrangement) -> Placeholder
     private let empty: Empty
@@ -33,19 +34,17 @@ struct TemplateFrame<
     /// - Parameters:
     ///   - events: The template's events, which give its category.
     ///   - phase: What the content is doing.
-    ///   - refresh: The app's refresh, which a pull to refresh runs; nil for none.
-    ///   - hasSideColumn: Whether the template has something to put in a side column on a wide screen.
+    ///   - refresh: The app's refresh, which a pull to refresh runs; nil for none. Given or nil for the screen's life.
     ///   - content: The template's content, laid out in the arrangement given.
     ///   - placeholder: What stands for the content while it loads, as blocks.
     ///   - empty: The app's content for nothing to show.
     ///   - failure: The app's content for a failure.
-    ///   - top: The template's pinned top bar; none when it's an `EmptyView`.
+    ///   - top: The template's pinned top bar; none where it's empty.
     ///   - bottom: The app's pinned bottom bar, which draws its own surface, as an action bar does.
     init(
         _ events: Events.Type,
         phase: ContentPhase,
         refresh: (@MainActor () async -> Void)?,
-        hasSideColumn: Bool,
         @ViewBuilder content: @escaping (TemplateArrangement) -> Content,
         @ViewBuilder placeholder: @escaping (TemplateArrangement) -> Placeholder,
         @ViewBuilder empty: () -> Empty,
@@ -55,7 +54,6 @@ struct TemplateFrame<
     ) {
         self.phase = phase
         self.refresh = refresh
-        self.hasSideColumn = hasSideColumn
         self.content = content
         self.placeholder = placeholder
         self.empty = empty()
@@ -73,8 +71,7 @@ struct TemplateFrame<
                 width: proxy.size.width,
                 sizeClass: sizeClass,
                 layout: theme.layout,
-                stacksContent: theme.stacksContent,
-                hasSideColumn: hasSideColumn
+                stacksContent: theme.stacksContent
             )
             phaseContent(arrangement)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -122,7 +119,7 @@ struct TemplateFrame<
 }
 
 /// The frame's pinned top bar: the offline bar while offline, then the template's own bar, such as its filters, at
-/// the margins on the theme's bar surface.
+/// the margins on the theme's bar surface, where the template put something in it.
 private struct TemplateTopBar<Top: View>: View {
     let phase: ContentPhase
     let margin: CGFloat
@@ -135,12 +132,14 @@ private struct TemplateTopBar<Top: View>: View {
             if case .offline(let lastUpdated) = phase {
                 TemplateOfflineBar(lastUpdated: lastUpdated)
             }
-            if Top.self != EmptyView.self {
-                top
-                    .safeAreaPadding(.horizontal, margin)
-                    .padding(.vertical, theme.spacing.small)
-                    .frame(maxWidth: .infinity)
-                    .surface(.bar)
+            TemplateSlot(top) { parts in
+                VStack(spacing: 0) {
+                    parts
+                }
+                .safeAreaPadding(.horizontal, margin)
+                .padding(.vertical, theme.spacing.small)
+                .frame(maxWidth: .infinity)
+                .surface(.bar)
             }
         }
     }
@@ -181,7 +180,11 @@ struct TemplateOfflineBar: View {
 }
 
 /// Offers pull to refresh where the app gives a refresh, writing each pull before the refresh runs.
-private struct TemplateRefresh<Events: TemplateEvents>: ViewModifier {
+///
+/// Whether there's a refresh is part of the screen's structure: a refresh that comes and goes would make SwiftUI draw
+/// the screen anew, losing its scroll position and state, so the templates ask the app to keep it given, or nil, for
+/// the screen's life, and to pause it inside its own closure.
+struct TemplateRefresh<Events: TemplateEvents>: ViewModifier {
     let refresh: (@MainActor () async -> Void)?
 
     @EnvironmentLog private var log
@@ -189,93 +192,107 @@ private struct TemplateRefresh<Events: TemplateEvents>: ViewModifier {
     func body(content: Content) -> some View {
         if let refresh {
             content.refreshable {
-                Events(log: log).refreshPulled()
-                await refresh()
+                await Self.pull(refresh, events: Events(log: log))
             }
         } else {
             content
         }
     }
+
+    /// A pull to refresh: writes it to `events`, then runs the app's `refresh`, which the system's indicator waits
+    /// on. What the template's pull runs, and what a test pulls through.
+    static func pull(_ refresh: @MainActor () async -> Void, events: Events) async {
+        events.refreshPulled()
+        await refresh()
+    }
 }
 
-/// The main column and, where it fits, a side column at `sideEdge`, each a container VoiceOver reads in turn: the
-/// side column holds what a template moves beside its content on a wide screen, such as a summary or a gallery.
+/// The main column and, where it fits and the template has something to put there, a side column at `sideEdge`, each
+/// a container VoiceOver reads in turn: the side column holds what a template moves beside its content on a wide
+/// screen, such as a summary or a gallery, in a scroll view of its own.
+///
+/// The one owner of a template's columns. It tells whether the side column shows by what the app put in it, so a slot
+/// left empty, or filled with an `if` that's false, takes no room. It draws the margin at the screen's edges and the
+/// gutter between the columns, and hands the main column where its content sits, from the arrangement.
 struct TemplateColumns<Main: View, Side: View>: View {
     private let arrangement: TemplateArrangement
     private let sideEdge: HorizontalEdge
-    private let main: Main
+    private let main: (TemplateMainColumn) -> Main
     private let side: Side
 
-    /// The columns in `arrangement`, with the side column at `sideEdge` where the arrangement shows one.
+    /// The columns in `arrangement`, with the side column at `sideEdge` where the arrangement fits one and `side`
+    /// holds something.
     init(
         _ arrangement: TemplateArrangement,
         sideEdge: HorizontalEdge,
-        @ViewBuilder main: () -> Main,
+        @ViewBuilder main: @escaping (TemplateMainColumn) -> Main,
         @ViewBuilder side: () -> Side
     ) {
         self.arrangement = arrangement
         self.sideEdge = sideEdge
-        self.main = main()
+        self.main = main
         self.side = side()
     }
 
+    @Environment(\.resolvedTheme) private var theme
+
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            if arrangement.showsSideColumn, sideEdge == .leading {
-                sideColumn
-            }
-            main
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .viewAccessibility(TemplateFrameLook.column)
-            if arrangement.showsSideColumn, sideEdge == .trailing {
-                sideColumn
+        Group(subviews: side) { parts in
+            let showsSide = arrangement.fitsSideColumn && !parts.isEmpty
+            HStack(alignment: .top, spacing: 0) {
+                if showsSide, sideEdge == .leading {
+                    sideColumn(parts)
+                }
+                main(arrangement.mainColumn(besideSideColumnAt: showsSide ? sideEdge : nil))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .viewAccessibility(TemplateFrameLook.column)
+                if showsSide, sideEdge == .trailing {
+                    sideColumn(parts)
+                }
             }
         }
     }
 
-    private var sideColumn: some View {
-        side
-            .frame(width: arrangement.sideColumnWidth)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .padding(sideEdge == .leading ? .leading : .trailing, arrangement.margin)
-            .viewAccessibility(TemplateFrameLook.column)
+    /// The side column: the app's parts one under another in a scroll view, the side column's width, at the margin
+    /// from the screen's edge.
+    private func sideColumn(_ parts: SubviewsCollection) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                parts
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, theme.spacing.large)
+        }
+        .frame(width: arrangement.sideColumnWidth)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(sideEdge == .leading ? .leading : .trailing, arrangement.margin)
+        .viewAccessibility(TemplateFrameLook.column)
     }
 }
 
-/// Placed after a template's last row or card: shows the system's progress indicator and, as it comes into view at a
-/// count of items it hasn't asked at, asks the app for more, writing the request first.
-struct TemplateLoadMore<Events: TemplateEvents>: View {
-    let itemCount: Int
-    @Binding var paging: TemplatePaging
-    let loadMore: @MainActor () async -> Void
+/// A template's slot drawn only where the app put something in it: `content`, given the slot's parts, or nothing
+/// where the slot is empty, as a slot the app left out or filled with an `if` that's false.
+///
+/// The one owner of how a template tells an empty slot: by what the slot holds, not by its type.
+struct TemplateSlot<Slot: View, Content: View>: View {
+    private let slot: Slot
+    private let content: (SubviewsCollection) -> Content
 
-    @EnvironmentLog private var log
+    /// `slot`, drawn by `content` where it holds something.
+    init(_ slot: Slot, @ViewBuilder content: @escaping (SubviewsCollection) -> Content) {
+        self.slot = slot
+        self.content = content
+    }
 
     var body: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .task(id: itemCount) {
-                guard let request = paging.request(at: itemCount) else { return }
-                Events(log: log).loadMoreRequested(request: request)
-                await loadMore()
+        // A slot left out is an `EmptyView`: nothing to look into.
+        if Slot.self != EmptyView.self {
+            Group(subviews: slot) { parts in
+                if !parts.isEmpty {
+                    content(parts)
+                }
             }
-    }
-}
-
-/// A template's requests for more: how many it made since it appeared, and the count of items it last asked at, so
-/// the end coming into view again at the same count asks nothing.
-struct TemplatePaging: Equatable {
-    /// How many requests the template made.
-    private(set) var requests = 0
-    /// The count of items the last request was made at; nil before the first.
-    private(set) var requestedAt: Int?
-
-    /// Records a request at `itemCount` and returns its number, or nil where the last request was at that count.
-    mutating func request(at itemCount: Int) -> Int? {
-        guard requestedAt != itemCount else { return nil }
-        requestedAt = itemCount
-        requests += 1
-        return requests
+        }
     }
 }
 

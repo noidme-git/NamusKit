@@ -78,7 +78,8 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
     ///     they have. False by default.
     ///   - phase: What the form's content is doing, such as loading what it edits: loaded by default.
     ///   - sections: The sections of fields, as `Section`s with their headers and footers.
-    ///   - bar: The pinned bar at the bottom, built with the proxy that saves.
+    ///   - bar: The pinned bar at the bottom, built with the proxy that saves, which draws its own surface, as an
+    ///     ``ActionBar`` does.
     ///   - failure: What shows when the form's content failed to load. Nothing by default.
     ///   - save: The app's save, which Save runs once there are no problems; a throw shows that it failed. Last, so
     ///     it follows the views as a trailing closure.
@@ -116,8 +117,7 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
             TemplateFrame(
                 FormTemplateEvents.self,
                 phase: phase,
-                refresh: nil,
-                hasSideColumn: false
+                refresh: nil
             ) { arrangement in
                 ScrollView {
                     VStack(alignment: .leading, spacing: theme.spacing.large) {
