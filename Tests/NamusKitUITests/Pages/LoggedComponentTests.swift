@@ -235,7 +235,7 @@ enum LoggedComponent: String, CaseIterable {
     case recordingBar
     /// ``Composer``: its field's focus, Attach, Camera, its accessory and recording shown, and read only.
     case composer
-    /// ``Bubble``: its side and place in its run as it appears, Try Again, and a tap on its quote.
+    /// ``Bubble``: its side and place in its run as it appears, Try Again, a tap on its quote, and each reply.
     case bubble
     /// ``FileCard``: a tap that opens the file.
     case fileCard

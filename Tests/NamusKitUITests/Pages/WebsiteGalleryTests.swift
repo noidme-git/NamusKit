@@ -289,6 +289,8 @@ extension WebsiteGalleryTests {
         "chat.quoteBar", "chat.quoteBarEdit", "chat.personTitle", "chat.personTitleComposing",
         "chat.recordingBar", "chat.recordingBarPaused", "chat.composer", "chat.composerReadOnly",
         "chat.bubble", "chat.bubbleFailed",
+        "conversation.bubbleDeleted", "conversation.bubbleEmoji", "conversation.bubbleMedia",
+        "conversation.bubbleTranslated",
         "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
         "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
         "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",

@@ -8713,6 +8713,35 @@
         }
       }
     },
+    "Reply" : {
+      "comment" : "The action on an item in a conversation, such as a message, that starts an answer quoting it: offered by a swipe on the item, and by this name to VoiceOver and Voice Control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reply"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाब दें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலளி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రత్యుత్తరం ఇవ్వండి"
+          }
+        }
+      }
+    },
     "Replying to %@" : {
       "comment" : "VoiceOver's name for a quote of an earlier message above a reply: the quoted person's name.",
       "localizations" : {

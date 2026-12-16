@@ -553,6 +553,7 @@ it's made of and what uses it.
 - ``Bubble``
 - ``BubbleSender``
 - ``BubbleForwarding``
+- ``BubbleStyle``
 - ``FileCard``
 - ``PollCard``
 - ``LocationCard``
