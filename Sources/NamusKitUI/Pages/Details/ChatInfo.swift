@@ -39,10 +39,14 @@ struct ChatInfo: Equatable {
     private(set) var hasLeft = false
     /// Where the load stands.
     private(set) var phase = ContentPhase.loaded
+    /// Whether a call is going on, made small over the conversation the info was opened from.
+    private let isInCall: Bool
 
-    /// The info of the conversation with `subject`, muted where its conversation is.
-    init(subject: SampleChatSubject) {
+    /// The info of the conversation with `subject`, muted where its conversation is, opened under a call made small
+    /// where `isInCall`.
+    init(subject: SampleChatSubject, isInCall: Bool = false) {
         self.subject = subject
+        self.isInCall = isInCall
         // Whether a conversation is muted doesn't change with the time, so the sample's own moment finds it.
         isMuted = SampleChats.chats(at: SampleChats.moment).first { $0.id == subject.id }?.isMuted ?? false
     }
@@ -120,9 +124,10 @@ struct ChatInfo: Equatable {
         !isBlocked
     }
 
-    /// Whether the person using the app can call from the info: not a person they blocked, nor a group they left.
+    /// Whether the person using the app can call from the info: not a person they blocked, nor a group they left,
+    /// nor anyone while a call is going on.
     var canCall: Bool {
-        !isBlocked && !hasLeft
+        !isBlocked && !hasLeft && !isInCall
     }
 
     /// Blocks the person, or unblocks them.

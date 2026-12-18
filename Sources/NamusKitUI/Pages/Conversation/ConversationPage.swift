@@ -30,9 +30,9 @@ struct ConversationPage: View {
         _thread = State(initialValue: ChatThread(state, now: now))
     }
 
-    /// The conversation `chat`, as the inbox opens it.
-    init(chat: SampleChat) {
-        _thread = State(initialValue: ChatThread(chat))
+    /// The conversation `chat`, as the inbox opens it, or under a call made small where `isInCall`.
+    init(chat: SampleChat, isInCall: Bool = false) {
+        _thread = State(initialValue: ChatThread(chat, isInCall: isInCall))
     }
 
     var body: some View {
@@ -89,16 +89,18 @@ struct ConversationPage: View {
                 Button { call = .video } label: {
                     Label { Text(verbatim: "Video call") } icon: { Image(systemName: "video") }
                 }
+                .disabled(!thread.canStartCall)
                 Button { call = .voice } label: {
                     Label { Text(verbatim: "Voice call") } icon: { Image(systemName: "phone") }
                 }
+                .disabled(!thread.canStartCall)
             }
         }
         .navigationDestination(item: $call) { call in
             CallPage(calling: thread.subject, hasVideo: call == .video)
         }
         .navigationDestination(isPresented: $showsInfo) {
-            InfoPage(subject: thread.subject)
+            InfoPage(subject: thread.subject, isInCall: thread.isInCall)
         }
         .confirmationDialog(Text(verbatim: deleteQuestion), isPresented: $asksToDelete, titleVisibility: .visible) {
             Button(String("Delete for Me"), role: .destructive) { perform(.deleteSelected) }

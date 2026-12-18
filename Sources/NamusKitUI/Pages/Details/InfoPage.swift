@@ -21,9 +21,10 @@ struct InfoPage: View {
         _info = State(initialValue: ChatInfo(state))
     }
 
-    /// The info of the conversation with `subject`, as its conversation or the calls list opens it.
-    init(subject: SampleChatSubject) {
-        _info = State(initialValue: ChatInfo(subject: subject))
+    /// The info of the conversation with `subject`, as its conversation or the calls list opens it, or as the
+    /// conversation under a call made small opens it where `isInCall`.
+    init(subject: SampleChatSubject, isInCall: Bool = false) {
+        _info = State(initialValue: ChatInfo(subject: subject, isInCall: isInCall))
     }
 
     var body: some View {

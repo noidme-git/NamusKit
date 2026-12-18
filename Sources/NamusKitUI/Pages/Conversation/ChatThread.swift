@@ -52,6 +52,8 @@ struct ChatThread: Equatable {
     let typing: String?
     /// Whether only the group's admins may write.
     let isReadOnly: Bool
+    /// Whether a call is going on, made small over the conversation: the person starts no second call from it.
+    let isInCall: Bool
     /// Each voice message's player, by its item.
     private(set) var voices: [String: ChatVoice] = [:]
     /// Who wrote each item the person deleted, so a quote of one still names its author.
@@ -60,14 +62,15 @@ struct ChatThread: Equatable {
     private(set) var loadPhase = ContentPhase.loaded
     private var sentCount = 0
 
-    /// The conversation `chat`, as the inbox opens it.
-    init(_ chat: SampleChat) {
+    /// The conversation `chat`, as the inbox opens it, or under a call made small where `isInCall`.
+    init(_ chat: SampleChat, isInCall: Bool = false) {
         subject = chat.subject
         messages = chat.messages
         draft = chat.draft ?? ""
         firstUnread = chat.firstUnread
         typing = chat.typing
         isReadOnly = chat.isReadOnly
+        self.isInCall = isInCall
     }
 
     /// The conversation in `state`, at `now`.
@@ -113,6 +116,11 @@ struct ChatThread: Equatable {
         chat.firstUnread = nil
         chat.typing = state == .typing ? SampleChats.featured.id : nil
         return chat
+    }
+
+    /// Whether the person may start a call from the conversation: not while one is going on, made small over it.
+    var canStartCall: Bool {
+        !isInCall
     }
 
     /// Whether the person may change the words of `message`: their own, in words alone.

@@ -4,7 +4,8 @@ import SwiftUI
 /// on a call with video or in a group, everyone's tile, the person's own last, with how the call goes over them; a
 /// note while the link is weak; and the controls, which answer or decline a call ringing here, turn the speaker, the
 /// camera and the microphone, and end it. Made small, the call is a bar over its conversation that goes back to it
-/// or ends it. Once it's over, Close leaves and Call Again rings again.
+/// or ends it, and the conversation under it starts no second call. Once it's over, Close leaves and Call Again rings
+/// again.
 ///
 /// It fills the call template with a ``CallHeader``, a ``ParticipantGrid`` of ``ParticipantTile``s,
 /// ``InlineNotice``s and ``CallControls``, and puts an ``OngoingBar`` over the ``ConversationPage`` while the call is
@@ -36,7 +37,7 @@ struct CallPage: View {
     var body: some View {
         ZStack {
             if call.isMinimized {
-                ConversationPage(chat: call.conversation(at: now))
+                ConversationPage(chat: call.conversation(at: now), isInCall: true)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         bar
                     }

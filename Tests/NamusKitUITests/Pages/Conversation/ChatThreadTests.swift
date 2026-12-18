@@ -190,6 +190,14 @@ struct ChatThreadTests {
         #expect(!ChatThread(.oneToOne, now: now).isStranger)
     }
 
+    @Test("Under a call made small, its conversation starts no second call; a conversation opened alone can")
+    func oneCallAtATime() {
+        let chat = SampleChats.chat(SampleChats.featured.id, at: now)
+        #expect(ChatThread(chat).canStartCall)
+        #expect(!ChatThread(chat, isInCall: true).canStartCall)
+        #expect(ChatThread(.group, now: now).canStartCall)
+    }
+
     @Test("Each state is shown in its phase; a failed load loads again", arguments: [
         (ConversationState.oneToOne, ContentPhase.loaded),
         (.group, .loaded),

@@ -60,6 +60,14 @@ struct InfoPageTests {
         #expect(info.members.map(\.name) == ["Lakshmi", "Anita", "You"])
     }
 
+    @Test("Info opened under a call made small offers no second call, as a blocked person's offers none")
+    func oneCallAtATime() {
+        let person = SampleChatSubject.person(SampleChats.featured)
+        #expect(ChatInfo(subject: person).canCall)
+        #expect(!ChatInfo(subject: person, isInCall: true).canCall)
+        #expect(!ChatInfo(.blocked).canCall)
+    }
+
     @Test("Each state is shown in its phase; a failed load loads again", arguments: [
         (InfoState.person, ContentPhase.loaded),
         (.group, .loaded),
