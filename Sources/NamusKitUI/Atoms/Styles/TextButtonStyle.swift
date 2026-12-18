@@ -28,6 +28,7 @@ import SwiftUI
 ///   ``OptionSearchList``'s and ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code,
 ///   ``PollCard``'s View votes, ``ReviewRow``'s Report, ``SectionHeader``, ``SharedContactCard``'s actions,
 ///   ``PromotionList``'s View terms,
+///   ``QuestionAnswerRow``'s See all, Answer and Report,
 ///   ``ShipmentTimeline``'s help, ``VariantPicker``'s size chart, and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone

@@ -180,6 +180,7 @@ extension LogCoverageTests {
         switch sample {
         case .promotionList: .writes(.promotionList)
         case .slotPicker: .writes(.slotPicker)
+        case .questionAnswerRow: .writes(.questionAnswerRow)
         }
     }
 
@@ -224,6 +225,37 @@ extension LogCoverageTests {
             Written(.info, "dayChosen index=1"),
             Written(.info, "slotChosen index=1"),
             Written(.warning, "fullChosen index=0")
+        ]
+    }
+
+    /// Draws a ``QuestionAnswerRow`` whose question is identified, asked and answered with the app's text, then turns
+    /// Helpful on and taps See all, Answer and Report through the seams its toggle and its buttons call, and returns
+    /// what it writes.
+    static func driveQuestionAnswerRow(_ log: Log) -> [Written] {
+        let question = QuestionSummary(
+            id: appText,
+            question: Text(verbatim: appText),
+            topAnswer: Text(verbatim: appText),
+            answerCount: 3,
+            helpfulCount: 2,
+            date: Date(timeIntervalSince1970: 1_765_000_000),
+            answeredBy: .purchase
+        )
+        _ = Stage(
+            QuestionAnswerRow(question, isHelpful: .constant(false), onSeeAllAnswers: {}, onAnswer: {}, onReport: {})
+                .frame(width: 360)
+                .log(log)
+        )
+        let events = QuestionAnswerRowEvents(log: log)
+        QuestionAnswerRowLook.helpful(HeldValue(false).binding, id: appText, events: events).wrappedValue = true
+        for action in QuestionAnswerRowLook.Action.allCases {
+            QuestionAnswerRowLook.run(action, id: appText, events: events) {}
+        }
+        return [
+            Written(.info, "helpfulToggled question=<redacted> isOn=true"),
+            Written(.info, "allAnswersTapped question=<redacted>"),
+            Written(.info, "answerTapped question=<redacted>"),
+            Written(.info, "reportTapped question=<redacted>")
         ]
     }
 }

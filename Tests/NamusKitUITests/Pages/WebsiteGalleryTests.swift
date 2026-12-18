@@ -319,6 +319,7 @@ extension WebsiteGalleryTests {
         "media.mediaGrid", "media.mediaGridSelecting",
         "profile.photoSlotGrid",
         "shop.promotionList",
-        "shop.slotPicker"
+        "shop.slotPicker",
+        "shop.questionAnswerRow"
     ]
 }

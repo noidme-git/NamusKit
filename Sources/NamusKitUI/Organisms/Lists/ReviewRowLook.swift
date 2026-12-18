@@ -61,8 +61,8 @@ enum ReviewRowLook {
             "Helpful",
             bundle: #bundle,
             comment: """
-                A chip under a review that the person turns on when the review helped them, which counts them among \
-                the people it helped, and turns off again.
+                A chip under a review, or under an answer to a question about a product, that the person turns on \
+                when it helped them, which counts them among the people it helped, and turns off again.
                 """
         )
     }
@@ -73,8 +73,8 @@ enum ReviewRowLook {
             "\(count) people found this helpful",
             bundle: #bundle,
             comment: """
-                Under a review: how many people said it helped them, the person reading among them once they have, \
-                such as 12 people found this helpful.
+                Under a review, or an answer to a question about a product: how many people said it helped them, the \
+                person reading among them once they have, such as 12 people found this helpful.
                 """
         )
     }
@@ -85,8 +85,8 @@ enum ReviewRowLook {
             "Report",
             bundle: #bundle,
             comment: """
-                The button under a review that starts reporting it to the app's moderators, such as for abuse or for \
-                not being about the product.
+                The button under a review, or a question about a product, that starts reporting it to the app's \
+                moderators, such as for abuse or for not being about the product.
                 """
         )
     }

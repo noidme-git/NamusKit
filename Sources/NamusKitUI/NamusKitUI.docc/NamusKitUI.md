@@ -306,6 +306,7 @@ it's made of and what uses it.
 - ``PhotoSlotGridTokens``
 - ``PromotionListTokens``
 - ``SlotPickerTokens``
+- ``QuestionAnswerRowTokens``
 
 ### Atoms: colour and contrast
 
@@ -612,6 +613,7 @@ it's made of and what uses it.
 - ``ReviewRow``
 - ``PromotionList``
 - ``SlotPicker``
+- ``QuestionAnswerRow``
 
 ### Organisms: profiles and requests
 

@@ -30,6 +30,7 @@ import SwiftUI
 /// - Used by: ``AnswerCard``'s answers,
 ///   ``FactList``'s words before its facts in a ``ProfileSection``, ``MediaViewer``'s captions,
 ///   ``PromotionList``'s terms,
+///   ``QuestionAnswerRow``'s answers,
 ///   ``ReviewRow``'s words, and an app's descriptions, profiles and captions.
 public struct ExpandableText: View {
     private let text: Text

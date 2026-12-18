@@ -20,6 +20,9 @@ extension AccessibilityCoverageTests {
         case .slotPicker:
             // The days a group named by the title, then the shown day's windows a group named by the day: toggles.
             .element(ChipGroupLook.accessibility(title: Text(verbatim: "Delivery slot")))
+        case .questionAnswerRow:
+            // The question and its day one heading; then the answer, the badge, the count, Helpful and the buttons.
+            .element(QuestionAnswerRowLook.questionAccessibility)
         }
     }
 }

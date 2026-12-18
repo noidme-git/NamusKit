@@ -272,6 +272,8 @@ extension Theme {
         public var promotionList = PromotionListTokens()
         /// How a slot picker lays out: the space between its days and the shown day's windows.
         public var slotPicker = SlotPickerTokens()
+        /// How a question's row lays out: the space between its question, answer and buttons.
+        public var questionAnswerRow = QuestionAnswerRowTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

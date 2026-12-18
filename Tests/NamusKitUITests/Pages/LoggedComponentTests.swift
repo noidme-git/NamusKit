@@ -271,6 +271,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case promotionList
     /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.
     case slotPicker
+    /// ``QuestionAnswerRow``: Helpful on or off, See all, Answer and Report, each with the question redacted.
+    case questionAnswerRow
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -399,6 +401,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .photoSlotGrid: PhotoSlotGridEvents.category
         case .promotionList: PromotionListEvents.category
         case .slotPicker: SlotPickerEvents.category
+        case .questionAnswerRow: QuestionAnswerRowEvents.category
         }
     }
 }

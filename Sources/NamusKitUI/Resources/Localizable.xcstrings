@@ -1711,7 +1711,7 @@
       }
     },
     "%lld people found this helpful" : {
-      "comment" : "Under a review: how many people said it helped them, the person reading among them once they have, such as 12 people found this helpful.",
+      "comment" : "Under a review, or an answer to a question about a product: how many people said it helped them, the person reading among them once they have, such as 12 people found this helpful.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -5708,7 +5708,7 @@
       }
     },
     "Helpful" : {
-      "comment" : "A chip under a review that the person turns on when the review helped them, which counts them among the people it helped, and turns off again.",
+      "comment" : "A chip under a review, or under an answer to a question about a product, that the person turns on when it helped them, which counts them among the people it helped, and turns off again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7259,6 +7259,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "తదుపరి ఫలితం"
+          }
+        }
+      }
+    },
+    "No answers yet" : {
+      "comment" : "Under a question people asked about a product, in place of its answer, while it has none.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answers yet"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अभी तक कोई जवाब नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்னும் பதில்கள் இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇంకా సమాధానాలు లేవు"
           }
         }
       }
@@ -9197,7 +9226,7 @@
       }
     },
     "Report" : {
-      "comment" : "The button under a review that starts reporting it to the app's moderators, such as for abuse or for not being about the product.",
+      "comment" : "The button under a review, or a question about a product, that starts reporting it to the app's moderators, such as for abuse or for not being about the product.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9598,6 +9627,83 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "భద్రతా కోడ్"
+          }
+        }
+      }
+    },
+    "See all %lld answers" : {
+      "comment" : "A button under the top answer to a question about a product, which shows all its answers, such as See all 4 answers.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "See %lld answer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "See all %lld answers"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld जवाब देखें"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "सभी %lld जवाब देखें"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பதிலைக் காண்க"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "அனைத்து %lld பதில்களையும் காண்க"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld సమాధానం చూడండి"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "మొత్తం %lld సమాధానాలు చూడండి"
+                }
+              }
+            }
           }
         }
       }
@@ -13628,6 +13734,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కొత్తది"
+          }
+        }
+      }
+    },
+    "question-answer-row.answer" : {
+      "comment" : "A button under a question people asked about a product, which starts the person's own answer to it: to answer the question, not a call.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाब दें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலளி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సమాధానం ఇవ్వండి"
           }
         }
       }

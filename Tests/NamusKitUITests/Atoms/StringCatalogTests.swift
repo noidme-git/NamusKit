@@ -155,7 +155,9 @@ struct StringCatalogTests {
         // A list of offers on an order.
         "View terms",
         // A choice of a delivery, pickup or appointment window.
-        "Full"
+        "Full",
+        // A question about a product, with its top answer.
+        "No answers yet", "See all %lld answers"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -216,7 +218,9 @@ struct StringCatalogTests {
         // The button on a person's answer that starts a comment on it: "Comment" is also a noun.
         "answer-card.comment": "Comment",
         // A photo's menu item that takes it off a profile, and the badge on the main photo: "Main" alone is ambiguous.
-        "photo-slot.remove": "Remove", "photo-slot.main": "Main"
+        "photo-slot.remove": "Remove", "photo-slot.main": "Main",
+        // The button under a question that starts the person's answer: "Answer" is also what a call's button says.
+        "question-answer-row.answer": "Answer"
     ]
 
     let catalog: StringCatalog

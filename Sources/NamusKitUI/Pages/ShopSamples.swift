@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The samples of the components about buying and orders: the offers on an order, and its delivery slot.
+/// The samples of the components about buying and orders: the offers on an order, its delivery slot, and a question
+/// about a product.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
+    case questionAnswerRow
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -21,8 +23,28 @@ struct ShopSampleView: View {
             SlotPicker(String("Delivery slot"), slots: Self.windows, selection: .constant("sat-noon"))
                 .environment(\.timeZone, Self.india)
                 .frame(width: Self.width)
+        case .questionAnswerRow:
+            QuestionAnswerRow(
+                Self.question,
+                isHelpful: .constant(true),
+                onSeeAllAnswers: {},
+                onAnswer: {},
+                onReport: {}
+            )
+            .frame(width: Self.width)
         }
     }
+
+    /// A question a buyer answered, with more answers behind it, that has helped twelve people and the person reading.
+    static let question = QuestionSummary(
+        id: "fit",
+        question: Text(verbatim: "Does it fit a 15-inch laptop?"),
+        topAnswer: Text(verbatim: "Yes. Mine fits with room for its charger, and the zip closes easily."),
+        answerCount: 4,
+        helpfulCount: 12,
+        date: Date(timeIntervalSince1970: 1_765_000_000),
+        answeredBy: .purchase
+    )
 
     /// The time zone the delivery windows are counted in.
     private static let india = TimeZone(identifier: "Asia/Kolkata") ?? .gmt
