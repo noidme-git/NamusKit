@@ -86,9 +86,10 @@ enum FormTemplateLook {
     ///   refusal and shows the summary.
     /// - Otherwise it writes the tap, clears a failure shown, and runs the app's `save` in a task of its own, which it
     ///   returns: started at once, and never cancelled by the form, so a form that goes while it runs, pushed under
-    ///   another screen or dismissed, doesn't cut the save short. `state` says it's saving until it ends. A save that
-    ///   worked is written and hides the summary until people try again; one that threw is written with the error's
-    ///   type and case, and `state` shows the failure; one the app cancelled writes nothing.
+    ///   another screen or dismissed, doesn't cut the save short; nor does anything else, so the app's save must end.
+    ///   `state` says it's saving until it ends. A save that worked is written and hides the summary until people try
+    ///   again; one that threw is written with the error's type and case, and `state` shows the failure; one the app
+    ///   cancelled writes nothing.
     @MainActor
     @discardableResult
     static func save(

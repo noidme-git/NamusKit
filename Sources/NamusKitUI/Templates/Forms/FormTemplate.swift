@@ -16,7 +16,8 @@ import SwiftUI
 ///   as people type, and show each error under its field too, as a ``FormField`` does.
 /// - The app's save runs in a task of its own: the form going while it runs, pushed under another screen or
 ///   dismissed, doesn't cut it short. Until it ends, the bar, Cancel and the fields are disabled, and the sheet can't
-///   be swiped away. A save that worked hides the summary until people try again.
+///   be swiped away, so the save must end: give one that waits on the network a timeout. A save that worked hides the
+///   summary until people try again.
 /// - A save that throws leaves the form as it was, with a banner that says so; people can save again.
 /// - Leaving: where the form was pushed or presented, Cancel takes the place of the back button. With unsaved
 ///   changes it asks first, Discard Changes or Keep Editing, and the sheet can't be swiped away.
@@ -84,8 +85,9 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
     ///   - bar: The pinned bar at the bottom, built with the proxy that saves, which draws its own surface, as an
     ///     ``ActionBar`` does.
     ///   - failure: What shows when the form's content failed to load. Nothing by default.
-    ///   - save: The app's save, which Save runs once there are no problems; a throw shows that it failed. Last, so
-    ///     it follows the views as a trailing closure.
+    ///   - save: The app's save, which Save runs once there are no problems; a throw shows that it failed. It must
+    ///     end, as the bar, Cancel and the fields wait for it: give a save that waits on the network a timeout. Last,
+    ///     so it follows the views as a trailing closure.
     public init(
         focus: FocusState<Field?>.Binding,
         fields: [Field],
