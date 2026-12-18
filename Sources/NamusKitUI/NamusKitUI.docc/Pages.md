@@ -17,13 +17,14 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list or grid template: the product grid, the cart, requests, notifications, chats and calls |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info |
-| `Pages/Flows` | Pages that fill a step flow or an outcome: checkout and an order's outcome |
+| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run |
 | `Pages/Media` | Pages that fill the discovery template: a deck of profiles |
-| `Pages/Forms` | Pages that fill the form template: editing one's own profile |
+| `Pages/Forms` | Pages that fill the form or settings template: editing one's own profile, and the app's settings |
 | `Pages/Conversation` | Pages that fill the conversation template: a conversation with one person or a group |
 | `Pages/Calls` | Pages that fill the call template: a voice, video or group call |
+| `Pages/Security` | Pages that fill the lock template: the lock over the app |
 | `Pages/Fixtures` | The pages' sample data: a made-up shop, people, chats and calls, with invented names, places and numbers |
 
 `PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
@@ -117,8 +118,25 @@ and the calls list calls back and opens the same info. They hold to how people e
 - Deleting messages or chats and blocking a person ask first; unblocking doesn't, since it takes nothing away.
 - A stranger's conversation warns before anything is shared, and a group only its admins write to says why.
 - A call shows only the controls that work in its phase, says when the link is weak, and once made small stays one
-  tap from full and one from ending.
+  tap from full and one from ending; the conversation under it starts no second call.
 - A blocked person can't be called from their info, and their info says how to take it back.
+
+### The everyday pages
+
+Most apps have the same few screens around their own: settings, signing in, a first run, a search and a lock. The
+messenger's are the samples, and they hold to how people expect those screens to behave:
+
+- Settings are searched by a setting's name or what it's about, and the notes under the sections step aside while a
+  search runs. Media waits for Wi-Fi, and only contacts see when the person was last on, until they choose otherwise.
+- Signing in asks for a number and then the code sent to it. The terms start unticked; a number or code that's
+  refused says why under its field; a new code is a short wait away; and the number can be changed from the code.
+- The first run shows what the app does and asks for notifications last, through the system's own question, and it
+  can be left for later: the prompt never stands in the way.
+- The search finds chats by their names and messages by their words, newest first, shows a few of each under All
+  with the rest behind See All, and keeps the searches whose results were opened; clearing them asks first.
+- The lock offers Face ID first, then a passcode pad that counts wrong passcodes, says how many tries are left and
+  waits a minute after five. Nothing behind it shows through, and VoiceOver never reaches it.
+- None of them writes what was typed: a number, a code, a passcode or a search.
 
 ### Adding a page
 
