@@ -17,10 +17,12 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list or grid template: the product grid and the cart |
-| `Pages/Details` | Pages that fill the detail template: a product's page |
+| `Pages/Lists` | Pages that fill a list or grid template: the product grid, the cart, requests and notifications |
+| `Pages/Details` | Pages that fill the detail template: a product's page and a person's profile |
 | `Pages/Flows` | Pages that fill a step flow or an outcome: checkout and an order's outcome |
-| `Pages/Fixtures` | The pages' sample data: a made-up shop, with invented products, people and places |
+| `Pages/Media` | Pages that fill the discovery template: a deck of profiles |
+| `Pages/Forms` | Pages that fill the form template: editing one's own profile |
+| `Pages/Fixtures` | The pages' sample data: a made-up shop and made-up people, with invented names, places and numbers |
 
 `PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
 gallery and the website's gallery show it with the kit's other samples.
@@ -84,6 +86,22 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   reason.
 - A payment is never shown as paid before the shop says so, and nothing on a pending payment asks people to pay
   twice.
+
+### The people's pages
+
+The next pages are a matchmaking app's: a deck of profiles to swipe through opens a person's whole profile; the
+requests between people, received, sent and accepted, and the notifications open the same profile; and a person
+edits their own. They hold to the same honesty, and keep people's privacy:
+
+- A photo or detail a person keeps back is concealed, and never reaches the screen until they let it; each kind of
+  request, for photos, family details, a horoscope or contact details, is asked for on its own.
+- Photos shown to someone carry that viewer's member ID as a watermark.
+- Contact details show only once two people are connected, and each view spends one of the month's real
+  allowance, which the page shows with when it renews.
+- Highlights and boosts show their real allowances; once today's highlights are spent, a swipe up means nothing.
+- Swipes are physical, the same in every language, and every swipe is a button and a VoiceOver action too.
+- Declining a request, removing a photo and blocking a person each ask first, with a way back where there is one.
+- One's own number is shown to no one until one turns that on.
 
 ### Adding a page
 

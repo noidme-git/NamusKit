@@ -155,6 +155,10 @@ enum SamplePeople {
     /// The member ID of the person using the app, which marks the photos they're shown.
     static let viewerID = "M-482193"
 
+    /// The photo on the profile of the person using the app: the one their profile's form shows, and their
+    /// notifications show where it was liked or checked.
+    static let ownPhoto = ImageReference(id: "u100-1")
+
     /// Everyone in the deck, in the order it deals them.
     static let everyone: [SampleProfile] = [
         SampleProfile(

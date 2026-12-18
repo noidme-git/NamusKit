@@ -293,7 +293,7 @@ private struct ProfileEditPhoto: View {
 
     var body: some View {
         Avatar(name, colorSeed: SamplePeople.viewerID, size: .extraLarge)
-            .photo(hasPhoto ? ImageReference(id: SamplePeople.viewerID) : nil)
+            .photo(hasPhoto ? SamplePeople.ownPhoto : nil)
             .editable(action: edit)
             .frame(maxWidth: .infinity)
     }
