@@ -151,8 +151,9 @@ struct InboxPage: View {
     }
 }
 
-/// A conversation the inbox opened, as it was when the person opened it; it opens once for its identity.
-private struct OpenedChat: Identifiable, Hashable {
+/// A conversation a page opened, from the inbox or a search, as it was when the person opened it; it opens once for
+/// its identity.
+struct OpenedChat: Identifiable, Hashable {
     let chat: SampleChat
 
     var id: String {

@@ -22,6 +22,7 @@ enum PageSample: String, CaseIterable, Identifiable {
     case settings
     case signIn
     case onboarding
+    case search
 
     /// The folders pages sit in, by what they do, as the templates' are.
     enum Folder: String, CaseIterable {
@@ -64,6 +65,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case .settings: .forms
         case .signIn: .flows
         case .onboarding: .flows
+        case .search: .lists
         }
     }
 }
@@ -98,6 +100,7 @@ struct PageSampleView: View {
             case .settings: SettingsPage(state: .gallery)
             case .signIn: SignInPage(state: .gallery)
             case .onboarding: OnboardingPage(state: .gallery)
+            case .search: SearchPage(state: .gallery)
             }
         }
         .frame(width: Self.width, height: Self.height)
@@ -129,6 +132,7 @@ struct PageSampleRoot: View {
         case .settings: PagePreview(sample) { (state: SettingsState) in SettingsPage(state: state) }
         case .signIn: PagePreview(sample) { (state: SignInState) in SignInPage(state: state) }
         case .onboarding: PagePreview(sample) { (state: OnboardingState) in OnboardingPage(state: state) }
+        case .search: PagePreview(sample) { (state: SearchState) in SearchPage(state: state) }
         }
     }
 }

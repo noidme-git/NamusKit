@@ -81,7 +81,7 @@ struct ChatInbox: Equatable {
     var threads: [ThreadSummary] {
         chats.filter { $0.isArchived == isArchive && filter.includes($0) }
             .sorted(by: Self.isListedBefore)
-            .map(Self.summary(of:))
+            .map { Self.summary(of: $0) }
     }
 
     /// How many conversations are archived, for the row that opens them.
@@ -176,8 +176,9 @@ struct ChatInbox: Equatable {
     }
 
     /// The row of `chat`: its name and picture, its last item, named in a group, its draft, its marks, and whether
-    /// someone in it is typing.
-    static func summary(of chat: SampleChat) -> ThreadSummary {
+    /// someone in it is typing. Given `item`, as a search shows a message it found, the row shows that item in place
+    /// of the last, without the draft, the marks or the typing, which are the chat's and not the item's.
+    static func summary(of chat: SampleChat, showing item: SampleMessage? = nil) -> ThreadSummary {
         var image: ImageReference?
         var presence = Presence.hidden
         var isGroup = false
@@ -188,7 +189,8 @@ struct ChatInbox: Equatable {
         case .group:
             isGroup = true
         }
-        if chat.typing != nil {
+        let isLive = item == nil
+        if isLive, chat.typing != nil {
             presence = .composing(.text)
         }
         return ThreadSummary(
@@ -197,7 +199,7 @@ struct ChatInbox: Equatable {
             image: image,
             colorSeed: chat.id,
             isGroup: isGroup,
-            lastItem: chat.messages.last.map { message in
+            lastItem: (item ?? chat.messages.last).map { message in
                 ThreadSummary.LastItem(
                     kind: message.content.kind,
                     excerpt: message.content.excerpt.map { Text(verbatim: $0) },
@@ -206,12 +208,12 @@ struct ChatInbox: Equatable {
                     status: message.status
                 )
             },
-            draft: chat.draft.map { Text(verbatim: $0) },
-            unreadCount: chat.unreadCount,
-            isMarkedUnread: chat.isMarkedUnread,
-            mentionsYou: chat.mentionsYou,
-            isMuted: chat.isMuted,
-            isPinned: chat.isPinned,
+            draft: isLive ? chat.draft.map { Text(verbatim: $0) } : nil,
+            unreadCount: isLive ? chat.unreadCount : 0,
+            isMarkedUnread: isLive && chat.isMarkedUnread,
+            mentionsYou: isLive && chat.mentionsYou,
+            isMuted: isLive && chat.isMuted,
+            isPinned: isLive && chat.isPinned,
             presence: presence
         )
     }

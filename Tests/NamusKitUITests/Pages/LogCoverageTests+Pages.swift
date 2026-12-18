@@ -25,6 +25,7 @@ extension LogCoverageTests {
         case .settings: .writes(.settingsTemplate)
         case .signIn: .writes(.signInTemplate)
         case .onboarding: .writes(.onboardingTemplate)
+        case .search: .writes(.searchTemplate)
         }
     }
 

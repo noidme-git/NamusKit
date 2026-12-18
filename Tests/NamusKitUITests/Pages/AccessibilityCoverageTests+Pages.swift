@@ -8,7 +8,7 @@ extension AccessibilityCoverageTests {
         switch sample {
         case .productGrid, .productDetail, .cart, .checkout, .outcome, .profileDetail, .discovery,
              .requests, .profileEdit, .notifications, .conversation, .inbox, .call, .calls, .info,
-             .settings, .signIn, .onboarding:
+             .settings, .signIn, .onboarding, .search:
             .element(TemplateFrameLook.frame)
         }
     }
