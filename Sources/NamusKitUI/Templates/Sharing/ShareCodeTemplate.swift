@@ -16,7 +16,8 @@ import SwiftUI
 /// - `share`: a way to send the link, such as a `ShareLink`.
 /// - `scan`: a button that opens the app's scanner.
 /// - `resetTitle`, `resetMessage` and `reset`: the reset's words, such as "Reset Link", what it does, such as "Your old
-///   link and code stop working", and the app's reset. Without a title and a reset, there's no reset.
+///   link and code stop working", and the app's reset, which can wait on the app's server and throw where it fails.
+///   Without a title and a reset, there's no reset.
 ///
 /// ```swift
 /// ShareCodeTemplate(
@@ -33,14 +34,20 @@ import SwiftUI
 /// } scan: {
 ///     Button("Scan a Code", systemImage: "qrcode.viewfinder") { isScanning = true }
 /// } reset: {
-///     invite.reset()
+///     try await invite.reset()
 /// }
 /// ```
 ///
+/// The reset asks in the system's dialog, with its title and the app's message both shown, and runs the app's reset
+/// once people confirm it, in a task of its own, so a screen that goes while it runs doesn't cut it short. While it
+/// runs, the reset button waits. A reset that fails is written; the app tells people why, in its own words, such as in
+/// a toast. Throw a `CancellationError` where the app stopped the reset itself, which isn't a failure.
+///
 /// VoiceOver reads the template as a container: who it's for, the code by its own label, the link, the share and scan
 /// buttons, and the reset. The template writes to the log under "ui.share-code-template": at notice when it appears
-/// and goes, and at info each tap on share or scan and each reset people confirm. Never the code, the link or the app's
-/// words. A share or scan button the app styles itself isn't drawn or written by the template.
+/// and goes; at info each tap on share or scan and each reset people confirm; and at error a reset that failed, with
+/// the error's type and case. Never the code, the link or the app's words. A share or scan button the app styles
+/// itself isn't drawn or written by the template.
 ///
 /// Don't use it to check a contact's security code, which is a ``SecurityCodeCard``.
 ///
@@ -55,10 +62,12 @@ public struct ShareCodeTemplate<Code: View, Header: View, LinkContent: View, Sha
     private let link: LinkContent
     private let share: Share
     private let scan: Scan
-    private let reset: (@MainActor () -> Void)?
+    private let reset: (@MainActor () async throws -> Void)?
 
     /// Whether the template is asking people to confirm a reset.
     @State private var isConfirmingReset = false
+    /// Whether the app's reset is running: the reset button waits until it ends.
+    @State private var isResetting = false
 
     /// Creates a share-code screen.
     ///
@@ -72,7 +81,7 @@ public struct ShareCodeTemplate<Code: View, Header: View, LinkContent: View, Sha
     ///   - link: The link the code holds, to copy; none by default.
     ///   - share: A way to send the link, such as a `ShareLink`; none by default.
     ///   - scan: A button that opens the app's scanner; none by default.
-    ///   - reset: The app's reset, once people confirm it; none by default, for no reset.
+    ///   - reset: The app's reset, once people confirm it, which can wait and throw; none by default, for no reset.
     public init(
         resetTitle: Text? = nil,
         resetMessage: Text? = nil,
@@ -81,7 +90,7 @@ public struct ShareCodeTemplate<Code: View, Header: View, LinkContent: View, Sha
         @ViewBuilder link: () -> LinkContent = { EmptyView() },
         @ViewBuilder share: () -> Share = { EmptyView() },
         @ViewBuilder scan: () -> Scan = { EmptyView() },
-        reset: (@MainActor () -> Void)? = nil
+        reset: (@MainActor () async throws -> Void)? = nil
     ) {
         self.resetTitle = resetTitle
         self.resetMessage = resetMessage
@@ -117,21 +126,19 @@ public struct ShareCodeTemplate<Code: View, Header: View, LinkContent: View, Sha
     }
 
     /// The reset, in the danger tone, which asks people to confirm it, in the app's words, before the app's reset
-    /// runs: the system's dialog, from the button, with a Cancel.
-    private func resetButton(_ title: Text, reset: @escaping @MainActor () -> Void) -> some View {
+    /// runs: the system's dialog, from the button, with its title and message shown and a Cancel. The button waits
+    /// while a reset runs.
+    private func resetButton(_ title: Text, reset: @escaping @MainActor () async throws -> Void) -> some View {
         Button(role: .destructive) {
             isConfirmingReset = true
         } label: {
             title
         }
         .buttonStyle(TextButtonStyle())
-        .confirmationDialog(
-            title,
-            isPresented: $isConfirmingReset,
-            titleVisibility: resetMessage == nil ? .visible : .hidden
-        ) {
+        .disabled(isResetting)
+        .confirmationDialog(title, isPresented: $isConfirmingReset, titleVisibility: .visible) {
             Button(role: .destructive) {
-                ShareCodeTemplateLook.confirmReset(events: ShareCodeTemplateEvents(log: log), reset: reset)
+                ShareCodeTemplateLook.reset($isResetting, events: ShareCodeTemplateEvents(log: log), reset: reset)
             } label: {
                 title
             }
@@ -190,8 +197,8 @@ private struct ShareCodeActionStyle: PrimitiveButtonStyle {
     }
 }
 
-/// A share-code screen's rules: what a tap on share or scan writes, and what confirming a reset does. Pure value code,
-/// but for the events it's handed.
+/// A share-code screen's rules: what a tap on share or scan writes, and what confirming a reset does from start to end.
+/// Pure value code, but for the reset it runs and the events it's handed.
 enum ShareCodeTemplateLook {
     /// A button the template writes as people tap it.
     enum Action: Hashable, Sendable {
@@ -212,16 +219,38 @@ enum ShareCodeTemplateLook {
         perform()
     }
 
-    /// People confirmed a reset: writes it to `events`, then runs the app's `reset`.
+    /// A reset people confirmed, from start to end, moving `isResetting` on and writing to `events`.
+    ///
+    /// While a reset runs, it does nothing and returns nil. Otherwise it writes the confirmation, then runs the app's
+    /// `reset` in a task of its own, which it returns: started at once, and never cancelled by the screen, so a screen
+    /// that goes while it runs doesn't cut it short. `isResetting` says it runs until it ends. A reset that threw is
+    /// written with the error's type and case; one the app cancelled writes nothing.
     @MainActor
-    static func confirmReset(events: ShareCodeTemplateEvents, reset: @MainActor () -> Void) {
+    @discardableResult
+    static func reset(
+        _ isResetting: Binding<Bool>,
+        events: ShareCodeTemplateEvents,
+        reset: @escaping @MainActor () async throws -> Void
+    ) -> Task<Void, Never>? {
+        guard !isResetting.wrappedValue else { return nil }
         events.resetConfirmed()
-        reset()
+        isResetting.wrappedValue = true
+        return Task.immediate { @MainActor in
+            do {
+                try await reset()
+            } catch is CancellationError {
+                // The app stopped it: not a failure.
+            } catch {
+                events.resetFailed(error)
+            }
+            isResetting.wrappedValue = false
+        }
     }
 }
 
 /// What a share-code screen writes to the log, under "ui.share-code-template", besides what every template writes:
-/// each tap on share or scan, and each reset people confirm. Never the code, the link or the app's words.
+/// each tap on share or scan, each reset people confirm, and each reset that failed. Never the code, the link or the
+/// app's words.
 struct ShareCodeTemplateEvents: TemplateEvents {
     /// The category a share-code screen writes under.
     static let category = "ui.share-code-template"
@@ -245,5 +274,10 @@ struct ShareCodeTemplateEvents: TemplateEvents {
     /// People confirmed a reset, which makes a new code and link.
     func resetConfirmed() {
         log.info("resetConfirmed")
+    }
+
+    /// The app's reset failed with `error`.
+    func resetFailed(_ error: any Error) {
+        log.error("resetFailed error=\(error)")
     }
 }

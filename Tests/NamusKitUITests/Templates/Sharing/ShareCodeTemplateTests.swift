@@ -3,24 +3,26 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The share-code template: what a share, a scan and a confirmed reset write, that a reset is written before the app's
-/// reset runs, what it draws, and a reset only with the app's words and reset, and its layout in both directions and
-/// at the largest text size.
+/// The share-code template: what a share, a scan and a reset write, how a confirmed reset runs and fails, what it
+/// draws, its share and scan buttons in the secondary style, a reset only with the app's words and reset, and its
+/// layout in both directions and at the largest text size.
 @MainActor
 struct ShareCodeTemplateTests {
     typealias Written = LogCoverageTests.Written
 
-    @Test("The events write each share, scan and confirmed reset at info")
+    @Test("The events write each share, scan and confirmed reset at info, and a failed reset at error")
     func entries() {
         let log = ComponentLog()
         let events = ShareCodeTemplateEvents(log: log.log)
         events.shareTapped()
         events.scanTapped()
         events.resetConfirmed()
+        events.resetFailed(ShareCodeTestFailure.offline)
         #expect(log.written == [
             Written(.info, "shareTapped"),
             Written(.info, "scanTapped"),
-            Written(.info, "resetConfirmed")
+            Written(.info, "resetConfirmed"),
+            Written(.error, "resetFailed error=ShareCodeTestFailure.offline")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == ShareCodeTemplateEvents.category })
     }
@@ -38,14 +40,48 @@ struct ShareCodeTemplateTests {
         ])
     }
 
-    @Test("A confirmed reset is written before the app's reset runs")
-    func confirmsReset() {
+    @Test("A confirmed reset is written, then runs the app's reset in a task of its own; the button waits for its end")
+    func resetRuns() async {
         let log = ComponentLog()
-        var heard: [Written] = []
-        ShareCodeTemplateLook.confirmReset(events: ShareCodeTemplateEvents(log: log.log)) {
-            heard = log.written
+        let events = ShareCodeTemplateEvents(log: log.log)
+        let isResetting = HeldValue(false)
+        let heard = HeldValue<[Written]>([])
+        let gate = LoadGate()
+        let task = ShareCodeTemplateLook.reset(isResetting.binding, events: events) {
+            heard.value = log.written
+            await gate.load()
         }
-        #expect(heard == [Written(.info, "resetConfirmed")])
+        // Started before the test waits for anything.
+        #expect(gate.started == 1)
+        #expect(heard.value == [Written(.info, "resetConfirmed")])
+        #expect(isResetting.value)
+        #expect(ShareCodeTemplateLook.reset(isResetting.binding, events: events) {} == nil, "one reset at a time")
+        gate.open()
+        await task?.value
+        #expect(gate.finished == 1)
+        #expect(gate.cancelled == 0)
+        #expect(!isResetting.value)
+        #expect(log.written == [Written(.info, "resetConfirmed")])
+    }
+
+    @Test("A reset that throws is written at error, with the error's type and case; a cancelled one writes nothing")
+    func resetFails() async {
+        let log = ComponentLog()
+        let events = ShareCodeTemplateEvents(log: log.log)
+        let isResetting = HeldValue(false)
+        await ShareCodeTemplateLook.reset(isResetting.binding, events: events) {
+            throw ShareCodeTestFailure.offline
+        }?.value
+        #expect(!isResetting.value)
+        await ShareCodeTemplateLook.reset(isResetting.binding, events: events) {
+            throw CancellationError()
+        }?.value
+        #expect(!isResetting.value)
+        #expect(log.written == [
+            Written(.info, "resetConfirmed"),
+            Written(.error, "resetFailed error=ShareCodeTestFailure.offline"),
+            Written(.info, "resetConfirmed")
+        ])
     }
 
     @Test("Drawn under a log, it writes that it shows and goes, never the app's words")
@@ -107,7 +143,7 @@ struct ShareCodeTemplateTests {
             ShareCodeTemplate(
                 resetTitle: ComponentDirection.probe(ComponentDirection.red),
                 code: { Text(verbatim: "Code") },
-                reset: canReset ? {} : nil
+                reset: canReset ? { @MainActor in } : nil
             )
             .frame(width: 390, height: 640)
         }
@@ -125,6 +161,39 @@ struct ShareCodeTemplateTests {
         )
         #expect(offered != nil)
         #expect(withheld == nil)
+    }
+
+    @Test(
+        "A plain button in the share or scan slot is drawn in the secondary style, on the accent's quiet surface",
+        arguments: [ShareCodeTemplateLook.Action.share, .scan]
+    )
+    func actionsDrawnSecondary(action: ShareCodeTemplateLook.Action) throws {
+        func shareCode(hasButton: Bool) -> some View {
+            ShareCodeTemplate {
+                Text(verbatim: "Code")
+            } share: {
+                if hasButton, action == .share {
+                    Button(String("Share Link")) {}
+                }
+            } scan: {
+                if hasButton, action == .scan {
+                    Button(String("Scan a Code")) {}
+                }
+            }
+            .frame(width: 390, height: 640)
+        }
+        let palette = Theme.Family.solid.theme.palette(for: .light)
+        let quiet = try #require(ButtonColors.colors(.tinted, tone: .accent, isEnabled: true, in: palette).fill)
+        func surface(hasButton: Bool) throws -> Double? {
+            try ComponentDirection.centre(
+                of: quiet,
+                in: shareCode(hasButton: hasButton),
+                family: .solid,
+                direction: .leftToRight
+            )
+        }
+        #expect(try surface(hasButton: false) == nil, "nothing else on the screen is drawn on it")
+        #expect(try surface(hasButton: true) != nil)
     }
 
     @Test(
@@ -169,4 +238,9 @@ struct ShareCodeTemplateTests {
         .environment(\.dynamicTypeSize, .accessibility5)
         try ComponentDirection.expectDraws(shareCode, width: 390, height: 640, family: .solid, direction: .leftToRight)
     }
+}
+
+/// Why a test's reset failed.
+enum ShareCodeTestFailure: Error {
+    case offline
 }

@@ -222,8 +222,8 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``ShareCodeTemplate``, then gone; then taps share and scan, and confirms a reset, through the seams its
-    /// buttons and its dialog call.
+    /// Draws a ``ShareCodeTemplate``, then gone; then taps share and scan, confirms a reset and fails one, through the
+    /// seams its buttons and its dialog call.
     static func driveShareCodeTemplate(_ log: Log) -> [Written] {
         func shareCode(isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
@@ -241,13 +241,15 @@ extension LogCoverageTests {
         let events = ShareCodeTemplateEvents(log: log)
         ShareCodeTemplateLook.run(.share, events: events) {}
         ShareCodeTemplateLook.run(.scan, events: events) {}
-        ShareCodeTemplateLook.confirmReset(events: events) {}
+        ShareCodeTemplateLook.reset(HeldValue(false).binding, events: events) {}
+        events.resetFailed(ShareCodeTestFailure.offline)
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared"),
             Written(.info, "shareTapped"),
             Written(.info, "scanTapped"),
-            Written(.info, "resetConfirmed")
+            Written(.info, "resetConfirmed"),
+            Written(.error, "resetFailed error=ShareCodeTestFailure.offline")
         ]
     }
 
