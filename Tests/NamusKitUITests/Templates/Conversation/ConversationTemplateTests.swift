@@ -6,8 +6,8 @@ import Testing
 
 /// The conversation template: where its jumps go, when people count as at the newest, what it writes, the composer
 /// and the selection bar taking turns, the jump button kept away from the newest, where the timeline opens and when
-/// it works that out, its requests for older items, its backdrop and banners, the items' direction, and its layout at
-/// the largest text size.
+/// it works that out, its backdrop and banners, the items' direction, and its layout at the largest text size. Its
+/// requests for older items are in ConversationTemplateTests+Paging.
 ///
 /// Where a long timeline scrolls to can't be seen off screen: no host draws a scroll view's bottom anchor or a lazy
 /// stack's far items there. The opening position is checked as a value, and that it's worked out once the items are
@@ -64,38 +64,6 @@ struct ConversationTemplateTests {
         let newest = Stage(conversation(.loading, items: [], unread: nil, jumps: atNewest))
         newest.show(conversation(.loaded, items: [1, 2, 3], unread: nil, jumps: atNewest))
         #expect(atNewest.asked == 0, "with nothing unread it opens at the newest, where the button stays hidden")
-    }
-
-    @Test("An item that arrives while older items load neither cancels the request nor starts another until it ends")
-    func olderRequestRunsOn() async {
-        let sink = InMemoryLogSink()
-        let gate = LoadGate()
-        let loadOlder: @MainActor () async -> Void = { await gate.load() }
-        func conversation(_ items: [Int]) -> some View {
-            ConversationTemplate(items: items, loadOlder: loadOlder) { item, _ in
-                Text(verbatim: "\(LogCoverageTests.appText) \(item)")
-            }
-            .frame(width: 390, height: 844)
-            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
-        }
-        func requests() -> [String] {
-            sink.entries.filter { entry in
-                entry.category == ConversationTemplateEvents.category && entry.message.hasPrefix("loadMoreRequested")
-            }
-            .map(\.message)
-        }
-        let stage = Stage(conversation([1, 2]))
-        await settle()
-        stage.show(conversation([1, 2, 3]))
-        await settle()
-        #expect(requests() == ["loadMoreRequested request=1"], "none while the first runs")
-        gate.open()
-        await settle()
-        // The first came back with an item more and the top still in view: the follow-up, which brings nothing.
-        #expect(requests() == ["loadMoreRequested request=1", "loadMoreRequested request=2"])
-        #expect(gate.started == 2)
-        #expect(gate.finished == 2)
-        #expect(gate.cancelled == 0)
     }
 
     @Test(
