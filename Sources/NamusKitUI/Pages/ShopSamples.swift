@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
-/// plans, and a question about a product.
+/// plans, a question about a product, and a shop's categories.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
     case questionAnswerRow
     case installmentPlanPicker
+    case categoryTile
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -36,6 +37,14 @@ struct ShopSampleView: View {
         case .installmentPlanPicker:
             InstallmentPlanPicker(String("Pay in installments"), plans: Self.plans, selection: .constant("3"))
                 .frame(width: Self.width)
+        case .categoryTile:
+            // The first tile the category shown; the second's picture a placeholder, as while it loads.
+            HStack(alignment: .top) {
+                CategoryTile(String("Shoes"), image: nil, isSelected: true) {}
+                CategoryTile(String("Home and kitchen"), image: nil) {}
+                CategoryTile(String("Books"), image: nil) {}
+            }
+            .frame(width: Self.width)
         }
     }
 

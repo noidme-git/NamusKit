@@ -276,6 +276,8 @@ extension Theme {
         public var questionAnswerRow = QuestionAnswerRowTokens()
         /// How an installment plan picker lays out a plan: the space between its row's lines.
         public var installmentPlanPicker = InstallmentPlanPickerTokens()
+        /// How a category tile is drawn: its padding, the space under its picture, the picture's shape.
+        public var categoryTile = CategoryTileTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

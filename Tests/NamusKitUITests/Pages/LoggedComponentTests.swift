@@ -275,6 +275,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case questionAnswerRow
     /// ``InstallmentPlanPicker``: the plan chosen, by its payments, and how many show as not to be chosen.
     case installmentPlanPicker
+    /// ``CategoryTile``: a person opening it.
+    case categoryTile
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -405,6 +407,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .slotPicker: SlotPickerEvents.category
         case .questionAnswerRow: QuestionAnswerRowEvents.category
         case .installmentPlanPicker: InstallmentPlanPickerEvents.category
+        case .categoryTile: CategoryTileEvents.category
         }
     }
 }

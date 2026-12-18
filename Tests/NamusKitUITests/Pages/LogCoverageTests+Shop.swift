@@ -182,6 +182,7 @@ extension LogCoverageTests {
         case .slotPicker: .writes(.slotPicker)
         case .questionAnswerRow: .writes(.questionAnswerRow)
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
+        case .categoryTile: .writes(.categoryTile)
         }
     }
 
@@ -285,5 +286,15 @@ extension LogCoverageTests {
         let events = InstallmentPlanPickerEvents(log: log)
         InstallmentPlanPickerLook.choose("open", in: plans, selection: selection.binding, events: events)
         return [Written(.debug, "ineligibleShown count=1"), Written(.info, "planChosen payments=3")]
+    }
+
+    /// Draws a ``CategoryTile`` titled with the app's text, then opens it through the seam its button calls, and
+    /// returns what it writes.
+    static func driveCategoryTile(_ log: Log) -> [Written] {
+        _ = Stage(
+            CategoryTile(Text(verbatim: appText), image: ImageReference(id: appText)) {}.frame(width: 120).log(log)
+        )
+        CategoryTileLook.open(events: CategoryTileEvents(log: log)) {}
+        return [Written(.info, "opened")]
     }
 }

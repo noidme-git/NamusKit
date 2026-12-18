@@ -124,6 +124,7 @@ extension Theme.Components {
     ///   - slotPicker: How a slot picker lays out: the space between its days and the shown day's windows.
     ///   - questionAnswerRow: How a question's row lays out: the space between its question, answer and buttons.
     ///   - installmentPlanPicker: How an installment plan picker lays out a plan: the space between its row's lines.
+    ///   - categoryTile: How a category tile is drawn: its padding, the space under its picture, the picture's shape.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -245,7 +246,8 @@ extension Theme.Components {
         promotionList: PromotionListTokens = PromotionListTokens(),
         slotPicker: SlotPickerTokens = SlotPickerTokens(),
         questionAnswerRow: QuestionAnswerRowTokens = QuestionAnswerRowTokens(),
-        installmentPlanPicker: InstallmentPlanPickerTokens = InstallmentPlanPickerTokens()
+        installmentPlanPicker: InstallmentPlanPickerTokens = InstallmentPlanPickerTokens(),
+        categoryTile: CategoryTileTokens = CategoryTileTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -368,5 +370,6 @@ extension Theme.Components {
         self.slotPicker = slotPicker
         self.questionAnswerRow = questionAnswerRow
         self.installmentPlanPicker = installmentPlanPicker
+        self.categoryTile = categoryTile
     }
 }

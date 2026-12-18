@@ -26,6 +26,9 @@ extension AccessibilityCoverageTests {
         case .installmentPlanPicker:
             // A choice group named by the title; each plan one button, read whole, selected while it's chosen.
             .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Pay in installments")))
+        case .categoryTile:
+            // Each tile one button read by its title; the first selected, as the category shown.
+            .element(CategoryTileLook.accessibility(isSelected: true))
         }
     }
 }

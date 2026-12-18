@@ -308,6 +308,7 @@ it's made of and what uses it.
 - ``SlotPickerTokens``
 - ``QuestionAnswerRowTokens``
 - ``InstallmentPlanPickerTokens``
+- ``CategoryTileTokens``
 
 ### Atoms: colour and contrast
 
@@ -616,6 +617,7 @@ it's made of and what uses it.
 - ``SlotPicker``
 - ``QuestionAnswerRow``
 - ``InstallmentPlanPicker``
+- ``CategoryTile``
 
 ### Organisms: profiles and requests
 
