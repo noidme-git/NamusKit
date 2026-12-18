@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// The one place the templates turn a width into a layout, so every template switches at the same widths and the same
 /// text sizes. At accessibility text sizes, where the theme ``ResolvedTheme/stacksContent``, everything lays out in
-/// one column, a grid's included, whatever the width, and a template's own bar scrolls with its content.
+/// one column, a grid's included, whatever the width, and a template's own bar scrolls with its content while that
+/// shows.
 ///
 /// Pure value code: it writes nothing to the log.
 struct TemplateArrangement: Equatable {
@@ -27,8 +28,9 @@ struct TemplateArrangement: Equatable {
     /// The widest a column of words and rows may be.
     let readableWidth: CGFloat
     /// Whether the template's own bar, such as its filters, pins above the content: everywhere but at accessibility
-    /// text sizes, where a bar of large words would take the screen, so it scrolls with the content, at its top.
-    let pinsTopBar: Bool
+    /// text sizes, where a bar of large words would take the screen, so it scrolls with the content, at its top. While
+    /// none of the template's content shows, ``TemplateFrame`` pins it at every text size (``pinningTopBar()``).
+    private(set) var pinsTopBar: Bool
     /// How many columns a grid takes: one at accessibility text sizes.
     let gridColumns: Int
     /// The width of the main column's content beside a side column: the theme's own measure, the one
@@ -51,6 +53,15 @@ struct TemplateArrangement: Equatable {
             && layout.mainColumnWidth(besideSideColumnIn: width) >= TokenSafety.length(metrics.minimumColumnWidth)
         pinsTopBar = !stacksContent
         gridColumns = stacksContent ? 1 : layout.columns(fitting: width, in: widthClass)
+    }
+
+    /// This arrangement with the template's own bar pinned at any text size: how the frame lays the bar out while none
+    /// of the template's content shows, loading, empty or failed, as there's nothing then for the bar to cover or to
+    /// scroll with, so filters that found nothing stay in reach.
+    func pinningTopBar() -> TemplateArrangement {
+        var arrangement = self
+        arrangement.pinsTopBar = true
+        return arrangement
     }
 
     /// The space at each side of a column of words and rows across `columnWidth` points: the margin, and more on a

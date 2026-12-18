@@ -10,7 +10,8 @@ import SwiftUI
 /// out:
 ///
 /// - `filters`: a pinned bar above the cards, such as a filter bar; at accessibility text sizes, at the top of the
-///   cards, scrolling with them, so large words never fill the screen.
+///   cards, scrolling with them, so large words never fill the screen. While there are no cards to show, loading,
+///   empty or failed, it stays pinned at every text size, so people can always change what they filter by.
 /// - `header`: a line that scrolls with the cards, above them, such as how many results there are.
 /// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does.
 /// - `empty` and `failure`: the app's content for nothing to show and for a failure, usually an ``EmptyState``.
@@ -61,7 +62,8 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
     ///     to pause it, wait inside it.
     ///   - loadMore: What asks for more cards when the end comes into view; nil when there's no more.
     ///   - items: The cards.
-    ///   - filters: A pinned bar above the cards, scrolling with them at accessibility text sizes. None by default.
+    ///   - filters: A pinned bar above the cards, scrolling with them at accessibility text sizes while they show. None
+    ///     by default.
     ///   - header: A line that scrolls with the cards, above them. None by default.
     ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
     ///   - empty: What shows when there are no cards. Nothing by default.

@@ -8,7 +8,10 @@ import SwiftUI
 /// loaded; the app's empty and failure content, in the middle of a scroll view, so a pull to refresh still reaches
 /// them; and while offline, the content kept under a bar that says so. It pins the offline bar over any banners the
 /// app gives, drawn as bars as the offline bar is, and over the template's top bar; a top bar or banners the template
-/// leaves empty, or fills with an `if` that's false, pin nothing. The screen it's drawn on lays the template out,
+/// leaves empty, or fills with an `if` that's false, pin nothing. The template's top bar, such as its filters, is laid
+/// out in an arrangement that pins it at every text size while none of the template's content shows, loading, empty
+/// or failed: at accessibility text sizes the template draws it at the top of its content, scrolling, only while that
+/// shows, so people can always change the filters that found nothing. The screen it's drawn on lays the template out,
 /// pins its bars, draws its background or backdrop in every phase, and offers pull to refresh where the app gives a
 /// refresh: given, or nil, for the screen's life.
 ///
@@ -43,7 +46,8 @@ struct TemplateFrame<
     ///   - placeholder: What stands for the content while it loads, as blocks.
     ///   - empty: The app's content for nothing to show.
     ///   - failure: The app's content for a failure.
-    ///   - top: The template's pinned top bar; none where it's empty.
+    ///   - top: The template's pinned top bar, laid out in the arrangement given, which pins it at every text size
+    ///     while none of the template's content shows; none where it's empty.
     ///   - bottom: The app's pinned bottom bar, which draws its own surface, as an action bar does.
     ///   - banners: The app's banners, drawn as bars under the offline bar; none by default.
     ///   - backdrop: What the screen is drawn on in place of the theme's background surface, such as a wallpaper;
@@ -79,7 +83,7 @@ struct TemplateFrame<
         TemplateScreen(Events.self, loggedPhase: loggedPhase, refresh: refresh) { arrangement in
             phaseContent(arrangement)
         } top: { arrangement in
-            top(arrangement)
+            top(TemplateFrameLook.showsContent(phase) ? arrangement : arrangement.pinningTopBar())
         } bottom: {
             bottom
         } bars: {
@@ -267,10 +271,19 @@ struct TemplateSlot<Slot: View, Content: View>: View {
     }
 }
 
-/// What the frame reads to VoiceOver, and its words.
+/// What the frame reads to VoiceOver, its words, and in which phases it shows the template's own content.
 enum TemplateFrameLook {
     /// The frame: a container of the template's parts, so VoiceOver reads them in order and can skip past them.
     static let frame = ViewAccessibility(element: .container)
+
+    /// Whether the frame shows the template's own content in `phase`: loaded, or offline under its bar. Loading, it
+    /// shows placeholders in its place, and empty or failed, the app's content for them.
+    static func showsContent(_ phase: ContentPhase) -> Bool {
+        switch phase {
+        case .loaded, .offline: true
+        case .loading, .empty, .failed: false
+        }
+    }
 
     /// A column: a container, so VoiceOver reads one column through before the next.
     static let column = ViewAccessibility(element: .container)

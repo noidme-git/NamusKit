@@ -11,7 +11,8 @@ import SwiftUI
 ///
 /// - `pinnedRows`: rows above the rest that editing never selects, such as Archived or Requests.
 /// - `filters`: a pinned bar above the rows, such as segments, chips or a sort menu; at accessibility text sizes, at
-///   the top of the rows, scrolling with them, so large words never fill the screen.
+///   the top of the rows, scrolling with them, so large words never fill the screen. While there are no rows to show,
+///   loading, empty or failed, it stays pinned at every text size, so people can always change what they filter by.
 /// - `header`: a strip that scrolls with the rows, such as new matches above conversations.
 /// - `summary`: a side column beside the rows on a wide screen, and above the rows on a narrow one or at accessibility
 ///   text sizes, such as a cart's totals or a ratings summary.
@@ -81,7 +82,8 @@ public struct ListTemplate<
     ///   - loadMore: What asks for more rows when the end comes into view; nil when there's no more.
     ///   - rows: The rows, in `Section`s where they're grouped.
     ///   - pinnedRows: Rows above the rest that editing never selects. None by default.
-    ///   - filters: A pinned bar above the rows, scrolling with them at accessibility text sizes. None by default.
+    ///   - filters: A pinned bar above the rows, scrolling with them at accessibility text sizes while they show.
+    ///     None by default.
     ///   - header: A strip that scrolls with the rows, above them. None by default.
     ///   - summary: A side column on a wide screen, above the rows otherwise. None by default.
     ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
@@ -128,7 +130,8 @@ public struct ListTemplate<
     ///   - loadMore: What asks for more rows when the end comes into view; nil when there's no more.
     ///   - rows: The rows, in `Section`s where they're grouped.
     ///   - pinnedRows: Rows above the rest that editing never selects. None by default.
-    ///   - filters: A pinned bar above the rows, scrolling with them at accessibility text sizes. None by default.
+    ///   - filters: A pinned bar above the rows, scrolling with them at accessibility text sizes while they show.
+    ///     None by default.
     ///   - header: A strip that scrolls with the rows, above them. None by default.
     ///   - summary: A side column on a wide screen, above the rows otherwise. None by default.
     ///   - bar: A pinned bar at the bottom, such as what to do with the rows chosen while editing, which draws its
