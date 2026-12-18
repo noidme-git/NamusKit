@@ -6,8 +6,9 @@ import SwiftUI
 ///
 /// The app passes in everything as it has it; the kit adds nothing but this person's own Helpful while it's on, so the
 /// row never shows a rating, a name or a count the app didn't give. The rating is a whole number on the review's scale,
-/// from 1 to ``maximum``; one off the scale is drawn on it. The count of people it helped leaves this person out: the
-/// row counts them while their Helpful is on, so the count follows their tap at once.
+/// from 1 to ``maximum``; one off the scale is drawn on it. ``otherHelpfulCount`` leaves the person reading out: the
+/// row counts them while their Helpful is on, so the count follows their tap at once. Where the app's own count holds
+/// them, once they've said the review helped them, the app takes them away, as below.
 ///
 /// ```swift
 /// ReviewSummary(
@@ -19,7 +20,7 @@ import SwiftUI
 ///     date: review.createdAt,
 ///     verification: review.isVerifiedPurchase ? .purchase : nil,
 ///     photos: review.photos.map { GalleryItem(id: $0.id, image: $0.reference) },
-///     helpfulCount: review.helpfulVotes
+///     otherHelpfulCount: review.helpfulVotes - (review.isHelpfulToMe ? 1 : 0)
 /// )
 /// ```
 ///
@@ -44,8 +45,9 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
     public var verification: VerificationKind?
     /// The writer's photos and videos, in order.
     public var photos: [GalleryItem]
-    /// How many other people found it helpful, leaving out the person reading.
-    public var helpfulCount: Int
+    /// How many other people found it helpful, leaving out the person reading, whom the row counts while their
+    /// Helpful is on.
+    public var otherHelpfulCount: Int
     /// Whether the person reading has reported it.
     public var isReported: Bool
 
@@ -61,7 +63,8 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
     ///   - date: When it was written.
     ///   - verification: What the app verified about the writer; nothing by default.
     ///   - photos: The writer's photos and videos; none by default.
-    ///   - helpfulCount: How many other people found it helpful, leaving out the person reading; none by default.
+    ///   - otherHelpfulCount: How many other people found it helpful, leaving out the person reading; none by
+    ///     default.
     ///   - isReported: Whether the person reading has reported it; false by default.
     public init(
         id: String,
@@ -73,7 +76,7 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
         date: Date,
         verification: VerificationKind? = nil,
         photos: [GalleryItem] = [],
-        helpfulCount: Int = 0,
+        otherHelpfulCount: Int = 0,
         isReported: Bool = false
     ) {
         self.id = id
@@ -85,7 +88,7 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
         self.date = date
         self.verification = verification
         self.photos = photos
-        self.helpfulCount = helpfulCount
+        self.otherHelpfulCount = otherHelpfulCount
         self.isReported = isReported
     }
 }

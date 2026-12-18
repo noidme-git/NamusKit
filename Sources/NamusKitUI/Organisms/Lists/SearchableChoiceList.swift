@@ -8,6 +8,12 @@ import SwiftUI
 /// ``OptionSearchList`` and ``PeoplePicker`` are each one of these, with their own rows, spacing and log category:
 /// the search, the rule for choosing, the refusal at the limit with its haptic and announcement, and the entries each
 /// writes are this list's.
+///
+/// However long the list, it builds only the rows on screen: each option is one view, its row with the separator above
+/// it, so its stack stays lazy. It folds the options' words once each time they change, or the language does, and
+/// matches each keystroke against them as kept, rather than folding every option's words again. Where an option that
+/// doesn't stand alone has no words to be found by, it writes a warning with how many, as it appears and as that
+/// changes, since no search can show such an option.
 struct SearchableChoiceList<Option, Events, Accessory: View, Row: View>: View
 where Option: SearchableOption, Events: SearchableChoiceListEvents {
     private let title: Text
@@ -48,12 +54,14 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
     @EnvironmentLog private var log
     @State private var query: String
     @State private var refusals = 0
+    @State private var folded = FoldedSearchTerms()
 
     var body: some View {
         let chosen = selection.chosen
         let search = SearchQuery(query, locale: locale)
-        let rows = SearchableChoiceListLook.rows(options, query: search)
+        let rows = SearchableChoiceListLook.rows(options, query: search, folded: folded)
         let findsNothing = SearchableChoiceListLook.findsNothing(rows, query: search)
+        let unsearchable = SearchableChoiceListLook.unsearchableCount(options)
         VStack(alignment: .leading, spacing: spacing) {
             header(chosen: chosen)
             accessory
@@ -69,13 +77,27 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
                 choiceRow(row, isSelected: chosen.contains(row.option.id))
             }
         }
-        .viewAccessibility(SearchableChoiceListLook.accessibility(title: title))
+        .viewAccessibility(SearchableChoiceListLook.accessibility(title: title, selection: selection))
         .haptic(.warning, trigger: refusals)
         .onAppear {
             let events = Events(log: log)
             events.shown(optionCount: options.count)
+            if unsearchable > 0 {
+                events.unsearchable(count: unsearchable)
+            }
             if findsNothing {
                 events.nothingFound()
+            }
+        }
+        .onChange(of: SearchableChoiceListLook.searchTerms(of: options), initial: true) { _, terms in
+            folded = FoldedSearchTerms(terms, locale: locale)
+        }
+        .onChange(of: locale) { _, locale in
+            folded = FoldedSearchTerms(SearchableChoiceListLook.searchTerms(of: options), locale: locale)
+        }
+        .onChange(of: unsearchable) { _, count in
+            if count > 0 {
+                Events(log: log).unsearchable(count: count)
             }
         }
         .onChange(of: chosen.count) { _, count in

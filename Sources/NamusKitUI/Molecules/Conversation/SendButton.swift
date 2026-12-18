@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -102,17 +101,31 @@ public struct SendButton: View {
         onSchedule: (() -> Void)? = nil,
         onRecord: @escaping (RecordingEvent) -> Void = { _ in }
     ) {
+        self.init(mode: mode, onSend: onSend, onSchedule: onSchedule, onRecord: onRecord, gesture: SendButtonGesture())
+    }
+
+    /// The button, as the public initialiser makes it, its press and slide already at `gesture`, such as a locked
+    /// recording.
+    init(
+        mode: Mode,
+        onSend: @escaping () -> Void,
+        onSchedule: (() -> Void)?,
+        onRecord: @escaping (RecordingEvent) -> Void,
+        gesture: SendButtonGesture
+    ) {
         self.mode = mode
         self.onSend = onSend
         self.onSchedule = onSchedule
         self.onRecord = onRecord
+        _gesture = State(initialValue: gesture)
     }
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    @State private var gesture = SendButtonGesture()
+    @State private var gesture: SendButtonGesture
     @State private var size = CGSize.zero
     /// Whether a touch is down: it turns false whenever a touch ends, also where the system took it and `onEnded`
     /// never runs.
@@ -183,7 +196,7 @@ public struct SendButton: View {
             }
             guard var words = SendButtonLook.announcement(for: output) else { continue }
             words.locale = locale
-            AccessibilityNotification.Announcement(String(localized: words)).post()
+            announcer.announce(String(localized: words))
         }
     }
 

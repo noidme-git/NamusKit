@@ -99,20 +99,25 @@ struct CommonSampleView: View {
                 .confirmsOpeningLinks(LinkConfirmation.always)
         case .notificationRow:
             NotificationRow(
-                Text(verbatim: "Asha accepted your interest"),
+                Text(verbatim: "Meera replied to your comment"),
                 id: "1",
                 date: Self.notified,
                 isUnread: true,
                 thumbnail: ImageReference(id: "photo")
             ) {
-                Avatar("Asha")
+                Avatar("Meera")
             } onOpen: {
             } onDelete: {
             }
             .frame(width: Self.width)
         case .notificationRowRead:
-            NotificationRow(Text(verbatim: "Your order has shipped"), id: "2", date: Self.notified, isUnread: false) {
-                IconTile(Icon(systemImage: "shippingbox.fill"), fill: .accent)
+            NotificationRow(
+                Text(verbatim: "Your booking for Saturday is confirmed"),
+                id: "2",
+                date: Self.notified,
+                isUnread: false
+            ) {
+                IconTile(Icon(systemImage: "calendar"), fill: .accent)
             } onOpen: {
             } onDelete: {
             }

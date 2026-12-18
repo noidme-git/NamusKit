@@ -49,9 +49,11 @@ public struct JumpButton: View {
         .controlSize(tokens.resolvedControlSize)
         .overlay(alignment: .top) {
             if newCount > 0 {
+                // A mark on the button, never a target of its own: where it covers the button, a tap is the button's.
                 Badge(count: newCount, tone: tokens.resolvedBadgeTone)
                     .alignmentGuide(.top) { dimensions in dimensions[VerticalAlignment.center] }
                     .viewAccessibility(.hidden)
+                    .allowsHitTesting(false)
             }
         }
         .viewAccessibility(JumpButtonLook.accessibility(newCount: newCount))

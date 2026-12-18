@@ -246,16 +246,16 @@ enum KitWords {
         )
     }
 
-    /// "Save": the action that keeps something, such as a message being edited, or a product among the person's saved
-    /// ones.
+    /// "Save", keyed as the send button's: the action that keeps the changes to a message being edited. The English
+    /// alone also names keeping a product among the person's saved ones, ``ProductCardLook/save``.
     static var save: LocalizedStringResource {
         LocalizedStringResource(
-            "Save",
+            "send-button.save",
+            defaultValue: "Save",
             bundle: #bundle,
             comment: """
-                The name of a button, a toggle or an action that keeps something: the button that saves a message \
-                being edited; and, on a product's card, the heart that saves the product among the person's saved \
-                ones, as a wishlist does, which VoiceOver also offers as an action.
+                The name of the button, and its VoiceOver action, that keeps the changes to a message being edited, \
+                where the send button is while there's no edit.
                 """
         )
     }

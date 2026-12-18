@@ -41,8 +41,10 @@ struct SwipeActionButton: View {
         }
         .overlay(alignment: .topTrailing) {
             if let quota = action.quota {
+                // A mark on the button, never a target of its own: a tap on it is the button's.
                 SwipeActionQuotaBadge(quota: quota, tone: tone)
                     .viewAccessibility(.hidden)
+                    .allowsHitTesting(false)
             }
         }
         // While the ring shows, the button takes its room, so the bar's check that its row fits counts it.

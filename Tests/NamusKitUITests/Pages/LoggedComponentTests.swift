@@ -169,7 +169,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case swatchPicker
     /// ``FilterBar``: the filters opened, tokens removed, all cleared, and how many apply.
     case filterBar
-    /// ``FacetSection``: each change of a facet's choice, Clear, and a searchable facet's list showing and going.
+    /// ``FacetSection``: each change of a facet's choice, Clear, a toggle facet's switch turned, and a searchable
+    /// facet's list showing and going.
     case facetSection
     /// ``Carousel``: each page it settles on, and the pages people swipe to.
     case carousel
@@ -185,8 +186,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case zoomableImage
     /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
     case productCard
-    /// ``CartRow``: saved for later, moved to the cart and removed, with how; a line that can't be bought, a changed
-    /// price.
+    /// ``CartRow``: saved for later, moved to the cart and removed; a line that can't be bought, a changed price.
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker
@@ -194,7 +194,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case deliveryCheck
     /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
     case productGallery
-    /// ``ReviewRow``: Helpful turned on and off, photos opened and reports, with the review redacted.
+    /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
     case reviewRow
     /// ``CardStack``: each swipe and undo, with how and the card redacted, a drag's start, arming and return, asks for
     /// more, and the deck emptied.

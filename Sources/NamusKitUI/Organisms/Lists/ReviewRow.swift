@@ -7,7 +7,10 @@ import SwiftUI
 /// The row draws the app's ``ReviewSummary`` as it is: the rating as a ``RatingIndicator``'s symbols, the title, then
 /// the writer, the date and a ``VerificationBadge`` with its words; the words cut to a few lines with "Read more"; and
 /// the photos in a strip of small pictures. A tap on a photo shows the review's photos full screen, from that one, to
-/// zoom into and to change between. Given `isHelpful`, a "Helpful" chip counts the person among those the review
+/// zoom into and to change between. A tap on a video asks the app to play it, through `onPlayVideo`, as a
+/// ``ProductGallery``'s page does; without it, a video's frame shows full screen as a photo does. Full screen plays
+/// nothing, even given `onPlayVideo`: a video chosen there shows as its frame, and a hidden one opens there with its
+/// lock, never asking the app to play it. Given `isHelpful`, a "Helpful" chip counts the person among those the review
 /// helped while it's on, and the count, "12 people found this helpful", follows at once. Given `onReport`, a "Report"
 /// button asks the app to report it; once the app says the person has, "Reported" takes its place.
 ///
@@ -19,18 +22,20 @@ import SwiftUI
 ///
 /// - States: with or without a title, words or photos; verified or not; helpful to others, and to this person;
 ///   reported.
-/// - Interactions: "Read more" and "Read less"; Helpful on and off; a tap on a photo, which opens it full screen;
-///   Report.
+/// - Interactions: "Read more" and "Read less"; Helpful on and off; a tap on a photo, which opens it full screen, or
+///   on a video, which the app plays where it can; Report.
 ///
 /// VoiceOver reads the rating, the title, the writer, the date and the badge as one heading, so the headings rotor
-/// moves from review to review; then the words whole, each photo as a button with its place, "2 of 3", the count,
-/// Helpful as a toggle, and Report. Each control is its own element, which Voice Control and Full Keyboard Access reach
-/// by its name. The words wrap at every text size, the parts under the rating and the buttons wrap onto the next line
-/// where they don't fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. Its
-/// spacing and its photos come from ``ReviewRowTokens`` and the theme.
+/// moves from review to review; then the words whole; each photo as a button read as a gallery's small picture is,
+/// by its kind, its image's label and its place, "Photo, The shirt, worn, 2 of 3"; the count, Helpful as a toggle,
+/// and Report. Each control is its own element, which Voice Control and Full Keyboard Access reach by its name. The
+/// words wrap at every text size, the parts under the rating and the buttons wrap onto the next line where they don't
+/// fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. Its spacing and its photos
+/// come from ``ReviewRowTokens`` and the theme.
 ///
-/// It writes to the log under "ui.review-row", at info: a person turning Helpful on or off, opening a photo, with its
-/// index, and tapping Report, each with the review's identifier redacted. Never its words, its writer or its photos.
+/// It writes to the log under "ui.review-row", at info: a person turning Helpful on or off, opening a photo or asking
+/// to play a video, with its index, and tapping Report, each with the review's identifier redacted. Never its words,
+/// its writer or its photos.
 /// Its parts write their own: the words shown whole or cut, the chip's taps, the photos' loads and zooms.
 ///
 /// Don't use it for what something was rated in sum: that's a ``RatingBreakdown``. Don't use it to write a review:
@@ -46,6 +51,7 @@ public struct ReviewRow: View {
     @Binding private var isHelpful: Bool
     private let offersHelpful: Bool
     private let onReport: (() -> Void)?
+    private let onPlayVideo: ((Int) -> Void)?
 
     /// Creates a review's row.
     ///
@@ -55,11 +61,19 @@ public struct ReviewRow: View {
     ///     default, shows no chip, as on the person's own review.
     ///   - onReport: What Report does, such as opening the app's report form; nil, the default, shows no Report, as on
     ///     the person's own review.
-    public init(_ review: ReviewSummary, isHelpful: Binding<Bool>? = nil, onReport: (() -> Void)? = nil) {
+    ///   - onPlayVideo: Plays the video at an index of the review's photos, as the app plays videos; nil, the default,
+    ///     shows a video's frame full screen as a photo.
+    public init(
+        _ review: ReviewSummary,
+        isHelpful: Binding<Bool>? = nil,
+        onReport: (() -> Void)? = nil,
+        onPlayVideo: ((Int) -> Void)? = nil
+    ) {
         self.review = review
         _isHelpful = isHelpful ?? .constant(false)
         offersHelpful = isHelpful != nil
         self.onReport = onReport
+        self.onPlayVideo = onPlayVideo
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -83,7 +97,10 @@ public struct ReviewRow: View {
                     side: metrics.photoSide,
                     spacing: metrics.photoSpacing
                 ) { index in
-                    openPhoto(index, events: events)
+                    ReviewRowLook.open(index, of: review, onPlayVideo: onPlayVideo, events: events) { index in
+                        shownPhoto = index
+                        isShowingPhotos = true
+                    }
                 }
             }
             footer(events: events)
@@ -159,13 +176,6 @@ public struct ReviewRow: View {
             }
         }
     }
-
-    /// Shows the review's photos full screen, from the one at `index`, written first.
-    private func openPhoto(_ index: Int, events: ReviewRowEvents) {
-        events.photoOpened(id: review.id, index: index)
-        shownPhoto = index
-        isShowingPhotos = true
-    }
 }
 
 #Preview("Review row") {
@@ -182,7 +192,7 @@ public struct ReviewRow: View {
             GalleryItem(id: "worn", image: ImageReference(id: "worn")),
             GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(12)))
         ],
-        helpfulCount: 12
+        otherHelpfulCount: 12
     )
     ThemesPreview {
         ReviewRow(review, isHelpful: $isHelpful) {}

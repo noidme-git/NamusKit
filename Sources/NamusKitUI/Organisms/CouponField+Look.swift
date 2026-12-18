@@ -99,7 +99,8 @@ enum CouponFieldLook {
     }
 
     /// Runs the app's `apply` with `code`. Where it throws, writes the failure to `events` and announces it in `locale`
-    /// through `announcer`; a check cancelled because the field went away is neither. Returns whether it failed.
+    /// through `announcer`; a check cancelled because the field went away is neither, however the check reports it
+    /// (``AwaitedWork/wasCancelled(_:)``). Returns whether it failed.
     @MainActor
     static func run(
         _ apply: @MainActor (String) async throws -> Void,
@@ -111,9 +112,8 @@ enum CouponFieldLook {
         do {
             try await apply(code)
             return false
-        } catch is CancellationError {
-            return false
         } catch {
+            guard !AwaitedWork.wasCancelled(error) else { return false }
             events.applyFailed(error)
             announcer.announce(SpokenTitle.resource(failedWords).resolved(in: locale))
             return true

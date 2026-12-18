@@ -1,0 +1,54 @@
+import SwiftUI
+
+/// What a chip group shows of its limit and of its options' counts, and what VoiceOver and Voice Control hear of them.
+enum ChipGroupLook {
+    /// What VoiceOver hears of the group: a container named by its title, whose chips keep their own elements.
+    static func accessibility(title: Text) -> ViewAccessibility {
+        ViewAccessibility(element: .container, label: .words(.given(title)))
+    }
+
+    /// What VoiceOver hears of a chip besides its title, as a toggle: "Unavailable" as its value where its option can't
+    /// be had now, as a swatch picker's colour that can't be had reads; nothing more otherwise. A chip that shows its
+    /// option's count reads it after the title, "Navy, 12", so Voice Control answers to `countedTitle`, the title
+    /// alone, as people say it. One value either way, so a chip keeps its identity, and VoiceOver's focus, as its
+    /// option comes and goes.
+    static func chipAccessibility(isUnavailable: Bool, countedTitle: Text? = nil) -> ViewAccessibility {
+        ViewAccessibility(
+            value: isUnavailable ? .kit(KitWords.unavailable) : nil,
+            inputLabels: countedTitle.map { [.given($0)] } ?? []
+        )
+    }
+
+    /// The look of an option's count after its title in a chip: the secondary role, at the size of the chip's title,
+    /// so it reads as quieter than the title, in the palette's quieter text colour, which reads on a chip's surface
+    /// whether it's chosen or not.
+    static func countLook(in theme: ResolvedTheme) -> TextLook {
+        TextLook(.secondary, textStyle: ChipMetrics(theme.components.chip, in: theme).text.textStyle)
+    }
+
+    /// Whether the chip for `option` takes taps: an enabled option's always does, and a disabled one's only while it's
+    /// chosen, so a person can clear it, though not choose it again
+    /// (``ChoosableOption/chosen(afterToggling:in:options:allowsMultiple:)``).
+    static func isTakingTaps(_ option: FilterFacet.Option, chosen: Set<String>) -> Bool {
+        option.isEnabled || chosen.contains(option.id)
+    }
+
+    /// "3 of 5": how many are chosen of the most that may be.
+    static func count(_ chosen: Int, of limit: Int) -> Text {
+        KitWords.part(Text(chosen, format: .number), of: Text(limit, format: .number))
+    }
+}
+
+/// A chip group's spacing where it's drawn: its tokens over the theme's.
+struct ChipGroupMetrics: Hashable {
+    /// The space between chips on a line, and under the title.
+    let spacing: CGFloat
+    /// The space between lines of chips.
+    let lineSpacing: CGFloat
+
+    /// The metrics of a chip group with `tokens` in `theme`.
+    init(_ tokens: ChipGroupTokens, in theme: ResolvedTheme) {
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
+        lineSpacing = TokenSafety.spacing(tokens.lineSpacing, in: theme, standard: spacing)
+    }
+}

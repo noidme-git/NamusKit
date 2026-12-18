@@ -150,6 +150,8 @@ enum ZoomSource: Hashable, Sendable, CaseIterable {
     case doubleTap
     /// VoiceOver's swipes and escape.
     case accessibility
+    /// A key: plus, minus or Escape.
+    case keyboard
     /// A swipe down.
     case swipe
 }
@@ -157,16 +159,52 @@ enum ZoomSource: Hashable, Sendable, CaseIterable {
 /// A zoomable image's rules and what VoiceOver hears of it: pure value code, and the seam its swipe and VoiceOver's
 /// escape call to close it.
 enum ZoomableImageLook {
-    /// What an accessibility action asks of the image.
+    /// What an accessibility action or a key asks of the image.
     enum Action: Hashable, Sendable {
-        /// A swipe up or down: the next magnification that way.
+        /// A swipe up or down, or plus or minus: the next magnification that way.
         case zoom(StepDirection)
-        /// VoiceOver's escape: close.
+        /// VoiceOver's escape, or the Escape key: close.
         case dismiss
+        /// "Try Again", once the picture failed to load: load it again.
+        case retry
     }
 
     /// The magnification a double tap zooms to, where the most allows it: twice.
     static let doubleTapScale: CGFloat = 2
+
+    /// The keys a keyboard zooms and closes the picture with: plus, and equals, which shares its key, minus, and
+    /// Escape.
+    static let keys: Set<KeyEquivalent> = ["+", "=", "-", .escape]
+
+    /// What `key` asks of the picture: plus or equals a step in and minus a step out, as VoiceOver's swipes do, and
+    /// Escape closing it where the app can close it (`canDismiss`); nil for a key it leaves to the views around it.
+    static func action(for key: KeyEquivalent, canDismiss: Bool) -> Action? {
+        switch key {
+        case "+", "=": .zoom(.increment)
+        case "-": .zoom(.decrement)
+        case .escape: canDismiss ? .dismiss : nil
+        default: nil
+        }
+    }
+
+    /// Whether the picture takes drags: while it's zoomed, to move it, and where the app can close it (`canDismiss`),
+    /// to pull it down. Else a drag has nothing to do here, and goes to the views around it, such as a viewer's pages.
+    static func takesDrags(isZoomed: Bool, canDismiss: Bool) -> Bool {
+        isZoomed || canDismiss
+    }
+
+    /// How many times its frame a picture is drawn at, for its load, where its zoom is in `band`, the band it settled
+    /// in or a pinch began in: the top of the band, and never past `maximum`, so the loader is asked for a sharper
+    /// picture once a zoom settles, and only where the band changed, never on each frame of a pinch.
+    static func drawScale(in band: ZoomBand, maximum: CGFloat) -> CGFloat {
+        let top: CGFloat = switch band {
+        case .fit: 1
+        case .upToTwice: 2
+        case .upToFourTimes: 4
+        case .beyondFourTimes: maximum
+        }
+        return min(top, max(maximum, 1))
+    }
 
     /// The magnifications VoiceOver's swipes step through: fitting, twice, and the most.
     static func levels(maximum: CGFloat) -> [CGFloat] {
@@ -181,13 +219,20 @@ enum ZoomableImageLook {
         return distance > height / 5 || predicted > height * 2 / 5
     }
 
-    /// What VoiceOver hears of the picture at `zoom`: the picture as it reads, with how far it's magnified as a
-    /// percentage, "200%", for its value; adjustable, a swipe up or down zooming in or out a step; and, where the app
-    /// can close it (`canDismiss`), VoiceOver's escape closing it.
-    static func accessibility(zoom: ZoomGeometry, canDismiss: Bool) -> ViewAccessibility {
-        ViewAccessibility(
-            element: .combined,
+    /// What VoiceOver hears of the picture at `zoom`, showing as `picture` reads it: one element, an image, named by
+    /// the picture's label, or "Photo" where the app gave none, then why it doesn't show yet, "Loading", "Couldn't
+    /// load" or "Hidden"; how far it's magnified as a percentage, "200%", for its value; adjustable, a swipe up or
+    /// down zooming in or out a step; "Try Again" among its actions once the picture failed to load; and, where the
+    /// app can close it (`canDismiss`), VoiceOver's escape closing it.
+    static func accessibility(zoom: ZoomGeometry, canDismiss: Bool, picture: LoadedImageReading) -> ViewAccessibility {
+        let photo = Text(ContentKind.photoWords)
+        let words = picture.label == nil ? [photo] + picture.words : picture.words
+        return ViewAccessibility(
+            element: .ignoringParts,
+            label: .words(.given(SpokenList.joined(words) ?? photo)),
             value: .formatted(Double(zoom.scale), format: percent),
+            traits: .isImage,
+            actions: picture.actions(retry: Action.retry),
             adjustment: ViewAccessibility.Adjustment(
                 increment: Action.zoom(.increment),
                 decrement: Action.zoom(.decrement)

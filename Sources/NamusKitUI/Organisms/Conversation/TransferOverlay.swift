@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -26,7 +25,9 @@ import SwiftUI
 ///
 /// VoiceOver reads it as one button: "Download, 2.4 MB", "Cancel download, 40 percent", "Cancel download, Waiting" or
 /// "Try Again"; a double tap does what the button shows. Voice Control answers to the button's words. It announces
-/// when a transfer finishes or fails, as "Download complete" or "Download failed". It takes taps over at least
+/// the end of a transfer a person started, stopped or tried again with its button, as "Download complete" or
+/// "Download failed"; one the app runs on its own, such as photos it downloads as they arrive, ends without a word, so
+/// a conversation's downloads never break into what VoiceOver reads. It takes taps over at least
 /// ``HitArea/minimumSize``, and the button shows the theme's focus ring.
 ///
 /// It writes to the log under "ui.transfer-overlay": at info, each tap, as download, send, cancel or retry; at debug,
@@ -79,7 +80,10 @@ public struct TransferOverlay: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
+    /// Whether a person acted on the transfer with its button since it last ended.
+    @State private var following = TransferFollowing()
 
     /// The overlay, or nothing once the transfer is complete.
     public var body: some View {
@@ -137,8 +141,9 @@ public struct TransferOverlay: View {
         return drawn
     }
 
-    /// What a tap on the button does: writes it, then runs it.
+    /// What a tap on the button does: follows the transfer for the person, writes the tap, then runs it.
     private func tap(_ action: TransferOverlayLook.Action) {
+        following.tapped()
         Self.perform(action, direction: direction, events: TransferOverlayEvents(log: log)) { action in
             switch action {
             case .start: onStart()
@@ -148,14 +153,14 @@ public struct TransferOverlay: View {
         }
     }
 
-    /// Writes a change of phase, and announces a transfer that finished or failed.
+    /// Writes a change of phase, and announces a transfer the person acted on that finished or failed.
     private func phaseChanged(from previous: TransferOverlayLook.Phase, to phase: TransferOverlayLook.Phase) {
         TransferOverlayEvents(log: log).phaseChanged(phase)
-        guard var words = TransferOverlayLook.announcement(from: previous, to: phase, direction: direction) else {
+        guard var words = following.step(from: previous, to: phase, direction: direction) else {
             return
         }
         words.locale = locale
-        AccessibilityNotification.Announcement(String(localized: words)).post()
+        announcer.announce(String(localized: words))
     }
 
     /// What the button's `action` does: writes it to `events`, then hands it to `run`, which runs the app's closure

@@ -101,8 +101,10 @@ struct MediaGridTests {
                 .frame(width: 360)
                 .log(log.log)
         )
-        let photo = MediaThumbnailLook.accessibility(kind: .photo, viewOnce: nil)
-        let video = MediaThumbnailLook.accessibility(kind: .video(length: .seconds(42)), viewOnce: nil)
+        // Drawn with no loader, each thumbnail reads as still loading; none of the fixtures' pictures has a label.
+        let picture = LoadedImageReading(.loading, of: ImageReference(id: "any"), hasLoader: false)
+        let photo = MediaThumbnailLook.accessibility(kind: .photo, picture: picture)
+        let video = MediaThumbnailLook.accessibility(kind: .video(length: .seconds(42)), picture: picture)
         #expect(grid.applied.count { $0 == photo } == 4)
         #expect(grid.applied.count { $0 == video } == 1)
         #expect(grid.applied.count { $0 == SectionHeaderLook.titleAccessibility } == 2, "each section a heading")

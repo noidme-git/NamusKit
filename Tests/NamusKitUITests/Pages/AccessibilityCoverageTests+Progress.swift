@@ -153,7 +153,10 @@ extension AccessibilityCoverageTests {
         case .filterBar:
             .element(FilterBarLook.filtersAccessibility(applied: 2))
         case .optionSearchList:
-            .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue")))
+            .element(SearchableChoiceListLook.accessibility(
+                title: Text(verbatim: "Mother tongue"),
+                selection: .multiple(.constant(["hindi", "tamil"]), limit: 3)
+            ))
         case .optionSearchListSingle:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
         case .optionSearchListGrouped:
@@ -168,10 +171,15 @@ extension AccessibilityCoverageTests {
                 .lower,
                 title: Text(verbatim: "Price"),
                 value: 1_000,
-                format: FacetValueStyle(.currency(code: "INR"))
+                format: FacetValueStyle(.currency(code: "INR"), reading: .spoken)
             ))
         case .facetSectionRating:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .facetSectionCounts:
+            // Each chip reads its count after its title, and Voice Control answers to the title alone.
+            .element(ChipGroupLook.chipAccessibility(isUnavailable: false, countedTitle: Text(verbatim: "Cotton")))
+        case .facetSectionToggle:
+            .system("A toggle facet is the system's switch, named by the facet's title, with no heading above it")
         case .facetSectionSearchable:
             .element(FacetSectionLook.listAccessibility(title: Text(verbatim: "Mother tongue"), summary: .several(2)))
         case .filterSheet:
@@ -240,10 +248,9 @@ extension AccessibilityCoverageTests {
             productCard(offers: [.unsave], isSaved: true)
         case .productCardLoading:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
-        case .cartRow, .cartRowOutOfStock:
-            .element(CartRowLook.accessibility(offers: [.saveForLater, .remove]))
-        case .cartRowSaved:
-            .element(CartRowLook.accessibility(offers: [.moveToCart, .remove]))
+        case .cartRow, .cartRowOutOfStock, .cartRowSaved:
+            // A group: the words as one element, then the stepper, then each button as its own.
+            .element(CartRowLook.wordsAccessibility)
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)

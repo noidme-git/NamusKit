@@ -3,14 +3,6 @@ import SwiftUI
 
 /// What a product gallery is called, what a tap on a page does, and what a tap on a small picture does.
 enum ProductGalleryLook {
-    /// What a tap on a page does.
-    enum Opening: Equatable {
-        /// Asks the app to play the video.
-        case playVideo
-        /// Shows the photos full screen, from this one.
-        case showFullScreen
-    }
-
     /// "Photos": VoiceOver's name for a gallery's pages.
     static var titleWords: LocalizedStringResource {
         LocalizedStringResource(
@@ -23,18 +15,37 @@ enum ProductGalleryLook {
         )
     }
 
-    /// What a tap on `item`'s page does: a video plays where the app can play it; anything else, or a video the app
-    /// can't play, shows full screen.
-    static func opening(_ item: GalleryItem, canPlayVideo: Bool) -> Opening {
-        item.kind.isVideo && canPlayVideo ? .playVideo : .showFullScreen
+    /// What a tap on `item`'s page does, by the item's one rule (``GalleryItem/opening(canPlayVideo:)``): a video the
+    /// app plays is written and asked of `onPlayVideo`, by its index among `items`; anything else is written and shows
+    /// full screen, through `showFullScreen`, from that index. An item no longer among `items` opens nothing.
+    static func open(
+        _ item: GalleryItem,
+        in items: [GalleryItem],
+        onPlayVideo: ((Int) -> Void)?,
+        events: ProductGalleryEvents,
+        showFullScreen: () -> Void
+    ) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        switch item.opening(canPlayVideo: onPlayVideo != nil) {
+        case .playVideo:
+            events.videoTapped(index: index)
+            onPlayVideo?(index)
+        case .showFullScreen:
+            events.fullScreenShown(index: index)
+            showFullScreen()
+        }
     }
 
-    /// What a tap on the small picture at `index` does: writes it, then shows that picture.
-    static func tapThumbnail(_ index: Int, selection: Binding<Int>, events: ProductGalleryEvents) {
+    /// What a tap on the small picture at `index` does: writes it, then shows that picture, counting a move in
+    /// `moves` for the selection haptic where that changes the page, as a tap on the indicator does.
+    static func tapThumbnail(
+        _ index: Int,
+        selection: Binding<Int>,
+        events: ProductGalleryEvents,
+        moves: inout PositionMoves
+    ) {
         events.thumbnailTapped(index: index)
-        if selection.wrappedValue != index {
-            selection.wrappedValue = index
-        }
+        moves.move(selection, to: index)
     }
 }
 
@@ -42,7 +53,7 @@ enum ProductGalleryLook {
 struct ProductGalleryMetrics: Hashable {
     /// The space between the pages and the strip of small pictures.
     let spacing: CGFloat
-    /// The side of each small picture.
+    /// The side of each small picture, never under the minimum tap area.
     let thumbnailSide: CGFloat
     /// The space between small pictures.
     let thumbnailSpacing: CGFloat
@@ -50,7 +61,7 @@ struct ProductGalleryMetrics: Hashable {
     /// The metrics of a gallery with `tokens` in `theme`.
     init(_ tokens: ProductGalleryTokens, in theme: ResolvedTheme) {
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
-        thumbnailSide = TokenSafety.spacing(tokens.thumbnailSide, in: theme, standard: theme.sizes.controlSide(.large))
+        thumbnailSide = ThumbnailStripLook.side(tokens.thumbnailSide, in: theme)
         thumbnailSpacing = TokenSafety.spacing(tokens.thumbnailSpacing, in: theme, standard: theme.spacing.xSmall)
     }
 }

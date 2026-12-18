@@ -204,7 +204,7 @@ struct ProductCardTests {
     @Test("Its lengths, its photo's shape and how many swatches it shows come from its tokens, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
-        let standard = ProductCardMetrics(ProductCardTokens(), in: theme)
+        let standard = ProductCardMetrics(ProductCardTokens(), in: theme, textScale: 1)
         #expect(standard.spacing == theme.spacing.xSmall)
         #expect(standard.padding == theme.spacing.small)
         #expect(standard.imageAspectRatio == 1)
@@ -220,7 +220,8 @@ struct ProductCardTests {
                 maximumSwatches: 2,
                 saveTone: .danger
             ),
-            in: theme
+            in: theme,
+            textScale: 1
         )
         #expect(custom.spacing == TokenSafety.length((6 * theme.density.scale).rounded()))
         #expect(custom.padding == TokenSafety.length((10 * theme.density.scale).rounded()))
@@ -228,7 +229,11 @@ struct ProductCardTests {
         #expect(custom.listImageSide == TokenSafety.length((72 * theme.density.scale).rounded()))
         #expect(custom.maximumSwatches == 2)
         #expect(custom.saveTone == .danger)
-        let odd = ProductCardMetrics(ProductCardTokens(imageAspectRatio: -1, maximumSwatches: -3), in: theme)
+        let odd = ProductCardMetrics(
+            ProductCardTokens(imageAspectRatio: -1, maximumSwatches: -3),
+            in: theme,
+            textScale: 1
+        )
         #expect(odd.imageAspectRatio == 1, "a shape that can't be drawn keeps the square")
         #expect(odd.maximumSwatches == 0)
     }

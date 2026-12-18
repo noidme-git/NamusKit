@@ -123,10 +123,11 @@ struct VoiceClipPlayerTests {
         ])
     }
 
-    @Test("A clip that fails to load writes a warning once, and its state changes at debug")
+    @Test("A clip that fails to load says so once, through the announcer, and writes a warning once; state at debug")
     func failure() {
         let sink = InMemoryLogSink()
         let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        let heard = HeardAnnouncements()
         func player(_ state: PlaybackState) -> some View {
             VoiceClipPlayer(
                 levels: [0.3, 0.9],
@@ -138,11 +139,13 @@ struct VoiceClipPlayerTests {
                 onPlay: {},
                 onPause: {}
             )
+            .environment(\.announcer, Announcer { heard.announce($0) })
             .log(log)
         }
         let stage = Stage(player(.loading))
         stage.show(player(.failed))
         stage.show(player(.failed))
+        #expect(heard.words == ["Couldn't play"])
         let own = sink.entries.filter { $0.category == VoiceClipPlayerEvents.category }
         #expect(own.map(\.message) == ["stateChanged state=failed", "loadFailed"])
         #expect(own.map(\.level) == [.debug, .warning])

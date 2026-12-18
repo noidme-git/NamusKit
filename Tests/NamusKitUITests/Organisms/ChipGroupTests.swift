@@ -105,6 +105,26 @@ struct ChipGroupTests {
         #expect(applied.contains(.hidden), "the visible title, read once, as the group's name")
     }
 
+    /// A chip drew its option's title alone, so the counts an app gave a facet's options never showed.
+    @Test("An option's count shows after its title in its chip, read with it, and Voice Control answers to the title")
+    func counts() {
+        let options = [
+            FilterFacet.Option(id: "navy", title: Text(verbatim: "Navy"), count: 12),
+            FilterFacet.Option(id: "olive", title: Text(verbatim: "Olive"))
+        ]
+        let view = ChipGroup(String("Colour"), options: options, selection: .constant([]))
+        let applied = AppliedAccessibilityReading.values(in: view)
+        let counted = ChipGroupLook.chipAccessibility(isUnavailable: false, countedTitle: Text(verbatim: "Navy"))
+        #expect(applied.contains(counted), "Voice Control answers to the counted chip's title")
+        #expect(AccessibilityWords(counted).inputLabels == ["Navy"])
+        #expect(applied.contains(CountText.accessibility(12, noun: nil)), "the count, read in the chip's own label")
+        #expect(applied.contains(ChipGroupLook.chipAccessibility(isUnavailable: false)), "a chip with no count")
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        let look = ChipGroupLook.countLook(in: theme)
+        #expect(look.coloring == .secondary, "quieter than the title")
+        #expect(look.textStyle == ChipMetrics(theme.components.chip, in: theme).text.textStyle, "at the title's size")
+    }
+
     /// A chip is the kit's chip toggle, which Voice Control names by its title and the keyboard's focus rings in the
     /// chip's shape (``FocusRingTests/chipRing(shape:)``); its tap area is the control minimum.
     @Test("Each chip is a control Voice Control names by its title, which takes the keyboard's focus ring")
@@ -195,6 +215,13 @@ struct ChipGroupTests {
         }
         try ComponentScripts.expectNativeDigits(
             ChipGroup(String(sample.label), options: one, selection: .constant(["one"]), limit: 7),
+            sample: sample,
+            textSize: textSize
+        )
+        // An option's count, after its title in its chip.
+        let counted = [FilterFacet.Option(id: "one", title: Text(verbatim: sample.label), count: 12)]
+        try ComponentScripts.expectNativeDigits(
+            ChipGroup(String(sample.label), options: counted, selection: .constant(nil)),
             sample: sample,
             textSize: textSize
         )

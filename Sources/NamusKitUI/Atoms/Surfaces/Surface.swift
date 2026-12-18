@@ -40,27 +40,21 @@ extension View {
     /// Don't add a second background under or over it: the surface is the view's one background.
     ///
     /// - Made of: the material, fill, edge and height the theme gives the role.
-    /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``,
-    ///   ``AnswerCard``, ``AvatarStack``, ``Banner``, ``Bubble``,
-    ///   ``CardStack``, ``CardSurfaceButtonStyle``, ``CartRow``,
-    ///   ``CelebrationOverlay``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``,
-    ///   ``CodeField``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``,
-    ///   ``FacetSection``, ``FactList``, ``FilterBar``, ``FindBar``,
-    ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``,
-    ///   ``GatedContent``, ``HistogramRow``, ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``,
-    ///   ``MatchBreakdown``,
-    ///   ``MediaGrid``,
-    ///   ``MediaControls``, ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
-    ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``,
-    ///   ``PhotoSlotGrid``,
-    ///   ``PromotionList``,
-    ///   ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``,
-    ///   ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``, ``SearchField``,
-    ///   ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``,
-    ///   ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``, ``VerificationList``,
-    ///   ``VoiceClipPlayer``,
-    ///   `completionList(isPresented:items:edge:onChoose:row:)`,
-    ///   `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
+    /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AnswerCard``, ``AvatarStack``, ``Banner``,
+    ///   ``Bubble``, ``CardStack``, ``CardSurfaceButtonStyle``, ``CartRow``, ``CelebrationOverlay``, ``Chip``,
+    ///   ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``, ``CompletenessCard``, ``Composer``, ``CouponField``,
+    ///   ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``, ``FilterBar``, ``FindBar``,
+    ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``, ``IconButton``,
+    ///   ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MatchBreakdown``, ``MediaControls``, ``MediaGrid``,
+    ///   ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
+    ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PhotoSlotGrid``, ``PriceBreakdown``,
+    ///   ``ProductCard``, ``ProductGallery``, ``PromotionList``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``,
+    ///   ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``,
+    ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
+    ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``,
+    ///   ``TypingIndicator``, ``VerificationList``, ``VoiceClipPlayer``,
+    ///   `completionList(isPresented:items:edge:onChoose:row:)`, `concealed(_:label:)`,
+    ///   `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

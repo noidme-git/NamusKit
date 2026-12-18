@@ -42,6 +42,15 @@ struct TransferOverlayLook: Equatable {
             }
         }
 
+        /// Whether the transfer is under way: waiting its turn, or moving. Not started, failed, stopped and done are
+        /// at rest.
+        var isUnderWay: Bool {
+            switch self {
+            case .waiting, .transferring: true
+            case .notStarted, .failed, .cancelled, .complete: false
+            }
+        }
+
         /// The phase's name, as the log writes it.
         var name: String {
             switch self {
@@ -232,6 +241,35 @@ struct TransferOverlayLook: Equatable {
             bundle: #bundle,
             comment: "What VoiceOver announces when a photo, video or file the person sends fails to send."
         )
+    }
+}
+
+/// Whether a transfer overlay speaks for its transfer: from a person's tap on its button until the transfer comes to
+/// rest, so VoiceOver hears the end of a transfer the person started, stopped or tried again, and never of one the app
+/// runs on its own, such as photos it downloads as they arrive.
+struct TransferFollowing: Equatable {
+    /// Whether a person acted on the transfer since it last came to rest.
+    private(set) var isFollowing = false
+
+    /// A person tapped the overlay's button: download, send, stop or try again.
+    mutating func tapped() {
+        isFollowing = true
+    }
+
+    /// Follows the transfer from `previous` into `phase`, going `direction`: the words to announce where a person
+    /// acted on it and it finished or failed, nil otherwise. Once it comes to rest, it no longer follows it.
+    mutating func step(
+        from previous: TransferOverlayLook.Phase,
+        to phase: TransferOverlayLook.Phase,
+        direction: TransferOverlay.Direction
+    ) -> LocalizedStringResource? {
+        defer {
+            if !phase.isUnderWay {
+                isFollowing = false
+            }
+        }
+        guard isFollowing else { return nil }
+        return TransferOverlayLook.announcement(from: previous, to: phase, direction: direction)
     }
 }
 

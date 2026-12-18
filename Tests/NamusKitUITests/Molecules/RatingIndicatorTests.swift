@@ -118,6 +118,20 @@ struct RatingIndicatorTests {
         )
     }
 
+    /// A ten-step scale's symbols kept to one line wherever they were drawn, so at the accessibility sizes, or in a
+    /// narrow space, they drew past the view's edges.
+    @Test("Alone on their line, a ten-step scale's symbols wrap where they run out of room, rather than draw past it")
+    func tenStepsWrap() throws {
+        #expect(RatingIndicatorLook.symbolsWrap(.symbols, stacksContent: false))
+        #expect(RatingIndicatorLook.symbolsWrap(.full, stacksContent: true))
+        // Beside the numbers, on their baseline, the symbols keep to one line.
+        #expect(!RatingIndicatorLook.symbolsWrap(.full, stacksContent: false))
+        // Narrower than ten symbols at any text size, on the Mac and on a phone.
+        let outOfTen = RatingSummary(average: 9, count: 1, maximum: 10)
+        try ComponentScripts.expectInside(RatingIndicator(outOfTen, style: .symbols), textSize: .large, width: 100)
+        try ComponentScripts.expectInside(RatingIndicator(outOfTen), textSize: .accessibility5, width: 100)
+    }
+
     @Test("Its symbol, tone and spacing come from its tokens, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

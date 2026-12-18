@@ -38,21 +38,46 @@ struct SearchableChoiceListRow<Option: SearchableOption>: Identifiable {
 /// What a list people search shows for what's typed, what its taps do, and what VoiceOver hears of it: the one place
 /// for each, whichever list it is.
 enum SearchableChoiceListLook {
-    /// What VoiceOver hears of the list: a container named by its title, whose search and rows keep their own elements.
-    static func accessibility(title: Text) -> ViewAccessibility {
-        ViewAccessibility(element: .container, label: .words(.given(title)))
+    /// What VoiceOver hears of the list: a container named by its title, whose search and rows keep their own
+    /// elements, with how many `selection` holds as its value, such as "3 chosen", where any number may be chosen and
+    /// some are. Under a limit, the header's "3 of 5" says it; and one chosen alone is heard as selected in its row.
+    static func accessibility(title: Text, selection: OptionSelection<String>) -> ViewAccessibility {
+        let count = selection.chosen.count
+        let isCounted = selection.allowsMultiple && selection.limit == nil && count > 0
+        return ViewAccessibility(
+            element: .container,
+            label: .words(.given(title)),
+            value: isCounted ? .kit(KitWords.chosen(count)) : nil
+        )
     }
 
     /// The rows shown for `query`, in the app's order: every option that stands alone, so it can always be chosen,
-    /// and each other the query finds by its search terms.
+    /// and each other the query finds by its search terms, matched against them as `folded` holds them, folded once,
+    /// where it does. With nothing searched for, every option shows and no words are folded.
     static func rows<Option: SearchableOption>(
         _ options: [Option],
-        query: SearchQuery
+        query: SearchQuery,
+        folded: FoldedSearchTerms = FoldedSearchTerms()
     ) -> [SearchableChoiceListRow<Option>] {
         options.enumerated().compactMap { index, option in
-            guard option.isExclusive || query.finds(option.searchTerms) else { return nil }
-            return SearchableChoiceListRow(index: index, option: option)
+            let isFound = option.isExclusive || !query.isSearching
+                || query.finds(folded: folded.folded(option.searchTerms, at: index, in: query.locale))
+            return isFound ? SearchableChoiceListRow(index: index, option: option) : nil
         }
+    }
+
+    /// Each option's search terms, in the list's order: what the list folds once, each time they change.
+    static func searchTerms<Option: SearchableOption>(of options: [Option]) -> [[String]] {
+        options.map(\.searchTerms)
+    }
+
+    /// How many of `options` no search can find: those that don't stand alone and have no words to be found by, none
+    /// given or each only spaces, such as a person with an empty name and no other words. While anything is searched
+    /// for they never show, which is the app's mistake, so the list writes a warning.
+    static func unsearchableCount<Option: SearchableOption>(_ options: [Option]) -> Int {
+        options.count(where: { option in
+            !option.isExclusive && option.searchTerms.allSatisfy { $0.allSatisfy(\.isWhitespace) }
+        })
     }
 
     /// Whether the list says nothing was found: while something is searched for and it finds no option but those
@@ -109,10 +134,10 @@ enum SearchableChoiceListLook {
     }
 }
 
-/// What a list people search writes to the log, under its own category: how many options it has, each option a person
-/// chooses or clears, by its place among the app's options, one that stands alone chosen, "Clear all", refusals at the
-/// limit, how many are chosen, and a search that finds nothing. Never an option's words or identifier, or what was
-/// typed.
+/// What a list people search writes to the log, under its own category: how many options it has, how many no search
+/// can find, each option a person chooses or clears, by its place among the app's options, one that stands alone
+/// chosen, "Clear all", refusals at the limit, how many are chosen, and a search that finds nothing. Never an option's
+/// words or identifier, or what was typed.
 ///
 /// Each list declares its category, and gets these entries, the same for every list, from here.
 protocol SearchableChoiceListEvents {
@@ -127,6 +152,11 @@ extension SearchableChoiceListEvents {
     /// The list showed, with `optionCount` options.
     func shown(optionCount: Int) {
         log.notice("shown count=\(optionCount)")
+    }
+
+    /// `count` options can't be found by any search: they don't stand alone, and the app gave them no words.
+    func unsearchable(count: Int) {
+        log.warning("unsearchable count=\(count)")
     }
 
     /// A person chose the option at `index` among the app's options, or cleared it, as `isOn` says.

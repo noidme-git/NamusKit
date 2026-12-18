@@ -7,6 +7,14 @@ import SwiftUI
 /// ``run(_:code:events:locale:announcer:)``, ``tell(_:events:locale:announcer:)`` and ``change(events:)``, which
 /// write to the log and announce. None writes the postal code.
 enum DeliveryCheckLook {
+    /// What VoiceOver's activation of a delivery check's buttons asks for, as a tap does.
+    enum Action: Hashable, Sendable {
+        /// Check the code typed.
+        case check
+        /// Bring the field back to change the code checked.
+        case change
+    }
+
     /// What a tap on Check starts.
     enum Start: Equatable {
         /// Nothing: no code typed.
@@ -80,7 +88,8 @@ enum DeliveryCheckLook {
     }
 
     /// Runs the app's `check` of `code`. Where it throws, writes the failure to `events` and announces it in `locale`
-    /// through `announcer`; a check cancelled, as when the view went away, is neither.
+    /// through `announcer`; a check cancelled, as when the view went away, is neither, however the check reports it
+    /// (``AwaitedWork/wasCancelled(_:)``).
     @MainActor
     static func run(
         _ check: @MainActor (String) async throws -> Void,
@@ -92,9 +101,8 @@ enum DeliveryCheckLook {
         do {
             try await check(code)
             return .finished
-        } catch is CancellationError {
-            return .cancelled
         } catch {
+            guard !AwaitedWork.wasCancelled(error) else { return .cancelled }
             events.checkFailed(error)
             announcer.announce(SpokenTitle.resource(failedWords).resolved(in: locale))
             return .failed
@@ -130,9 +138,22 @@ enum DeliveryCheckLook {
         return facts
     }
 
-    /// What VoiceOver hears of the Check button: "In progress" as its value while the app checks.
+    /// What VoiceOver hears of the Check button: "In progress" as its value while the app checks. Activating it
+    /// checks, as a tap does.
     static func checkAccessibility(isChecking: Bool) -> ViewAccessibility {
-        ViewAccessibility(value: isChecking ? InProgressAnnouncement.value : nil)
+        ViewAccessibility(
+            value: isChecking ? InProgressAnnouncement.value : nil,
+            activation: ViewAccessibility.ActionValue(Action.check)
+        )
+    }
+
+    /// What VoiceOver hears of Change: its title, as the system reads a button. Activating it brings the field back, as
+    /// a tap does.
+    static let changeAccessibility = ViewAccessibility(activation: ViewAccessibility.ActionValue(Action.change))
+
+    /// What VoiceOver hears of the code checked: "Deliver to", then `code` a character at a time, as one element.
+    static func deliverToAccessibility(_ code: String) -> ViewAccessibility {
+        .reading(.given(deliverTo(code)))
     }
 }
 

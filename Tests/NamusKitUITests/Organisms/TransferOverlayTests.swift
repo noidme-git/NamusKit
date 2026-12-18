@@ -69,6 +69,43 @@ struct TransferOverlayTests {
         #expect(announced(.waiting, .transferring(progress: 0.1), .download) == nil)
     }
 
+    /// Every transfer that ended under an overlay was announced, the app's own downloads too: a conversation's photos
+    /// downloading as they arrived broke into what VoiceOver read, once each.
+    @Test("Only a transfer a person acted on announces its end; one the app runs on its own ends without a word")
+    func following() {
+        let english = Locale(identifier: "en_IN")
+        var following = TransferFollowing()
+        func step(_ previous: TransferState, _ next: TransferState, _ direction: TransferOverlay.Direction) -> String? {
+            following.step(
+                from: TransferOverlayLook.Phase(previous),
+                to: TransferOverlayLook.Phase(next),
+                direction: direction
+            )
+            .map { BuiltStrings.string($0, in: english) }
+        }
+        // The app downloads on its own: nothing is announced, its end included.
+        #expect(step(.notStarted(byteCount: nil), .waiting, .download) == nil)
+        #expect(step(.waiting, .transferring(progress: 0.5), .download) == nil)
+        #expect(step(.transferring(progress: 0.5), .complete, .download) == nil)
+        #expect(step(.transferring(progress: 0.5), .failed, .download) == nil)
+        // The person taps Download: its end is announced, once.
+        following.tapped()
+        #expect(step(.notStarted(byteCount: nil), .waiting, .download) == nil)
+        #expect(following.isFollowing, "a transfer under way is still the person's")
+        #expect(step(.transferring(progress: 0.9), .complete, .download) == "Download complete")
+        #expect(!following.isFollowing, "it follows no further than the end")
+        #expect(step(.complete, .failed, .download) == nil)
+        // Try Again after the app's own failure, on something the person sends.
+        following.tapped()
+        #expect(step(.failed, .transferring(progress: 0.1), .upload) == nil)
+        #expect(step(.transferring(progress: 0.1), .failed, .upload) == "Sending failed")
+        // Stop: the transfer comes to rest, and the app's restart after it is its own.
+        following.tapped()
+        #expect(step(.transferring(progress: 0.4), .cancelled, .download) == nil)
+        #expect(step(.cancelled, .waiting, .download) == nil)
+        #expect(step(.waiting, .complete, .download) == nil)
+    }
+
     @Test("A moving transfer's state is written once for each quarter, never its size or file")
     func phases() {
         #expect(TransferOverlayLook.Phase(.transferring(progress: 0.1)) == .transferring(quarter: 0))

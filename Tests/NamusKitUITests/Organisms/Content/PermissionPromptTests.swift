@@ -81,8 +81,53 @@ struct PermissionPromptTests {
         #expect(PermissionPromptLook.symbolAccessibility.isHidden)
     }
 
+    @Test("Its one action sits on the screen's action bar, which waits, reading In progress, while the system asks")
+    func bar() {
+        let ready = AppliedAccessibilityReading.values(in: Self.prompt(.notDetermined))
+        #expect(ready.contains(ActionBarLook.accessibility))
+        #expect(!ready.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        let asking = PermissionPrompt(
+            title: Text(verbatim: "Take photos"),
+            systemImage: "camera.fill",
+            status: .notDetermined,
+            reasons: EmptyView(),
+            request: {},
+            openSettings: {},
+            isAsking: true
+        )
+        .frame(width: 360, height: 640)
+        let waiting = AppliedAccessibilityReading.values(in: asking)
+        #expect(waiting.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        #expect(AccessibilityWords(ActionBarLook.buttonAccessibility(isLoading: true)).value == "In progress")
+        let settings = AppliedAccessibilityReading.values(in: Self.prompt(.denied))
+        #expect(settings.contains(ActionBarLook.accessibility), "Open Settings on the same bar")
+        let allowed = AppliedAccessibilityReading.values(in: Self.prompt(.authorized))
+        #expect(!allowed.contains(ActionBarLook.accessibility), "nothing left to do, so no bar")
+    }
+
+    @Test("Each form takes its title as a key, a resource, a string or a Text, read as the screen's heading")
+    func titleForms() {
+        let resource = LocalizedStringResource("Take photos", bundle: #bundle)
+        let prompts = [
+            AnyView(PermissionPrompt(resource, systemImage: "camera.fill", status: .notDetermined) {
+                EmptyView()
+            } request: {
+            } openSettings: {
+            }),
+            AnyView(PermissionPrompt(String("Take photos"), systemImage: "camera.fill", status: .denied) {
+                EmptyView()
+            } request: {
+            } openSettings: {
+            })
+        ]
+        for prompt in prompts {
+            let applied = AppliedAccessibilityReading.values(in: prompt.frame(width: 360, height: 640))
+            #expect(applied.contains(PermissionPromptLook.titleAccessibility))
+        }
+    }
+
     @Test(
-        "Its title starts at the leading edge, and it draws inside its frame, in every theme",
+        "Its title starts at the leading edge, and its words draw inside its frame, in every theme",
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
@@ -94,8 +139,10 @@ struct PermissionPromptTests {
             family: family,
             direction: direction
         )
+        // Its words and its note, without the bar: an action bar along a screen's bottom edge reaches past it, as the
+        // system's bars do, and its shadow with it where the theme raises bars.
         try ComponentDirection.expectDraws(
-            Self.prompt(.denied),
+            Self.prompt(.restricted),
             width: 360,
             height: 640,
             family: family,

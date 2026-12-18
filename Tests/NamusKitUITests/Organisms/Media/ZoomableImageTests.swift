@@ -73,17 +73,89 @@ struct ZoomableImageTests {
 
     @Test("VoiceOver reads the picture with its zoom, adjustable, and Escape closes it only where the app can close it")
     func words() throws {
-        let fit = ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true)
+        let picture = LoadedImageReading(.loaded, of: Self.photo, hasLoader: true)
+        let fit = ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: picture)
+        #expect(AccessibilityWords(fit).label == "A beach")
         #expect(AccessibilityWords(fit).value == "100%")
+        #expect(fit.traits.contains(.isImage))
         #expect(fit.adjustment != nil)
-        #expect(fit.element == .combined)
+        #expect(fit.element == .ignoringParts)
         #expect(fit.escape?.value(as: ZoomableImageLook.Action.self) == .dismiss)
-        let zoomed = ZoomableImageLook.accessibility(zoom: ZoomGeometry(scale: 2, offset: .zero), canDismiss: false)
+        let zoomed = ZoomableImageLook.accessibility(
+            zoom: ZoomGeometry(scale: 2, offset: .zero),
+            canDismiss: false,
+            picture: picture
+        )
         #expect(AccessibilityWords(zoomed).value == "200%")
         #expect(zoomed.escape == nil)
         let image = ZoomableImage(Self.photo) {}.frame(width: 300, height: 400)
         let applied = AppliedAccessibilityReading.values(in: image)
-        #expect(applied.contains(fit))
+        let drawn = LoadedImageReading(.loading, of: Self.photo, hasLoader: false)
+        #expect(applied.contains(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: drawn)))
+    }
+
+    @Test("A picture the app gave no words is still named, Photo, with why it doesn't show yet and Try Again")
+    func unlabelled() throws {
+        let image = ZoomableImage(ImageReference(id: "photo-2")) {}.frame(width: 300, height: 400)
+        let element = try #require(AppliedAccessibilityReading.values(in: image).first(where: { $0.adjustment != nil }))
+        #expect(AccessibilityWords(element).label == "Photo", "never only its zoom")
+        #expect(element.traits.contains(.isImage))
+        func words(_ stage: LoadedImageStage, of reference: ImageReference?) -> AccessibilityWords {
+            let picture = LoadedImageReading(stage, of: reference, hasLoader: true)
+            return AccessibilityWords(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: false, picture: picture))
+        }
+        let unlabelled = ImageReference(id: "photo-2")
+        #expect(words(.loading, of: unlabelled).label == "Photo, Loading")
+        #expect(words(.failed, of: unlabelled).label == "Photo, Couldn't load")
+        #expect(words(.failed, of: unlabelled).actionNames == ["Try Again"])
+        #expect(words(.loaded, of: unlabelled).actionNames.isEmpty)
+        #expect(words(.loading, of: nil).label == "Photo, Hidden", "never what a hidden picture shows")
+        #expect(words(.failed, of: Self.photo).label == "A beach, Couldn't load")
+    }
+
+    @Test("Its picture is drawn to its frame's edges without overriding the theme, so the theme's log stays quiet")
+    func edgeToEdge() {
+        let log = ComponentLog()
+        _ = Stage(ZoomableImage(Self.photo) {}.frame(width: 300, height: 400).log(log.log))
+        #expect(log.written.contains(LogCoverageTests.Written(.notice, "shown")))
+        #expect(!log.sink.entries.contains { $0.category == ThemeEvents.category })
+    }
+
+    @Test("Under a keyboard, plus or equals zooms in a step, minus out, and Escape closes it only where it can close")
+    func keys() {
+        #expect(ZoomableImageLook.keys == ["+", "=", "-", .escape])
+        #expect(ZoomableImageLook.action(for: "+", canDismiss: false) == .zoom(.increment))
+        #expect(ZoomableImageLook.action(for: "=", canDismiss: false) == .zoom(.increment))
+        #expect(ZoomableImageLook.action(for: "-", canDismiss: false) == .zoom(.decrement))
+        #expect(ZoomableImageLook.action(for: .escape, canDismiss: true) == .dismiss)
+        #expect(ZoomableImageLook.action(for: .escape, canDismiss: false) == nil, "left to the views around it")
+        #expect(ZoomableImageLook.action(for: "a", canDismiss: true) == nil)
+    }
+
+    @Test("It takes drags only where they move it or pull it closed, and tells the views around it while it's zoomed")
+    func drags() async throws {
+        #expect(!ZoomableImageLook.takesDrags(isZoomed: false, canDismiss: false), "a viewer's pages take them")
+        #expect(ZoomableImageLook.takesDrags(isZoomed: false, canDismiss: true))
+        #expect(ZoomableImageLook.takesDrags(isZoomed: true, canDismiss: false))
+        let heard = HeldValue<[Bool]>([])
+        let drawn = DrawnAccessibility(
+            ZoomableImage(Self.photo)
+                .frame(width: 300, height: 400)
+                .onZoomChange { heard.value.append($0) }
+        )
+        // The views around it hear a change once the drawing after it settles, as a screen's next update does.
+        try drawn.adjust(.increment)
+        for _ in 0..<20 where heard.value.last != true {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(heard.value.last == true)
+        try drawn.adjust(.decrement)
+        for _ in 0..<20 where heard.value.last != false {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(heard.value.last == false)
     }
 
     @Test("It writes that it showed, a zoom a person made by its band, and Escape closing it, never the picture")
@@ -95,7 +167,7 @@ struct ZoomableImageTests {
                 .frame(width: 300, height: 400)
                 .log(log.log)
         )
-        try drawn.adjust(.increment, where: { $0.element == .combined })
+        try drawn.adjust(.increment)
         try drawn.escape()
         #expect(dismissed == 1)
         let own = log.sink.entries.filter { $0.category == ZoomableImageEvents.category }

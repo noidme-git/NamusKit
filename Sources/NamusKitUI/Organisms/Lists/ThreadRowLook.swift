@@ -14,10 +14,17 @@ enum ThreadRowLook {
     struct Placement: Equatable {
         /// Behind the leading edge: reading and pinning, the first of them run by a full swipe.
         let leading: [ThreadAction]
-        /// Behind the trailing edge: archiving, muting and deleting, archiving run by a full swipe.
+        /// Behind the trailing edge: archiving, muting and deleting, the first of them run by a full swipe unless it's
+        /// deleting.
         let trailing: [ThreadAction]
         /// In the menu, and among VoiceOver's actions: every one shown.
         let menu: [ThreadAction]
+
+        /// Whether a full swipe from the trailing edge runs its first action: never where that's Delete, so a swipe
+        /// that goes too far can't delete a conversation, which needs a tap on Delete itself.
+        var allowsFullTrailingSwipe: Bool {
+            trailing.first != .delete
+        }
     }
 
     /// What the row's second line shows.
@@ -49,9 +56,10 @@ enum ThreadRowLook {
         )
     }
 
-    /// What the second line shows for `thread`: the other person composing, else a draft, else the last item.
+    /// What the second line shows for `thread`: the other person, or a member of a group, composing, else a draft,
+    /// else the last item.
     static func preview(of thread: ThreadSummary) -> Preview {
-        if case .composing(let kind) = thread.shownPresence {
+        if case .composing(let kind) = thread.presence {
             return .composing(kind)
         }
         if let draft = thread.draft {
@@ -85,10 +93,28 @@ enum ThreadRowLook {
         perform(action)
     }
 
-    /// What VoiceOver hears of the row's button, beyond its words: the menu's `actions` among its own, by name, as a
-    /// swipe offers them in a list.
-    static func accessibility(actions: [ThreadAction]) -> ViewAccessibility {
-        ViewAccessibility(actions: actions.map { ViewAccessibility.NamedAction(.kit($0.title), runs: $0) })
+    /// What VoiceOver and Voice Control get of the row's button, beyond its words: the menu's `actions` among its own,
+    /// by name, as a swipe offers them in a list; and the conversation's `title` as the name Voice Control answers to,
+    /// where the button's words are long.
+    static func accessibility(title: String, actions: [ThreadAction]) -> ViewAccessibility {
+        ViewAccessibility(
+            actions: actions.map { ViewAccessibility.NamedAction(.kit($0.title), runs: $0) },
+            inputLabels: [.given(Text(verbatim: title))]
+        )
+    }
+
+    /// What VoiceOver hears of the picture: its "Online" after the row's words, which name the conversation, by a
+    /// lower sort priority within the row's one button, as a list row's leading content is.
+    static let leadingAccessibility = ViewAccessibility(sortPriority: -1)
+
+    /// What VoiceOver hears of the last item's line, as one part of the row: who wrote it where the app names them,
+    /// then what it is as a quote of it reads, the kind's word with its words or length, and its delivery mark's
+    /// name after them, the order people read a conversation in, such as "You: Photo, At the beach, Read".
+    static func itemAccessibility(_ item: ThreadSummary.LastItem) -> ViewAccessibility {
+        let content = SpokenList.joined(item.kind.spokenParts(excerpt: item.excerpt)) ?? Text(verbatim: "")
+        let words = item.author.map { authored($0, content) } ?? content
+        let status = item.status.map { Text($0.spokenName) }
+        return .reading(.given(SpokenList.joined([words] + [status].compactMap(\.self)) ?? words))
     }
 
     /// What VoiceOver hears of the unread mark: "3 unread" for a count, "Unread" for the person's own mark, read

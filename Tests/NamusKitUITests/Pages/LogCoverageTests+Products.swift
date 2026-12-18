@@ -36,8 +36,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``CartRow`` for a sold-out line named and identified with the app's text, then a line whose price went
-    /// up, then saves, moves and removes through the seams its buttons, its stepper's trash and VoiceOver's actions
-    /// call, and returns what it writes.
+    /// up, then saves, moves and removes through the seam its buttons and its stepper's trash call, and returns what it
+    /// writes.
     static func driveCartRow(_ log: Log) -> [Written] {
         var line = CartLine(
             id: appText,
@@ -54,15 +54,15 @@ extension LogCoverageTests {
         line.previousPrice = Price(amount: 399, currencyCode: "INR")
         stage.show(row(line))
         let events = CartRowEvents(log: log)
-        CartRowLook.run(.saveForLater, id: appText, from: .control, events: events) {}
-        CartRowLook.run(.moveToCart, id: appText, from: .accessibility, events: events) {}
-        CartRowLook.run(.remove, id: appText, from: .control, events: events) {}
+        CartRowLook.run(.saveForLater, id: appText, events: events) {}
+        CartRowLook.run(.moveToCart, id: appText, events: events) {}
+        CartRowLook.run(.remove, id: appText, events: events) {}
         return [
             Written(.warning, "outOfStockShown status=outOfStock"),
             Written(.debug, "priceChangedShown direction=up"),
-            Written(.info, "savedForLater item=<redacted> source=control"),
-            Written(.info, "movedToCart item=<redacted> source=accessibility"),
-            Written(.info, "removed item=<redacted> source=control")
+            Written(.info, "savedForLater item=<redacted>"),
+            Written(.info, "movedToCart item=<redacted>"),
+            Written(.info, "removed item=<redacted>")
         ]
     }
 
@@ -80,7 +80,7 @@ extension LogCoverageTests {
             offersSizeChart: true
         )
         _ = Stage(
-            VariantPicker([dimension], selection: .constant([:]), showsMissing: true) {}
+            VariantPicker([dimension], selection: .constant([:]), showsMissing: true) { _ in }
                 .environment(\.announcer, Announcer { _ in })
                 .frame(width: 360)
                 .log(log)
@@ -89,7 +89,8 @@ extension LogCoverageTests {
         let selection = HeldValue<[String: String]>([:])
         VariantPickerLook.choose("b", in: dimension, at: 0, selection: selection.binding, events: events)
         VariantPickerLook.choose(nil, in: dimension, at: 0, selection: selection.binding, events: events)
-        VariantPickerLook.openSizeChart(dimension: 0, events: events) {}
+        let sizeChart = VariantPickerLook.sizeChart(of: dimension, at: 0, events: events, open: { _ in })
+        sizeChart?()
         return [
             Written(.warning, "missingRequired dimension=0"),
             Written(.info, "chosen dimension=0 option=1"),
@@ -99,10 +100,12 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``DeliveryCheck`` for a code given as the app's text, then shows the app's estimate, and taps Check with
-    /// a refused code and a taken one, runs a check that fails, and taps Change, through the seams its button, its
-    /// task and its Change button call, and returns what it writes.
+    /// Draws a ``DeliveryCheck`` for a code given as the app's text, without an estimate and with the app's, which
+    /// shows untold, then taps Check with a refused code and a taken one, runs a check that fails, ends one with the
+    /// app's estimate and taps Change, through the seams its button, its task and its Change button call, and returns
+    /// what it writes.
     static func driveDeliveryCheck(_ log: Log) -> [Written] {
+        let estimate = DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)
         func check(_ estimate: DeliveryEstimate?) -> some View {
             DeliveryCheck(postalCode: .constant(appText), estimate: estimate) { _ in }
                 .environment(\.announcer, Announcer { _ in })
@@ -110,7 +113,7 @@ extension LogCoverageTests {
                 .log(log)
         }
         let stage = Stage(check(nil))
-        stage.show(check(DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)))
+        stage.show(check(estimate))
         let events = DeliveryCheckEvents(log: log)
         let quiet = Announcer { _ in }
         let english = Locale(identifier: "en")
@@ -129,13 +132,14 @@ extension LogCoverageTests {
             announcer: quiet
         )
         events.checkFailed(DeliveryCheckFailure.offline)
+        DeliveryCheckLook.tell(estimate, events: events, locale: english, announcer: quiet)
         DeliveryCheckLook.change(events: events)
         return [
-            Written(.info, "result deliverable=true payOnDelivery=true"),
             Written(.warning, "invalidFormat"),
             Written(.info, "checkTapped"),
             Written(.debug, "checking"),
             Written(.error, "checkFailed error=DeliveryCheckFailure.offline"),
+            Written(.info, "result deliverable=true payOnDelivery=true"),
             Written(.info, "changeTapped")
         ]
     }
@@ -147,8 +151,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``ReviewRow`` whose review is identified, titled, written and signed with the app's text, then turns
-    /// Helpful on, opens a photo and reports the review through the seams its toggle, its photos and its button call,
-    /// and returns what it writes.
+    /// Helpful on, opens a photo, asks for a video and reports the review through the seams its toggle, its photos and
+    /// its button call, and returns what it writes.
     static func driveReviewRow(_ log: Log) -> [Written] {
         let review = ReviewSummary(
             id: appText,
@@ -158,18 +162,23 @@ extension LogCoverageTests {
             author: Text(verbatim: appText),
             date: Date(timeIntervalSince1970: 1_765_000_000),
             verification: .purchase,
-            photos: [GalleryItem(id: appText, image: ImageReference(id: appText))],
-            helpfulCount: 3
+            photos: [
+                GalleryItem(id: appText, image: ImageReference(id: appText)),
+                GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))
+            ],
+            otherHelpfulCount: 3
         )
         _ = Stage(ReviewRow(review, isHelpful: .constant(false)) {}.frame(width: 360).log(log))
         let events = ReviewRowEvents(log: log)
         let isHelpful = HeldValue(false)
         ReviewRowLook.helpful(isHelpful.binding, id: appText, events: events).wrappedValue = true
-        events.photoOpened(id: appText, index: 0)
+        ReviewRowLook.open(0, of: review, onPlayVideo: nil, events: events) { _ in }
+        ReviewRowLook.open(1, of: review, onPlayVideo: { _ in }, events: events, showPhotos: { _ in })
         ReviewRowLook.report(id: appText, events: events) {}
         return [
             Written(.info, "helpfulToggled review=<redacted> isOn=true"),
             Written(.info, "photoOpened review=<redacted> index=0"),
+            Written(.info, "videoTapped review=<redacted> index=1"),
             Written(.info, "reportTapped review=<redacted>")
         ]
     }

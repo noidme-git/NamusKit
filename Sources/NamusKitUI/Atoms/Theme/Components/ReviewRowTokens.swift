@@ -14,7 +14,8 @@ public struct ReviewRowTokens: Sendable, Hashable {
     /// The space between the row's parts: its heading, its words, its photos and its buttons. Nil: the theme's small
     /// space.
     public var spacing: CGFloat?
-    /// The side of each of its photos. Nil: the side of the theme's large controls.
+    /// The side of each of its photos. Nil: the side of the theme's large controls. Either way it's never drawn under
+    /// ``HitArea/minimumSize``, since each photo is a button.
     public var photoSide: CGFloat?
     /// The space between its photos. Nil: the theme's extra-small space.
     public var photoSpacing: CGFloat?

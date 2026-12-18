@@ -47,8 +47,10 @@ extension AccessibilityCoverageTests {
             .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Why are you reporting this?")))
         case .deliveryCheck:
             .element(DeliveryCheckLook.checkAccessibility(isChecking: false))
-        case .deliveryCheckDeliverable, .deliveryCheckUnavailable:
-            .system("A text button, Change, read as the system reads a button, and the estimate's facts and words")
+        case .deliveryCheckDeliverable:
+            .element(DeliveryCheckLook.deliverToAccessibility("560001"))
+        case .deliveryCheckUnavailable:
+            .element(DeliveryCheckLook.deliverToAccessibility("744101"))
         }
     }
 

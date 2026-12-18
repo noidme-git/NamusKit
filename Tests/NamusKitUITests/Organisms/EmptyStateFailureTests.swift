@@ -67,6 +67,27 @@ struct EmptyStateFailureTests {
         #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
     }
 
+    /// A retry that awaits a URL session throws `URLError(.cancelled)` when the button goes away mid-retry.
+    @Test("A retry cancelled with the button's task, as a URL session reports it, is neither announced nor a failure")
+    func retryCancelledByURLSession() async {
+        let log = ComponentLog()
+        let heard = HeardAnnouncements()
+        let events = EmptyStateEvents(log: log.log)
+        let announcer = Announcer { heard.announce($0) }
+        let retry = Task { @MainActor in
+            await EmptyStateLook.run(
+                EmptyStateRetry { throw URLError(.cancelled) },
+                events: events,
+                locale: Self.english,
+                announcer: announcer
+            )
+        }
+        retry.cancel()
+        await retry.value
+        #expect(heard.words.isEmpty)
+        #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
+    }
+
     @Test("A failure is an empty state with actions, which its log calls a failure")
     func summary() {
         let failure = EmptyState(failure: String("Couldn't load"), description: Text(verbatim: "Offline")) {}

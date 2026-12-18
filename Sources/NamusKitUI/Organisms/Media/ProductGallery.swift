@@ -8,7 +8,9 @@ import SwiftUI
 /// a tap on the indicator or on a small picture changes it, and the app may set it. A tap on a photo shows the
 /// pictures full screen in a ``MediaViewer``, from that one, to zoom into and swipe between, and its X button, a swipe
 /// down or VoiceOver's escape closes it; the page shown full screen is the one showing after. A tap on a video asks the
-/// app to play it, through `onPlayVideo`; without it, a video's frame shows full screen as a photo does. With one
+/// app to play it, through `onPlayVideo`; without it, a video's frame shows full screen as a photo does. Full screen
+/// plays nothing, even given `onPlayVideo`: a video swiped to there shows as its frame. A hidden video, one the person
+/// may not see yet, opens full screen with its lock, as a hidden photo does, never asking the app to play it. With one
 /// picture there's no strip.
 ///
 /// ```swift
@@ -21,15 +23,18 @@ import SwiftUI
 /// ```
 ///
 /// - States: one picture or many; a photo or a video; shown full screen; hidden pictures, which show a lock.
-/// - Interactions: a swipe across the pages; a tap on the indicator or a small picture; a tap on a page, or VoiceOver's
-///   activation, opens a photo full screen or plays a video; pinch, double tap, pan and swipe down full screen.
+/// - Interactions: a swipe across the pages; a tap on the indicator or a small picture, either of which plays the
+///   theme's selection haptic as it changes the page, while the strip scrolls to keep the picture showing in view; a
+///   tap on a page, or VoiceOver's activation, opens a photo full screen or plays a video; pinch, double tap, pan and
+///   swipe down full screen.
 ///
-/// VoiceOver reads the pages as a group named "Photos", holding the page showing, read as its kind, "Photo", or
-/// "Video, 42 seconds", as a button; then the indicator, "Page, 2 of 7"; then each small picture as a button, by its
-/// image's own label or its kind, with its place, "2 of 7", the one showing as selected. Full screen, it reads as the
+/// VoiceOver reads the pages as a group named "Photos", holding the page showing as a button, read by its kind, then
+/// its image's label, why it doesn't show yet and a video's length: "Photo, Front of the shoe", "Video, 42 seconds",
+/// "Photo, Hidden"; then the indicator, "Page, 2 of 7"; then each small picture as a button read the same way, with
+/// its place, "Photo, Front of the shoe, 2 of 7", the one showing as selected. Full screen, it reads as the
 /// ``MediaViewer`` does. The space between the pages and the strip, and the strip's pictures, come from
-/// ``ProductGalleryTokens``; the strip scrolls sideways and starts at the leading edge, so it mirrors in
-/// right-to-left languages, as the pages do.
+/// ``ProductGalleryTokens``; the strip scrolls sideways and starts at the leading edge, so it mirrors in right-to-left
+/// languages, as the pages do.
 ///
 /// It writes to the log under "ui.product-gallery": at info a small picture tapped and a video a person asked to play,
 /// with their index; at notice the photos shown full screen, with the index, and closed again. Its pages, indicator,
@@ -62,6 +67,8 @@ public struct ProductGallery: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var isFullScreen = false
+    /// The pages a person moved to with a tap on a small picture, which the selection haptic follows.
+    @State private var moves = PositionMoves()
 
     /// The pages, the strip and, while open, the photos full screen.
     public var body: some View {
@@ -71,7 +78,9 @@ public struct ProductGallery: View {
         VStack(spacing: metrics.spacing) {
             Carousel(Text(ProductGalleryLook.titleWords), items, selection: selection) { item in
                 MediaThumbnail(item.image, preview: item.preview, kind: item.kind) {
-                    open(item, events: events)
+                    ProductGalleryLook.open(item, in: items, onPlayVideo: onPlayVideo, events: events) {
+                        isFullScreen = true
+                    }
                 }
             }
             if items.count > 1 {
@@ -81,29 +90,17 @@ public struct ProductGallery: View {
                     side: metrics.thumbnailSide,
                     spacing: metrics.thumbnailSpacing
                 ) { index in
-                    ProductGalleryLook.tapThumbnail(index, selection: selection, events: events)
+                    ProductGalleryLook.tapThumbnail(index, selection: selection, events: events, moves: &moves)
                 }
             }
         }
+        .haptic(.selection, trigger: moves)
         .presentsFullScreen(isPresented: $isFullScreen) {
             events.fullScreenDismissed()
         } content: {
             MediaViewer(items.map { MediaViewerItem($0) }, selection: selection) {
                 isFullScreen = false
             }
-        }
-    }
-
-    /// What a tap on `item`'s page does: plays a video where the app can, else shows the photos full screen.
-    private func open(_ item: GalleryItem, events: ProductGalleryEvents) {
-        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
-        switch ProductGalleryLook.opening(item, canPlayVideo: onPlayVideo != nil) {
-        case .playVideo:
-            events.videoTapped(index: index)
-            onPlayVideo?(index)
-        case .showFullScreen:
-            events.fullScreenShown(index: index)
-            isFullScreen = true
         }
     }
 }

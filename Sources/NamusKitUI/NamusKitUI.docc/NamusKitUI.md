@@ -604,7 +604,7 @@ it's made of and what uses it.
 - ``SecurityCodeCard``
 - ``ThemePicker``
 
-### Organisms: shopping
+### Organisms: products, carts, delivery and reviews
 
 - ``ProductCard``
 - ``ProductCardStyle``

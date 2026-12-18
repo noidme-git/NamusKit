@@ -3,7 +3,7 @@ import SwiftUI
 
 /// An image a view loaded through the app's loader, such as a loaded image's preview or an avatar's photo, with the
 /// identifier of the reference it came from.
-struct KeptImage {
+struct KeptImage: Equatable {
     /// The identifier of the reference it was loaded for.
     let id: String
     /// The image.
@@ -34,9 +34,11 @@ enum LoadedImagePhase: Equatable {
     /// What shows: a lock for an image that may not be seen, with or without a loader; else an empty placeholder where
     /// there's no loader to load it with; else `phase`.
     static func shown(_ phase: LoadedImagePhase, hasReference: Bool, hasLoader: Bool) -> LoadedImagePhase {
-        guard hasReference else { return .concealed }
-        guard hasLoader else { return .empty }
-        return phase
+        switch LoadedImageStage(phase).shown(hasReference: hasReference, hasLoader: hasLoader) {
+        case .concealed: .concealed
+        case .empty: .empty
+        case .loading, .loaded, .failed: phase
+        }
     }
 
     /// What shows as the load for `request` starts, with `phase` showing after the load for `previous`: an image
@@ -71,6 +73,12 @@ struct LoadedImageRequest: Hashable {
         CGSize(width: (size.width * scale).rounded(.up), height: (size.height * scale).rounded(.up))
     }
 
+    /// How many times its frame an image is drawn at, as a view that magnifies it says: `scale`, and never under 1,
+    /// since a view never draws it smaller than its frame; 1 for a scale that isn't a number.
+    static func drawn(_ scale: CGFloat) -> CGFloat {
+        scale.isFinite ? max(scale, 1) : 1
+    }
+
     /// Whether this asks for the same image as `previous`, in the same attempt, only at another size.
     func isResize(of previous: LoadedImageRequest?) -> Bool {
         guard let previous else { return false }
@@ -89,11 +97,16 @@ struct LoadedImageRequest: Hashable {
 
 /// How a loaded image loads, what it's clipped to, and what VoiceOver hears of it.
 enum LoadedImageLook {
-    /// The shape a loaded image with `tokens` in `theme` clips the image, its placeholders and its preview to: the
-    /// theme's card shape, or a rectangle where the tokens turn that off. Either way nothing drawn for it shows past
-    /// its frame, such as the shadow under a placeholder's card surface where the theme shows height.
-    static func clipShape(_ tokens: LoadedImageTokens, in theme: ResolvedTheme) -> SurfaceShape {
-        tokens.isClipped ?? true ? theme.corners.shape(for: .card) : .rectangle
+    /// The shape a loaded image with `tokens` in `theme`, clipped as `clip` says, clips the image, its placeholders and
+    /// its preview to: the theme's card shape, or a rectangle where the tokens turn that off or the image is clipped to
+    /// its frame. Either way nothing drawn for it shows past its frame, such as the shadow under a placeholder's card
+    /// surface where the theme shows height.
+    static func clipShape(
+        _ tokens: LoadedImageTokens,
+        clip: LoadedImageClip = .themed,
+        in theme: ResolvedTheme
+    ) -> SurfaceShape {
+        clip == .themed && (tokens.isClipped ?? true) ? theme.corners.shape(for: .card) : .rectangle
     }
 
     /// Loads `reference`, if it may be seen, through `loader`, sized for `pixelSize`, writing to `events` what
@@ -128,7 +141,7 @@ enum LoadedImageLook {
             events.loaded(after: stopwatch.elapsed)
             return .loaded(image)
         } catch {
-            guard !isCancellation(error) else { return .loading }
+            guard !AwaitedWork.wasCancelled(error) else { return .loading }
             events.loadFailed(error)
             return .failed
         }
@@ -144,18 +157,11 @@ enum LoadedImageLook {
         do {
             return try await loader.image(for: reference, pixelSize: pixelSize)
         } catch {
-            if !isCancellation(error) {
+            if !AwaitedWork.wasCancelled(error) {
                 events.previewFailed()
             }
             return nil
         }
-    }
-
-    /// Whether `error` ended a load the view cancelled, as when a row scrolls off screen or its reference changes:
-    /// any error thrown once the task is cancelled, whatever the loader makes of it, such as a URL session's
-    /// `URLError.cancelled`, as well as `CancellationError` itself. It's never a failure.
-    static func isCancellation(_ error: any Error) -> Bool {
-        error is CancellationError || Task.isCancelled
     }
 
     /// What a tap on the failed placeholder does: writes it to `events`, then counts another `attempt`, which loads the
