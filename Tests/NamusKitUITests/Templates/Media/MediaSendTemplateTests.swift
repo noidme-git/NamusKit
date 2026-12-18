@@ -3,9 +3,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The media-send template: what its proxy's send, remove and options write and do, what it writes as it shows, that
-/// a protected send hides the options, that the preview reaches the screen's edges, and its bars in both directions
-/// and at the largest text size.
+/// The media-send template: what its proxy's send, remove and options write and do, that nothing is sent with no items,
+/// what it writes as it shows, that a protected send hides the options, that the preview reaches the screen's edges,
+/// and its bars in both directions and at the largest text size.
 @MainActor
 struct MediaSendTemplateTests {
     typealias Written = LogCoverageTests.Written
@@ -56,6 +56,52 @@ struct MediaSendTemplateTests {
             Written(.info, "itemRemoved index=1"),
             Written(.info, "sendTapped count=3")
         ])
+    }
+
+    @Test("With no items, as after people remove the last, its proxy sends nothing and writes nothing")
+    func nothingToSend() throws {
+        let log = ComponentLog()
+        let kept = KeptMediaSendProxy()
+        let sends = HeldValue(0)
+        _ = Stage(
+            MediaSendTemplate(itemCount: 0) {
+                Color.clear
+            } caption: { mediaSend in
+                kept.keep(mediaSend)
+            } send: {
+                sends.value += 1
+            }
+            .frame(width: 390, height: 640)
+            .log(log.log)
+        )
+        try #require(kept.proxy).send()
+        #expect(sends.value == 0)
+        let written = log.sink.entries.filter { $0.category == MediaSendTemplateEvents.category }
+        #expect(written.map(Written.init) == [Written(.notice, "appeared phase=loaded")])
+    }
+
+    @Test("Send is drawn on the accent while there are items, and waits, without it, while there are none")
+    func sendWaitsWithNoItems() throws {
+        func mediaSend(itemCount: Int) -> some View {
+            MediaSendTemplate(itemCount: itemCount) {
+                Color.clear
+            } caption: { _ in
+                Text(verbatim: "Add a caption")
+            } send: {}
+            .frame(width: 390, height: 640)
+        }
+        let palette = Theme.Family.solid.theme.palette(for: .light)
+        let accent = try #require(ButtonColors.colors(.prominent, tone: .accent, isEnabled: true, in: palette).fill)
+        func sendShows(itemCount: Int) throws -> Bool {
+            try ComponentDirection.centre(
+                of: accent,
+                in: mediaSend(itemCount: itemCount),
+                family: .solid,
+                direction: .leftToRight
+            ) != nil
+        }
+        #expect(try sendShows(itemCount: 1))
+        #expect(try !sendShows(itemCount: 0))
     }
 
     @Test("An option's binding passes each change to the app, written by the option's position; no change, nothing")

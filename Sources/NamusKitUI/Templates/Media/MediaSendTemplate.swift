@@ -8,7 +8,8 @@ import SwiftUI
 /// preview edge to edge, under the bars and the safe areas, the app's tools and options over its top, each group on
 /// the theme's surface for controls over media, and at the bottom, on the theme's bar surface, the thumbnails, the
 /// caption with a ``SendButton`` beside it, and who it goes to. The bottom bar rises with the keyboard as people type
-/// the caption, and the preview stays where it is. Each part is a slot the app fills or leaves out:
+/// the caption, and the preview stays where it is. Send waits while there's nothing to send, as after people remove
+/// the last item. Each part is a slot the app fills or leaves out:
 ///
 /// - `preview`: the items, full screen, such as a pager of photos and videos.
 /// - `tools`: the app's editor, such as crop, draw and text, at the top's leading edge. The editing canvases stay in
@@ -69,7 +70,7 @@ public struct MediaSendTemplate<
     /// Creates a media-send screen.
     ///
     /// - Parameters:
-    ///   - itemCount: How many items go, which a send writes.
+    ///   - itemCount: How many items go, which a send writes; with none, Send waits.
     ///   - isProtected: Whether the app doesn't let people change how it's shared: it hides the options. False by
     ///     default.
     ///   - preview: The items, full screen.
@@ -145,6 +146,7 @@ public struct MediaSendTemplate<
                         SendButton(mode: .send) {
                             proxy.send()
                         }
+                        .disabled(!MediaSendTemplateLook.canSend(itemCount: itemCount))
                     }
                     recipients
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,8 +185,10 @@ public struct MediaSendProxy {
         sendItems = send
     }
 
-    /// Sends the items, as the send button does, such as from the caption's Return, and writes how many go.
+    /// Sends the items, as the send button does, such as from the caption's Return, and writes how many go; with no
+    /// items, as after people removed the last, does nothing.
     public func send() {
+        guard MediaSendTemplateLook.canSend(itemCount: itemCount) else { return }
         events.sendTapped(count: itemCount)
         sendItems()
     }
@@ -207,6 +211,15 @@ public struct MediaSendProxy {
                 isOn.wrappedValue = newValue
             }
         )
+    }
+}
+
+/// A media-send screen's rule: whether there's anything to send. Pure value code.
+enum MediaSendTemplateLook {
+    /// Whether `itemCount` items can be sent: at least one. With none, as after people remove the last, Send waits and
+    /// the proxy's send does nothing.
+    static func canSend(itemCount: Int) -> Bool {
+        itemCount > 0
     }
 }
 
