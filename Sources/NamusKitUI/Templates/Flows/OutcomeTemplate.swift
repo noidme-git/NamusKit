@@ -147,23 +147,11 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
     /// The outcome.
     public var body: some View {
         let events = OutcomeTemplateEvents(log: log)
-        TemplateFrame(
-            OutcomeTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil
-        ) { arrangement in
+        TemplateScreen(OutcomeTemplateEvents.self) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 OutcomeTemplateContent(title: title, status: status, detail: detail, facts: facts)
                     .padding(.vertical, theme.spacing.xLarge)
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
         } bottom: {
             bar
         }

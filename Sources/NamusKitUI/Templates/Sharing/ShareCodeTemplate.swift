@@ -98,11 +98,7 @@ public struct ShareCodeTemplate<Code: View, Header: View, LinkContent: View, Sha
 
     /// The share-code screen.
     public var body: some View {
-        TemplateFrame(
-            ShareCodeTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil
-        ) { arrangement in
+        TemplateScreen(ShareCodeTemplateEvents.self) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 VStack(spacing: theme.spacing.xLarge) {
                     header
@@ -117,16 +113,6 @@ public struct ShareCodeTemplate<Code: View, Header: View, LinkContent: View, Sha
                 }
                 .padding(.vertical, theme.spacing.xLarge)
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
-        } bottom: {
-            EmptyView()
         }
     }
 

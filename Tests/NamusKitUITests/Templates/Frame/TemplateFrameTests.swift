@@ -4,8 +4,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// What every template shares through the frame: the phase and what the log may say of it, the requests for more, a
-/// pull to refresh, the shared entries, the offline bar, the bars' room, and what VoiceOver gets.
+/// What every template shares through the frame and the screen it draws on: the phase and what the log may say of it,
+/// the requests for more, a pull to refresh, the shared entries, the offline bar, the bars' room, and what VoiceOver
+/// gets.
 @MainActor
 struct TemplateFrameTests {
     @Test("A phase's kind leaves out an offline phase's date")
@@ -202,6 +203,25 @@ struct TemplateFrameTests {
         #expect(TemplateFrameLook.column.element == .container)
         #expect(!TemplateFrameLook.frame.isHidden)
     }
+
+    /// Every template was drawn in the frame, so the skeleton's and the banners' lines named as their users the
+    /// templates that always draw their content, which never show a placeholder or the offline bar.
+    @Test("A template that always draws its content is drawn on the screen alone: it reaches no placeholder or banner")
+    func alwaysLoadedReachNoPhase() throws {
+        let components = Set(try DocumentationTests.components().map(\.name))
+        let uses = ComponentUses(files: try KitSources.files(withExtension: "swift"), components: components)
+        #expect(uses.users["skeleton"]?.contains("ListTemplate") == true, "a template whose content loads does")
+        for part in ["skeleton", "Banner", "bannerStyle", "bannerAnnounces"] {
+            let reaching = (uses.users[part] ?? []).intersection(Self.alwaysLoaded)
+            #expect(reaching.isEmpty, "\(part): \(reaching.sorted())")
+        }
+    }
+
+    /// The templates that always draw their content: none has a phase.
+    private static let alwaysLoaded: Set<String> = [
+        "CallTemplate", "LockTemplate", "MediaSendTemplate", "OnboardingTemplate", "OutcomeTemplate",
+        "PlacePickerTemplate", "ShareCodeTemplate", "SignInTemplate", "StepFlowTemplate"
+    ]
 
     /// A phone's screen, in pixels, where ``ComponentDirection/draw(_:in:direction:)`` draws a view of its size.
     private static let screen = PixelFrame(left: 8, top: 8, width: 390, height: 844).scaled(by: 2)

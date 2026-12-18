@@ -104,7 +104,7 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
     /// The flow.
     public var body: some View {
         let proxy = StepFlowProxy(step: $step, count: count, canContinue: canContinue, blocked: $blockedAttempts)
-        TemplateFrame(StepFlowTemplateEvents.self, phase: .loaded, refresh: nil) { arrangement in
+        TemplateScreen(StepFlowTemplateEvents.self) { arrangement in
             TemplateColumns(arrangement, sideEdge: .trailing) { column in
                 TemplateStepContainer(step: step) {
                     ScrollView {
@@ -128,12 +128,6 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
             } side: {
                 summary
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
         } top: { _ in
             progress
         } bottom: {

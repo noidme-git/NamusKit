@@ -124,11 +124,7 @@ public struct PlacePickerTemplate<
             choose: choose,
             chooseLiveLength: chooseLiveLength
         )
-        TemplateFrame(
-            PlacePickerTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil
-        ) { arrangement in
+        TemplateScreen(PlacePickerTemplateEvents.self) { arrangement in
             GeometryReader { geometry in
                 VStack(spacing: 0) {
                     if !isSearching {
@@ -145,14 +141,6 @@ public struct PlacePickerTemplate<
                 }
             }
             .motion(.standard, value: isSearching)
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
         } bottom: {
             bar(proxy)
         }

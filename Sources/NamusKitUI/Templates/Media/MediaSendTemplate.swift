@@ -115,11 +115,7 @@ public struct MediaSendTemplate<
             remove: remove,
             send: send
         )
-        TemplateFrame(
-            MediaSendTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil
-        ) { arrangement in
+        TemplateScreen(MediaSendTemplateEvents.self) { arrangement in
             TemplateStage {
                 preview
             } content: {
@@ -157,16 +153,6 @@ public struct MediaSendTemplate<
                 .padding(.vertical, theme.spacing.small)
                 .surface(.bar, extendingInto: .bottom)
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
-        } bottom: {
-            EmptyView()
         }
     }
 }

@@ -164,11 +164,7 @@ public struct CallTemplate<
     /// The full call: the notices and the stage over the background, with the header above and the controls below,
     /// which fade away where the chrome hides, while the notices stay.
     private func fullCall(chromeHides: Bool) -> some View {
-        TemplateFrame(
-            CallTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil
-        ) { arrangement in
+        TemplateScreen(CallTemplateEvents.self) { arrangement in
             TemplateStage(
                 isChromeShown: isChromeShown || !chromeHides,
                 togglesChrome: chromeToggle(hides: chromeHides)
@@ -189,16 +185,6 @@ public struct CallTemplate<
                     .padding(.vertical, theme.spacing.medium)
                     .simultaneousGesture(TapGesture().onEnded { touches += 1 })
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
-        } bottom: {
-            EmptyView()
         }
     }
 

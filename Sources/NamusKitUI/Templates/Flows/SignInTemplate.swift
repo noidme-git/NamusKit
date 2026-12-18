@@ -143,11 +143,7 @@ public struct SignInTemplate<
             submit: { startSubmitting() },
             back: { goBack() }
         )
-        TemplateFrame(
-            SignInTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil
-        ) { arrangement in
+        TemplateScreen(SignInTemplateEvents.self) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 VStack(spacing: theme.spacing.xLarge) {
                     brand
@@ -167,14 +163,6 @@ public struct SignInTemplate<
                 }
                 .padding(.vertical, theme.spacing.xLarge)
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
         } bottom: {
             bar(proxy)
                 .disabled(proxy.isSubmitting)

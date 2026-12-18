@@ -15,9 +15,9 @@ extension View {
     ///
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
     /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``ChipGroup``, ``CodeGroupsText``,
-    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``ExpandableText``, ``FactRow``, ``FeatureRow``,
-    ///   ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``ListRow``,
-    ///   ``MatchHighlightText``, ``NumberPad``, ``OriginalPriceText``, ``OutcomeTemplate``, ``PlaceRow``,
+    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DetailTemplate``, ``ExpandableText``, ``FactRow``,
+    ///   ``FeatureRow``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``,
+    ///   ``ListRow``, ``MatchHighlightText``, ``NumberPad``, ``OriginalPriceText``, ``OutcomeTemplate``, ``PlaceRow``,
     ///   ``PollOptionRow``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``, ``QuotaMeter``, ``RangeSlider``,
     ///   ``RatingIndicator``, ``ReceiptRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``,
     ///   ``SearchTemplate``, ``SectionHeader``, ``SettingsTemplate``, ``SharedContactCard``, ``SignInTemplate``,

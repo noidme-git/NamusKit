@@ -89,11 +89,7 @@ public struct OnboardingTemplate<Pages: View, FinalPage: View, Bar: View>: View 
         Group(subviews: pages) { subviews in
             let count = subviews.count + (FinalPage.self == EmptyView.self ? 0 : 1)
             let proxy = proxy(count: count)
-            TemplateFrame(
-                OnboardingTemplateEvents.self,
-                phase: .loaded,
-                refresh: nil
-            ) { arrangement in
+            TemplateScreen(OnboardingTemplateEvents.self) { arrangement in
                 VStack(spacing: 0) {
                     OnboardingPager(
                         position: position(count: count),
@@ -111,14 +107,6 @@ public struct OnboardingTemplate<Pages: View, FinalPage: View, Bar: View>: View 
                     PageIndicator(count: count, selection: selection(count: count))
                         .padding(.vertical, theme.spacing.small)
                 }
-            } placeholder: { _ in
-                EmptyView()
-            } empty: {
-                EmptyView()
-            } failure: {
-                EmptyView()
-            } top: { _ in
-                EmptyView()
             } bottom: {
                 bar(proxy)
             }

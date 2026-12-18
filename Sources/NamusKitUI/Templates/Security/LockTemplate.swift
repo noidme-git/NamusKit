@@ -98,11 +98,7 @@ public struct LockTemplate<Pad: View, Brand: View, Biometrics: View, Note: View>
         let proxy = LockProxy(isUnlocking: unlocking != nil, failedAttempts: failedAttempts) { method in
             start(method, isTapped: true)
         }
-        TemplateFrame(
-            LockTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil
-        ) { arrangement in
+        TemplateScreen(LockTemplateEvents.self) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 VStack(spacing: theme.spacing.xLarge) {
                     brand
@@ -120,16 +116,6 @@ public struct LockTemplate<Pad: View, Brand: View, Biometrics: View, Note: View>
                 }
                 .padding(.vertical, theme.spacing.xLarge)
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
-        } bottom: {
-            EmptyView()
         }
         .background {
             // The palette's background under the theme's surface, so a theme whose background lets things through
