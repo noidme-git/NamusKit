@@ -34,6 +34,7 @@ import SwiftUI
 /// - Made of: ``FilterFacet/Option``s as ``Chip``s drawn by ``ChipToggleStyle``, wrapped as a ``FlowStack`` wraps or in
 ///   a sideways scroll, and the title and count in text roles, with a ``TextMarkRoom`` above and beside them.
 /// - Used by: ``FacetSection``, ``VariantPicker``, and an app's filters, preferences and pickers.
+///   ``SlotPicker`` draws its days and its windows as two of them.
 public struct ChipGroup<Accessory: View>: View {
     /// How a chip group lays out its chips.
     public enum Layout: Sendable, Hashable, CaseIterable {

@@ -5678,6 +5678,35 @@
         }
       }
     },
+    "Full" : {
+      "comment" : "After the hours of a delivery, pickup or appointment window, which are struck through: no more bookings fit in it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भरा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிரம்பியது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిండింది"
+          }
+        }
+      }
+    },
     "Helpful" : {
       "comment" : "A chip under a review that the person turns on when the review helped them, which counts them among the people it helped, and turns off again.",
       "localizations" : {

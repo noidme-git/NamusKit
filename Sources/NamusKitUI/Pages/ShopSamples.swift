@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The samples of the components about buying and orders: the offers on an order.
+/// The samples of the components about buying and orders: the offers on an order, and its delivery slot.
 enum ShopSample: String, CaseIterable {
     case promotionList
+    case slotPicker
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -16,8 +17,38 @@ struct ShopSampleView: View {
         case .promotionList:
             PromotionList(String("Offers"), promotions: Self.offers)
                 .frame(width: Self.width)
+        case .slotPicker:
+            SlotPicker(String("Delivery slot"), slots: Self.windows, selection: .constant("sat-noon"))
+                .environment(\.timeZone, Self.india)
+                .frame(width: Self.width)
         }
     }
+
+    /// The time zone the delivery windows are counted in.
+    private static let india = TimeZone(identifier: "Asia/Kolkata") ?? .gmt
+
+    /// Two delivery windows on Friday 18 December 2026, the morning's full, and three on the Saturday: one free, one
+    /// with few left, chosen, and one with a fee.
+    static let windows: [TimeSlot] = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = india
+        let window = { (id: String, day: Int, hour: Int, availability: TimeSlot.Availability, fee: Decimal?) in
+            let start = calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour)) ?? .distantPast
+            return TimeSlot(
+                id: id,
+                interval: DateInterval(start: start, duration: 2 * 60 * 60),
+                availability: availability,
+                fee: fee.map { Price(amount: $0, currencyCode: "INR") }
+            )
+        }
+        return [
+            window("fri-am", 18, 9, .full, 30),
+            window("fri-pm", 18, 14, .available, 30),
+            window("sat-am", 19, 9, .available, 0),
+            window("sat-noon", 19, 11, .limited(Text(verbatim: "2 left")), 30),
+            window("sat-pm", 19, 18, .available, 50)
+        ]
+    }()
 
     /// A bank card offer in use, a coupon with a code and terms, and a coupon the order isn't big enough for yet, which
     /// shows once a person shows all.

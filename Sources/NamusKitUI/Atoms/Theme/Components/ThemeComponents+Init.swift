@@ -121,6 +121,7 @@ extension Theme.Components {
     ///   - mediaGrid: How a grid of photos and videos sizes and spaces its tiles.
     ///   - photoSlotGrid: How a grid of photo slots lays out its slots.
     ///   - promotionList: How a list of offers spaces its parts.
+    ///   - slotPicker: How a slot picker lays out: the space between its days and the shown day's windows.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -239,7 +240,8 @@ extension Theme.Components {
         answerCard: AnswerCardTokens = AnswerCardTokens(),
         mediaGrid: MediaGridTokens = MediaGridTokens(),
         photoSlotGrid: PhotoSlotGridTokens = PhotoSlotGridTokens(),
-        promotionList: PromotionListTokens = PromotionListTokens()
+        promotionList: PromotionListTokens = PromotionListTokens(),
+        slotPicker: SlotPickerTokens = SlotPickerTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -359,5 +361,6 @@ extension Theme.Components {
         self.mediaGrid = mediaGrid
         self.photoSlotGrid = photoSlotGrid
         self.promotionList = promotionList
+        self.slotPicker = slotPicker
     }
 }

@@ -179,6 +179,7 @@ extension LogCoverageTests {
     static func shopDuty(of sample: ShopSample) -> Duty {
         switch sample {
         case .promotionList: .writes(.promotionList)
+        case .slotPicker: .writes(.slotPicker)
         }
     }
 
@@ -198,5 +199,31 @@ extension LogCoverageTests {
         let opened = HeldValue<Set<Promotion.ID>>([])
         PromotionListLook.openTerms(of: "second", in: offers, opened: opened.binding, motion: motion, events: events)
         return [Written(.info, "expanded revealing=1"), Written(.info, "termsOpened index=1")]
+    }
+
+    /// Draws a ``SlotPicker`` titled with the app's text whose chosen window, identified with the app's text, is full,
+    /// then shows a day and chooses a window, and a full one, through the seams its chip groups call, and returns
+    /// what it writes.
+    static func driveSlotPicker(_ log: Log) -> [Written] {
+        let start = Date(timeIntervalSince1970: 1_766_000_000)
+        let slots = [
+            TimeSlot(id: appText, interval: DateInterval(start: start, duration: 3_600), availability: .full),
+            TimeSlot(id: "open", interval: DateInterval(start: start.addingTimeInterval(86_400), duration: 3_600))
+        ]
+        _ = Stage(
+            SlotPicker(Text(verbatim: appText), slots: slots, selection: .constant(appText)).frame(width: 360).log(log)
+        )
+        let events = SlotPickerEvents(log: log)
+        let days = SlotPickerLook.days(of: slots, calendar: .current)
+        SlotPickerLook.chooseDay(days[1].id, in: days, shown: HeldValue<Date?>(nil).binding, events: events)
+        let selection = HeldValue<TimeSlot.ID?>(nil)
+        SlotPickerLook.choose("open", in: slots, selection: selection.binding, events: events)
+        SlotPickerLook.choose(appText, in: slots, selection: selection.binding, events: events)
+        return [
+            Written(.warning, "fullChosen index=0"),
+            Written(.info, "dayChosen index=1"),
+            Written(.info, "slotChosen index=1"),
+            Written(.warning, "fullChosen index=0")
+        ]
     }
 }

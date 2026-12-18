@@ -8,7 +8,7 @@ import Testing
 ///
 /// The list lives with the tests, so the kit's own logging code names no component: ``LogCoverageTests`` draws each
 /// one under a log, and checks that this list holds every category the kit's sources declare.
-enum LoggedComponent: String, CaseIterable {
+enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body_length - a case for each logger
     /// `.theme(_:)` and `componentTokens(_:_:)`: a theme installed or changed, and the components a part of the app
     /// draws its own way.
     case theme
@@ -269,6 +269,8 @@ enum LoggedComponent: String, CaseIterable {
     case photoSlotGrid
     /// ``PromotionList``: Show all, with how many offers it revealed, and View terms, by the offer's place.
     case promotionList
+    /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.
+    case slotPicker
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -396,6 +398,7 @@ enum LoggedComponent: String, CaseIterable {
         case .mediaGrid: MediaGridEvents.category
         case .photoSlotGrid: PhotoSlotGridEvents.category
         case .promotionList: PromotionListEvents.category
+        case .slotPicker: SlotPickerEvents.category
         }
     }
 }

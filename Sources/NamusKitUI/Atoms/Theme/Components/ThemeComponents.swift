@@ -270,6 +270,8 @@ extension Theme {
         public var photoSlotGrid = PhotoSlotGridTokens()
         /// How a list of offers spaces its parts.
         public var promotionList = PromotionListTokens()
+        /// How a slot picker lays out: the space between its days and the shown day's windows.
+        public var slotPicker = SlotPickerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

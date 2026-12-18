@@ -153,7 +153,9 @@ struct StringCatalogTests {
         "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
         "Hidden from others",
         // A list of offers on an order.
-        "View terms"
+        "View terms",
+        // A choice of a delivery, pickup or appointment window.
+        "Full"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

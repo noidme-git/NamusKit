@@ -17,6 +17,9 @@ extension AccessibilityCoverageTests {
         case .promotionList:
             // The title a heading with Show all; each offer one element, then its code's copy button, then View terms.
             .element(PromotionListLook.offerAccessibility)
+        case .slotPicker:
+            // The days a group named by the title, then the shown day's windows a group named by the day: toggles.
+            .element(ChipGroupLook.accessibility(title: Text(verbatim: "Delivery slot")))
         }
     }
 }

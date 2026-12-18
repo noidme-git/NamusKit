@@ -305,6 +305,7 @@ it's made of and what uses it.
 - ``MediaGridTokens``
 - ``PhotoSlotGridTokens``
 - ``PromotionListTokens``
+- ``SlotPickerTokens``
 
 ### Atoms: colour and contrast
 
@@ -610,6 +611,7 @@ it's made of and what uses it.
 - ``DeliveryCheck``
 - ``ReviewRow``
 - ``PromotionList``
+- ``SlotPicker``
 
 ### Organisms: profiles and requests
 
