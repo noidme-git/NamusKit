@@ -82,9 +82,10 @@ public struct FilterBar<Sort: View>: View {
                 }
                 .viewAccessibility(FilterBarLook.filtersAccessibility(applied: applied))
                 .overlay(alignment: .topTrailing) {
-                    // A mark on the button, which takes no tap: a tap on it is the button's.
+                    // A mark on the button, never a target of its own: a tap on it is the button's.
                     Badge(count: applied)
                         .viewAccessibility(.hidden)
+                        .allowsHitTesting(false)
                 }
                 ScrollView(.horizontal) {
                     HStack(spacing: metrics.spacing) {
