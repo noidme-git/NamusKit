@@ -126,8 +126,8 @@ struct ListTemplateTests {
             }
         }
         let pixels = try TemplateDrawing.drawInWindow(list, size: CGSize(width: 1_180, height: 400))
-        let header = try #require(pixels.columns(showing: ComponentDirection.red))
-        let row = try #require(pixels.columns(showing: ComponentDirection.blue))
+        let header = try #require(pixels.columnSpan(showing: ComponentDirection.red))
+        let row = try #require(pixels.columnSpan(showing: ComponentDirection.blue))
         #expect(header.lowerBound == row.lowerBound)
         #expect(header.upperBound == row.upperBound)
     }
@@ -140,10 +140,11 @@ struct ListTemplateTests {
             TemplateDrawing.bar(ComponentDirection.blue)
         }
         let pixels = try TemplateDrawing.drawInWindow(list, size: CGSize(width: 390, height: 640))
-        let summary = try #require(pixels.rows(showing: ComponentDirection.blue))
-        let row = try #require(pixels.rows(showing: ComponentDirection.red))
+        let summary = try #require(pixels.rowSpan(showing: ComponentDirection.blue))
+        let row = try #require(pixels.rowSpan(showing: ComponentDirection.red))
         #expect(summary.upperBound < row.lowerBound)
-        #expect(pixels.columns(showing: ComponentDirection.blue) == pixels.columns(showing: ComponentDirection.red))
+        let summaryColumns = pixels.columnSpan(showing: ComponentDirection.blue)
+        #expect(summaryColumns == pixels.columnSpan(showing: ComponentDirection.red))
     }
 
     @Test("At accessibility text sizes the filters are the first row, scrolling with the rows, rather than pinned")
@@ -161,8 +162,8 @@ struct ListTemplateTests {
         let size = CGSize(width: 390, height: 640)
         let plain = try TemplateDrawing.drawInWindow(list(showsFilters: false), size: size)
         let filtered = try TemplateDrawing.drawInWindow(list(showsFilters: true), size: size)
-        let firstRow = try #require(plain.rows(showing: ComponentDirection.red))
-        let filters = try #require(filtered.rows(showing: ComponentDirection.blue))
+        let firstRow = try #require(plain.rowSpan(showing: ComponentDirection.red))
+        let filters = try #require(filtered.rowSpan(showing: ComponentDirection.blue))
         #expect(filters.lowerBound == firstRow.lowerBound)
     }
     #endif
@@ -184,9 +185,9 @@ struct ListTemplateTests {
         .frame(width: 390, height: 640)
         .environment(\.dynamicTypeSize, .accessibility5)
         let pixels = try TemplateDrawing.draw(list)
-        let filters = try #require(pixels.rows(showing: ComponentDirection.blue), "\(phase): no filters")
+        let filters = try #require(pixels.rowSpan(showing: ComponentDirection.blue), "\(phase): no filters")
         guard phase != .loading else { return }
-        let content = try #require(pixels.rows(showing: ComponentDirection.red), "\(phase): no app content")
+        let content = try #require(pixels.rowSpan(showing: ComponentDirection.red), "\(phase): no app content")
         #expect(filters.upperBound < content.lowerBound, "\(phase)")
     }
 

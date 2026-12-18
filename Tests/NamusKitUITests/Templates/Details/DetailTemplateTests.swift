@@ -119,7 +119,7 @@ struct DetailTemplateTests {
         }
         .frame(width: 1_180, height: 400)
         // 1,180 points, the 672-point readable width in the middle.
-        #expect(try TemplateDrawing.draw(detail).columns(showing: ComponentDirection.red) == 254...925)
+        #expect(try TemplateDrawing.draw(detail).columnSpan(showing: ComponentDirection.red) == 254...925)
     }
 
     @Test("A detail screen drawn under a log writes its phase and the section in view, and nothing of the app's words")

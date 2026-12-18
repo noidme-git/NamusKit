@@ -159,8 +159,8 @@ struct GridTemplateTests {
             TemplateDrawing.bar(ComponentDirection.red)
         }
         .frame(width: 390, height: 640)
-        let card = try #require(try TemplateDrawing.draw(plain).rows(showing: ComponentDirection.red))
-        #expect(try TemplateDrawing.draw(filtered).rows(showing: ComponentDirection.red) == card)
+        let card = try #require(try TemplateDrawing.draw(plain).rowSpan(showing: ComponentDirection.red))
+        #expect(try TemplateDrawing.draw(filtered).rowSpan(showing: ComponentDirection.red) == card)
     }
 
     @Test("At accessibility text sizes the filters scroll with the cards, where the first card would start")
@@ -178,8 +178,8 @@ struct GridTemplateTests {
         }
         let plain = try TemplateDrawing.draw(grid(showsFilters: false))
         let filtered = try TemplateDrawing.draw(grid(showsFilters: true))
-        let card = try #require(plain.rows(showing: ComponentDirection.red))
-        let filters = try #require(filtered.rows(showing: ComponentDirection.blue))
+        let card = try #require(plain.rowSpan(showing: ComponentDirection.red))
+        let filters = try #require(filtered.rowSpan(showing: ComponentDirection.blue))
         #expect(filters.lowerBound == card.lowerBound)
     }
 
@@ -200,9 +200,9 @@ struct GridTemplateTests {
         .frame(width: 390, height: 640)
         .environment(\.dynamicTypeSize, .accessibility5)
         let pixels = try TemplateDrawing.draw(grid)
-        let filters = try #require(pixels.rows(showing: ComponentDirection.blue), "\(phase): no filters")
+        let filters = try #require(pixels.rowSpan(showing: ComponentDirection.blue), "\(phase): no filters")
         guard phase != .loading else { return }
-        let content = try #require(pixels.rows(showing: ComponentDirection.red), "\(phase): no app content")
+        let content = try #require(pixels.rowSpan(showing: ComponentDirection.red), "\(phase): no app content")
         #expect(filters.upperBound < content.lowerBound, "\(phase)")
     }
 

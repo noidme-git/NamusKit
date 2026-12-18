@@ -89,7 +89,7 @@ struct PlacePickerTemplateTests {
             }
             .frame(width: 390, height: 640)
             .environment(\.dynamicTypeSize, size)
-            let rows = try #require(try TemplateDrawing.draw(picker).rows(showing: ComponentDirection.red))
+            let rows = try #require(try TemplateDrawing.draw(picker).rowSpan(showing: ComponentDirection.red))
             return rows.count
         }
         // Within a few rows, which the sheet surface's edge may shade.

@@ -83,16 +83,16 @@ struct CallTemplateTests {
             theme: Theme.Family.solid.theme
         )
         let shown = try #require(drawn.draw().flatMap(Pixels.init))
-        #expect(shown.rows(showing: ComponentDirection.red) != nil)
-        #expect(shown.rows(showing: InfoTemplateTests.green) != nil)
+        #expect(shown.rowSpan(showing: ComponentDirection.red) != nil)
+        #expect(shown.rowSpan(showing: InfoTemplateTests.green) != nil)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         await settle()
         let hidden = try #require(drawn.draw().flatMap(Pixels.init))
-        #expect(hidden.rows(showing: ComponentDirection.red) == nil, "the header fades")
-        #expect(hidden.rows(showing: ComponentDirection.blue) == nil, "the controls fade")
+        #expect(hidden.rowSpan(showing: ComponentDirection.red) == nil, "the header fades")
+        #expect(hidden.rowSpan(showing: ComponentDirection.blue) == nil, "the controls fade")
         #expect(
-            hidden.rows(showing: InfoTemplateTests.green) == shown.rows(showing: InfoTemplateTests.green),
+            hidden.rowSpan(showing: InfoTemplateTests.green) == shown.rowSpan(showing: InfoTemplateTests.green),
             "the notices stay where they were"
         )
     }

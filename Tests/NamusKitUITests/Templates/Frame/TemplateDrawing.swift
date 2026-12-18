@@ -63,7 +63,7 @@ enum TemplateDrawing {
 
 extension Pixels {
     /// The first and last columns with a pixel showing `colour`; nil where none does.
-    func columns(showing colour: SRGBColor) -> ClosedRange<Int>? {
+    func columnSpan(showing colour: SRGBColor) -> ClosedRange<Int>? {
         let columns = (0..<width).filter { column in
             (0..<height).contains { row in shows(colour, column: column, row: row) }
         }
@@ -71,11 +71,9 @@ extension Pixels {
         return first...last
     }
 
-    /// The first and last rows with a pixel showing `colour`; nil where none does.
-    func rows(showing colour: SRGBColor) -> ClosedRange<Int>? {
-        let rows = (0..<height).filter { row in
-            (0..<width).contains { column in shows(colour, column: column, row: row) }
-        }
+    /// The first and last of the rows showing `colour` (`rows(showing:)`); nil where none does.
+    func rowSpan(showing colour: SRGBColor) -> ClosedRange<Int>? {
+        let rows = rows(showing: colour)
         guard let first = rows.first, let last = rows.last else { return nil }
         return first...last
     }

@@ -161,8 +161,8 @@ struct StepFlowTemplateTests {
         .theme(theme)
         let pixels = try TemplateDrawing.draw(flow)
         // 600 points: a 40-point margin, the step's 192, the 8-point gutter, the summary's 320, a 40-point margin.
-        #expect(pixels.columns(showing: ComponentDirection.red) == 40...231)
-        #expect(pixels.columns(showing: ComponentDirection.blue) == 240...559)
+        #expect(pixels.columnSpan(showing: ComponentDirection.red) == 40...231)
+        #expect(pixels.columnSpan(showing: ComponentDirection.blue) == 240...559)
     }
 
     @Test("A summary the app leaves empty takes no side column: the step keeps the readable width in the middle")
@@ -177,7 +177,7 @@ struct StepFlowTemplateTests {
         }
         .frame(width: 1_180, height: 400)
         // 1,180 points, the 672-point readable width in the middle.
-        #expect(try TemplateDrawing.draw(flow).columns(showing: ComponentDirection.red) == 254...925)
+        #expect(try TemplateDrawing.draw(flow).columnSpan(showing: ComponentDirection.red) == 254...925)
     }
 
     @Test("At accessibility text sizes the summary opens at the top of the step, in its column, not pinned over it")
@@ -194,7 +194,7 @@ struct StepFlowTemplateTests {
         }
         .frame(width: 1_180, height: 900)
         .environment(\.dynamicTypeSize, .accessibility5)
-        let label = try #require(try TemplateDrawing.draw(flow).columns(showing: ComponentDirection.blue))
+        let label = try #require(try TemplateDrawing.draw(flow).columnSpan(showing: ComponentDirection.blue))
         // In the step's column, past its 254-point readable inset, rather than in a bar at the 24-point margin.
         #expect(label.lowerBound >= 254)
     }
@@ -240,7 +240,7 @@ struct StepFlowTemplateTests {
         }
         .frame(width: 390, height: 400)
         let large = ResolvedTheme(theme: Theme.Family.solid.theme, settings: .standard).spacing.large
-        let rows = try #require(try TemplateDrawing.draw(flow).rows(showing: ComponentDirection.red))
+        let rows = try #require(try TemplateDrawing.draw(flow).rowSpan(showing: ComponentDirection.red))
         #expect(rows.lowerBound == Int(large))
     }
 }

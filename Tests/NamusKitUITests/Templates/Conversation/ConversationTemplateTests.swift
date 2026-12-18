@@ -105,7 +105,7 @@ struct ConversationTemplateTests {
         }
         .frame(width: 390, height: 844)
         let pixels = try TemplateDrawing.draw(conversation)
-        #expect(pixels.columns(showing: ComponentDirection.red) == 0...389, "\(phase)")
+        #expect(pixels.columnSpan(showing: ComponentDirection.red) == 0...389, "\(phase)")
     }
 
     @Test("Its banners lie across the whole width under the navigation bar, as bars, as the offline bar does")
@@ -117,8 +117,8 @@ struct ConversationTemplateTests {
         }
         .frame(width: 390, height: 844)
         let pixels = try TemplateDrawing.draw(conversation)
-        #expect(pixels.columns(showing: ComponentDirection.red) == 0...389, "a bar, the screen's width")
-        #expect(pixels.columns(showing: ComponentDirection.blue) == nil, "never a card")
+        #expect(pixels.columnSpan(showing: ComponentDirection.red) == 0...389, "a bar, the screen's width")
+        #expect(pixels.columnSpan(showing: ComponentDirection.blue) == nil, "never a card")
     }
 
     @Test("A jump names its target, never the item it goes to")
