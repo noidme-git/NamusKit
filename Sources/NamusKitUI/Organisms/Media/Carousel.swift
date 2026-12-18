@@ -9,7 +9,9 @@ import SwiftUI
 /// page's index, from 0, and moves both ways: a person's swipe, or a tap on the indicator, changes it, and a change the
 /// app makes scrolls to that page in the theme's motion. One outside the pages shows as the nearest end. It never moves
 /// on its own: when the app adds or removes pages, it stays on the page it showed, by its identity, and the selection
-/// follows that page to its new index; where that page is gone, it shows the selection's page, without motion.
+/// follows that page to its new index. Where the app also moves the selection in that change, it shows the selection's
+/// page and leaves the selection as the app set it. Where the page it showed is gone, it shows the selection's page,
+/// without motion.
 ///
 /// ```swift
 /// @State private var photo = 0
