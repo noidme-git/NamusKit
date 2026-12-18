@@ -43,6 +43,8 @@ enum LoggedComponent: String, CaseIterable {
     case stepProgress
     /// ``StatusTimeline``: the latest step, and details shown and hidden.
     case statusTimeline
+    /// ``ShipmentTimeline``: a problem shown at the stage reached, by its number, and a tap on help.
+    case shipmentTimeline
     /// ``SectionHeader``: a tap on its action.
     case sectionHeader
     /// ``ExpandableText``: words shown whole and cut again.
@@ -139,6 +141,60 @@ enum LoggedComponent: String, CaseIterable {
     case shutterButton
     /// ``ThemePicker``: a family and an appearance chosen.
     case themePicker
+    /// ``ChoiceGroup``: rows chosen and cleared, the selection, and disabled rows shown.
+    case choiceGroup
+    /// ``OptionSearchList``: how many options it shows, options chosen and cleared, refusals at the limit, "Clear all",
+    /// how many are chosen, and a search that finds nothing.
+    case optionSearchList
+    /// ``NotificationRow``: an entry opened or deleted, its identifier redacted.
+    case notificationRow
+    /// ``PeoplePicker``: how many people it shows, people chosen, cleared and taken out, refusals at the limit, "Clear
+    /// all", how many are chosen, and a search that finds no one.
+    case peoplePicker
+    /// ``ThreadRow``: a conversation opened, its identifier redacted, and the actions chosen by a swipe, by name or
+    /// from its menu.
+    case threadRow
+    /// ``PermissionPrompt``: the status it shows with and its changes, Continue and Open Settings.
+    case permissionPrompt
+    /// ``ReportForm``: how many reasons it shows; sending, stopping for details and failing are driven by its tests.
+    case reportForm
+    /// ``FactList``: all the facts shown.
+    case factList
+    /// ``PriceBreakdown``: how many lines it shows, and the details hidden or shown.
+    case priceBreakdown
+    /// ``RatingBreakdown``: a review started.
+    case ratingBreakdown
+    /// ``SwatchPicker``: swatches chosen, all shown, and the choice.
+    case swatchPicker
+    /// ``FilterBar``: the filters opened, tokens removed, all cleared, and how many apply.
+    case filterBar
+    /// ``FacetSection``: each change of a facet's choice, Clear, a toggle facet's switch turned, and a searchable
+    /// facet's list showing and going.
+    case facetSection
+    /// ``Carousel``: each page it settles on, and the pages people swipe to.
+    case carousel
+    /// ``QuoteBlock``: a tap that jumps to the original.
+    case quoteBlock
+    /// ``LinkCard``: a tap that opens the link, and a preview removed.
+    case linkCard
+    /// ``MediaThumbnail``: a photo or video opened.
+    case mediaThumbnail
+    /// ``MediaControls``: play, pause and try again, seeks, mute and picture in picture, and playback that failed.
+    case mediaControls
+    /// ``ZoomableImage``: shown and closed, and the zooms people make.
+    case zoomableImage
+    /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
+    case productCard
+    /// ``CartRow``: saved for later, moved to the cart and removed; a line that can't be bought, a changed price.
+    case cartRow
+    /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
+    case variantPicker
+    /// ``DeliveryCheck``: Check and Change, a refused code, a check starting, ending or failing, never the code.
+    case deliveryCheck
+    /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
+    case productGallery
+    /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
+    case reviewRow
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -201,6 +257,7 @@ enum LoggedComponent: String, CaseIterable {
         case .pageIndicator: PageIndicatorEvents.category
         case .stepProgress: StepProgressEvents.category
         case .statusTimeline: StatusTimelineEvents.category
+        case .shipmentTimeline: ShipmentTimelineEvents.category
         case .sectionHeader: SectionHeaderEvents.category
         case .expandableText: ExpandableTextEvents.category
         case .quantityStepper: QuantityStepperEvents.category
@@ -249,6 +306,31 @@ enum LoggedComponent: String, CaseIterable {
         case .securityCodeCard: SecurityCodeCardEvents.category
         case .shutterButton: ShutterButtonEvents.category
         case .themePicker: ThemePickerEvents.category
+        case .choiceGroup: ChoiceGroupEvents.category
+        case .optionSearchList: OptionSearchListEvents.category
+        case .notificationRow: NotificationRowEvents.category
+        case .peoplePicker: PeoplePickerEvents.category
+        case .threadRow: ThreadRowEvents.category
+        case .permissionPrompt: PermissionPromptEvents.category
+        case .reportForm: ReportFormEvents.category
+        case .factList: FactListEvents.category
+        case .priceBreakdown: PriceBreakdownEvents.category
+        case .ratingBreakdown: RatingBreakdownEvents.category
+        case .swatchPicker: SwatchPickerEvents.category
+        case .filterBar: FilterBarEvents.category
+        case .facetSection: FacetSectionEvents.category
+        case .carousel: CarouselEvents.category
+        case .quoteBlock: QuoteBlockEvents.category
+        case .linkCard: LinkCardEvents.category
+        case .mediaThumbnail: MediaThumbnailEvents.category
+        case .mediaControls: MediaControlsEvents.category
+        case .zoomableImage: ZoomableImageEvents.category
+        case .productCard: ProductCardEvents.category
+        case .cartRow: CartRowEvents.category
+        case .variantPicker: VariantPickerEvents.category
+        case .deliveryCheck: DeliveryCheckEvents.category
+        case .productGallery: ProductGalleryEvents.category
+        case .reviewRow: ReviewRowEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category

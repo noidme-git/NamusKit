@@ -42,7 +42,7 @@ public struct Countdown: View {
     ///   - warningBelow: How much time left turns it the warning's colour: an hour by default; zero never warns.
     public init(until end: Date, endedText: Text, warningBelow: Duration = .seconds(3_600)) {
         self.end = end
-        warning = CountdownPhase.interval(warningBelow)
+        warning = TokenSafety.seconds(warningBelow)
         self.endedText = endedText
     }
 

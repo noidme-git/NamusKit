@@ -1,0 +1,75 @@
+import SwiftUI
+
+/// One way a product varies, such as its colour, its size or its storage, with the options it comes in.
+///
+/// The app passes in the options in its order, each with its stock, as it has it. The kit adds none and works out
+/// nothing but how to show them: as swatches where every option has one, else as chips with their names.
+///
+/// ```swift
+/// VariantDimension(
+///     id: "size",
+///     title: Text("Size"),
+///     options: sizes.map { VariantDimension.Option(id: $0.id, name: Text(verbatim: $0.name), stock: $0.stock) },
+///     offersSizeChart: true
+/// )
+/// ```
+public struct VariantDimension: Sendable, Equatable, Identifiable {
+    /// One option of a dimension, such as Navy or M.
+    public struct Option: Sendable, Equatable, Identifiable {
+        /// What tells the option from the others in its dimension.
+        public var id: String
+        /// Its name, such as "Navy" or "M": what shows, and what VoiceOver reads.
+        public var name: Text
+        /// Its colour or pattern, where it has one; nil for an option in words alone.
+        public var swatch: SwatchFill?
+        /// Whether it can be had now, and how many are left where few are.
+        public var stock: StockStatus
+
+        /// Creates an option.
+        ///
+        /// - Parameters:
+        ///   - id: What tells it from the others.
+        ///   - name: Its name, such as "Navy" or "M".
+        ///   - swatch: Its colour or pattern; none by default.
+        ///   - stock: Whether it can be had now; in stock by default.
+        public init(id: String, name: Text, swatch: SwatchFill? = nil, stock: StockStatus = .inStock) {
+            self.id = id
+            self.name = name
+            self.swatch = swatch
+            self.stock = stock
+        }
+    }
+
+    /// What tells the dimension from the others; the key of its choice in a variant picker's selection.
+    public var id: String
+    /// What varies, such as "Colour" or "Size".
+    public var title: Text
+    /// The options, in the app's order.
+    public var options: [Option]
+    /// Whether a choice is needed before the product can be bought.
+    public var isRequired: Bool
+    /// Whether a size chart is offered beside the dimension, where the app shows one.
+    public var offersSizeChart: Bool
+
+    /// Creates a dimension.
+    ///
+    /// - Parameters:
+    ///   - id: What tells it from the others.
+    ///   - title: What varies, such as "Size".
+    ///   - options: The options, in order.
+    ///   - isRequired: Whether a choice is needed before buying; true by default.
+    ///   - offersSizeChart: Whether a size chart is offered beside it; false by default.
+    public init(
+        id: String,
+        title: Text,
+        options: [Option],
+        isRequired: Bool = true,
+        offersSizeChart: Bool = false
+    ) {
+        self.id = id
+        self.title = title
+        self.options = options
+        self.isRequired = isRequired
+        self.offersSizeChart = offersSizeChart
+    }
+}

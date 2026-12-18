@@ -174,4 +174,17 @@ struct ViewAccessibilityTests {
         let view = Text(verbatim: "You").viewAccessibility(moves) { (_: ScreenCorner) in }
         #expect(AppliedAccessibilityReading.values(in: view) == [moves])
     }
+
+    @Test("An escape action, as VoiceOver's two-finger scrub runs, is the view's own; by default a view has none")
+    @MainActor
+    func escape() throws {
+        #expect(ViewAccessibility().escape == nil)
+        let closes = ViewAccessibility(escape: .init(ActionSource.accessibilityAction))
+        #expect(closes != ViewAccessibility())
+        var escaped: [ActionSource] = []
+        let drawn = DrawnAccessibility(Text(verbatim: "Photo").viewAccessibility(closes) { escaped.append($0) })
+        try drawn.escape()
+        #expect(escaped == [.accessibilityAction])
+        #expect(drawn.applied == [closes])
+    }
 }

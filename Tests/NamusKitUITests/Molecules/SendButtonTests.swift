@@ -198,6 +198,30 @@ struct SendButtonTests {
         #expect(announced(.recordFinished) == nil)
     }
 
+    /// The button posted its announcements to the system itself, past the environment's announcer, so no test heard
+    /// them.
+    @Test("Drawn, VoiceOver's Cancel on a locked recording is announced through the environment's announcer")
+    func announcesThroughAnnouncer() throws {
+        let heard = HeardAnnouncements()
+        let recorded = HeldValue<[SendButton.RecordingEvent]>([])
+        var locked = SendButtonGesture()
+        locked.apply([.recordStarted, .recordLocked], at: Self.start)
+        let drawn = DrawnAccessibility(
+            SendButton(
+                mode: .record,
+                onSend: {},
+                onSchedule: nil,
+                onRecord: { recorded.value.append($0) },
+                gesture: locked
+            )
+            .environment(\.announcer, Announcer { heard.announce($0) })
+            .environment(\.locale, Locale(identifier: "en"))
+        )
+        try drawn.performAction(named: "Cancel")
+        #expect(recorded.value == [.cancelled(.dismissed)])
+        #expect(heard.words == ["Recording cancelled"])
+    }
+
     @Test("Each output reaches the app once, the recorder told what happened, and the log names it, never the draft")
     func performing() {
         let sink = InMemoryLogSink()

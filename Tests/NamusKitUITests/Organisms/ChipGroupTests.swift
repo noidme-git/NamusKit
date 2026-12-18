@@ -26,13 +26,16 @@ struct ChipGroupTests {
         let events = ChipGroupEvents(log: log.log)
         let options = Self.options(["Hiking", "Jazz", "Travel"])
         let chosen = HeldValue<Set<String>>(["Jazz"])
-        let selection = ChipGroupSelection.multiple(chosen.binding, limit: 2)
-        #expect(selection.set("Hiking", isOn: true, options: options, events: events, index: 0) == .changed)
+        let selection = OptionSelection.multiple(chosen.binding, limit: 2)
+        #expect(selection.toggleChip("Hiking", at: 0, isOn: true, options: options, events: events) == .changed)
         #expect(chosen.value == ["Hiking", "Jazz"])
-        #expect(selection.set("Travel", isOn: true, options: options, events: events, index: 2) == .refused(limit: 2))
+        #expect(
+            selection.toggleChip("Travel", at: 2, isOn: true, options: options, events: events)
+                == .refused(limit: 2)
+        )
         #expect(chosen.value == ["Hiking", "Jazz"])
-        #expect(selection.set("Jazz", isOn: true, options: options, events: events, index: 1) == .unchanged)
-        #expect(selection.set("Jazz", isOn: false, options: options, events: events, index: 1) == .changed)
+        #expect(selection.toggleChip("Jazz", at: 1, isOn: true, options: options, events: events) == .unchanged)
+        #expect(selection.toggleChip("Jazz", at: 1, isOn: false, options: options, events: events) == .changed)
         #expect(chosen.value == ["Hiking"])
         #expect(log.written == [
             LogCoverageTests.Written(.info, "chipToggled index=0 isOn=true"),
@@ -46,20 +49,20 @@ struct ChipGroupTests {
         let events = ChipGroupEvents(log: .disabled)
         let sizes = Self.options(["S", "M", "L"], disabled: ["L"])
         let size = HeldValue<String?>("S")
-        let single = ChipGroupSelection.single(size.binding)
-        #expect(single.set("M", isOn: true, options: sizes, events: events, index: 1) == .changed)
+        let single = OptionSelection.single(size.binding)
+        #expect(single.toggleChip("M", at: 1, isOn: true, options: sizes, events: events) == .changed)
         #expect(size.value == "M")
-        #expect(single.set("L", isOn: true, options: sizes, events: events, index: 2) == .unchanged)
+        #expect(single.toggleChip("L", at: 2, isOn: true, options: sizes, events: events) == .unchanged)
         #expect(size.value == "M")
         #expect(single.limit == nil)
         let any = Self.options(["Any", "Red", "Blue"], exclusive: ["Any"])
         let colours = HeldValue<Set<String>>(["Red", "Blue"])
-        let multiple = ChipGroupSelection.multiple(colours.binding, limit: nil)
-        multiple.set("Any", isOn: true, options: any, events: events, index: 0)
+        let multiple = OptionSelection.multiple(colours.binding, limit: nil)
+        multiple.toggleChip("Any", at: 0, isOn: true, options: any, events: events)
         #expect(colours.value == ["Any"])
-        multiple.set("Red", isOn: true, options: any, events: events, index: 1)
+        multiple.toggleChip("Red", at: 1, isOn: true, options: any, events: events)
         #expect(colours.value == ["Red"])
-        #expect(ChipGroupSelection.multiple(colours.binding, limit: -3).limit == 0)
+        #expect(OptionSelection.multiple(colours.binding, limit: -3).limit == 0)
     }
 
     /// The chip was disabled whether or not it was chosen, so a person couldn't clear a choice that had become
@@ -73,11 +76,11 @@ struct ChipGroupTests {
         #expect(ChipGroupLook.isTakingTaps(options[0], chosen: []))
         let log = ComponentLog()
         let chosen = HeldValue<Set<String>>(["Hiking", "Jazz"])
-        let selection = ChipGroupSelection.multiple(chosen.binding, limit: nil)
+        let selection = OptionSelection.multiple(chosen.binding, limit: nil)
         let events = ChipGroupEvents(log: log.log)
-        #expect(selection.set("Jazz", isOn: false, options: options, events: events, index: 1) == .changed)
+        #expect(selection.toggleChip("Jazz", at: 1, isOn: false, options: options, events: events) == .changed)
         #expect(chosen.value == ["Hiking"])
-        #expect(selection.set("Jazz", isOn: true, options: options, events: events, index: 1) == .unchanged)
+        #expect(selection.toggleChip("Jazz", at: 1, isOn: true, options: options, events: events) == .unchanged)
         #expect(chosen.value == ["Hiking"], "cleared, it can't be chosen again")
         let drawn = AppliedAccessibilityReading.values(
             in: ChipGroup(String("Interests"), options: options, selection: .constant(["Jazz"]))
@@ -102,6 +105,26 @@ struct ChipGroupTests {
         #expect(applied.contains(.hidden), "the visible title, read once, as the group's name")
     }
 
+    /// A chip drew its option's title alone, so the counts an app gave a facet's options never showed.
+    @Test("An option's count shows after its title in its chip, read with it, and Voice Control answers to the title")
+    func counts() {
+        let options = [
+            FilterFacet.Option(id: "navy", title: Text(verbatim: "Navy"), count: 12),
+            FilterFacet.Option(id: "olive", title: Text(verbatim: "Olive"))
+        ]
+        let view = ChipGroup(String("Colour"), options: options, selection: .constant([]))
+        let applied = AppliedAccessibilityReading.values(in: view)
+        let counted = ChipGroupLook.chipAccessibility(isUnavailable: false, countedTitle: Text(verbatim: "Navy"))
+        #expect(applied.contains(counted), "Voice Control answers to the counted chip's title")
+        #expect(AccessibilityWords(counted).inputLabels == ["Navy"])
+        #expect(applied.contains(CountText.accessibility(12, noun: nil)), "the count, read in the chip's own label")
+        #expect(applied.contains(ChipGroupLook.chipAccessibility(isUnavailable: false)), "a chip with no count")
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        let look = ChipGroupLook.countLook(in: theme)
+        #expect(look.coloring == .secondary, "quieter than the title")
+        #expect(look.textStyle == ChipMetrics(theme.components.chip, in: theme).text.textStyle, "at the title's size")
+    }
+
     /// A chip is the kit's chip toggle, which Voice Control names by its title and the keyboard's focus rings in the
     /// chip's shape (``FocusRingTests/chipRing(shape:)``); its tap area is the control minimum.
     @Test("Each chip is a control Voice Control names by its title, which takes the keyboard's focus ring")
@@ -115,10 +138,9 @@ struct ChipGroupTests {
     @Test("A refusal at the limit is announced in the kit's words, in the app's language")
     func announcement() {
         let heard = HeardAnnouncements()
-        ChipGroupLook.announceRefusal(
-            limit: 3,
-            locale: Locale(identifier: "en_IN"),
-            announcer: Announcer { heard.announce($0) }
+        OptionSelection<String>.Outcome.refused(limit: 3).announce(
+            in: Locale(identifier: "en_IN"),
+            through: Announcer { heard.announce($0) }
         )
         #expect(heard.words == ["You can choose up to 3"])
     }
@@ -143,8 +165,8 @@ struct ChipGroupTests {
     )
     func limitPlurals(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(ChipGroupLook.limitWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(ChipGroupLook.limitWords(5), in: locale) == reading.five)
+        #expect(BuiltStrings.string(KitWords.choiceLimit(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(KitWords.choiceLimit(5), in: locale) == reading.five)
     }
 
     @Test(
@@ -193,6 +215,13 @@ struct ChipGroupTests {
         }
         try ComponentScripts.expectNativeDigits(
             ChipGroup(String(sample.label), options: one, selection: .constant(["one"]), limit: 7),
+            sample: sample,
+            textSize: textSize
+        )
+        // An option's count, after its title in its chip.
+        let counted = [FilterFacet.Option(id: "one", title: Text(verbatim: sample.label), count: 12)]
+        try ComponentScripts.expectNativeDigits(
+            ChipGroup(String(sample.label), options: counted, selection: .constant(nil)),
             sample: sample,
             textSize: textSize
         )

@@ -25,9 +25,15 @@ enum TokenSafety {
         share.isNaN ? 1 : min(max(share, 0), 1)
     }
 
-    /// `duration` in seconds, never below zero.
+    /// `duration` in seconds, with any fraction, never below zero: the one reading of a duration as seconds.
     static func seconds(_ duration: Duration) -> TimeInterval {
         let (seconds, attoseconds) = duration.components
         return max(Double(seconds) + Double(attoseconds) / 1e18, 0)
+    }
+
+    /// How far a swipe or an arrow key moves a player's position for its tokens' `skipInterval`, in whole seconds:
+    /// five where the tokens give none, and never below one, so a step always moves it.
+    static func skipSeconds(_ skipInterval: Duration?) -> Int {
+        max(Int(seconds(skipInterval ?? .seconds(5)).rounded()), 1)
     }
 }

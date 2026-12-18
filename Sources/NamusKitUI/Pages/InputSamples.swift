@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
-/// the filter token, the sort menu, a poll's options, suggestion chips and the hold-to-confirm button.
+/// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button, the lists people
+/// choose from and a filter's sections.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -16,6 +17,22 @@ enum InputSample: String, CaseIterable {
     case pollOptionRowResults
     case suggestionChips
     case holdToConfirmButton
+    case choiceGroup
+    case choiceGroupMultiple
+    case paymentMethodRow
+    case swatchPicker
+    case swatchPickerOverflow
+    case filterBar
+    case optionSearchList
+    case optionSearchListSingle
+    case variantPicker
+    case variantPickerMissing
+    case facetSection
+    case facetSectionCounts
+    case facetSectionToggle
+    case facetSectionRange
+    case facetSectionRating
+    case facetSectionSearchable
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -93,6 +110,205 @@ struct InputSampleView: View {
                 tone: .danger,
                 confirmationTitle: Text(verbatim: "Delete your account?")
             ) {}
+        case .choiceGroup:
+            ChoiceGroup(Text(verbatim: "Delivery slot"), options: Self.slots, selection: .constant("morning")) { slot in
+                Text(verbatim: slot.name)
+            } disabledReason: { slot in
+                slot.isFull ? Text(verbatim: "Full") : nil
+            }
+            .frame(width: Self.rowWidth)
+        case .choiceGroupMultiple:
+            ChoiceGroup(
+                Text(verbatim: "What's wrong?"),
+                options: Self.reasons,
+                selection: .constant(["spam"])
+            ) { reason in
+                Text(verbatim: reason.name)
+            }
+            .frame(width: Self.rowWidth)
+        case .paymentMethodRow:
+            ChoiceGroup(Text(verbatim: "Pay with"), options: Self.methods, selection: .constant("upi")) { method in
+                PaymentMethodRow(
+                    Text(verbatim: method.name),
+                    detail: method.id == "upi" ? Text(verbatim: "Any UPI app") : nil,
+                    fee: method.id == "cash" ? Price(amount: 40, currencyCode: "INR") : nil,
+                    badge: method.id == "upi" ? Text(verbatim: "Popular") : nil
+                )
+            }
+            .frame(width: Self.rowWidth)
+        case .swatchPicker:
+            SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant("navy"))
+                .frame(width: Self.rowWidth)
+        case .swatchPickerOverflow:
+            SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant(nil), maximumShown: 2)
+                .frame(width: Self.rowWidth)
+        case .filterBar:
+            FilterBar(selection: .constant(Self.filters), facets: Self.facets) {} sort: {
+                SortMenu(options: Self.orders, selection: .constant("relevance"))
+            }
+            .frame(width: 360)
+        case .optionSearchList:
+            OptionSearchList(
+                Text(verbatim: "Mother tongue"),
+                options: Self.languages,
+                selection: .constant(["hindi", "tamil"]),
+                limit: 3
+            )
+            .frame(width: 320, height: 400)
+        case .optionSearchListSingle:
+            OptionSearchList(Text(verbatim: "Country"), options: Self.countries, selection: .constant("india"))
+                .frame(width: 320, height: 320)
+        case .variantPicker:
+            VariantPickerSample()
+                .frame(width: Self.rowWidth)
+        case .variantPickerMissing:
+            // After a tap on "Add to cart" with a colour and no size.
+            VariantPicker(Self.variants, selection: .constant(["colour": "navy"]), showsMissing: true) { _ in }
+                .frame(width: Self.rowWidth)
+        case .facetSection:
+            FacetSection(Self.facets[0], selection: .constant(Self.filters))
+                .frame(width: Self.rowWidth)
+        case .facetSectionCounts:
+            FacetSection(Self.fabric, selection: .constant(FilterSelection()))
+                .frame(width: Self.rowWidth)
+        case .facetSectionToggle:
+            FacetSection(Self.facets[1], selection: .constant(Self.filters))
+                .frame(width: Self.rowWidth)
+        case .facetSectionRange:
+            FacetSection(Self.price, selection: .constant(Self.facetChoices))
+                .frame(width: Self.rowWidth)
+        case .facetSectionRating:
+            FacetSection(Self.rating, selection: .constant(Self.facetChoices))
+                .frame(width: Self.rowWidth)
+        case .facetSectionSearchable:
+            // Its row pushes the list in the stack around it, as a filters sheet's would.
+            NavigationStack {
+                FacetSection(Self.language, selection: .constant(Self.facetChoices))
+            }
+            .frame(width: Self.rowWidth, height: 160)
         }
     }
+
+    /// An option of the choice group samples: an identifier, its name, and whether it's full.
+    struct Choice: Identifiable {
+        let id: String
+        let name: String
+        var isFull = false
+    }
+
+    static let slots = [
+        Choice(id: "morning", name: "Morning, 9 to 12"),
+        Choice(id: "evening", name: "Evening, 6 to 9", isFull: true)
+    ]
+    static let reasons = [Choice(id: "spam", name: "Spam"), Choice(id: "abuse", name: "Abuse")]
+    static let methods = [Choice(id: "upi", name: "UPI"), Choice(id: "cash", name: "Cash on delivery")]
+    /// A shirt's colours and sizes, the large size with two left.
+    static var variants: [VariantDimension] {
+        [
+            VariantDimension(
+                id: "colour",
+                title: Text(verbatim: "Colour"),
+                options: colours.map { colour in
+                    VariantDimension.Option(
+                        id: colour.id,
+                        name: colour.name,
+                        swatch: colour.fill,
+                        stock: colour.isAvailable ? .inStock : .outOfStock
+                    )
+                }
+            ),
+            VariantDimension(
+                id: "size",
+                title: Text(verbatim: "Size"),
+                options: sizes.map { size in
+                    VariantDimension.Option(
+                        id: size.id,
+                        name: size.title,
+                        stock: size.id == "L" ? .limited(remaining: 2) : .inStock
+                    )
+                },
+                offersSizeChart: true
+            )
+        ]
+    }
+    static let colours = [
+        SwatchPicker.Option(
+            id: "navy",
+            name: Text(verbatim: "Navy"),
+            fill: .color(Color(red: 0.1, green: 0.2, blue: 0.45))
+        ),
+        SwatchPicker.Option(
+            id: "olive",
+            name: Text(verbatim: "Olive"),
+            fill: .color(Color(red: 0.5, green: 0.5, blue: 0.2)),
+            isAvailable: false
+        ),
+        SwatchPicker.Option(
+            id: "rust",
+            name: Text(verbatim: "Rust"),
+            fill: .color(Color(red: 0.7, green: 0.3, blue: 0.1))
+        )
+    ]
+    static let facets = [
+        FilterFacet(id: "colour", title: Text(verbatim: "Colour"), kind: .options([
+            FilterFacet.Option(id: "red", title: Text(verbatim: "Red")),
+            FilterFacet.Option(id: "blue", title: Text(verbatim: "Blue"))
+        ], allowsMultiple: true)),
+        FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
+    ]
+    static let languages = [
+        FilterFacet.Option(id: "any", title: Text(verbatim: "Doesn't matter"), isExclusive: true),
+        FilterFacet.Option(id: "hindi", title: Text(verbatim: "Hindi"), searchTerms: ["Hindi", "हिन्दी"]),
+        FilterFacet.Option(id: "tamil", title: Text(verbatim: "Tamil"), count: 120, searchTerms: ["Tamil", "தமிழ்"]),
+        FilterFacet.Option(id: "telugu", title: Text(verbatim: "Telugu"), searchTerms: ["Telugu", "తెలుగు"]),
+        FilterFacet.Option(id: "konkani", title: Text(verbatim: "Konkani"), isEnabled: false, searchTerms: ["Konkani"])
+    ]
+    static let countries = [
+        FilterFacet.Option(id: "bangladesh", title: Text(verbatim: "Bangladesh"), searchTerms: ["Bangladesh"]),
+        FilterFacet.Option(id: "india", title: Text(verbatim: "India"), searchTerms: ["India", "भारत"]),
+        FilterFacet.Option(id: "nepal", title: Text(verbatim: "Nepal"), searchTerms: ["Nepal"])
+    ]
+    static let price = FilterFacet(
+        id: "price",
+        title: Text(verbatim: "Price"),
+        kind: .range(0...10_000, step: 500, format: .currency(code: "INR"))
+    )
+    static let rating = FilterFacet(id: "rating", title: Text(verbatim: "Rating"), kind: .minimumRating())
+    static let language = FilterFacet(
+        id: "language",
+        title: Text(verbatim: "Mother tongue"),
+        kind: .options(languages, allowsMultiple: true, isSearchable: true)
+    )
+    /// A price range, four stars and up, and two languages chosen.
+    static var facetChoices: FilterSelection {
+        var selection = FilterSelection()
+        selection.set(.range(1_000...5_000), for: price)
+        selection.set(.minimumRating(4), for: rating)
+        selection.set(.options(["hindi", "tamil"]), for: language)
+        return selection
+    }
+    static var filters: FilterSelection {
+        var selection = FilterSelection()
+        selection.set(.options(["red"]), for: facets[0])
+        selection.set(.toggledOn, for: facets[1])
+        return selection
+    }
+}
+
+/// A variant picker whose choices change what it shows, as an app's state would.
+private struct VariantPickerSample: View {
+    @State private var selection = ["colour": "navy", "size": "L"]
+
+    var body: some View {
+        VariantPicker(InputSampleView.variants, selection: $selection) { _ in }
+    }
+}
+
+extension InputSampleView {
+    /// Fabrics, each with how many results it has, the one with none disabled.
+    static let fabric = FilterFacet(id: "fabric", title: Text(verbatim: "Fabric"), kind: .options([
+        FilterFacet.Option(id: "cotton", title: Text(verbatim: "Cotton"), count: 128),
+        FilterFacet.Option(id: "linen", title: Text(verbatim: "Linen"), count: 42),
+        FilterFacet.Option(id: "silk", title: Text(verbatim: "Silk"), count: 0, isEnabled: false)
+    ], allowsMultiple: true))
 }

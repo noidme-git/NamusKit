@@ -1,11 +1,23 @@
 import SwiftUI
 
-/// The samples of the components a camera screen is made of: the shutter, idle, recording with its progress, and
-/// disabled.
+/// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
+/// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
+/// once and opened; a video's controls, paused and failed; a photo to zoom; and a product's gallery.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
     case shutterButtonDisabled
+    case carousel
+    case carouselSegments
+    case mediaThumbnail
+    case mediaThumbnailVideo
+    case mediaThumbnailMoving
+    case mediaThumbnailViewOnce
+    case mediaThumbnailOpened
+    case mediaControls
+    case mediaControlsFailed
+    case zoomableImage
+    case productGallery
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -27,6 +39,83 @@ struct MediaSampleView: View {
                 ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}
                     .disabled(true)
             }
+        case .carousel:
+            pages(style: .dots)
+        case .carouselSegments:
+            pages(style: .segments(progress: 0.4))
+        case .mediaThumbnail:
+            thumbnail(MediaThumbnail(Self.photo, date: Self.moment, status: .read) {})
+        case .mediaThumbnailVideo:
+            thumbnail(MediaThumbnail(Self.photo, kind: Self.video, date: Self.moment, status: .read) {})
+        case .mediaThumbnailMoving:
+            thumbnail(MediaThumbnail(Self.photo, kind: Self.video, transfer: .transferring(progress: 0.4)) {})
+        case .mediaThumbnailViewOnce:
+            MediaThumbnail(nil, viewOnce: .unopened, date: Self.moment) {}
+                .frame(width: Self.width)
+        case .mediaThumbnailOpened:
+            MediaThumbnail(nil, viewOnce: .opened, date: Self.moment) {}
+                .frame(width: Self.width)
+        case .mediaControls:
+            controls(.paused)
+        case .mediaControlsFailed:
+            controls(.failed)
+        case .zoomableImage:
+            ZoomableImage(Self.photo) {}
+                .frame(width: Self.width, height: Self.width * 4 / 3)
+        case .productGallery:
+            ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in }
+                .frame(width: Self.width, height: Self.width * 4 / 3)
         }
     }
+
+    // The samples' words are shown as they are, so they never reach the kit's String Catalog.
+    private static let pageNames = ["Front", "Side", "Back"].map(MediaSamplePage.init)
+    static let photo = ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "A beach at dusk"))
+    private static let video = GalleryItem.Kind.video(length: .seconds(42))
+    /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    private static let width: CGFloat = 240
+    /// A product's two photos and a video.
+    static let galleryItems = [
+        GalleryItem(id: "front", image: photo),
+        GalleryItem(id: "side", image: ImageReference(id: "sample-side")),
+        GalleryItem(id: "clip", image: ImageReference(id: "sample-clip"), kind: .video(length: .seconds(42)))
+    ]
+
+    /// Three pages of a product's photos, the second showing, under an indicator in `style`.
+    private func pages(style: PageIndicator.Style) -> some View {
+        Carousel(Text(verbatim: "Photos"), Self.pageNames, selection: .constant(1), style: style) { page in
+            Text(verbatim: page.id)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .surface(.card)
+        }
+        .frame(width: Self.width, height: Self.width * 3 / 4)
+    }
+
+    /// A video's controls in `state`, 12 seconds into 1 minute 2 seconds, over a stand-in for the video.
+    private func controls(_ state: PlaybackState) -> some View {
+        MediaBackdrop {
+            MediaControls(
+                state: state,
+                position: .constant(.seconds(12)),
+                duration: .seconds(62),
+                isMuted: .constant(false),
+                onPlay: {},
+                onPause: {},
+                onPictureInPicture: {}
+            )
+            .frame(width: Self.width + 80)
+        }
+    }
+
+    /// `thumbnail` in a picture's shape.
+    private func thumbnail(_ thumbnail: MediaThumbnail) -> some View {
+        thumbnail
+            .frame(width: Self.width, height: Self.width * 3 / 4)
+    }
+}
+
+/// A page of the carousel samples: its name, which is its identity.
+private struct MediaSamplePage: Identifiable {
+    let id: String
 }

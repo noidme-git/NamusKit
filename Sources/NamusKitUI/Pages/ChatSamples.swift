@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
-/// someone typing, reactions, a voice message, a photo's transfer, the composer's button and the way back to the
-/// newest message.
+/// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
+/// message, a quote of an earlier one and a link's preview; and a conversation's row in a list of them.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -36,6 +36,13 @@ enum ChatSample: String, CaseIterable {
     case sendButtonDisabled
     case jumpButton
     case jumpButtonCount
+    case quoteBlock
+    case quoteBlockPhoto
+    case quoteBlockUnavailable
+    case linkCard
+    case linkCardCompact
+    case threadRow
+    case threadRowQuiet
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -151,7 +158,65 @@ struct ChatSampleView: View {
             JumpButton {}
         case .jumpButtonCount:
             JumpButton(newCount: 3) {}
+        case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable:
+            quote(sample.quote)
+        case .linkCard:
+            if let link = Self.link {
+                LinkCard(link)
+                    .frame(width: Self.width)
+            }
+        case .linkCardCompact:
+            if let link = Self.link {
+                LinkCard(link, style: .compact) {}
+                    .frame(width: Self.width)
+            }
+        case .threadRow:
+            ThreadRow(Self.unreadThread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
+                .frame(width: 340)
+        case .threadRowQuiet:
+            ThreadRow(Self.quietThread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
+                .frame(width: 340)
         }
+    }
+
+    /// A conversation with three unread, one of them mentioning the person, with someone online.
+    static let unreadThread = ThreadSummary(
+        id: "thread-1",
+        title: author,
+        lastItem: .init(excerpt: Text(verbatim: "See you at 5"), date: moment),
+        unreadCount: 3,
+        mentionsYou: true,
+        presence: .online
+    )
+
+    /// A group's conversation the person read, pinned and muted, whose last item, a photo, they sent.
+    static let quietThread = ThreadSummary(
+        id: "thread-2",
+        title: "Family",
+        isGroup: true,
+        lastItem: .init(kind: .photo, author: Text(verbatim: "You"), date: moment, status: .read),
+        isMuted: true,
+        isPinned: true
+    )
+
+    /// `quote`, in a reply's bubble, which jumps to it.
+    @ViewBuilder private func quote(_ quote: QuoteSummary?) -> some View {
+        if let quote {
+            QuoteBlock(quote, on: .incomingBubble) {}
+                .frame(width: Self.width)
+                .padding(theme.spacing.small)
+                .surface(.incomingBubble)
+        }
+    }
+
+    /// A preview of a guide on an example site.
+    private static let link = URL(string: "https://example.com/guide").flatMap(LinkDestination.init(url:)).map {
+        LinkSummary(
+            destination: $0,
+            title: Text(verbatim: "A guide"),
+            detail: Text(verbatim: "Everything you need for your first week."),
+            image: ImageReference(id: "sample-page")
+        )
     }
 
     /// The 42-second voice message `clip` describes, in a bubble.
@@ -209,5 +274,18 @@ extension ChatSample {
         case .voiceClipPlayerEnded: VoiceClipSample(state: .ended, position: .seconds(42), isPlayed: true)
         default: nil
         }
+    }
+
+    /// The quote of Ada's this sample shows: a message, a photo, or one not on the device; nil for the samples of
+    /// other components. The one place the gallery and the tests that read it take each quote from.
+    var quote: QuoteSummary? {
+        let content: QuoteSummary.Content
+        switch self {
+        case .quoteBlock: content = .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
+        case .quoteBlockPhoto: content = .available(kind: .photo, thumbnail: ImageReference(id: "sample-photo"))
+        case .quoteBlockUnavailable: content = .unavailable
+        default: return nil
+        }
+        return QuoteSummary(author: Text(verbatim: "Ada Lovelace"), colorSeed: "Ada Lovelace", content: content)
     }
 }

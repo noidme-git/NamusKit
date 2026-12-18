@@ -27,520 +27,203 @@ extension Theme {
     /// tokens, and give their colours as a ``Tone``, never as a colour, so ``verify(overrides:)`` checks that they
     /// read: a theme's own alone, a part of the app's when it passes them as the overrides.
     ///
-    /// The tokens of more components follow the same pattern as they're added, at the end. Tokens are design decisions
-    /// below every level of component, so this registry holds a molecule's or an organism's as well as an atom's, and
-    /// names the component each styles, without using it.
+    /// Tokens are design decisions below every level of component, so these hold a molecule's or an organism's as
+    /// well as an atom's, and name the component each styles, without using it. A component's tokens are added at
+    /// the end of three lists, in the same order: a property here, a parameter of the initialiser that takes them
+    /// all, and an entry in the registry that merges and names them (`ThemeComponents+Registry.swift`).
     public struct Components: Sendable, Hashable {
         /// How chips look: ``Chip`` and ``ChipToggleStyle``.
-        public var chip: ChipTokens
+        public var chip = ChipTokens()
         /// How icon buttons look: ``IconButton``.
-        public var iconButton: IconButtonTokens
+        public var iconButton = IconButtonTokens()
         /// How message bubbles are shaped: ``BubbleShape``.
-        public var bubble: BubbleTokens
+        public var bubble = BubbleTokens()
         /// How rating pickers look: ``RatingPicker``.
-        public var ratingPicker: RatingPickerTokens
+        public var ratingPicker = RatingPickerTokens()
         /// How page indicators look: ``PageIndicator``.
-        public var pageIndicator: PageIndicatorTokens
+        public var pageIndicator = PageIndicatorTokens()
         /// How tag lists mark highlighted tags: ``TagList``.
-        public var tagList: TagListTokens
+        public var tagList = TagListTokens()
         /// How countdowns look: ``Countdown``.
-        public var countdown: CountdownTokens
+        public var countdown = CountdownTokens()
         /// How step bars look: ``StepProgress``.
-        public var stepProgress: StepProgressTokens
+        public var stepProgress = StepProgressTokens()
         /// How status timelines look: ``StatusTimeline``.
-        public var statusTimeline: StatusTimelineTokens
+        public var statusTimeline = StatusTimelineTokens()
         /// How section headers look: ``SectionHeader``.
-        public var sectionHeader: SectionHeaderTokens
+        public var sectionHeader = SectionHeaderTokens()
         /// How expandable text looks: ``ExpandableText``.
-        public var expandableText: ExpandableTextTokens
+        public var expandableText = ExpandableTextTokens()
         /// How fact rows look: ``FactRow``.
-        public var factRow: FactRowTokens
+        public var factRow = FactRowTokens()
         /// How price labels look: ``PriceLabel``.
-        public var priceLabel: PriceLabelTokens
+        public var priceLabel = PriceLabelTokens()
         /// How rating indicators look: ``RatingIndicator``.
-        public var ratingIndicator: RatingIndicatorTokens
+        public var ratingIndicator = RatingIndicatorTokens()
         /// How quantity steppers look: ``QuantityStepper``.
-        public var quantityStepper: QuantityStepperTokens
+        public var quantityStepper = QuantityStepperTokens()
         /// How range sliders look: ``RangeSlider``.
-        public var rangeSlider: RangeSliderTokens
+        public var rangeSlider = RangeSliderTokens()
         /// How chip groups lay out their chips: ``ChipGroup``.
-        public var chipGroup: ChipGroupTokens
+        public var chipGroup = ChipGroupTokens()
         /// How filter tokens look: ``FilterToken``.
-        public var filterToken: FilterTokenTokens
+        public var filterToken = FilterTokenTokens()
         /// How sort menus look: ``SortMenu``.
-        public var sortMenu: SortMenuTokens
+        public var sortMenu = SortMenuTokens()
         /// How loaded images look: ``LoadedImage``.
-        public var loadedImage: LoadedImageTokens
+        public var loadedImage = LoadedImageTokens()
         /// How empty states look when something failed: ``EmptyState``.
-        public var emptyState: EmptyStateTokens
+        public var emptyState = EmptyStateTokens()
         /// How action bars look: ``ActionBar``.
-        public var actionBar: ActionBarTokens
+        public var actionBar = ActionBarTokens()
         /// How phone number fields look: ``PhoneField``.
-        public var phoneField: PhoneFieldTokens
+        public var phoneField = PhoneFieldTokens()
         /// How form fields look: ``FormField``.
-        public var formField: FormFieldTokens
+        public var formField = FormFieldTokens()
         /// How cooldown buttons look: ``CooldownButton``.
-        public var cooldownButton: CooldownButtonTokens
+        public var cooldownButton = CooldownButtonTokens()
         /// How footnotes look: ``Footnote``.
-        public var footnote: FootnoteTokens
+        public var footnote = FootnoteTokens()
         /// How feature rows look: ``FeatureRow``.
-        public var featureRow: FeatureRowTokens
+        public var featureRow = FeatureRowTokens()
         /// How gated content looks: ``GatedContent``.
-        public var gatedContent: GatedContentTokens
+        public var gatedContent = GatedContentTokens()
         /// How sponsored marks look: ``SponsoredMark``.
-        public var sponsoredMark: SponsoredMarkTokens
+        public var sponsoredMark = SponsoredMarkTokens()
         /// How timestamp lines look: ``TimestampLine``.
-        public var timestampLine: TimestampLineTokens
+        public var timestampLine = TimestampLineTokens()
         /// How inline notices look: ``InlineNotice``.
-        public var inlineNotice: InlineNoticeTokens
+        public var inlineNotice = InlineNoticeTokens()
         /// How typing indicators look: ``TypingIndicator``.
-        public var typingIndicator: TypingIndicatorTokens
+        public var typingIndicator = TypingIndicatorTokens()
         /// How reaction strips look: ``ReactionStrip``.
-        public var reactionStrip: ReactionStripTokens
+        public var reactionStrip = ReactionStripTokens()
         /// How reaction pickers look: ``ReactionPicker``.
-        public var reactionPicker: ReactionPickerTokens
+        public var reactionPicker = ReactionPickerTokens()
         /// How voice clip players look: ``VoiceClipPlayer``.
-        public var voiceClipPlayer: VoiceClipPlayerTokens
+        public var voiceClipPlayer = VoiceClipPlayerTokens()
         /// How transfer overlays look: ``TransferOverlay``.
-        public var transferOverlay: TransferOverlayTokens
+        public var transferOverlay = TransferOverlayTokens()
         /// How send buttons look: ``SendButton``.
-        public var sendButton: SendButtonTokens
+        public var sendButton = SendButtonTokens()
         /// How action tiles look: ``ActionTile``.
-        public var actionTile: ActionTileTokens
+        public var actionTile = ActionTileTokens()
         /// How call headers look: ``CallHeader``.
-        public var callHeader: CallHeaderTokens
+        public var callHeader = CallHeaderTokens()
         /// How call rows look: ``CallRow``.
-        public var callRow: CallRowTokens
+        public var callRow = CallRowTokens()
         /// How jump buttons look: ``JumpButton``.
-        public var jumpButton: JumpButtonTokens
+        public var jumpButton = JumpButtonTokens()
         /// How histogram rows look: ``HistogramRow``.
-        public var histogramRow: HistogramRowTokens
+        public var histogramRow = HistogramRowTokens()
         /// How swipe action bars look: ``SwipeActionBar``.
-        public var swipeActionBar: SwipeActionBarTokens
+        public var swipeActionBar = SwipeActionBarTokens()
         /// How search fields look: ``SearchField``.
-        public var searchField: SearchFieldTokens
+        public var searchField = SearchFieldTokens()
         /// How search suggestion rows look: ``SearchSuggestionRow``.
-        public var searchSuggestionRow: SearchSuggestionRowTokens
+        public var searchSuggestionRow = SearchSuggestionRowTokens()
         /// How toasts look: ``Toast``.
-        public var toast: ToastTokens
+        public var toast = ToastTokens()
         /// How code fields look: ``CodeField``.
-        public var codeField: CodeFieldTokens
+        public var codeField = CodeFieldTokens()
         /// How copyable texts look: ``CopyableText``.
-        public var copyableText: CopyableTextTokens
+        public var copyableText = CopyableTextTokens()
         /// How address cards look: ``AddressCard``.
-        public var addressCard: AddressCardTokens
+        public var addressCard = AddressCardTokens()
         /// How an avatar's presence dot looks: `presence(_:)` on ``Avatar``.
-        public var avatarPresence: AvatarPresenceTokens
+        public var avatarPresence = AvatarPresenceTokens()
         /// How an avatar's edit button looks: `editable(action:)` on ``Avatar``.
-        public var avatarEditable: AvatarEditableTokens
+        public var avatarEditable = AvatarEditableTokens()
         /// How the ring around an avatar looks: `ring(_:)` on ``Avatar``.
-        public var avatarRing: AvatarRingTokens
+        public var avatarRing = AvatarRingTokens()
         /// How avatar stacks look: ``AvatarStack``.
-        public var avatarStack: AvatarStackTokens
+        public var avatarStack = AvatarStackTokens()
         /// How coupon fields look: ``CouponField``.
-        public var couponField: CouponFieldTokens
+        public var couponField = CouponFieldTokens()
         /// How poll option rows look: ``PollOptionRow``.
-        public var pollOptionRow: PollOptionRowTokens
+        public var pollOptionRow = PollOptionRowTokens()
         /// How receipt rows look: ``ReceiptRow``.
-        public var receiptRow: ReceiptRowTokens
+        public var receiptRow = ReceiptRowTokens()
         /// How hold-to-confirm buttons look: ``HoldToConfirmButton``.
-        public var holdToConfirmButton: HoldToConfirmButtonTokens
+        public var holdToConfirmButton = HoldToConfirmButtonTokens()
         /// How number pads look: ``NumberPad``.
-        public var numberPad: NumberPadTokens
+        public var numberPad = NumberPadTokens()
         /// How suggestion chips look: ``SuggestionChips``.
-        public var suggestionChips: SuggestionChipsTokens
+        public var suggestionChips = SuggestionChipsTokens()
         /// How quota meters look: ``QuotaMeter``.
-        public var quotaMeter: QuotaMeterTokens
+        public var quotaMeter = QuotaMeterTokens()
         /// How scale indicators look: ``ScaleIndicator``.
-        public var scaleIndicator: ScaleIndicatorTokens
+        public var scaleIndicator = ScaleIndicatorTokens()
         /// How threshold notes look: ``ThresholdNote``.
-        public var thresholdNote: ThresholdNoteTokens
+        public var thresholdNote = ThresholdNoteTokens()
         /// How completeness cards look: ``CompletenessCard``.
-        public var completenessCard: CompletenessCardTokens
+        public var completenessCard = CompletenessCardTokens()
         /// How place rows look: ``PlaceRow``.
-        public var placeRow: PlaceRowTokens
+        public var placeRow = PlaceRowTokens()
         /// How shared contacts' cards look: ``SharedContactCard``.
-        public var sharedContactCard: SharedContactCardTokens
+        public var sharedContactCard = SharedContactCardTokens()
         /// How shutter buttons look: ``ShutterButton``.
-        public var shutterButton: ShutterButtonTokens
+        public var shutterButton = ShutterButtonTokens()
         /// How theme pickers look: ``ThemePicker``.
-        public var themePicker: ThemePickerTokens
+        public var themePicker = ThemePickerTokens()
         /// How data tables look: ``DataTable``.
-        public var dataTable: DataTableTokens
+        public var dataTable = DataTableTokens()
         /// How security code cards look: ``SecurityCodeCard``.
-        public var securityCodeCard: SecurityCodeCardTokens
+        public var securityCodeCard = SecurityCodeCardTokens()
+        /// How choice groups look: ``ChoiceGroup``.
+        public var choiceGroup = ChoiceGroupTokens()
+        /// How payment methods' rows look: ``PaymentMethodRow``.
+        public var paymentMethodRow = PaymentMethodRowTokens()
+        /// How fact lists look: ``FactList``.
+        public var factList = FactListTokens()
+        /// How price breakdowns look: ``PriceBreakdown``.
+        public var priceBreakdown = PriceBreakdownTokens()
+        /// How rating breakdowns look: ``RatingBreakdown``.
+        public var ratingBreakdown = RatingBreakdownTokens()
+        /// How swatch pickers look: ``SwatchPicker``.
+        public var swatchPicker = SwatchPickerTokens()
+        /// How filter bars look: ``FilterBar``.
+        public var filterBar = FilterBarTokens()
+        /// How carousels look: ``Carousel``.
+        public var carousel = CarouselTokens()
+        /// How quotes look: ``QuoteBlock``.
+        public var quoteBlock = QuoteBlockTokens()
+        /// How link previews look: ``LinkCard``.
+        public var linkCard = LinkCardTokens()
+        /// How photo and video thumbnails look: ``MediaThumbnail``.
+        public var mediaThumbnail = MediaThumbnailTokens()
+        /// How a video's or a piece of audio's controls are laid out and step: ``MediaControls``.
+        public var mediaControls = MediaControlsTokens()
+        /// How far zoomable images magnify: ``ZoomableImage``.
+        public var zoomableImage = ZoomableImageTokens()
+        /// How lists people search lay out their title, search and rows.: ``OptionSearchList``.
+        public var optionSearchList = OptionSearchListTokens()
+        /// How the entries of a list of what happened lay out.: ``NotificationRow``.
+        public var notificationRow = NotificationRowTokens()
+        /// How lists of people to choose from lay out their title, the people chosen, their search and their rows:
+        /// ``PeoplePicker``.
+        public var peoplePicker = PeoplePickerTokens()
+        /// How a conversation's row lays out its picture and its words: ``ThreadRow``.
+        public var threadRow = ThreadRowTokens()
+        /// How a shipment's tracking lays out its parts and its items' photos: ``ShipmentTimeline``.
+        public var shipmentTimeline = ShipmentTimelineTokens()
+        /// How a product's card lays out its photo, its words and its colours: ``ProductCard``.
+        public var productCard = ProductCardTokens()
+        /// How a cart's row lays out its photo and its words: ``CartRow``.
+        public var cartRow = CartRowTokens()
+        /// How a variant picker spaces its dimensions: ``VariantPicker``.
+        public var variantPicker = VariantPickerTokens()
+        /// How a delivery check spaces its field, its button and its estimate: ``DeliveryCheck``.
+        public var deliveryCheck = DeliveryCheckTokens()
+        /// How a product's gallery spaces its pages and its strip of small pictures: ``ProductGallery``.
+        public var productGallery = ProductGalleryTokens()
+        /// How a review's row spaces its parts and draws its photos: ``ReviewRow``.
+        public var reviewRow = ReviewRowTokens()
+        /// How a facet's section spaces its heading and its control: ``FacetSection``.
+        public var facetSection = FacetSectionTokens()
 
-        /// Creates the overrides of each component; none by default, which keeps the theme's own look.
-        ///
-        /// - Parameters:
-        ///   - chip: How chips look.
-        ///   - iconButton: How icon buttons look.
-        ///   - bubble: How message bubbles are shaped.
-        ///   - ratingPicker: How rating pickers look.
-        ///   - pageIndicator: How page indicators look.
-        ///   - tagList: How tag lists mark highlighted tags.
-        ///   - countdown: How countdowns look.
-        ///   - stepProgress: How step bars look.
-        ///   - statusTimeline: How status timelines look.
-        ///   - sectionHeader: How section headers look.
-        ///   - expandableText: How expandable text looks.
-        ///   - factRow: How fact rows look.
-        ///   - priceLabel: How price labels look.
-        ///   - ratingIndicator: How rating indicators look.
-        ///   - quantityStepper: How quantity steppers look.
-        ///   - rangeSlider: How range sliders look.
-        ///   - chipGroup: How chip groups lay out their chips.
-        ///   - filterToken: How filter tokens look.
-        ///   - sortMenu: How sort menus look.
-        ///   - loadedImage: How loaded images look.
-        ///   - emptyState: How empty states look when something failed.
-        ///   - actionBar: How action bars look.
-        ///   - phoneField: How phone number fields look.
-        ///   - formField: How form fields look.
-        ///   - cooldownButton: How cooldown buttons look.
-        ///   - footnote: How footnotes look.
-        ///   - featureRow: How feature rows look.
-        ///   - gatedContent: How gated content looks.
-        ///   - sponsoredMark: How sponsored marks look.
-        ///   - timestampLine: How timestamp lines look.
-        ///   - inlineNotice: How inline notices look.
-        ///   - typingIndicator: How typing indicators look.
-        ///   - reactionStrip: How reaction strips look.
-        ///   - reactionPicker: How reaction pickers look.
-        ///   - voiceClipPlayer: How voice clip players look.
-        ///   - transferOverlay: How transfer overlays look.
-        ///   - sendButton: How send buttons look.
-        ///   - actionTile: How action tiles look.
-        ///   - callHeader: How call headers look.
-        ///   - callRow: How call rows look.
-        ///   - jumpButton: How jump buttons look.
-        ///   - histogramRow: How histogram rows look.
-        ///   - swipeActionBar: How swipe action bars look.
-        ///   - searchField: How search fields look.
-        ///   - searchSuggestionRow: How search suggestion rows look.
-        ///   - toast: How toasts look.
-        ///   - codeField: How code fields look.
-        ///   - copyableText: How copyable texts look.
-        ///   - addressCard: How address cards look.
-        ///   - avatarPresence: How an avatar's presence dot looks.
-        ///   - avatarEditable: How an avatar's edit button looks.
-        ///   - avatarRing: How the ring around an avatar looks.
-        ///   - avatarStack: How avatar stacks look.
-        ///   - couponField: How coupon fields look.
-        ///   - pollOptionRow: How poll option rows look.
-        ///   - receiptRow: How receipt rows look.
-        ///   - holdToConfirmButton: How hold-to-confirm buttons look.
-        ///   - numberPad: How number pads look.
-        ///   - suggestionChips: How suggestion chips look.
-        ///   - quotaMeter: How quota meters look.
-        ///   - scaleIndicator: How scale indicators look.
-        ///   - thresholdNote: How threshold notes look.
-        ///   - completenessCard: How completeness cards look.
-        ///   - placeRow: How place rows look.
-        ///   - sharedContactCard: How shared contacts' cards look.
-        ///   - shutterButton: How shutter buttons look.
-        ///   - themePicker: How theme pickers look.
-        ///   - dataTable: How data tables look.
-        ///   - securityCodeCard: How security code cards look.
-        public init(
-            chip: ChipTokens = ChipTokens(),
-            iconButton: IconButtonTokens = IconButtonTokens(),
-            bubble: BubbleTokens = BubbleTokens(),
-            ratingPicker: RatingPickerTokens = RatingPickerTokens(),
-            pageIndicator: PageIndicatorTokens = PageIndicatorTokens(),
-            tagList: TagListTokens = TagListTokens(),
-            countdown: CountdownTokens = CountdownTokens(),
-            stepProgress: StepProgressTokens = StepProgressTokens(),
-            statusTimeline: StatusTimelineTokens = StatusTimelineTokens(),
-            sectionHeader: SectionHeaderTokens = SectionHeaderTokens(),
-            expandableText: ExpandableTextTokens = ExpandableTextTokens(),
-            factRow: FactRowTokens = FactRowTokens(),
-            priceLabel: PriceLabelTokens = PriceLabelTokens(),
-            ratingIndicator: RatingIndicatorTokens = RatingIndicatorTokens(),
-            quantityStepper: QuantityStepperTokens = QuantityStepperTokens(),
-            rangeSlider: RangeSliderTokens = RangeSliderTokens(),
-            chipGroup: ChipGroupTokens = ChipGroupTokens(),
-            filterToken: FilterTokenTokens = FilterTokenTokens(),
-            sortMenu: SortMenuTokens = SortMenuTokens(),
-            loadedImage: LoadedImageTokens = LoadedImageTokens(),
-            emptyState: EmptyStateTokens = EmptyStateTokens(),
-            actionBar: ActionBarTokens = ActionBarTokens(),
-            phoneField: PhoneFieldTokens = PhoneFieldTokens(),
-            formField: FormFieldTokens = FormFieldTokens(),
-            cooldownButton: CooldownButtonTokens = CooldownButtonTokens(),
-            footnote: FootnoteTokens = FootnoteTokens(),
-            featureRow: FeatureRowTokens = FeatureRowTokens(),
-            gatedContent: GatedContentTokens = GatedContentTokens(),
-            sponsoredMark: SponsoredMarkTokens = SponsoredMarkTokens(),
-            timestampLine: TimestampLineTokens = TimestampLineTokens(),
-            inlineNotice: InlineNoticeTokens = InlineNoticeTokens(),
-            typingIndicator: TypingIndicatorTokens = TypingIndicatorTokens(),
-            reactionStrip: ReactionStripTokens = ReactionStripTokens(),
-            reactionPicker: ReactionPickerTokens = ReactionPickerTokens(),
-            voiceClipPlayer: VoiceClipPlayerTokens = VoiceClipPlayerTokens(),
-            transferOverlay: TransferOverlayTokens = TransferOverlayTokens(),
-            sendButton: SendButtonTokens = SendButtonTokens(),
-            actionTile: ActionTileTokens = ActionTileTokens(),
-            callHeader: CallHeaderTokens = CallHeaderTokens(),
-            callRow: CallRowTokens = CallRowTokens(),
-            jumpButton: JumpButtonTokens = JumpButtonTokens(),
-            histogramRow: HistogramRowTokens = HistogramRowTokens(),
-            swipeActionBar: SwipeActionBarTokens = SwipeActionBarTokens(),
-            searchField: SearchFieldTokens = SearchFieldTokens(),
-            searchSuggestionRow: SearchSuggestionRowTokens = SearchSuggestionRowTokens(),
-            toast: ToastTokens = ToastTokens(),
-            codeField: CodeFieldTokens = CodeFieldTokens(),
-            copyableText: CopyableTextTokens = CopyableTextTokens(),
-            addressCard: AddressCardTokens = AddressCardTokens(),
-            avatarPresence: AvatarPresenceTokens = AvatarPresenceTokens(),
-            avatarEditable: AvatarEditableTokens = AvatarEditableTokens(),
-            avatarRing: AvatarRingTokens = AvatarRingTokens(),
-            avatarStack: AvatarStackTokens = AvatarStackTokens(),
-            couponField: CouponFieldTokens = CouponFieldTokens(),
-            pollOptionRow: PollOptionRowTokens = PollOptionRowTokens(),
-            receiptRow: ReceiptRowTokens = ReceiptRowTokens(),
-            holdToConfirmButton: HoldToConfirmButtonTokens = HoldToConfirmButtonTokens(),
-            numberPad: NumberPadTokens = NumberPadTokens(),
-            suggestionChips: SuggestionChipsTokens = SuggestionChipsTokens(),
-            quotaMeter: QuotaMeterTokens = QuotaMeterTokens(),
-            scaleIndicator: ScaleIndicatorTokens = ScaleIndicatorTokens(),
-            thresholdNote: ThresholdNoteTokens = ThresholdNoteTokens(),
-            completenessCard: CompletenessCardTokens = CompletenessCardTokens(),
-            placeRow: PlaceRowTokens = PlaceRowTokens(),
-            sharedContactCard: SharedContactCardTokens = SharedContactCardTokens(),
-            shutterButton: ShutterButtonTokens = ShutterButtonTokens(),
-            themePicker: ThemePickerTokens = ThemePickerTokens(),
-            dataTable: DataTableTokens = DataTableTokens(),
-            securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens()
-        ) {
-            self.chip = chip
-            self.iconButton = iconButton
-            self.bubble = bubble
-            self.ratingPicker = ratingPicker
-            self.pageIndicator = pageIndicator
-            self.tagList = tagList
-            self.countdown = countdown
-            self.stepProgress = stepProgress
-            self.statusTimeline = statusTimeline
-            self.sectionHeader = sectionHeader
-            self.expandableText = expandableText
-            self.factRow = factRow
-            self.priceLabel = priceLabel
-            self.ratingIndicator = ratingIndicator
-            self.quantityStepper = quantityStepper
-            self.rangeSlider = rangeSlider
-            self.chipGroup = chipGroup
-            self.filterToken = filterToken
-            self.sortMenu = sortMenu
-            self.loadedImage = loadedImage
-            self.emptyState = emptyState
-            self.actionBar = actionBar
-            self.phoneField = phoneField
-            self.formField = formField
-            self.cooldownButton = cooldownButton
-            self.footnote = footnote
-            self.featureRow = featureRow
-            self.gatedContent = gatedContent
-            self.sponsoredMark = sponsoredMark
-            self.timestampLine = timestampLine
-            self.inlineNotice = inlineNotice
-            self.typingIndicator = typingIndicator
-            self.reactionStrip = reactionStrip
-            self.reactionPicker = reactionPicker
-            self.voiceClipPlayer = voiceClipPlayer
-            self.transferOverlay = transferOverlay
-            self.sendButton = sendButton
-            self.actionTile = actionTile
-            self.callHeader = callHeader
-            self.callRow = callRow
-            self.jumpButton = jumpButton
-            self.histogramRow = histogramRow
-            self.swipeActionBar = swipeActionBar
-            self.searchField = searchField
-            self.searchSuggestionRow = searchSuggestionRow
-            self.toast = toast
-            self.codeField = codeField
-            self.copyableText = copyableText
-            self.addressCard = addressCard
-            self.avatarPresence = avatarPresence
-            self.avatarEditable = avatarEditable
-            self.avatarRing = avatarRing
-            self.avatarStack = avatarStack
-            self.couponField = couponField
-            self.pollOptionRow = pollOptionRow
-            self.receiptRow = receiptRow
-            self.holdToConfirmButton = holdToConfirmButton
-            self.numberPad = numberPad
-            self.suggestionChips = suggestionChips
-            self.quotaMeter = quotaMeter
-            self.scaleIndicator = scaleIndicator
-            self.thresholdNote = thresholdNote
-            self.completenessCard = completenessCard
-            self.placeRow = placeRow
-            self.sharedContactCard = sharedContactCard
-            self.shutterButton = shutterButton
-            self.themePicker = themePicker
-            self.dataTable = dataTable
-            self.securityCodeCard = securityCodeCard
-        }
-
-        /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
-        func overridden(by overrides: Components) -> Components {
-            Components(
-                chip: chip.overridden(by: overrides.chip),
-                iconButton: iconButton.overridden(by: overrides.iconButton),
-                bubble: bubble.overridden(by: overrides.bubble),
-                ratingPicker: ratingPicker.overridden(by: overrides.ratingPicker),
-                pageIndicator: pageIndicator.overridden(by: overrides.pageIndicator),
-                tagList: tagList.overridden(by: overrides.tagList),
-                countdown: countdown.overridden(by: overrides.countdown),
-                stepProgress: stepProgress.overridden(by: overrides.stepProgress),
-                statusTimeline: statusTimeline.overridden(by: overrides.statusTimeline),
-                sectionHeader: sectionHeader.overridden(by: overrides.sectionHeader),
-                expandableText: expandableText.overridden(by: overrides.expandableText),
-                factRow: factRow.overridden(by: overrides.factRow),
-                priceLabel: priceLabel.overridden(by: overrides.priceLabel),
-                ratingIndicator: ratingIndicator.overridden(by: overrides.ratingIndicator),
-                quantityStepper: quantityStepper.overridden(by: overrides.quantityStepper),
-                rangeSlider: rangeSlider.overridden(by: overrides.rangeSlider),
-                chipGroup: chipGroup.overridden(by: overrides.chipGroup),
-                filterToken: filterToken.overridden(by: overrides.filterToken),
-                sortMenu: sortMenu.overridden(by: overrides.sortMenu),
-                loadedImage: loadedImage.overridden(by: overrides.loadedImage),
-                emptyState: emptyState.overridden(by: overrides.emptyState),
-                actionBar: actionBar.overridden(by: overrides.actionBar),
-                phoneField: phoneField.overridden(by: overrides.phoneField),
-                formField: formField.overridden(by: overrides.formField),
-                cooldownButton: cooldownButton.overridden(by: overrides.cooldownButton),
-                footnote: footnote.overridden(by: overrides.footnote),
-                featureRow: featureRow.overridden(by: overrides.featureRow),
-                gatedContent: gatedContent.overridden(by: overrides.gatedContent),
-                sponsoredMark: sponsoredMark.overridden(by: overrides.sponsoredMark),
-                timestampLine: timestampLine.overridden(by: overrides.timestampLine),
-                inlineNotice: inlineNotice.overridden(by: overrides.inlineNotice),
-                typingIndicator: typingIndicator.overridden(by: overrides.typingIndicator),
-                reactionStrip: reactionStrip.overridden(by: overrides.reactionStrip),
-                reactionPicker: reactionPicker.overridden(by: overrides.reactionPicker),
-                voiceClipPlayer: voiceClipPlayer.overridden(by: overrides.voiceClipPlayer),
-                transferOverlay: transferOverlay.overridden(by: overrides.transferOverlay),
-                sendButton: sendButton.overridden(by: overrides.sendButton),
-                actionTile: actionTile.overridden(by: overrides.actionTile),
-                callHeader: callHeader.overridden(by: overrides.callHeader),
-                callRow: callRow.overridden(by: overrides.callRow),
-                jumpButton: jumpButton.overridden(by: overrides.jumpButton),
-                histogramRow: histogramRow.overridden(by: overrides.histogramRow),
-                swipeActionBar: swipeActionBar.overridden(by: overrides.swipeActionBar),
-                searchField: searchField.overridden(by: overrides.searchField),
-                searchSuggestionRow: searchSuggestionRow.overridden(by: overrides.searchSuggestionRow),
-                toast: toast.overridden(by: overrides.toast),
-                codeField: codeField.overridden(by: overrides.codeField),
-                copyableText: copyableText.overridden(by: overrides.copyableText),
-                addressCard: addressCard.overridden(by: overrides.addressCard),
-                avatarPresence: avatarPresence.overridden(by: overrides.avatarPresence),
-                avatarEditable: avatarEditable.overridden(by: overrides.avatarEditable),
-                avatarRing: avatarRing.overridden(by: overrides.avatarRing),
-                avatarStack: avatarStack.overridden(by: overrides.avatarStack),
-                couponField: couponField.overridden(by: overrides.couponField),
-                pollOptionRow: pollOptionRow.overridden(by: overrides.pollOptionRow),
-                receiptRow: receiptRow.overridden(by: overrides.receiptRow),
-                holdToConfirmButton: holdToConfirmButton.overridden(by: overrides.holdToConfirmButton),
-                numberPad: numberPad.overridden(by: overrides.numberPad),
-                suggestionChips: suggestionChips.overridden(by: overrides.suggestionChips),
-                quotaMeter: quotaMeter.overridden(by: overrides.quotaMeter),
-                scaleIndicator: scaleIndicator.overridden(by: overrides.scaleIndicator),
-                thresholdNote: thresholdNote.overridden(by: overrides.thresholdNote),
-                completenessCard: completenessCard.overridden(by: overrides.completenessCard),
-                placeRow: placeRow.overridden(by: overrides.placeRow),
-                sharedContactCard: sharedContactCard.overridden(by: overrides.sharedContactCard),
-                shutterButton: shutterButton.overridden(by: overrides.shutterButton),
-                themePicker: themePicker.overridden(by: overrides.themePicker),
-                dataTable: dataTable.overridden(by: overrides.dataTable),
-                securityCodeCard: securityCodeCard.overridden(by: overrides.securityCodeCard)
-            )
-        }
-
-        /// The names of the components these overrides change, as the log writes them: "chip", "iconButton",
-        /// "bubble", "priceLabel" and so on.
-        var overriddenNames: [String] {
-            names(differingFrom: Components())
-        }
-
-        /// The names of the components whose tokens differ between these and `other`, as the log writes them.
-        func names(differingFrom other: Components) -> [String] {
-            [
-                ("chip", chip != other.chip),
-                ("iconButton", iconButton != other.iconButton),
-                ("bubble", bubble != other.bubble),
-                ("ratingPicker", ratingPicker != other.ratingPicker),
-                ("pageIndicator", pageIndicator != other.pageIndicator),
-                ("tagList", tagList != other.tagList),
-                ("countdown", countdown != other.countdown),
-                ("stepProgress", stepProgress != other.stepProgress),
-                ("statusTimeline", statusTimeline != other.statusTimeline),
-                ("sectionHeader", sectionHeader != other.sectionHeader),
-                ("expandableText", expandableText != other.expandableText),
-                ("factRow", factRow != other.factRow),
-                ("priceLabel", priceLabel != other.priceLabel),
-                ("ratingIndicator", ratingIndicator != other.ratingIndicator),
-                ("quantityStepper", quantityStepper != other.quantityStepper),
-                ("rangeSlider", rangeSlider != other.rangeSlider),
-                ("chipGroup", chipGroup != other.chipGroup),
-                ("filterToken", filterToken != other.filterToken),
-                ("sortMenu", sortMenu != other.sortMenu),
-                ("loadedImage", loadedImage != other.loadedImage),
-                ("emptyState", emptyState != other.emptyState),
-                ("actionBar", actionBar != other.actionBar),
-                ("phoneField", phoneField != other.phoneField),
-                ("formField", formField != other.formField),
-                ("cooldownButton", cooldownButton != other.cooldownButton),
-                ("footnote", footnote != other.footnote),
-                ("featureRow", featureRow != other.featureRow),
-                ("gatedContent", gatedContent != other.gatedContent),
-                ("sponsoredMark", sponsoredMark != other.sponsoredMark),
-                ("timestampLine", timestampLine != other.timestampLine),
-                ("inlineNotice", inlineNotice != other.inlineNotice),
-                ("typingIndicator", typingIndicator != other.typingIndicator),
-                ("reactionStrip", reactionStrip != other.reactionStrip),
-                ("reactionPicker", reactionPicker != other.reactionPicker),
-                ("voiceClipPlayer", voiceClipPlayer != other.voiceClipPlayer),
-                ("transferOverlay", transferOverlay != other.transferOverlay),
-                ("sendButton", sendButton != other.sendButton),
-                ("actionTile", actionTile != other.actionTile),
-                ("callHeader", callHeader != other.callHeader),
-                ("callRow", callRow != other.callRow),
-                ("jumpButton", jumpButton != other.jumpButton),
-                ("histogramRow", histogramRow != other.histogramRow),
-                ("swipeActionBar", swipeActionBar != other.swipeActionBar),
-                ("searchField", searchField != other.searchField),
-                ("searchSuggestionRow", searchSuggestionRow != other.searchSuggestionRow),
-                ("toast", toast != other.toast),
-                ("codeField", codeField != other.codeField),
-                ("copyableText", copyableText != other.copyableText),
-                ("addressCard", addressCard != other.addressCard),
-                ("avatarPresence", avatarPresence != other.avatarPresence),
-                ("avatarEditable", avatarEditable != other.avatarEditable),
-                ("avatarRing", avatarRing != other.avatarRing),
-                ("avatarStack", avatarStack != other.avatarStack),
-                ("couponField", couponField != other.couponField),
-                ("pollOptionRow", pollOptionRow != other.pollOptionRow),
-                ("receiptRow", receiptRow != other.receiptRow),
-                ("holdToConfirmButton", holdToConfirmButton != other.holdToConfirmButton),
-                ("numberPad", numberPad != other.numberPad),
-                ("suggestionChips", suggestionChips != other.suggestionChips),
-                ("quotaMeter", quotaMeter != other.quotaMeter),
-                ("scaleIndicator", scaleIndicator != other.scaleIndicator),
-                ("thresholdNote", thresholdNote != other.thresholdNote),
-                ("completenessCard", completenessCard != other.completenessCard),
-                ("placeRow", placeRow != other.placeRow),
-                ("sharedContactCard", sharedContactCard != other.sharedContactCard),
-                ("shutterButton", shutterButton != other.shutterButton),
-                ("themePicker", themePicker != other.themePicker),
-                ("dataTable", dataTable != other.dataTable),
-                ("securityCodeCard", securityCodeCard != other.securityCodeCard)
-            ]
-            .filter { $0.1 }
-            .map { $0.0 }
-        }
+        /// No overrides: every component keeps the theme's own look.
+        public init() {}
     }
 }
 

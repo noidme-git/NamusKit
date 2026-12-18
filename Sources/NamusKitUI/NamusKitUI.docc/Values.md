@@ -39,12 +39,14 @@ ranges under another name.
 
 A list of conversations takes one ``ThreadSummary`` for each row, and a list of calls one ``CallSummary``: plain
 `Equatable` values the app makes again when anything in them changes, presence and composing included, so one
-person typing redraws one row, not the list. A ``Presence`` says whether someone is around in the same words on a
+person typing redraws one row, not the list. What a person does to a conversation from its row comes back to the app
+as a ``ThreadAction``, the one that applied when they chose it. A ``Presence`` says whether someone is around in the same words on a
 profile, a conversation's title and a row. A sent item's marks show its ``DeliveryStatus``; its bubble joins its
 neighbours by its ``RunPosition``, which the app works out from what breaks a run. Under an item, the app passes its
 tallies as ``ReactionSummary`` and ``PollOption`` values; above a reply, a ``QuoteSummary``; and a ``ContentKind``
 names any item with an icon and a word. A clip's player shows its ``PlaybackState``, and a file on its way its
-``TransferState``.
+``TransferState``. Photos and videos a person looks through, in a gallery or a review, are ``GalleryItem``s, each a
+photo or a video with its length, as a thumbnail in a conversation is.
 
 Some of these ideas have a value in a domain kit too, under another name, so an app that imports both never meets two
 types with one name; the app maps one into the other, and NamusKitUI imports neither:
@@ -103,13 +105,15 @@ says where a call is, from its first ring to its end. An ``UnlockMethod`` says h
 ### Honest values
 
 Some values carry the rules of an honest interface in their shape. ``ProductSummary`` has no default for
-``ProductSummary/isSponsored``, so no paid placement goes unlabelled by accident. ``StockStatus`` and
-``AuctionState`` show only the counts and dates the app passes in, and an auction the app's server closed has ended
-whatever the phone's clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the availability the app
-counted, and a ``Highlight`` only what the app says is true. A ``ProfileSummary/Photo`` or a ``Fact`` the person may
-not see yet is concealed by the app, and a concealed value can't hold what it hides: the photo, or the fact's value,
-stays off the phone until it's allowed. A distance, on a profile or a place, is only as exact as the app makes it.
-A ``FilterSelection`` keeps only choices that fit the facets the app shows, and fits them again when they change.
+``ProductSummary/isSponsored``, so no paid placement goes unlabelled by accident. ``StockStatus`` and ``AuctionState``
+show only the counts and dates the app passes in, and an auction the app's server closed has ended whatever the phone's
+clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the availability the app counted, and a
+``Highlight`` only what the app says is true. A ``ReviewSummary`` shows only the rating, the count and the verification
+the app gives; the one thing its row adds is the person's own Helpful while it's on. A ``ProfileSummary/Photo`` or a
+``Fact`` the person may not see yet is concealed by the app, and a concealed value can't hold what it hides: the photo,
+or the fact's value, stays off the phone until it's allowed. A distance, on a profile or a place, is only as exact as
+the app makes it. A ``FilterSelection`` keeps only choices that fit the facets the app shows, and fits them again when
+they change.
 
 ## Topics
 
@@ -140,6 +144,10 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 ### Products
 
 - ``ProductSummary``
+- ``CartLine``
+- ``ReviewSummary``
+- ``VariantDimension``
+- ``VariantDimension/Option``
 - ``Highlight``
 - ``StockStatus``
 - ``DeliveryEstimate``
@@ -158,6 +166,7 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 ### Conversations
 
 - ``ThreadSummary``
+- ``ThreadAction``
 - ``DeliveryStatus``
 - ``RunPosition``
 - ``QuoteSummary``
@@ -170,6 +179,7 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 - ``CallSummary``
 - ``PlaybackState``
 - ``TransferState``
+- ``GalleryItem``
 
 ### Links and places
 

@@ -168,11 +168,11 @@ struct LoadedImageTests {
 
     @Test("A preview shows only for the reference it came from: a new preview, or none, drops the last one's")
     func previewKeptForItsOwnReference() {
-        let loaded = LoadedPreview(id: "first", image: Image(systemName: "photo"))
-        #expect(LoadedPreview.kept(loaded, for: ImageReference(id: "first"))?.id == "first")
-        #expect(LoadedPreview.kept(loaded, for: ImageReference(id: "second")) == nil, "never another image's preview")
-        #expect(LoadedPreview.kept(loaded, for: nil) == nil)
-        #expect(LoadedPreview.kept(nil, for: ImageReference(id: "first")) == nil)
+        let loaded = KeptImage(id: "first", image: Image(systemName: "photo"))
+        #expect(KeptImage.kept(loaded, for: ImageReference(id: "first"))?.id == "first")
+        #expect(KeptImage.kept(loaded, for: ImageReference(id: "second")) == nil, "never another image's preview")
+        #expect(KeptImage.kept(loaded, for: nil) == nil)
+        #expect(KeptImage.kept(nil, for: ImageReference(id: "first")) == nil)
     }
 
     @Test("What shows: concealed without a reference, the placeholder without a loader, else the load's phase")
@@ -216,6 +216,18 @@ struct LoadedImageTests {
         #expect(words.contains { $0.value == "Couldn't load" })
     }
 
+    @Test("Inside a control, a failed image is the placeholder alone, read as the image, with no retry of its own")
+    func failedInsideControl() {
+        let label = Text(verbatim: "Navy check")
+        let placeholder = AppliedAccessibilityReading.values(
+            in: LoadedImageFailed(failure: .placeholder, label: label) {}
+        )
+        #expect(placeholder.contains(ImagePlaceholder.Reason.failed.accessibility(label: label)))
+        #expect(!placeholder.contains(LoadedImageLook.retryAccessibility), "no button of its own to try again")
+        let alone = AppliedAccessibilityReading.values(in: LoadedImageFailed(failure: .retry, label: label) {})
+        #expect(alone.contains(LoadedImageLook.retryAccessibility), "on its own, it offers to try again")
+    }
+
     @Test(
         "Concealed, without a loader and failed, it draws inside its frame in both directions, in every theme",
         arguments: Theme.Family.allCases, ComponentDirection.directions
@@ -236,11 +248,13 @@ struct LoadedImageTests {
         }
     }
 
-    @Test("It clips to the theme's card shape, or to a rectangle where its tokens turn that off")
+    @Test("It clips to the theme's card shape, or to a rectangle where its tokens say so or a view draws it whole")
     func clipShape() {
         let theme = ResolvedTheme(theme: .elevated, settings: .standard)
         #expect(LoadedImageLook.clipShape(LoadedImageTokens(), in: theme) == theme.corners.shape(for: .card))
         #expect(LoadedImageLook.clipShape(LoadedImageTokens(isClipped: false), in: theme) == .rectangle)
+        #expect(LoadedImageLook.clipShape(LoadedImageTokens(), clip: .frame, in: theme) == .rectangle)
+        #expect(LoadedImageLook.clipShape(LoadedImageTokens(isClipped: true), clip: .frame, in: theme) == .rectangle)
     }
 
     @Test("Its placeholders stay inside its frame at the largest text size", arguments: ScriptRenderingTests.textSizes)

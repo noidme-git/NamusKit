@@ -3,7 +3,8 @@ import SwiftUI
 
 /// A titled set of chips people choose from: one, or several, such as sizes, interests or filters.
 ///
-/// Each option is a chip toggle, selected with a checkmark while it's chosen, so a choice never shows by colour alone.
+/// Each option is a chip toggle, selected with a checkmark while it's chosen, so a choice never shows by colour alone,
+/// with the option's count after its title where the app gives one, quieter and in the person's digits: "Navy 12".
 /// Options are ``FilterFacet/Option``s, chosen by the kit's one rule for options: one that stands alone, such as
 /// "Any", clears the others, and a disabled one can be cleared but not chosen.
 /// With several allowed, a `limit` caps how many: past it a tap is refused with the theme's warning haptic and an
@@ -21,8 +22,9 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads the group as a container named by its title, and each chip as a toggle, selected while it's
-/// chosen; Voice Control answers to each chip's title, and each shows the theme's focus ring under a keyboard. Its
-/// spacing comes from ``ChipGroupTokens``; each chip's look from ``ChipTokens``.
+/// chosen, its count after its title, "Navy, 12"; Voice Control answers to each chip's title, and each shows the
+/// theme's focus ring under a keyboard. Its spacing comes from ``ChipGroupTokens``; each chip's look from
+/// ``ChipTokens``.
 ///
 /// It writes to the log under "ui.chip-group": at info each option a person turns on or off, by its position, at
 /// debug how many are chosen whenever that changes, and at warning a tap refused at the limit. Never an option's
@@ -31,9 +33,10 @@ import SwiftUI
 /// Don't use it for actions, such as "Share" or "Delete": those are buttons. Don't use it for a long list people
 /// search, such as countries: that's a list.
 ///
-/// - Made of: ``FilterFacet/Option``s as ``Chip``s drawn by ``ChipToggleStyle``, wrapped as a ``FlowStack`` wraps or in
-///   a sideways scroll, and the title and count in text roles, with a ``TextMarkRoom`` above and beside them.
-/// - Used by: an app's filters, preferences and pickers.
+/// - Made of: ``FilterFacet/Option``s as ``Chip``s drawn by ``ChipToggleStyle``, each with its ``CountText`` where it
+///   has a count, wrapped as a ``FlowStack`` wraps or in a sideways scroll, and the title and how many are chosen in
+///   text roles, with a ``TextMarkRoom`` above and beside them.
+/// - Used by: ``FacetSection``, ``VariantPicker``, and an app's filters, preferences and pickers.
 public struct ChipGroup<Accessory: View>: View {
     /// How a chip group lays out its chips.
     public enum Layout: Sendable, Hashable, CaseIterable {
@@ -45,9 +48,11 @@ public struct ChipGroup<Accessory: View>: View {
 
     private let title: Text
     private let options: [FilterFacet.Option]
-    private let selection: ChipGroupSelection
+    private let selection: OptionSelection<String>
     private let layout: Layout
     private let accessory: Accessory
+    private let showsTitle: Bool
+    private let unavailable: Set<String>
 
     /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized
     /// string from the app's main bundle.
@@ -210,18 +215,30 @@ public struct ChipGroup<Accessory: View>: View {
         self.init(title: title, options: options, selection: .single(selection), layout: layout, accessory: accessory())
     }
 
+    /// Creates a chip group choosing into `selection`.
+    ///
+    /// - Parameters:
+    ///   - showsTitle: Whether it draws its title, and the count beside it, above its chips: `false` under a heading
+    ///     that already names it, as a facet's section is. VoiceOver names the group by its title either way.
+    ///   - unavailable: The identifiers of the options that can't be had now, such as a variant picker's size that's
+    ///     sold out: each is struck through and read as unavailable, and can still be chosen, as a swatch picker's
+    ///     colour can, so the app can say when it's back. None by default.
     init(
         title: Text,
         options: [FilterFacet.Option],
-        selection: ChipGroupSelection,
+        selection: OptionSelection<String>,
         layout: Layout,
-        accessory: Accessory
+        accessory: Accessory,
+        showsTitle: Bool = true,
+        unavailable: Set<String> = []
     ) {
         self.title = title
         self.options = options
         self.selection = selection
         self.layout = layout
         self.accessory = accessory
+        self.showsTitle = showsTitle
+        self.unavailable = unavailable
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -241,18 +258,20 @@ public struct ChipGroup<Accessory: View>: View {
             stackedSpacing: theme.spacing.xxSmall
         )
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            header {
-                title
-                    .textRole(.label)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .viewAccessibility(.hidden)
-                if let limit = selection.limit {
-                    ChipGroupLook.count(chosen.count, of: limit)
-                        .monospacedDigit()
-                        .textRole(.secondary)
+            if showsTitle {
+                header {
+                    title
+                        .textRole(.label)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .viewAccessibility(.hidden)
+                    if let limit = selection.limit {
+                        ChipGroupLook.count(chosen.count, of: limit)
+                            .monospacedDigit()
+                            .textRole(.secondary)
+                    }
                 }
+                .textMarkRoom([.top, .horizontal])
             }
-            .textMarkRoom([.top, .horizontal])
             switch layout {
             case .wrapping:
                 FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: metrics.lineSpacing) {
@@ -275,15 +294,21 @@ public struct ChipGroup<Accessory: View>: View {
     }
 
     /// A chip toggle for each option, keyed by its identifier so it keeps its identity and VoiceOver's focus as the
-    /// options change, then the accessory.
+    /// options change, then the accessory. An option that can't be had is struck through and read as unavailable; one
+    /// with a count shows it after its title.
     @ViewBuilder
     private func chips(chosen: Set<String>) -> some View {
         ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+            let isUnavailable = unavailable.contains(option.id)
             Toggle(isOn: isOn(option, at: index, chosen: chosen)) {
-                option.title
+                ChipGroupOptionLabel(option: option, isUnavailable: isUnavailable)
             }
             .toggleStyle(.chip)
             .disabled(!ChipGroupLook.isTakingTaps(option, chosen: chosen))
+            .viewAccessibility(ChipGroupLook.chipAccessibility(
+                isUnavailable: isUnavailable,
+                countedTitle: option.count == nil ? nil : option.title
+            ))
         }
         accessory
     }
@@ -293,79 +318,40 @@ public struct ChipGroup<Accessory: View>: View {
         Binding(
             get: { chosen.contains(option.id) },
             set: { isOn in
-                let outcome = selection.set(
+                let outcome = selection.toggleChip(
                     option.id,
+                    at: index,
                     isOn: isOn,
                     options: options,
-                    events: ChipGroupEvents(log: log),
-                    index: index
+                    events: ChipGroupEvents(log: log)
                 )
-                if case .refused(let limit) = outcome {
+                if case .refused = outcome {
                     refusals += 1
-                    ChipGroupLook.announceRefusal(limit: limit, locale: locale, announcer: announcer)
                 }
+                outcome.announce(in: locale, through: announcer)
             }
         )
     }
 }
 
-/// What a chip group shows of its limit, and what VoiceOver hears of it.
-enum ChipGroupLook {
-    /// What VoiceOver hears of the group: a container named by its title, whose chips keep their own elements.
-    static func accessibility(title: Text) -> ViewAccessibility {
-        ViewAccessibility(element: .container, label: .words(.given(title)))
-    }
+/// An option's words in its chip: its title, struck through where the option can't be had now, then how many results
+/// it has where the app gives a count, quieter than the title and in the person's digits. VoiceOver reads them as the
+/// chip's one label, "Navy, 12".
+private struct ChipGroupOptionLabel: View {
+    let option: FilterFacet.Option
+    let isUnavailable: Bool
 
-    /// Whether the chip for `option` takes taps: an enabled option's always does, and a disabled one's only while it's
-    /// chosen, so a person can clear it, though not choose it again
-    /// (``FilterFacet/Option/chosen(afterToggling:in:options:allowsMultiple:)``).
-    static func isTakingTaps(_ option: FilterFacet.Option, chosen: Set<String>) -> Bool {
-        option.isEnabled || chosen.contains(option.id)
-    }
+    @Environment(\.resolvedTheme) private var theme
 
-    /// "3 of 5": how many are chosen of the most that may be.
-    static func count(_ chosen: Int, of limit: Int) -> Text {
-        Text(
-            "\(Text(chosen, format: .number)) of \(Text(limit, format: .number))",
-            bundle: #bundle,
-            comment: "How many options are chosen of the most that may be, beside a group of chips: 3 of 5."
-        )
-    }
-
-    /// Tells VoiceOver that an option wasn't chosen because `limit` are already: "You can choose up to 3", in
-    /// `locale`, through `announcer`: the environment's, which is the system's unless a test puts its own.
-    @MainActor
-    static func announceRefusal(
-        limit: Int,
-        locale: Locale,
-        announcer: Announcer
-    ) {
-        var words = limitWords(limit)
-        words.locale = locale
-        announcer.announce(String(localized: words))
-    }
-
-    /// "You can choose up to 5": what VoiceOver announces when a tap past the limit is refused.
-    static func limitWords(_ limit: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "You can choose up to \(limit)",
-            bundle: #bundle,
-            comment: "Announced when someone tries to choose more options than a group of chips allows."
-        )
-    }
-}
-
-/// A chip group's spacing where it's drawn: its tokens over the theme's.
-struct ChipGroupMetrics: Hashable {
-    /// The space between chips on a line, and under the title.
-    let spacing: CGFloat
-    /// The space between lines of chips.
-    let lineSpacing: CGFloat
-
-    /// The metrics of a chip group with `tokens` in `theme`.
-    init(_ tokens: ChipGroupTokens, in theme: ResolvedTheme) {
-        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
-        lineSpacing = TokenSafety.spacing(tokens.lineSpacing, in: theme, standard: spacing)
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: ChipMetrics(theme.components.chip, in: theme).spacing) {
+            option.title
+                .strikethrough(isUnavailable)
+            if let count = option.count {
+                CountText(count)
+                    .textLook(ChipGroupLook.countLook(in: theme))
+            }
+        }
     }
 }
 
@@ -375,7 +361,9 @@ struct ChipGroupMetrics: Hashable {
     let interests = ["Hiking", "Jazz", "Cooking", "Travel"].map {
         FilterFacet.Option(id: $0, title: Text(verbatim: $0))
     }
-    let sizes = ["S", "M", "L"].map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
+    let sizes = [("S", 12), ("M", 40), ("L", 7)].map { size, count in
+        FilterFacet.Option(id: size, title: Text(verbatim: size), count: count)
+    }
     ThemesPreview {
         VStack(alignment: .leading, spacing: 16) {
             ChipGroup(String("Interests"), options: interests, selection: $chosen, limit: 2)

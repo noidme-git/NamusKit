@@ -4,14 +4,14 @@ import SwiftUI
 /// An image loaded through the app's ``ImageLoader``: placeholders while it loads, the image once it's there, a
 /// failed placeholder people tap to try again, and a lock while it's hidden.
 ///
-/// It's the one view in the kit that asks the loader for an image. It fills the frame it's given, asks the loader for
-/// that size in pixels, and draws the image to fill or fit the frame, clipped to the theme's card shape unless its
-/// tokens say otherwise. While it loads it pulses as a placeholder, and VoiceOver reads "Loading"; if it fails it
-/// shows the failed placeholder, which a tap, or VoiceOver's activation, loads again. A `nil` reference is an image
-/// the person may not see yet: it shows the lock, and the app keeps the image off the device until then. Given a
-/// `preview`, a small image the sender made, it shows that, scaled up and blurred, while the full image loads or stays
-/// hidden. With no loader in the environment, it shows an empty placeholder. The image fades in in the theme's
-/// motion.
+/// Its load is the one way the kit asks the loader for an image, which an avatar's `photo(_:)` goes through too. It
+/// fills the frame it's given, asks the loader for that size in pixels, and draws the image to fill or fit the frame,
+/// clipped to the theme's card shape unless its tokens say otherwise. While it loads it pulses as a placeholder, and
+/// VoiceOver reads "Loading"; if it fails it shows the failed placeholder, which a tap, or VoiceOver's activation,
+/// loads again. A `nil` reference is an image the person may not see yet: it shows the lock, and the app keeps the
+/// image off the device until then. Given a `preview`, a small image the sender made, it shows that, scaled up and
+/// blurred, while the full image loads or stays hidden. With no loader in the environment, it shows an empty
+/// placeholder. The image fades in in the theme's motion.
 ///
 /// ```swift
 /// LoadedImage(product.photo)
@@ -22,10 +22,12 @@ import SwiftUI
 ///
 /// VoiceOver reads the image by its reference's label, as an image, and skips one without a label; while it loads,
 /// "Loading"; once it fails, the label with "Couldn't load", as a button that "Tries loading it again"; while hidden,
-/// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Its clipping
-/// and the preview's blur while it loads come from ``LoadedImageTokens``; a hidden image's preview is hidden as all
-/// hidden content is, by `concealed(_:label:)`. Once loaded, a new frame size keeps the image showing while a sharper
-/// one loads.
+/// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Drawn in one
+/// of the kit's controls that VoiceOver reads as one element, such as ``MediaThumbnail``'s button, it tells the
+/// control where its load is: the control reads the label and the state in its own element, offers "Try Again" as
+/// one of its actions, and keeps every tap. Its clipping and the preview's blur while it loads come from
+/// ``LoadedImageTokens``; a hidden image's preview is hidden as all hidden content is, by `concealed(_:label:)`. Once
+/// loaded, a new frame size keeps the image showing while a sharper one loads.
 ///
 /// It writes to the log under "ui.loaded-image": at debug each load it starts, with the reference's identifier
 /// redacted, and how long a load took, in milliseconds, and a preview that didn't load; at warning a load that failed,
@@ -37,11 +39,17 @@ import SwiftUI
 ///
 /// - Made of: a ``SkeletonBlock`` marked with `skeleton(_:)`, an ``ImagePlaceholder``, a preview under
 ///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
-/// - Used by: an app's product photos, profile photos, thumbnails and media.
+/// - Used by: ``CartRow``, ``LinkCard``, ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
+///   ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s items, ``SwatchPicker``'s image swatches, ``ZoomableImage``,
+///   and an app's product photos, profile photos, thumbnails and media.
 public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
     private let contentMode: ContentMode
+    private let failure: LoadedImageFailure
+    private let retries: Int
+    private let clip: LoadedImageClip
+    private let drawScale: CGFloat
 
     /// Creates a loaded image.
     ///
@@ -51,9 +59,31 @@ public struct LoadedImage: View {
     ///     hidden; none by default.
     ///   - contentMode: Whether the image fills its frame, cropped, or fits inside it: fills by default.
     public init(_ reference: ImageReference?, preview: ImageReference? = nil, contentMode: ContentMode = .fill) {
+        self.init(reference, preview: preview, contentMode: contentMode, failure: .retry)
+    }
+
+    /// Creates a loaded image whose failed load shows as `failure` says: the kit's own views that draw an image inside
+    /// a control of theirs show the placeholder alone, so the control keeps every tap. A control that offers to try
+    /// again counts its `retries`, each of which loads the image again; none by default. It's clipped as `clip` says:
+    /// as the theme's tokens say by default, or to its frame, for a view of the kit's that draws it edge to edge. A
+    /// view of the kit's that draws it larger than its frame, as a zoom does, gives the `drawScale` it draws it at, so
+    /// the loader is asked for the pixels drawn: its frame's, at 1, by default.
+    init(
+        _ reference: ImageReference?,
+        preview: ImageReference? = nil,
+        contentMode: ContentMode = .fill,
+        failure: LoadedImageFailure,
+        retries: Int = 0,
+        clip: LoadedImageClip = .themed,
+        drawScale: CGFloat = 1
+    ) {
         self.reference = reference
         self.preview = preview
         self.contentMode = contentMode
+        self.failure = failure
+        self.retries = retries
+        self.clip = clip
+        self.drawScale = drawScale
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -62,20 +92,21 @@ public struct LoadedImage: View {
     @Environment(\.displayScale) private var displayScale
     @EnvironmentLog private var log
     @State private var phase = LoadedImagePhase.loading
-    @State private var loadedPreview: LoadedPreview?
+    @State private var loadedPreview: KeptImage?
     @State private var attempt = 0
     @State private var lastRequest: LoadedImageRequest?
 
     /// The image, or what stands for it.
     public var body: some View {
         let tokens = theme.components.loadedImage
+        let scale = displayScale * LoadedImageRequest.drawn(drawScale)
         GeometryReader { proxy in
             let size = proxy.size
             let request = LoadedImageRequest(
                 referenceID: reference?.id,
                 previewID: preview?.id,
-                attempt: attempt,
-                pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)
+                attempt: attempt + retries,
+                pixelSize: LoadedImageRequest.pixelSize(size, scale: scale)
             )
             content(size: size, tokens: tokens)
                 .frame(width: size.width, height: size.height)
@@ -83,14 +114,15 @@ public struct LoadedImage: View {
                     await load(request)
                 }
         }
-        .clipShape(LoadedImageLook.clipShape(tokens, in: theme))
+        .clipShape(LoadedImageLook.clipShape(tokens, clip: clip, in: theme))
+        .preference(key: LoadedImageStageKey.self, value: LoadedImageStage(phase))
     }
 
     @ViewBuilder
     private func content(size: CGSize, tokens: LoadedImageTokens) -> some View {
         let shown = LoadedImagePhase.shown(phase, hasReference: reference != nil, hasLoader: loader != nil)
         // Only the preview of this image: one loaded for another, before this view's preview changed, never shows.
-        let previewImage = LoadedPreview.kept(loadedPreview, for: preview)?.image
+        let previewImage = KeptImage.kept(loadedPreview, for: preview)?.image
         switch shown {
         case .loaded(let image):
             image
@@ -100,7 +132,7 @@ public struct LoadedImage: View {
                 .viewAccessibility(LoadedImageLook.imageAccessibility(label: reference?.accessibilityLabel))
                 .transition(.opacity)
         case .failed:
-            LoadedImageRetryButton(label: reference?.accessibilityLabel) {
+            LoadedImageFailed(failure: failure, label: reference?.accessibilityLabel) {
                 LoadedImageLook.retry(attempt: $attempt, events: LoadedImageEvents(log: log))
             }
         case .loading:
@@ -142,11 +174,11 @@ public struct LoadedImage: View {
         lastRequest = request
         let events = LoadedImageEvents(log: log)
         // A preview loaded for another image is dropped; then this one's loads first, so it shows while the image does.
-        loadedPreview = LoadedPreview.kept(loadedPreview, for: preview)
+        loadedPreview = KeptImage.kept(loadedPreview, for: preview)
         if loadedPreview == nil, let preview, let loader {
             let image = await LoadedImageLook.preview(preview, loader: loader, pixelSize: pixelSize, events: events)
             guard !Task.isCancelled else { return }
-            loadedPreview = image.map { LoadedPreview(id: preview.id, image: $0) }
+            loadedPreview = image.map { KeptImage(id: preview.id, image: $0) }
         }
         let loaded = await LoadedImageLook.run(
             reference,
@@ -181,6 +213,44 @@ struct LoadedImageConcealedPreview: View {
             .aspectRatio(contentMode: contentMode)
             .frame(width: size.width, height: size.height)
             .concealed(true, label: Text(ConcealedLook.hidden))
+    }
+}
+
+/// What a loaded image is clipped to.
+enum LoadedImageClip: Hashable {
+    /// The theme's card shape, unless the image's tokens turn that off: an image on its own, or in a card.
+    case themed
+    /// Its frame, whatever the tokens say: an image a view of the kit's draws edge to edge, such as a zoomable photo,
+    /// which the theme's corners would cut into.
+    case frame
+}
+
+/// What a loaded image shows once its load fails.
+enum LoadedImageFailure: Hashable {
+    /// The failed placeholder as a button that tries loading it again: an image on its own.
+    case retry
+    /// The failed placeholder alone, read as the image it stands for: an image drawn inside a control, such as a
+    /// pattern's swatch in a picker's button, where a button of its own would take the control's taps.
+    case placeholder
+}
+
+/// A loaded image that failed, as `failure` says: the failed placeholder as a button that tries loading it again, or
+/// the placeholder alone, read with the image's label and "Couldn't load".
+struct LoadedImageFailed: View {
+    /// What the failure shows.
+    let failure: LoadedImageFailure
+    /// The image's label, from its reference; nil for a decorative image.
+    let label: Text?
+    /// What a tap on the retry button does: load it again.
+    let retry: () -> Void
+
+    var body: some View {
+        switch failure {
+        case .retry:
+            LoadedImageRetryButton(label: label, retry: retry)
+        case .placeholder:
+            ImagePlaceholder(.failed, accessibilityLabel: label)
+        }
     }
 }
 

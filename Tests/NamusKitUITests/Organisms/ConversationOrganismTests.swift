@@ -42,6 +42,25 @@ struct ConversationOrganismTests {
         #expect(own.allSatisfy { $0.level == .debug && !$0.message.contains("Kq3") })
     }
 
+    /// Someone typing posted its announcement to the system itself, past the environment's announcer, so no test heard
+    /// it.
+    @Test("Drawn, someone typing named by a string is announced once, through the environment's announcer")
+    func typingAnnounces() {
+        let heard = HeardAnnouncements()
+        func indicator(_ label: String) -> some View {
+            TypingIndicator(label)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+        }
+        let stage = Stage(indicator("Ada is typing"))
+        stage.show(indicator("Ada is typing"))
+        #expect(heard.words == ["Ada is typing"])
+        _ = Stage(
+            TypingIndicator(Text(verbatim: "Ada is typing"))
+                .environment(\.announcer, Announcer { heard.announce($0) })
+        )
+        #expect(heard.words == ["Ada is typing"], "a Text keeps it quiet")
+    }
+
     @Test("The jump button adds \"3 new\" to its name when there's a count, and nothing without one")
     func jumpWords() {
         #expect(JumpButtonLook.accessibility(newCount: 3).englishValue == "3 new")

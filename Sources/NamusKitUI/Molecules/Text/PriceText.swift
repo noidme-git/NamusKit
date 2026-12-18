@@ -153,6 +153,12 @@ enum PriceFormat {
         zero == .free && price.amount == 0
     }
 
+    /// `price` as the value beside a label, such as a fee's or a total's: "Free" where `zero` shows nothing so, else
+    /// the amount in ``shownStyle(for:)``. VoiceOver reads it by ``amountAccessibility(_:)``, never as drawn.
+    static func shownValue(_ price: Price, zero: PriceText.Zero) -> Text {
+        showsFree(price, zero: zero) ? free : Text(shownAmount(of: price), format: shownStyle(for: price))
+    }
+
     /// How many digits after the decimal point `amount` needs to be written exactly: none for a whole amount, 1 for
     /// 499.50, 3 for 0.995.
     static func fractionDigits(of amount: Decimal) -> Int {

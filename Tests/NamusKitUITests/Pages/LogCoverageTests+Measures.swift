@@ -29,6 +29,13 @@ extension LogCoverageTests {
     static func mediaDuty(of sample: MediaSample) -> Duty {
         switch sample {
         case .shutterButton, .shutterButtonRecording, .shutterButtonDisabled: .writes(.shutterButton)
+        case .carousel, .carouselSegments: .writes(.carousel)
+        case .mediaThumbnail, .mediaThumbnailVideo, .mediaThumbnailMoving, .mediaThumbnailViewOnce,
+             .mediaThumbnailOpened:
+            .writes(.mediaThumbnail)
+        case .mediaControls, .mediaControlsFailed: .writes(.mediaControls)
+        case .zoomableImage: .writes(.zoomableImage)
+        case .productGallery: .writes(.productGallery)
         }
     }
 

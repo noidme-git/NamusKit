@@ -149,7 +149,8 @@ enum EmptyStateLook {
     }
 
     /// Runs `retry`, then writes to `events` that it ended. A failure is written, and VoiceOver announces it in
-    /// `locale` through `announcer`; a retry cancelled because the button went away is neither.
+    /// `locale` through `announcer`; a retry cancelled because the button went away is neither, however the retry
+    /// reports it (``AwaitedWork/wasCancelled(_:)``).
     @MainActor
     static func run(
         _ retry: EmptyStateRetry,
@@ -159,13 +160,14 @@ enum EmptyStateLook {
     ) async {
         do {
             try await retry.run()
-        } catch is CancellationError {
-            // The button went away; there's no one to tell.
         } catch {
-            events.retryFailed(error)
-            var words = stillFailedWords
-            words.locale = locale
-            announcer.announce(String(localized: words))
+            // Cancelled, the button went away: there's no one to tell.
+            if !AwaitedWork.wasCancelled(error) {
+                events.retryFailed(error)
+                var words = stillFailedWords
+                words.locale = locale
+                announcer.announce(String(localized: words))
+            }
         }
         events.retrying(false)
     }

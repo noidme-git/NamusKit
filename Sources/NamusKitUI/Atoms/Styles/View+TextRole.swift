@@ -14,15 +14,19 @@ extension View {
     /// or a surface over media, which colour what's on them.
     ///
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
-    /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``ChipGroup``, ``CodeGroupsText``,
-    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DetailTemplate``, ``ExpandableText``, ``FactRow``,
-    ///   ``FeatureRow``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``,
-    ///   ``ListRow``, ``MatchHighlightText``, ``NumberPad``, ``OriginalPriceText``, ``OutcomeTemplate``, ``PlaceRow``,
-    ///   ``PollOptionRow``, ``PriceLabel``, ``PriceText``, ``QuantityStepper``, ``QuotaMeter``, ``RangeSlider``,
-    ///   ``RatingIndicator``, ``ReceiptRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``,
-    ///   ``SearchTemplate``, ``SectionHeader``, ``SettingsTemplate``, ``SharedContactCard``, ``SignInTemplate``,
-    ///   ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``ThemePicker``, ``Toast``,
-    ///   ``VoiceClipPlayer``, and an app's own text.
+    /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
+    ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DeliveryCheck``,
+    ///   ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``, ``Footnote``,
+    ///   ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``, ``ListRow``,
+    ///   ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``NotificationRow``, ``NumberPad``,
+    ///   ``OptionSearchList``, ``OriginalPriceText``, ``OutcomeTemplate``, ``PaymentMethodRow``, ``PeoplePicker``,
+    ///   ``PermissionPrompt``, ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``,
+    ///   ``ProductCard``, ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
+    ///   ``ReceiptRow``, ``ReportForm``, ``ReviewRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``,
+    ///   ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``, ``SettingsTemplate``, ``SharedContactCard``,
+    ///   ``ShipmentTimeline``, ``SignInTemplate``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``,
+    ///   ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an
+    ///   app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

@@ -57,6 +57,16 @@ extension AccessibilityCoverageTests {
         }
     }
 
+    /// The media samples' picture, as a thumbnail reads it with no loader to load it.
+    static var samplePicture: LoadedImageReading {
+        LoadedImageReading(.loading, of: MediaSampleView.photo, hasLoader: false)
+    }
+
+    /// The words of a dated media sample's time, at the gallery's moment, with `status`, read in UTC.
+    static func sampleTime(status: DeliveryStatus?) -> [Text] {
+        TimestampLineLook.spokenWords(moment, status: status, flags: [], calendar: calendar, timeZone: utc)
+    }
+
     /// What VoiceOver gets from one of the media samples.
     static func mediaReading(of sample: MediaSample) -> Reading {
         switch sample {
@@ -76,7 +86,47 @@ extension AccessibilityCoverageTests {
                 name: ShutterButtonLook.accessibility(isRecording: true, isEnabled: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .carousel, .carouselSegments:
+            // The pages are a group named by the app's title; the indicator under them is read as its own.
+            .element(CarouselLook.accessibility(title: Text(verbatim: "Photos")))
+        case .mediaThumbnail, .mediaThumbnailVideo, .mediaThumbnailMoving, .mediaThumbnailViewOnce,
+             .mediaThumbnailOpened:
+            thumbnailReading(of: sample)
+        case .mediaControls, .mediaControlsFailed:
+            // Its buttons are icon buttons, read by their names; the scrubber is one adjustable element, its position
+            // and the length in words.
+            .element(MediaControlsLook.positionAccessibility(position: .seconds(12), duration: .seconds(62)))
+        case .zoomableImage:
+            // One image, by its label and why it doesn't show yet, with its zoom as the value: adjustable, and Escape
+            // closes it.
+            .element(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: samplePicture))
+        case .productGallery:
+            // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
+            .element(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords)))
         }
+    }
+
+    /// What VoiceOver gets from one of the media thumbnail samples: one button, or once a view-once item is opened, an
+    /// element, read by its kind and its picture, or its state, then the time and status where it has them.
+    static func thumbnailReading(of sample: MediaSample) -> Reading {
+        // The samples have no loader: the picture reads by its label alone.
+        let video = GalleryItem.Kind.video(length: .seconds(42))
+        let name: ViewAccessibility = switch sample {
+        case .mediaThumbnailVideo:
+            MediaThumbnailLook.accessibility(kind: video, picture: samplePicture, time: sampleTime(status: .read))
+        case .mediaThumbnailMoving:
+            MediaThumbnailLook.accessibility(kind: video, picture: samplePicture)
+        case .mediaThumbnailViewOnce:
+            MediaThumbnailLook.accessibility(kind: .photo, viewOnce: .unopened, time: sampleTime(status: nil))
+        case .mediaThumbnailOpened:
+            // Opened once, it can't be opened again: it's read, not a button.
+            MediaThumbnailLook.accessibility(kind: .photo, viewOnce: .opened, time: sampleTime(status: nil))
+        default:
+            MediaThumbnailLook.accessibility(kind: .photo, picture: samplePicture, time: sampleTime(status: .read))
+        }
+        return sample == .mediaThumbnailOpened
+            ? .element(name)
+            : .control(name: name, target: ButtonChromeLook.labelAccessibility)
     }
 
     /// What VoiceOver gets from one of the settings samples.

@@ -41,18 +41,20 @@ extension View {
     ///
     /// - Made of: the material, fill, edge and height the theme gives the role.
     /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AvatarStack``, ``Banner``,
-    ///   ``CardSurfaceButtonStyle``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``CompletenessCard``,
-    ///   ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``,
-    ///   ``GatedContent``, ``HistogramRow``, ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``,
-    ///   ``QuantityStepper``, ``RangeSlider``, ``ReactionPicker``, ``SearchField``, ``SecurityCodeCard``,
-    ///   ``ShutterButton``, ``SuggestionChips``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``,
-    ///   ``TransferOverlay``, ``TypingIndicator``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, the
-    ///   templates ``CallTemplate``, ``ConversationTemplate``, ``DetailTemplate``, ``DiscoveryTemplate``,
-    ///   ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``LockTemplate``,
-    ///   ``MediaSendTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``, ``PlacePickerTemplate``,
-    ///   ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``,
-    ///   for a screen's background, its pinned bar and the cards of grouped sections, and an app's own cards, panels
-    ///   and bars.
+    ///   ``CardSurfaceButtonStyle``, ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``,
+    ///   ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``,
+    ///   ``FilterBar``, ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``,
+    ///   ``IconButton``, ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MediaControls``, ``MediaThumbnail``,
+    ///   ``OptionSearchList``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``,
+    ///   ``QuantityStepper``, ``RangeSlider``, ``RatingBreakdown``, ``ReactionPicker``, ``ReviewRow``, ``SearchField``,
+    ///   ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``,
+    ///   ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
+    ///   ``VoiceClipPlayer``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, the templates
+    ///   ``CallTemplate``, ``ConversationTemplate``, ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``,
+    ///   ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``LockTemplate``, ``MediaSendTemplate``,
+    ///   ``OnboardingTemplate``, ``OutcomeTemplate``, ``PlacePickerTemplate``, ``SearchTemplate``,
+    ///   ``SettingsTemplate``, ``ShareCodeTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``, for a screen's
+    ///   background, its pinned bar and the cards of grouped sections, and an app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

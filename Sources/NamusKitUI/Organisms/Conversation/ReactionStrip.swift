@@ -118,7 +118,7 @@ private struct OverflowChip: View {
     @EnvironmentLog private var log
 
     var body: some View {
-        let chip = Chip(Text(ReactionStripLook.overflow(count)))
+        let chip = Chip(Text(KitWords.overflow(count)))
         if let onShowAll {
             Button {
                 ReactionStripEvents(log: log).overflowTapped()
@@ -222,15 +222,6 @@ enum ReactionStripLook {
                 VoiceOver's value for a reaction under a message that the person reading gave too: how many gave it, \
                 such as 3, including you. The one form is for the person alone.
                 """
-        )
-    }
-
-    /// "+2", as it shows.
-    static func overflow(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "+\(count)",
-            bundle: #bundle,
-            comment: "The chip after a message's reactions that counts the ones there's no room for, such as +2."
         )
     }
 

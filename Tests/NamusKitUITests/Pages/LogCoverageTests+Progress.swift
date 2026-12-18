@@ -15,6 +15,8 @@ extension LogCoverageTests {
             .writes(.stepProgress)
         case .statusTimeline, .statusTimelineExpandable:
             .writes(.statusTimeline)
+        case .shipmentTimeline, .shipmentTimelineDelivered:
+            .writes(.shipmentTimeline)
         }
     }
 
@@ -33,6 +35,8 @@ extension LogCoverageTests {
         case .factRow, .factRowConcealed, .factRowEmphasized:
             // The row only draws; the concealment over a hidden value writes as it's hidden or shown.
             .writes(.concealed)
+        case .factList, .factListCollapsed:
+            .writes(.factList)
         }
     }
 
@@ -127,6 +131,27 @@ extension LogCoverageTests {
         ]
     }
 
+    /// Draws a ``ShipmentTimeline`` at its second stage, then with a problem the carrier reported there, then taps
+    /// help through the seam its button calls, and returns what it writes under its own category.
+    static func driveShipmentTimeline(_ log: Log) -> [Written] {
+        let item = ImageReference(id: appText, accessibilityLabel: Text(verbatim: appText))
+        func timeline(_ exception: Text?) -> some View {
+            let reached = ProgressStep(id: appText, title: Text(verbatim: appText), status: .complete)
+            let next = ProgressStep(id: "next", title: Text(verbatim: appText), status: .current)
+            let stages = [ShipmentStage(reached), ShipmentStage(next, exception: exception)]
+            return ShipmentTimeline(stages, arrival: Text(verbatim: appText), items: [item]) {}
+                .frame(width: 360)
+                .log(log)
+        }
+        Stage(timeline(nil)).show(timeline(Text(verbatim: appText)))
+        ShipmentTimelineLook.help(events: ShipmentTimelineEvents(log: log)) {}
+        return [
+            Written(.notice, "shown stage=2 status=current"),
+            Written(.warning, "problemShown stage=2"),
+            Written(.info, "helpTapped")
+        ]
+    }
+
     /// Draws a ``SectionHeader`` and taps its action through the seam its button calls, and returns what it writes.
     static func driveSectionHeader(_ log: Log) -> [Written] {
         // Drawing it writes nothing; a tap goes through the seam its action calls.
@@ -151,7 +176,7 @@ extension LogCoverageTests {
 
     /// What one of the input samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `InputSampleView`.
-    static func inputDuty(of sample: InputSample) -> Duty {
+    static func inputDuty(of sample: InputSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .quantityStepper, .quantityStepperAtMinimum, .quantityStepperUpdating:
             .writes(.quantityStepper)
@@ -169,12 +194,26 @@ extension LogCoverageTests {
             .writes(.suggestionChips)
         case .holdToConfirmButton:
             .writes(.holdToConfirmButton)
+        case .choiceGroup, .choiceGroupMultiple, .paymentMethodRow:
+            // A payment method's row only draws; the group around it writes the choice.
+            .writes(.choiceGroup)
+        case .swatchPicker, .swatchPickerOverflow:
+            .writes(.swatchPicker)
+        case .filterBar:
+            .writes(.filterBar)
+        case .optionSearchList, .optionSearchListSingle:
+            .writes(.optionSearchList)
+        case .variantPicker, .variantPickerMissing:
+            .writes(.variantPicker)
+        case .facetSection, .facetSectionCounts, .facetSectionToggle, .facetSectionRange, .facetSectionRating,
+             .facetSectionSearchable:
+            .writes(.facetSection)
         }
     }
 
     /// What one of the display samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `DisplaySampleView`.
-    static func displayDuty(of sample: DisplaySample) -> Duty {
+    static func displayDuty(of sample: DisplaySample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable:
             .silent(.priceLabel)
@@ -190,6 +229,16 @@ extension LogCoverageTests {
             .writes(.quotaMeter)
         case .receiptRow, .receiptRowMember:
             .silent(.receiptRow)
+        case .priceBreakdown:
+            .writes(.priceBreakdown)
+        case .ratingBreakdown, .ratingBreakdownEmpty:
+            .writes(.ratingBreakdown)
+        case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading:
+            .writes(.productCard)
+        case .cartRow, .cartRowSaved, .cartRowOutOfStock:
+            .writes(.cartRow)
+        case .reviewRow, .reviewRowReported:
+            .writes(.reviewRow)
         }
     }
 }
@@ -268,12 +317,12 @@ extension LogCoverageTests {
         let stage = Stage(group(["Jazz"]))
         stage.show(group(["Jazz", "Travel"]))
         // Each chip is a system toggle, which nothing off screen can toggle: its binding sets the selection through
-        // ChipGroupSelection, run here as the binding runs it.
+        // toggleChip, run here as the binding runs it.
         let chosen = HeldValue<Set<String>>(["Jazz", "Travel"])
-        let selection = ChipGroupSelection.multiple(chosen.binding, limit: 2)
+        let selection = OptionSelection.multiple(chosen.binding, limit: 2)
         let events = ChipGroupEvents(log: log)
-        selection.set("Hiking", isOn: true, options: options, events: events, index: 0)
-        selection.set("Jazz", isOn: false, options: options, events: events, index: 1)
+        selection.toggleChip("Hiking", at: 0, isOn: true, options: options, events: events)
+        selection.toggleChip("Jazz", at: 1, isOn: false, options: options, events: events)
         return [
             Written(.debug, "selectionCount count=2"),
             Written(.warning, "limitReached limit=2"),

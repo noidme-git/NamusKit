@@ -168,8 +168,9 @@ all of this on every test run; a kit whose move into the levels hasn't merged ye
   `PriceLabelTokens`) and the theme's registry of them, `Theme.Components`, are named design decisions, not views:
   they sit in `Atoms/Theme/Components`, at the tokens' level beneath the atoms. So `Theme.Components` holds the tokens
   of a component at any level, and a tokens type's documentation names the component it styles; no code there uses
-  the component. A new component's tokens are added at the end of `Theme.Components`, its initialiser and
-  `overridden(by:)`.
+  the component. A new component's tokens are added at the end of `Theme.Components`, of its labelled initialiser
+  (`ThemeComponents+Init.swift`) and of its registry (`ThemeComponents+Registry.swift`), the one list that merges a
+  nearer layer's tokens over the theme's and names what an override changes.
 - **Extensions sit with what they add.** A file that only adds a nested value, error or protocol to a type sits where
   that nested type belongs; a file that adds behaviour to a service sits with the service.
 - **A seam's implementations are organisms.** The system one (keychain, disk, network, a system framework) and its

@@ -36,7 +36,7 @@ import SwiftUI
 /// of a task: that's ``StepProgress``.
 ///
 /// - Made of: an ``IndicatorDot`` for each page shown, or a filled track for each page, in a row the theme spaces.
-/// - Used by: ``OnboardingTemplate``, and an app's photo pagers, onboarding pages and update viewers.
+/// - Used by: ``Carousel``, ``OnboardingTemplate``, and an app's photo pagers, onboarding pages and update viewers.
 public struct PageIndicator: View {
     /// How the pages are drawn.
     public enum Style: Sendable, Hashable {

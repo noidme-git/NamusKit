@@ -27,7 +27,7 @@ import SwiftUI
 /// Don't use it for an action that isn't on or off, such as Share: that's an ``IconButton``.
 ///
 /// - Made of: a `Button` labelled by an ``Icon``, filled while on, with the theme's selection haptic.
-/// - Used by: an app's wishlists, bookmarks and shortlists.
+/// - Used by: ``ProductCard``'s heart, and an app's wishlists, bookmarks and shortlists.
 public struct SymbolToggleStyle: ToggleStyle {
     private let systemImage: String
     private let tone: Tone

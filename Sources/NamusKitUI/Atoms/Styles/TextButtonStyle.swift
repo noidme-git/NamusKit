@@ -22,10 +22,12 @@ import SwiftUI
 /// ``SecondaryButtonStyle``'s.
 ///
 /// - Made of: the label in the control-label text look and the tone's text colour, the theme's focus ring and press.
-/// - Used by: ``Banner``'s actions, ``CompletenessCard``'s next step, ``CooldownButton``, ``ExpandableText``,
-///   ``Footnote``'s buttons, ``FormTemplate``'s summary of what to fix, ``InlineNotice``'s action, ``PhoneField``'s
-///   calling code, ``SectionHeader``, ``ShareCodeTemplate``'s reset, ``SharedContactCard``'s actions, and an app's
-///   actions inside content.
+/// - Used by: ``Banner``'s actions, ``CartRow``'s buttons, ``CompletenessCard``'s next step, ``CooldownButton``,
+///   ``DeliveryCheck``'s Change, ``ExpandableText``, ``FilterBar``'s Clear all, ``Footnote``'s buttons,
+///   ``FormTemplate``'s summary of what to fix, ``InlineNotice``'s action, ``OptionSearchList``'s and
+///   ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code, ``ReviewRow``'s Report, ``SectionHeader``,
+///   ``ShareCodeTemplate``'s reset, ``SharedContactCard``'s actions, ``ShipmentTimeline``'s help, ``VariantPicker``'s
+///   size chart, and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone
 

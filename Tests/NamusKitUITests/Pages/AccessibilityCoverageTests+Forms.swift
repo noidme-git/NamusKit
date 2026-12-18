@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the form samples.
-    static func formReading(of sample: FormSample) -> Reading {
+    static func formReading(of sample: FormSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .phoneField, .phoneFieldInvalid:
             .control(
@@ -43,6 +43,14 @@ extension AccessibilityCoverageTests {
                 ),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .reportForm:
+            .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Why are you reporting this?")))
+        case .deliveryCheck:
+            .element(DeliveryCheckLook.checkAccessibility(isChecking: false))
+        case .deliveryCheckDeliverable:
+            .element(DeliveryCheckLook.deliverToAccessibility("560001"))
+        case .deliveryCheckUnavailable:
+            .element(DeliveryCheckLook.deliverToAccessibility("744101"))
         }
     }
 
@@ -52,7 +60,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the common samples.
-    static func commonReading(of sample: CommonSample) -> Reading {
+    static func commonReading(of sample: CommonSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .footnote:
             .system("A footnote's words read themselves, as the system reads text")
@@ -69,7 +77,7 @@ extension AccessibilityCoverageTests {
         case .sponsoredMark:
             .control(
                 name: IconButton(
-                    title: Text(SponsoredMarkLook.explain),
+                    title: Text(KitWords.whyThisAd),
                     otherNames: [Text(SponsoredMarkLook.explainShort)],
                     systemImage: SponsoredMarkLook.explainSymbol,
                     style: .borderless,
@@ -83,6 +91,12 @@ extension AccessibilityCoverageTests {
             .element(Banner<EmptyView>.accessibility)
         case .linkConfirmation:
             .addsNothing("It only decides what a tapped link does; the words and link read as the system reads them")
+        case .notificationRow:
+            .element(NotificationRowLook.unreadAccessibility)
+        case .notificationRowRead:
+            .element(NotificationRowLook.accessibility(canDelete: true))
+        case .permissionPrompt, .permissionPromptDenied:
+            .element(PermissionPromptLook.titleAccessibility)
         }
     }
 }
@@ -98,6 +112,10 @@ extension LogCoverageTests {
             .writes(.formField)
         case .cooldownButtonCooling, .cooldownButtonReady:
             .writes(.cooldownButton)
+        case .reportForm:
+            .writes(.reportForm)
+        case .deliveryCheck, .deliveryCheckDeliverable, .deliveryCheckUnavailable:
+            .writes(.deliveryCheck)
         }
     }
 
@@ -117,6 +135,10 @@ extension LogCoverageTests {
             .writes(.banner)
         case .linkConfirmation:
             .writes(.linkConfirmation)
+        case .notificationRow, .notificationRowRead:
+            .writes(.notificationRow)
+        case .permissionPrompt, .permissionPromptDenied:
+            .writes(.permissionPrompt)
         }
     }
 }

@@ -38,7 +38,8 @@ import SwiftUI
 ///
 /// - Made of: the theme's bar surface, the caller's summary, and buttons in the ``PrimaryButtonStyle`` and
 ///   ``SecondaryButtonStyle`` with a `ProgressView`.
-/// - Used by: an app's product, cart, checkout and profile screens.
+/// - Used by: ``PermissionPrompt`` and ``ReportForm``, each with its one action, and an app's product, cart, checkout
+///   and profile screens.
 public struct ActionBar<Summary: View>: View {
     private let isLoading: Bool
     private let primary: BarAction

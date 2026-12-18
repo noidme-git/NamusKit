@@ -23,7 +23,7 @@ import SwiftUI
 /// always says so. Don't use it for the app's own promotions: those aren't paid placements.
 ///
 /// - Made of: a label in ``CaptionLabelStyle`` with an ``Icon``, and an ``IconButton``.
-/// - Used by: an app's product cards, banners and carousels that show paid placements.
+/// - Used by: ``ProductCard``, and an app's banners and carousels that show paid placements.
 public struct SponsoredMark: View {
     private let onExplain: (() -> Void)?
 
@@ -50,7 +50,7 @@ public struct SponsoredMark: View {
             .labelStyle(CaptionLabelStyle(tone: tokens.tone))
             if let onExplain {
                 IconButton(
-                    title: Text(SponsoredMarkLook.explain),
+                    title: Text(KitWords.whyThisAd),
                     otherNames: [Text(SponsoredMarkLook.explainShort)],
                     systemImage: SponsoredMarkLook.explainSymbol,
                     style: .borderless(tokens.tone ?? .accent),
@@ -78,18 +78,6 @@ enum SponsoredMarkLook {
             "Sponsored",
             bundle: #bundle,
             comment: "A small label on a product, banner or post someone paid to show here, as an advert."
-        )
-    }
-
-    /// "Why am I seeing this ad?": the information button's name.
-    static var explain: LocalizedStringResource {
-        LocalizedStringResource(
-            "Why am I seeing this ad?",
-            bundle: #bundle,
-            comment: """
-                The spoken name of the information button beside a \
-                Sponsored label; it explains why the advert shows.
-                """
         )
     }
 

@@ -34,11 +34,11 @@ struct CountdownTextTests {
         #expect(CountdownPhase(now: now, end: Self.end, warning: warning) == phase)
     }
 
-    @Test("A threshold is read in seconds, with its fraction, and never below zero")
+    @Test("A threshold is read in seconds, with its fraction, and never below zero, by the kit's one reading of them")
     func interval() {
-        #expect(CountdownPhase.interval(.seconds(3_600)) == 3_600)
-        #expect(CountdownPhase.interval(.milliseconds(1_500)) == 1.5)
-        #expect(CountdownPhase.interval(.seconds(-5)) == 0)
+        #expect(TokenSafety.seconds(.seconds(3_600)) == 3_600)
+        #expect(TokenSafety.seconds(.milliseconds(1_500)) == 1.5)
+        #expect(TokenSafety.seconds(.seconds(-5)) == 0, "a negative threshold never warns")
     }
 
     /// With a threshold off the whole minutes, the phase would change up to a minute late.

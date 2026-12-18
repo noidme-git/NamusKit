@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -108,6 +107,7 @@ public struct TypingIndicator: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @State private var hasAnnounced = false
 
@@ -146,7 +146,7 @@ public struct TypingIndicator: View {
         hasAnnounced = true
         guard let words = TypingIndicatorLook.announcement(spokenLabel, in: locale) else { return }
         events.announced()
-        AccessibilityNotification.Announcement(words).post()
+        announcer.announce(words)
     }
 }
 

@@ -161,39 +161,3 @@ extension FilterFacet {
         return isNearerTheEnd ? bounds.upperBound : onStep
     }
 }
-
-extension FilterFacet.Option {
-    /// The options chosen after toggling `optionID` in `chosen`: the one rule for choosing among options, which
-    /// ``FilterSelection/toggleOption(_:in:)`` and the views that choose options follow.
-    ///
-    /// A chosen option is unchosen. Choosing one where only one may be chosen, or one that stands alone, replaces every
-    /// option chosen before, and choosing any other unchooses those that stand alone. A disabled option can be
-    /// unchosen but not chosen.
-    ///
-    /// - Parameters:
-    ///   - optionID: The identifier of one of `options`.
-    ///   - chosen: The identifiers chosen before.
-    ///   - options: Every option there is.
-    ///   - allowsMultiple: Whether several may be chosen.
-    /// - Returns: The identifiers chosen after; nil when nothing changes, as for an unknown or disabled option.
-    static func chosen(
-        afterToggling optionID: String,
-        in chosen: Set<String>,
-        options: [FilterFacet.Option],
-        allowsMultiple: Bool
-    ) -> Set<String>? {
-        guard let option = options.first(where: { $0.id == optionID }) else { return nil }
-        var chosen = chosen
-        if chosen.contains(optionID) {
-            chosen.remove(optionID)
-        } else if !option.isEnabled {
-            return nil
-        } else if allowsMultiple, !option.isExclusive {
-            chosen.subtract(options.filter(\.isExclusive).map(\.id))
-            chosen.insert(optionID)
-        } else {
-            chosen = [optionID]
-        }
-        return chosen
-    }
-}
