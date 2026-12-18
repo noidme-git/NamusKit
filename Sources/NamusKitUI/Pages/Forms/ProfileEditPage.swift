@@ -34,7 +34,7 @@ struct ProfileDraft: Equatable {
         /// What the person does.
         var work = "Product designer"
         /// The country calling code of the number.
-        var callingCode = CallingCode(region: Locale.Region("IN"), number: 91)
+        var callingCode = SampleCallingCodes.all[0]
         /// The mobile number, without its calling code.
         var phone = "9000000100"
         /// The interests chosen, by identifier.
@@ -261,27 +261,7 @@ struct ProfileEditPage: View {
                 ? "Your profile will show your initials until you add another photo."
                 : "Add the sample's photo back to your profile.")
         }
-        .confirmationDialog(String("Country code"), isPresented: $isChoosingCode) {
-            ForEach(ProfileEditCodes.all, id: \.number) { code in
-                Button(ProfileEditCodes.title(of: code)) {
-                    draft.fields.callingCode = code
-                }
-            }
-        }
-    }
-}
-
-/// The calling codes the sample offers: India's, the United Arab Emirates' and Singapore's.
-private enum ProfileEditCodes {
-    static let all = [
-        CallingCode(region: Locale.Region("IN"), number: 91),
-        CallingCode(region: Locale.Region("AE"), number: 971),
-        CallingCode(region: Locale.Region("SG"), number: 65)
-    ]
-
-    /// The code as the dialog lists it.
-    static func title(of code: CallingCode) -> String {
-        "+\(code.number)"
+        .sampleCallingCodeDialog(isPresented: $isChoosingCode, selection: $draft.fields.callingCode)
     }
 }
 
