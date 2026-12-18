@@ -32,7 +32,7 @@ import SwiftUI
 /// Don't use it for a value without steps or with a wide range, such as a price: that's a ``RangeSlider`` or a field.
 ///
 /// - Made of: two ``IconButton``s (minus or trash, and plus), the number in a text role, on the theme's field surface.
-/// - Used by: an app's cart rows and product pages.
+/// - Used by: ``CartRow``, and an app's product pages.
 public struct QuantityStepper: View {
     private let value: Binding<Int>
     private let rules: QuantityStepperRules
@@ -150,7 +150,7 @@ struct QuantityStepperDecrease {
     /// The button at `state`.
     init(_ state: QuantityStepperState) {
         if state.removesOnDecrement {
-            title = QuantityStepperLook.removeWords
+            title = KitWords.removeLine
             systemImage = "trash"
             style = .borderless(.danger)
             role = .destructive
@@ -251,7 +251,7 @@ enum QuantityStepperLook {
 
     /// VoiceOver's "Remove" action, which removes the line.
     static var removeAction: ViewAccessibility.NamedAction {
-        ViewAccessibility.NamedAction(.kit(removeWords), runs: QuantityStepperAction.remove)
+        ViewAccessibility.NamedAction(.kit(KitWords.removeLine), runs: QuantityStepperAction.remove)
     }
 
     /// "Quantity".
@@ -278,16 +278,6 @@ enum QuantityStepperLook {
             "Increase quantity",
             bundle: #bundle,
             comment: "The spoken name of a stepper's plus button, which adds one item."
-        )
-    }
-
-    /// "Remove", keyed as the stepper's own: the English alone is used in other senses elsewhere.
-    static var removeWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "quantity-stepper.remove",
-            defaultValue: "Remove",
-            bundle: #bundle,
-            comment: "The name of a stepper's trash button, and of its action, which removes the line, as from a cart."
         )
     }
 }

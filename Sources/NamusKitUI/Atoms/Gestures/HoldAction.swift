@@ -176,7 +176,7 @@ private struct HoldActionModifier: ViewModifier {
                 perform: action
             )
             .onLongPressGesture(
-                minimumDuration: HoldLook.seconds(duration),
+                minimumDuration: TokenSafety.seconds(duration),
                 maximumDistance: HoldLook.maximumDistance
             ) {
                 apply(.completed)
@@ -188,7 +188,7 @@ private struct HoldActionModifier: ViewModifier {
                 TimelineView(clock) { context in
                     Color.clear
                         .onChange(of: context.date) { _, date in
-                            show(hold.progress(at: date, duration: HoldLook.seconds(duration)))
+                            show(hold.progress(at: date, duration: TokenSafety.seconds(duration)))
                         }
                 }
                 .allowsHitTesting(false)
@@ -205,7 +205,7 @@ private struct HoldActionModifier: ViewModifier {
     /// Moves the hold on by `event`, empties `progress` where the new phase says, and acts when it completes.
     private func apply(_ event: HoldPhase.Event) {
         guard isEnabled else { return }
-        let step = hold.next(event, duration: HoldLook.seconds(duration))
+        let step = hold.next(event, duration: TokenSafety.seconds(duration))
         hold = step.phase
         if let told = step.report {
             report?(told)
@@ -329,12 +329,6 @@ enum HoldLook {
     /// ring drawn from it fills at the hold's even pace between ticks rather than easing at each. It's the same where
     /// motion is reduced: it says how long is left, as a progress view does, and isn't decoration.
     static let fillAnimation = Animation.linear(duration: Theme.MotionStyle.frameInterval)
-
-    /// `duration` in seconds, never less than 0.
-    static func seconds(_ duration: Duration) -> Double {
-        let (seconds, attoseconds) = duration.components
-        return max(Double(seconds) + Double(attoseconds) / 1e18, 0)
-    }
 
     /// The action offered by name, `label`, in place of the hold, while the view is enabled, which tells the action
     /// it came from there, with a hint that says to choose it there; the view keeps its own label, and takes taps

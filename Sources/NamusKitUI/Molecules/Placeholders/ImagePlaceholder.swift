@@ -25,8 +25,8 @@ import SwiftUI
 ///
 /// - Made of: the theme's card surface and an ``Icon`` of the reason's symbol, fitted to the space, in the palette's
 ///   colour for marks.
-/// - Used by: ``QRCodeImage`` for a code it can't draw, ``LoadedImage`` for an image that's empty or hidden, and an
-///   app's images while they load, fail or stay hidden.
+/// - Used by: ``QRCodeImage`` for a code it can't draw, ``LoadedImage`` for an image that's empty, failed or hidden,
+///   and an app's images while they load, fail or stay hidden.
 public struct ImagePlaceholder: View {
     /// Why there's no image.
     public enum Reason: Sendable, Hashable, CaseIterable {
@@ -46,20 +46,22 @@ public struct ImagePlaceholder: View {
             }
         }
 
+        /// "Couldn't load": what VoiceOver adds to the label of an image that failed to load.
+        static var failedWords: LocalizedStringResource {
+            LocalizedStringResource(
+                "Couldn't load",
+                bundle: #bundle,
+                comment: "VoiceOver's reading of an image that failed to load, after the image's label."
+            )
+        }
+
         /// What VoiceOver adds to the image's label: why it doesn't show; nil for an empty image, which only stands
         /// for one.
         var spokenState: ViewAccessibility.Words? {
             switch self {
-            case .empty:
-                nil
-            case .failed:
-                .kit(LocalizedStringResource(
-                    "Couldn't load",
-                    bundle: #bundle,
-                    comment: "VoiceOver's reading of an image that failed to load, after the image's label."
-                ))
-            case .concealed:
-                .kit(ConcealedLook.hidden)
+            case .empty: nil
+            case .failed: .kit(Self.failedWords)
+            case .concealed: .kit(ConcealedLook.hidden)
             }
         }
 

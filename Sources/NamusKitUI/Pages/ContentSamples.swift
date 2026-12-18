@@ -18,6 +18,8 @@ enum ContentSample: String, CaseIterable {
     case factRow
     case factRowConcealed
     case factRowEmphasized
+    case factList
+    case factListCollapsed
 }
 
 /// One of the content samples, drawn with the theme above it.
@@ -27,6 +29,8 @@ struct ContentSampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let width: CGFloat = 320
     static let interests = ["Hiking", "Jazz", "Cooking", "Travel", "Photography"]
+    static let specifications = [("Brand", "Acme"), ("Colour", "Navy"), ("Material", "Cotton"), ("Fit", "Regular")]
+        .map { Fact(id: $0.0, label: Text(verbatim: $0.0), value: .shown(Text(verbatim: $0.1))) }
     static let shared: Set<String> = ["Jazz", "Travel"]
     static let description = String(
         repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest and a curved hem. ",
@@ -72,6 +76,12 @@ struct ContentSampleView: View {
                 isEmphasized: true
             )
             .frame(width: Self.width)
+        case .factList:
+            FactList(Text(verbatim: "Specifications"), facts: Array(Self.specifications.prefix(3)))
+                .frame(width: Self.width)
+        case .factListCollapsed:
+            FactList(Text(verbatim: "Specifications"), facts: Self.specifications, collapsedCount: 2)
+                .frame(width: Self.width)
         }
     }
 }

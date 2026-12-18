@@ -156,6 +156,13 @@ struct Pixels {
         return Double(first + last) / 2
     }
 
+    /// The rows, top first, with a pixel that shows `colour`.
+    func rows(showing colour: SRGBColor) -> [Int] {
+        (0..<height).filter { row in
+            (0..<width).contains { column in shows(colour, column: column, row: row) }
+        }
+    }
+
     /// The rows, top first, with a pixel that is not fully transparent.
     var visibleRows: [Int] {
         (0..<height).filter { row in

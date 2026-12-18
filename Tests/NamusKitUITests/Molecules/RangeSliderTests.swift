@@ -143,6 +143,14 @@ struct RangeSliderTests {
         #expect(single.value == "25")
     }
 
+    /// A facet with no step fired the haptic on every frame of a drag.
+    @Test("A value's change plays the selection haptic only on a scale with steps, never as a part of another control")
+    func selectionHaptic() {
+        #expect(RangeSliderLook.playsSelectionHaptic(on: SliderScale(bounds: 0...100, step: 1), isPart: false))
+        #expect(!RangeSliderLook.playsSelectionHaptic(on: SliderScale(bounds: 0...100, step: 0), isPart: false))
+        #expect(!RangeSliderLook.playsSelectionHaptic(on: SliderScale(bounds: 0...100, step: 1), isPart: true))
+    }
+
     @Test("Each thumb is adjustable by a step up or down, and takes taps over the minimum area")
     func adjustable() throws {
         let thumb = RangeSliderLook.thumbAccessibility(.lower, title: Text(verbatim: "Age"), value: 25, format: .number)
@@ -293,5 +301,29 @@ extension RangeSliderTests {
             LogCoverageTests.Written(.warning, "atMaximum thumb=lower"),
             LogCoverageTests.Written(.warning, "atMaximum thumb=value")
         ])
+    }
+
+    @Test("As a part of another control it shows no title or values, moves the part's steps, and says where it settled")
+    func part() throws {
+        let theme = ResolvedTheme(theme: .glass, settings: .standard)
+        #expect(RangeSliderMetrics(RangeSliderTokens(), in: theme, isPart: false).showsValues)
+        #expect(!RangeSliderMetrics(RangeSliderTokens(), in: theme, isPart: true).showsValues)
+        #expect(!RangeSliderMetrics(RangeSliderTokens(showsValues: true), in: theme, isPart: true).showsValues)
+        let value = HeldValue(10.0)
+        var settled: [Double] = []
+        let slider = RangeSlider(
+            Text(verbatim: "Position"),
+            value: value.binding,
+            in: 0...60,
+            step: 1,
+            format: .number,
+            part: RangeSliderPart(stepsPerMove: 5) { settled.append($0) }
+        )
+        let drawn = DrawnAccessibility(slider.frame(width: 240))
+        try drawn.adjust(.increment)
+        try drawn.adjust(.decrement)
+        #expect(value.value == 10)
+        #expect(settled == [15, 10])
+        #expect(RangeSliderPart(stepsPerMove: 0) { _ in }.stepsPerMove == 1, "a move is at least a step")
     }
 }

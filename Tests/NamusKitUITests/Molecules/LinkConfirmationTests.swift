@@ -42,6 +42,33 @@ struct LinkConfirmationTests {
         #expect(LinkConfirmationLook.decision(for: try Self.url(address), confirmation: confirmation) == .refuse)
     }
 
+    @Test("Inside another confirmation the stricter of the two decides, here: it asks, opens or refuses")
+    func nestedDecisions() throws {
+        let plain = "https://example.com/guide"
+        let named = "https://someone@example.com/"
+        func decision(
+            _ address: String,
+            _ own: LinkConfirmation,
+            around: LinkConfirmation
+        ) throws -> LinkConfirmationLook.Decision {
+            LinkConfirmationLook.decision(for: try Self.url(address), confirmation: own, around: around)
+        }
+        // Either asks: it asks, in the question the outermost presents.
+        #expect(try decision(plain, .always, around: .always) == .ask(try Self.destination(plain)))
+        #expect(try decision(plain, .always, around: .whenUntrusted) == .ask(try Self.destination(plain)))
+        #expect(try decision(plain, .whenUntrusted, around: .always) == .ask(try Self.destination(plain)))
+        #expect(try decision(named, .whenUntrusted, around: .whenUntrusted) == .ask(try Self.destination(named)))
+        // Neither asks: it opens at once.
+        #expect(try decision(plain, .whenUntrusted, around: .whenUntrusted) == .open(try Self.destination(plain)))
+        // Not a web link: refused here, never handed to the action around it.
+        #expect(try decision("tel:+919876543210", .whenUntrusted, around: .always) == .refuse)
+        #expect(try decision("javascript:alert(1)", .always, around: .whenUntrusted) == .refuse)
+        // What its own inside asks of: the strictest of the two.
+        #expect(LinkConfirmation.always.strictest(.whenUntrusted) == .always)
+        #expect(LinkConfirmation.whenUntrusted.strictest(.always) == .always)
+        #expect(LinkConfirmation.whenUntrusted.strictest(nil) == .whenUntrusted)
+    }
+
     @Test("The question warns first, then names the host the link reaches, then shows the whole address")
     func message() throws {
         let destination = try Self.destination("https://someone@xn--80ak6aa92e.com/pay")
@@ -75,13 +102,16 @@ struct LinkConfirmationTests {
             ("https://example.com/guide", .whenUntrusted),
             ("javascript:alert(1)", .always)
         ] {
+            let question = LinkQuestion()
             _ = LinkConfirmationLook.handle(
                 try Self.url(address),
                 confirmation: confirmation,
+                question: question,
                 opening: OpenURLAction { _ in .handled },
                 events: events
-            ) {
-                asked.append($0)
+            )
+            if let asking = question.asking {
+                asked.append(asking.destination)
             }
         }
         #expect(asked == [try Self.destination("https://example.com/guide"), try Self.destination(
@@ -105,7 +135,12 @@ struct LinkConfirmationTests {
             opened.value = url
             return .handled
         }
-        LinkConfirmationLook.open(destination, with: openURL, events: LinkConfirmationEvents(log: log.log))
+        LinkConfirmationLook.open(
+            destination,
+            with: openURL,
+            question: LinkQuestion(),
+            events: LinkConfirmationEvents(log: log.log)
+        )
         #expect(opened.value == destination.url)
         #expect(log.written == [LogCoverageTests.Written(.info, "opened asked=true")])
     }
@@ -122,16 +157,17 @@ struct LinkConfirmationTests {
         }
         let events = LinkConfirmationEvents(log: ComponentLog().log)
         let destination = try Self.destination("https://example.com/guide")
-        var asked: LinkDestination?
+        let question = LinkQuestion()
         _ = LinkConfirmationLook.handle(
             destination.url,
             confirmation: confirmation,
+            question: question,
             opening: outer,
             events: events
-        ) { asked = $0 }
-        if let asked {
+        )
+        if let asked = question.asking {
             #expect(confirmation == .always)
-            LinkConfirmationLook.open(asked, with: outer, events: events)
+            asked.open()
         } else {
             #expect(confirmation == .whenUntrusted)
         }

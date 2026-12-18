@@ -37,7 +37,7 @@ import SwiftUI
 ///
 /// - Made of: a `Gauge` in ``CapacityGaugeStyle``, labelled by the app's words and a ``CountText``, on the theme's chip
 ///   surface while selected.
-/// - Used by: an app's rating breakdowns and poll results.
+/// - Used by: ``RatingBreakdown``, and an app's poll results.
 public struct HistogramRow: View {
     private let title: Text
     private let fraction: Double

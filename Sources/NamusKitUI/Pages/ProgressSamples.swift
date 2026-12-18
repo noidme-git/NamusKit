@@ -12,6 +12,8 @@ enum ProgressSample: String, CaseIterable {
     case stepProgressFailed
     case statusTimeline
     case statusTimelineExpandable
+    case shipmentTimeline
+    case shipmentTimelineDelivered
 }
 
 /// One of the progress samples, drawn with the theme above it.
@@ -23,6 +25,8 @@ struct ProgressSampleView: View {
     private static let day: TimeInterval = 24 * 60 * 60
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+
+    @State private var loader = SampleImageLoader()
 
     var body: some View {
         switch sample {
@@ -51,6 +55,17 @@ struct ProgressSampleView: View {
         case .statusTimelineExpandable:
             StatusTimeline(Self.order)
                 .frame(width: Self.width)
+        case .shipmentTimeline:
+            ShipmentTimeline(
+                Self.shipment(delivered: false),
+                arrival: Text(verbatim: "Arriving tomorrow"),
+                items: Self.parcel
+            ) {}
+            .frame(width: Self.width)
+            .imageLoader(loader)
+        case .shipmentTimelineDelivered:
+            ShipmentTimeline(Self.shipment(delivered: true), arrival: Text(verbatim: "Delivered on 2 December")) {}
+                .frame(width: Self.width)
         }
     }
 
@@ -63,6 +78,36 @@ struct ProgressSampleView: View {
             ProgressStep(id: "review", title: Text(verbatim: "Review"), status: .upcoming)
         ]
     }
+
+    /// A parcel's stages: out for delivery after an attempt the carrier reported, or delivered the day after it.
+    static func shipment(delivered: Bool) -> [ShipmentStage] {
+        [
+            ShipmentStage(ProgressStep(id: "placed", title: Text(verbatim: "Placed"), date: moment, status: .complete)),
+            ShipmentStage(
+                ProgressStep(
+                    id: "out",
+                    title: Text(verbatim: "Out for delivery"),
+                    date: moment.addingTimeInterval(day),
+                    status: delivered ? .complete : .current
+                ),
+                exception: Text(verbatim: "Delivery attempted. We'll try again tomorrow.")
+            ),
+            ShipmentStage(
+                ProgressStep(
+                    id: "delivered",
+                    title: Text(verbatim: "Delivered"),
+                    date: delivered ? moment.addingTimeInterval(2 * day) : nil,
+                    status: delivered ? .complete : .upcoming
+                )
+            )
+        ]
+    }
+
+    /// The photos of the products in a parcel.
+    static let parcel = [
+        ImageReference(id: "parcel-kettle", accessibilityLabel: Text(verbatim: "Kettle")),
+        ImageReference(id: "parcel-mugs", accessibilityLabel: Text(verbatim: "Two mugs"))
+    ]
 
     /// An order's history, shipped and not yet delivered.
     static var order: [ProgressStep] {

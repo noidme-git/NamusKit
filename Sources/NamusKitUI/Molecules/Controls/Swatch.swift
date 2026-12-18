@@ -24,14 +24,15 @@ import SwiftUI
 /// ```
 ///
 /// It never loads anything: a pattern's image arrives already loaded, from the view that loads images through the
-/// app's ``ImageLoader``, so a picker shows a pattern's loading and failure its own way. Don't use it as a control by
-/// itself; put it in a `Button`, which names the colour and takes the tap.
+/// app's ``ImageLoader``, so a picker shows a pattern's loading and failure its own way. Its face only draws, and never
+/// takes a tap, even one with a control of its own: every tap on the swatch is the button's around it. Don't use it as
+/// a control by itself; put it in a `Button`, which names the colour and takes the tap.
 ///
 /// VoiceOver skips the swatch: the control around it names the colour and says whether it's selected or unavailable.
 /// It only draws, and writes nothing to the log; the picker around it writes the choice.
 ///
 /// - Made of: the theme's square-control shape, with a ring, an edge and a strike in the palette's colours.
-/// - Used by: an app's colour and pattern pickers.
+/// - Used by: ``ProductCard``, ``SwatchPicker``, and an app's own colour and pattern marks.
 public struct Swatch<Face: View>: View {
     private let face: Face
     private let isSelected: Bool
@@ -71,6 +72,7 @@ public struct Swatch<Face: View>: View {
         ZStack {
             face
                 .frame(width: metrics.faceSide, height: metrics.faceSide)
+                .allowsHitTesting(false)
                 .overlay {
                     if !isAvailable {
                         SwatchStrike()

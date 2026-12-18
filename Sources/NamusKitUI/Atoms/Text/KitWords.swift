@@ -1,7 +1,10 @@
-import Foundation
+import SwiftUI
 
-/// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again"), shared states ("Unavailable", "Unlimited") and shared counts ("3 new", "3 left").
+/// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Close", "Copy",
+/// "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play", "Pause", "Mute", "Unmute",
+/// "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice message"), shared states
+/// ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "No results") and shared counts ("3 new",
+/// "3 left", "+2", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
 /// comment to translators and its one set of translations, and extracting the strings never merges two comments into
 /// one or rewrites the catalogue's.
@@ -26,6 +29,19 @@ enum KitWords {
         )
     }
 
+    /// "Close": the X button that closes something shown over the screen, such as a banner or a photo shown full
+    /// screen.
+    static var close: LocalizedStringResource {
+        LocalizedStringResource(
+            "Close",
+            bundle: #bundle,
+            comment: """
+                The spoken name of an X button that closes what it's on: a banner, or a product's photos shown full \
+                screen.
+                """
+        )
+    }
+
     /// "Copy": the action that copies what a view shows, such as what a QR code holds, or a coupon code or an ID.
     static var copy: LocalizedStringResource {
         LocalizedStringResource(
@@ -39,14 +55,17 @@ enum KitWords {
         )
     }
 
-    /// "Delete": the action that deletes something people saved, such as a recent search or a saved address.
+    /// "Delete": the action that deletes something people saved or were sent, such as a recent search, a saved address,
+    /// a notification or a conversation.
     static var delete: LocalizedStringResource {
         LocalizedStringResource(
             "Delete",
             bundle: #bundle,
             comment: """
-                The name of the action that deletes a recent search from the list under a search field; and the menu \
-                item and action on a saved address that removes it.
+                The name of the action that deletes a recent search from the list under a search field; the menu \
+                item and action on a saved address that removes it; the swipe button and action that delete an entry \
+                from a list of notifications; and the swipe button, menu item and action that delete a conversation \
+                from its row.
                 """
         )
     }
@@ -84,56 +103,142 @@ enum KitWords {
         )
     }
 
-    /// "Unavailable": something people can't buy or choose now, such as a price out of stock or a saved address the
-    /// shop doesn't deliver to. A view writes it under what it marks, or gives it to VoiceOver to read after it, so the
-    /// state shows by words as well as by a dimmed look.
-    static var unavailable: LocalizedStringResource {
+    /// "Play": the name of a button that plays a voice message, a video or a piece of audio, and a name Voice Control
+    /// answers to for a voice message's player.
+    static var play: LocalizedStringResource {
         LocalizedStringResource(
-            "Unavailable",
+            "Play",
+            bundle: #bundle,
+            comment: "The name of a button that plays a voice message, a video or a piece of audio."
+        )
+    }
+
+    /// "Pause": the name of a button that pauses a voice message, a video or a piece of audio while it plays.
+    static var pause: LocalizedStringResource {
+        LocalizedStringResource(
+            "Pause",
+            bundle: #bundle,
+            comment: "The name of a button that pauses a voice message, a video or a piece of audio while it plays."
+        )
+    }
+
+    /// "Clear": the action that clears one thing, such as what's chosen in one filter, or the text in a search field.
+    static var clear: LocalizedStringResource {
+        LocalizedStringResource(
+            "Clear",
             bundle: #bundle,
             comment: """
-                Something people can't buy or choose now, such as a price out of stock or a saved address the shop \
-                doesn't deliver to; written under it, or read by VoiceOver after it.
+                The name of a button that clears one thing: beside a filter's title in a list of filters, it clears \
+                what's chosen in that filter alone. Also another name Voice Control answers to for the X in a search \
+                field, which empties it.
                 """
         )
     }
 
-    /// "3 new": how many items the person hasn't seen, in the form the language gives that number.
-    static func newCount(_ count: Int) -> LocalizedStringResource {
+    /// "Clear all": the button that clears every choice, such as the filters applied to results or the options chosen
+    /// in a long list people search.
+    static var clearAll: LocalizedStringResource {
         LocalizedStringResource(
-            "\(count) new",
+            "Clear all",
             bundle: #bundle,
             comment: """
-                VoiceOver's value for a ring of a person's updates or stories, or for the button that scrolls a \
-                conversation back to its newest messages: how many of them are new, such as 3 new. The one form is \
-                for a single item.
+                The button that clears every choice at once: after the filters applied to results, which removes \
+                every one of them; or beside the title of a long list people search and choose from, such as \
+                languages, which clears every option chosen.
                 """
         )
     }
 
-    /// "3 left": how many of something limited are left, in the form the language gives that number; below zero reads
-    /// as none.
-    static func left(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(max(count, 0)) left",
+    /// "Remove Red": the name of an X button that takes one thing a person chose away again, then that thing's words,
+    /// such as an applied filter's or a chosen person's name.
+    static func remove(_ chosen: Text) -> Text {
+        Text(
+            "Remove \(chosen)",
             bundle: #bundle,
             comment: """
-                How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card \
-                people swipe through, such as Highlight, that people can use a limited number of times; and the words \
-                beside an allowance, such as likes or contacts a person may view. The one form is for a single one.
+                The name of an X button that takes one thing a person chose away again, then that thing's words: \
+                another name Voice Control answers to for the button on an applied filter, such as Remove Red; and \
+                the name of the button on the face of a person chosen from a list of people, such as Remove Asha.
                 """
         )
     }
 
-    /// "Unlimited": an allowance with no limit, beside it or as a button's value.
-    static var unlimited: LocalizedStringResource {
+    /// "Mute": the action that silences something, such as a video's sound or a conversation's notifications.
+    static var mute: LocalizedStringResource {
         LocalizedStringResource(
-            "Unlimited",
+            "Mute",
             bundle: #bundle,
             comment: """
-                An allowance with no limit, such as likes or contacts a person may view: shown beside the allowance, \
-                and VoiceOver's value for a button under a card people swipe through, such as Boost, that people can \
-                use as often as they like.
+                The name of a button or an action that silences something: under a video or a piece of audio, it \
+                turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it \
+                silences the conversation's notifications.
+                """
+        )
+    }
+
+    /// "Unmute": the action that lets something silenced sound again, such as a video or a conversation.
+    static var unmute: LocalizedStringResource {
+        LocalizedStringResource(
+            "Unmute",
+            bundle: #bundle,
+            comment: """
+                The name of a button or an action that lets something silenced sound again: under a video or a piece \
+                of audio, it turns the sound back on; on a muted conversation's row, as a swipe button, a menu item \
+                and an action, it lets the conversation's notifications sound again.
+                """
+        )
+    }
+
+    /// "Why am I seeing this ad?": the action that explains why an advert shows, such as a sponsored mark's
+    /// information button or a sponsored product card's menu item.
+    static var whyThisAd: LocalizedStringResource {
+        LocalizedStringResource(
+            "Why am I seeing this ad?",
+            bundle: #bundle,
+            comment: """
+                The spoken name of the information button beside a Sponsored label, and the name of the menu item \
+                and VoiceOver action on a sponsored product's card; each explains why the advert shows.
+                """
+        )
+    }
+
+    /// "Remove", keyed as a cart line's: the action that takes a line out of a cart or a saved list. The English alone
+    /// is used in other senses elsewhere, such as taking a coupon off an order.
+    static var removeLine: LocalizedStringResource {
+        LocalizedStringResource(
+            "cart-line.remove",
+            defaultValue: "Remove",
+            bundle: #bundle,
+            comment: """
+                The name of a button and an action that take a line out of a cart, or out of the list saved for \
+                later: a quantity stepper's trash button at the lowest quantity, and a cart row's Remove button, \
+                which VoiceOver also offers as an action.
+                """
+        )
+    }
+
+    /// "Save", keyed as the send button's: the action that keeps the changes to a message being edited. The English
+    /// alone also names keeping a product among the person's saved ones, ``ProductCardLook/save``.
+    static var save: LocalizedStringResource {
+        LocalizedStringResource(
+            "send-button.save",
+            defaultValue: "Save",
+            bundle: #bundle,
+            comment: """
+                The name of the button, and its VoiceOver action, that keeps the changes to a message being edited, \
+                where the send button is while there's no edit.
+                """
+        )
+    }
+
+    /// "Search": what a search field in a list people choose from shows until they type.
+    static var search: LocalizedStringResource {
+        LocalizedStringResource(
+            "Search",
+            bundle: #bundle,
+            comment: """
+                Shown in the search field above a long list people choose from, such as languages, countries or \
+                contacts, until they type.
                 """
         )
     }

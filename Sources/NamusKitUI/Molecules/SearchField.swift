@@ -36,7 +36,8 @@ import SwiftUI
 ///
 /// - Made of: a `TextField` laid out as a field, an ``Icon`` before it, and an ``IconButton`` to clear it, or a
 ///   `ProgressView` in ``RingProgressViewStyle`` while the app searches.
-/// - Used by: an app's filters, pickers and lists that search a part of a screen.
+/// - Used by: ``OptionSearchList``, ``PeoplePicker``, and an app's filters, pickers and lists that search a part of a
+///   screen.
 public struct SearchField: View {
     private let prompt: Text
     private let text: Binding<String>
@@ -208,7 +209,7 @@ enum SearchFieldLook {
 
     /// "Clear": another name Voice Control answers to for the clear button.
     static var otherClearName: Text {
-        Text("Clear", bundle: #bundle, comment: "Another name Voice Control answers to for the X in a search field.")
+        Text(KitWords.clear)
     }
 
     /// What submitting `text` does: writes how many characters it has to `events`, then runs `onSubmit`.

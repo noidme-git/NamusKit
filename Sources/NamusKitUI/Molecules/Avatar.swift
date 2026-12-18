@@ -15,8 +15,9 @@ import SwiftUI
 /// Avatar("Design team", systemImage: "person.3.fill")
 /// ```
 ///
-/// It takes a photo that's already loaded, and never loads one: a view that loads images through the app's
-/// ``ImageLoader`` gives it the photo once it arrives, and the initials show until then.
+/// It takes a photo that's already loaded, and never loads one itself. To show a person's photo from the app's
+/// ``ImageLoader``, give the avatar its reference with `photo(_:)`: the initials show until the photo arrives, and stay
+/// where it can't load.
 ///
 /// VoiceOver reads the name, as an image; an avatar without a name is decoration and is hidden from VoiceOver, and so
 /// is one whose name the view around it already says, as a ``ListRow``'s title does. The avatar only draws, and writes
@@ -26,12 +27,13 @@ import SwiftUI
 ///
 /// - Made of: a circle in the person's colours, their initials or an ``Icon``, and the photo it's given.
 /// - Used by: ``ListRow``'s leading content, ``AvatarStack``, ``CallHeader``, ``CallRow``, ``DecoratedAvatar``,
-///   ``ReceiptRow``, ``SharedContactCard``, ``TypingIndicator``, ``VoiceClipPlayer``, and an app's people.
+///   ``PeoplePicker``, ``ReceiptRow``, ``SharedContactCard``, ``ThreadRow``, ``TypingIndicator``, ``VoiceClipPlayer``,
+///   and an app's people.
 public struct Avatar: View {
     /// The person's or group's name: what the components that show several avatars, such as a stack of faces, read
     /// for the avatars they show.
     let name: String
-    private let image: Image?
+    private var image: Image?
     private let systemImage: String?
     private let colorSeed: String?
     /// How large the circle is: what the components that add to an avatar, such as its presence dot, size their parts
@@ -66,6 +68,14 @@ public struct Avatar: View {
         self.systemImage = systemImage
         self.colorSeed = colorSeed
         self.size = size
+    }
+
+    /// This avatar showing `photo` over its initials or symbol: how a view that loads the person's photo draws the
+    /// avatar once the photo is there, such as `photo(_:)`.
+    func showing(_ photo: Image) -> Avatar {
+        var avatar = self
+        avatar.image = photo
+        return avatar
     }
 
     @Environment(\.resolvedTheme) private var theme

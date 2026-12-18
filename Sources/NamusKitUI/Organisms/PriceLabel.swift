@@ -37,7 +37,7 @@ import SwiftUI
 ///
 /// - Made of: a ``PriceText``, an ``OriginalPriceText``, a discount ``Badge`` and a caption in its text role, on one
 ///   line where they fit and wrapped as a ``FlowStack`` wraps where they don't, inside a ``TextMarkRoom``.
-/// - Used by: an app's product cards, rows and pages, and the price in an action bar's summary.
+/// - Used by: ``CartRow``, ``ProductCard``, and an app's rows and pages, and the price in an action bar's summary.
 public struct PriceLabel: View {
     private let price: Price
     private let original: Price?

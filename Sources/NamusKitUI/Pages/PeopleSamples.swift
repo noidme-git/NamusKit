@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the components about a person and where they live: an avatar's presence dot, edit button and ring,
-/// alone and together, a saved address on a card, and a stack of faces.
+/// The samples of the components about a person and where they live: an avatar's photo, presence dot, edit button and
+/// ring, alone and together, a saved address on a card, a stack of faces, and a list to choose people from.
 enum PeopleSample: String, CaseIterable {
     case avatarPresence
     case avatarPresenceLarge
@@ -9,11 +9,13 @@ enum PeopleSample: String, CaseIterable {
     case avatarRingSegments
     case avatarRingProgress
     case avatarDecorated
+    case avatarPhoto
     case addressCard
     case addressCardSelectable
     case addressCardUnavailable
     case avatarStack
     case avatarStackOverflow
+    case peoplePicker
 }
 
 /// One of the people samples, drawn with the theme above it.
@@ -23,11 +25,19 @@ struct PeopleSampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let name = "Ada Lovelace"
     private static let other = "Grace Hopper"
-    /// The note under the unavailable card.
+    /// Why the unavailable address can't be chosen, under its card.
     static var unavailable: Text { Text(verbatim: "Doesn't deliver here") }
     private static let width: CGFloat = 320
     /// The people the stack with more than it shows is drawn from.
     static let crowd = ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Edsger Dijkstra"]
+    /// The people the picker offers: the crowd, the last of them already in the group.
+    static let members = crowd.map { name in
+        PeoplePicker.Person(
+            id: name,
+            name: name,
+            disabledReason: name == crowd.last ? Text(verbatim: "Already in the group") : nil
+        )
+    }
 
     /// The address the card samples show, the default one.
     static let home = PostalAddress(
@@ -70,19 +80,38 @@ struct PeopleSampleView: View {
             Avatar(Self.other, size: .large).ring(AvatarRing.progress(0.4, tone: .warning))
         case .avatarDecorated:
             Avatar(Self.other, size: .large).ring(AvatarRing.segments(seen: [true, false])).presence(.online)
+        case .avatarPhoto:
+            Avatar(Self.name, size: .large).photo(ImageReference(id: "person-photo")).presence(.online)
         case .addressCard:
             AddressCard(Self.home, onEdit: {}, onDelete: {})
                 .frame(width: Self.width)
         case .addressCardSelectable:
-            AddressCard(Self.home, isSelected: true, onSelect: {}, onEdit: {}, onDelete: {})
-                .frame(width: Self.width)
+            ChoiceGroup(Text(verbatim: "Deliver to"), options: [Self.home, Self.work], selection: .constant("home")) {
+                AddressCard($0)
+            }
+            .rowAccessory { _ in
+                IconButton(Text(verbatim: "Edit"), systemImage: "pencil") {}
+            }
+            .frame(width: Self.width)
         case .addressCardUnavailable:
-            AddressCard(Self.work, note: Self.unavailable, isAvailable: false, onSelect: {})
-                .frame(width: Self.width)
+            ChoiceGroup(Text(verbatim: "Deliver to"), options: [Self.work], selection: .constant(nil)) {
+                AddressCard($0)
+            } disabledReason: { _ in
+                Self.unavailable
+            }
+            .frame(width: Self.width)
         case .avatarStack:
             AvatarStack([Avatar(Self.name, size: .small), Avatar(Self.other, size: .small)])
         case .avatarStackOverflow:
             AvatarStack(Self.crowd.map { Avatar($0, size: .small) }, total: 120)
+        case .peoplePicker:
+            PeoplePicker(
+                Text(verbatim: "Add members"),
+                people: Self.members,
+                selection: .constant([Self.name, Self.crowd[2]]),
+                limit: 3
+            )
+            .frame(width: Self.width, height: 480)
         }
     }
 }

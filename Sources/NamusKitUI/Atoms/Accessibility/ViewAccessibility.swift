@@ -216,6 +216,9 @@ struct ViewAccessibility: Equatable, Sendable {
     /// swipe up or down runs the ``Adjustment``'s action; nil for a view that isn't. Only a view applied with
     /// `viewAccessibility(_:perform:)` can be.
     var adjustment: Adjustment?
+    /// Which of the view's actions VoiceOver's escape runs, its two-finger scrub, as it does on a sheet or a
+    /// full-screen view that closes; nil for a view that doesn't close, where escape goes on to the view around it.
+    var escape: ActionValue?
     /// The names Voice Control answers to, the first the one it shows over the view; empty to answer to the label
     /// alone. A control that shows only a symbol lists its label first, then any other name people might say for it.
     var inputLabels: [Words] = []
@@ -322,7 +325,7 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
         let value = accessibility.value?.text(in: locale)
         let hint = accessibility.hint?.text(in: locale)
         let inputLabels = accessibility.inputLabels.map { $0.text(in: locale) }
-        return adjustable(activated(largeContent(hitArea(labelled(element(content))))))
+        return escapable(adjustable(activated(largeContent(hitArea(labelled(element(content)))))))
             .accessibilityLabel(label ?? Text(verbatim: ""), isEnabled: label != nil)
             .accessibilityValue(value ?? Text(verbatim: ""), isEnabled: value != nil)
             .accessibilityHint(hint ?? Text(verbatim: ""), isEnabled: hint != nil)
@@ -363,6 +366,19 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
         if let activation = accessibility.activation {
             let perform = perform
             return content.accessibilityAction { perform(activation) }
+        }
+        return content.accessibilityHidden(false, isEnabled: false)
+    }
+
+    /// Makes VoiceOver's escape run ``perform`` with the escape's action, or leaves escape to the views around where
+    /// there's none: an attachment that adds nothing, of the same type, as activation's, so the view's structure never
+    /// changes.
+    private func escapable<Escapable: View>(
+        _ content: Escapable
+    ) -> ModifiedContent<Escapable, AccessibilityAttachmentModifier> {
+        if let escape = accessibility.escape {
+            let perform = perform
+            return content.accessibilityAction(.escape) { perform(escape) }
         }
         return content.accessibilityHidden(false, isEnabled: false)
     }

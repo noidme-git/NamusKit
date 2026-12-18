@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
-/// failed empty state, the action bar, the allowance meter and a message's receipt rows.
+/// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows
+/// and a review's row.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -20,6 +21,19 @@ enum DisplaySample: String, CaseIterable {
     case quotaMeterUnlimited
     case receiptRow
     case receiptRowMember
+    case priceBreakdown
+    case ratingBreakdown
+    case ratingBreakdownEmpty
+    case productCard
+    case productCardList
+    case productCardCompact
+    case productCardSoldOut
+    case productCardLoading
+    case cartRow
+    case cartRowSaved
+    case cartRowOutOfStock
+    case reviewRow
+    case reviewRowReported
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -29,7 +43,80 @@ struct DisplaySampleView: View {
     static let price = Price(amount: 499, currencyCode: "INR")
     static let original = Price(amount: 999, currencyCode: "INR")
     static let rating = RatingSummary(average: 4.3, count: 1_204)
+    static let ratings = RatingSummary(average: 4.3, count: 1_204, distribution: [5: 812, 4: 220, 3: 90, 2: 40, 1: 42])
+    /// An order's price lines that add up to its total, ₹1,240, with the ₹200 the person saves as a line of its own.
+    static let lines = [
+        Fact(id: "items", label: Text(verbatim: "Items (3)"), value: .shown(Text(verbatim: "₹1,400"))),
+        Fact(id: "delivery", label: Text(verbatim: "Delivery"), value: .shown(Text(verbatim: "Free"))),
+        Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40"))),
+        Fact(id: "discount", label: Text(verbatim: "Discount"), value: .shown(Text(verbatim: "−₹200")))
+    ]
+    /// What the person saves on the order: its discount line.
+    static let savings = Price(amount: 200, currencyCode: "INR")
+    /// A sponsored shirt on sale, rated, with few left, in six colours.
+    static let product = ProductSummary(
+        id: "sample-shirt",
+        title: Text(verbatim: "Cotton shirt"),
+        subtitle: Text(verbatim: "Indigo, slim fit"),
+        image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Blue cotton shirt")),
+        price: price,
+        originalPrice: original,
+        rating: rating,
+        highlights: [Highlight(Text(verbatim: "Bestseller"), systemImage: "flame", tone: .warning)],
+        stock: .limited(remaining: 3),
+        isSponsored: true,
+        swatches: [.color(.indigo), .color(.red), .color(.green), .color(.black), .color(.white), .color(.gray)]
+    )
+    /// The same shirt, not sponsored and sold out.
+    static var soldOut: ProductSummary {
+        var product = product
+        product.isSponsored = false
+        product.stock = .outOfStock
+        return product
+    }
+    /// The shirt in the cart, cheaper than when it was added.
+    static let cartLine = CartLine(
+        id: "sample-line",
+        title: Text(verbatim: "Cotton shirt"),
+        details: Text(verbatim: "Indigo, M"),
+        image: ImageReference(id: "sample-photo"),
+        price: price,
+        originalPrice: original,
+        previousPrice: Price(amount: 599, currencyCode: "INR"),
+        stock: .limited(remaining: 3)
+    )
+    /// The shirt in the cart, sold out.
+    static var soldOutLine: CartLine {
+        var line = cartLine
+        line.previousPrice = nil
+        line.stock = .outOfStock
+        return line
+    }
+    /// Four stars from a verified buyer, with a title, words and two photos, which twelve others found helpful.
+    static let review = ReviewSummary(
+        id: "sample-review",
+        rating: 4,
+        title: Text(verbatim: "Fits well"),
+        body: Text(verbatim: "Soft cotton that keeps its shape after washing. The indigo is darker than shown."),
+        author: Text(verbatim: "Asha"),
+        date: moment,
+        verification: .purchase,
+        photos: [
+            GalleryItem(id: "sample-worn", image: ImageReference(id: "sample-photo")),
+            GalleryItem(id: "sample-clip", image: ImageReference(id: "sample-photo"), kind: .video(length: .seconds(9)))
+        ],
+        otherHelpfulCount: 12
+    )
+    /// Three stars without a title, words or photos, which the person reading reported.
+    static let reportedReview = ReviewSummary(
+        id: "sample-reported",
+        rating: 3,
+        author: Text(verbatim: "A buyer"),
+        date: moment,
+        isReported: true
+    )
     private static let photoSide: CGFloat = 120
+    private static let cardWidth: CGFloat = 180
     private static let barWidth: CGFloat = 340
     private static let rowWidth: CGFloat = 280
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
@@ -105,6 +192,57 @@ struct DisplaySampleView: View {
         case .receiptRowMember:
             ReceiptRow(member: "Ada Lovelace", date: Self.moment)
                 .frame(width: Self.rowWidth)
+        case .priceBreakdown:
+            PriceBreakdown(lines: Self.lines, total: Price(amount: 1_240, currencyCode: "INR"), savings: Self.savings)
+                .frame(width: Self.rowWidth)
+        case .ratingBreakdown:
+            RatingBreakdown(Self.ratings, selection: .constant(5)) {}
+                .frame(width: Self.rowWidth)
+        case .ratingBreakdownEmpty:
+            RatingBreakdown(RatingSummary(average: 0, count: 0), selection: .constant(nil)) {}
+                .frame(width: Self.rowWidth)
+        case .productCard:
+            ProductCardSample()
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .productCardList:
+            ProductCardSample()
+                .productCardStyle(.list)
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .productCardCompact:
+            ProductCard(Self.product) {}
+                .productCardStyle(.compact)
+                .frame(width: Self.photoSide)
+                .imageLoader(loader)
+        case .productCardSoldOut:
+            ProductCard(Self.soldOut, isSaved: .constant(true), onAdd: {}, onOpen: {})
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .productCardLoading:
+            // While the app's products load, it draws placeholder ones under a skeleton.
+            ProductCard(Self.product) {}
+                .skeleton(true)
+                .frame(width: Self.cardWidth)
+        case .cartRow:
+            CartRowSample()
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowSaved:
+            CartRow(savedForLater: Self.cartLine, onMoveToCart: {}, onRemove: {})
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowOutOfStock:
+            CartRow(Self.soldOutLine, quantity: .constant(1), onSaveForLater: {}, onRemove: {})
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .reviewRow:
+            ReviewRowSample()
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .reviewRowReported:
+            ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
+                .frame(width: Self.barWidth)
         }
     }
 }
@@ -119,6 +257,41 @@ private struct RenewingQuotaSample: View {
             .limited(remaining: 3, total: 5, renewalDate: start.addingTimeInterval(4 * 60 * 60)),
             noun: Text(verbatim: "Super Likes")
         )
+    }
+}
+
+/// A product's card whose heart and plus button change what it shows, as an app's state would.
+private struct ProductCardSample: View {
+    @State private var isSaved = false
+    @State private var isInCart = false
+
+    var body: some View {
+        ProductCard(
+            DisplaySampleView.product,
+            isSaved: $isSaved,
+            isInCart: isInCart,
+            onAdd: { isInCart = true },
+            onExplainSponsored: {},
+            onOpen: {}
+        )
+    }
+}
+
+/// A cart's row whose stepper changes the quantity, as an app's state would.
+private struct CartRowSample: View {
+    @State private var quantity = 1
+
+    var body: some View {
+        CartRow(DisplaySampleView.cartLine, quantity: $quantity, onSaveForLater: {}, onRemove: {})
+    }
+}
+
+/// A review's row whose Helpful chip changes the count, as an app's state would.
+private struct ReviewRowSample: View {
+    @State private var isHelpful = false
+
+    var body: some View {
+        ReviewRow(DisplaySampleView.review, isHelpful: $isHelpful) {}
     }
 }
 

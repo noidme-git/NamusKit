@@ -1,0 +1,290 @@
+extension Theme.Components {
+    /// Creates the overrides of each component; none by default, which keeps the theme's own look.
+    ///
+    /// - Parameters:
+    ///   - chip: How chips look.
+    ///   - iconButton: How icon buttons look.
+    ///   - bubble: How message bubbles are shaped.
+    ///   - ratingPicker: How rating pickers look.
+    ///   - pageIndicator: How page indicators look.
+    ///   - tagList: How tag lists mark highlighted tags.
+    ///   - countdown: How countdowns look.
+    ///   - stepProgress: How step bars look.
+    ///   - statusTimeline: How status timelines look.
+    ///   - sectionHeader: How section headers look.
+    ///   - expandableText: How expandable text looks.
+    ///   - factRow: How fact rows look.
+    ///   - priceLabel: How price labels look.
+    ///   - ratingIndicator: How rating indicators look.
+    ///   - quantityStepper: How quantity steppers look.
+    ///   - rangeSlider: How range sliders look.
+    ///   - chipGroup: How chip groups lay out their chips.
+    ///   - filterToken: How filter tokens look.
+    ///   - sortMenu: How sort menus look.
+    ///   - loadedImage: How loaded images look.
+    ///   - emptyState: How empty states look when something failed.
+    ///   - actionBar: How action bars look.
+    ///   - phoneField: How phone number fields look.
+    ///   - formField: How form fields look.
+    ///   - cooldownButton: How cooldown buttons look.
+    ///   - footnote: How footnotes look.
+    ///   - featureRow: How feature rows look.
+    ///   - gatedContent: How gated content looks.
+    ///   - sponsoredMark: How sponsored marks look.
+    ///   - timestampLine: How timestamp lines look.
+    ///   - inlineNotice: How inline notices look.
+    ///   - typingIndicator: How typing indicators look.
+    ///   - reactionStrip: How reaction strips look.
+    ///   - reactionPicker: How reaction pickers look.
+    ///   - voiceClipPlayer: How voice clip players look.
+    ///   - transferOverlay: How transfer overlays look.
+    ///   - sendButton: How send buttons look.
+    ///   - actionTile: How action tiles look.
+    ///   - callHeader: How call headers look.
+    ///   - callRow: How call rows look.
+    ///   - jumpButton: How jump buttons look.
+    ///   - histogramRow: How histogram rows look.
+    ///   - swipeActionBar: How swipe action bars look.
+    ///   - searchField: How search fields look.
+    ///   - searchSuggestionRow: How search suggestion rows look.
+    ///   - toast: How toasts look.
+    ///   - codeField: How code fields look.
+    ///   - copyableText: How copyable texts look.
+    ///   - addressCard: How address cards look.
+    ///   - avatarPresence: How an avatar's presence dot looks.
+    ///   - avatarEditable: How an avatar's edit button looks.
+    ///   - avatarRing: How the ring around an avatar looks.
+    ///   - avatarStack: How avatar stacks look.
+    ///   - couponField: How coupon fields look.
+    ///   - pollOptionRow: How poll option rows look.
+    ///   - receiptRow: How receipt rows look.
+    ///   - holdToConfirmButton: How hold-to-confirm buttons look.
+    ///   - numberPad: How number pads look.
+    ///   - suggestionChips: How suggestion chips look.
+    ///   - quotaMeter: How quota meters look.
+    ///   - scaleIndicator: How scale indicators look.
+    ///   - thresholdNote: How threshold notes look.
+    ///   - completenessCard: How completeness cards look.
+    ///   - placeRow: How place rows look.
+    ///   - sharedContactCard: How shared contacts' cards look.
+    ///   - shutterButton: How shutter buttons look.
+    ///   - themePicker: How theme pickers look.
+    ///   - dataTable: How data tables look.
+    ///   - securityCodeCard: How security code cards look.
+    ///   - choiceGroup: How choice groups look.
+    ///   - paymentMethodRow: How payment methods' rows look.
+    ///   - factList: How fact lists look.
+    ///   - priceBreakdown: How price breakdowns look.
+    ///   - ratingBreakdown: How rating breakdowns look.
+    ///   - swatchPicker: How swatch pickers look.
+    ///   - filterBar: How filter bars look.
+    ///   - carousel: How carousels look.
+    ///   - quoteBlock: How quotes look.
+    ///   - linkCard: How link previews look.
+    ///   - mediaThumbnail: How photo and video thumbnails look.
+    ///   - mediaControls: How a video's or a piece of audio's controls are laid out and step.
+    ///   - zoomableImage: How far zoomable images magnify.
+    ///   - optionSearchList: How lists people search lay out their title, search and rows.
+    ///   - notificationRow: How the entries of a list of what happened lay out.
+    ///   - peoplePicker: How lists of people to choose from lay out.
+    ///   - threadRow: How a conversation's row lays out its picture and its words.
+    ///   - shipmentTimeline: How a shipment's tracking lays out its parts and its items' photos.
+    ///   - productCard: How a product's card lays out its photo, its words and its colours.
+    ///   - cartRow: How a cart's row lays out its photo and its words.
+    ///   - variantPicker: How a variant picker spaces its dimensions.
+    ///   - deliveryCheck: How a delivery check spaces its field, its button and its estimate.
+    ///   - productGallery: How a product's gallery spaces its pages and its strip of small pictures.
+    ///   - reviewRow: How a review's row spaces its parts and draws its photos.
+    ///   - facetSection: How a facet's section spaces its heading and its control.
+    public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
+        chip: ChipTokens = ChipTokens(),
+        iconButton: IconButtonTokens = IconButtonTokens(),
+        bubble: BubbleTokens = BubbleTokens(),
+        ratingPicker: RatingPickerTokens = RatingPickerTokens(),
+        pageIndicator: PageIndicatorTokens = PageIndicatorTokens(),
+        tagList: TagListTokens = TagListTokens(),
+        countdown: CountdownTokens = CountdownTokens(),
+        stepProgress: StepProgressTokens = StepProgressTokens(),
+        statusTimeline: StatusTimelineTokens = StatusTimelineTokens(),
+        sectionHeader: SectionHeaderTokens = SectionHeaderTokens(),
+        expandableText: ExpandableTextTokens = ExpandableTextTokens(),
+        factRow: FactRowTokens = FactRowTokens(),
+        priceLabel: PriceLabelTokens = PriceLabelTokens(),
+        ratingIndicator: RatingIndicatorTokens = RatingIndicatorTokens(),
+        quantityStepper: QuantityStepperTokens = QuantityStepperTokens(),
+        rangeSlider: RangeSliderTokens = RangeSliderTokens(),
+        chipGroup: ChipGroupTokens = ChipGroupTokens(),
+        filterToken: FilterTokenTokens = FilterTokenTokens(),
+        sortMenu: SortMenuTokens = SortMenuTokens(),
+        loadedImage: LoadedImageTokens = LoadedImageTokens(),
+        emptyState: EmptyStateTokens = EmptyStateTokens(),
+        actionBar: ActionBarTokens = ActionBarTokens(),
+        phoneField: PhoneFieldTokens = PhoneFieldTokens(),
+        formField: FormFieldTokens = FormFieldTokens(),
+        cooldownButton: CooldownButtonTokens = CooldownButtonTokens(),
+        footnote: FootnoteTokens = FootnoteTokens(),
+        featureRow: FeatureRowTokens = FeatureRowTokens(),
+        gatedContent: GatedContentTokens = GatedContentTokens(),
+        sponsoredMark: SponsoredMarkTokens = SponsoredMarkTokens(),
+        timestampLine: TimestampLineTokens = TimestampLineTokens(),
+        inlineNotice: InlineNoticeTokens = InlineNoticeTokens(),
+        typingIndicator: TypingIndicatorTokens = TypingIndicatorTokens(),
+        reactionStrip: ReactionStripTokens = ReactionStripTokens(),
+        reactionPicker: ReactionPickerTokens = ReactionPickerTokens(),
+        voiceClipPlayer: VoiceClipPlayerTokens = VoiceClipPlayerTokens(),
+        transferOverlay: TransferOverlayTokens = TransferOverlayTokens(),
+        sendButton: SendButtonTokens = SendButtonTokens(),
+        actionTile: ActionTileTokens = ActionTileTokens(),
+        callHeader: CallHeaderTokens = CallHeaderTokens(),
+        callRow: CallRowTokens = CallRowTokens(),
+        jumpButton: JumpButtonTokens = JumpButtonTokens(),
+        histogramRow: HistogramRowTokens = HistogramRowTokens(),
+        swipeActionBar: SwipeActionBarTokens = SwipeActionBarTokens(),
+        searchField: SearchFieldTokens = SearchFieldTokens(),
+        searchSuggestionRow: SearchSuggestionRowTokens = SearchSuggestionRowTokens(),
+        toast: ToastTokens = ToastTokens(),
+        codeField: CodeFieldTokens = CodeFieldTokens(),
+        copyableText: CopyableTextTokens = CopyableTextTokens(),
+        addressCard: AddressCardTokens = AddressCardTokens(),
+        avatarPresence: AvatarPresenceTokens = AvatarPresenceTokens(),
+        avatarEditable: AvatarEditableTokens = AvatarEditableTokens(),
+        avatarRing: AvatarRingTokens = AvatarRingTokens(),
+        avatarStack: AvatarStackTokens = AvatarStackTokens(),
+        couponField: CouponFieldTokens = CouponFieldTokens(),
+        pollOptionRow: PollOptionRowTokens = PollOptionRowTokens(),
+        receiptRow: ReceiptRowTokens = ReceiptRowTokens(),
+        holdToConfirmButton: HoldToConfirmButtonTokens = HoldToConfirmButtonTokens(),
+        numberPad: NumberPadTokens = NumberPadTokens(),
+        suggestionChips: SuggestionChipsTokens = SuggestionChipsTokens(),
+        quotaMeter: QuotaMeterTokens = QuotaMeterTokens(),
+        scaleIndicator: ScaleIndicatorTokens = ScaleIndicatorTokens(),
+        thresholdNote: ThresholdNoteTokens = ThresholdNoteTokens(),
+        completenessCard: CompletenessCardTokens = CompletenessCardTokens(),
+        placeRow: PlaceRowTokens = PlaceRowTokens(),
+        sharedContactCard: SharedContactCardTokens = SharedContactCardTokens(),
+        shutterButton: ShutterButtonTokens = ShutterButtonTokens(),
+        themePicker: ThemePickerTokens = ThemePickerTokens(),
+        dataTable: DataTableTokens = DataTableTokens(),
+        securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens(),
+        choiceGroup: ChoiceGroupTokens = ChoiceGroupTokens(),
+        paymentMethodRow: PaymentMethodRowTokens = PaymentMethodRowTokens(),
+        factList: FactListTokens = FactListTokens(),
+        priceBreakdown: PriceBreakdownTokens = PriceBreakdownTokens(),
+        ratingBreakdown: RatingBreakdownTokens = RatingBreakdownTokens(),
+        swatchPicker: SwatchPickerTokens = SwatchPickerTokens(),
+        filterBar: FilterBarTokens = FilterBarTokens(),
+        carousel: CarouselTokens = CarouselTokens(),
+        quoteBlock: QuoteBlockTokens = QuoteBlockTokens(),
+        linkCard: LinkCardTokens = LinkCardTokens(),
+        mediaThumbnail: MediaThumbnailTokens = MediaThumbnailTokens(),
+        mediaControls: MediaControlsTokens = MediaControlsTokens(),
+        zoomableImage: ZoomableImageTokens = ZoomableImageTokens(),
+        optionSearchList: OptionSearchListTokens = OptionSearchListTokens(),
+        notificationRow: NotificationRowTokens = NotificationRowTokens(),
+        peoplePicker: PeoplePickerTokens = PeoplePickerTokens(),
+        threadRow: ThreadRowTokens = ThreadRowTokens(),
+        shipmentTimeline: ShipmentTimelineTokens = ShipmentTimelineTokens(),
+        productCard: ProductCardTokens = ProductCardTokens(),
+        cartRow: CartRowTokens = CartRowTokens(),
+        variantPicker: VariantPickerTokens = VariantPickerTokens(),
+        deliveryCheck: DeliveryCheckTokens = DeliveryCheckTokens(),
+        productGallery: ProductGalleryTokens = ProductGalleryTokens(),
+        reviewRow: ReviewRowTokens = ReviewRowTokens(),
+        facetSection: FacetSectionTokens = FacetSectionTokens()
+    ) {
+        self.chip = chip
+        self.iconButton = iconButton
+        self.bubble = bubble
+        self.ratingPicker = ratingPicker
+        self.pageIndicator = pageIndicator
+        self.tagList = tagList
+        self.countdown = countdown
+        self.stepProgress = stepProgress
+        self.statusTimeline = statusTimeline
+        self.sectionHeader = sectionHeader
+        self.expandableText = expandableText
+        self.factRow = factRow
+        self.priceLabel = priceLabel
+        self.ratingIndicator = ratingIndicator
+        self.quantityStepper = quantityStepper
+        self.rangeSlider = rangeSlider
+        self.chipGroup = chipGroup
+        self.filterToken = filterToken
+        self.sortMenu = sortMenu
+        self.loadedImage = loadedImage
+        self.emptyState = emptyState
+        self.actionBar = actionBar
+        self.phoneField = phoneField
+        self.formField = formField
+        self.cooldownButton = cooldownButton
+        self.footnote = footnote
+        self.featureRow = featureRow
+        self.gatedContent = gatedContent
+        self.sponsoredMark = sponsoredMark
+        self.timestampLine = timestampLine
+        self.inlineNotice = inlineNotice
+        self.typingIndicator = typingIndicator
+        self.reactionStrip = reactionStrip
+        self.reactionPicker = reactionPicker
+        self.voiceClipPlayer = voiceClipPlayer
+        self.transferOverlay = transferOverlay
+        self.sendButton = sendButton
+        self.actionTile = actionTile
+        self.callHeader = callHeader
+        self.callRow = callRow
+        self.jumpButton = jumpButton
+        self.histogramRow = histogramRow
+        self.swipeActionBar = swipeActionBar
+        self.searchField = searchField
+        self.searchSuggestionRow = searchSuggestionRow
+        self.toast = toast
+        self.codeField = codeField
+        self.copyableText = copyableText
+        self.addressCard = addressCard
+        self.avatarPresence = avatarPresence
+        self.avatarEditable = avatarEditable
+        self.avatarRing = avatarRing
+        self.avatarStack = avatarStack
+        self.couponField = couponField
+        self.pollOptionRow = pollOptionRow
+        self.receiptRow = receiptRow
+        self.holdToConfirmButton = holdToConfirmButton
+        self.numberPad = numberPad
+        self.suggestionChips = suggestionChips
+        self.quotaMeter = quotaMeter
+        self.scaleIndicator = scaleIndicator
+        self.thresholdNote = thresholdNote
+        self.completenessCard = completenessCard
+        self.placeRow = placeRow
+        self.sharedContactCard = sharedContactCard
+        self.shutterButton = shutterButton
+        self.themePicker = themePicker
+        self.dataTable = dataTable
+        self.securityCodeCard = securityCodeCard
+        self.choiceGroup = choiceGroup
+        self.paymentMethodRow = paymentMethodRow
+        self.factList = factList
+        self.priceBreakdown = priceBreakdown
+        self.ratingBreakdown = ratingBreakdown
+        self.swatchPicker = swatchPicker
+        self.filterBar = filterBar
+        self.carousel = carousel
+        self.quoteBlock = quoteBlock
+        self.linkCard = linkCard
+        self.mediaThumbnail = mediaThumbnail
+        self.mediaControls = mediaControls
+        self.zoomableImage = zoomableImage
+        self.optionSearchList = optionSearchList
+        self.notificationRow = notificationRow
+        self.peoplePicker = peoplePicker
+        self.threadRow = threadRow
+        self.shipmentTimeline = shipmentTimeline
+        self.productCard = productCard
+        self.cartRow = cartRow
+        self.variantPicker = variantPicker
+        self.deliveryCheck = deliveryCheck
+        self.productGallery = productGallery
+        self.reviewRow = reviewRow
+        self.facetSection = facetSection
+    }
+}

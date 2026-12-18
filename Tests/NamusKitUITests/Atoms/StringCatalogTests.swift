@@ -43,7 +43,7 @@ struct StringCatalogTests {
         "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
         "Cancel download",
         "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
-        "Send", "Record voice message", "Save", "Send later", "Cancel", "Recording", "Recording cancelled",
+        "Send", "Record voice message", "Send later", "Cancel", "Recording", "Recording cancelled",
         "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
         "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
@@ -63,7 +63,43 @@ struct StringCatalogTests {
         "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
         "Recording video", "Video recording stopped", "Appearance", "Units", "%lld rows", "%@, highlighted",
         "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",
-        "This code has changed since you verified it. Compare it again."
+        "This code has changed since you verified it. Compare it again.",
+        // Choosing, facts, prices, ratings, swatches and filters.
+        "%@ fee", "Show all", "Price details", "Total", "You save %@", "Hides the price details",
+        "Shows the price details", "Write a review", "%lld stars", "Show %lld more", "Filters", "Clear all",
+        "%lld applied", "Clear %@",
+        // Quotes, link previews and thumbnails.
+        "Replying to %@", "Quoting %@", "Original message not found", "Remove preview", "View once", "Opened",
+        // Media controls.
+        "Playback position", "Mute", "Unmute", "Picture in Picture",
+        // Lists people search, and lists of what happened.
+        "Search", "No results", "Unread",
+        // A conversation's row.
+        "%lld unread", "Muted", "Mentions you", "typing…", "recording audio…", "sending a photo or file…", "Draft: %@",
+        // A shipment's tracking.
+        "Need help?",
+        // The screen before a system permission.
+        "Continue", "Open Settings", "It's turned off. You can turn it on in Settings.",
+        "Only part of it is allowed. You can allow more in Settings.",
+        "This device doesn't allow it, so it can't be turned on here.",
+        // The report form.
+        "Details", "Send report", "Add details to send your report.", "Thanks for letting us know.",
+        "Couldn't send your report. Try again.",
+        // A product's card.
+        "Unsave", "Saved", "Add to cart", "In cart", "%lld colours",
+        // A cart's row.
+        "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@",
+        // A product's variants.
+        "Size chart", "Choose one", "Choose the missing options",
+        // A delivery check.
+        "Postal code", "Enter a valid postal code", "Couldn't check delivery. Try again.", "Delivery available",
+        "Delivery not available here", "Arrives", "Delivery fee", "Pay on delivery", "Available", "Deliver to %@",
+        // A product's gallery.
+        "Photos",
+        // A review's row.
+        "Helpful", "%lld people found this helpful", "Report", "Reported",
+        // A facet's section.
+        "None", "%lld chosen", "%lld and up"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -77,10 +113,13 @@ struct StringCatalogTests {
         // A countdown's end, a page indicator's name, and the names of the step bar, timeline and tag list groups.
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
         "status-timeline.name": "History", "tag-list.name": "Tags",
-        // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
-        "quantity-stepper.remove": "Remove",
+        // The stepper's trash and the cart row's button that take a line away, a verb, not a filter's "Remove %@".
+        "cart-line.remove": "Remove",
         // The coupon field's button that takes an applied code away.
         "coupon-field.remove": "Remove",
+        // A product card's heart, which keeps a product among the saved ones, and the button that keeps the changes to
+        // a message being edited: the same English, which other languages may say apart.
+        "product-card.save": "Save", "send-button.save": "Save",
         // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
         "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
@@ -96,7 +135,21 @@ struct StringCatalogTests {
         "theme-family.immersive": "Immersive", "theme-family.high-contrast": "High contrast",
         // A table's name, as VoiceOver reaches it: "Table" is also a verb; and a cell under its column's title,
         // whose punctuation another title and value pair may want otherwise.
-        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@"
+        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@",
+        // The kinds of content a quote, a thumbnail or a list row names: nouns, such as "Contact" and "Message", which
+        // a button's verbs share in English.
+        "content-kind.text": "Message", "content-kind.photo": "Photo", "content-kind.video": "Video",
+        "content-kind.audio": "Audio", "content-kind.document": "Document", "content-kind.location": "Location",
+        "content-kind.live-location": "Live location", "content-kind.contact": "Contact",
+        "content-kind.poll": "Poll", "content-kind.sticker": "Sticker",
+        "content-kind.deleted": "This message was deleted",
+        // What a conversation's row offers: "Pin" and "Archive" are nouns too. And who wrote its last message, whose
+        // punctuation may differ from a table cell's.
+        "thread-action.mark-read": "Mark as Read", "thread-action.mark-unread": "Mark as Unread",
+        "thread-action.pin": "Pin", "thread-action.unpin": "Unpin", "thread-action.archive": "Archive",
+        "thread-row.authored %@ %@": "%@: %@",
+        // A delivery check's verbs: "Check" and "Change" are nouns too.
+        "delivery-check.check": "Check", "delivery-check.change": "Change"
     ]
 
     let catalog: StringCatalog

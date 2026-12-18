@@ -38,7 +38,7 @@ import SwiftUI
 ///
 /// - Made of: the title and subtitle in text roles, with the caller's leading and trailing content, such as an
 ///   ``Avatar`` and a ``Badge``.
-/// - Used by: an app's lists and settings.
+/// - Used by: ``PaymentMethodRow``, ``PeoplePicker``, and an app's lists and settings.
 public struct ListRow<Leading: View, Trailing: View>: View {
     private let title: Text
     private let subtitle: Text?

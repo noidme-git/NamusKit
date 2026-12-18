@@ -47,7 +47,7 @@ public struct CountdownText: View {
     init(until end: Date, endedText: Text, warningBelow: Duration, inheritsColor: Bool) {
         self.end = end
         self.endedText = endedText
-        warning = CountdownPhase.interval(warningBelow)
+        warning = TokenSafety.seconds(warningBelow)
         self.inheritsColor = inheritsColor
     }
 
@@ -84,12 +84,6 @@ enum CountdownPhase: String, Sendable, Hashable, CaseIterable {
         } else {
             self = .running
         }
-    }
-
-    /// `duration` in seconds, and never below zero, so a negative threshold never warns.
-    static func interval(_ duration: Duration) -> TimeInterval {
-        let (seconds, attoseconds) = duration.components
-        return max(Double(seconds) + Double(attoseconds) / 1e18, 0)
     }
 
     /// The symbol that marks the phase where its colour alone would: an hourglass once little is left, while states

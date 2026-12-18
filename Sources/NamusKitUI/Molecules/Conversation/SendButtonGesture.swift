@@ -235,7 +235,7 @@ struct SendButtonLook: Equatable {
             systemImage = "mic.fill"
             self.tone = tone
         case (.save, _):
-            name = Self.saveName
+            name = KitWords.save
             systemImage = "checkmark"
             self.tone = tone
         }
@@ -289,15 +289,6 @@ struct SendButtonLook: Equatable {
             "Record voice message",
             bundle: #bundle,
             comment: "The name of the microphone button beside an empty message, which records a voice message."
-        )
-    }
-
-    /// "Save".
-    static var saveName: LocalizedStringResource {
-        LocalizedStringResource(
-            "Save",
-            bundle: #bundle,
-            comment: "The name of the button that saves a message being edited."
         )
     }
 

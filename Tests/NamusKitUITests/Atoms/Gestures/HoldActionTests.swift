@@ -128,13 +128,6 @@ struct HoldActionTests {
         #expect(HoldLook.fillAnimation == .linear(duration: Theme.MotionStyle.frameInterval))
     }
 
-    @Test("A duration is read in seconds, never below 0", arguments: [
-        (Duration.seconds(2), 2.0), (.milliseconds(1_500), 1.5), (.zero, 0.0), (.seconds(-1), 0.0)
-    ])
-    func seconds(duration: Duration, seconds: Double) {
-        #expect(abs(HoldLook.seconds(duration) - seconds) < 1e-9)
-    }
-
     /// Choosing the action by name is the deliberate step that holding is for touch, so activating the view, as a
     /// double tap does, doesn't act, and choosing it runs the action at once: asking to confirm belongs to the control
     /// built on the hold, such as a hold-to-confirm button (the owner's choice, 9 Dec). Its name is the app's, which

@@ -3,7 +3,8 @@ import SwiftUI
 /// One stage of a shipment's tracking: a step, and anything that went wrong at it.
 ///
 /// An exception is a problem the carrier reported at the stage, such as a failed delivery attempt or a held parcel.
-/// It is shown with the stage, in the app's words, whether or not the step itself failed.
+/// ``ShipmentTimeline`` shows it in the app's words, above the stages, while its stage is the latest one reached,
+/// whether or not the step itself failed.
 ///
 /// ```swift
 /// ShipmentStage(

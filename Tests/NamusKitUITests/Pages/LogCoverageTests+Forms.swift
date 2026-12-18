@@ -151,24 +151,25 @@ extension LogCoverageTests {
         // Drawing it writes nothing.
         _ = Stage(Text(verbatim: appText).confirmsOpeningLinks().log(log))
         let events = LinkConfirmationEvents(log: log)
-        var asked: [LinkDestination] = []
+        var asked: [AskedLink] = []
         func tap(_ address: String, _ confirmation: LinkConfirmation) {
             guard let url = URL(string: address) else { return }
+            let question = LinkQuestion()
             _ = LinkConfirmationLook.handle(
                 url,
                 confirmation: confirmation,
+                question: question,
                 opening: OpenURLAction { _ in .handled },
                 events: events
-            ) { asked.append($0) }
+            )
+            asked += [question.asking].compactMap(\.self)
         }
         tap("https://example.com/guide", .always)
         tap("https://xn--80ak6aa92e.com/", .whenUntrusted)
         tap("https://example.com/guide", .whenUntrusted)
         tap("tel:+919876543210", .always)
-        if let destination = asked.first {
-            LinkConfirmationLook.open(destination, with: OpenURLAction { _ in .handled }, events: events)
-        }
-        events.cancelled()
+        asked.first?.open()
+        asked.last?.cancel()
         return [
             Written(.notice, "asked punycode=false userInfo=false"),
             Written(.notice, "asked punycode=true userInfo=false"),

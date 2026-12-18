@@ -1,0 +1,142 @@
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    // MARK: - Driving the paging, quotes, link previews and thumbnails, as ``drive(_:into:)`` asks
+
+    /// A page the carousel's drive shows.
+    private struct DrivenPage: Identifiable {
+        let id: String
+    }
+
+    /// Draws a ``Carousel``, then settles it as a person's swipe and the app's change of page do, through the seam its
+    /// scroll calls once it comes to rest. Its indicator writes its own taps.
+    static func driveCarousel(_ log: Log) -> [Written] {
+        let pages = [DrivenPage(id: appText), DrivenPage(id: "b")]
+        _ = Stage(Carousel(appText, pages, selection: .constant(0)) { Text(verbatim: $0.id) }.log(log))
+        let selection = HeldValue(0)
+        let events = CarouselEvents(log: log)
+        CarouselLook.arrive(CarouselArrival(page: 1, byPerson: true), selection: selection.binding, events: events)
+        CarouselLook.arrive(CarouselArrival(page: 0, byPerson: false), selection: selection.binding, events: events)
+        return [
+            Written(.debug, "settled page=1"),
+            Written(.info, "swiped page=1"),
+            Written(.debug, "settled page=0")
+        ]
+    }
+
+    /// Draws a ``QuoteBlock`` of the app's words, then taps it through the seam its button calls.
+    static func driveQuoteBlock(_ log: Log) -> [Written] {
+        let quote = QuoteSummary(
+            author: Text(verbatim: appText),
+            colorSeed: appText,
+            content: .available(kind: .text, excerpt: Text(verbatim: appText))
+        )
+        _ = Stage(QuoteBlock(quote) {}.log(log))
+        QuoteBlockLook.tap(events: QuoteBlockEvents(log: log)) {}
+        return [Written(.info, "tapped")]
+    }
+
+    /// Draws a compact ``LinkCard`` titled with the app's words, then opens it and removes it through the seams its
+    /// buttons call.
+    static func driveLinkCard(_ log: Log) -> [Written] {
+        guard let url = URL(string: "https://example.com/page"), let destination = LinkDestination(url: url) else {
+            return []
+        }
+        let words = Text(verbatim: appText)
+        let link = LinkSummary(destination: destination, title: words, detail: words)
+        _ = Stage(LinkCard(link, style: .compact) {}.log(log))
+        let events = LinkCardEvents(log: log)
+        LinkCardLook.open(link, with: OpenURLAction { _ in .handled }, events: events)
+        LinkCardLook.remove(events: events) {}
+        return [Written(.info, "tapped"), Written(.info, "removed")]
+    }
+
+    /// Draws a ``MediaThumbnail`` of a video, then opens it, and a view-once photo, through the seam its button calls.
+    /// Its image and its overlay write their own loads and taps.
+    static func driveMediaThumbnail(_ log: Log) -> [Written] {
+        let video = GalleryItem.Kind.video(length: .seconds(5))
+        _ = Stage(MediaThumbnail(ImageReference(id: appText), kind: video) {}.log(log))
+        let events = MediaThumbnailEvents(log: log)
+        MediaThumbnailLook.open(kind: video, viewOnce: nil, events: events) {}
+        MediaThumbnailLook.open(kind: .photo, viewOnce: .unopened, events: events) {}
+        return [Written(.info, "opened kind=video"), Written(.info, "opened kind=photo viewOnce=true")]
+    }
+
+    /// Draws ``MediaControls`` as a video plays, then as it fails, and runs what its buttons and its scrubber call:
+    /// play, try again, pause, a seek, mute and picture in picture. Its buttons and its scrubber write their own taps
+    /// and adjustments.
+    static func driveMediaControls(_ log: Log) -> [Written] {
+        func controls(_ state: PlaybackState) -> some View {
+            MediaControls(
+                state: state,
+                position: .constant(.seconds(12)),
+                duration: .seconds(62),
+                isMuted: .constant(false),
+                onPlay: {},
+                onPause: {},
+                onPictureInPicture: {}
+            )
+            .log(log)
+        }
+        let stage = Stage(controls(.playing))
+        stage.show(controls(.failed))
+        let events = MediaControlsEvents(log: log)
+        MediaControlsLook.play(state: .paused, events: events) {}
+        MediaControlsLook.play(state: .failed, events: events) {}
+        MediaControlsLook.pause(events: events) {}
+        MediaControlsLook.seek(HeldValue(Duration.seconds(12)).binding, to: 400, events: events)
+        MediaControlsLook.toggleMute(HeldValue(false).binding, events: events)
+        MediaControlsLook.pictureInPicture(events: events) {}
+        return [
+            Written(.debug, "stateChanged state=failed"), Written(.warning, "playbackFailed"),
+            Written(.info, "playTapped"), Written(.info, "retryTapped"), Written(.info, "pauseTapped"),
+            Written(.info, "seeked to=longer"), Written(.info, "muteToggled to=on"),
+            Written(.info, "pictureInPictureTapped")
+        ]
+    }
+
+    /// Draws a ``ZoomableImage``, which writes that it showed, then ends a pinch, a double tap and a key's zoom, and
+    /// closes it, through the seams its gestures and keys call. Its image writes its own loads.
+    static func driveZoomableImage(_ log: Log) -> [Written] {
+        _ = Stage(ZoomableImage(ImageReference(id: appText)) {}.frame(width: 300, height: 400).log(log))
+        let events = ZoomableImageEvents(log: log)
+        events.ended(.pinch, from: .fit, at: ZoomGeometry(scale: 3, offset: .zero))
+        events.ended(.doubleTap, from: .upToFourTimes, at: .fit)
+        events.ended(.keyboard, from: .fit, at: ZoomGeometry(scale: 2, offset: .zero))
+        ZoomableImageLook.dismiss(.swipe, events: events) {}
+        return [
+            Written(.notice, "shown"), Written(.debug, "scale band=upToFourTimes"),
+            Written(.info, "zoomed band=upToFourTimes source=pinch"),
+            Written(.info, "zoomed band=fit source=doubleTap"), Written(.info, "zoomed band=upToTwice source=keyboard"),
+            Written(.notice, "dismissed source=swipe")
+        ]
+    }
+}
+
+extension LogCoverageTests {
+    /// Draws a ``ProductGallery``, then taps a small picture, opens the photos full screen and closes them, and asks
+    /// for a video, through the seams its strip, its pages and its full-screen view call. Its pages, indicator,
+    /// pictures and zoom write their own.
+    static func driveProductGallery(_ log: Log) -> [Written] {
+        let items = [
+            GalleryItem(id: appText, image: ImageReference(id: appText)),
+            GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))
+        ]
+        _ = Stage(ProductGallery(items, selection: .constant(0)).frame(width: 300, height: 400).log(log))
+        let events = ProductGalleryEvents(log: log)
+        let selection = HeldValue(0)
+        var moves = PositionMoves()
+        ProductGalleryLook.tapThumbnail(1, selection: selection.binding, events: events, moves: &moves)
+        ProductGalleryLook.open(items[1], in: items, onPlayVideo: nil, events: events) {}
+        events.fullScreenDismissed()
+        ProductGalleryLook.open(items[1], in: items, onPlayVideo: { _ in }, events: events, showFullScreen: {})
+        return [
+            Written(.info, "thumbnailTapped index=1"),
+            Written(.notice, "fullScreenShown index=1"),
+            Written(.notice, "fullScreenDismissed"),
+            Written(.info, "videoTapped index=1")
+        ]
+    }
+}

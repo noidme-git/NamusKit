@@ -76,53 +76,7 @@ struct WebsiteGalleryTests {
     @Test("A sample that shows an organism is listed at the organisms' level")
     func organismSamplesListed() throws {
         let organisms = Set(try WebsiteGallery.entries().filter { $0.level == .organisms }.map(\.id))
-        #expect(organisms == [
-            // Built from molecules, with or without atoms, and the samples that show one: empty states, the QR code,
-            // step progress, timelines and countdowns, form, code, coupon and number fields, cards, rows, bars and
-            // meters, the decorated avatars and stacks, tags, chip groups, and a conversation's and a call's parts.
-            "base.emptyState",
-            "conversation.qrCode",
-            "progress.countdown", "progress.countdownEnded", "progress.countdownEndingSoon", "progress.statusTimeline",
-            "progress.statusTimelineExpandable", "progress.stepProgress", "progress.stepProgressFailed",
-            "content.factRow", "content.factRowConcealed", "content.factRowEmphasized", "content.tagList",
-            "content.tagListPlain",
-            "input.chipGroup", "input.chipGroupScrolling", "input.filterToken", "input.pollOptionRow",
-            "input.pollOptionRowResults", "input.suggestionChips",
-            "display.actionBar", "display.actionBarLoading", "display.actionBarPrimaryDisabled",
-            "display.emptyStateFailure", "display.loadedImage", "display.loadedImageConcealed", "display.priceLabel",
-            "display.priceLabelDiscounted", "display.priceLabelUnavailable", "display.quotaMeter",
-            "display.quotaMeterExhausted", "display.quotaMeterUnlimited", "display.receiptRow",
-            "display.receiptRowMember",
-            "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
-            "form.formFieldOverLimit", "form.formFieldSecure",
-            "common.featureRow", "common.featureRowPlain", "common.gatedContentLocked", "common.gatedContentRequested",
-            "common.gatedContentUnlocked",
-            "entry.codeField", "entry.codeFieldAlphanumeric", "entry.codeFieldInvalid", "entry.codeFieldTyped",
-            "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
-            "entry.numberPadLocked",
-            "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
-            "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
-            "people.addressCard", "people.addressCardSelectable", "people.addressCardUnavailable",
-            "people.avatarDecorated", "people.avatarEditable", "people.avatarPresence", "people.avatarPresenceLarge",
-            "people.avatarRingProgress", "people.avatarRingSegments", "people.avatarStack",
-            "people.avatarStackOverflow",
-            "chat.jumpButton", "chat.jumpButtonCount", "chat.reactionPicker", "chat.reactionPickerChosen",
-            "chat.reactionStrip", "chat.reactionStripOverflow", "chat.transferOverlay", "chat.transferOverlayCancelled",
-            "chat.transferOverlayFailed", "chat.transferOverlayMoving", "chat.transferOverlayUpload",
-            "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.voiceClipPlayer", "chat.voiceClipPlayerEnded",
-            "chat.voiceClipPlayerFailed", "chat.voiceClipPlayerLive", "chat.voiceClipPlayerLoading",
-            "chat.voiceClipPlayerPaused", "chat.voiceClipPlayerPlaying",
-            "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
-            "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
-            "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",
-            "call.callRowRepeated",
-            "measure.completenessCard", "measure.completenessCardComplete", "measure.dataTable",
-            "measure.dataTableUnits", "measure.thresholdNote", "measure.thresholdNoteReached",
-            "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
-            "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
-            "share.sharedContactCardKnown", "share.sharedContactCardYou",
-            "setting.themePicker", "setting.themePickerDark"
-        ])
+        #expect(organisms == Self.organismSampleIDs)
     }
 
     @Test("A component's level is the folder it's declared in")
@@ -276,5 +230,74 @@ struct WebsiteGalleryTests {
             #expect(FileManager.default.fileExists(atPath: folder.appending(path: image.file).path))
         }
     }
+}
+
+extension WebsiteGalleryTests {
+    /// The samples listed at the organisms' level.
+    static let organismSampleIDs: Set<String> = [
+        // Built from molecules, with or without atoms, and the samples that show one: empty states, the QR code,
+        // step progress, timelines and countdowns, form, code, coupon and number fields, cards, rows, bars and
+        // meters, the decorated avatars and stacks, tags, chip groups, and a conversation's and a call's parts.
+        "base.emptyState",
+        "conversation.qrCode",
+        "progress.countdown", "progress.countdownEnded", "progress.countdownEndingSoon", "progress.statusTimeline",
+        "progress.statusTimelineExpandable", "progress.stepProgress", "progress.stepProgressFailed",
+        "progress.shipmentTimeline", "progress.shipmentTimelineDelivered",
+        "content.factList", "content.factListCollapsed", "content.factRow", "content.factRowConcealed",
+        "content.factRowEmphasized", "content.tagList", "content.tagListPlain",
+        "input.chipGroup", "input.chipGroupScrolling", "input.choiceGroup", "input.choiceGroupMultiple",
+        "input.facetSectionCounts", "input.facetSectionToggle",
+        "input.filterBar", "input.filterToken", "input.optionSearchList", "input.optionSearchListSingle",
+        "input.paymentMethodRow", "input.pollOptionRow",
+        "input.pollOptionRowResults", "input.suggestionChips", "input.swatchPicker", "input.swatchPickerOverflow",
+        "input.variantPicker", "input.variantPickerMissing", "input.facetSection", "input.facetSectionRange",
+        "input.facetSectionRating", "input.facetSectionSearchable",
+        "display.actionBar", "display.actionBarLoading", "display.actionBarPrimaryDisabled",
+        "display.emptyStateFailure", "display.loadedImage", "display.loadedImageConcealed",
+        "display.priceBreakdown", "display.priceLabel", "display.priceLabelDiscounted",
+        "display.priceLabelUnavailable", "display.quotaMeter", "display.quotaMeterExhausted",
+        "display.quotaMeterUnlimited", "display.ratingBreakdown", "display.ratingBreakdownEmpty",
+        "display.receiptRow", "display.receiptRowMember", "display.productCard", "display.productCardList",
+        "display.productCardCompact", "display.productCardSoldOut", "display.productCardLoading", "display.cartRow",
+        "display.cartRowSaved", "display.cartRowOutOfStock", "display.reviewRow", "display.reviewRowReported",
+        "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
+        "form.formFieldOverLimit", "form.formFieldSecure", "form.reportForm", "form.deliveryCheck",
+        "form.deliveryCheckDeliverable", "form.deliveryCheckUnavailable",
+        "common.featureRow", "common.featureRowPlain", "common.gatedContentLocked", "common.gatedContentRequested",
+        "common.gatedContentUnlocked", "common.notificationRow", "common.notificationRowRead",
+        "common.permissionPrompt", "common.permissionPromptDenied",
+        "entry.codeField", "entry.codeFieldAlphanumeric", "entry.codeFieldInvalid", "entry.codeFieldTyped",
+        "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
+        "entry.numberPadLocked",
+        "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
+        "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
+        "people.addressCard", "people.addressCardSelectable", "people.addressCardUnavailable",
+        "people.avatarDecorated", "people.avatarEditable", "people.avatarPhoto", "people.avatarPresence",
+        "people.avatarPresenceLarge",
+        "people.avatarRingProgress", "people.avatarRingSegments", "people.avatarStack",
+        "people.avatarStackOverflow", "people.peoplePicker",
+        "chat.jumpButton", "chat.jumpButtonCount", "chat.linkCard", "chat.linkCardCompact", "chat.quoteBlock",
+        "chat.quoteBlockPhoto", "chat.quoteBlockUnavailable", "chat.reactionPicker", "chat.reactionPickerChosen",
+        "chat.threadRow", "chat.threadRowQuiet",
+        "chat.reactionStrip", "chat.reactionStripOverflow", "chat.transferOverlay", "chat.transferOverlayCancelled",
+        "chat.transferOverlayFailed", "chat.transferOverlayMoving", "chat.transferOverlayUpload",
+        "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.voiceClipPlayer", "chat.voiceClipPlayerEnded",
+        "chat.voiceClipPlayerFailed", "chat.voiceClipPlayerLive", "chat.voiceClipPlayerLoading",
+        "chat.voiceClipPlayerPaused", "chat.voiceClipPlayerPlaying",
+        "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
+        "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
+        "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",
+        "call.callRowRepeated",
+        "measure.completenessCard", "measure.completenessCardComplete", "measure.dataTable",
+        "measure.dataTableUnits", "measure.thresholdNote", "measure.thresholdNoteReached",
+        "share.placeRow", "share.placeRowCurrentLocation", "share.securityCodeCard",
+        "share.securityCodeCardChanged", "share.securityCodeCardVerified", "share.sharedContactCard",
+        "share.sharedContactCardKnown", "share.sharedContactCardYou",
+        "media.carousel", "media.carouselSegments", "media.productGallery", "media.mediaControls",
+        "media.mediaControlsFailed",
+        "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",
+        "media.mediaThumbnailViewOnce", "media.zoomableImage",
+        "setting.themePicker", "setting.themePickerDark"
+    ]
 }
 #endif

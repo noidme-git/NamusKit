@@ -5,7 +5,7 @@ import SwiftUI
 extension LogCoverageTests {
     /// What one of the conversation samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
     /// `ChatSampleView`.
-    static func chatDuty(of sample: ChatSample) -> Duty {
+    static func chatDuty(of sample: ChatSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .timestampLine, .timestampLineFlagged, .timestampLineOnMedia, .timestampLineRightToLeft:
             .silent(.timestampLine)
@@ -27,6 +27,12 @@ extension LogCoverageTests {
             .writes(.sendButton)
         case .jumpButton, .jumpButtonCount:
             .writes(.jumpButton)
+        case .quoteBlock, .quoteBlockPhoto, .quoteBlockUnavailable:
+            .writes(.quoteBlock)
+        case .linkCard, .linkCardCompact:
+            .writes(.linkCard)
+        case .threadRow, .threadRowQuiet:
+            .writes(.threadRow)
         }
     }
 

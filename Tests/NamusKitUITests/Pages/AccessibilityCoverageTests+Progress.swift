@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the progress samples.
-    static func progressReading(of sample: ProgressSample) -> Reading {
+    static func progressReading(of sample: ProgressSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .pageIndicator:
             .control(name: PageIndicatorLook.accessibility(page: 1, count: 5), target: PositionInputLook.target)
@@ -43,11 +43,15 @@ extension AccessibilityCoverageTests {
                 isExpandable: true,
                 isExpanded: false
             ))
+        case .shipmentTimeline:
+            .element(ShipmentTimelineLook.arrivalAccessibility)
+        case .shipmentTimelineDelivered:
+            .element(StatusTimelineLook.accessibility)
         }
     }
 
     /// What VoiceOver gets from one of the content samples.
-    static func contentReading(of sample: ContentSample) -> Reading {
+    static func contentReading(of sample: ContentSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .ratingPicker:
             ratingPicker(title: RatingPickerLook.defaultTitle, rating: 3)
@@ -69,6 +73,8 @@ extension AccessibilityCoverageTests {
             .element(FactRowLook.accessibility)
         case .factRowConcealed:
             .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
+        case .factList, .factListCollapsed:
+            .element(FactRowLook.accessibility)
         }
     }
 
@@ -81,8 +87,9 @@ extension AccessibilityCoverageTests {
         )
     }
 
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the input samples.
-    static func inputReading(of sample: InputSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+    static func inputReading(of sample: InputSample) -> Reading {
         switch sample {
         case .quantityStepper:
             .element(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true))
@@ -132,11 +139,51 @@ extension AccessibilityCoverageTests {
             )
         case .holdToConfirmButton:
             .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
+        case .choiceGroup, .choiceGroupMultiple:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .paymentMethodRow:
+            .element(PaymentMethodRowLook.feeAccessibility(Price(amount: 40, currencyCode: "INR")))
+        case .swatchPicker:
+            .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
+        case .swatchPickerOverflow:
+            .element(SwatchPickerLook.overflowAccessibility(1))
+        case .filterBar:
+            .element(FilterBarLook.filtersAccessibility(applied: 2))
+        case .optionSearchList:
+            .element(SearchableChoiceListLook.accessibility(
+                title: Text(verbatim: "Mother tongue"),
+                selection: .multiple(.constant(["hindi", "tamil"]), limit: 3)
+            ))
+        case .optionSearchListSingle:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
+        case .variantPicker, .variantPickerMissing:
+            .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
+        case .facetSection:
+            .element(SectionHeaderLook.titleAccessibility)
+        case .facetSectionRange:
+            .element(RangeSliderLook.thumbAccessibility(
+                .lower,
+                title: Text(verbatim: "Price"),
+                value: 1_000,
+                format: FacetValueStyle(.currency(code: "INR"), reading: .spoken)
+            ))
+        case .facetSectionRating:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .facetSectionCounts:
+            // Each chip reads its count after its title, and Voice Control answers to the title alone.
+            .element(ChipGroupLook.chipAccessibility(isUnavailable: false, countedTitle: Text(verbatim: "Cotton")))
+        case .facetSectionToggle:
+            .system("A toggle facet is the system's switch, named by the facet's title, with no heading above it")
+        case .facetSectionSearchable:
+            .element(FacetSectionLook.listAccessibility(title: Text(verbatim: "Mother tongue"), summary: .several(2)))
         }
     }
+    // swiftlint:enable cyclomatic_complexity function_body_length
 
+    // One case a sample, so it grows with the gallery.
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the display samples.
-    static func displayReading(of sample: DisplaySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+    static func displayReading(of sample: DisplaySample) -> Reading {
         switch sample {
         case .priceLabel, .priceLabelDiscounted:
             .element(PriceLabel.accessibility(isAvailable: true))
@@ -175,8 +222,29 @@ extension AccessibilityCoverageTests {
             receipt(.status(.read))
         case .receiptRowMember:
             receipt(.member(name: "Ada Lovelace", image: nil, colorSeed: nil))
+        case .priceBreakdown:
+            .element(PriceBreakdownLook.detailsAccessibility(isExpanded: true))
+        case .ratingBreakdown:
+            .element(RatingIndicatorLook.accessibility(DisplaySampleView.ratings))
+        case .ratingBreakdownEmpty:
+            .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
+        case .productCard, .productCardList:
+            productCard(offers: [.save, .add, .explain], isSaved: false)
+        case .productCardCompact:
+            productCard(offers: [], isSaved: nil)
+        case .productCardSoldOut:
+            productCard(offers: [.unsave], isSaved: true)
+        case .productCardLoading:
+            .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .cartRow, .cartRowOutOfStock, .cartRowSaved:
+            // A group: the words as one element, then the stepper, then each button as its own.
+            .element(CartRowLook.wordsAccessibility)
+        case .reviewRow, .reviewRowReported:
+            // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
+            .element(ReviewRowLook.headerAccessibility)
         }
     }
+    // swiftlint:enable cyclomatic_complexity function_body_length
 
     /// A poll option's row for `option`, with `share` of the votes once the results show: one button.
     private static func poll(_ option: PollOption, share: Double?) -> Reading {

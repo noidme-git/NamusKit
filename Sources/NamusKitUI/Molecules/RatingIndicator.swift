@@ -5,28 +5,35 @@ import SwiftUI
 ///
 /// The full style draws a symbol for each step of the scale, filled to the average (4.3 fills four and a third of the
 /// fifth), then the average with one decimal and the count in parentheses, in its short form: "4.3 (1.2K)". The compact
-/// style draws one full symbol before the average and the count, for a dense row or a card. At the accessibility text
-/// sizes, in either style, the average and the count move under the symbols. Before anyone has rated it, it says "No
-/// ratings yet", rather than an average of nothing. The numbers are written as the locale writes them, inside room it
-/// keeps for the marks the locale's digits and words draw past their lines, and the symbols fill from the leading
-/// edge, so they mirror in right-to-left languages.
+/// style draws one full symbol before the average and the count, for a dense row or a card. The symbols style draws
+/// the symbols alone, for one person's rating, as on a review. At the accessibility text sizes the average and the
+/// count move under the symbols. Wherever the symbols stand alone on their line, in the symbols style and at those
+/// sizes, they wrap onto the next line where they run out of room, as a ten-step scale's do on a phone; beside the
+/// numbers they keep to one line, on the numbers' baseline. Before anyone has rated it, it says "No ratings yet",
+/// rather than an average of nothing. The numbers are written as the locale writes them, inside room it keeps for the
+/// marks the locale's digits and words draw past their lines, and the symbols fill from the leading edge, so they
+/// mirror in right-to-left languages.
 ///
 /// ```swift
 /// RatingIndicator(product.rating)
 /// RatingIndicator(seller.rating, style: .compact)
+/// RatingIndicator(RatingSummary(average: Double(review.stars), count: 1), style: .symbols)
 /// ```
 ///
 /// VoiceOver reads it as one element: "Rated 4.3 out of 5", then "1,204 ratings" as its value, in a form for one and a
-/// form for several in each language the kit ships; never the short form, and nothing of the symbols. Its symbol, the
-/// symbol's tone and its spacing come from ``RatingIndicatorTokens`` and the theme.
+/// form for several in each language the kit ships; never the short form, and nothing of the symbols. The symbols
+/// style, which shows no numbers, reads only the rating, as a whole number where it is one: "Rated 4 out of 5". Its
+/// symbol, the symbol's tone and its spacing come from ``RatingIndicatorTokens`` and the theme.
 ///
 /// It only draws, and writes nothing to the log: the app writes the change that sets it.
 ///
 /// Don't use it to ask for a rating: that's a control people rate with, which takes the taps and names each choice.
 /// Don't use it for a share or a score that isn't a rating, such as a profile's completeness: that's a gauge.
 ///
-/// - Made of: ``RatingSymbol``s, the average in a text role, and a ``CountText``, inside a ``TextMarkRoom``.
-/// - Used by: an app's product cards and pages, seller and review summaries.
+/// - Made of: ``RatingSymbol``s, wrapped as a ``FlowStack`` wraps where they stand alone, the average in a text role,
+///   and a ``CountText``, inside a ``TextMarkRoom``.
+/// - Used by: ``FacetSection``, ``ProductCard``, ``RatingBreakdown``, ``ReviewRow``, and an app's product cards and
+///   pages, seller and review summaries.
 public struct RatingIndicator: View {
     /// How much of a rating the indicator draws.
     public enum Style: Sendable, Hashable, CaseIterable {
@@ -34,6 +41,9 @@ public struct RatingIndicator: View {
         case full
         /// One symbol, then the average and the count: for a dense row or a card.
         case compact
+        /// A symbol for each step of the scale, filled to the rating, and no numbers: one person's rating, as on a
+        /// review.
+        case symbols
     }
 
     private let summary: RatingSummary
@@ -61,14 +71,18 @@ public struct RatingIndicator: View {
                     .textRole(.secondary)
             } else {
                 // Side by side, on the numbers' baseline; at the accessibility sizes the average and the count move
-                // under the symbols.
+                // under the symbols. Alone on their line, the symbols wrap where they run out of room.
                 let layout = theme.sideBySideLayout(
                     alignment: .firstTextBaseline,
                     spacing: metrics.spacing,
                     stackedSpacing: theme.spacing.xxSmall
                 )
+                let symbolSpacing = theme.spacing.xxSmall
+                let symbolsLayout = RatingIndicatorLook.symbolsWrap(style, stacksContent: theme.stacksContent)
+                    ? AnyLayout(FlowLayout(alignment: .leading, spacing: symbolSpacing, lineSpacing: symbolSpacing))
+                    : AnyLayout(HStackLayout(spacing: symbolSpacing))
                 layout {
-                    HStack(spacing: theme.spacing.xxSmall) {
+                    symbolsLayout {
                         ForEach(fills.indices, id: \.self) { index in
                             RatingSymbol(
                                 fill: fills[index],
@@ -77,19 +91,21 @@ public struct RatingIndicator: View {
                             )
                         }
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
-                        Text(summary.average, format: RatingIndicatorLook.averageStyle)
-                            .monospacedDigit()
-                            .textRole(.emphasis)
-                        CountText(summary.count, notation: .compact, isParenthesized: true)
-                            .textRole(.secondary)
+                    if style != .symbols {
+                        HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
+                            Text(summary.average, format: RatingIndicatorLook.averageStyle)
+                                .monospacedDigit()
+                                .textRole(.emphasis)
+                            CountText(summary.count, notation: .compact, isParenthesized: true)
+                                .textRole(.secondary)
+                        }
                     }
                 }
                 .lineLimit(theme.labelLineLimit)
             }
         }
         .textMarkRoom()
-        .viewAccessibility(RatingIndicatorLook.accessibility(summary))
+        .viewAccessibility(RatingIndicatorLook.accessibility(summary, style: style))
     }
 
     /// "No ratings yet": what shows, and what VoiceOver reads, before anyone has rated it.
@@ -103,28 +119,44 @@ enum RatingIndicatorLook {
     /// How the average is written: one decimal, as the locale writes numbers, "4.3".
     static let averageStyle = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
 
-    /// The fill of each symbol: one for each step of the scale, filled to the average, in the full style; one full
-    /// symbol in the compact style.
+    /// How a rating is read where no number shows: as a whole number where it is one, "4", else with one decimal,
+    /// "4.5".
+    static let spokenRatingStyle = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
+
+    /// Whether the symbols wrap onto the next line where they run out of room: wherever they stand alone on their
+    /// line, in the symbols style and where the numbers move under them (`stacksContent`), so a ten-step scale fits a
+    /// phone at the accessibility sizes. Beside the numbers they keep to one line, on the numbers' baseline.
+    static func symbolsWrap(_ style: RatingIndicator.Style, stacksContent: Bool) -> Bool {
+        style == .symbols || stacksContent
+    }
+
+    /// The fill of each symbol: one for each step of the scale, filled to the average, in the full and the symbols
+    /// styles; one full symbol in the compact style.
     static func fills(_ summary: RatingSummary, style: RatingIndicator.Style) -> [Double] {
         switch style {
         case .compact:
             [1]
-        case .full:
+        case .full, .symbols:
             (1...summary.maximum).map { RatingFill(position: $0, rating: summary.average).share }
         }
     }
 
-    /// What VoiceOver hears of a rating: one element, "Rated 4.3 out of 5", with "1,204 ratings" as its value; or "No
-    /// ratings yet" before anyone has rated it.
-    static func accessibility(_ summary: RatingSummary) -> ViewAccessibility {
+    /// What VoiceOver hears of a rating drawn in `style`: one element, "Rated 4.3 out of 5", with "1,204 ratings" as
+    /// its value; in the symbols style, which shows no numbers, the rating alone, "Rated 4 out of 5"; or "No ratings
+    /// yet" before anyone has rated it.
+    static func accessibility(_ summary: RatingSummary, style: RatingIndicator.Style = .full) -> ViewAccessibility {
         guard !summary.isEmpty else { return .reading(.kit(noRatingsWords)) }
+        guard style != .symbols else { return .reading(rated(summary, format: spokenRatingStyle)) }
         return .reading(rated(summary), value: .kit(countWords(summary.count)))
     }
 
-    /// "Rated 4.3 out of 5".
-    static func rated(_ summary: RatingSummary) -> ViewAccessibility.Words {
+    /// "Rated 4.3 out of 5", the average written in `format`.
+    static func rated(
+        _ summary: RatingSummary,
+        format: FloatingPointFormatStyle<Double> = averageStyle
+    ) -> ViewAccessibility.Words {
         .kit(LocalizedStringResource(
-            "Rated \(summary.average, format: averageStyle) out of \(summary.maximum, format: .number)",
+            "Rated \(summary.average, format: format) out of \(summary.maximum, format: .number)",
             bundle: #bundle,
             comment: "VoiceOver's reading of a rating: its average, then the highest on the scale: Rated 4.3 out of 5."
         ))

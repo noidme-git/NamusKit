@@ -26,7 +26,7 @@ import SwiftUI
 /// - Made of: an ``Icon`` for each flag, the words "Edited" in a text role, a ``TimestampText`` in its time style and a
 ///   ``DeliveryMark``, on the theme's surface over media when it's over a photo, with ``TextMarkRoom`` above and below
 ///   its words on a bubble.
-/// - Used by: an app's bubbles, media and list previews; the message organisms.
+/// - Used by: ``MediaThumbnail``, and an app's bubbles, media and list previews; the message organisms.
 public struct TimestampLine: View {
     /// The marks an item carries beside its time.
     public struct Flags: OptionSet, Sendable, Hashable {
@@ -55,7 +55,8 @@ public struct TimestampLine: View {
     private let date: Date
     private let status: DeliveryStatus?
     private let flags: Flags
-    private let isOnMedia: Bool
+    /// Whether the line sits over a photo or a video, on the theme's surface over media.
+    let isOnMedia: Bool
 
     /// Creates a timestamp line.
     ///
@@ -129,7 +130,7 @@ struct TimestampLineLook: Equatable {
         [
             (TimestampLine.Flags.protected, Symbol(systemImage: "lock.fill", name: protected)),
             (.disappearing, Symbol(systemImage: "timer", name: disappearing)),
-            (.pinned, Symbol(systemImage: "pin.fill", name: pinned)),
+            (.pinned, Symbol(systemImage: "pin.fill", name: KitWords.pinned)),
             (.starred, Symbol(systemImage: "star.fill", name: starred))
         ]
         .filter { flags.contains($0.0) }
@@ -139,6 +140,23 @@ struct TimestampLineLook: Equatable {
     /// What VoiceOver hears of the line: one element that joins its parts' words, each flag's name, "Edited", the
     /// time in full and the status, in the order they're drawn.
     static let accessibility = ViewAccessibility(element: .combined)
+
+    /// The words VoiceOver hears of a line for `date`, `status` and `flags`, read in `calendar` and `timeZone`, the
+    /// line's parts in the order it draws them: each flag's name, "Edited", the time in full and the status. For a
+    /// view that reads its time in its own element, such as a thumbnail over whose picture the line sits, and hides
+    /// the line.
+    static func spokenWords(
+        _ date: Date,
+        status: DeliveryStatus?,
+        flags: TimestampLine.Flags,
+        calendar: Calendar,
+        timeZone: TimeZone
+    ) -> [Text] {
+        let marks = symbols(for: flags).map { Text($0.name) }
+        let change = flags.contains(.edited) ? [Text(edited)] : []
+        let time = Text(date, format: TimestampFormat.spokenStyle(calendar: calendar, timeZone: timeZone))
+        return marks + change + [time] + (status.map { [Text($0.spokenName)] } ?? [])
+    }
 
     /// "Edited".
     static var edited: LocalizedStringResource {
@@ -155,15 +173,6 @@ struct TimestampLineLook: Equatable {
             "Starred",
             bundle: #bundle,
             comment: "VoiceOver's name for the star beside a message's time: the person starred the message."
-        )
-    }
-
-    /// "Pinned".
-    static var pinned: LocalizedStringResource {
-        LocalizedStringResource(
-            "Pinned",
-            bundle: #bundle,
-            comment: "VoiceOver's name for the pin beside a message's time: the message is pinned in its conversation."
         )
     }
 
