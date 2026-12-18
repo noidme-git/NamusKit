@@ -26,7 +26,8 @@ import SwiftUI
 /// - Made of: an ``Icon`` for each flag, the words "Edited" in a text role, a ``TimestampText`` in its time style and a
 ///   ``DeliveryMark``, on the theme's surface over media when it's over a photo, with ``TextMarkRoom`` above and below
 ///   its words on a bubble.
-/// - Used by: ``Bubble``, ``MediaThumbnail``, and an app's media and list previews; the message organisms.
+/// - Used by: ``Bubble``, ``MediaThumbnail``, ``MediaViewer``, and an app's media and list previews; the message
+///   organisms.
 public struct TimestampLine: View {
     /// The marks an item carries beside its time.
     public struct Flags: OptionSet, Sendable, Hashable {
