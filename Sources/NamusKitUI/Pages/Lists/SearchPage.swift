@@ -55,7 +55,7 @@ struct SearchPage: View {
         } suggestions: {
             if !search.recents.isEmpty {
                 Section {
-                    ForEach(Array(search.recents.enumerated()), id: \.element) { index, recent in
+                    ForEach(search.recents.enumerated(), id: \.element) { index, recent in
                         SearchSuggestionRow(
                             recent,
                             kind: .recent,
