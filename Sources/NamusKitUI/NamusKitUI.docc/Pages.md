@@ -17,12 +17,14 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list or grid template: the product grid, the cart, requests and notifications |
-| `Pages/Details` | Pages that fill the detail template: a product's page and a person's profile |
+| `Pages/Lists` | Pages that fill a list or grid template: the product grid, the cart, requests, notifications, chats and calls |
+| `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info |
 | `Pages/Flows` | Pages that fill a step flow or an outcome: checkout and an order's outcome |
 | `Pages/Media` | Pages that fill the discovery template: a deck of profiles |
 | `Pages/Forms` | Pages that fill the form template: editing one's own profile |
-| `Pages/Fixtures` | The pages' sample data: a made-up shop and made-up people, with invented names, places and numbers |
+| `Pages/Conversation` | Pages that fill the conversation template: a conversation with one person or a group |
+| `Pages/Calls` | Pages that fill the call template: a voice, video or group call |
+| `Pages/Fixtures` | The pages' sample data: a made-up shop, people, chats and calls, with invented names, places and numbers |
 
 `PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
 gallery and the website's gallery show it with the kit's other samples.
@@ -102,6 +104,21 @@ edits their own. They hold to the same honesty, and keep people's privacy:
 - Swipes are physical, the same in every language, and every swipe is a button and a VoiceOver action too.
 - Declining a request, removing a photo and blocking a person each ask first, with a way back where there is one.
 - One's own number is shown to no one until one turns that on.
+
+### The messenger's pages
+
+The messenger's pages are a chat app's: the inbox opens a conversation, the conversation opens a call and its info,
+and the calls list calls back and opens the same info. They hold to how people expect a messenger to behave:
+
+- A conversation opens where the person stopped reading, under a line that counts what's new, and its items show
+  whether they're sending, sent, delivered or read, failed with a way to try again, edited or forwarded.
+- Every content kind the kit draws appears: text and links, photos and albums, a video, a voice message, a file, a
+  place, a contact, a poll, and a photo that can be seen once.
+- Deleting messages or chats and blocking a person ask first; unblocking doesn't, since it takes nothing away.
+- A stranger's conversation warns before anything is shared, and a group only its admins write to says why.
+- A call shows only the controls that work in its phase, says when the link is weak, and once made small stays one
+  tap from full and one from ending.
+- A blocked person can't be called from their info, and their info says how to take it back.
 
 ### Adding a page
 
