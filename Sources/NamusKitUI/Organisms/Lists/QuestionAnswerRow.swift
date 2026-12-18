@@ -6,9 +6,9 @@ import SwiftUI
 ///
 /// The row draws the app's ``QuestionSummary`` as it is: the question, and the day it was asked; then the top answer,
 /// cut to a few lines with "Read more", with a ``VerificationBadge`` saying what was checked about whoever gave it,
-/// such as a buyer; or "No answers yet" while it has none. Given `isHelpful`, a "Helpful" chip under an answer counts the
-/// person among those it helped while it's on, and the count, "12 people found this helpful", follows at once, as a
-/// review's does. "See all 4 answers" shows where more answers are behind the top one and the app gives
+/// such as a buyer; or "No answers yet" while it has none. Given `isHelpful`, a "Helpful" chip under an answer counts
+/// the person among those it helped while it's on, and the count, "12 people found this helpful", follows at once, as
+/// a review's does. "See all 4 answers" shows where more answers are behind the top one and the app gives
 /// `onSeeAllAnswers`; "Answer" and "Report" where it gives theirs.
 ///
 /// ```swift
