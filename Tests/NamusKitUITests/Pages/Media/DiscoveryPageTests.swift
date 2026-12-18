@@ -5,7 +5,7 @@ import Testing
 
 /// A deck of ten profiles: its filters, its swipes and their undo, today's highlights and a boost as their real
 /// allowances, the deck running out, VoiceOver's actions on the top card, what it writes, and its drawing in both
-/// directions and at the largest text size.
+/// directions, at the largest text size and with Reduce Motion on.
 @MainActor
 struct DiscoveryPageTests {
     private let now = SamplePeople.moment
@@ -129,6 +129,23 @@ struct DiscoveryPageTests {
         let oneIn = ComponentLog()
         try drawn(.undo, oneIn).performAction(named: "Undo")
         #expect(swipes(oneIn) == [LogCoverageTests.Written(.info, "undone item=<redacted>")])
+    }
+
+    @Test("With Reduce Motion on, VoiceOver's actions still swipe the top card, and the deck draws inside the screen")
+    func reducedMotion() throws {
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(
+            NavigationStack { DiscoveryPage(state: .deck, now: now) }
+                .forcingAccessibility(.reducesMotion)
+                .frame(width: PageChecks.width, height: PageChecks.height)
+                .log(log.log)
+        )
+        try drawn.performAction(named: "Pass")
+        let swipes = PageChecks.written(log.sink.entries, in: CardStackEvents.category).filter { $0.level == .info }
+        #expect(swipes == [
+            LogCoverageTests.Written(.info, "swiped direction=left action=pass source=accessibility item=<redacted>")
+        ])
+        try PageChecks.expectDraws(DiscoveryPage(state: .deck, now: now).forcingAccessibility(.reducesMotion))
     }
 
     @Test("Each state is drawn under its template's phase, and nothing written carries a person's words", arguments: [
