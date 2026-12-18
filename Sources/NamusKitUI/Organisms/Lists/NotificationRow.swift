@@ -35,7 +35,8 @@ import SwiftUI
 /// right-to-left languages. Its spacing and thumbnail come from ``NotificationRowTokens``.
 ///
 /// It writes to the log under "ui.notification-row", at info, a person opening or deleting the entry, with its
-/// identifier redacted: never its words, who it's about, or when. Its thumbnail writes its own loads.
+/// identifier redacted: never its words, who it's about, or when. Its thumbnail writes its own loads, and a person
+/// asking to try again.
 ///
 /// Don't use it for a conversation: that's a row of the app's inbox. Don't use it for a call: that's a ``CallRow``.
 ///
