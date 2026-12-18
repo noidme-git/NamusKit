@@ -50,9 +50,12 @@ import SwiftUI
 /// finds nothing; at info each tap on a row's button or link, by its section's position and its own; and at debug how
 /// many rows a search found, as it starts and each time that changes. Never what was typed or a row's words.
 ///
-/// Only a row's buttons and links are written: a toggle, a picker or a stepper in a row writes nothing here, so the
-/// app writes the setting it changes. A button the app gives a style of its own keeps it, and its taps aren't written
-/// either: give a row's button or link no style.
+/// Only a row's buttons and links are written: a toggle, a picker or a stepper in a row writes nothing here, so the app
+/// writes the setting it changes. A button the app gives a style of its own keeps it, and its taps aren't written
+/// either: give a row's button or link no style. A kit row that's a button keeps its own style and writes its own tap,
+/// so the template doesn't write it again: a ``PlaceRow``, a ``ThreadRow``, a ``CallRow`` or a ``NotificationRow``
+/// under its own category, and a row of a ``ChoiceGroup``, an ``OptionSearchList`` or a ``PeoplePicker`` under its
+/// list's.
 ///
 /// - Made of: the template frame, a scroll view of the header and the grouped sections on the theme's card surface,
 ///   with a ``Separator`` between rows, `searchable`, ``SkeletonBlock``s while loading, a ``Banner`` in the bar style

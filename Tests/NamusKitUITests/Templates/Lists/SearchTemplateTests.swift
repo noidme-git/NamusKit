@@ -155,6 +155,33 @@ struct SearchTemplateTests {
         #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
     }
 
+    @Test("A kit row that's a button, such as a place row, keeps its own tap, which the template doesn't write again")
+    func kitRowWritesItsOwnTap() throws {
+        let sink = InMemoryLogSink()
+        let kept = KeptRowTaps()
+        func search() -> some View {
+            SearchTemplate(text: .constant(LogCoverageTests.appText)) {
+                Section {
+                    PlaceRow(LogCoverageTests.appText, index: 0) {}
+                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .info))
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
+        }
+        let stage = Stage(search())
+        stage.show(search())
+        // Only the plain button, the second result, hands its tap up to its row: the place row writes its own.
+        #expect(kept.handles.count == 1)
+        let tapped = try #require(kept.handles.first?.tap.tapped)
+        tapped()
+        let written = sink.entries.filter { $0.category == SearchTemplateEvents.category && $0.level == .info }
+        #expect(written.map(\.message) == ["resultOpened section=0 index=1"])
+    }
+
     @Test("The suggestions' headers and the results' are read as headings", arguments: ["", "shoes"])
     func headersAreHeadings(query: String) {
         let applied = AppliedAccessibilityReading.values(

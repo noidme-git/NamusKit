@@ -57,7 +57,10 @@ import SwiftUI
 /// or `noResults`; at info a scope people chose, by its place among the scopes, and each result opened, by its
 /// section's place and its own. Never what was typed, a scope's title or a result's words.
 ///
-/// A button the app gives a style of its own keeps it, and its taps aren't written: give a result's button no style.
+/// A button the app gives a style of its own keeps it, and its taps aren't written: give a result's button no style. A
+/// kit row that's a button keeps its own style and writes its own tap, so the template doesn't write it again: a
+/// ``PlaceRow``, a ``ThreadRow``, a ``CallRow`` or a ``NotificationRow`` under its own category, and a row of a
+/// ``ChoiceGroup``, an ``OptionSearchList`` or a ``PeoplePicker`` under its list's.
 ///
 /// - Made of: the template frame, `searchable` and `searchScopes`, `scrollDismissesKeyboard`, a scroll view of the
 ///   app's sections, ``SkeletonBlock``s while results load, a ``Banner`` in the bar style while offline, and the

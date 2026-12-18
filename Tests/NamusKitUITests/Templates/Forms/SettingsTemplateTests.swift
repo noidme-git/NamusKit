@@ -59,6 +59,33 @@ struct SettingsTemplateTests {
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count == 1)
     }
 
+    @Test("A kit row that's a button, such as a place row, keeps its own tap, which the template doesn't write again")
+    func kitRowWritesItsOwnTap() throws {
+        let sink = InMemoryLogSink()
+        let kept = KeptRowTaps()
+        func settings() -> some View {
+            SettingsTemplate {
+                Section {
+                    PlaceRow(LogCoverageTests.appText, index: 0) {}
+                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .info))
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
+        }
+        let stage = Stage(settings())
+        stage.show(settings())
+        // Only the plain button, the second row, hands its tap up to its row: the place row writes its own.
+        #expect(kept.handles.count == 1)
+        let tapped = try #require(kept.handles.first?.tap.tapped)
+        tapped()
+        let written = sink.entries.filter { $0.category == SettingsTemplateEvents.category && $0.level == .info }
+        #expect(written.map(\.message) == ["rowTapped section=0 index=1"])
+    }
+
     @Test("A search writes how many rows it found as it starts and as that changes, and never what was typed")
     func searched() {
         let sink = InMemoryLogSink()
