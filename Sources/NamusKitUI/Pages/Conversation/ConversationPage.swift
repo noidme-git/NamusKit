@@ -4,7 +4,7 @@ import SwiftUI
 /// the first unread item under the line that counts them; who's typing at its foot; the person or group in the
 /// navigation bar; a warning in a stranger's conversation; and the composer, which replies, edits, records a voice
 /// message, or says why the person can't write. Selecting items puts Delete, which asks first, in the composer's
-/// place. The bar's buttons start a video or a voice call.
+/// place. The bar's buttons start a video or a voice call, and the person or group in it opens their info.
 ///
 /// It fills the conversation template with ``ChatItem``s in ``Bubble``s, ``InlineNotice``s for its notes, its days and
 /// the unread line, a ``TypingIndicator``, a ``PersonTitle``, a ``Banner`` in the bar style, a ``Composer`` with a
@@ -18,7 +18,9 @@ struct ConversationPage: View {
     /// offers no Send of its own.
     @State private var sendButtonRecords = false
     /// The call the person started from the bar; nil while they haven't.
-    @State private var call: ConversationCall?
+    @State private var call: StartedCall?
+    /// Whether the person opened the info of who the conversation is with.
+    @State private var showsInfo = false
 
     @Environment(\.calendar) private var calendar
     @Environment(\.resolvedTheme) private var theme
@@ -95,6 +97,9 @@ struct ConversationPage: View {
         .navigationDestination(item: $call) { call in
             CallPage(calling: thread.subject, hasVideo: call == .video)
         }
+        .navigationDestination(isPresented: $showsInfo) {
+            InfoPage(subject: thread.subject)
+        }
         .confirmationDialog(Text(verbatim: deleteQuestion), isPresented: $asksToDelete, titleVisibility: .visible) {
             Button(String("Delete for Me"), role: .destructive) { perform(.deleteSelected) }
             Button(String("Cancel"), role: .cancel) {}
@@ -149,10 +154,14 @@ struct ConversationPage: View {
                 image: contact.photo,
                 colorSeed: contact.id,
                 presence: thread.typing == nil ? contact.presence : .composing(.text)
-            )
+            ) {
+                showsInfo = true
+            }
         case .group(let group):
             let line = thread.typistName.map { "\($0) is typing…" } ?? thread.subtitle ?? ""
-            PersonTitle(group.name, colorSeed: group.id, subtitle: Text(verbatim: line))
+            PersonTitle(group.name, colorSeed: group.id, subtitle: Text(verbatim: line)) {
+                showsInfo = true
+            }
         }
     }
 
@@ -230,12 +239,6 @@ struct ConversationPage: View {
     private func perform(_ action: ChatAction) {
         thread.perform(action, at: .now)
     }
-}
-
-/// A call started from a conversation's bar.
-private enum ConversationCall: Hashable {
-    case voice
-    case video
 }
 
 #Preview("Conversation") {

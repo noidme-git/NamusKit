@@ -1,0 +1,144 @@
+import Foundation
+
+/// The states a conversation's info is shown in: a person's; a group's; a person the person using the app blocked; a
+/// muted group's; a failed load; and loading.
+enum InfoState: PageState {
+    case person
+    case group
+    case blocked
+    case muted
+    case failed
+    case loading
+
+    static let gallery = InfoState.person
+}
+
+/// One member of a group, as its info lists them.
+struct GroupMember: Identifiable, Equatable {
+    /// Who they are.
+    let id: String
+    /// Their name, or "You".
+    let name: String
+    /// Their own line; nil for the person using the app.
+    let about: String?
+    /// Whether they're one of the group's admins.
+    let isAdmin: Bool
+}
+
+/// A conversation's info as its page keeps it: who it's with, their own line, their number or the group's members,
+/// and whether its alerts are off and the person is blocked. A value the page keeps; muting, blocking and leaving go
+/// through it, and what the page shows is worked out from it.
+struct ChatInfo: Equatable {
+    /// Who the conversation is with: a person, or a group.
+    let subject: SampleChatSubject
+    /// Whether the conversation's alerts are off.
+    var isMuted: Bool
+    /// Whether the person using the app blocked the person.
+    private(set) var isBlocked = false
+    /// Whether the person using the app left the group.
+    private(set) var hasLeft = false
+    /// Where the load stands.
+    private(set) var phase = ContentPhase.loaded
+
+    /// The info of the conversation with `subject`, muted where its conversation is.
+    init(subject: SampleChatSubject) {
+        self.subject = subject
+        // Whether a conversation is muted doesn't change with the time, so the sample's own moment finds it.
+        isMuted = SampleChats.chats(at: SampleChats.moment).first { $0.id == subject.id }?.isMuted ?? false
+    }
+
+    /// The info in `state`.
+    init(_ state: InfoState) {
+        self.init(subject: Self.subject(for: state))
+        switch state {
+        case .blocked: isBlocked = true
+        case .failed: phase = .failed
+        case .loading: phase = .loading
+        case .person, .group, .muted: break
+        }
+    }
+
+    /// Who a state's info is about: the featured person, the walking group, a person who's blocked, or the family.
+    private static func subject(for state: InfoState) -> SampleChatSubject {
+        switch state {
+        case .group: .group(SampleChats.group("g201"))
+        case .blocked: .person(SampleChats.contact("c107"))
+        case .muted: .group(SampleChats.group("g202"))
+        case .person, .failed, .loading: .person(SampleChats.featured)
+        }
+    }
+
+    /// The person's title or the group's name.
+    var title: String {
+        subject.title
+    }
+
+    /// A group's kind and size; nil for a person, whose number shows instead.
+    var subtitle: String? {
+        subject.isGroup ? "Group · \(members.count) members" : nil
+    }
+
+    /// The person's own line, or what the group is for.
+    var about: String {
+        switch subject {
+        case .person(let contact): contact.about
+        case .group(let group): group.about
+        }
+    }
+
+    /// The person's number, to copy; nil for a group.
+    var identifier: String? {
+        if case .person(let contact) = subject {
+            return contact.phone
+        }
+        return nil
+    }
+
+    /// A group's members in the order they joined, its admins marked, and the person using the app last while they're
+    /// in it; none for a person.
+    var members: [GroupMember] {
+        guard case .group(let group) = subject else { return [] }
+        let others = group.members.map(SampleChats.contact).map { contact in
+            GroupMember(
+                id: contact.id, name: contact.title, about: contact.about, isAdmin: group.admins.contains(contact.id)
+            )
+        }
+        return hasLeft ? others : others + [GroupMember(id: "you", name: "You", about: nil, isAdmin: false)]
+    }
+
+    /// What the destructive button says: Block or Unblock for a person, Exit Group for a group.
+    var destructiveTitle: String {
+        switch subject {
+        case .person: isBlocked ? "Unblock \(title)" : "Block \(title)"
+        case .group: "Exit Group"
+        }
+    }
+
+    /// Whether the destructive button takes something away, and so asks first: Block and Exit Group; Unblock gives
+    /// back.
+    var asksFirst: Bool {
+        !isBlocked
+    }
+
+    /// Whether the person using the app can call from the info: not a person they blocked, nor a group they left.
+    var canCall: Bool {
+        !isBlocked && !hasLeft
+    }
+
+    /// Blocks the person, or unblocks them.
+    mutating func toggleBlock() {
+        isBlocked.toggle()
+    }
+
+    /// Leaves the group.
+    mutating func leave() {
+        hasLeft = true
+    }
+
+    /// Loads the info again after a failure.
+    mutating func reload() {
+        if phase == .failed {
+            phase = .loaded
+        }
+    }
+}

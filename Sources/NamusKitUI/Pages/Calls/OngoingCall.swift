@@ -17,6 +17,12 @@ enum CallState: PageState {
     static let gallery = CallState.connectedVoice
 }
 
+/// A call the person starts from a conversation's bar or its info: voice, or video.
+enum StartedCall: Hashable {
+    case voice
+    case video
+}
+
 /// One person on a call, as their tile shows them.
 struct CallParticipant: Identifiable, Equatable {
     /// Who they are.
