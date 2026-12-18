@@ -21,10 +21,12 @@ struct PageShellTests {
     func pages() {
         #expect(PageSample.allCases.map(\.title) == [
             "Product grid", "Product detail", "Cart", "Checkout", "Outcome",
-            "Profile detail", "Discovery", "Requests", "Profile edit", "Notifications"
+            "Profile detail", "Discovery", "Requests", "Profile edit", "Notifications",
+            "Conversation"
         ])
         #expect(PageSample.allCases.map(\.folder) == [
-            .lists, .details, .lists, .flows, .flows, .details, .media, .lists, .forms, .lists
+            .lists, .details, .lists, .flows, .flows, .details, .media, .lists, .forms, .lists,
+            .conversation
         ])
         #expect(ProductGridState.results.title == "Results")
     }

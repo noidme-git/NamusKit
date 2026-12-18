@@ -14,6 +14,7 @@ enum PageSample: String, CaseIterable, Identifiable {
     case requests
     case profileEdit
     case notifications
+    case conversation
 
     /// The folders pages sit in, by what they do, as the templates' are.
     enum Folder: String, CaseIterable {
@@ -22,6 +23,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case flows
         case media
         case forms
+        case conversation
 
         /// The folder's name.
         var title: String {
@@ -46,6 +48,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case .checkout, .outcome: .flows
         case .discovery: .media
         case .profileEdit: .forms
+        case .conversation: .conversation
         }
     }
 }
@@ -72,6 +75,7 @@ struct PageSampleView: View {
             case .requests: RequestsPage(state: .gallery)
             case .profileEdit: ProfileEditPage(state: .gallery)
             case .notifications: NotificationsPage(state: .gallery)
+            case .conversation: ConversationPage(state: .gallery)
             }
         }
         .frame(width: Self.width, height: Self.height)
@@ -95,6 +99,7 @@ struct PageSampleRoot: View {
         case .requests: PagePreview(sample) { (state: RequestsState) in RequestsPage(state: state) }
         case .profileEdit: PagePreview(sample) { (state: ProfileEditState) in ProfileEditPage(state: state) }
         case .notifications: PagePreview(sample) { (state: NotificationsState) in NotificationsPage(state: state) }
+        case .conversation: PagePreview(sample) { (state: ConversationState) in ConversationPage(state: state) }
         }
     }
 }

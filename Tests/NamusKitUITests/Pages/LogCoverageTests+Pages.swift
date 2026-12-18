@@ -5,7 +5,7 @@ import SwiftUI
 extension LogCoverageTests {
     /// What one of the pages' samples writes: through the template it fills, in the state the gallery draws. The
     /// page itself adds no entries; its shell does, and the shell isn't a sample (see ``drivePage(_:)``).
-    static func pageDuty(of sample: PageSample) -> Duty {
+    static func pageDuty(of sample: PageSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .productGrid: .writes(.gridTemplate)
         case .productDetail: .writes(.detailTemplate)
@@ -17,6 +17,7 @@ extension LogCoverageTests {
         case .requests: .writes(.listTemplate)
         case .profileEdit: .writes(.formTemplate)
         case .notifications: .writes(.listTemplate)
+        case .conversation: .writes(.conversationTemplate)
         }
     }
 

@@ -80,4 +80,15 @@ enum PageChecks {
         SamplePeople.everyone.flatMap { [$0.name, $0.city, $0.work, $0.headline, $0.phone, $0.email] }
             + [SamplePeople.viewerID, "Thrissur", "Rohini", "Taurus"]
     }
+
+    /// The words the messenger's sample data shows: names and numbers, groups, what people wrote, their files, places,
+    /// links and poll options, and their reactions. None may reach a log.
+    static var chatWords: [String] {
+        let messages = SampleChats.chats(at: SampleChats.moment).flatMap(\.messages)
+            + SampleChats.Messages(now: SampleChats.moment).featuredReplies
+        return SampleChats.contacts.flatMap { [$0.name, $0.phone] }
+            + SampleChats.groups.map(\.name)
+            + messages.compactMap(\.content.excerpt)
+            + ["example.com", "Old maps of the coast", "Fair grounds, Gate 2", "Saturday", "Sunday", "👍", "🎉", "❤️"]
+    }
 }
