@@ -299,14 +299,14 @@ extension LogCoverageTests {
         let stage = Stage(picker())
         stage.show(picker(isShown: false))
         let events = PlacePickerTemplateEvents(log: log)
-        let proxy = PlacePickerProxy(isSearching: false, events: events, choose: { _ in }, chooseLiveLength: { _ in })
-        proxy.choose(2)
+        let proxy = PlacePickerProxy(events: events, choose: { _, _ in }, chooseLiveLength: { _ in })
+        proxy.choose(2, in: .nearby)
         proxy.chooseLiveLength(1)
         PlacePickerTemplateLook.recentre(events: events) {}
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared"),
-            Written(.info, "placeChosen index=2"),
+            Written(.info, "placeChosen list=nearby index=2"),
             Written(.info, "liveLengthChosen index=1"),
             Written(.info, "recentred")
         ]

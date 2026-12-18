@@ -41,7 +41,8 @@ extension Theme {
 
     /// How a theme lays out a screen at each width it's given: the margins between the screen's edges and its content,
     /// the gutter between columns, the narrowest a grid's column may be, the widest a column of words and rows may be,
-    /// and the width of a column beside the main content.
+    /// the width of a column beside the main content, and how much of the screen's height a panel under its main view
+    /// takes.
     ///
     /// The kit's templates lay every screen out with it, so a theme decides a screen's grid as it decides its spacing.
     /// The width class comes from the width a screen is given, never from the device or how it's held: compact where
@@ -59,9 +60,9 @@ extension Theme {
     /// ```
     ///
     /// The measures are at the regular density, in points. The theme's ``Density`` scales the margins and gutters,
-    /// which are space, as it scales all space; the widths stay as they are. Draw with ``ResolvedTheme/layout``, which
-    /// is at the density where a view is drawn. ``verify(overrides:)`` checks that the side column leaves the main
-    /// column room. Every built-in family takes the ``standard`` layout.
+    /// which are space, as it scales all space; the widths and the panel's shares stay as they are. Draw with
+    /// ``ResolvedTheme/layout``, which is at the density where a view is drawn. ``verify(overrides:)`` checks that the
+    /// side column leaves the main column room. Every built-in family takes the ``standard`` layout.
     ///
     /// Pure value code: it writes nothing to the log.
     public struct Layout: Sendable, Hashable {
@@ -75,6 +76,13 @@ extension Theme {
         /// The least width a screen can be given and count as regular, in points: below it a screen is compact
         /// whatever the system says, and at it and above it, regular unless the system says compact.
         public var regularMinimumWidth: CGFloat
+        /// The share of a screen's height, from 0 to 1, that a panel under the screen's main view takes, such as a
+        /// place picker's places under its map: as a sheet at its medium height, so the view above stays in sight. A
+        /// share outside 0 to 1 is drawn as the nearer end.
+        public var panelShare: CGFloat
+        /// The share a panel takes instead at accessibility text sizes, where ``ResolvedTheme/stacksContent``: larger
+        /// than ``panelShare``, so the panel's rows, grown with the text, still show more than one at a time.
+        public var stackedPanelShare: CGFloat
 
         /// Creates a layout from its measures at each width class.
         ///
@@ -83,28 +91,37 @@ extension Theme {
         ///   - regular: The measures at a regular width.
         ///   - sideColumnWidth: The width of a column beside the main content at a regular width.
         ///   - regularMinimumWidth: The least width a screen can be given and count as regular.
+        ///   - panelShare: The share of a screen's height a panel under its main view takes; half by default.
+        ///   - stackedPanelShare: The share a panel takes at accessibility text sizes; three quarters by default.
         public init(
             compact: LayoutMetrics,
             regular: LayoutMetrics,
             sideColumnWidth: CGFloat,
-            regularMinimumWidth: CGFloat
+            regularMinimumWidth: CGFloat,
+            panelShare: CGFloat = 0.5,
+            stackedPanelShare: CGFloat = 0.75
         ) {
             self.compact = compact
             self.regular = regular
             self.sideColumnWidth = sideColumnWidth
             self.regularMinimumWidth = regularMinimumWidth
+            self.panelShare = panelShare
+            self.stackedPanelShare = stackedPanelShare
         }
 
         /// The kit's layout, which every built-in family takes, from the theme's spacing: margins of 16 points and
         /// gutters of 12 at a compact width, 24 and 16 at a regular one (``Spacing/large`` and ``Spacing/medium``,
         /// then ``Spacing/xLarge`` and ``Spacing/large``); a grid's columns at least 144 points wide compact and 180
         /// regular, so a phone held upright shows two; lines of words at most 672 points; a side column 320 points
-        /// wide; and regular from 600 points.
+        /// wide; regular from 600 points; and a panel under a screen's main view half the screen's height, as a
+        /// sheet's medium height, and three quarters of it at accessibility text sizes.
         public static let standard = Layout(
             compact: LayoutMetrics(margin: 16, gutter: 12, minimumColumnWidth: 144, readableWidth: 672),
             regular: LayoutMetrics(margin: 24, gutter: 16, minimumColumnWidth: 180, readableWidth: 672),
             sideColumnWidth: 320,
-            regularMinimumWidth: 600
+            regularMinimumWidth: 600,
+            panelShare: 0.5,
+            stackedPanelShare: 0.75
         )
 
         /// The measures at `widthClass`.
@@ -124,6 +141,12 @@ extension Theme {
         ///   - sizeClass: The system's horizontal size class where the screen is drawn; nil where it gives none.
         public func widthClass(forWidth width: CGFloat, sizeClass: UserInterfaceSizeClass?) -> WidthClass {
             sizeClass == .compact || !(width >= regularMinimumWidth) ? .compact : .regular
+        }
+
+        /// The share of a screen's height a panel under its main view takes where the theme stacks content, at
+        /// accessibility text sizes, or doesn't: ``stackedPanelShare`` or ``panelShare``, kept from 0 to 1.
+        func panelShare(stacksContent: Bool) -> CGFloat {
+            TokenSafety.share(stacksContent ? stackedPanelShare : panelShare)
         }
 
         /// How many columns a grid takes in `width` points at `widthClass`: as many as fit, each at least the

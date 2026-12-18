@@ -176,7 +176,8 @@ enum LoggedComponent: String, CaseIterable {
     case shareCodeTemplate
     /// ``MediaSendTemplate``: its phase as it appears and goes, each option changed, each item removed, and each send.
     case mediaSendTemplate
-    /// ``PlacePickerTemplate``: its phase as it appears and goes, each place and live length chosen, and each recentre.
+    /// ``PlacePickerTemplate``: its phase as it appears and goes, each place chosen, by its list, each live length
+    /// chosen, and each recentre.
     case placePickerTemplate
 
     /// The category its entries carry, as its events declare it.

@@ -554,6 +554,7 @@ it's made of and what uses it.
 
 - ``PlacePickerTemplate``
 - ``PlacePickerProxy``
+- ``PlacePickerList``
 
 ### Templates: calls
 
