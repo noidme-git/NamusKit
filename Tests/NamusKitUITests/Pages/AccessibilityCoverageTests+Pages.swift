@@ -7,7 +7,8 @@ extension AccessibilityCoverageTests {
     static func pageReading(of sample: PageSample) -> Reading {
         switch sample {
         case .productGrid, .productDetail, .cart, .checkout, .outcome, .profileDetail, .discovery,
-             .requests, .profileEdit, .notifications, .conversation, .inbox, .call, .calls, .info:
+             .requests, .profileEdit, .notifications, .conversation, .inbox, .call, .calls, .info,
+             .settings:
             .element(TemplateFrameLook.frame)
         }
     }

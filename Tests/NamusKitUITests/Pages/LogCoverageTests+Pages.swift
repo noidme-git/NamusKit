@@ -22,6 +22,7 @@ extension LogCoverageTests {
         case .call: .writes(.callTemplate)
         case .calls: .writes(.listTemplate)
         case .info: .writes(.infoTemplate)
+        case .settings: .writes(.settingsTemplate)
         }
     }
 
