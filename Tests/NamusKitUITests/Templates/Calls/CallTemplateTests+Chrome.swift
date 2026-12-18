@@ -1,0 +1,120 @@
+import NamusKitCore
+import NamusKitTesting
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// The call template's chrome: what shows it, hides it and keeps it, through the rules the template keeps and through
+/// the stage's "Show controls", activated as Voice Control does.
+extension CallTemplateTests {
+    @Test("Show controls brings the chrome back and keeps it, with no wait, until a touch starts the wait again")
+    func chromeKeptUntilTouched() {
+        var chrome = CallTemplateLook.Chrome()
+        chrome.idled()
+        #expect(!chrome.isShown)
+        chrome.take(.showControls)
+        #expect(chrome.isShown)
+        #expect(chrome.isKept)
+        #expect(!chrome.waits(hides: true))
+        chrome.touched()
+        #expect(!chrome.isKept)
+        #expect(chrome.waits(hides: true))
+        #expect(!chrome.waits(hides: false), "nothing waits on a call that doesn't hide its chrome")
+    }
+
+    @Test("A tap on the call hides shown chrome at once and brings hidden chrome back, and ends a keep, as a touch")
+    func chromeTapped() {
+        var chrome = CallTemplateLook.Chrome()
+        chrome.take(.tap)
+        #expect(!chrome.isShown, "shown, a tap hides it at once")
+        chrome.take(.tap)
+        #expect(chrome.isShown, "hidden, a tap brings it back")
+        #expect(chrome.waits(hides: true))
+        chrome.take(.showControls)
+        chrome.take(.tap)
+        #expect(!chrome.isShown)
+        #expect(!chrome.isKept, "the tap was a touch")
+        chrome.take(.tap)
+        #expect(chrome.waits(hides: true))
+    }
+
+    @Test("A touch on the header or the controls starts the chrome's wait again; a change of phase shows it")
+    func chromeTouched() {
+        var chrome = CallTemplateLook.Chrome()
+        let before = CallTemplateLook.ChromeWait(hides: true, chrome: chrome)
+        chrome.touched()
+        #expect(CallTemplateLook.ChromeWait(hides: true, chrome: chrome) != before, "a new wait")
+        chrome.idled()
+        chrome.show()
+        #expect(chrome.isShown)
+    }
+
+    @Test("Hidden chrome comes back from Show controls on a call with no stage and no corner, as from a tap anywhere")
+    func hiddenChromeComesBack() async throws {
+        let clock = ManualClock()
+        let drawn = DrawnAccessibility(
+            CallTemplate(phase: .connected, chromeHidesAfter: .seconds(5)) {
+                Text(verbatim: "End")
+            } background: {
+                Color.gray
+            } header: {
+                Text(verbatim: "Asha Rao")
+            }
+            .frame(width: 390, height: 844)
+            .environment(\.viewClock, ViewClock(clock))
+        )
+        // A shown bar is a container, as the frame is, so the bars are counted while hidden.
+        func hiddenBars() -> Int {
+            drawn.applied.filter { $0 == TemplateStageLook.chrome(isShown: false) }.count
+        }
+        func showControls() -> ViewAccessibility? {
+            drawn.applied.first { AccessibilityWords($0).label == "Show controls" }
+        }
+        #expect(hiddenBars() == 0)
+        #expect(showControls()?.isHidden != false, "nothing to bring back while the chrome shows")
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        await settle()
+        drawn.draw()
+        #expect(hiddenBars() == 2, "untouched, the header and the controls hide")
+        #expect(showControls()?.isHidden == false)
+        try drawn.activate { AccessibilityWords($0).label == "Show controls" }
+        await settle()
+        drawn.draw()
+        #expect(hiddenBars() == 0, "Show controls brings both back")
+        #expect(showControls()?.isHidden == true)
+    }
+
+    @Test("Show controls, activated without a touch as Voice Control and Full Keyboard Access do, keeps the chrome")
+    func showControlsKeepsTheChrome() async throws {
+        let clock = ManualClock()
+        let drawn = DrawnAccessibility(
+            CallTemplate(phase: .connected, chromeHidesAfter: .seconds(5)) {
+                Text(verbatim: "End")
+            } background: {
+                Color.gray
+            } header: {
+                Text(verbatim: "Asha Rao")
+            }
+            .frame(width: 390, height: 844)
+            .environment(\.viewClock, ViewClock(clock))
+        )
+        func hiddenBars() -> Int {
+            drawn.applied.filter { $0 == TemplateStageLook.chrome(isShown: false) }.count
+        }
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        await settle()
+        drawn.draw()
+        #expect(hiddenBars() == 2, "untouched, the header and the controls hide")
+        try drawn.activate { AccessibilityWords($0).label == "Show controls" }
+        await settle()
+        drawn.draw()
+        await settle()
+        #expect(clock.sleeperCount == 0, "no wait runs while the chrome is kept")
+        clock.advance(by: .seconds(6))
+        await settle()
+        drawn.draw()
+        #expect(hiddenBars() == 0, "past the idle time, the header and the controls are still there")
+    }
+}

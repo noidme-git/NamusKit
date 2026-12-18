@@ -8,10 +8,10 @@ import Testing
 /// chrome and how it comes back, the notices that stay, the call made small and its name, what it writes as the call
 /// moves on and is made small, and its layout in both directions and landscape.
 ///
-/// A tap can't be made off screen: the stage's tap anywhere runs the same action as its "Show controls", which the
-/// tests activate as Voice Control does. The tap itself is left to a device. The drawn tests on a clock wait for the
-/// template's own wait to start on it, with no time limit: in a whole-suite run, a test on the main actor can wait
-/// minutes for its turn.
+/// A tap can't be made off screen: the drawn tests activate the stage's "Show controls" as Voice Control does, and
+/// what a tap and a touch do is checked through the chrome's rules, the value the template keeps. The tap itself is
+/// left to a device. The drawn tests on a clock wait for the template's own wait to start on it, with no time limit:
+/// in a whole-suite run, a test on the main actor can wait minutes for its turn.
 @MainActor
 struct CallTemplateTests {
     @Test("A call's phases, in the order a call goes through them")
@@ -63,42 +63,6 @@ struct CallTemplateTests {
         #expect(hidden.element == .ignoringParts)
         #expect(AccessibilityWords(hidden).label == "Show controls")
         #expect(TemplateStageLook.showChrome(isChromeShown: true).isHidden)
-    }
-
-    @Test("Hidden chrome comes back from Show controls on a call with no stage and no corner, as from a tap anywhere")
-    func hiddenChromeComesBack() async throws {
-        let clock = ManualClock()
-        let drawn = DrawnAccessibility(
-            CallTemplate(phase: .connected, chromeHidesAfter: .seconds(5)) {
-                Text(verbatim: "End")
-            } background: {
-                Color.gray
-            } header: {
-                Text(verbatim: "Asha Rao")
-            }
-            .frame(width: 390, height: 844)
-            .environment(\.viewClock, ViewClock(clock))
-        )
-        // A shown bar is a container, as the frame is, so the bars are counted while hidden.
-        func hiddenBars() -> Int {
-            drawn.applied.filter { $0 == TemplateStageLook.chrome(isShown: false) }.count
-        }
-        func showControls() -> ViewAccessibility? {
-            drawn.applied.first { AccessibilityWords($0).label == "Show controls" }
-        }
-        #expect(hiddenBars() == 0)
-        #expect(showControls()?.isHidden != false, "nothing to bring back while the chrome shows")
-        await clock.waitForSleepers(count: 1)
-        clock.advance(by: .seconds(5))
-        await settle()
-        drawn.draw()
-        #expect(hiddenBars() == 2, "untouched, the header and the controls hide")
-        #expect(showControls()?.isHidden == false)
-        try drawn.activate { AccessibilityWords($0).label == "Show controls" }
-        await settle()
-        drawn.draw()
-        #expect(hiddenBars() == 0, "Show controls brings both back")
-        #expect(showControls()?.isHidden == true)
     }
 
     @Test("On video the header and the controls fade away, while the notices about the call stay")

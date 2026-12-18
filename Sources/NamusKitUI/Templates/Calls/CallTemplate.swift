@@ -42,9 +42,13 @@ import SwiftUI
 /// ```
 ///
 /// Given `chromeHidesAfter`, as on a video call, the header and controls fade away together once the call is connected
-/// and nobody has touched the screen for that long on the view's clock, and a tap anywhere on the call brings them
-/// back, as "Show controls" does for Voice Control and Full Keyboard Access; they never hide while VoiceOver or Switch
-/// Control runs, or before the call connects. The notices stay.
+/// and nobody has touched them for that long on the view's clock; they never hide while VoiceOver or Switch Control
+/// runs, or before the call connects, and the notices stay. A tap on the call shows and hides them: while they show,
+/// a tap on the video, a notice or the room between the parts hides them at once, and while they're hidden, a tap
+/// anywhere brings them back. A tap on the header or the controls starts the wait again, and a part of the stage with
+/// a tap of its own, such as a button on a participant's tile, keeps its tap and leaves them as they are. While
+/// they're hidden, Voice Control and Full Keyboard Access reach one button, "Show controls", which brings them back to
+/// stay until the next touch, as those move through them with no touch to start the wait again.
 ///
 /// VoiceOver reads the template as a container: the header, the notices, the stage and your camera, then the
 /// controls. The minimized tile is one button, read as "Return to call", then the app's words in it, such as who's on
@@ -55,7 +59,7 @@ import SwiftUI
 /// Don't use it for a call's history, which takes a ``ListTemplate`` of ``CallRow``s.
 ///
 /// - Made of: the template frame, a full-bleed stage with the theme's legibility scrim under its chrome, fading in the
-///   theme's standard motion, which a tap anywhere or its "Show controls" brings back, and
+///   theme's standard motion, which a tap on the call hides and brings back, and its "Show controls" brings back, and
 ///   `snapsToCorners(allowed:corner:)` for your camera and the minimized tile.
 /// - Used by: an app's voice and video call screens.
 public struct CallTemplate<
@@ -72,9 +76,7 @@ public struct CallTemplate<
     private let corner: Corner
     private let tile: Tile
 
-    @State private var isChromeShown = true
-    /// How many times people touched the chrome, each of which starts its wait again.
-    @State private var touches = 0
+    @State private var chrome = CallTemplateLook.Chrome()
     @State private var cornerPlace = ScreenCorner.topTrailing
     @State private var tilePlace = ScreenCorner.bottomTrailing
 
@@ -150,13 +152,13 @@ public struct CallTemplate<
         }
         .onChange(of: hides) { _, hides in
             if !hides {
-                isChromeShown = true
+                chrome.show()
             }
         }
-        .task(id: CallTemplateLook.ChromeWait(hides: hides, isShown: isChromeShown, touches: touches)) {
-            guard hides, isChromeShown, let chromeHidesAfter else { return }
+        .task(id: CallTemplateLook.ChromeWait(hides: hides, chrome: chrome)) {
+            guard chrome.waits(hides: hides), let chromeHidesAfter else { return }
             if await CallTemplateLook.idle(for: chromeHidesAfter, stopwatch: clock.stopwatch()) {
-                isChromeShown = false
+                chrome.idled()
             }
         }
     }
@@ -166,8 +168,8 @@ public struct CallTemplate<
     private func fullCall(chromeHides: Bool) -> some View {
         TemplateScreen(CallTemplateEvents.self) { arrangement in
             TemplateStage(
-                isChromeShown: isChromeShown || !chromeHides,
-                togglesChrome: chromeToggle(hides: chromeHides)
+                isChromeShown: chrome.isShown || !chromeHides,
+                onChromeRequest: chromeRequest(hides: chromeHides)
             ) {
                 background
             } content: {
@@ -177,24 +179,24 @@ public struct CallTemplate<
                     header
                         .padding(.horizontal, arrangement.margin)
                         .padding(.vertical, theme.spacing.small)
-                        .simultaneousGesture(TapGesture().onEnded { touches += 1 })
+                        .simultaneousGesture(TapGesture().onEnded { chrome.touched() })
                 }
             } bottom: {
                 controls
                     .padding(.horizontal, arrangement.margin)
                     .padding(.vertical, theme.spacing.medium)
-                    .simultaneousGesture(TapGesture().onEnded { touches += 1 })
+                    .simultaneousGesture(TapGesture().onEnded { chrome.touched() })
             }
         }
     }
 
-    /// What a tap on the call runs, and "Show controls": shows or hides the chrome where it `hides`, and nothing where
-    /// it doesn't.
-    private func chromeToggle(hides: Bool) -> @MainActor () -> Void {
-        let isChromeShown = $isChromeShown
-        return {
+    /// What the stage asks of the chrome, taken where it `hides`: a tap shows or hides it, and "Show controls" brings
+    /// it back to stay until the next touch. Nothing where it doesn't hide.
+    private func chromeRequest(hides: Bool) -> @MainActor (TemplateStageLook.ChromeRequest) -> Void {
+        let chrome = $chrome
+        return { request in
             if hides {
-                isChromeShown.wrappedValue.toggle()
+                chrome.wrappedValue.take(request)
             }
         }
     }
@@ -240,14 +242,60 @@ public struct CallTemplate<
     }
 }
 
-/// A call's rules: when its chrome hides and how long it waits, and what VoiceOver reads of the call made small, with
-/// its words. Pure value code: it writes nothing to the log.
+/// A call's rules: when its chrome hides and how long it waits, what shows, hides and keeps it, and what VoiceOver
+/// reads of the call made small, with its words. Pure value code: it writes nothing to the log.
 enum CallTemplateLook {
-    /// What the chrome's wait starts again for: whether it may hide at all, whether it shows, and each touch.
+    /// A call's chrome as people move it: whether it shows, whether it's kept until the next touch, and the touches
+    /// that start its wait again. The template keeps one.
+    struct Chrome: Hashable {
+        /// Whether the header and the controls show.
+        private(set) var isShown = true
+        /// Whether the chrome stays until the next touch, as after "Show controls" activated without one.
+        private(set) var isKept = false
+        /// How many times people touched the header or the controls, each of which starts the wait again.
+        private(set) var touches = 0
+
+        /// Whether the chrome waits to hide, on a call that `hides` it: while it shows and isn't kept.
+        func waits(hides: Bool) -> Bool {
+            hides && isShown && !isKept
+        }
+
+        /// Takes what people asked of it on the stage. A tap, a touch, ends a keep and shows hidden chrome or hides
+        /// shown chrome at once; "Show controls", activated without a touch, brings it back and keeps it until the
+        /// next touch.
+        mutating func take(_ request: TemplateStageLook.ChromeRequest) {
+            switch request {
+            case .tap:
+                isKept = false
+                isShown.toggle()
+            case .showControls:
+                isShown = true
+                isKept = true
+            }
+        }
+
+        /// People touched the header or the controls: the wait starts again, and a keep ends.
+        mutating func touched() {
+            touches += 1
+            isKept = false
+        }
+
+        /// The chrome can't hide any more, as the call isn't connected or VoiceOver runs: it shows.
+        mutating func show() {
+            isShown = true
+        }
+
+        /// Nobody touched the call for its idle time: the chrome hides.
+        mutating func idled() {
+            isShown = false
+        }
+    }
+
+    /// What the chrome's wait starts again for: whether it may hide at all, and any change to the chrome, a touch
+    /// included.
     struct ChromeWait: Hashable {
         let hides: Bool
-        let isShown: Bool
-        let touches: Int
+        let chrome: Chrome
     }
 
     /// Whether a call in `phase` hides its chrome once untouched for the app's `idleTime`: only once connected, only

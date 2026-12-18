@@ -10,17 +10,19 @@ import SwiftUI
 /// fades in the theme's standard motion, takes no taps, and VoiceOver skips it; shown, each bar is a group VoiceOver
 /// reads in order, the top bar first and the bottom bar last.
 ///
-/// Where the chrome can hide, the template gives the stage what shows and hides it, and the stage is the one owner of
-/// bringing it back. A tap anywhere on the stage runs it: on the content, on a part of it with no tap of its own, such
-/// as a participant's video, on nothing at all, and where the hidden chrome was; a part with a tap of its own, such as
-/// a button, keeps it. While the chrome is hidden, one button over the media, "Show controls", which Voice Control and
-/// Full Keyboard Access reach, as they reach nothing in the hidden chrome, brings it back.
+/// Where the chrome can hide, the template gives the stage what it asks the chrome for, and the stage is the one owner
+/// of what asks: a tap anywhere on the stage, to show or hide it: on the content, on a part of it with no tap of its
+/// own, such as a participant's video, on nothing at all, and where the hidden chrome was; a part with a tap of its
+/// own, such as a button, keeps it. While the chrome is hidden, one button over the media, "Show controls", which
+/// Voice Control and Full Keyboard Access reach, as they reach nothing in the hidden chrome, asks for it back without
+/// a touch, so the template can keep it until the next touch.
 struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View {
     /// Whether the chrome shows.
     var isChromeShown = true
-    /// What a tap on the stage runs to show or hide the chrome, where it can hide; nil where it can't. Given or nil
-    /// for the stage's life: the taps it takes are part of the stage's structure.
-    var togglesChrome: (@MainActor () -> Void)?
+    /// What the stage asks the template for, where the chrome can hide: a tap, to show or hide it, and "Show
+    /// controls", to bring it back; nil where it can't hide. Given or nil for the stage's life: the taps it takes are
+    /// part of the stage's structure.
+    var onChromeRequest: (@MainActor (TemplateStageLook.ChromeRequest) -> Void)?
     /// The edges the content reaches past the chrome to, under it.
     var contentBleeds: Edge.Set = []
     @ViewBuilder let media: Media
@@ -32,7 +34,7 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
         let isOverMedia = Media.self != EmptyView.self
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .modifier(TemplateStageTaps(toggle: togglesChrome))
+            .modifier(TemplateStageTaps(onRequest: onChromeRequest))
             .ignoresSafeArea(.container, edges: contentBleeds)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if Top.self != EmptyView.self {
@@ -51,8 +53,8 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
             .background {
                 ZStack {
                     media
-                    if let togglesChrome {
-                        TemplateStageShowChrome(isChromeShown: isChromeShown, toggle: togglesChrome)
+                    if let onChromeRequest {
+                        TemplateStageShowChrome(isChromeShown: isChromeShown, onRequest: onChromeRequest)
                     }
                 }
                 .ignoresSafeArea()
@@ -64,14 +66,14 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
 /// stage shows and hides its chrome: an ancestor's tap, so a participant's video, which takes no tap, passes it on, and
 /// a button keeps its own.
 private struct TemplateStageTaps: ViewModifier {
-    let toggle: (@MainActor () -> Void)?
+    let onRequest: (@MainActor (TemplateStageLook.ChromeRequest) -> Void)?
 
     func body(content: Content) -> some View {
-        if let toggle {
+        if let onRequest {
             content
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    toggle()
+                    onRequest(.tap)
                 }
         } else {
             content
@@ -81,22 +83,22 @@ private struct TemplateStageTaps: ViewModifier {
 
 /// The stage's whole area, over its media and under its content and chrome: a tap where the hidden chrome was, or
 /// where the bars leave room, shows or hides the chrome; and while it's hidden, it's "Show controls" to Voice Control
-/// and Full Keyboard Access, which brings it back.
+/// and Full Keyboard Access, which asks for it back.
 private struct TemplateStageShowChrome: View {
     let isChromeShown: Bool
-    let toggle: @MainActor () -> Void
+    let onRequest: @MainActor (TemplateStageLook.ChromeRequest) -> Void
 
     var body: some View {
         let accessibility = TemplateStageLook.showChrome(isChromeShown: isChromeShown)
         Color.clear
             .contentShape(Rectangle())
             .onTapGesture {
-                toggle()
+                onRequest(.tap)
             }
-            .viewAccessibility(accessibility) { (_: TemplateStageLook.Action) in
+            .viewAccessibility(accessibility) { (request: TemplateStageLook.ChromeRequest) in
                 // Only while it's hidden: the button is there for nothing else.
                 if !isChromeShown {
-                    toggle()
+                    onRequest(request)
                 }
             }
     }
@@ -127,12 +129,15 @@ private struct TemplateStageChrome: ViewModifier {
     }
 }
 
-/// What VoiceOver, Voice Control and Full Keyboard Access get of the stage's chrome, and its words.
+/// What the stage asks of its chrome, what VoiceOver, Voice Control and Full Keyboard Access get of it, and its words.
 enum TemplateStageLook {
-    /// What activating the stage's "Show controls" asks for.
-    enum Action: Hashable, Sendable {
-        /// Bring the hidden chrome back.
-        case showChrome
+    /// What the stage asks the template for, where its chrome can hide.
+    enum ChromeRequest: Hashable, Sendable {
+        /// A tap on the stage: show the chrome where it's hidden, and hide it where it shows.
+        case tap
+        /// "Show controls", activated without a touch, as Voice Control and Full Keyboard Access do: bring the hidden
+        /// chrome back. Their people then move through it with no touch to start its wait again.
+        case showControls
     }
 
     /// A bar of the chrome: a group of its parts, read in order while shown, and skipped while hidden.
@@ -149,7 +154,7 @@ enum TemplateStageLook {
             element: .ignoringParts,
             label: .words(.kit(showControlsWords)),
             traits: .isButton,
-            activation: ViewAccessibility.ActionValue(Action.showChrome)
+            activation: ViewAccessibility.ActionValue(ChromeRequest.showControls)
         )
     }
 
