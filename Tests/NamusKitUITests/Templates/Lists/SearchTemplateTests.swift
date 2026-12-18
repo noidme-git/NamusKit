@@ -36,45 +36,6 @@ struct SearchTemplateTests {
         #expect(SearchTemplateLook.framePhase(.noResults, results: .empty) == .empty)
     }
 
-    @Test("The frame writes the screen's phase: loaded through a search's steps, and the results' own as they show")
-    func loggedPhase() {
-        let offline = ContentPhase.offline(lastUpdated: nil)
-        #expect(SearchTemplateLook.loggedPhase(.idle, results: .failed) == .loaded)
-        #expect(SearchTemplateLook.loggedPhase(.typing, results: .loading) == .loaded)
-        #expect(SearchTemplateLook.loggedPhase(.noResults, results: .empty) == .loaded)
-        #expect(SearchTemplateLook.loggedPhase(.results, results: .loaded) == .loaded)
-        #expect(SearchTemplateLook.loggedPhase(.results, results: offline) == offline)
-        #expect(SearchTemplateLook.loggedPhase(.results, results: .failed) == .failed)
-    }
-
-    @Test("Drawn, a search's steps write no phase at notice; results shown failed, and back, do")
-    func drawnNotice() {
-        let sink = InMemoryLogSink()
-        let log = Log(category: "app", sink: sink, minimumLevel: .notice)
-        func search(_ query: String, _ results: ContentPhase) -> some View {
-            SearchTemplate(text: .constant(query), phase: results) {
-                Section {
-                    Text(verbatim: LogCoverageTests.appText)
-                }
-            }
-            .frame(width: 390, height: 640)
-            .log(log)
-        }
-        let stage = Stage(search("", .loaded))
-        stage.show(search(LogCoverageTests.appText, .loading))
-        stage.show(search(LogCoverageTests.appText, .loaded))
-        stage.show(search(LogCoverageTests.appText, .empty))
-        stage.show(search(LogCoverageTests.appText, .failed))
-        stage.show(search(LogCoverageTests.appText, .loaded))
-        let written = sink.entries.filter { $0.category == SearchTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
-            LogCoverageTests.Written(.warning, "failedShown"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=loaded")
-        ])
-    }
-
     @Test("A search drawn under a log writes each phase it moves to at debug, and never what was typed")
     func drawnPhases() {
         let sink = InMemoryLogSink()

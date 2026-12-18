@@ -52,10 +52,10 @@ import SwiftUI
 /// the theme's focus ring. VoiceOver reads the template as a container: the suggestions or the results, each section's
 /// header as a heading, so the rotor moves from section to section, then its rows; a ``SectionHeader`` reads its
 /// title alone as the heading, not its action. The template writes to the log under "ui.search-template": at notice
-/// when it appears and goes, and as the results show offline or failed and come back; at debug each step of the
-/// search, `idle`, `typing`, `results` or `noResults`; at info a scope people chose, by its place among the scopes,
-/// and each result opened, by its section's place and its own. Never what was typed, a scope's title or a result's
-/// words.
+/// when it appears and goes, and as the results show offline or failed and come back, a new search keeping the phase
+/// the last results showed until its own results show; at debug each step of the search, `idle`, `typing`, `results`
+/// or `noResults`; at info a scope people chose, by its place among the scopes, and each result opened, by its
+/// section's place and its own. Never what was typed, a scope's title or a result's words.
 ///
 /// A button the app gives a style of its own keeps it, and its taps aren't written: give a result's button no style.
 ///
@@ -147,16 +147,20 @@ public struct SearchTemplate<
         self.failure = failure()
     }
 
+    /// The screen's phase as the last results left it, which a new search keeps until its own results show.
+    @State private var keptPhase = ContentPhase.loaded
+
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
 
     /// The search screen.
     public var body: some View {
         let searchPhase = SearchTemplateLook.phase(query: text.wrappedValue, results: phase)
+        let screenPhase = SearchTemplateLook.screenPhase(searchPhase, results: phase, kept: keptPhase)
         TemplateFrame(
             SearchTemplateEvents.self,
             phase: SearchTemplateLook.framePhase(searchPhase, results: phase),
-            loggedPhase: SearchTemplateLook.loggedPhase(searchPhase, results: phase),
+            loggedPhase: screenPhase,
             refresh: nil
         ) { arrangement in
             ScrollView {
@@ -198,6 +202,9 @@ public struct SearchTemplate<
         )
         .onChange(of: searchPhase, initial: true) { _, searchPhase in
             SearchTemplateEvents(log: log).searchPhase(searchPhase)
+        }
+        .onChange(of: screenPhase, initial: true) { _, screenPhase in
+            keptPhase = screenPhase
         }
     }
 }
@@ -265,11 +272,17 @@ enum SearchTemplateLook {
         }
     }
 
-    /// What the frame writes at `phase` with the app's `results`: the screen's phase, which a search's own steps don't
-    /// change, since `searchPhase` writes them at debug. Loaded while the suggestions show, while a search runs and
-    /// where it found nothing; where the results show, theirs: loaded, offline or failed.
-    static func loggedPhase(_ phase: SearchTemplatePhase, results: ContentPhase) -> ContentPhase {
-        phase == .results ? results : .loaded
+    /// The screen's phase at `phase` with the app's `results`, given the one the last results left, `kept`: what the
+    /// frame writes, which a search's own steps don't change, since `searchPhase` writes them at debug. Loaded while
+    /// the suggestions show; where the results show, theirs: loaded, offline or failed; and while a search runs or
+    /// where it found nothing, the one the last results left, so a search after results shown offline or failed
+    /// writes nothing until its own results show.
+    static func screenPhase(_ phase: SearchTemplatePhase, results: ContentPhase, kept: ContentPhase) -> ContentPhase {
+        switch phase {
+        case .idle: .loaded
+        case .results: results
+        case .typing, .noResults: kept
+        }
     }
 
     /// What the results report: each result's button or link opened, written to `log` by its place.
