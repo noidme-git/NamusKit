@@ -23,12 +23,12 @@ struct PageShellTests {
             "Product grid", "Product detail", "Cart", "Checkout", "Outcome",
             "Profile detail", "Discovery", "Requests", "Profile edit", "Notifications",
             "Conversation", "Inbox", "Call", "Calls", "Info",
-            "Settings", "Sign in", "Onboarding", "Search"
+            "Settings", "Sign in", "Onboarding", "Search", "Lock"
         ])
         #expect(PageSample.allCases.map(\.folder) == [
             .lists, .details, .lists, .flows, .flows, .details, .media, .lists, .forms, .lists,
             .conversation, .lists, .calls, .lists, .details,
-            .forms, .flows, .flows, .lists
+            .forms, .flows, .flows, .lists, .security
         ])
         #expect(ProductGridState.results.title == "Results")
     }
