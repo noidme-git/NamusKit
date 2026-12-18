@@ -24,6 +24,7 @@ extension View {
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``ParticipantGrid``, ``PaymentMethodRow``, ``PeoplePicker``,
     ///   ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``, ``PreferenceForm``,
     ///   ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``, ``ProfileTile``,
+    ///   ``PromotionList``,
     ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBar``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
     ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
     ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,

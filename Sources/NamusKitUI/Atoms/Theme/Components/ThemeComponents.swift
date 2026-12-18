@@ -268,6 +268,8 @@ extension Theme {
         public var mediaGrid = MediaGridTokens()
         /// How a grid of photo slots lays out its slots.
         public var photoSlotGrid = PhotoSlotGridTokens()
+        /// How a list of offers spaces its parts.
+        public var promotionList = PromotionListTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

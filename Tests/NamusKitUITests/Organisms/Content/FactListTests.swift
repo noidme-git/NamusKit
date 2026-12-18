@@ -56,7 +56,7 @@ struct FactListTests {
 
     @Test("Collapsed, the header offers Show all; shown whole, it offers nothing; each fact reads as its row reads")
     func words() {
-        #expect(String(localized: FactListLook.showAllWords) == "Show all")
+        #expect(String(localized: KitWords.showAll) == "Show all")
         let collapsed = AppliedAccessibilityReading.values(
             in: FactList(String("Specifications"), facts: Self.facts(3, concealing: [1]), collapsedCount: 2)
         )

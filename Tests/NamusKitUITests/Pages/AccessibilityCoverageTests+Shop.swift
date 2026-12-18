@@ -10,4 +10,13 @@ extension AccessibilityCoverageTests {
             target: ButtonChromeLook.labelAccessibility
         )
     }
+
+    /// What VoiceOver gets from one of the shop samples.
+    static func shopReading(of sample: ShopSample) -> Reading {
+        switch sample {
+        case .promotionList:
+            // The title a heading with Show all; each offer one element, then its code's copy button, then View terms.
+            .element(PromotionListLook.offerAccessibility)
+        }
+    }
 }

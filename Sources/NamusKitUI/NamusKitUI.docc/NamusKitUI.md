@@ -304,6 +304,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/componentTokens(_:_:)``
 - ``MediaGridTokens``
 - ``PhotoSlotGridTokens``
+- ``PromotionListTokens``
 
 ### Atoms: colour and contrast
 
@@ -608,6 +609,7 @@ it's made of and what uses it.
 - ``VariantPicker``
 - ``DeliveryCheck``
 - ``ReviewRow``
+- ``PromotionList``
 
 ### Organisms: profiles and requests
 

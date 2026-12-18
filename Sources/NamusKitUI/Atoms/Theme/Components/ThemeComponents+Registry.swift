@@ -142,7 +142,8 @@ extension Theme.Components {
         Registered("locationCard", \.locationCard) { $0.overridden(by: $1) },
         Registered("answerCard", \.answerCard) { $0.overridden(by: $1) },
         Registered("mediaGrid", \.mediaGrid) { $0.overridden(by: $1) },
-        Registered("photoSlotGrid", \.photoSlotGrid) { $0.overridden(by: $1) }
+        Registered("photoSlotGrid", \.photoSlotGrid) { $0.overridden(by: $1) },
+        Registered("promotionList", \.promotionList) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

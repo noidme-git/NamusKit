@@ -151,7 +151,9 @@ struct StringCatalogTests {
         "%lld suggestions",
         // A grid of a person's own photos.
         "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
-        "Hidden from others"
+        "Hidden from others",
+        // A list of offers on an order.
+        "View terms"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

@@ -317,6 +317,7 @@ extension WebsiteGalleryTests {
         "profile.verificationList", "profile.matchBreakdown", "profile.matchBreakdownNoScore",
         "profile.answerCard", "profile.answerCardPoll", "profile.celebrationOverlay",
         "media.mediaGrid", "media.mediaGridSelecting",
-        "profile.photoSlotGrid"
+        "profile.photoSlotGrid",
+        "shop.promotionList"
     ]
 }

@@ -173,4 +173,30 @@ extension LogCoverageTests {
             Written(.info, "reportTapped review=<redacted>")
         ]
     }
+
+    /// What one of the shop samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// `ShopSampleView`.
+    static func shopDuty(of sample: ShopSample) -> Duty {
+        switch sample {
+        case .promotionList: .writes(.promotionList)
+        }
+    }
+
+    /// Shows every offer and opens an offer's terms through the seams Show all and View terms call, and returns what
+    /// they write. A code's copy writes its own.
+    static func drivePromotionList(_ log: Log) -> [Written] {
+        let offers = [
+            Promotion(id: appText, title: Text(verbatim: appText), code: appText, terms: Text(verbatim: appText)),
+            Promotion(id: "second", title: Text(verbatim: appText), terms: Text(verbatim: appText))
+        ]
+        _ = Stage(
+            PromotionList(Text(verbatim: appText), promotions: offers, collapsedCount: 1).frame(width: 360).log(log)
+        )
+        let events = PromotionListEvents(log: log)
+        let motion = ResolvedTheme(theme: .solid, settings: .standard).motion
+        PromotionListLook.showAll(HeldValue(false).binding, revealing: 1, motion: motion, events: events)
+        let opened = HeldValue<Set<Promotion.ID>>([])
+        PromotionListLook.openTerms(of: "second", in: offers, opened: opened.binding, motion: motion, events: events)
+        return [Written(.info, "expanded revealing=1"), Written(.info, "termsOpened index=1")]
+    }
 }

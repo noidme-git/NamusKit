@@ -65,15 +65,6 @@ extension CouponFieldLook {
         )
     }
 
-    /// "Applied": VoiceOver's word after an applied code.
-    static var appliedWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Applied",
-            bundle: #bundle,
-            comment: "VoiceOver's word after a coupon code at checkout: the code is applied to the order."
-        )
-    }
-
     /// "Code applied": what VoiceOver announces once the app applies a code.
     static var codeAppliedWords: LocalizedStringResource {
         LocalizedStringResource(

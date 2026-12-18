@@ -29,6 +29,7 @@ import SwiftUI
 /// - Made of: the words in a text role, and a button in ``TextButtonStyle``, inside room for script marks.
 /// - Used by: ``AnswerCard``'s answers,
 ///   ``FactList``'s words before its facts in a ``ProfileSection``, ``MediaViewer``'s captions,
+///   ``PromotionList``'s terms,
 ///   ``ReviewRow``'s words, and an app's descriptions, profiles and captions.
 public struct ExpandableText: View {
     private let text: Text

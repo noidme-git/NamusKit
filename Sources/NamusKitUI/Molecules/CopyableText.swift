@@ -28,7 +28,8 @@ import SwiftUI
 /// it for long text people read: that's selectable text.
 ///
 /// - Made of: the string in the body text role with every character one width, and an ``IconButton`` that copies it.
-/// - Used by: an app's coupon codes, order and payment references, links to share and account IDs.
+/// - Used by: ``PromotionList``'s codes, and an app's coupon codes, order and payment references, links to share and
+///   account IDs.
 public struct CopyableText: View {
     private let text: String
     private let label: Text?

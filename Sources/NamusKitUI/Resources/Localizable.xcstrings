@@ -3214,7 +3214,7 @@
       }
     },
     "Applied" : {
-      "comment" : "VoiceOver's word after a coupon code at checkout: the code is applied to the order.",
+      "comment" : "An offer or a coupon code in use on the order at checkout: a badge on an offer in a list of offers, and VoiceOver's word after a coupon code applied in its field.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9960,7 +9960,7 @@
       }
     },
     "Show all" : {
-      "comment" : "The button above a list of facts, such as specifications, that shows the ones hidden at first.",
+      "comment" : "The button above a list that shows the items hidden at first: a product's specifications or a profile's facts, or the offers on an order, such as bank discounts and coupons.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11898,6 +11898,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ప్రొఫైల్ చూడండి"
+          }
+        }
+      }
+    },
+    "View terms" : {
+      "comment" : "The button under an offer, such as a bank discount or a coupon, that shows its terms.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View terms"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शर्तें देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விதிமுறைகளைக் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిబంధనలు చూడండి"
           }
         }
       }

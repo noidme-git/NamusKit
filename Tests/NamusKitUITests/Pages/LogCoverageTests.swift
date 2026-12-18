@@ -323,6 +323,7 @@ extension LogCoverageTests {
         case .completionList: driveCompletionList(log)
         case .mediaGrid: driveMediaGrid(log)
         case .photoSlotGrid: drivePhotoSlotGrid(log)
+        case .promotionList: drivePromotionList(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

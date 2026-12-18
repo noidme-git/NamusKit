@@ -120,6 +120,7 @@ extension Theme.Components {
     ///   - answerCard: How the card of a person's answer tints its heart.
     ///   - mediaGrid: How a grid of photos and videos sizes and spaces its tiles.
     ///   - photoSlotGrid: How a grid of photo slots lays out its slots.
+    ///   - promotionList: How a list of offers spaces its parts.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -237,7 +238,8 @@ extension Theme.Components {
         locationCard: LocationCardTokens = LocationCardTokens(),
         answerCard: AnswerCardTokens = AnswerCardTokens(),
         mediaGrid: MediaGridTokens = MediaGridTokens(),
-        photoSlotGrid: PhotoSlotGridTokens = PhotoSlotGridTokens()
+        photoSlotGrid: PhotoSlotGridTokens = PhotoSlotGridTokens(),
+        promotionList: PromotionListTokens = PromotionListTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -356,5 +358,6 @@ extension Theme.Components {
         self.answerCard = answerCard
         self.mediaGrid = mediaGrid
         self.photoSlotGrid = photoSlotGrid
+        self.promotionList = promotionList
     }
 }
