@@ -34,8 +34,8 @@ import SwiftUI
 /// form.
 ///
 /// - Made of: the question in the headline role, a ``TimestampText``, an ``ExpandableText``, a ``VerificationBadge``, a
-///   `Toggle` in the ``ChipToggleStyle`` with a review's Helpful words, buttons in the ``TextButtonStyle``, in a
-///   ``FlowStack``.
+///   `Toggle` in the ``ChipToggleStyle`` saying Helpful as a review's row does, buttons in the ``TextButtonStyle``, in
+///   a ``FlowStack``.
 /// - Used by: an app's product pages and their questions.
 public struct QuestionAnswerRow: View {
     private let question: QuestionSummary
@@ -113,18 +113,11 @@ public struct QuestionAnswerRow: View {
         let offersHelpful = QuestionAnswerRowLook.offersHelpful(question, canVote: canVote)
         let count = QuestionAnswerRowLook.helpfulCount(of: question, isHelpful: isHelpful)
         let more = QuestionAnswerRowLook.moreAnswers(question, canSeeAll: onSeeAllAnswers != nil)
-        if count > 0 {
-            Text(ReviewRowLook.helpfulCountWords(count))
-                .textRole(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        HelpfulCountLine(count: count)
         if offersHelpful || more != nil || onAnswer != nil || onReport != nil {
             FlowStack(spacing: \.small) {
                 if offersHelpful {
-                    Toggle(isOn: QuestionAnswerRowLook.helpful($isHelpful, id: question.id, events: events)) {
-                        Text(ReviewRowLook.helpfulWords)
-                    }
-                    .toggleStyle(.chip)
+                    HelpfulChip(isOn: QuestionAnswerRowLook.helpful($isHelpful, id: question.id, events: events))
                 }
                 if let more {
                     button(.seeAll, Text(QuestionAnswerRowLook.seeAllWords(more)), handler: onSeeAllAnswers, events)

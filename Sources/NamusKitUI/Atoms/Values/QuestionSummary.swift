@@ -25,7 +25,8 @@ public struct QuestionSummary: Sendable, Equatable, Identifiable {
     public var topAnswer: Text?
     /// How many answers it has.
     public var answerCount: Int
-    /// How many people found the top answer helpful.
+    /// How many people found the top answer helpful, leaving out the person reading, whom a row counts while their
+    /// Helpful is on.
     public var helpfulCount: Int
     /// When the question was asked.
     public var date: Date
@@ -40,7 +41,7 @@ public struct QuestionSummary: Sendable, Equatable, Identifiable {
     ///   - question: The question.
     ///   - topAnswer: The answer shown first; none by default.
     ///   - answerCount: How many answers it has; none by default.
-    ///   - helpfulCount: How many found the top answer helpful; none by default.
+    ///   - helpfulCount: How many others found the top answer helpful, leaving out the person reading; none by default.
     ///   - date: When it was asked.
     ///   - answeredBy: What was checked about whoever gave the top answer; nothing by default.
     public init(

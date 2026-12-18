@@ -27,7 +27,7 @@ enum ReviewRowLook {
     /// How many people the review helped, as the row shows it: the others, never fewer than none, and the person
     /// reading while their Helpful is on.
     static func helpfulCount(of review: ReviewSummary, isHelpful: Bool) -> Int {
-        max(review.otherHelpfulCount, 0) + (isHelpful ? 1 : 0)
+        HelpfulLook.count(others: review.otherHelpfulCount, isHelpful: isHelpful)
     }
 
     /// What the row shows for reporting: "Reported" once the person has reported the review, a Report button where
@@ -76,30 +76,6 @@ enum ReviewRowLook {
             events.photoOpened(id: review.id, index: index)
             showPhotos(index)
         }
-    }
-
-    /// "Helpful": the chip a person turns on when a review helped them.
-    static var helpfulWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Helpful",
-            bundle: #bundle,
-            comment: """
-                A chip under a review, or under an answer to a question about a product, that the person turns on \
-                when it helped them, which counts them among the people it helped, and turns off again.
-                """
-        )
-    }
-
-    /// "12 people found this helpful": how many people a review helped, in the form the count needs.
-    static func helpfulCountWords(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(count) people found this helpful",
-            bundle: #bundle,
-            comment: """
-                Under a review, or an answer to a question about a product: how many people said it helped them, the \
-                person reading among them once they have, such as 12 people found this helpful.
-                """
-        )
     }
 
     /// "Report": the button that asks the app to report a review.

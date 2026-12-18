@@ -73,7 +73,7 @@ struct QuestionAnswerRowTests {
         #expect(String(localized: Look.seeAllWords(12)) == "See all 12 answers")
         #expect(String(localized: Look.answerWords) == "Answer")
         #expect(Look.answerWords.key == "question-answer-row.answer")
-        #expect(String(localized: ReviewRowLook.helpfulWords) == "Helpful")
+        #expect(String(localized: HelpfulLook.words) == "Helpful")
         #expect(String(localized: ReviewRowLook.reportWords) == "Report")
     }
 

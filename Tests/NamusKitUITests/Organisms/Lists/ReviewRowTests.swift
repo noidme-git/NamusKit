@@ -53,9 +53,9 @@ struct ReviewRowTests {
         unhelped.otherHelpfulCount = -2
         #expect(ReviewRowLook.helpfulCount(of: unhelped, isHelpful: false) == 0)
         #expect(ReviewRowLook.helpfulCount(of: unhelped, isHelpful: true) == 1)
-        let one = ViewAccessibility.Words.kit(ReviewRowLook.helpfulCountWords(1))
+        let one = ViewAccessibility.Words.kit(HelpfulLook.countWords(1))
         #expect(one.english == "1 person found this helpful")
-        let many = ViewAccessibility.Words.kit(ReviewRowLook.helpfulCountWords(1_204))
+        let many = ViewAccessibility.Words.kit(HelpfulLook.countWords(1_204))
         #expect(many.english == "1,204 people found this helpful")
     }
 
