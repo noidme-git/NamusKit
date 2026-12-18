@@ -187,8 +187,8 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``LockTemplate``, then gone; then taps to unlock, and ends an unlock unlocked, one refused and one
-    /// failed, through the seams its button and its unlock call.
+    /// Draws a ``LockTemplate``, then gone; then taps to unlock, and ends an unlock unlocked, a passcode and a face
+    /// refused, and one failed, through the seams its button and its unlock call.
     static func driveLockTemplate(_ log: Log) -> [Written] {
         func lock(isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
@@ -206,7 +206,9 @@ extension LogCoverageTests {
         let events = LockTemplateEvents(log: log)
         _ = LockTemplateLook.start(.biometrics, isTapped: true, isUnlocking: false, events: events)
         events.unlocked(.biometrics)
-        _ = LockTemplateLook.failures(after: .refused, from: 0, events: events)
+        _ = LockTemplateLook.Refusals()
+            .after(.refused, of: .passcode, events: events)
+            .after(.refused, of: .biometrics, events: events)
         events.unlockFailed(.passcode, LockTestFailure.unavailable)
         return [
             Written(.notice, "appeared phase=loaded"),
@@ -214,7 +216,8 @@ extension LogCoverageTests {
             Written(.notice, "disappeared"),
             Written(.info, "unlockTapped method=biometrics"),
             Written(.info, "unlocked method=biometrics"),
-            Written(.warning, "failedAttempt count=1"),
+            Written(.warning, "failedAttempt method=passcode count=1"),
+            Written(.warning, "failedAttempt method=biometrics count=1"),
             Written(.error, "unlockFailed method=passcode error=LockTestFailure.unavailable")
         ]
     }

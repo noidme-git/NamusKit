@@ -169,8 +169,8 @@ enum LoggedComponent: String, CaseIterable {
     case conversationTemplate
     /// ``OnboardingTemplate``: its phase as it appears and goes, each page it shows, a skip and completing.
     case onboardingTemplate
-    /// ``LockTemplate``: its phase as it appears and goes, locking, each tap to unlock and each unlock, each failed
-    /// attempt, and each failure.
+    /// ``LockTemplate``: its phase as it appears and goes, locking, each tap to unlock and each unlock, each refusal,
+    /// by its method, and each failure.
     case lockTemplate
     /// ``ShareCodeTemplate``: its phase as it appears and goes, each tap on share or scan, and each reset confirmed.
     case shareCodeTemplate
