@@ -8,9 +8,10 @@ extension ZoomableImageTests {
     @Test("It asks the loader for the pixels it draws: its frame's while it fits, twice as many each way at twice")
     func asksForWhatItDraws() async throws {
         let loader = FakeImageLoader(.image)
+        let size = CGSize(width: 300, height: 400)
         let drawn = DrawnAccessibility(
             ZoomableImage(Self.photo)
-                .frame(width: Self.frame.width, height: Self.frame.height)
+                .frame(width: size.width, height: size.height)
                 .environment(\.displayScale, 2)
                 .imageLoader(loader)
         )
@@ -25,6 +26,38 @@ extension ZoomableImageTests {
             drawn.redraw()
         }
         #expect(loader.pixelSizes.last == CGSize(width: 1_200, height: 1_600), "at twice: twice as many each way")
+    }
+
+    /// The picture's reading hears its load only through the stage the picture reports: without it, VoiceOver read a
+    /// photo that had loaded as "Loading" for good, and one that failed never offered Try Again.
+    @Test("A picture that fails to load reads Couldn't load and offers Try Again, which asks the loader again")
+    func failedPicture() async throws {
+        let log = ComponentLog()
+        let loader = FakeImageLoader(.failure)
+        let drawn = DrawnAccessibility(
+            ZoomableImage(Self.photo).frame(width: 300, height: 400).imageLoader(loader).log(log.log)
+        )
+        let failed = ZoomableImageLook.accessibility(
+            zoom: .fit,
+            canDismiss: false,
+            picture: LoadedImageReading(.failed, of: Self.photo, hasLoader: true)
+        )
+        // The load runs in the picture's task, which a yield lets finish; the next drawing shows how it ended.
+        for _ in 0..<20 where !drawn.applied.contains(failed) {
+            await Task.yield()
+            drawn.redraw()
+        }
+        try #require(drawn.applied.contains(failed), "the picture reads its failed load")
+        #expect(AccessibilityWords(failed).label == "A beach, Couldn't load")
+        #expect(AccessibilityWords(failed).actionNames == ["Try Again"])
+        let asked = loader.pixelSizes.count
+        try drawn.performAction(named: "Try Again")
+        for _ in 0..<20 where loader.pixelSizes.count == asked {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the picture again")
+        #expect(log.written.filter { $0.level == .info } == [LogCoverageTests.Written(.info, "retryTapped")])
     }
 
     @Test("A zoom asks for the top of the band it settled in, never past the most it zooms, nor under its frame")
