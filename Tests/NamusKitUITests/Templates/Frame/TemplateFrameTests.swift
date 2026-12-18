@@ -5,8 +5,8 @@ import Testing
 @testable import NamusKitUI
 
 /// What every template shares through the frame and the screen it draws on: the phase and what the log may say of it,
-/// the requests for more, a pull to refresh, the shared entries, the offline bar, the bars' room, and what VoiceOver
-/// gets.
+/// a pull to refresh, the shared entries, the offline bar, the bars' room, and what VoiceOver gets. The requests for
+/// more are the pager's, in its own suite.
 @MainActor
 struct TemplateFrameTests {
     @Test("A phase's kind leaves out an offline phase's date")
@@ -15,28 +15,6 @@ struct TemplateFrameTests {
         #expect(phases.map(\.kind) == [.loading, .loaded, .empty, .failed, .offline])
         #expect(ContentPhase.offline(lastUpdated: Date(timeIntervalSince1970: 1_000)).kind == .offline)
         #expect(ContentPhase.offline(lastUpdated: nil) != .offline(lastUpdated: Date(timeIntervalSince1970: 0)))
-    }
-
-    @Test("The end coming into view asks for more, numbered from 1, never while a request runs, and again once it ends")
-    func pager() async {
-        let sink = InMemoryLogSink()
-        let events = ListTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
-        let gate = LoadGate()
-        let pager = TemplatePager()
-        let first = pager.endAppeared(loadMore: { await gate.load() }, events: events)
-        #expect(first != nil)
-        #expect(pager.isRequesting)
-        // The end comes into view again while the request runs: nothing more.
-        #expect(pager.endAppeared(loadMore: { await gate.load() }, events: events) == nil)
-        gate.open()
-        await first?.value
-        #expect(!pager.isRequesting)
-        // The request brought nothing, so the same count: the end coming into view asks again.
-        _ = await pager.endAppeared(loadMore: { await gate.load() }, events: events)?.value
-        #expect(pager.requests == 2)
-        #expect(gate.started == 2)
-        #expect(gate.cancelled == 0)
-        #expect(sink.entries.map(\.message) == ["loadMoreRequested request=1", "loadMoreRequested request=2"])
     }
 
     @Test("A pull to refresh writes the pull before the app's refresh runs, which it waits on")

@@ -39,9 +39,10 @@ import SwiftUI
 /// Given `selection` and `isEditing`, people choose rows while the app says the list is editing: each row of a
 /// `ForEach` is chosen by its identifier. Editing is the app's flag, as `EditMode` is iOS's alone; the app shows its
 /// own bar for the rows chosen. Given `refresh`, people pull to refresh; give it, or nil, for the screen's life. Given
-/// `loadMore`, the template asks for more each time the end of the rows comes into view, once the request before has
-/// returned; pass nil once there's no more. A section's header and footer line up with its rows. Swipe actions and
-/// context menus are the rows' own, as in any `List`.
+/// `loadMore`, the template asks for more as the end of the rows comes into view, and again as a request returns with
+/// rows while the end is still in view, as a short page leaves it; a request that brings none waits until the end comes
+/// into view again. Pass nil once there's no more. A section's header and footer line up with its rows. Swipe actions
+/// and context menus are the rows' own, as in any `List`.
 ///
 /// VoiceOver reads the template as a container: the filters, the rows in order, then the bar; on a wide screen the
 /// rows' column, then the summary's. At accessibility text sizes the filters and the summary move into the top of
@@ -302,7 +303,7 @@ private struct ListTemplateRows<
                     }
                 }
                 if let loadMore {
-                    TemplateLoadMore<ListTemplateEvents>(pager: pager, loadMore: loadMore)
+                    TemplateLoadMore<ListTemplateEvents>(pager: pager, count: count, loadMore: loadMore)
                         .templateRow(column)
                         .listRowSeparator(.hidden)
                         .selectionDisabled()

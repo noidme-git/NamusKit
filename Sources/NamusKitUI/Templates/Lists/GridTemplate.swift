@@ -29,8 +29,9 @@ import SwiftUI
 /// ```
 ///
 /// Given `refresh`, people pull to refresh; give it, or nil, for the screen's life. Given `loadMore`, the template asks
-/// for more each time the end of the cards comes into view, once the request before has returned; pass nil once
-/// there's no more.
+/// for more as the end of the cards comes into view, and again as a request returns with cards while the end is still
+/// in view, as a short page leaves it; a request that brings none waits until the end comes into view again. Pass nil
+/// once there's no more.
 ///
 /// VoiceOver reads the template as a container: the filters, the header, the cards in reading order, then the bar.
 /// The template writes to the log under "ui.grid-template": at notice when it appears and goes and as its phase
@@ -146,7 +147,7 @@ private struct GridTemplateCards<Items: View, Filters: View, Header: View>: View
                         cards
                     }
                     if let loadMore {
-                        TemplateLoadMore<GridTemplateEvents>(pager: pager, loadMore: loadMore)
+                        TemplateLoadMore<GridTemplateEvents>(pager: pager, count: cards.count, loadMore: loadMore)
                     }
                 }
                 .padding(.vertical, theme.spacing.large)

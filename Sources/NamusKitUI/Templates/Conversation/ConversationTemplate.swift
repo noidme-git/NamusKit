@@ -38,11 +38,12 @@ import SwiftUI
 /// in the same template, give the template that conversation's identity, as with `.id(chat.id)`, so its timeline
 /// opens anew rather than keeping where people were in the last one.
 ///
-/// Older items load at the top without moving what people read: given `loadOlder`, the template asks for more each
-/// time the top comes into view, once the request before has returned, and an item that arrives meanwhile doesn't
-/// cancel it. A scroll dismisses the keyboard as it goes. The ``ConversationProxy`` each item gets scrolls to the
-/// newest, the first unread or any item, with the theme's standard motion. The template leaves the items' direction
-/// alone: each item lines itself up.
+/// Older items load at the top without moving what people read: given `loadOlder`, the template asks for more as the
+/// top comes into view, and again as a request returns with items while the top is still in view, as a short
+/// conversation leaves it; a request that brings none waits until the top comes into view again, and an item that
+/// arrives meanwhile doesn't cancel it. A scroll dismisses the keyboard as it goes. The ``ConversationProxy`` each item
+/// gets scrolls to the newest, the first unread or any item, with the theme's standard motion. The template leaves the
+/// items' direction alone: each item lines itself up.
 ///
 /// VoiceOver reads the template as a container: the banners, the items oldest first, then the composer. The template
 /// writes to the log under "ui.conversation-template": at notice when it appears, its phase changes and it goes; at
@@ -274,7 +275,7 @@ private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Foo
     private func itemStack(proxy: ConversationProxy<ItemID>) -> some View {
         LazyVStack(spacing: 0) {
             if let loadOlder {
-                TemplateLoadMore<ConversationTemplateEvents>(pager: pager, loadMore: loadOlder)
+                TemplateLoadMore<ConversationTemplateEvents>(pager: pager, count: items.count, loadMore: loadOlder)
             }
             ForEach(items, id: \.self) { id in
                 item(id, proxy)
