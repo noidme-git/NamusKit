@@ -179,6 +179,12 @@ struct OngoingCall: Equatable {
         phase == .reconnecting || others.contains { $0.video == .paused } ? "Poor connection" : nil
     }
 
+    /// The conversation the call made small sits over: the one with who the call is with at `now`, or a new one with
+    /// nothing in it where the person hasn't written to them.
+    func conversation(at now: Date) -> SampleChat {
+        SampleChats.chats(at: now).first { $0.id == subject.id } ?? SampleChat(subject: subject, messages: [])
+    }
+
     /// Whether the person may make the call small: while it goes on.
     var canMinimize: Bool {
         !isMinimized && phase != .incoming && phase != .ended

@@ -36,7 +36,7 @@ struct CallPage: View {
     var body: some View {
         ZStack {
             if call.isMinimized {
-                ConversationPage(chat: SampleChats.chat(call.subject.id, at: now))
+                ConversationPage(chat: call.conversation(at: now))
                     .safeAreaInset(edge: .top, spacing: 0) {
                         bar
                     }

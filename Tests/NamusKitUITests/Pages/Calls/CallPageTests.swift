@@ -116,6 +116,14 @@ struct CallPageTests {
         #expect(call.phase == .ended)
     }
 
+    @Test("Made small, the call sits over its own conversation, or a new one with someone the person hasn't written to")
+    func conversationUnderTheBar() {
+        #expect(OngoingCall(.minimized, now: now).conversation(at: now).id == SampleChats.featured.id)
+        let farhan = OngoingCall(.ringing, now: now).conversation(at: now)
+        #expect(farhan.subject == .person(SampleChats.contact("c102")))
+        #expect(farhan.messages.isEmpty)
+    }
+
     @Test("A call from a conversation rings the person, or everyone in the group, with video where asked")
     func calling() {
         let voice = OngoingCall(calling: .person(SampleChats.contact("c102")), hasVideo: false)
