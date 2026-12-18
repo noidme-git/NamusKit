@@ -19,6 +19,7 @@ extension LogCoverageTests {
         case .notifications: .writes(.listTemplate)
         case .conversation: .writes(.conversationTemplate)
         case .inbox: .writes(.listTemplate)
+        case .call: .writes(.callTemplate)
         }
     }
 

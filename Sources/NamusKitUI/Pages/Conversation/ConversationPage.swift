@@ -4,7 +4,7 @@ import SwiftUI
 /// the first unread item under the line that counts them; who's typing at its foot; the person or group in the
 /// navigation bar; a warning in a stranger's conversation; and the composer, which replies, edits, records a voice
 /// message, or says why the person can't write. Selecting items puts Delete, which asks first, in the composer's
-/// place.
+/// place. The bar's buttons start a video or a voice call.
 ///
 /// It fills the conversation template with ``ChatItem``s in ``Bubble``s, ``InlineNotice``s for its notes, its days and
 /// the unread line, a ``TypingIndicator``, a ``PersonTitle``, a ``Banner`` in the bar style, a ``Composer`` with a
@@ -17,6 +17,8 @@ struct ConversationPage: View {
     /// Whether the send button holds the recording, with a finger or locked: it sends it then, and the recording bar
     /// offers no Send of its own.
     @State private var sendButtonRecords = false
+    /// The call the person started from the bar; nil while they haven't.
+    @State private var call: ConversationCall?
 
     @Environment(\.calendar) private var calendar
     @Environment(\.resolvedTheme) private var theme
@@ -80,6 +82,19 @@ struct ConversationPage: View {
         }
         .navigationTitle(Text(verbatim: thread.subject.title))
         .toolbarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { call = .video } label: {
+                    Label { Text(verbatim: "Video call") } icon: { Image(systemName: "video") }
+                }
+                Button { call = .voice } label: {
+                    Label { Text(verbatim: "Voice call") } icon: { Image(systemName: "phone") }
+                }
+            }
+        }
+        .navigationDestination(item: $call) { call in
+            CallPage(calling: thread.subject, hasVideo: call == .video)
+        }
         .confirmationDialog(Text(verbatim: deleteQuestion), isPresented: $asksToDelete, titleVisibility: .visible) {
             Button(String("Delete for Me"), role: .destructive) { perform(.deleteSelected) }
             Button(String("Cancel"), role: .cancel) {}
@@ -215,6 +230,12 @@ struct ConversationPage: View {
     private func perform(_ action: ChatAction) {
         thread.perform(action, at: .now)
     }
+}
+
+/// A call started from a conversation's bar.
+private enum ConversationCall: Hashable {
+    case voice
+    case video
 }
 
 #Preview("Conversation") {
