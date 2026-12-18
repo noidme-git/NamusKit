@@ -183,6 +183,7 @@ struct GridTemplateTests {
         #expect(filters.lowerBound == card.lowerBound)
     }
 
+    #if os(macOS)
     @Test(
         "At accessibility text sizes the filters stay on screen while the cards load, are none or failed, above them",
         arguments: [ContentPhase.loading, .empty, .failed]
@@ -197,14 +198,14 @@ struct GridTemplateTests {
         } failure: {
             TemplateDrawing.bar(ComponentDirection.red)
         }
-        .frame(width: 390, height: 640)
         .environment(\.dynamicTypeSize, .accessibility5)
-        let pixels = try TemplateDrawing.draw(grid)
+        let pixels = try TemplateDrawing.drawInWindow(grid, size: CGSize(width: 390, height: 640))
         let filters = try #require(pixels.rowSpan(showing: ComponentDirection.blue), "\(phase): no filters")
         guard phase != .loading else { return }
         let content = try #require(pixels.rowSpan(showing: ComponentDirection.red), "\(phase): no app content")
         #expect(filters.upperBound < content.lowerBound, "\(phase)")
     }
+    #endif
 
     @Test("A card is the width between the margins, less the gutters, shared by the columns")
     func cardWidth() {

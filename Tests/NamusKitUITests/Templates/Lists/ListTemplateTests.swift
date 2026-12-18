@@ -166,7 +166,6 @@ struct ListTemplateTests {
         let filters = try #require(filtered.rowSpan(showing: ComponentDirection.blue))
         #expect(filters.lowerBound == firstRow.lowerBound)
     }
-    #endif
 
     @Test(
         "At accessibility text sizes the filters stay on screen while the rows load, are none or failed, above them",
@@ -182,14 +181,14 @@ struct ListTemplateTests {
         } failure: {
             TemplateDrawing.bar(ComponentDirection.red)
         }
-        .frame(width: 390, height: 640)
         .environment(\.dynamicTypeSize, .accessibility5)
-        let pixels = try TemplateDrawing.draw(list)
+        let pixels = try TemplateDrawing.drawInWindow(list, size: CGSize(width: 390, height: 640))
         let filters = try #require(pixels.rowSpan(showing: ComponentDirection.blue), "\(phase): no filters")
         guard phase != .loading else { return }
         let content = try #require(pixels.rowSpan(showing: ComponentDirection.red), "\(phase): no app content")
         #expect(filters.upperBound < content.lowerBound, "\(phase)")
     }
+    #endif
 
     @Test("Rows are chosen only while the app says the list is editing: outside it a tap runs the row's own action")
     func choosesOnlyWhileEditing() {

@@ -66,7 +66,7 @@ struct ConversationTemplateTests {
         #expect(atNewest.asked == 0, "with nothing unread it opens at the newest, where the button stays hidden")
     }
 
-    @Test("An item that arrives while older items load neither cancels the request nor starts another")
+    @Test("An item that arrives while older items load neither cancels the request nor starts another until it ends")
     func olderRequestRunsOn() async {
         let sink = InMemoryLogSink()
         let gate = LoadGate()
@@ -78,18 +78,23 @@ struct ConversationTemplateTests {
             .frame(width: 390, height: 844)
             .log(Log(category: "app", sink: sink, minimumLevel: .debug))
         }
+        func requests() -> [String] {
+            sink.entries.filter { entry in
+                entry.category == ConversationTemplateEvents.category && entry.message.hasPrefix("loadMoreRequested")
+            }
+            .map(\.message)
+        }
         let stage = Stage(conversation([1, 2]))
         await settle()
         stage.show(conversation([1, 2, 3]))
         await settle()
+        #expect(requests() == ["loadMoreRequested request=1"], "none while the first runs")
         gate.open()
         await settle()
-        let requests = sink.entries
-            .filter { $0.category == ConversationTemplateEvents.category && $0.message.hasPrefix("loadMoreRequested") }
-            .map(\.message)
-        #expect(requests == ["loadMoreRequested request=1"])
-        #expect(gate.started == 1)
-        #expect(gate.finished == 1)
+        // The first came back with an item more and the top still in view: the follow-up, which brings nothing.
+        #expect(requests() == ["loadMoreRequested request=1", "loadMoreRequested request=2"])
+        #expect(gate.started == 2)
+        #expect(gate.finished == 2)
         #expect(gate.cancelled == 0)
     }
 
