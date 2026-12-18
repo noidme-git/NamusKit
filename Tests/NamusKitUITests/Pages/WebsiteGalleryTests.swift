@@ -324,7 +324,8 @@ extension WebsiteGalleryTests {
         "shop.installmentPlanPicker",
         "shop.categoryTile",
         "media.thumbnailStrip",
-        "display.cartRowChoosing"
+        "display.cartRowChoosing",
+        "shop.collectionCard"
     ]
 }
 #endif

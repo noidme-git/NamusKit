@@ -194,6 +194,7 @@ extension LogCoverageTests {
         case .questionAnswerRow: .writes(.questionAnswerRow)
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
         case .categoryTile: .writes(.categoryTile)
+        case .collectionCard: .writes(.collectionCard)
         }
     }
 
@@ -307,5 +308,16 @@ extension LogCoverageTests {
         )
         CategoryTileLook.open(events: CategoryTileEvents(log: log)) {}
         return [Written(.info, "opened")]
+    }
+
+    /// Draws a ``CollectionCard`` named with the app's text, then opens it and shares it through the seams its buttons
+    /// call, and returns what it writes.
+    static func driveCollectionCard(_ log: Log) -> [Written] {
+        let card = CollectionCard(Text(verbatim: appText), count: 3, covers: [], onOpen: {}, onShare: {})
+        _ = Stage(card.frame(width: 160).log(log))
+        let events = CollectionCardEvents(log: log)
+        CollectionCardLook.open(events: events) {}
+        CollectionCardLook.share(events: events) {}
+        return [Written(.info, "opened"), Written(.info, "shareTapped")]
     }
 }

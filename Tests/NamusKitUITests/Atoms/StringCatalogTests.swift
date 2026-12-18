@@ -162,7 +162,9 @@ struct StringCatalogTests {
         "%lld months", "%lld payments", "%@ a month", "%@ every %@", "%@ a year", "No interest", "Interest",
         "Not available for this purchase",
         // A row of photos and videos under a heading.
-        "See all"
+        "See all",
+        // A card of a collection of saved things.
+        "%lld items", "Shared", "Private", "Share"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

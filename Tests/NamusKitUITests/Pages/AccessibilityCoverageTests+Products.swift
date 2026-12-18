@@ -29,6 +29,9 @@ extension AccessibilityCoverageTests {
         case .categoryTile:
             // Each tile one button read by its title; the first selected, as the category shown.
             .element(CategoryTileLook.accessibility(isSelected: true))
+        case .collectionCard:
+            // Each card one button read by its words, its covers hidden; Share a button of its own.
+            .element(CollectionCardLook.cardAccessibility)
         }
     }
 }

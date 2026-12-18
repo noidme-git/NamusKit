@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
-/// plans, a question about a product, and a shop's categories.
+/// plans, a question about a product, a shop's categories, and a person's saved collections.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
     case questionAnswerRow
     case installmentPlanPicker
     case categoryTile
+    case collectionCard
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -43,6 +44,13 @@ struct ShopSampleView: View {
                 CategoryTile(String("Shoes"), image: nil, isSelected: true) {}
                 CategoryTile(String("Home and kitchen"), image: nil) {}
                 CategoryTile(String("Books"), image: nil) {}
+            }
+            .frame(width: Self.width)
+        case .collectionCard:
+            // A shared list with Share, and a private one with no covers yet, which shows the placeholder.
+            HStack(alignment: .top) {
+                CollectionCard(String("Birthday ideas"), count: 12, covers: [], isShared: true) {} onShare: {}
+                CollectionCard(String("Kitchen"), count: 1, covers: []) {}
             }
             .frame(width: Self.width)
         }

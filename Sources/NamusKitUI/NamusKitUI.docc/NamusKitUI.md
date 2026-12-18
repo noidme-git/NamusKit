@@ -310,6 +310,7 @@ it's made of and what uses it.
 - ``InstallmentPlanPickerTokens``
 - ``CategoryTileTokens``
 - ``ThumbnailStripTokens``
+- ``CollectionCardTokens``
 
 ### Atoms: colour and contrast
 
@@ -620,6 +621,7 @@ it's made of and what uses it.
 - ``QuestionAnswerRow``
 - ``InstallmentPlanPicker``
 - ``CategoryTile``
+- ``CollectionCard``
 
 ### Organisms: profiles and requests
 

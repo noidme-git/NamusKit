@@ -22,7 +22,8 @@ import SwiftUI
 /// Don't use it for a long list: it lays out every view at once, so a long one belongs in a `List` or a lazy grid.
 ///
 /// - Made of: a SwiftUI `Layout`, spaced by the theme's spacing; the views are the caller's.
-/// - Used by: ``AddressCard``, ``CartRow``'s controls, ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
+/// - Used by: ``AddressCard``, ``CartRow``'s controls, ``CollectionCard``'s count,
+///   ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
 ///   presence line, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``, and an app's chips, tags,
 ///   swatches and filters.
 public struct FlowStack<Content: View>: View {

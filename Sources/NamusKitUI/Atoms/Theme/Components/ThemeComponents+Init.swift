@@ -126,6 +126,7 @@ extension Theme.Components {
     ///   - installmentPlanPicker: How an installment plan picker lays out a plan: the space between its row's lines.
     ///   - categoryTile: How a category tile is drawn: its padding, the space under its picture, the picture's shape.
     ///   - thumbnailStrip: How a strip of photos and videos under a heading sizes and spaces its pictures.
+    ///   - collectionCard: How a collection's card spaces its words and its covers.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -249,7 +250,8 @@ extension Theme.Components {
         questionAnswerRow: QuestionAnswerRowTokens = QuestionAnswerRowTokens(),
         installmentPlanPicker: InstallmentPlanPickerTokens = InstallmentPlanPickerTokens(),
         categoryTile: CategoryTileTokens = CategoryTileTokens(),
-        thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens()
+        thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
+        collectionCard: CollectionCardTokens = CollectionCardTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -374,5 +376,6 @@ extension Theme.Components {
         self.installmentPlanPicker = installmentPlanPicker
         self.categoryTile = categoryTile
         self.thumbnailStrip = thumbnailStrip
+        self.collectionCard = collectionCard
     }
 }

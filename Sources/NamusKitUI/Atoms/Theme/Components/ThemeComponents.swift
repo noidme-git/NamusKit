@@ -280,6 +280,8 @@ extension Theme {
         public var categoryTile = CategoryTileTokens()
         /// How a strip of photos and videos under a heading sizes and spaces its pictures.
         public var thumbnailStrip = ThumbnailStripTokens()
+        /// How a collection's card spaces its words and its covers.
+        public var collectionCard = CollectionCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

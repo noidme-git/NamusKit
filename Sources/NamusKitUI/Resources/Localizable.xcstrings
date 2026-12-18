@@ -1120,6 +1120,83 @@
         }
       }
     },
+    "%lld items" : {
+      "comment" : "Under the name of a collection of saved things, such as a wishlist or a shortlist: how many things it holds. The one form is for a single item.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld आइटम"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld आइटम"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பொருள்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பொருட்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld అంశం"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld అంశాలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld left" : {
       "comment" : "How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card people swipe through, such as Highlight, that people can use a limited number of times; and the words beside an allowance, such as likes or contacts a person may view. The one form is for a single one.",
       "localizations" : {
@@ -8857,6 +8934,35 @@
         }
       }
     },
+    "Private" : {
+      "comment" : "Under the name of a collection of saved things, such as a wishlist: only its owner sees it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "निजी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தனிப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రైవేట్"
+          }
+        }
+      }
+    },
     "Protected" : {
       "comment" : "VoiceOver's name for the lock beside a message's time: the message is protected, such as one that can be seen only once or can't be forwarded.",
       "localizations" : {
@@ -10322,6 +10428,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పంపడం విఫలమైంది"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "comment" : "A verb: the name of the button on the card of a collection of saved things, such as a wishlist, that shares the collection with other people.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शेयर करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகிர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "షేర్ చేయండి"
+          }
+        }
+      }
+    },
+    "Shared" : {
+      "comment" : "Under the name of a collection of saved things, such as a wishlist: other people see it too.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "साझा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகிரப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "భాగస్వామ్యం చేయబడింది"
           }
         }
       }
