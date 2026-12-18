@@ -148,7 +148,10 @@ struct StringCatalogTests {
         // How well something matches what a person asked for.
         "%lld of %lld match", "Hides the criteria", "Shows the criteria",
         // A list of completions floating by a field.
-        "%lld suggestions"
+        "%lld suggestions",
+        // A grid of a person's own photos.
+        "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
+        "Hidden from others"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -207,7 +210,9 @@ struct StringCatalogTests {
         "match-status.matches": "Matches", "match-status.differs": "Doesn't match",
         "match-status.unknown": "Not known",
         // The button on a person's answer that starts a comment on it: "Comment" is also a noun.
-        "answer-card.comment": "Comment"
+        "answer-card.comment": "Comment",
+        // A photo's menu item that takes it off a profile, and the badge on the main photo: "Main" alone is ambiguous.
+        "photo-slot.remove": "Remove", "photo-slot.main": "Main"
     ]
 
     let catalog: StringCatalog

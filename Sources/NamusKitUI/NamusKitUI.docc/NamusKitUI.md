@@ -303,6 +303,7 @@ it's made of and what uses it.
 - ``AnswerCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 - ``MediaGridTokens``
+- ``PhotoSlotGridTokens``
 
 ### Atoms: colour and contrast
 
@@ -621,6 +622,7 @@ it's made of and what uses it.
 - ``MatchBreakdown``
 - ``AnswerCard``
 - ``CelebrationOverlay``
+- ``PhotoSlotGrid``
 
 ### Organisms: finding
 

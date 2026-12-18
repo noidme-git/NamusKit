@@ -45,6 +45,10 @@ extension AccessibilityCoverageTests {
         case .celebrationOverlay:
             // A group VoiceOver stays inside: the faces by name, the title as a heading, the line, then the actions.
             .element(CelebrationOverlayLook.accessibility(canEscape: true))
+        case .photoSlotGrid:
+            // Each photo a button read by its place, main and hidden, with its menu's actions by name; each upload's
+            // control its own button; then "Add Photo"; the empty slots skipped.
+            .element(PhotoSlotGridLook.addAccessibility)
         }
     }
 }

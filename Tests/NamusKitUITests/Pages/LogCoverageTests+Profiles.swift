@@ -29,7 +29,40 @@ extension LogCoverageTests {
             .writes(.answerCard)
         case .celebrationOverlay:
             .writes(.celebrationOverlay)
+        case .photoSlotGrid:
+            .writes(.photoSlotGrid)
         }
+    }
+
+    /// Draws a ``PhotoSlotGrid`` whose third photo's upload then fails, which it writes, then adds, moves, makes the
+    /// main one, hides, tries again and removes photos through the seams its menu, its overlay and VoiceOver's actions
+    /// call, and returns what it writes. Its overlays write their own.
+    static func drivePhotoSlotGrid(_ log: Log) -> [Written] {
+        let photos = HeldValue([
+            PhotoSlotGrid.Photo(id: appText, image: ImageReference(id: appText)),
+            PhotoSlotGrid.Photo(id: "second", image: ImageReference(id: appText)),
+            PhotoSlotGrid.Photo(id: "third", image: ImageReference(id: appText), upload: .transferring(progress: nil))
+        ])
+        func grid() -> some View {
+            PhotoSlotGrid(photos.binding, maximum: 4, offersConcealing: true, onAdd: {}, onRetry: { _ in })
+                .frame(width: 300)
+                .log(log)
+        }
+        let stage = Stage(grid())
+        photos.value[2].upload = .failed
+        stage.show(grid())
+        let events = PhotoSlotGridEvents(log: log)
+        PhotoSlotGridLook.add(events: events) {}
+        for action in [PhotoSlotGridLook.Action.moveLater, .makeMain, .conceal, .retry, .remove] {
+            PhotoSlotGridLook.perform(action, on: appText, photos: photos.binding, events: events) { _ in }
+        }
+        return [
+            Written(.warning, "uploadFailed slot=2"),
+            Written(.info, "addTapped"),
+            Written(.info, "reordered from=0 to=1"), Written(.info, "mainSet slot=1"),
+            Written(.info, "privacyChanged slot=0 isConcealed=true"), Written(.info, "retryTapped slot=0"),
+            Written(.info, "removed slot=0")
+        ]
     }
 
     /// Shows a ``CelebrationOverlay`` and takes it away, which it writes, then taps its actions through the seams its

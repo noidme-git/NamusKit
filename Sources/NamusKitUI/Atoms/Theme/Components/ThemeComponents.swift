@@ -266,6 +266,8 @@ extension Theme {
         public var answerCard = AnswerCardTokens()
         /// How a grid of photos and videos sizes and spaces its tiles.
         public var mediaGrid = MediaGridTokens()
+        /// How a grid of photo slots lays out its slots.
+        public var photoSlotGrid = PhotoSlotGridTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

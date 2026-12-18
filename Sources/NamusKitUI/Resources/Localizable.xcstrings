@@ -3010,6 +3010,35 @@
         }
       }
     },
+    "Add Photo" : {
+      "comment" : "The button in the first free place among a profile's or a listing's photos: adds a photo there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படம் சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో జోడించు"
+          }
+        }
+      }
+    },
     "Add details to send your report." : {
       "comment" : "Under the details field of a form that reports a person or a listing, when the app asks for details and the person tried to send it without any.",
       "localizations" : {
@@ -5707,6 +5736,35 @@
         }
       }
     },
+    "Hidden from others" : {
+      "comment" : "Read by VoiceOver after a photo on a person's profile that other people don't see.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden from others"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दूसरों से छिपा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மற்றவர்களிடமிருந்து மறைக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇతరుల నుండి దాచబడింది"
+          }
+        }
+      }
+    },
     "Hidden profile" : {
       "comment" : "A person's tile in a grid of profiles, such as those who liked the person, while the app keeps the profile hidden: shown under a lock in place of the name and photo, and read by VoiceOver.",
       "localizations" : {
@@ -5732,6 +5790,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "దాచిన ప్రొఫైల్"
+          }
+        }
+      }
+    },
+    "Hide From Others" : {
+      "comment" : "A menu item on a photo on a person's profile: other people no longer see it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide From Others"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दूसरों से छिपाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மற்றவர்களிடமிருந்து மறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇతరుల నుండి దాచు"
           }
         }
       }
@@ -6461,6 +6548,35 @@
         }
       }
     },
+    "Make Main Photo" : {
+      "comment" : "A menu item on a photo on a profile or a listing: makes it the first, main photo.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make Main Photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मुख्य फ़ोटो बनाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முதன்மைப் புகைப்படமாக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రధాన ఫోటోగా చేయి"
+          }
+        }
+      }
+    },
     "Mark as verified" : {
       "comment" : "The button under a security code that people tap once they've compared it with the other person's and it matched.",
       "localizations" : {
@@ -6766,6 +6882,64 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Move Earlier" : {
+      "comment" : "A menu item on a photo on a profile or a listing: moves it one place earlier.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Earlier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहले ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்னே நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ముందుకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move Later" : {
+      "comment" : "A menu item on a photo on a profile or a listing: moves it one place later.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Later"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बाद में ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பின்னே நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వెనక్కు జరుపు"
           }
         }
       }
@@ -9868,6 +10042,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫలితాలను చూపించు"
+          }
+        }
+      }
+    },
+    "Show to Others" : {
+      "comment" : "A menu item on a profile's photo hidden from other people: shows it to them again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show to Others"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दूसरों को दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மற்றவர்களுக்குக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇతరులకు చూపించు"
           }
         }
       }
@@ -13280,6 +13483,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పేజీ"
+          }
+        }
+      }
+    },
+    "photo-slot.main" : {
+      "comment" : "A short badge on the first photo of a profile or a listing: the main photo, the one shown first.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मुख्य"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முதன்மை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రధాన"
+          }
+        }
+      }
+    },
+    "photo-slot.remove" : {
+      "comment" : "A menu item on a photo on a profile or a listing: takes the photo off it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తీసివేయి"
           }
         }
       }

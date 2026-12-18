@@ -264,6 +264,9 @@ enum LoggedComponent: String, CaseIterable {
     /// ``MediaGrid``: each section's heading as it shows, a request for more, and each item opened or ticked, by its
     /// place.
     case mediaGrid
+    /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
+    /// or tried again, by its slot; each failed upload.
+    case photoSlotGrid
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -389,6 +392,7 @@ enum LoggedComponent: String, CaseIterable {
         case .celebrationOverlay: CelebrationOverlayEvents.category
         case .completionList: CompletionListEvents.category
         case .mediaGrid: MediaGridEvents.category
+        case .photoSlotGrid: PhotoSlotGridEvents.category
         }
     }
 }

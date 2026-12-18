@@ -29,6 +29,7 @@ import SwiftUI
 ///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,
 ///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``ParticipantTile``, ``PermissionPrompt``,
 ///   ``PhoneField``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``ProfileCard``, ``ProfileTile``,
+///   ``PhotoSlotGrid``,
 ///   ``QuoteBar``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,
 ///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,
 ///   ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``,

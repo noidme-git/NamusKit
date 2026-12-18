@@ -52,6 +52,7 @@ extension View {
     ///   ``MediaGrid``,
     ///   ``MediaControls``, ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
     ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``,
+    ///   ``PhotoSlotGrid``,
     ///   ``ProductGallery``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``, ``RatingBreakdown``,
     ///   ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``, ``SearchField``,
     ///   ``SecurityCodeCard``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeStamp``,

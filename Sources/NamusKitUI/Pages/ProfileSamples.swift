@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
 /// its row, a profile's tile, card, photo gallery and sections, the safety menu, a person's own checks, how well a
-/// profile matches what a person asked for, a person's answers to questions, and the moment two people match.
+/// profile matches what a person asked for, a person's answers to questions, the moment two people match, and the
+/// grid of photos a person puts on their own profile.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -24,6 +25,7 @@ enum ProfileSample: String, CaseIterable {
     case answerCard
     case answerCardPoll
     case celebrationOverlay
+    case photoSlotGrid
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -163,8 +165,18 @@ struct ProfileSampleView: View {
                 secondary: BarAction(String("Keep browsing")) {}
             )
             .frame(width: Self.barWidth, height: Self.celebrationHeight)
+        case .photoSlotGrid:
+            PhotoSlotGrid(.constant(Self.ownPhotos), maximum: 6, offersConcealing: true, onAdd: {}, onRetry: { _ in })
+                .frame(width: Self.barWidth)
         }
     }
+
+    /// A person's own photos: the main one, one hidden from others, and one whose upload failed.
+    private static let ownPhotos = [
+        PhotoSlotGrid.Photo(id: "beach", image: ImageReference(id: "sample-beach")),
+        PhotoSlotGrid.Photo(id: "hills", image: ImageReference(id: "sample-hills"), isConcealed: true),
+        PhotoSlotGrid.Photo(id: "river", image: ImageReference(id: "sample-river"), upload: .failed)
+    ]
 
     /// A phone's screen less its bars, which the celebration fills.
     private static let celebrationHeight: CGFloat = 560

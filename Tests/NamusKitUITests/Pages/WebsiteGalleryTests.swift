@@ -316,6 +316,7 @@ extension WebsiteGalleryTests {
         "profile.profileCard", "profile.profileCardShort",
         "profile.verificationList", "profile.matchBreakdown", "profile.matchBreakdownNoScore",
         "profile.answerCard", "profile.answerCardPoll", "profile.celebrationOverlay",
-        "media.mediaGrid", "media.mediaGridSelecting"
+        "media.mediaGrid", "media.mediaGridSelecting",
+        "profile.photoSlotGrid"
     ]
 }
