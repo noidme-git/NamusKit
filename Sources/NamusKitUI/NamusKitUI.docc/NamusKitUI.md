@@ -307,6 +307,7 @@ it's made of and what uses it.
 - ``PromotionListTokens``
 - ``SlotPickerTokens``
 - ``QuestionAnswerRowTokens``
+- ``InstallmentPlanPickerTokens``
 
 ### Atoms: colour and contrast
 
@@ -614,6 +615,7 @@ it's made of and what uses it.
 - ``PromotionList``
 - ``SlotPicker``
 - ``QuestionAnswerRow``
+- ``InstallmentPlanPicker``
 
 ### Organisms: profiles and requests
 

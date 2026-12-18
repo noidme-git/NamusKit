@@ -19,6 +19,7 @@ extension View {
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
     ///   ``DeliveryCheck``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``, ``FileCard``,
     ///   ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``, ``LocationCard``,
+    ///   ``InstallmentPlanPicker``,
     ///   ``MatchBreakdown``, ``MatchHighlightText``,
     ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``ParticipantGrid``, ``PaymentMethodRow``, ``PeoplePicker``,

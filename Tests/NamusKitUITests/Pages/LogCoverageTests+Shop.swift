@@ -181,6 +181,7 @@ extension LogCoverageTests {
         case .promotionList: .writes(.promotionList)
         case .slotPicker: .writes(.slotPicker)
         case .questionAnswerRow: .writes(.questionAnswerRow)
+        case .installmentPlanPicker: .writes(.installmentPlanPicker)
         }
     }
 
@@ -257,5 +258,32 @@ extension LogCoverageTests {
             Written(.info, "answerTapped question=<redacted>"),
             Written(.info, "reportTapped question=<redacted>")
         ]
+    }
+
+    /// Draws an ``InstallmentPlanPicker`` titled with the app's text, with a plan identified with the app's text that
+    /// isn't open to this purchase, then chooses a plan through the seam its choice group calls, and returns what it
+    /// writes.
+    static func driveInstallmentPlanPicker(_ log: Log) -> [Written] {
+        let price = Price(amount: 1_000, currencyCode: "INR")
+        let plans = [
+            InstallmentPlan(id: "open", paymentCount: 3, payment: price, interest: price, total: price),
+            InstallmentPlan(
+                id: appText,
+                paymentCount: 6,
+                payment: price,
+                interest: price,
+                total: price,
+                isEligible: false
+            )
+        ]
+        _ = Stage(
+            InstallmentPlanPicker(Text(verbatim: appText), plans: plans, selection: .constant(nil))
+                .frame(width: 360)
+                .log(log)
+        )
+        let selection = HeldValue<InstallmentPlan.ID?>(nil)
+        let events = InstallmentPlanPickerEvents(log: log)
+        InstallmentPlanPickerLook.choose("open", in: plans, selection: selection.binding, events: events)
+        return [Written(.debug, "ineligibleShown count=1"), Written(.info, "planChosen payments=3")]
     }
 }

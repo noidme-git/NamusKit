@@ -320,6 +320,7 @@ extension WebsiteGalleryTests {
         "profile.photoSlotGrid",
         "shop.promotionList",
         "shop.slotPicker",
-        "shop.questionAnswerRow"
+        "shop.questionAnswerRow",
+        "shop.installmentPlanPicker"
     ]
 }

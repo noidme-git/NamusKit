@@ -274,6 +274,8 @@ extension Theme {
         public var slotPicker = SlotPickerTokens()
         /// How a question's row lays out: the space between its question, answer and buttons.
         public var questionAnswerRow = QuestionAnswerRowTokens()
+        /// How an installment plan picker lays out a plan: the space between its row's lines.
+        public var installmentPlanPicker = InstallmentPlanPickerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

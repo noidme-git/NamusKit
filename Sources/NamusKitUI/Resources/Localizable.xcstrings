@@ -30,6 +30,64 @@
         }
       }
     },
+    "%@ a month" : {
+      "comment" : "What each payment of a monthly installment plan is, such as ₹1,250 a month.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a month"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति माह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாதம் %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నెలకు %@"
+          }
+        }
+      }
+    },
+    "%@ a year" : {
+      "comment" : "The yearly interest rate of a plan to pay in installments, such as 15% a year.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a year"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति वर्ष"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஆண்டுக்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సంవత్సరానికి %@"
+          }
+        }
+      }
+    },
     "%@ away" : {
       "comment" : "How far away someone or something is, in whole units: 3 km away.",
       "localizations" : {
@@ -55,6 +113,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ దూరంలో"
+          }
+        }
+      }
+    },
+    "%@ every %@" : {
+      "comment" : "What each payment of an installment plan is and how often it falls, such as ₹25 every 14 days. The second value is the interval, written as the language writes one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ every %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हर %2$@ में %1$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒவ்வொரு %2$@ க்கும் %1$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రతి %2$@కు %1$@"
           }
         }
       }
@@ -1110,6 +1197,83 @@
         }
       }
     },
+    "%lld months" : {
+      "comment" : "The name of a plan to pay for a purchase in monthly installments, such as 6 months.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld month"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld months"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld महीना"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld महीने"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மாதம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மாதங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld నెల"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld నెలలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld more" : {
       "comment" : "VoiceOver's reading of a count of the things there's no room to show, such as 2 more: the chip after a message's reactions, and the count over the last tile of an album of photos and videos. The one form is for a single one.",
       "localizations" : {
@@ -1706,6 +1870,83 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%2$lld లో %1$lld సరిపోలాయి"
+          }
+        }
+      }
+    },
+    "%lld payments" : {
+      "comment" : "The name of a plan to pay for a purchase in installments that don't fall monthly, such as 4 payments, one every 14 days.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld payment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld payments"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld भुगतान"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld भुगतान"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld கட்டணம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld கட்டணங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld చెల్లింపు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld చెల్లింపులు"
+                }
+              }
+            }
           }
         }
       }
@@ -6287,6 +6528,35 @@
         }
       }
     },
+    "Interest" : {
+      "comment" : "The label of the interest a plan to pay in installments charges in all, such as Interest ₹300.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interest"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ब्याज"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வட்டி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వడ్డీ"
+          }
+        }
+      }
+    },
     "It goes to %@." : {
       "comment" : "In a question asked before a link opens: the website it really goes to, such as example.com.",
       "localizations" : {
@@ -7292,6 +7562,35 @@
         }
       }
     },
+    "No interest" : {
+      "comment" : "A badge on a plan to pay in installments whose interest is waived or refunded, so the person pays no more than the price.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No interest"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कोई ब्याज नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வட்டி இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వడ్డీ లేదు"
+          }
+        }
+      }
+    },
     "No rating" : {
       "comment" : "VoiceOver's value for stars people rate something with, before they've chosen any.",
       "localizations" : {
@@ -7433,6 +7732,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఏమీ మిగలలేదు"
+          }
+        }
+      }
+    },
+    "Not available for this purchase" : {
+      "comment" : "Under a plan to pay in installments that the person can't choose for what they're buying.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available for this purchase"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इस खरीद के लिए उपलब्ध नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த வாங்குதலுக்குக் கிடைக்காது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ కొనుగోలుకు అందుబాటులో లేదు"
           }
         }
       }
@@ -11284,7 +11612,7 @@
       }
     },
     "Total" : {
-      "comment" : "The label of what an order costs in all, under the lines of its price.",
+      "comment" : "The label of what an order costs in all, under the lines of its price; or of what a plan to pay in installments costs in all, interest included.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

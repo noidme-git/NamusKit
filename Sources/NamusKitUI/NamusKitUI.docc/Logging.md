@@ -166,6 +166,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.promotion-list` | ``PromotionList`` | `expanded` at info, with how many offers Show all revealed; `termsOpened` at info, with the offer's place; a code's copy writes its own; never an offer's words, code or identifier |
 | `ui.slot-picker` | ``SlotPicker`` | `dayChosen` and `slotChosen` at info, each with its place; `fullChosen` at warning, with the full window's place, as a person tries to choose it or as the chosen one fills up; its chip groups write their own taps; never a window's identifier, hours or fee |
 | `ui.question-answer-row` | ``QuestionAnswerRow`` | `helpfulToggled` at info, with whether it's on; `allAnswersTapped`, `answerTapped` and `reportTapped` at info; each with the question's identifier redacted; never the question, its answer or who gave it |
+| `ui.installment-plan-picker` | ``InstallmentPlanPicker`` | `planChosen` at info, with how many payments the plan takes; `ineligibleShown` at debug, with how many plans show as not to be chosen; its choice group writes its own taps; never an amount, a rate or an identifier |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

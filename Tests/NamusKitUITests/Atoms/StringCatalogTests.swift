@@ -157,7 +157,10 @@ struct StringCatalogTests {
         // A choice of a delivery, pickup or appointment window.
         "Full",
         // A question about a product, with its top answer.
-        "No answers yet", "See all %lld answers"
+        "No answers yet", "See all %lld answers",
+        // A choice of plans to pay in installments.
+        "%lld months", "%lld payments", "%@ a month", "%@ every %@", "%@ a year", "No interest", "Interest",
+        "Not available for this purchase"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

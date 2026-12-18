@@ -145,7 +145,8 @@ extension Theme.Components {
         Registered("photoSlotGrid", \.photoSlotGrid) { $0.overridden(by: $1) },
         Registered("promotionList", \.promotionList) { $0.overridden(by: $1) },
         Registered("slotPicker", \.slotPicker) { $0.overridden(by: $1) },
-        Registered("questionAnswerRow", \.questionAnswerRow) { $0.overridden(by: $1) }
+        Registered("questionAnswerRow", \.questionAnswerRow) { $0.overridden(by: $1) },
+        Registered("installmentPlanPicker", \.installmentPlanPicker) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

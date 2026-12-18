@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The samples of the components about buying and orders: the offers on an order, its delivery slot, and a question
-/// about a product.
+/// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
+/// plans, and a question about a product.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
     case questionAnswerRow
+    case installmentPlanPicker
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -32,8 +33,42 @@ struct ShopSampleView: View {
                 onReport: {}
             )
             .frame(width: Self.width)
+        case .installmentPlanPicker:
+            InstallmentPlanPicker(String("Pay in installments"), plans: Self.plans, selection: .constant("3"))
+                .frame(width: Self.width)
         }
     }
+
+    /// Three monthly plans, the shortest chosen with its interest waived, and the longest not open to this purchase.
+    static let plans: [InstallmentPlan] = {
+        let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
+        return [
+            InstallmentPlan(
+                id: "3",
+                paymentCount: 3,
+                payment: rupees(2_500),
+                interest: rupees(0),
+                total: rupees(7_500),
+                isInterestWaived: true
+            ),
+            InstallmentPlan(
+                id: "6",
+                paymentCount: 6,
+                payment: rupees(1_300),
+                interest: rupees(300),
+                annualInterestRate: Decimal(string: "0.15"),
+                total: rupees(7_800)
+            ),
+            InstallmentPlan(
+                id: "12",
+                paymentCount: 12,
+                payment: rupees(680),
+                interest: rupees(660),
+                total: rupees(8_160),
+                isEligible: false
+            )
+        ]
+    }()
 
     /// A question a buyer answered, with more answers behind it, that has helped twelve people and the person reading.
     static let question = QuestionSummary(

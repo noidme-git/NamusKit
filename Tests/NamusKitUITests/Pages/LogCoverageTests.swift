@@ -326,6 +326,7 @@ extension LogCoverageTests {
         case .promotionList: drivePromotionList(log)
         case .slotPicker: driveSlotPicker(log)
         case .questionAnswerRow: driveQuestionAnswerRow(log)
+        case .installmentPlanPicker: driveInstallmentPlanPicker(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

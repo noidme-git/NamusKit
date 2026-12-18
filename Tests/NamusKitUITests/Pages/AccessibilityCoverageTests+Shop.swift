@@ -23,6 +23,9 @@ extension AccessibilityCoverageTests {
         case .questionAnswerRow:
             // The question and its day one heading; then the answer, the badge, the count, Helpful and the buttons.
             .element(QuestionAnswerRowLook.questionAccessibility)
+        case .installmentPlanPicker:
+            // A choice group named by the title; each plan one button, read whole, selected while it's chosen.
+            .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Pay in installments")))
         }
     }
 }

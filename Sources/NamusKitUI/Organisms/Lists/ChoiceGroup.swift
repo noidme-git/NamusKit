@@ -42,6 +42,7 @@ import SwiftUI
 ///   ``Separator``s on the card `surface(_:)`, under the title in a text role, with a ``TextMarkRoom``.
 /// - Used by: ``FacetSection``, ``ReportForm``'s reasons, and an app's payment, delivery slot, address and report
 ///   pickers.
+///   ``InstallmentPlanPicker`` lists its plans as one.
 public struct ChoiceGroup<Option: Identifiable, Row: View>: View {
     private let title: Text
     private let options: [Option]
