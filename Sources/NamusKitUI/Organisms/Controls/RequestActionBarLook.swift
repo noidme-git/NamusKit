@@ -17,6 +17,20 @@ enum RequestActionBarLook {
     /// The actions a person is led to: sending, accepting and reminding. Declining and withdrawing come second.
     private static let leading: [RequestAction] = [.send, .accept, .remind]
 
+    /// "Save", keyed as the bar's: the bookmark that keeps the person among those saved to look at again. The English
+    /// alone also names keeping a message's edit, ``KitWords/save``, which other languages may say otherwise.
+    static var saveWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "request-action-bar.save",
+            defaultValue: "Save",
+            bundle: #bundle,
+            comment: """
+                The name of the bookmark on the bar of actions about a request, such as an interest or an invitation, \
+                that keeps the person among those saved to look at again later, as a shortlist does.
+                """
+        )
+    }
+
     /// The buttons for a request at `status`, of the `offered` actions that apply to it: the leading one as the
     /// primary and a declining or withdrawing one as the secondary, or that one alone as the primary. While the app
     /// works on an action, that action alone, as the primary, which waits.

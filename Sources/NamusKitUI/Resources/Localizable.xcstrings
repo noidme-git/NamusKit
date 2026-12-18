@@ -14066,6 +14066,35 @@
         }
       }
     },
+    "preference-form.save" : {
+      "comment" : "The button at the foot of a form of preferences, such as who a person wants to meet, that keeps the changes made to them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
     "product-card.save" : {
       "comment" : "The name of the heart on a product's card, and of its menu item and VoiceOver action, that keeps the product among the person's saved products, as a wishlist does.",
       "localizations" : {
@@ -14178,6 +14207,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఆడియో రికార్డ్ చేస్తున్నారు…"
+          }
+        }
+      }
+    },
+    "request-action-bar.save" : {
+      "comment" : "The name of the bookmark on the bar of actions about a request, such as an interest or an invitation, that keeps the person among those saved to look at again later, as a shortlist does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
           }
         }
       }

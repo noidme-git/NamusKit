@@ -152,4 +152,13 @@ struct PreferenceFormTests {
             PreferenceFormTokens().overridden(by: PreferenceFormTokens(spacing: 4)) == PreferenceFormTokens(spacing: 4)
         )
     }
+
+    /// Its button said the kit's "Save", which main gave to keeping a message's edit, so no language could say the
+    /// two apart.
+    @Test("Its Save is the form's own word, keyed apart from the message editor's")
+    func saveIsTheForms() {
+        #expect(PreferenceFormLook.saveWords.key == "preference-form.save")
+        #expect(String(localized: PreferenceFormLook.saveWords) == "Save")
+        #expect(PreferenceFormLook.saveWords.key != KitWords.save.key)
+    }
 }

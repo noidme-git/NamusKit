@@ -226,7 +226,10 @@ struct StringCatalogTests {
         // A photo's menu item that takes it off a profile, and the badge on the main photo: "Main" alone is ambiguous.
         "photo-slot.remove": "Remove", "photo-slot.main": "Main",
         // The button under a question that starts the person's answer: "Answer" is also what a call's button says.
-        "question-answer-row.answer": "Answer"
+        "question-answer-row.answer": "Answer",
+        // A request bar's bookmark, which keeps a person to look at again, and a form's button that keeps changed
+        // preferences: the English of a product's heart and of a message's edit, which other languages may say apart.
+        "request-action-bar.save": "Save", "preference-form.save": "Save"
     ]
 
     let catalog: StringCatalog

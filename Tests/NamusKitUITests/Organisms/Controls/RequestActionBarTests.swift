@@ -203,6 +203,15 @@ struct RequestActionBarTests {
         let custom = RequestActionBarMetrics(RequestActionBarTokens(spacing: 20), in: theme)
         #expect(custom.spacing == TokenSafety.length((20 * theme.density.scale).rounded()))
     }
+
+    /// The bookmark said the kit's "Save", which main gave to keeping a message's edit, so no language could say the
+    /// two apart.
+    @Test("The bookmark's Save is the bar's own word, keyed apart from the message editor's")
+    func saveIsTheBars() {
+        #expect(RequestActionBarLook.saveWords.key == "request-action-bar.save")
+        #expect(String(localized: RequestActionBarLook.saveWords) == "Save")
+        #expect(RequestActionBarLook.saveWords.key != KitWords.save.key)
+    }
 }
 
 /// A failure the app's request action throws, as a network call does: declared at the top level, so the log names it

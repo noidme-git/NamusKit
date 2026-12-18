@@ -169,7 +169,7 @@ public struct RequestActionBar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let isSaved {
                 Toggle(isOn: isSaved) {
-                    Text(KitWords.save)
+                    Text(RequestActionBarLook.saveWords)
                 }
                 .toggleStyle(.symbol("bookmark"))
             }
