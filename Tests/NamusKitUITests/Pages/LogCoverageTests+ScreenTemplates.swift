@@ -146,7 +146,7 @@ extension LogCoverageTests {
         events.keptToNewest(isOn: false)
         events.jumped(target: .newest)
         events.keptToNewest(isOn: true)
-        TemplatePager().endAppeared(loadMore: {}, events: events)
+        TemplatePager().endAppeared(count: 0, loadMore: {}, events: events)
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),

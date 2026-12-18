@@ -52,7 +52,7 @@ extension LogCoverageTests {
         stage.show(list(.failed, rows: 5, isShown: false))
         let events = ListTemplateEvents(log: log)
         pull(events)
-        TemplatePager().endAppeared(loadMore: {}, events: events)
+        TemplatePager().endAppeared(count: 0, loadMore: {}, events: events)
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
