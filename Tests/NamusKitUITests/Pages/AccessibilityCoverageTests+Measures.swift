@@ -80,7 +80,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the media samples.
-    static func mediaReading(of sample: MediaSample) -> Reading {
+    static func mediaReading(of sample: MediaSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .shutterButton:
             .control(
@@ -128,6 +128,17 @@ extension AccessibilityCoverageTests {
         case .mediaGridSelecting:
             // Each tile one button joining its thumbnail's words, selected while it's ticked.
             .element(MediaGridLook.tileAccessibility(isSelecting: true, isSelected: true))
+        case .thumbnailStrip:
+            // The title and count one heading, See all a button by its words, then each picture its own button, read
+            // by its kind and its place; the samples have no loader, so each picture reads as still loading.
+            .element(
+                ThumbnailStripLook.accessibility(
+                    GalleryItemReading(MediaSampleView.album(5)[0], stage: .loading, hasLoader: false),
+                    at: 0,
+                    of: 5,
+                    isSelected: false
+                )
+            )
         }
     }
 

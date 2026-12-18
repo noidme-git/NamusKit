@@ -277,6 +277,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case installmentPlanPicker
     /// ``CategoryTile``: a person opening it.
     case categoryTile
+    /// ``ThumbnailStrip``: each picture opened, by its place, and See all.
+    case thumbnailStrip
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -408,6 +410,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .questionAnswerRow: QuestionAnswerRowEvents.category
         case .installmentPlanPicker: InstallmentPlanPickerEvents.category
         case .categoryTile: CategoryTileEvents.category
+        case .thumbnailStrip: ThumbnailStripEvents.category
         }
     }
 }

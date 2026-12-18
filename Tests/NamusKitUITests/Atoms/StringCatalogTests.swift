@@ -160,7 +160,9 @@ struct StringCatalogTests {
         "No answers yet", "See all %lld answers",
         // A choice of plans to pay in installments.
         "%lld months", "%lld payments", "%@ a month", "%@ every %@", "%@ a year", "No interest", "Interest",
-        "Not available for this purchase"
+        "Not available for this purchase",
+        // A row of photos and videos under a heading.
+        "See all"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

@@ -34,6 +34,7 @@ import SwiftUI
 ///   ``QuoteBar``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,
 ///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,
 ///   ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``,
+///   ``ThumbnailStrip``'s video marks,
 ///   ``TimestampLine``, ``VariantPicker``, ``VerificationBadge``, ``VerificationList``, ``VoiceClipPlayer``,
 ///   ``ThresholdNote``'s and
 ///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, `fieldSurface(isFocused:isInvalid:)`,

@@ -322,7 +322,8 @@ extension WebsiteGalleryTests {
         "shop.slotPicker",
         "shop.questionAnswerRow",
         "shop.installmentPlanPicker",
-        "shop.categoryTile"
+        "shop.categoryTile",
+        "media.thumbnailStrip"
     ]
 }
 #endif

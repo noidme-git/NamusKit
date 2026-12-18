@@ -51,7 +51,9 @@ extension View {
     ///   ``ProductCard``, ``ProductGallery``, ``PromotionList``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``,
     ///   ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``,
     ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
-    ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``,
+    ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``,
+    ///   ``ThumbnailStrip``,
+    ///   ``TimestampLine``, ``Toast``, ``TransferOverlay``,
     ///   ``TypingIndicator``, ``VerificationList``, ``VoiceClipPlayer``,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`, `concealed(_:label:)`,
     ///   `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.

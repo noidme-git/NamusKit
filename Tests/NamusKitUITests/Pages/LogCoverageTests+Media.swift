@@ -199,4 +199,17 @@ extension LogCoverageTests {
             Written(.debug, "needsMore sections=2")
         ]
     }
+
+    /// Draws a ``ThumbnailStrip`` titled with the app's text, its item named by it, then opens the picture and asks
+    /// for all of them through the seams its row and heading call, and returns what it writes. Its heading and its
+    /// picture write their own.
+    static func driveThumbnailStrip(_ log: Log) -> [Written] {
+        let items = [GalleryItem(id: appText, image: ImageReference(id: appText))]
+        let strip = ThumbnailStrip(Text(verbatim: appText), items: items, onOpen: { _ in }, onSeeAll: {})
+        _ = Stage(strip.frame(width: 300).log(log))
+        let events = ThumbnailStripEvents(log: log)
+        ThumbnailStripLook.open(0, in: items, events: events) { _ in }
+        ThumbnailStripLook.seeAll(events: events) {}
+        return [Written(.info, "thumbnailTapped index=0"), Written(.info, "seeAllTapped")]
+    }
 }

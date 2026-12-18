@@ -91,7 +91,7 @@ public struct ReviewRow: View {
                 ExpandableText(words)
             }
             if !review.photos.isEmpty {
-                ThumbnailStrip(
+                ThumbnailRow(
                     items: review.photos,
                     selection: nil,
                     side: metrics.photoSide,

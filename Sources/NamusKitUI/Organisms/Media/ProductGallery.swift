@@ -84,7 +84,7 @@ public struct ProductGallery: View {
                 }
             }
             if items.count > 1 {
-                ThumbnailStrip(
+                ThumbnailRow(
                     items: items,
                     selection: shown,
                     side: metrics.thumbnailSide,

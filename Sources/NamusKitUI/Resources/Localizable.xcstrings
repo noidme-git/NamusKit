@@ -9988,6 +9988,35 @@
         }
       }
     },
+    "See all" : {
+      "comment" : "The button beside the heading of a row of photos and videos, such as a conversation's \"Media, links and docs\" or a profile's photos, that opens all of them on a screen of their own.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See all"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सभी देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைத்தையும் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్నీ చూడండి"
+          }
+        }
+      }
+    },
     "See all %lld answers" : {
       "comment" : "A button under the top answer to a question about a product, which shows all its answers, such as See all 4 answers.",
       "localizations" : {

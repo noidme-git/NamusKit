@@ -168,6 +168,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.question-answer-row` | ``QuestionAnswerRow`` | `helpfulToggled` at info, with whether it's on; `allAnswersTapped`, `answerTapped` and `reportTapped` at info; each with the question's identifier redacted; never the question, its answer or who gave it |
 | `ui.installment-plan-picker` | ``InstallmentPlanPicker`` | `planChosen` at info, with how many payments the plan takes; `ineligibleShown` at debug, with how many plans show as not to be chosen; its choice group writes its own taps; never an amount, a rate or an identifier |
 | `ui.category-tile` | ``CategoryTile`` | `opened` at info; never its title or its picture |
+| `ui.thumbnail-strip` | ``ThumbnailStrip`` | `thumbnailTapped` at info, with the picture's place among those it shows; `seeAllTapped` at info; its heading writes its own action, and each picture its loads and retries; never its title, an item's identifier or what a picture shows |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's

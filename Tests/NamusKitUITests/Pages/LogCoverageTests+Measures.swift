@@ -42,6 +42,7 @@ extension LogCoverageTests {
         case .mediaViewer, .mediaViewerViewOnce: .writes(.mediaViewer)
         case .mediaMosaic, .mediaMosaicThree: .writes(.mediaMosaic)
         case .mediaGrid, .mediaGridSelecting: .writes(.mediaGrid)
+        case .thumbnailStrip: .writes(.thumbnailStrip)
         }
     }
 

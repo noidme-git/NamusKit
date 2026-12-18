@@ -278,6 +278,8 @@ extension Theme {
         public var installmentPlanPicker = InstallmentPlanPickerTokens()
         /// How a category tile is drawn: its padding, the space under its picture, the picture's shape.
         public var categoryTile = CategoryTileTokens()
+        /// How a strip of photos and videos under a heading sizes and spaces its pictures.
+        public var thumbnailStrip = ThumbnailStripTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

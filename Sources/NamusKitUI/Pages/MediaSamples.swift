@@ -3,8 +3,8 @@ import SwiftUI
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
 /// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; photos full screen,
-/// with their bars, and a view-once photo alone; albums of three and of six; and a conversation's photos and videos by
-/// month, opening or selecting.
+/// with their bars, and a view-once photo alone; albums of three and of six; a conversation's photos and videos by
+/// month, opening or selecting; and its latest under a heading that counts them all, with See all.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -26,6 +26,7 @@ enum MediaSample: String, CaseIterable {
     case mediaMosaicThree
     case mediaGrid
     case mediaGridSelecting
+    case thumbnailStrip
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -88,6 +89,15 @@ struct MediaSampleView: View {
         case .mediaGridSelecting:
             MediaGrid(Self.months, selection: .constant(["album-1"])) { _ in }
                 .frame(width: Self.width + 80)
+        case .thumbnailStrip:
+            ThumbnailStrip(
+                Text(verbatim: "Media, links and docs"),
+                count: 24,
+                items: Self.album(5),
+                onOpen: { _ in },
+                onSeeAll: {}
+            )
+            .frame(width: Self.width + 80)
         }
     }
 

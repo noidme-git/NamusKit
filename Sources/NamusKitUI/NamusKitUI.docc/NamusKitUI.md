@@ -309,6 +309,7 @@ it's made of and what uses it.
 - ``QuestionAnswerRowTokens``
 - ``InstallmentPlanPickerTokens``
 - ``CategoryTileTokens``
+- ``ThumbnailStripTokens``
 
 ### Atoms: colour and contrast
 
@@ -578,6 +579,7 @@ it's made of and what uses it.
 - ``MediaViewerAction``
 - ``MediaMosaic``
 - ``MediaGrid``
+- ``ThumbnailStrip``
 
 ### Organisms: calls
 
