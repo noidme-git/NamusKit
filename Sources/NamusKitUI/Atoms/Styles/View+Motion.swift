@@ -44,8 +44,7 @@ extension View {
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
     /// - Used by: ``JumpButton``, ``ReactionPicker``, ``TypingIndicator``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`, ``ConversationTemplate``'s
-    ///   jump button, ``PlacePickerTemplate``'s map, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps, and an
-    ///   app's views that come and go.
+    ///   jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps, and an app's views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }
