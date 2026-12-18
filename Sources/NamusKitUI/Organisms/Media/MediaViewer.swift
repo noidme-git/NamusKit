@@ -6,10 +6,12 @@ import SwiftUI
 ///
 /// The app gives the items, as ``MediaViewerItem``s, and the index of the one showing, which moves both ways: a swipe
 /// or the page indicator changes it, and the app may set it. A photo is a ``ZoomableImage``; a video is the app's own
-/// player, from `video`, or, without one, its frame as a photo. Over them, a bar at the top holds the X button, the
-/// item's author and date, and "View once" on a view-once item; a bar at the bottom holds its caption, cut to a few
-/// lines with "Read more", and the app's ``MediaViewerAction``s. A protected or a view-once item offers none of the
-/// actions that take it out of the app; a view-once item shows alone, with no other a swipe away.
+/// player, from `video`, or, without one, its frame as a photo; a hidden video, one the person may not see yet, shows
+/// with its lock as a hidden photo does, never in the app's player. The background reaches under the status bar and
+/// the home indicator. Over them, a bar at the top holds the X button, the item's author and date, and "View once" on
+/// a view-once item; a bar at the bottom holds its caption, cut to a few lines with "Read more", and the app's
+/// ``MediaViewerAction``s. A protected or a view-once item offers none of the actions that take it out of the app; a
+/// view-once item shows alone, with no other a swipe away.
 ///
 /// ```swift
 /// .fullScreenCover(item: $viewing) { start in
@@ -124,7 +126,8 @@ public struct MediaViewer<Video: View>: View {
             }
         }
         .motion(.standard, value: showsChrome)
-        .surface(.background)
+        // Under the status bar and the home indicator too, so the presenter's background never shows as a band.
+        .surface(.background, extendingInto: .all)
         .viewAccessibility(MediaViewerLook.accessibility) { (_: MediaViewerLook.Action) in
             MediaViewerLook.dismiss(.escape, events: events, onDismiss: onDismiss)
         }
@@ -157,8 +160,8 @@ extension MediaViewer where Video == EmptyView {
     }
 }
 
-/// One page of a media viewer: the app's player for a video, where the app gives one, else the picture to zoom into,
-/// which a swipe down closes. A tap on it hides the bars, or shows them again.
+/// One page of a media viewer: the app's player for a video, where the app gives one and the person may see it, else
+/// the picture to zoom into, which a swipe down closes. A tap on it hides the bars, or shows them again.
 struct MediaViewerPage<Video: View>: View {
     /// What the page shows.
     let item: MediaViewerItem
@@ -173,7 +176,8 @@ struct MediaViewerPage<Video: View>: View {
 
     var body: some View {
         Group {
-            if item.media.kind.isVideo, playsVideo {
+            // The gallery item's one rule: a video the person may not see yet never plays, even with the app's player.
+            if item.media.opening(canPlayVideo: playsVideo) == .playVideo {
                 video(item)
             } else {
                 ZoomableImage(item.media.image, preview: item.media.preview, onDismiss: close)

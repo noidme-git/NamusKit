@@ -135,6 +135,44 @@ struct MediaViewerTests {
         #expect(photo.contains(zoomable(Self.items[0])))
     }
 
+    /// The page asked only whether the item was a video, so a hidden video, one the person may not see yet, went to
+    /// the app's player.
+    @Test("A hidden video never goes to the app's player: it shows as a hidden picture, read as Hidden")
+    func hiddenVideo() {
+        let marker = ViewAccessibility.reading(.given(Text(verbatim: "The app's player")))
+        let hidden = MediaViewerItem(GalleryItem(id: "hidden", image: nil, kind: .video(length: .seconds(42))))
+        let applied = AppliedAccessibilityReading.values(
+            in: MediaViewerPage(item: hidden, playsVideo: true, video: { _ in
+                Color.clear.viewAccessibility(marker)
+            }, close: {}, tap: {})
+            .frame(width: 390, height: 600)
+        )
+        #expect(!applied.contains(marker))
+        let picture = LoadedImageReading(.loading, of: nil, hasLoader: false)
+        let zoomable = ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: picture)
+        #expect(applied.contains(zoomable))
+        #expect(AccessibilityWords(zoomable).label?.contains("Hidden") == true)
+    }
+
+    /// The viewer's background kept inside the safe area, so the presenter's own background showed as a band at the
+    /// status bar and another at the home indicator, of another colour where the theme tints its surfaces.
+    @Test("Its background reaches the screen's edges, under the status bar and the home indicator")
+    func fillsScreen() throws {
+        // No caption and no actions: no bottom bar reaches the bottom edge in the background's place.
+        let viewer = MediaViewer([MediaViewerItem(Self.secret)], selection: .constant(0)) {}
+        let screen = viewer
+            .safeAreaPadding(.top, 47)
+            .safeAreaPadding(.bottom, 34)
+            .frame(width: 320, height: 480)
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+        let image = try #require(OffscreenDrawing.image(of: screen, scale: 1))
+        let pixels = try #require(Pixels(image))
+        let middle = pixels.width / 2
+        #expect(pixels.colour(column: middle, row: 0).alpha == 255, "under the status bar")
+        #expect(pixels.colour(column: middle, row: pixels.height - 1).alpha == 255, "under the home indicator")
+    }
+
     @Test("A swipe down on the picture, or its own escape, closes the viewer")
     func pictureCloses() throws {
         var closed = 0
