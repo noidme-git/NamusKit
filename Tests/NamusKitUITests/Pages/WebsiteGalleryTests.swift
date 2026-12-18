@@ -323,7 +323,8 @@ extension WebsiteGalleryTests {
         "shop.questionAnswerRow",
         "shop.installmentPlanPicker",
         "shop.categoryTile",
-        "media.thumbnailStrip"
+        "media.thumbnailStrip",
+        "display.cartRowChoosing"
     ]
 }
 #endif
