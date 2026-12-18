@@ -12,7 +12,7 @@ import SwiftUI
 ///   step; without one, announce each new step yourself.
 /// - `summary`: what the task comes to, such as an order's lines and total: in a side column on a wide screen, and on a
 ///   narrow one, or at accessibility text sizes, in a disclosure that starts closed at the top of the step and
-///   scrolls with it, labelled by `summaryLabel`, or "Summary" without one.
+///   scrolls with it, labelled by `summaryLabel`, or "Summary" where it draws nothing, as an `if` that's false.
 /// - `bar`: the actions, built with the proxy, such as Continue and, on the last step, the app's own Place Order. It
 ///   draws its own surface, as an ``ActionBar`` does.
 ///
@@ -75,7 +75,8 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
     ///   - progress: Where the task is, pinned above the step. None by default.
     ///   - summary: What the task comes to: a side column on a wide screen, a disclosure at the top of the step
     ///     otherwise. None by default.
-    ///   - summaryLabel: The summary's disclosure label on a narrow screen: "Summary" by default.
+    ///   - summaryLabel: The summary's disclosure label on a narrow screen: "Summary" by default, and where it draws
+    ///     nothing.
     ///   - bar: The actions, built with the proxy that moves the task on and back, which draw their own surface, as an
     ///     ``ActionBar`` does. None by default.
     public init(
@@ -111,9 +112,9 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
                         VStack(alignment: .leading, spacing: theme.spacing.large) {
                             if !column.isBesideSideColumn {
                                 StepFlowSummaryDisclosure(summary: summary, isExpanded: $isSummaryExpanded) {
-                                    if SummaryLabel.self != EmptyView.self {
-                                        summaryLabel
-                                    } else {
+                                    TemplateSlot(summaryLabel) { parts in
+                                        parts
+                                    } otherwise: {
                                         Text(StepFlowTemplateLook.summaryWords)
                                     }
                                 }

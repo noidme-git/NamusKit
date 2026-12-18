@@ -199,6 +199,40 @@ struct StepFlowTemplateTests {
         #expect(label.lowerBound >= 254)
     }
 
+    @Test("A summary label the app fills with nothing, as an `if` that's false, reads the kit's Summary, as none does")
+    func unfilledSummaryLabel() throws {
+        let showsTotal = false
+        let unfilled = StepFlowTemplate(step: .constant(0), count: 2) {
+            Text(verbatim: "Address")
+        } summary: {
+            Text(verbatim: "2 items")
+        } summaryLabel: {
+            if showsTotal {
+                TemplateDrawing.bar(ComponentDirection.blue)
+                    .frame(width: 40)
+            }
+        }
+        .frame(width: 390, height: 400)
+        let unlabelled = StepFlowTemplate(step: .constant(0), count: 2) {
+            Text(verbatim: "Address")
+        } summary: {
+            Text(verbatim: "2 items")
+        }
+        .frame(width: 390, height: 400)
+        let labelled = StepFlowTemplate(step: .constant(0), count: 2) {
+            Text(verbatim: "Address")
+        } summary: {
+            Text(verbatim: "2 items")
+        } summaryLabel: {
+            TemplateDrawing.bar(ComponentDirection.blue)
+                .frame(width: 40)
+        }
+        .frame(width: 390, height: 400)
+        let kits = try TemplateDrawing.draw(unlabelled)
+        #expect(!kits.matches(try TemplateDrawing.draw(labelled)), "a label of the app's own is drawn in its place")
+        #expect(try TemplateDrawing.draw(unfilled).matches(kits))
+    }
+
     @Test("A flow with no progress and no summary pins no bar above the step")
     func noBarWithoutProgress() throws {
         let flow = StepFlowTemplate(step: .constant(0), count: 2) {

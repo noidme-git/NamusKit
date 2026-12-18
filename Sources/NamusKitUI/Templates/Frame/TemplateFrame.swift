@@ -245,28 +245,48 @@ struct TemplateColumns<Main: View, Side: View>: View {
     }
 }
 
-/// A template's slot drawn only where the app put something in it: `content`, given the slot's parts, or nothing
-/// where the slot is empty, as a slot the app left out or filled with an `if` that's false.
+/// A template's slot drawn by what the app put in it: `content`, given the slot's parts, where it holds something, and
+/// where the slot is empty, as a slot the app left out or filled with an `if` that's false, what the template draws
+/// in its place, such as the kit's own label: nothing by default.
 ///
 /// The one owner of how a template tells an empty slot: by what the slot holds, not by its type.
-struct TemplateSlot<Slot: View, Content: View>: View {
+struct TemplateSlot<Slot: View, Content: View, Otherwise: View>: View {
     private let slot: Slot
     private let content: (SubviewsCollection) -> Content
+    private let otherwise: Otherwise
 
-    /// `slot`, drawn by `content` where it holds something.
-    init(_ slot: Slot, @ViewBuilder content: @escaping (SubviewsCollection) -> Content) {
+    /// `slot`, drawn by `content` where it holds something, and `otherwise` where it's empty.
+    init(
+        _ slot: Slot,
+        @ViewBuilder content: @escaping (SubviewsCollection) -> Content,
+        @ViewBuilder otherwise: () -> Otherwise
+    ) {
         self.slot = slot
         self.content = content
+        self.otherwise = otherwise()
     }
 
     var body: some View {
         // A slot left out is an `EmptyView`: nothing to look into.
-        if Slot.self != EmptyView.self {
+        if Slot.self == EmptyView.self {
+            otherwise
+        } else {
             Group(subviews: slot) { parts in
-                if !parts.isEmpty {
+                if parts.isEmpty {
+                    otherwise
+                } else {
                     content(parts)
                 }
             }
+        }
+    }
+}
+
+extension TemplateSlot where Otherwise == EmptyView {
+    /// `slot`, drawn by `content` where it holds something, and nothing where it's empty.
+    init(_ slot: Slot, @ViewBuilder content: @escaping (SubviewsCollection) -> Content) {
+        self.init(slot, content: content) {
+            EmptyView()
         }
     }
 }
