@@ -108,7 +108,7 @@ extension Theme.Components {
     ///   - callControls: How a call's controls space their tiles and fill the ones that answer and end it.
     ///   - participantGrid: How a call's grid of people spaces its tiles, sizes your own and the row under someone
     ///     shown large, and how small its tiles get before the rest are counted.
-    ///   - profileCard: How a person's card pads and spaces the details under the photos.
+    ///   - profileCard: How much of a person's card its photos keep, and how it pads and spaces the details under them.
     ///   - recordingBar: How a voice recording's bar pads and spaces its parts.
     ///   - mediaViewer: A media viewer's bars.
     ///   - preferenceForm: A form of preferences.

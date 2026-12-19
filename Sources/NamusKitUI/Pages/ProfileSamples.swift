@@ -149,7 +149,8 @@ struct ProfileSampleView: View {
                 .surface(.card)
                 .frame(width: Self.galleryWidth, height: Self.cardHeight)
         case .profileCardShort:
-            // Too short for every detail: the facts and tags give way, the name stays.
+            // Too short for every detail: the photos keep three fifths of it, and under them the name, the presence
+            // and the first highlight stay while the headline, the tags and the facts give way.
             ProfileCard(Self.ravi) {}
                 .surface(.card)
                 .frame(width: Self.galleryWidth, height: Self.galleryHeight)

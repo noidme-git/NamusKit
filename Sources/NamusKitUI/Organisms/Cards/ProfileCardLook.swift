@@ -92,17 +92,76 @@ enum ProfileCardLook {
     }
 }
 
-/// The lengths a person's card draws its details with, from its tokens over the theme's.
+/// The lengths a person's card draws its details with, and the share of its height its photos keep, from its tokens
+/// over the theme's.
 struct ProfileCardMetrics: Hashable {
     /// The padding around the details under the photos.
     let padding: CGFloat
     /// The space between the details.
     let spacing: CGFloat
+    /// The least share of the card's height its photos keep, from 0 to 1.
+    let photoShare: CGFloat
 
     /// The metrics `tokens` give in `theme`.
     init(_ tokens: ProfileCardTokens, in theme: ResolvedTheme) {
         padding = TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.medium)
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
+        photoShare = TokenSafety.share(tokens.photoShare ?? ProfileCardTokens.standardPhotoShare)
+    }
+}
+
+/// A person's card from top to bottom: its photos, then its details. The photos keep at least their share of the
+/// card's height; the details get the rest, where the card's `ViewThatFits` picks the fullest level of detail that
+/// fits it, and only the last level, the name and age, takes more where even it doesn't fit, up to the card's whole
+/// height. Asked for its ideal height, the card is its photos' and its fullest details' together.
+struct ProfileCardLayout: Layout {
+    /// The least share of the card's height its photos keep, from 0 to 1.
+    let photoShare: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }
+        if let width, let height {
+            return CGSize(width: width, height: height)
+        }
+        let ideal = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        return CGSize(
+            width: width ?? ideal.map(\.width).max() ?? 0,
+            height: height ?? ideal.map(\.height).reduce(0, +)
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let photos = subviews.first, let details = subviews.dropFirst().first else { return }
+        let room = Self.room(in: bounds.height, photoShare: photoShare)
+        let detailsProposal = ProposedViewSize(width: bounds.width, height: room)
+        let photosHeight = Self.photosHeight(
+            in: bounds.height,
+            details: details.sizeThatFits(detailsProposal).height
+        )
+        photos.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width, height: photosHeight)
+        )
+        details.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + photosHeight),
+            anchor: .topLeading,
+            proposal: detailsProposal
+        )
+    }
+
+    /// The height the details may take in a card `height` tall whose photos keep `photoShare` of it: the rest.
+    static func room(in height: CGFloat, photoShare: CGFloat) -> CGFloat {
+        guard height.isFinite else { return 0 }
+        return max(height * (1 - TokenSafety.share(photoShare)), 0)
+    }
+
+    /// The photos' height in a card `height` tall over details `details` tall: what the details leave, which is at
+    /// least the photos' share unless the details had to go past their room, and never below zero.
+    static func photosHeight(in height: CGFloat, details: CGFloat) -> CGFloat {
+        guard height.isFinite else { return 0 }
+        return max(height - min(max(details, 0), height), 0)
     }
 }
 
