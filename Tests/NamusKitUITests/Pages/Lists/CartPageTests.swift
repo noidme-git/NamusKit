@@ -199,12 +199,12 @@ struct CartPageTests {
         try PageChecks.expectDraws(CartPage(state: state))
     }
 
-    @Test("VoiceOver reads the cart as its template's container, with its bar of actions")
+    @Test("The cart is drawn in its template's frame, a container, and its bar's total is one element")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
             in: CartPage(state: .lines).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
-        #expect(applied.contains(ActionBarLook.accessibility))
+        #expect(applied.contains(ActionBarLook.summaryAccessibility))
     }
 }

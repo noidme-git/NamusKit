@@ -108,12 +108,12 @@ struct OutcomePageTests {
         try PageChecks.expectDraws(OutcomePage(state: state))
     }
 
-    @Test("VoiceOver reads the outcome as its template's container, with its bar of actions")
+    /// The bar's group applies the same value as the frame, so ``leaving()`` counts it against the page without it.
+    @Test("The outcome is drawn in its template's frame, a container for VoiceOver")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
             in: OutcomePage(state: .orderPlaced, onLeave: {}).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
-        #expect(applied.contains(ActionBarLook.accessibility))
     }
 }
