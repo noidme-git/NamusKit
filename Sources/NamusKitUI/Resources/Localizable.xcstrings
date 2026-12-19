@@ -3259,7 +3259,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ஏற்கவும்"
+            "value" : "ஏற்றுக்கொள்"
           }
         },
         "te" : {
@@ -4941,7 +4941,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "மறுக்கவும்"
+            "value" : "நிராகரி"
           }
         },
         "te" : {
@@ -9799,7 +9799,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "నివేదించండి…"
+            "value" : "రిపోర్ట్ చేయండి…"
           }
         }
       }
