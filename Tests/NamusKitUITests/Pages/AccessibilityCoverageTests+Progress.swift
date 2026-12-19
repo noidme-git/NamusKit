@@ -47,10 +47,22 @@ extension AccessibilityCoverageTests {
             .element(ShipmentTimelineLook.arrivalAccessibility)
         case .shipmentTimelineDelivered:
             .element(StatusTimelineLook.accessibility)
-        case .ongoingBar, .ongoingBarStop:
-            // The bar's words and time read as its button's own label; a stop button reads by its title.
-            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
+        case .ongoingBar:
+            // The time held at the moment is the button's value.
+            ongoingBar("Return to call", time: .running(since: moment.addingTimeInterval(-252), pausedAt: moment))
+        case .ongoingBarStop:
+            // The stop button reads by its title, as any icon button does.
+            ongoingBar("Sharing your location", time: nil)
         }
+    }
+
+    /// An ongoing bar's button, named by its `title`, which Voice Control answers to, with its `time`, where it has
+    /// one, as the value it has at the gallery's moment.
+    private static func ongoingBar(_ title: String, time: DurationContent?) -> Reading {
+        .control(
+            name: OngoingBarLook.accessibility(title: Text(verbatim: title), time: time, now: moment),
+            target: ButtonChromeLook.labelAccessibility
+        )
     }
 
     /// What VoiceOver gets from one of the content samples.

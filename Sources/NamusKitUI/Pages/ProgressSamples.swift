@@ -70,8 +70,14 @@ struct ProgressSampleView: View {
             ShipmentTimeline(Self.shipment(delivered: true), arrival: Text(verbatim: "Delivered on 2 December")) {}
                 .frame(width: Self.width)
         case .ongoingBar:
-            OngoingBar(String("Return to call"), systemImage: "phone.fill", since: Self.moment) {}
-                .frame(width: Self.width)
+            // A call on hold for the moment, four minutes and twelve seconds in: the same time each drawing.
+            OngoingBar(
+                String("Return to call"),
+                systemImage: "phone.fill",
+                since: Self.moment.addingTimeInterval(-252),
+                pausedAt: Self.moment
+            ) {}
+            .frame(width: Self.width)
         case .ongoingBarStop:
             OngoingBar(
                 String("Sharing your location"),

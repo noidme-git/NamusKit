@@ -128,6 +128,11 @@ enum DurationFormat {
         }
     }
 
+    /// The words VoiceOver reads for `content` at `now`: the time, as "4 minutes, 32 seconds".
+    static func spokenWords(_ content: DurationContent, now: Date) -> ViewAccessibility.Words {
+        .formatted(content.elapsed(at: now), format: spokenStyle)
+    }
+
     /// What VoiceOver reads for `content` at `now`: the time in words, or, with a `name`, the name with the time as
     /// its value; a counting time updates often.
     static func accessibility(
@@ -135,7 +140,7 @@ enum DurationFormat {
         now: Date,
         name: LocalizedStringResource? = nil
     ) -> ViewAccessibility {
-        let time = ViewAccessibility.Words.formatted(content.elapsed(at: now), format: spokenStyle)
+        let time = spokenWords(content, now: now)
         let traits: AccessibilityTraits = content.isCounting ? .updatesFrequently : []
         return if let name {
             .reading(.kit(name), value: time, traits: traits)
