@@ -147,7 +147,7 @@ struct SampleMessage: Sendable, Equatable, Identifiable {
     }
 }
 
-/// What a made-up item holds: words, a picture, a clip, a file, a place, a person or a poll.
+/// What a made-up item holds: words, a picture, a clip, a file, a place, a person, a poll or an offer.
 enum SampleMessageContent: Sendable, Equatable {
     /// Words.
     case text(String)
@@ -173,6 +173,8 @@ enum SampleMessageContent: Sendable, Equatable {
     case contact(String)
     /// A poll.
     case poll(SamplePoll)
+    /// A price offered for something on sale, in rupees.
+    case offer(Decimal)
 
     /// The kind of content, as a quote of it and a list's row name it.
     var kind: ContentKind {
@@ -186,6 +188,7 @@ enum SampleMessageContent: Sendable, Equatable {
         case .liveLocation: .liveLocation
         case .contact: .contact
         case .poll: .poll
+        case .offer: .custom(systemImage: "tag", title: Text(verbatim: "Offer"))
         }
     }
 
@@ -197,7 +200,7 @@ enum SampleMessageContent: Sendable, Equatable {
         case .place(let name, _): name
         case .contact(let id): SampleChats.contact(id).title
         case .poll(let poll): poll.question
-        case .photo, .viewOncePhoto, .video, .album, .voice, .liveLocation: nil
+        case .photo, .viewOncePhoto, .video, .album, .voice, .liveLocation, .offer: nil
         }
     }
 }

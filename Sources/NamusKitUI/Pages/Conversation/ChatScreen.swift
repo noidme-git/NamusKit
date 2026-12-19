@@ -1,0 +1,257 @@
+import SwiftUI
+
+/// A conversation as every conversation page fills its template: the timeline's rows, each item in its author's
+/// bubble; who's typing at its foot; the composer, which replies, edits, comments, records a voice message or says why
+/// the person can't write, under the page's own accessory; Delete, which asks first, and Cancel in its place while
+/// selecting; the jump back to the newest; and a failure with a way to try again.
+///
+/// The page brings only what's its own: the title, the banners, a row of its own before the items, the composer's
+/// accessory, what shows while nothing has been written, and what opening an item's photo or file does. Every action
+/// goes to the ``ChatThread`` it's given, so the page and its tests share one set of rules.
+struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Empty: View>: View {
+    @Binding private var thread: ChatThread
+    private let introID: String?
+    private let header: Header
+    private let banners: Banners
+    private let intro: Intro
+    private let accessory: Accessory
+    private let empty: Empty
+    private let open: (String) -> Void
+
+    @State private var asksToDelete = false
+
+    @Environment(\.calendar) private var calendar
+    @Environment(\.resolvedTheme) private var theme
+
+    /// The conversation `thread`, titled by `header`, under `banners`, with `intro` as its first row where `introID`
+    /// names it, `accessory` over the composer, `empty` while nothing has been written, and `open` run for an item
+    /// whose photo, video or file the person opens.
+    init(
+        thread: Binding<ChatThread>,
+        introID: String? = nil,
+        @ViewBuilder header: () -> Header,
+        @ViewBuilder banners: () -> Banners = { EmptyView() },
+        @ViewBuilder intro: () -> Intro = { EmptyView() },
+        @ViewBuilder accessory: () -> Accessory = { EmptyView() },
+        @ViewBuilder empty: () -> Empty,
+        open: @escaping (String) -> Void = { _ in }
+    ) {
+        _thread = thread
+        self.introID = introID
+        self.header = header()
+        self.banners = banners()
+        self.intro = intro()
+        self.accessory = accessory()
+        self.empty = empty()
+        self.open = open
+    }
+
+    var body: some View {
+        let rows = thread.rows(in: calendar)
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        ConversationTemplate(
+            items: ChatScreenLook.items(rows, intro: introID),
+            unread: thread.opening,
+            phase: ChatScreenLook.phase(thread.phase, hasIntro: introID != nil),
+            isSelecting: thread.isSelecting
+        ) { id, proxy in
+            if id == introID {
+                intro
+            } else if let row = byID[id] {
+                timelineRow(row, proxy: proxy)
+            }
+        } footer: {
+            typing
+        } header: {
+            header
+        } banners: {
+            banners
+        } composer: {
+            ChatComposer(thread: thread, draft: $thread.draft) { action in
+                perform(action)
+            } accessory: {
+                accessory
+            }
+        } selectionBar: {
+            selectionBar
+        } jump: { scrollToNewest in
+            JumpButton(newCount: thread.unreadCount) { scrollToNewest() }
+        } empty: {
+            empty
+        } failure: {
+            EmptyState(
+                failure: Text(verbatim: "Couldn't load this chat"),
+                description: Text(verbatim: "Check your connection, then try again.")
+            ) {
+                perform(.reload)
+            }
+        }
+        .confirmationDialog(Text(verbatim: deleteQuestion), isPresented: $asksToDelete, titleVisibility: .visible) {
+            Button(String("Delete for Me"), role: .destructive) { perform(.deleteSelected) }
+            Button(String("Cancel"), role: .cancel) {}
+        }
+    }
+
+    /// One row of the timeline: a note, a day, the line over the first unread item, or an item in its bubble, which
+    /// opens the item it quotes.
+    @ViewBuilder
+    private func timelineRow(_ row: ChatRow, proxy: ConversationProxy<String>) -> some View {
+        switch row.kind {
+        case .notice(let words, let systemImage):
+            InlineNotice(words, systemImage: systemImage)
+                .padding(.vertical, theme.spacing.small)
+        case .day(let day):
+            InlineNotice(day: day)
+                .padding(.vertical, theme.spacing.small)
+        case .unread(let count):
+            let words: String = count == 1 ? "1 unread message" : "\(count) unread messages"
+            InlineNotice(words, style: .band)
+                .padding(.vertical, theme.spacing.small)
+        case .message(let message, let run):
+            ChatItem(
+                entry: thread.entry(for: message, run: run),
+                onQuoteTap: message.replyTo.map { quoted in { proxy.scroll(to: quoted) } }
+            ) { action in
+                perform(action)
+            }
+            .equatable()
+        }
+    }
+
+    /// Who's writing now, at the timeline's foot, named in a group.
+    @ViewBuilder
+    private var typing: some View {
+        if let typist = thread.typing.map(thread.contact) {
+            let words = "\(typist.title) is typing"
+            if thread.subject.isGroup {
+                TypingIndicator(words, author: typist.title, colorSeed: typist.id)
+            } else {
+                TypingIndicator(words)
+            }
+        }
+    }
+
+    /// Delete and Cancel, under how many items are ticked.
+    private var selectionBar: some View {
+        let count = thread.selection.count
+        return ActionBar(
+            primary: BarAction(
+                Text(verbatim: "Delete"), systemImage: "trash", role: .destructive, isEnabled: count > 0
+            ) {
+                asksToDelete = true
+            },
+            secondary: BarAction(Text(verbatim: "Cancel")) { perform(.endSelecting) }
+        ) {
+            Text(verbatim: count == 1 ? "1 selected" : "\(count) selected")
+        }
+    }
+
+    /// What Delete asks before it deletes.
+    private var deleteQuestion: String {
+        thread.selection.count == 1 ? "Delete this message?" : "Delete \(thread.selection.count) messages?"
+    }
+
+    /// Does `action` now: opening what an item holds is the page's, and a photo seen once is opened as it's seen.
+    private func perform(_ action: ChatAction) {
+        switch action {
+        case .open(let id):
+            open(id)
+        case .openViewOnce(let id):
+            thread.perform(action, at: .now)
+            open(id)
+        default:
+            thread.perform(action, at: .now)
+        }
+    }
+}
+
+/// What a conversation's screen lists and shows: pure value code.
+enum ChatScreenLook {
+    /// The timeline's identities: the page's own first row where it has one, then the conversation's rows.
+    static func items(_ rows: [ChatRow], intro: String?) -> [String] {
+        (intro.map { [$0] } ?? []) + rows.map(\.id)
+    }
+
+    /// What the template shows for a conversation in `phase`: with a row of the page's own, that row even before
+    /// anything is written.
+    static func phase(_ phase: ContentPhase, hasIntro: Bool) -> ContentPhase {
+        hasIntro && phase == .empty ? .loaded : phase
+    }
+}
+
+/// A conversation's composer, as its pages share it: the field, under what the next item answers, edits or comments on
+/// and the page's own accessory, such as suggestions; the recording in the field's place; or why the person can't
+/// write. The send button sends, saves an edit, or records while nothing is written, held or locked.
+struct ChatComposer<Accessory: View>: View {
+    private let thread: ChatThread
+    @Binding private var draft: String
+    private let perform: (ChatAction) -> Void
+    private let accessory: Accessory
+
+    /// Whether the send button holds the recording, with a finger or locked: it sends it then, and the recording bar
+    /// offers no Send of its own.
+    @State private var sendButtonRecords = false
+
+    /// The composer of `thread`, writing into `draft`, asking the page through `perform`, with `accessory` over it.
+    init(
+        thread: ChatThread,
+        draft: Binding<String>,
+        perform: @escaping (ChatAction) -> Void,
+        @ViewBuilder accessory: () -> Accessory = { EmptyView() }
+    ) {
+        self.thread = thread
+        _draft = draft
+        self.perform = perform
+        self.accessory = accessory()
+    }
+
+    var body: some View {
+        Composer(
+            Text(verbatim: "Message"),
+            text: $draft,
+            readOnlyReason: thread.readOnlyReason.map { Text(verbatim: $0) }
+        ) {
+            switch thread.composing {
+            case .replying(let id):
+                QuoteBar(thread.quote(of: id), kind: thread.quoteKind(of: id)) { perform(.cancelComposing) }
+            case .editing(let id):
+                QuoteBar(thread.quote(of: id), kind: .edit) { perform(.cancelComposing) }
+            case .writing, .recording:
+                EmptyView()
+            }
+            accessory
+        } recording: {
+            if case .recording(let since, let isLocked) = thread.composing {
+                RecordingBar(
+                    phase: isLocked ? .locked(since: since) : .held(since: since),
+                    levels: SampleChats.voiceLevels,
+                    onDelete: { perform(.discardRecording) },
+                    onSend: sendButtonRecords ? nil : { perform(.sendRecording) }
+                )
+            }
+        } send: {
+            SendButton(mode: thread.sendMode) {
+                perform(.send)
+            } onRecord: { event in
+                record(event)
+            }
+        }
+    }
+
+    /// Hands what the send button's recording does to the page, and notes whether the button holds it.
+    private func record(_ event: SendButton.RecordingEvent) {
+        switch event {
+        case .started:
+            sendButtonRecords = true
+            perform(.startRecording)
+        case .locked:
+            perform(.lockRecording)
+        case .finished:
+            sendButtonRecords = false
+            perform(.sendRecording)
+        case .cancelled:
+            sendButtonRecords = false
+            perform(.discardRecording)
+        }
+    }
+}

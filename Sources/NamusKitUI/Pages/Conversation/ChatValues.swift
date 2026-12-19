@@ -10,6 +10,14 @@ enum ChatComposing: Equatable {
     case recording(since: Date, isLocked: Bool)
 }
 
+/// A note over a conversation's items, such as who made a group or a safety tip, with its symbol.
+struct ChatNote: Equatable {
+    /// What it says.
+    let words: String
+    /// The SF Symbol before it.
+    let systemImage: String
+}
+
 /// One row of a conversation's timeline: a note, a day, the line over the first unread item, or an item in its run.
 struct ChatRow: Identifiable, Equatable {
     /// What a row shows.
@@ -68,6 +76,8 @@ struct ChatEntry: Equatable {
 enum ChatAction: Equatable {
     /// Send the draft, or save it over the item being edited.
     case send
+    /// Send an item the person made somewhere else, such as photos, a place or an offer, as their newest.
+    case sendItem(SampleMessageContent)
     /// Stop replying or editing.
     case cancelComposing
     /// Answer the item.

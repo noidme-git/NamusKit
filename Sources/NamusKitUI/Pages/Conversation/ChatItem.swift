@@ -66,7 +66,7 @@ struct ChatItem: View, Equatable {
 }
 
 /// What an item holds, drawn by the kit's part for it: words, a link with its preview, a photo, a video, an album, a
-/// voice message, a file, a place, a live location, a person's details or a poll.
+/// voice message, a file, a place, a live location, a person's details, a poll, or a price offered.
 private struct ChatItemContent: View {
     let entry: ChatEntry
     let perform: (ChatAction) -> Void
@@ -142,6 +142,8 @@ private struct ChatItemContent: View {
                 },
                 total: poll.total
             ) { perform(.vote(id, $0)) }
+        case .offer(let amount):
+            PriceLabel(SampleShop.rupees(amount), caption: Text(verbatim: "Offer"), emphasis: .prominent)
         }
     }
 

@@ -58,6 +58,11 @@ struct ChatThread: Equatable {
     private(set) var voices: [String: ChatVoice] = [:]
     /// Who wrote each item the person deleted, so a quote of one still names its author.
     private(set) var removedAuthors: [String: String?] = [:]
+    /// The notes over its items: by default what a conversation with its subject says, such as who made a group.
+    var notes: [ChatNote]
+    /// What its items may answer from outside the conversation, such as a match's voice prompt, by identity: a reply
+    /// to one is a comment on it.
+    var outsideItems: [String: QuoteSummary] = [:]
     /// The load's phase, before the items decide whether there's anything to show.
     private(set) var loadPhase = ContentPhase.loaded
     private var sentCount = 0
@@ -71,6 +76,7 @@ struct ChatThread: Equatable {
         typing = chat.typing
         isReadOnly = chat.isReadOnly
         self.isInCall = isInCall
+        notes = Self.notes(for: chat.subject)
     }
 
     /// The conversation in `state`, at `now`.
@@ -132,7 +138,7 @@ struct ChatThread: Equatable {
     /// Does what `action` asks, at `date`.
     mutating func perform(_ action: ChatAction, at date: Date) {
         switch action {
-        case .send, .cancelComposing, .reply, .edit: compose(action, at: date)
+        case .send, .sendItem, .cancelComposing, .reply, .edit: compose(action, at: date)
         case .retry, .react, .vote, .openViewOnce, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
         case .startRecording, .lockRecording, .sendRecording, .discardRecording: record(action, at: date)
         case .select, .toggleSelection, .deleteSelected, .endSelecting: select(action)
@@ -155,6 +161,8 @@ extension ChatThread {
         switch action {
         case .send:
             send(at: date)
+        case .sendItem(let content):
+            append(content, replyingTo: nil, at: date)
         case .cancelComposing:
             if case .editing = composing {
                 draft = ""

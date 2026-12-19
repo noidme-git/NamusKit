@@ -1,0 +1,97 @@
+import Foundation
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// What every conversation page shares through its thread and its screen: an item made elsewhere, such as an offer,
+/// sent as the person's newest; a comment on something from outside the conversation; the notes a page gives its
+/// conversation; who's named in a conversation with someone outside the contacts; and the page's own first row.
+@MainActor
+struct ChatScreenTests {
+    private let now = SampleChats.moment
+
+    /// Someone outside the person's contacts, such as a seller or a match, with one question from the person.
+    private var outsider: SampleChat {
+        let seller = SampleContact(id: "s900", name: "Tara", about: "Sells what she made")
+        return SampleChat(
+            subject: .person(seller),
+            messages: [SampleMessage(id: "q1", author: nil, date: now, content: .text("Is it still there?"))],
+            typing: "s900"
+        )
+    }
+
+    @Test("An item made elsewhere, such as an offer, goes in as the person's newest, still sending, past the draft")
+    func sendItem() throws {
+        var thread = ChatThread(outsider)
+        thread.draft = "And the colour?"
+        thread.perform(.sendItem(.offer(1_500)), at: now.addingTimeInterval(60))
+        let sent = try #require(thread.messages.last)
+        #expect(sent.content == .offer(1_500))
+        #expect(sent.isMine)
+        #expect(sent.status == .pending)
+        #expect(sent.replyTo == nil)
+        #expect(thread.draft == "And the colour?", "what the person was writing stays theirs")
+    }
+
+    @Test("A reply to something from outside the conversation quotes it as given and comments on it")
+    func outsideItem() throws {
+        var thread = ChatThread(outsider)
+        let prompt = QuoteSummary(
+            author: Text(verbatim: "Tara"),
+            colorSeed: "s900",
+            content: .available(kind: .voice(.seconds(12)), excerpt: Text(verbatim: "My idea of a lazy Sunday"))
+        )
+        thread.outsideItems["prompt"] = prompt
+        thread.perform(.reply("prompt"), at: now)
+        #expect(thread.composing == .replying("prompt"))
+        #expect(thread.quote(of: "prompt") == prompt)
+        #expect(thread.quoteKind(of: "prompt") == .comment)
+        #expect(thread.quoteKind(of: "q1") == .reply, "an item of the conversation is answered")
+        thread.draft = "Mine too"
+        thread.perform(.send, at: now.addingTimeInterval(60))
+        #expect(try #require(thread.messages.last).replyTo == "prompt")
+    }
+
+    @Test("A conversation opens with its subject's notes, and a page's own notes take their place")
+    func notes() {
+        var thread = ChatThread(outsider)
+        #expect(thread.notes == [
+            ChatNote(words: "Messages and calls in this chat are end-to-end encrypted", systemImage: "lock.fill")
+        ])
+        thread.notes = [ChatNote(words: "Meet in a public place", systemImage: "shield")]
+        let notices = thread.rows(in: .current).compactMap { row -> String? in
+            guard case .notice(let words, _) = row.kind else { return nil }
+            return words
+        }
+        #expect(notices == ["Meet in a public place"])
+    }
+
+    @Test("Who the conversation is with is named from it, even when they aren't in the person's contacts")
+    func outsiderNamed() {
+        let thread = ChatThread(outsider)
+        #expect(thread.typistName == "Tara")
+        #expect(thread.contact("s900").name == "Tara")
+        #expect(thread.contact("c102").name == "Farhan", "anyone else is one of the person's contacts")
+    }
+
+    @Test("A page's own first row comes before the timeline, and shows even before anything is written")
+    func introRow() {
+        let rows = [ChatRow(id: "day-1", kind: .day(now)), ChatRow(id: "q1", kind: .notice("Hi", systemImage: "hand"))]
+        #expect(ChatScreenLook.items(rows, intro: "intro") == ["intro", "day-1", "q1"])
+        #expect(ChatScreenLook.items(rows, intro: nil) == ["day-1", "q1"])
+        #expect(ChatScreenLook.phase(.empty, hasIntro: true) == .loaded)
+        #expect(ChatScreenLook.phase(.empty, hasIntro: false) == .empty)
+        #expect(ChatScreenLook.phase(.failed, hasIntro: true) == .failed)
+    }
+
+    @Test("An offer reads as an offer in a quote of it, with no words of its own")
+    func offerQuote() {
+        #expect(SampleMessageContent.offer(1_500).excerpt == nil)
+        guard case .custom(let systemImage, _) = SampleMessageContent.offer(1_500).kind else {
+            Issue.record("an offer is its own kind")
+            return
+        }
+        #expect(systemImage == "tag")
+    }
+}

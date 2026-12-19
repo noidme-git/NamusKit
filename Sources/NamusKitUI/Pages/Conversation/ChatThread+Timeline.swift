@@ -7,8 +7,8 @@ extension ChatThread {
     /// The timeline's rows, oldest first, with the days in `calendar`: the conversation's notes, each day over its
     /// items, the unread divider over the first unread item, and each item at its place in its run.
     func rows(in calendar: Calendar) -> [ChatRow] {
-        var rows = notices.enumerated().map { index, notice in
-            ChatRow(id: "notice-\(index)", kind: .notice(notice.words, systemImage: notice.systemImage))
+        var rows = notes.enumerated().map { index, note in
+            ChatRow(id: "notice-\(index)", kind: .notice(note.words, systemImage: note.systemImage))
         }
         var day: Date?
         for message in messages {
@@ -72,29 +72,42 @@ extension ChatThread {
 
     /// The name of who's writing now; nil while nobody is.
     var typistName: String? {
-        typing.map { SampleChats.contact($0).title }
+        typing.map { contact($0).title }
     }
 
     /// The line under a group's name: who's in it, the person last; nil with one person.
     var subtitle: String? {
         guard case .group(let group) = subject else { return nil }
-        return (group.members.map { SampleChats.contact($0).title } + ["You"]).joined(separator: ", ")
+        return (group.members.map { contact($0).title } + ["You"]).joined(separator: ", ")
+    }
+
+    /// The person with the identifier `id`: who the conversation is with, where it's them, else one of the people the
+    /// person using the app writes to.
+    func contact(_ id: String) -> SampleContact {
+        if case .person(let contact) = subject, contact.id == id {
+            return contact
+        }
+        return SampleChats.contact(id)
     }
 
     /// Who wrote the item `id`, named over it: someone else, in a group; nil for the person's own and with one person.
     func author(of id: String) -> SampleContact? {
         guard case .group = subject, let author = messages.first(where: { $0.id == id })?.author else { return nil }
-        return SampleChats.contact(author)
+        return contact(author)
     }
 
-    /// The quote of the item `id`: who wrote it, "You" for the person, and what it was; unavailable once it's gone.
+    /// The quote of the item `id`: what it answers from outside the conversation, as it was given; or who wrote it,
+    /// "You" for the person, and what it was; unavailable once it's gone.
     func quote(of id: String) -> QuoteSummary {
+        if let outside = outsideItems[id] {
+            return outside
+        }
         guard let message = messages.first(where: { $0.id == id }) else {
             let author = removedAuthors[id] ?? nil
-            return QuoteSummary(author: Self.name(of: author), colorSeed: author ?? "", content: .unavailable)
+            return QuoteSummary(author: name(of: author), colorSeed: author ?? "", content: .unavailable)
         }
         return QuoteSummary(
-            author: Self.name(of: message.author),
+            author: name(of: message.author),
             colorSeed: message.author ?? "",
             content: .available(
                 kind: message.content.kind,
@@ -102,6 +115,12 @@ extension ChatThread {
                 thumbnail: Self.thumbnail(of: message.content)
             )
         )
+    }
+
+    /// What a quote bar of the item `id` says the next item does with it: comments on what's from outside the
+    /// conversation, and answers the rest.
+    func quoteKind(of id: String) -> QuoteBar.Kind {
+        outsideItems[id] == nil ? .reply : .comment
     }
 
     /// The player of the voice message `id`.
@@ -123,14 +142,19 @@ extension ChatThread {
         )
     }
 
-    /// The conversation's notes over its items: a group's making, or that a conversation with one person is private.
-    private var notices: [(words: String, systemImage: String)] {
+    /// The notes a conversation with `subject` opens with: a group's making, or that a conversation with one person is
+    /// private.
+    static func notes(for subject: SampleChatSubject) -> [ChatNote] {
         switch subject {
         case .group(let group):
             let maker = group.members.first.map { SampleChats.contact($0).title } ?? "Someone"
-            return [("\(maker) created this group", "person.3"), ("\(maker) added you", "person.badge.plus")]
+            return [
+                ChatNote(words: "\(maker) created this group", systemImage: "person.3"),
+                ChatNote(words: "\(maker) added you", systemImage: "person.badge.plus")
+            ]
         case .person:
-            return [("Messages and calls in this chat are end-to-end encrypted", "lock.fill")]
+            let words = "Messages and calls in this chat are end-to-end encrypted"
+            return [ChatNote(words: words, systemImage: "lock.fill")]
         }
     }
 
@@ -146,8 +170,8 @@ extension ChatThread {
     }
 
     /// An author's name as a quote shows it: theirs, or "You" for the person.
-    private static func name(of author: String?) -> Text {
-        Text(verbatim: author.map { SampleChats.contact($0).title } ?? "You")
+    private func name(of author: String?) -> Text {
+        Text(verbatim: author.map { contact($0).title } ?? "You")
     }
 
     /// The picture a quote shows beside an item's words.
