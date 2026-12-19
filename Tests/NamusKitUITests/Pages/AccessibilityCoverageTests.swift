@@ -237,6 +237,11 @@ struct AccessibilityCoverageTests {
             timestamp(.date)
         case .timestampTime:
             timestamp(.time)
+        case .arrivalText:
+            .element(ArrivalText.accessibility(
+                moment...moment.addingTimeInterval(2 * 24 * 60 * 60),
+                style: ArrivalText.style(namesDays: true, now: moment, calendar: calendar, timeZone: utc)
+            ))
         case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
             .system("Its words are read as they show, and say the status its colour shows")
         case .matchHighlight:

@@ -31,6 +31,7 @@ extension LogCoverageTests {
         case originalPriceText
         case countText
         case timestampText
+        case arrivalText
         case stockStatusText
         case matchHighlightText
         case ratingSymbol
@@ -104,6 +105,9 @@ extension LogCoverageTests {
                 "CountText only formats the count it's given; the app writes the change that sets it."
             case .timestampText:
                 "TimestampText only formats the date it's given; its minutely update is a tick, not an event."
+            case .arrivalText:
+                "ArrivalText only writes the days it's given; a date is never logged, and its redraw at midnight is a "
+                    + "tick, not an event."
             case .stockStatusText:
                 "StockStatusText only words the status it's given; the app writes the change that sets it."
             case .matchHighlightText:

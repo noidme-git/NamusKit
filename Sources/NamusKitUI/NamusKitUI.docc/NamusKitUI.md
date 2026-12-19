@@ -353,6 +353,8 @@ it's made of and what uses it.
 
 - ``CountText``
 - ``TimestampText``
+- ``ArrivalText``
+- ``ArrivalFormatStyle``
 - ``StockStatusText``
 - ``MatchHighlightText``
 

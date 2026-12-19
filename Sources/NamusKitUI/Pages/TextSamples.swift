@@ -25,6 +25,7 @@ enum TextSample: String, CaseIterable {
     case timestampRelative
     case timestampDate
     case timestampTime
+    case arrivalText
     case stockInStock
     case stockLimited
     case stockOutOfStock
@@ -40,6 +41,14 @@ struct TextSampleView: View {
 
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+
+    /// A day's length, in seconds.
+    private static let day: TimeInterval = 24 * 60 * 60
+
+    /// This time tomorrow, which an arrival names as the day after the one it's drawn on.
+    private static var tomorrow: Date {
+        Date.now.addingTimeInterval(day)
+    }
 
     /// `amount` in rupees.
     private static func rupees(_ amount: Decimal) -> Price {
@@ -106,6 +115,11 @@ struct TextSampleView: View {
             TimestampText(Self.moment, style: .date)
         case .timestampTime:
             TimestampText(Self.moment, style: .time)
+        case .arrivalText:
+            VStack(alignment: .leading) {
+                ArrivalText(Self.tomorrow...Self.tomorrow)
+                ArrivalText(Self.moment...Self.moment.addingTimeInterval(2 * Self.day))
+            }
         case .stockInStock:
             StockStatusText(.inStock)
         case .stockLimited:
