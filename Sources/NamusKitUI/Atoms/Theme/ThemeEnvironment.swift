@@ -19,10 +19,13 @@ extension View {
     /// Installs `theme` for this view and everything below it.
     ///
     /// Besides the theme itself, the modifier sets the tint to the accent's text colour, which reads on every
-    /// surface, so links, toggles and the system's own controls take the theme's accent; it makes the theme's body
-    /// font the default and its design the design of every system font below. Apply it once at the root of each
-    /// scene, and again only where a part of the app wears another theme. The values it hands down are made once
-    /// per theme, so a root that updates often doesn't make the views below it update.
+    /// surface, so links, toggles, a tab bar's selected tab and the system's other controls take the theme's accent;
+    /// it makes the theme's body font the default and its design the design of every system font below. Apply it once
+    /// at the root of each scene, and again only where a part of the app wears another theme. The values it hands
+    /// down are made once per theme, so a root that updates often doesn't make the views below it update.
+    ///
+    /// A `TabView` below it needs nothing more: its bar stays the system's own, with its selected tab in the tint and
+    /// its badges in the system's colours.
     ///
     /// The tint is a text colour, so for a filled button use ``PrimaryButtonStyle``, which pairs the accent's fill
     /// with the content colour that reads on it, rather than a system style that puts white text on the tint.
