@@ -109,6 +109,8 @@ struct StringCatalogTests {
         // A request's bar: where it stands, its actions, the question before declining, and a failure.
         "Request sent", "Accepted", "Declined", "Expired", "Send request", "Accept", "Decline", "Withdraw", "Remind",
         "Decline this request?", "Couldn't do that. Try again.",
+        // What it announces once a request was withdrawn or a reminder sent, which change none of its words.
+        "Request withdrawn", "Reminder sent",
         // A profile's tile kept hidden.
         "Hidden profile",
         // A person's safety menu.

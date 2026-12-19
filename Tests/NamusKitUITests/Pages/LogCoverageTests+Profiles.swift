@@ -148,7 +148,7 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``RequestRow`` for a request received, then opens it and taps Accept through the seams its button and
-    /// its Accept call, and returns what it writes.
+    /// its Accept call, and returns what it writes. Performing is async, so its tests drive a failure.
     static func driveRequestRow(_ log: Log) -> [Written] {
         let profile = ProfileSummary(id: appText, name: appText, age: 30)
         _ = Stage(
@@ -158,7 +158,7 @@ extension LogCoverageTests {
         )
         let events = RequestRowEvents(log: log)
         RequestRowLook.open(profile.id, events: events) {}
-        _ = RequestRowLook.choose(.accept, id: profile.id, events: events)
+        _ = RequestRowLook.choose(.accept, id: profile.id, work: RequestActionWork(), events: events)
         return [Written(.info, "opened id=<redacted>"), Written(.info, "tapped action=accept id=<redacted>")]
     }
 

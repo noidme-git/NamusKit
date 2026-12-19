@@ -34,6 +34,7 @@ import SwiftUI
 ///   ``PhotoSlotGrid``,
 ///   ``PromotionList``,
 ///   ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,
+///   ``RequestRow``'s warning,
 ///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,
 ///   ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``,
 ///   ``ThumbnailStrip``'s video marks,

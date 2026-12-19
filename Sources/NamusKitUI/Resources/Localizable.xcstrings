@@ -9514,6 +9514,35 @@
         }
       }
     },
+    "Reminder sent" : {
+      "comment" : "Said by VoiceOver once the other person was reminded of a request the person sent them, which still waits for an answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminder sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "याद दिलाया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நினைவூட்டல் அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గుర్తు చేయబడింది"
+          }
+        }
+      }
+    },
     "Remove %@" : {
       "comment" : "The name of an X button that takes one thing a person chose away again, then that thing's words: another name Voice Control answers to for the button on an applied filter, such as Remove Red; and the name of the button on the face of a person chosen from a list of people, such as Remove Asha.",
       "localizations" : {
@@ -9858,6 +9887,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అభ్యర్థన పంపబడింది"
+          }
+        }
+      }
+    },
+    "Request withdrawn" : {
+      "comment" : "Said by VoiceOver once a request the person sent, such as one to connect, was taken back at their Withdraw: the request no longer stands.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request withdrawn"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुरोध वापस लिया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கோரிக்கை திரும்பப் பெறப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అభ్యర్థన ఉపసంహరించబడింది"
           }
         }
       }

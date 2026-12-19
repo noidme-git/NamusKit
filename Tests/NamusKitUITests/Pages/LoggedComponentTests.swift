@@ -210,7 +210,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// performing and failing are driven by its tests.
     case requestActionBar
     /// ``RequestRow``: the row opened, and actions tapped by name, a decline confirmed or cancelled, each with the
-    /// request redacted.
+    /// person's identifier, redacted; failing is driven by its tests.
     case requestRow
     /// ``ProfileTile``: a tap that opens it, the profile redacted.
     case profileTile

@@ -13,7 +13,7 @@ extension AccessibilityCoverageTests {
             .element(RequestRowLook.newAccessibility)
         case .requestRowSent:
             // One button, with Withdraw and Remind among its actions.
-            .element(RequestRowLook.openAccessibility(named: [.withdraw, .remind]))
+            .element(RequestRowLook.openAccessibility(named: [.cancel, .remind]))
         case .profileTile:
             // One button: "New" first, then the name and age, the check and the highlight.
             .element(ProfileTileLook.newBadgeAccessibility)

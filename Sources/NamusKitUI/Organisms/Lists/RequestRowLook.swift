@@ -36,21 +36,59 @@ enum RequestRowLook {
         sortPriority: 1
     )
 
-    /// What a tap on the row does: writes it, with the request's `id` redacted, then runs `onOpen`.
+    /// Whether Accept and Decline sit in a row under the words, with the picture above them, rather than at the
+    /// row's side: where the theme stacks content, at accessibility text sizes, so the words keep the row's width.
+    static func stacksControls(in theme: ResolvedTheme) -> Bool {
+        theme.stacksContent
+    }
+
+    /// The symbol beside the app's warning about the person.
+    static let warningSymbol = "exclamationmark.triangle"
+
+    /// The tone the app's warning about the person is drawn in, a caption with its symbol: the theme's warning.
+    static let warningTone = Tone.warning
+
+    /// What a tap on the row does: writes it, with the person's `id` redacted, then runs `onOpen`.
     static func open(_ id: String, events: RequestRowEvents, onOpen: () -> Void) {
         events.opened(id: id)
         onOpen()
     }
 
-    /// What choosing `action` on the row `id` leads to: written first; declining asks first, the rest run.
-    static func choose(_ action: RequestAction, id: String, events: RequestRowEvents) -> RequestAction.Tap {
+    /// What choosing `action` on the row `id` leads to, as the app's `work` stands: nothing while the app performs
+    /// an action, so a repeated tap is ignored; else it's written, then declining asks first and the rest run.
+    static func choose(
+        _ action: RequestAction,
+        id: String,
+        work: RequestActionWork,
+        events: RequestRowEvents
+    ) -> RequestAction.Tap? {
+        guard !work.isWorking else { return nil }
         events.tapped(action, id: id)
         return action.tap
     }
+
+    /// Performs `action` on the row `id` through the app's `perform`, and whether it went through: a failure is
+    /// written to `events`.
+    @MainActor
+    static func run(
+        _ action: RequestAction,
+        id: String,
+        events: RequestRowEvents,
+        perform: @MainActor (RequestAction) async throws -> Void
+    ) async -> Bool {
+        do {
+            try await perform(action)
+            return true
+        } catch {
+            events.failed(action, id: id, error: error)
+            return false
+        }
+    }
 }
 
-/// What a request's row writes to the log, under "ui.request-row": the row opened, actions tapped by name, and a
-/// decline confirmed or cancelled, each with the request's identifier redacted. Never the name, the words or when.
+/// What a request's row writes to the log, under "ui.request-row": the row opened, actions tapped by name, a decline
+/// confirmed or cancelled, and actions that failed, each with the person's identifier, redacted. Never the name, the
+/// words, the warning or when.
 struct RequestRowEvents {
     private let log: Log
 
@@ -80,6 +118,11 @@ struct RequestRowEvents {
     /// A person cancelled declining the row `id`.
     func declineCancelled(id: String) {
         log.info("declineCancelled id=\(redacted: id)")
+    }
+
+    /// The app couldn't perform `action` on the row `id`.
+    func failed(_ action: RequestAction, id: String, error: any Error) {
+        log.error("failed action=\(name: action) id=\(redacted: id) error=\(error)")
     }
 }
 

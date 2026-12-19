@@ -77,6 +77,7 @@ struct ProfileSampleView: View {
                 status: .received,
                 date: Self.moment,
                 detail: Text(verbatim: "Wants to connect"),
+                warning: Text(verbatim: "Looks like one of your contacts"),
                 isNew: true
             ) {} perform: { _ in }
             .frame(width: Self.barWidth)

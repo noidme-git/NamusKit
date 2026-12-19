@@ -24,6 +24,7 @@ import SwiftUI
 ///   errors, ``FormField``'s error, ``LocationCard``'s live location,
 ///   ``PollCard``'s instruction, ``ProductCard``'s highlights and "In cart",
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
+///   ``RequestRow``'s warning,
 ///   ``VerificationList``'s statuses, and an app's message, review and post captions.
 public struct CaptionLabelStyle: LabelStyle {
     /// The tone the label is drawn in; nil for the caption's quieter text colour.
