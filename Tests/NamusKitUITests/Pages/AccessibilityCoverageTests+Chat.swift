@@ -58,8 +58,10 @@ extension AccessibilityCoverageTests {
         case .threadRowQuiet:
             .element(ThreadRowLook.mutedAccessibility)
         case .quoteBar, .quoteBarEdit:
+            // The bar's quote only shows, named for what the bar is for.
             sample.quote.map { quote in
-                .element(QuoteBarLook.quoteAccessibility(quote, kind: sample == .quoteBarEdit ? .edit : .reply))
+                let relation = QuoteBarLook.relation(sample == .quoteBarEdit ? .edit : .reply, author: quote.author)
+                return .element(QuoteBlockLook.accessibility(quote, relation: relation, isTappable: false))
             } ?? .addsNothing("no quote")
         case .personTitle, .personTitleComposing:
             .element(PersonTitleLook.accessibility)

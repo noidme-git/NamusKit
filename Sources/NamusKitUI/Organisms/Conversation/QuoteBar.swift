@@ -4,9 +4,9 @@ import SwiftUI
 /// The bar above a composer that shows what the next message answers, changes or comments on, with a button that
 /// lets it go.
 ///
-/// It draws the app's ``QuoteSummary`` the way a ``QuoteBlock`` does, on the bar's surface, and says what the bar is
-/// for: a reply, an edit of the person's own message, or a comment on a post. The close button names what it cancels,
-/// as "Cancel reply"; the app clears the quote in `onClose`, and the composer's text stays as it is.
+/// It draws the app's ``QuoteSummary`` as a ``QuoteBlock`` that only shows, on the bar's surface, named for what the
+/// bar is for: a reply, an edit of the person's own message, or a comment on a post. The close button names what it
+/// cancels, as "Cancel reply"; the app clears the quote in `onClose`, and the composer's text stays as it is.
 ///
 /// ```swift
 /// if let quoted = draft.quote {
@@ -19,11 +19,12 @@ import SwiftUI
 /// - States: replying, editing, commenting; the quote's own states, from text to an item that isn't on the device.
 /// - Interactions: the close button, or VoiceOver's activation of it, runs `onClose`.
 ///
-/// VoiceOver reads the quote as one element that only shows, "Replying to Ada", "Editing" or "Commenting on Ada",
-/// then the excerpt or the word for what it quotes, and its thumbnail's state, with "Try Again" once the thumbnail
-/// failed to load, as a quote that only shows reads; then the close button, named for what it cancels. Its padding
-/// comes from ``QuoteBarTokens`` and the quote's lengths from ``QuoteBlockTokens``; the close button sits at the
-/// trailing edge, mirrored in right-to-left languages, and the words wrap at the largest text sizes.
+/// VoiceOver reads the quote as its ``QuoteBlock`` does, one element that only shows, named by the quote's relation to
+/// the next message: "Replying to Ada", or the bar's own words, "Editing" or "Commenting on Ada"; then the excerpt or
+/// the word for what it quotes, and its thumbnail's state, with "Try Again" once the thumbnail failed to load; then the
+/// close button, named for what it cancels. Its padding comes from ``QuoteBarTokens`` and the quote's lengths from
+/// ``QuoteBlockTokens``; the close button sits at the trailing edge, mirrored in right-to-left languages, and the
+/// words wrap at the largest text sizes.
 ///
 /// It writes to the log under "ui.quote-bar": at info the close, with what the bar was for. Never the quote's author
 /// or words.
@@ -31,7 +32,7 @@ import SwiftUI
 /// Don't use it inside a message: a quote in a reply is a ``QuoteBlock``. Don't use it for anything but the item the
 /// next message is tied to, such as a draft's attachments: those are the composer's own.
 ///
-/// - Made of: the quote a ``QuoteBlock`` draws, an ``IconButton`` to close, on the bar's surface.
+/// - Made of: a ``QuoteBlock`` without a tap, an ``IconButton`` to close, on the bar's surface.
 /// - Used by: an app's composer.
 public struct QuoteBar: View {
     /// What the next message does with the item the bar shows.
@@ -61,26 +62,14 @@ public struct QuoteBar: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.imageLoader) private var loader
     @EnvironmentLog private var log
-    /// Where the thumbnail's load is, as the thumbnail reports it.
-    @State private var thumbnailStage = LoadedImageStage.loading
-    /// The times VoiceOver's "Try Again" asked to load the thumbnail again.
-    @State private var retries = 0
 
     /// The bar.
     public var body: some View {
         let metrics = QuoteBarMetrics(theme.components.quoteBar, in: theme)
         HStack(alignment: .center, spacing: metrics.padding) {
-            // Nothing in the quote takes a tap, so a thumbnail that failed keeps its own button to try again.
-            QuoteBlockContent(quote: quote, surface: .bar, thumbnailFailure: .retry, retries: retries)
-                .hearsLoadedImage($thumbnailStage)
-                .viewAccessibility(QuoteBarLook.quoteAccessibility(quote, kind: kind, thumbnail: thumbnailReading)) {
-                    (action: QuoteBlockLook.Action) in
-                    if action == .retry {
-                        LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
-                    }
-                }
+            // Without a tap of its own, a thumbnail that failed keeps its own button to try again.
+            QuoteBlock(quote, relation: QuoteBarLook.relation(kind, author: quote.author), on: .bar)
             IconButton(QuoteBarLook.closeTitle(kind), systemImage: "xmark") {
                 QuoteBarLook.close(kind, events: QuoteBarEvents(log: log), onClose: onClose)
             }
@@ -89,51 +78,32 @@ public struct QuoteBar: View {
         .frame(maxWidth: .infinity)
         .surface(SurfaceRequest(role: .bar))
     }
-
-    /// The thumbnail, as VoiceOver reads it in the quote's element; nil for a quote without one.
-    private var thumbnailReading: LoadedImageReading? {
-        guard case .available(_, _, let thumbnail?) = quote.content else { return nil }
-        return LoadedImageReading(thumbnailStage, of: thumbnail, hasLoader: loader != nil)
-    }
 }
 
-/// What the bar shows and says: the words for each kind, and what its close button does.
+/// What the bar shows and says: the relation each kind names its quote by, and what its close button does.
 enum QuoteBarLook {
-    /// What VoiceOver hears of the quote in the bar, with its `thumbnail` as it reads: the quote's own reading, as one
-    /// element that only shows, named for what the bar is for and who is quoted.
-    static func quoteAccessibility(
-        _ quote: QuoteSummary,
-        kind: QuoteBar.Kind,
-        thumbnail: LoadedImageReading? = nil
-    ) -> ViewAccessibility {
-        QuoteBlockLook.accessibility(
-            quote,
-            relation: .custom(label(kind, author: quote.author)),
-            isTappable: false,
-            thumbnail: thumbnail
-        )
-    }
-
-    /// What the bar is for, said with the quoted person's name where it matters.
-    static func label(_ kind: QuoteBar.Kind, author: Text) -> Text {
+    /// How the next message relates to the quoted item, which VoiceOver names the quote by: a reply's own relation,
+    /// "Replying to Ada"; or the bar's words for an edit, "Editing", and a comment, with the `author` of what it
+    /// comments on, "Commenting on Ada".
+    static func relation(_ kind: QuoteBar.Kind, author: Text) -> QuoteBlock.Relation {
         switch kind {
         case .reply:
-            QuoteBlockLook.label(.reply, author: author)
+            .reply
         case .edit:
-            Text(
+            .custom(Text(
                 "Editing",
                 bundle: #bundle,
                 comment: "VoiceOver's name for the bar above the composer while the person changes a message they sent."
-            )
+            ))
         case .comment:
-            Text(
+            .custom(Text(
                 "Commenting on \(author)",
                 bundle: #bundle,
                 comment: """
                     VoiceOver's name for the bar above the composer while the person comments on a post or a status: \
                     the name of the person who posted it.
                     """
-            )
+            ))
         }
     }
 

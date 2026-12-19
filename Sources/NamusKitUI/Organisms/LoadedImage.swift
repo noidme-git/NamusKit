@@ -45,7 +45,7 @@ import SwiftUI
 ///   ``CategoryTile``,
 ///   ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
 ///   ``PhotoSlotGrid``,
-///   ``ProfilePhotoGallery``, ``ProfileTile``, ``QuoteBar``, ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s
+///   ``ProfilePhotoGallery``, ``ProfileTile``, ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s
 ///   items, ``SwatchPicker``'s image swatches,
 ///   ``ThumbnailStrip``,
 ///   ``ZoomableImage``, and an app's product photos, profile photos,

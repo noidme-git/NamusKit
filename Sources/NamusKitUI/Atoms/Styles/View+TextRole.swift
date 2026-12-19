@@ -29,7 +29,7 @@ extension View {
     ///   ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``, ``ProfileTile``,
     ///   ``PromotionList``,
     ///   ``QuestionAnswerRow``,
-    ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBar``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
+    ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
     ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
     ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,
     ///   ``ShipmentTimeline``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``,

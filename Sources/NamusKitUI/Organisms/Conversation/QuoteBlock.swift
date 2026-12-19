@@ -40,7 +40,7 @@ import SwiftUI
 /// - Made of: the author's name in a text look and the person's colour, a bar in that colour, an ``Icon`` for the kind
 ///   of content, the excerpt or the kind's word in a text role, a ``DurationText`` for a length, a ``LoadedImage`` for
 ///   the thumbnail, a ``TextMarkRoom``, and, with `onTap`, a `Button` in the kit's mark style.
-/// - Used by: ``Bubble``'s quote, ``QuoteBar``, and an app's replies.
+/// - Used by: ``Bubble``'s quote, ``QuoteBar`` above a composer, and an app's replies.
 public struct QuoteBlock: View {
     /// How the item that holds a quote relates to the item it quotes, which VoiceOver says with the author's name.
     public enum Relation: Sendable, Equatable {
@@ -126,8 +126,8 @@ public struct QuoteBlock: View {
     }
 }
 
-/// The bar, the words and the thumbnail: the quote as it's drawn, which ``QuoteBar`` reads in its own words.
-struct QuoteBlockContent: View {
+/// The bar, the words and the thumbnail.
+private struct QuoteBlockContent: View {
     let quote: QuoteSummary
     let surface: SurfaceRole
     /// What the thumbnail shows once it fails to load.
