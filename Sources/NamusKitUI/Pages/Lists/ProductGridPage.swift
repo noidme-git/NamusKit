@@ -153,7 +153,8 @@ struct ProductGridResults: Equatable {
 /// It fills the grid template with ``ProductCard``s, a ``FilterBar`` with a ``SortMenu``, a count of results, and an
 /// ``EmptyState`` for no results and for a failure; the filters open in a ``FilterSheet`` that shows how many results
 /// they'd give before they're applied. Paid placements are marked as such on their cards, and a tap on the mark says
-/// why they're there; sold-out products show as sold out, never hidden. A card opens the product's page.
+/// why they're there; sold-out products show as sold out, never hidden. A card opens the product's page. The empty
+/// grid's Clear Filters, the page's own button, writes itself as a page entry; the components write the rest.
 struct ProductGridPage: View {
     @State private var results: ProductGridResults
     @State private var draft = FilterSelection()
@@ -161,9 +162,19 @@ struct ProductGridPage: View {
     @State private var isExplainingSponsored = false
     @State private var opened: String?
 
-    /// The grid in `state`.
+    @EnvironmentLog private var log
+
+    /// The grid in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: ProductGridState) {
         _results = State(initialValue: ProductGridResults(state))
+    }
+
+    /// What the empty grid's Clear Filters does: writes it to `events`, with how many filters applied, then clears
+    /// every one.
+    static func clearFilters(_ results: inout ProductGridResults, events: PageEvents) {
+        events.filtersCleared(count: results.selection.appliedCount)
+        results.clearFilters()
     }
 
     var body: some View {
@@ -194,7 +205,7 @@ struct ProductGridPage: View {
                 description: Text(verbatim: "Try fewer filters, or a wider price range.")
             ) {
                 Button(String("Clear Filters")) {
-                    results.clearFilters()
+                    Self.clearFilters(&results, events: PageEvents(log: log))
                 }
             }
         } failure: {

@@ -1,8 +1,9 @@
 import NamusKitCore
 import SwiftUI
 
-/// What the pages' shell writes to the log, under "ui.page": the page, its state and its look as it appears, each
-/// state and look the shell switches to, and the page going.
+/// What the pages write to the log, under "ui.page": from the shell, the page, its state and its look as it appears,
+/// each state and look the shell switches to, and the page going; from a page, what a person does that no kit
+/// component writes for it, as an app writes its own actions, such as clearing the filters from the empty grid.
 ///
 /// It names the page, its state and its theme by the kit's own case names, and never writes a page's words or the
 /// accessibility settings the shell forces on: they can say something about a person's health.
@@ -38,6 +39,11 @@ struct PageEvents {
     /// `page` went.
     func disappeared(_ page: PageSample) {
         log.notice("disappeared page=\(name: page)")
+    }
+
+    /// A person cleared every filter from the page's own button, `count` of them applied; never which.
+    func filtersCleared(count: Int) {
+        log.info("filtersCleared count=\(count)")
     }
 }
 

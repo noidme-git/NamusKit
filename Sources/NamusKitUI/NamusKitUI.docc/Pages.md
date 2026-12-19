@@ -74,9 +74,11 @@ done, a payment pending, each says so in words.
 
 The shell writes under "ui.page": the page, its state, the theme's family and the appearance as it appears, each
 state and look it switches to, and the page going. It never writes a page's words, and never the accessibility
-settings it forces on, which can say something about a person's health. Pages write nothing of their own: their
-templates and components write what happens on them, under their own categories. The console is given the log at
-the root, outside the theme, as an app gives its log, so it holds every entry a page writes.
+settings it forces on, which can say something about a person's health. Their templates and components write what
+happens on pages, under their own categories. A page writes under "ui.page" only what a person does that no
+component writes for it, as an app writes its own actions: clearing every filter from the empty grid's button, with
+how many applied. The console is given the log at the root, outside the theme, as an app gives its log, so it holds
+every entry a page writes.
 
 ### The shop's pages
 
@@ -85,7 +87,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 
 - A paid placement is marked as one on its card, and says why it's there.
 - A product sold out shows as sold out, never hidden, and can't be added.
-- A price shows against its MRP, inclusive of taxes, with the declarations a listing must make.
+- A price shows against its MRP, inclusive of taxes, with the declarations the sample makes about the product; what
+  a listing must declare is for the app to know.
 - Every fee is a line of the summary from the cart on, and the summary's lines add up to its total; no fee appears
   at the last step.
 - Nothing is chosen for a person that costs them: gift wrap starts off, and a coupon is applied only when they

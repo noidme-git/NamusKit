@@ -78,6 +78,19 @@ struct ProductGridPageTests {
         #expect(results.matches.count == 24)
     }
 
+    @Test("Clear Filters on the empty grid writes how many filters applied, at info, never which, then clears them")
+    func clearFiltersWritten() {
+        let log = ComponentLog()
+        var results = ProductGridResults(.noResults)
+        let applied = results.selection.appliedCount
+        #expect(applied > 0)
+        ProductGridPage.clearFilters(&results, events: PageEvents(log: log.log))
+        #expect(results.selection.appliedCount == 0)
+        #expect(results.phase == .loaded)
+        #expect(log.written == [LogCoverageTests.Written(.info, "filtersCleared count=\(applied)")])
+        #expect(log.sink.entries.allSatisfy { $0.category == PageEvents.category })
+    }
+
     @Test("A failure shows the failure content, and trying again loads the results")
     func failure() {
         var results = ProductGridResults(.failed)
@@ -141,7 +154,7 @@ struct ProductGridPageTests {
         }
     }
 
-    @Test("VoiceOver reads the grid as its template's container: the filters, the count, the cards")
+    @Test("The grid is drawn in its template's frame, a container for VoiceOver")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
             in: ProductGridPage(state: .results).frame(width: PageChecks.width, height: PageChecks.height)
