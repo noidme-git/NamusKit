@@ -103,7 +103,8 @@ struct ShareCodePage: View {
     @State private var showsResetNotice: Bool
     @State private var isScanning = false
 
-    /// The page in `state`.
+    /// The page in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: ShareCodeState) {
         let code = InviteCode(state)
         _code = State(initialValue: code)

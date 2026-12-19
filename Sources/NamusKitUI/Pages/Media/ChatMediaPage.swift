@@ -165,7 +165,8 @@ struct ChatMediaPage: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    /// The featured conversation's photos and videos in `state`, at `now`.
+    /// The featured conversation's photos and videos in `state`, at `now`. The state sets the page up once, as it
+    /// opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: ChatMediaState, now: Date = .now) {
         _media = State(initialValue: ChatMedia(state, now: now))
         perform = { _ in }

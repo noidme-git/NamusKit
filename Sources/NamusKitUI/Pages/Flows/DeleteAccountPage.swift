@@ -164,7 +164,8 @@ struct DeleteAccountPage: View {
     @FocusState private var focus: DeletionField?
     @Environment(\.dismiss) private var dismiss
 
-    /// The deletion in `state`, looked at `now`.
+    /// The deletion in `state`, looked at `now`. The state sets the page up once, as it opens; the shell draws a state
+    /// it switches to afresh, with `.id(state)`.
     init(state: DeleteAccountState, now: Date = .now) {
         _deletion = State(initialValue: AccountDeletion(state, now: now))
     }

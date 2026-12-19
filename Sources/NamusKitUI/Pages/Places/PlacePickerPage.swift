@@ -150,7 +150,8 @@ struct PlacePickerPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.resolvedTheme) private var theme
 
-    /// The picker in `state`.
+    /// The picker in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: PlacePickerState) {
         _picker = State(initialValue: PlacePicker(state))
         onSend = { _ in }

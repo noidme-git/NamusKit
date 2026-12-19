@@ -13,7 +13,8 @@ struct InboxPage: View {
     @State private var opened: Opened<SampleChat>?
     @State private var deletion: InboxDeletion?
 
-    /// The inbox in `state`, at `now`.
+    /// The inbox in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
     init(state: InboxState, now: Date = .now) {
         _inbox = State(initialValue: ChatInbox(state, now: now))
     }

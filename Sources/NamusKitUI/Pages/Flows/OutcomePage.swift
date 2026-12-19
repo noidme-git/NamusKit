@@ -74,7 +74,8 @@ struct OutcomePage: View {
 
     /// The outcome of `order` in `state`: by default the cart's three lines, paid for on delivery where the order was
     /// placed so. `onLeave` closes the flow the outcome ends, from Continue Shopping; without it, there's no Continue
-    /// Shopping.
+    /// Shopping. The state sets the page up once, as it opens; the shell draws a state it switches to afresh, with
+    /// `.id(state)`.
     init(state: OutcomeState, order: CheckoutOrder? = nil, onLeave: (() -> Void)? = nil) {
         self.order = order ?? Self.sampleOrder(for: state)
         self.onLeave = onLeave

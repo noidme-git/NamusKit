@@ -192,7 +192,8 @@ struct DiscoveryPage: View {
     @State private var stack: CardStackState<String>
     @State private var opened: String?
 
-    /// The deck in `state`, at `now`.
+    /// The deck in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it switches
+    /// to afresh, with `.id(state)`.
     init(state: DiscoveryState, now: Date = .now) {
         let deck = DiscoveryDeck(state, now: now)
         _deck = State(initialValue: deck)

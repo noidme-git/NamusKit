@@ -141,7 +141,8 @@ struct MediaSendPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.resolvedTheme) private var theme
 
-    /// The sample's picks in `state`.
+    /// The sample's picks in `state`. The state sets the page up once, as it opens; the shell draws a state it switches
+    /// to afresh, with `.id(state)`.
     init(state: MediaSendState) {
         _send = State(initialValue: MediaSend(state))
         onSend = { _ in }

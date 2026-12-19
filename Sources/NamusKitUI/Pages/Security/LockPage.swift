@@ -93,7 +93,8 @@ struct AppLock: Equatable {
 struct LockPage: View {
     @State private var lock: AppLock
 
-    /// The lock in `state`, its wait measured from `now`.
+    /// The lock in `state`, its wait measured from `now`. The state sets the page up once, as it opens; the shell draws
+    /// a state it switches to afresh, with `.id(state)`.
     init(state: LockState, now: Date = .now) {
         _lock = State(initialValue: AppLock(state, now: now))
     }

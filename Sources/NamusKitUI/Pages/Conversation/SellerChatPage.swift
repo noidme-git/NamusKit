@@ -130,7 +130,8 @@ struct SellerChatPage: View {
 
     @Environment(\.locale) private var locale
 
-    /// The conversation in `state`, at `now`.
+    /// The conversation in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
     init(state: SellerChatState, now: Date = .now) {
         _chat = State(initialValue: SellerChat(state, now: now))
     }

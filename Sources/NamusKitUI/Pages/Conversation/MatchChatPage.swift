@@ -114,7 +114,8 @@ struct MatchChatPage: View {
     /// Whether the person opened the match's profile.
     @State private var showsProfile = false
 
-    /// The conversation in `state`, at `now`.
+    /// The conversation in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
     init(state: MatchChatState, now: Date = .now) {
         _chat = State(initialValue: MatchChat(state, now: now))
     }

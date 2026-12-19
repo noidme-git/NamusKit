@@ -14,7 +14,8 @@ struct SettingsPage: View {
     /// The person whose settings these are: the profile the header opens.
     private let profile = ProfileDraft.Fields()
 
-    /// The settings in `state`.
+    /// The settings in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: SettingsState) {
         _settings = State(initialValue: SettingsChoices(state))
     }

@@ -35,7 +35,8 @@ struct OrderDetailPage: View {
 
     @Environment(\.locale) private var locale
 
-    /// The page in `state`, looked at `now`: the sample's moment by default.
+    /// The page in `state`, looked at `now`: the sample's moment by default. The state sets the page up once, as it
+    /// opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: OrderDetailState, now: Date = SampleShop.moment) {
         _order = State(initialValue: PlacedOrder(state, now: now))
     }

@@ -15,7 +15,8 @@ import SwiftUI
 struct ProfileDetailPage: View {
     @State private var connection: ProfileConnection
 
-    /// The profile of `person` in `state`, at `now`: the featured profile by default.
+    /// The profile of `person` in `state`, at `now`: the featured profile by default. The state sets the page up once,
+    /// as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: ProfileDetailState, person: SampleProfile = SamplePeople.featured, now: Date = .now) {
         _connection = State(initialValue: ProfileConnection(state, person: person, now: now))
     }

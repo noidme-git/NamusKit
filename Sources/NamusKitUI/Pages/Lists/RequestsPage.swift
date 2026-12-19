@@ -163,7 +163,8 @@ struct RequestsPage: View {
     @State private var inbox: RequestsInbox
     @State private var opened: SampleRequest?
 
-    /// The requests in `state`, at `now`.
+    /// The requests in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
     init(state: RequestsState, now: Date = .now) {
         _inbox = State(initialValue: RequestsInbox(state, now: now))
     }

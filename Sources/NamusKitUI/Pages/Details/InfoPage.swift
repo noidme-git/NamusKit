@@ -16,7 +16,8 @@ struct InfoPage: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    /// The info in `state`.
+    /// The info in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: InfoState) {
         _info = State(initialValue: ChatInfo(state))
     }

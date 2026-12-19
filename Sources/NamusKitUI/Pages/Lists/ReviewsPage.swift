@@ -177,7 +177,8 @@ struct ReviewsPage: View {
     @State private var list: ReviewList
     @State private var reporting: ReviewReport?
 
-    /// The reviews in `state`.
+    /// The reviews in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: ReviewsState) {
         _list = State(initialValue: ReviewList(state))
     }

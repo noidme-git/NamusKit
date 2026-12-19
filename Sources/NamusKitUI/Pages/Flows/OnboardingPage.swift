@@ -64,7 +64,8 @@ struct FirstRun: Equatable {
 struct OnboardingPage: View {
     @State private var firstRun: FirstRun
 
-    /// The first run in `state`.
+    /// The first run in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: OnboardingState) {
         _firstRun = State(initialValue: FirstRun(state))
     }

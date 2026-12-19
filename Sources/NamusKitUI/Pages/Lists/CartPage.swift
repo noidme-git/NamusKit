@@ -27,7 +27,8 @@ struct CartPage: View {
     @State private var code = ""
     @State private var isCheckingOut = false
 
-    /// The cart in `state`.
+    /// The cart in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: CartState) {
         _cart = State(initialValue: CartContents(state))
     }

@@ -15,7 +15,8 @@ struct SearchPage: View {
     @State private var isClearing = false
     @Environment(\.locale) private var locale
 
-    /// The search in `state`, through the chats as they are at `now`.
+    /// The search in `state`, through the chats as they are at `now`. The state sets the page up once, as it opens; the
+    /// shell draws a state it switches to afresh, with `.id(state)`.
     init(state: SearchState, now: Date = .now) {
         _search = State(initialValue: ChatSearch(state, now: now))
     }

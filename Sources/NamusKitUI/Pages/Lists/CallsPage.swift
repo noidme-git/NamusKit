@@ -13,7 +13,8 @@ struct CallsPage: View {
     /// The call whose row's info button the person pressed; nil while none.
     @State private var showingInfo: String?
 
-    /// The calls list in `state`, at `now`.
+    /// The calls list in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
     init(state: CallsState, now: Date = .now) {
         _history = State(initialValue: CallHistory(state, now: now))
     }

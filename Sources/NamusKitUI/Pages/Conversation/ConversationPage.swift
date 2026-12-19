@@ -26,7 +26,8 @@ struct ConversationPage: View {
     /// What the person is attaching; nil while they aren't.
     @State private var attaching: ChatAttachment?
 
-    /// The conversation in `state`, at `now`.
+    /// The conversation in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
     init(state: ConversationState, now: Date = .now) {
         _thread = State(initialValue: ChatThread(state, now: now))
     }

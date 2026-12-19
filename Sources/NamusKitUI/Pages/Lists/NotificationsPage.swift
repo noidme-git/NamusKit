@@ -117,7 +117,8 @@ struct NotificationsPage: View {
     @State private var feed: NotificationFeed
     @State private var opened: SampleNotificationTarget?
 
-    /// The notifications in `state`, at `now`.
+    /// The notifications in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
     init(state: NotificationsState, now: Date = .now) {
         _feed = State(initialValue: NotificationFeed(state, now: now))
     }

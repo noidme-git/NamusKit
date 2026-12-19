@@ -21,7 +21,8 @@ struct CallPage: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    /// The call in `state`, at `now`.
+    /// The call in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it switches
+    /// to afresh, with `.id(state)`.
     init(state: CallState, now: Date = .now) {
         _call = State(initialValue: OngoingCall(state, now: now))
         self.now = now

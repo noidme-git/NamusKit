@@ -233,7 +233,8 @@ struct CheckoutPage: View {
         self.onLeave = onLeave
     }
 
-    /// Checkout in `state`, with nowhere to leave to once the order is placed.
+    /// Checkout in `state`, with nowhere to leave to once the order is placed. The state sets the page up once, as it
+    /// opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: CheckoutState) {
         _order = State(initialValue: CheckoutOrder(state))
         onPlaced = {}

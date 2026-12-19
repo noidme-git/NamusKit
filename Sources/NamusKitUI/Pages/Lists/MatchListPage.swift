@@ -97,7 +97,8 @@ struct MatchListPage: View {
     @State private var opened: Opened<SampleMatch>?
     @State private var showsAll = false
 
-    /// The matches in `state`, looked at `now`.
+    /// The matches in `state`, looked at `now`. The state sets the page up once, as it opens; the shell draws a state
+    /// it switches to afresh, with `.id(state)`.
     init(state: MatchListState, now: Date = .now) {
         _list = State(initialValue: MatchList(state, now: now))
     }

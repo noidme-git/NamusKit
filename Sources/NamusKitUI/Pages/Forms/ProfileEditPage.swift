@@ -178,7 +178,8 @@ struct ProfileEditPage: View {
     @State private var isChoosingCode = false
     @FocusState private var focus: ProfileField?
 
-    /// The form in `state`.
+    /// The form in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
+    /// afresh, with `.id(state)`.
     init(state: ProfileEditState) {
         _draft = State(initialValue: ProfileDraft(state))
     }

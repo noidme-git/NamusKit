@@ -122,7 +122,8 @@ struct SignInPage: View {
     @State private var isChoosingCode = false
     @Environment(\.resolvedTheme) private var theme
 
-    /// The sign-in in `state`, its waits measured from `now`.
+    /// The sign-in in `state`, its waits measured from `now`. The state sets the page up once, as it opens; the shell
+    /// draws a state it switches to afresh, with `.id(state)`.
     init(state: SignInState, now: Date = .now) {
         _draft = State(initialValue: SignInDraft(state, now: now))
     }
