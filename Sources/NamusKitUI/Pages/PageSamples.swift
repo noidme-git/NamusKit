@@ -25,6 +25,7 @@ enum PageSample: String, CaseIterable, Identifiable {
     case search
     case lock
     case shareCode
+    case orderDetail
 
     /// The folders pages sit in, by what they do, as the templates' are.
     enum Folder: String, CaseIterable {
@@ -72,6 +73,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case .search: .lists
         case .lock: .security
         case .shareCode: .sharing
+        case .orderDetail: .details
         }
     }
 }
@@ -109,6 +111,7 @@ struct PageSampleView: View {
             case .search: SearchPage(state: .gallery)
             case .lock: LockPage(state: .gallery)
             case .shareCode: ShareCodePage(state: .gallery)
+            case .orderDetail: OrderDetailPage(state: .gallery)
             }
         }
         .frame(width: Self.width, height: Self.height)
@@ -143,6 +146,7 @@ struct PageSampleRoot: View {
         case .search: PagePreview(sample) { (state: SearchState) in SearchPage(state: state) }
         case .lock: PagePreview(sample) { (state: LockState) in LockPage(state: state) }
         case .shareCode: PagePreview(sample) { (state: ShareCodeState) in ShareCodePage(state: state) }
+        case .orderDetail: PagePreview(sample) { (state: OrderDetailState) in OrderDetailPage(state: state) }
         }
     }
 }
