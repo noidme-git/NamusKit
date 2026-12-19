@@ -139,7 +139,7 @@ struct ParticipantGridTests {
         #expect(throws: (any Error).self) { try drawn.activate() }
     }
 
-    @Test("A person's tile keeps its state, the app's view and all, as someone else leaves and as someone is focused")
+    @Test("A person's tile keeps its state, the app's view and all, as people join and leave and as someone is focused")
     func tilesKeepTheirState() {
         let memory = TileMemory()
         func grid(_ names: [String], focused: String?) -> some View {
@@ -148,7 +148,10 @@ struct ParticipantGridTests {
             }
             .frame(width: 360, height: 640)
         }
-        let stage = Stage(grid(["Asha", "Ravi", "Meena"], focused: nil))
+        let stage = Stage(grid(["Asha"], focused: nil))
+        #expect(memory.appeared.sorted() == ["Asha", "you"])
+        // Two more join a one-to-one call: your tile leaves its corner for its place in the grid, and stays yours.
+        stage.show(grid(["Asha", "Ravi", "Meena"], focused: nil))
         #expect(memory.appeared.sorted() == ["Asha", "Meena", "Ravi", "you"])
         stage.show(grid(["Ravi", "Meena"], focused: nil))
         stage.show(grid(["Ravi", "Meena"], focused: "Meena"))
