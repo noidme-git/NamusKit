@@ -6,10 +6,12 @@ import SwiftUI
 /// message, or says why the person can't write. Selecting items puts Delete, which asks first, in the composer's
 /// place. The bar's buttons start a video or a voice call, and the person or group in it opens their info. A photo or
 /// a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once opens alone.
+/// The composer's attach offers photos and videos, which open the screen to send them, as if the system's picker had
+/// handed two over, and a location, which opens the place picker; what they send comes in as the person's newest.
 ///
 /// It fills a ``ChatScreen`` with a ``PersonTitle``, a ``Banner`` in the bar style and an ``EmptyState`` for none; the
 /// screen draws the items, the composer, the selection and the jump back to the newest. The full screen is a
-/// ``ChatMediaPage``.
+/// ``ChatMediaPage``, the send screen a ``MediaSendPage`` and the picker a ``PlacePickerPage``.
 struct ConversationPage: View {
     @State private var thread: ChatThread
     @State private var showsStrangerNote = true
@@ -19,6 +21,10 @@ struct ConversationPage: View {
     @State private var showsInfo = false
     /// The photos and videos shown full screen; nil while none are.
     @State private var viewing: ChatMedia?
+    /// Whether attach is asking what to share.
+    @State private var asksWhatToAttach = false
+    /// What the person is attaching; nil while they aren't.
+    @State private var attaching: ChatAttachment?
 
     /// The conversation in `state`, at `now`.
     init(state: ConversationState, now: Date = .now) {
@@ -52,6 +58,8 @@ struct ConversationPage: View {
             )
         } open: { id in
             viewing = ChatMedia(messages: thread.messages, opening: id)
+        } onAttach: {
+            asksWhatToAttach = true
         }
         .navigationTitle(Text(verbatim: thread.subject.title))
         .toolbarTitleDisplayMode(.inline)
@@ -82,6 +90,43 @@ struct ConversationPage: View {
                 }
             }
         }
+        .confirmationDialog(Text(verbatim: "Share"), isPresented: $asksWhatToAttach) {
+            Button(String("Photos and Videos")) { attaching = .media }
+            Button(String("Location")) { attaching = .place }
+            Button(String("Cancel"), role: .cancel) {}
+        }
+        .presentsFullScreen(isPresented: isAttaching(.media)) {
+            attaching = nil
+        } content: {
+            NavigationStack {
+                MediaSendPage(send: MediaSend(picked: MediaSend.picked(2), to: thread.subject)) { contents in
+                    send(contents)
+                }
+            }
+        }
+        .sheet(isPresented: isAttaching(.place)) {
+            NavigationStack {
+                PlacePickerPage { content in
+                    send([content])
+                }
+            }
+        }
+    }
+
+    /// Whether the person is attaching `attachment`, as a presentation reads and closes it.
+    private func isAttaching(_ attachment: ChatAttachment) -> Binding<Bool> {
+        Binding { attaching == attachment } set: { isShown in
+            if !isShown, attaching == attachment {
+                attaching = nil
+            }
+        }
+    }
+
+    /// Sends `contents` as the person's newest items, in order.
+    private func send(_ contents: [SampleMessageContent]) {
+        for content in contents {
+            thread.perform(.sendItem(content), at: .now)
+        }
     }
 
     /// The person, with whether they're around or typing; or the group, with who's in it or who's typing.
@@ -104,6 +149,12 @@ struct ConversationPage: View {
             }
         }
     }
+}
+
+/// What the conversation's attach offers: photos and videos to send, or a place.
+enum ChatAttachment: Equatable {
+    case media
+    case place
 }
 
 #Preview("Conversation") {

@@ -85,6 +85,23 @@ struct ChatScreenTests {
         #expect(ChatScreenLook.phase(.failed, hasIntro: true) == .failed)
     }
 
+    @Test("What the send screen and the place picker hand back comes in as the person's newest items, in order")
+    func attached() {
+        var thread = ChatThread(.oneToOne, now: now)
+        var send = MediaSend(picked: MediaSend.picked(2), to: thread.subject)
+        send.caption = "From today"
+        for content in send.contents + [PlacePicker(.placeChosen).content(at: now)] {
+            thread.perform(.sendItem(content), at: now)
+        }
+        let newest = Array(thread.messages.suffix(3))
+        #expect(newest.map(\.content) == [
+            .album(["pick-1", "pick-2"]),
+            .text("From today"),
+            .place(name: "Chai corner", address: "Lane 3, by the fair")
+        ])
+        #expect(newest.allSatisfy { $0.isMine && $0.status == .pending })
+    }
+
     @Test("An offer reads as an offer in a quote of it, with no words of its own")
     func offerQuote() {
         #expect(SampleMessageContent.offer(1_500).excerpt == nil)

@@ -6,8 +6,9 @@ import SwiftUI
 /// selecting; the jump back to the newest; and a failure with a way to try again.
 ///
 /// The page brings only what's its own: the title, the banners, a row of its own before the items, the composer's
-/// accessory, what shows while nothing has been written, and what opening an item's photo or file does. Every action
-/// goes to the ``ChatThread`` it's given, so the page and its tests share one set of rules.
+/// accessory, what shows while nothing has been written, what opening an item's photo or file does, and what the
+/// composer's attach offers. Every action goes to the ``ChatThread`` it's given, so the page and its tests share one
+/// set of rules.
 struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Empty: View>: View {
     @Binding private var thread: ChatThread
     private let introID: String?
@@ -17,6 +18,7 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
     private let accessory: Accessory
     private let empty: Empty
     private let open: (String) -> Void
+    private let onAttach: (() -> Void)?
 
     @State private var asksToDelete = false
 
@@ -24,8 +26,8 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
     @Environment(\.resolvedTheme) private var theme
 
     /// The conversation `thread`, titled by `header`, under `banners`, with `intro` as its first row where `introID`
-    /// names it, `accessory` over the composer, `empty` while nothing has been written, and `open` run for an item
-    /// whose photo, video or file the person opens.
+    /// names it, `accessory` over the composer, `empty` while nothing has been written, `open` run for an item whose
+    /// photo, video or file the person opens, and `onAttach` for the composer's attach, with none for no attach.
     init(
         thread: Binding<ChatThread>,
         introID: String? = nil,
@@ -34,7 +36,8 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         @ViewBuilder intro: () -> Intro = { EmptyView() },
         @ViewBuilder accessory: () -> Accessory = { EmptyView() },
         @ViewBuilder empty: () -> Empty,
-        open: @escaping (String) -> Void = { _ in }
+        open: @escaping (String) -> Void = { _ in },
+        onAttach: (() -> Void)? = nil
     ) {
         _thread = thread
         self.introID = introID
@@ -44,6 +47,7 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         self.accessory = accessory()
         self.empty = empty()
         self.open = open
+        self.onAttach = onAttach
     }
 
     var body: some View {
@@ -67,7 +71,7 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         } banners: {
             banners
         } composer: {
-            ChatComposer(thread: thread, draft: $thread.draft) { action in
+            ChatComposer(thread: thread, draft: $thread.draft, onAttach: onAttach) { action in
                 perform(action)
             } accessory: {
                 accessory
@@ -186,6 +190,7 @@ enum ChatScreenLook {
 struct ChatComposer<Accessory: View>: View {
     private let thread: ChatThread
     @Binding private var draft: String
+    private let onAttach: (() -> Void)?
     private let perform: (ChatAction) -> Void
     private let accessory: Accessory
 
@@ -193,15 +198,18 @@ struct ChatComposer<Accessory: View>: View {
     /// offers no Send of its own.
     @State private var sendButtonRecords = false
 
-    /// The composer of `thread`, writing into `draft`, asking the page through `perform`, with `accessory` over it.
+    /// The composer of `thread`, writing into `draft`, with attach running `onAttach` where there is one, asking the
+    /// page through `perform`, with `accessory` over it.
     init(
         thread: ChatThread,
         draft: Binding<String>,
+        onAttach: (() -> Void)? = nil,
         perform: @escaping (ChatAction) -> Void,
         @ViewBuilder accessory: () -> Accessory = { EmptyView() }
     ) {
         self.thread = thread
         _draft = draft
+        self.onAttach = onAttach
         self.perform = perform
         self.accessory = accessory()
     }
@@ -210,7 +218,8 @@ struct ChatComposer<Accessory: View>: View {
         Composer(
             Text(verbatim: "Message"),
             text: $draft,
-            readOnlyReason: thread.readOnlyReason.map { Text(verbatim: $0) }
+            readOnlyReason: thread.readOnlyReason.map { Text(verbatim: $0) },
+            onAttach: onAttach
         ) {
             switch thread.composing {
             case .replying(let id):
