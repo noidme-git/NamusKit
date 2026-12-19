@@ -40,7 +40,7 @@ import SwiftUI
 /// use the rest of the app, which is an ``OngoingBar``.
 ///
 /// - Made of: the app's tiles, each a button, in a `Grid`, a `VStack` or a `ZStack`; your own tile in
-///   `snapsToCorners(allowed:corner:)`; a count in the title text role on the card surface, cut to a tile's corners.
+///   `snapsToCorners(allowed:corner:)`; a count in the title text role on the card surface, in a tile's shape.
 /// - Used by: an app's call screens.
 public struct ParticipantGrid<Participant: Identifiable, Tile: View>: View {
     private let participants: [Participant]
@@ -207,18 +207,18 @@ public struct ParticipantGrid<Participant: Identifiable, Tile: View>: View {
             tile(participant)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .buttonStyle(MarkButtonStyle(focusShape: SurfaceShape.roundedRectangle(radius: theme.corners.medium)))
+        .buttonStyle(MarkButtonStyle(focusShape: ParticipantTileLook.shape(in: theme)))
         .viewAccessibility(ParticipantGridLook.tileAccessibility(isFocused: focused.wrappedValue == participant.id))
     }
 
-    /// The count of people there's no room for, "+3", on the card surface cut to a tile's corners, as a tile without
-    /// video is.
+    /// The count of people there's no room for, "+3", on the card surface in a tile's shape, as a tile without video
+    /// is.
     private func overflow(_ count: Int) -> some View {
         Text(KitWords.overflow(count))
             .textRole(.title)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .surface(.card)
-            .clipShape(RoundedRectangle(cornerRadius: theme.corners.medium))
+            .surface(.card, in: ParticipantTileLook.shape(in: theme))
+            .clipShape(ParticipantTileLook.shape(in: theme))
             .viewAccessibility(ParticipantGridLook.overflowAccessibility(count))
     }
 }
