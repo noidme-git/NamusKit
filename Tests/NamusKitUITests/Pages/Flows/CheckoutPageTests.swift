@@ -30,6 +30,25 @@ struct CheckoutPageTests {
         #expect(order.steps.map(\.status) == [.current, .upcoming, .upcoming])
     }
 
+    @Test("Going on before a way to pay is chosen says what's missing, until one is")
+    func missingWayToPay() {
+        var order = CheckoutOrder(.payOnDeliveryUnavailable)
+        #expect(!order.canContinue)
+        #expect(!order.showsMissing, "nothing is said before people try to go on")
+        order.tryToContinue()
+        #expect(order.showsMissing)
+        order.goBack(to: "address")
+        #expect(!order.showsMissing, "the address step has nothing missing")
+        order.step = 1
+        #expect(order.showsMissing, "back on the step, it still says so")
+        order.methodID = "upi"
+        #expect(!order.showsMissing)
+        #expect(order.canContinue)
+        var ready = CheckoutOrder(.payment)
+        ready.tryToContinue()
+        #expect(!ready.showsMissing, "a step with its choice made has nothing to say")
+    }
+
     @Test("Pay on delivery is turned off, with its reason, for an order over its limit, and only then")
     func payOnDeliveryLimit() throws {
         let method = try #require(SampleShop.paymentMethods.first { $0.isPayOnDelivery })

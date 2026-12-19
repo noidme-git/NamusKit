@@ -35,6 +35,8 @@ struct CheckoutOrder: Equatable {
     /// The cart checkout started from: its lines, their quantities, its coupon and its delivery, which the order keeps
     /// as they were.
     let cart: CartContents
+    /// The step people last tried to go on from before its choice was made; nil until they do.
+    private var refusedStep: Int?
 
     /// The order of what `cart` holds, at its first step, with the default address chosen and no way to pay yet.
     init(cart: CartContents) {
@@ -139,6 +141,19 @@ struct CheckoutOrder: Equatable {
         }
     }
 
+    /// Whether the step says what's missing to go on: once people try to go on from it before its choice is made,
+    /// until they make it.
+    var showsMissing: Bool {
+        refusedStep == step && !canContinue
+    }
+
+    /// Takes in a try to go on from the step: where its choice isn't made yet, the step says what's missing.
+    mutating func tryToContinue() {
+        if !canContinue {
+            refusedStep = step
+        }
+    }
+
     private var hasAddress: Bool {
         address.map { reason(for: $0) == nil } ?? false
     }
@@ -228,7 +243,7 @@ struct CheckoutPage: View {
                     PriceLabel(SampleShop.rupees(order.total), caption: Text(verbatim: "Inclusive of all taxes"))
                 }
             } else {
-                ActionBar(primary: BarAction(String("Continue")) { flow.next() }) {
+                ActionBar(primary: BarAction(String("Continue")) { goOn(flow) }) {
                     PriceLabel(SampleShop.rupees(order.total), caption: Text(verbatim: "Inclusive of all taxes"))
                 }
             }
@@ -237,6 +252,13 @@ struct CheckoutPage: View {
         .navigationDestination(isPresented: $showsOutcome) {
             OutcomePage(state: order.outcome, order: order)
         }
+    }
+
+    /// Goes on to the next step, or, where the step's choice isn't made, stays, says what's missing, and has the
+    /// template write the try and play its warning.
+    private func goOn(_ flow: StepFlowProxy) {
+        order.tryToContinue()
+        flow.next()
     }
 
     /// Places the order, and shows its outcome once it's placed.
@@ -265,25 +287,33 @@ private struct CheckoutAddressStep: View {
 }
 
 /// Checkout's second step: the ways to pay, each with its fee, and paying on delivery turned off, with its limit, for
-/// an order over it.
+/// an order over it; under them, once people try to go on without one chosen, a warning that says to choose one,
+/// which VoiceOver hears as it shows.
 private struct CheckoutPaymentStep: View {
     @Binding var order: CheckoutOrder
 
+    @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
 
     var body: some View {
-        ChoiceGroup(
-            Text(verbatim: "Pay with"),
-            options: SampleShop.paymentMethods,
-            selection: $order.methodID
-        ) { method in
-            PaymentMethodRow(
-                Text(verbatim: method.title),
-                detail: Text(verbatim: method.detail),
-                fee: method.fee.map(SampleShop.rupees)
-            )
-        } disabledReason: { method in
-            order.reason(for: method, in: locale)
+        VStack(alignment: .leading, spacing: theme.spacing.medium) {
+            ChoiceGroup(
+                Text(verbatim: "Pay with"),
+                options: SampleShop.paymentMethods,
+                selection: $order.methodID
+            ) { method in
+                PaymentMethodRow(
+                    Text(verbatim: method.title),
+                    detail: Text(verbatim: method.detail),
+                    fee: method.fee.map(SampleShop.rupees)
+                )
+            } disabledReason: { method in
+                order.reason(for: method, in: locale)
+            }
+            if order.showsMissing {
+                Banner(String("Choose how to pay to continue"), systemImage: "exclamationmark.circle", tone: .warning)
+                    .bannerAnnounces(.whenFirstShown)
+            }
         }
     }
 }
