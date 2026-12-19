@@ -261,31 +261,62 @@ enum SwipeActionBarLook {
     /// The kind's button name: the kit's words, or the app's title for its own.
     static func title(of kind: SwipeActionBar.Kind) -> Text {
         switch kind {
-        case .pass:
-            Text("Pass", bundle: #bundle, comment: "The name of a button under a profile or item card: not interested.")
-        case .undo:
-            Text(
-                "Undo",
-                bundle: #bundle,
-                comment: "The name of a button under a profile or item card: brings back the card passed or liked last."
-            )
-        case .highlight:
-            Text(
-                "Highlight",
-                bundle: #bundle,
-                comment: "The name of a button under a profile card: likes it with more weight, such as a super like."
-            )
-        case .like:
-            Text(KitWords.like)
-        case .boost:
-            Text(
-                "Boost",
-                bundle: #bundle,
-                comment: "The name of a button under profile cards: shows the person's own profile to more people."
-            )
-        case .custom(_, _, let title):
-            title
+        case .pass: Text(passWords)
+        case .undo: Text(undoWords)
+        case .highlight: Text(highlightWords)
+        case .like: Text(KitWords.like)
+        case .boost: Text(boostWords)
+        case .custom(_, _, let title): title
         }
+    }
+
+    /// The kit's words for `kind`, its button's name, which a deck also announces once VoiceOver's action by that name
+    /// ran; nil for the app's own kind, whose title only the app can say.
+    static func words(of kind: SwipeActionBar.Kind) -> LocalizedStringResource? {
+        switch kind {
+        case .pass: passWords
+        case .undo: undoWords
+        case .highlight: highlightWords
+        case .like: KitWords.like
+        case .boost: boostWords
+        case .custom: nil
+        }
+    }
+
+    /// "Pass": not interested in the card.
+    private static var passWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "Pass",
+            bundle: #bundle,
+            comment: "The name of a button under a profile or item card: not interested."
+        )
+    }
+
+    /// "Undo": brings back the card swiped last.
+    private static var undoWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "Undo",
+            bundle: #bundle,
+            comment: "The name of a button under a profile or item card: brings back the card passed or liked last."
+        )
+    }
+
+    /// "Highlight": likes the card with more weight.
+    private static var highlightWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "Highlight",
+            bundle: #bundle,
+            comment: "The name of a button under a profile card: likes it with more weight, such as a super like."
+        )
+    }
+
+    /// "Boost": shows the person's own profile to more people.
+    private static var boostWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "Boost",
+            bundle: #bundle,
+            comment: "The name of a button under profile cards: shows the person's own profile to more people."
+        )
     }
 
     /// The kind's symbol.

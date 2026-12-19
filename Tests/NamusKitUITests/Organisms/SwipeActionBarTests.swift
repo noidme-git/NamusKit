@@ -211,14 +211,21 @@ struct SwipeActionBarTests {
     }
 
     @Test("Each button's name is what it does, which Voice Control answers to; the app names its own")
-    func names() {
-        #expect(SwipeActionBarLook.title(of: .pass) == Text.kit("Pass"))
-        #expect(SwipeActionBarLook.title(of: .undo) == Text.kit("Undo"))
-        #expect(SwipeActionBarLook.title(of: .highlight) == Text.kit("Highlight"))
+    func names() throws {
+        #expect(SwipeActionBarLook.title(of: .pass).spokenWords == "Pass")
+        #expect(SwipeActionBarLook.title(of: .undo).spokenWords == "Undo")
+        #expect(SwipeActionBarLook.title(of: .highlight).spokenWords == "Highlight")
         #expect(SwipeActionBarLook.title(of: .like) == Text(KitWords.like))
-        #expect(SwipeActionBarLook.title(of: .boost) == Text.kit("Boost"))
+        #expect(SwipeActionBarLook.title(of: .boost).spokenWords == "Boost")
         let name = Text(verbatim: "Rewind")
-        #expect(SwipeActionBarLook.title(of: .custom(id: "rewind", systemImage: "backward", title: name)) == name)
+        let custom = SwipeActionBar.Kind.custom(id: "rewind", systemImage: "backward", title: name)
+        #expect(SwipeActionBarLook.title(of: custom) == name)
+        // The words a deck announces are the button's, and the app's own kind has none of the kit's.
+        for kind in [SwipeActionBar.Kind.pass, .undo, .highlight, .like, .boost] {
+            let words = try #require(SwipeActionBarLook.words(of: kind))
+            #expect(String(localized: words) == SwipeActionBarLook.title(of: kind).spokenWords)
+        }
+        #expect(SwipeActionBarLook.words(of: custom) == nil)
         let button = IconButton(
             title: SwipeActionBarLook.title(of: .like),
             systemImage: "heart.fill",
