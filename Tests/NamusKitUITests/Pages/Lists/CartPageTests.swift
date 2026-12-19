@@ -87,6 +87,40 @@ struct CartPageTests {
         #expect(cart.breakdown.map(\.id) == cart.summary.map(\.id), "the facts shown are the summary's lines")
     }
 
+    @Test("Undo puts a removed line back in its place, with its quantity and the coupon its removal turned down")
+    func undoRemove() {
+        var cart = CartContents(.lines)
+        cart.apply(SampleShop.couponCode)
+        cart[quantity: "p08"] = 2
+        let total = cart.total
+        // Two mugs at 349 out of 1,696 leave 998: under the coupon's minimum.
+        cart.remove("p08")
+        #expect(cart.removal?.id == "p08")
+        guard case .rejected(.notEligible, _) = cart.coupon else {
+            Issue.record("taking the mugs out kept a coupon the order no longer qualifies for: \(cart.coupon)")
+            return
+        }
+        cart.undoRemove()
+        #expect(cart.items.map(\.id) == ["p03", "p08", "p07"], "back in its place")
+        #expect(cart[quantity: "p08"] == 2)
+        #expect(cart.coupon == .applied(message: nil))
+        #expect(cart.total == total)
+        #expect(cart.removal == nil)
+    }
+
+    @Test("Undo puts a line removed from those saved for later back among them; one let go stays gone")
+    func undoRemoveSaved() {
+        var cart = CartContents(.lines)
+        cart.remove("p16")
+        #expect(cart.saved.isEmpty)
+        cart.undoRemove()
+        #expect(cart.saved.map(\.id) == ["p16"])
+        cart.remove("p03")
+        cart.keepRemoved()
+        cart.undoRemove()
+        #expect(!cart.items.contains { $0.id == "p03" })
+    }
+
     @Test("A price that changed since the line was added shows what it was")
     func priceChanged() throws {
         let cart = CartContents(.priceChanged)

@@ -17,8 +17,9 @@ enum CartState: PageState {
 ///
 /// It fills the list template with ``CartRow``s, a ``Banner`` for a line sold out or a price that changed, a
 /// ``ThresholdNote`` for free delivery, a ``CouponField`` and a ``PriceBreakdown`` whose lines add up to its total, and
-/// an ``ActionBar`` whose Checkout waits while a line can't be bought. The coupon is never applied on its own, and no
-/// fee is added after this page: what it shows is what checkout starts from.
+/// an ``ActionBar`` whose Checkout waits while a line can't be bought. A line removed shows the kit's ``Toast``, whose
+/// Undo puts it back where it was. The coupon is never applied on its own, and no fee is added after this page: what it
+/// shows is what checkout starts from.
 struct CartPage: View {
     @State private var cart: CartContents
     @State private var code = ""
@@ -27,6 +28,17 @@ struct CartPage: View {
     /// The cart in `state`.
     init(state: CartState) {
         _cart = State(initialValue: CartContents(state))
+    }
+
+    /// The line removed last, for the toast that offers to put it back; the toast going lets it go.
+    private var removal: Binding<CartContents.Removal?> {
+        Binding {
+            cart.removal
+        } set: { removal in
+            if removal == nil {
+                cart.keepRemoved()
+            }
+        }
     }
 
     var body: some View {
@@ -88,6 +100,14 @@ struct CartPage: View {
                 systemImage: "cart",
                 description: Text(verbatim: "Products you add show here, with their totals.")
             )
+        }
+        .toast(item: removal) { removal in
+            Toast(
+                String(removal.wasSaved ? "Removed from Saved for later" : "Removed from your cart"),
+                actionTitle: String("Undo")
+            ) {
+                cart.undoRemove()
+            }
         }
         .navigationTitle(Text(verbatim: "Cart"))
         .navigationDestination(isPresented: $isCheckingOut) {

@@ -58,6 +58,23 @@ struct CartContents: Equatable {
         }
     }
 
+    /// A line just removed, and where it was, kept so it can be put back while the page offers to undo.
+    struct Removal: Equatable, Identifiable {
+        /// The line, with its quantity.
+        let item: Item
+        /// Whether it was among the lines saved for later, rather than in the cart.
+        let wasSaved: Bool
+        /// Its place in its list.
+        let index: Int
+        /// The coupon as it stood before, which taking the line out may have turned down.
+        let coupon: CouponField.Status
+
+        /// The removal's identifier: its line's.
+        var id: String {
+            item.id
+        }
+    }
+
     /// What delivery costs below the free-delivery threshold, in rupees.
     static let deliveryFee: Decimal = 49
     /// The subtotal from which delivery is free, in rupees.
@@ -73,6 +90,8 @@ struct CartContents: Equatable {
     private(set) var saved: [Item]
     /// The coupon: none, applied, or turned down and why.
     private(set) var coupon = CouponField.Status.unapplied
+    /// The line removed last, while it can still be put back; nil once it's back, or the chance has passed.
+    private(set) var removal: Removal?
     private let isLoading: Bool
 
     /// The cart as `state` shows it.
@@ -247,11 +266,34 @@ struct CartContents: Equatable {
         settleCoupon()
     }
 
-    /// Removes the line with the identifier `id`, from the cart or the lines saved for later.
+    /// Removes the line with the identifier `id`, from the cart or the lines saved for later, and keeps it, with its
+    /// place, until ``undoRemove()`` puts it back or ``keepRemoved()`` lets it go.
     mutating func remove(_ id: String) {
-        items.removeAll { $0.id == id }
-        saved.removeAll { $0.id == id }
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            removal = Removal(item: items.remove(at: index), wasSaved: false, index: index, coupon: coupon)
+        } else if let index = saved.firstIndex(where: { $0.id == id }) {
+            removal = Removal(item: saved.remove(at: index), wasSaved: true, index: index, coupon: coupon)
+        }
         settleCoupon()
+    }
+
+    /// Puts the line removed last back where it was, with its quantity, and the coupon back as it stood before, where
+    /// the order still qualifies for it.
+    mutating func undoRemove() {
+        guard let removal else { return }
+        if removal.wasSaved {
+            saved.insert(removal.item, at: min(removal.index, saved.count))
+        } else {
+            items.insert(removal.item, at: min(removal.index, items.count))
+        }
+        coupon = removal.coupon
+        self.removal = nil
+        settleCoupon()
+    }
+
+    /// Lets the line removed last go, once the chance to put it back has passed.
+    mutating func keepRemoved() {
+        removal = nil
     }
 
     /// Turns an applied coupon down once the subtotal falls below its minimum, so the total never counts a discount
