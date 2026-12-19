@@ -71,7 +71,7 @@ struct StringCatalogTests {
         // Quotes, link previews and thumbnails.
         "Replying to %@", "Quoting %@", "Original message not found", "Remove preview", "View once", "Opened",
         // Media controls.
-        "Playback position", "Mute", "Unmute", "Picture in Picture",
+        "Playback position", "Unmute", "Picture in Picture",
         // Lists people search, and lists of what happened.
         "Search", "No results", "Unread",
         // A conversation's row.
@@ -119,7 +119,7 @@ struct StringCatalogTests {
         "Show results", "Show %lld results",
         // A profile's section: the button that asks for its hidden details.
         "Request details",
-        // A call's controls; Accept, Decline, Mute and Close are the kit's shared words.
+        // A call's controls; Accept, Decline and Close are the kit's shared words, and Mute is keyed as theirs.
         "End call", "Speaker", "Camera", "Flip", "Add people", "Call again",
         // A call's grid of people: VoiceOver's hints on a tile.
         "Shows this person large", "Shows everyone again",
@@ -221,8 +221,10 @@ struct StringCatalogTests {
         // profile's may differ from a new message's. And "Expired", once a tile's or a request's time runs out: an
         // adjective other languages may make agree with the profile or the request.
         "profile-tile.new": "New", "profile-tile.expired": "Expired", "request-status.expired": "Expired",
-        // The menu of where a call's sound goes: "Audio" is also a kind of content.
-        "call-controls.audio": "Audio",
+        // The menu of where a call's sound goes: "Audio" is also a kind of content. And the call's own "Mute", for its
+        // microphone, apart from the kit's shared "Mute", which silences a video's sound or a conversation's
+        // notifications: some languages say the two otherwise.
+        "call-controls.audio": "Audio", "call-controls.mute": "Mute", "kit-words.mute": "Mute",
         // Where a person's own check stands: "Verified" also marks someone else's check, as a badge's words do.
         "verification-status.verified": "Verified", "verification-status.pending": "In review",
         "verification-status.not-started": "Not verified", "verification-status.failed": "Couldn't verify",

@@ -190,17 +190,18 @@ enum KitWords {
         )
     }
 
-    /// "Mute": the action that silences something, such as a video's sound, a conversation's notifications, or the
-    /// person's microphone in a call.
+    /// "Mute", keyed as the kit's shared word: the action that silences something, such as a video's sound or a
+    /// conversation's notifications. A call's microphone has its own word, keyed as the call controls', so the
+    /// English alone is never a key of its own.
     static var mute: LocalizedStringResource {
         LocalizedStringResource(
-            "Mute",
+            "kit-words.mute",
+            defaultValue: "Mute",
             bundle: #bundle,
             comment: """
                 The name of a button or an action that silences something: under a video or a piece of audio, it \
                 turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it \
-                silences the conversation's notifications; and in a call, the word under the toggle that turns the \
-                person's microphone off and on.
+                silences the conversation's notifications.
                 """
         )
     }

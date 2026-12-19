@@ -7494,35 +7494,6 @@
         }
       }
     },
-    "Mute" : {
-      "comment" : "The name of a button or an action that silences something: under a video or a piece of audio, it turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it silences the conversation's notifications; and in a call, the word under the toggle that turns the person's microphone off and on.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mute"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "आवाज़ बंद करें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ஒலியடக்கு"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "శబ్దం ఆపండి"
-          }
-        }
-      }
-    },
     "Muted" : {
       "comment" : "VoiceOver's name for the crossed-out bell on a conversation's row: its notifications are silenced.",
       "localizations" : {
@@ -13128,6 +13099,35 @@
         }
       }
     },
+    "call-controls.mute" : {
+      "comment" : "The word under a call's toggle that turns the person's own microphone off and on, so the others on the call stop hearing them, and VoiceOver's name for it: the microphone, never the call's sound.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "म्यूट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மியூட்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మ్యూట్"
+          }
+        }
+      }
+    },
     "call-template.return-to-call" : {
       "comment" : "The name of a small tile showing a call in progress, such as its video, in a corner of the screen: activating it makes the call full screen again.",
       "localizations" : {
@@ -14187,6 +14187,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అన్‌లాక్ అయింది"
+          }
+        }
+      }
+    },
+    "kit-words.mute" : {
+      "comment" : "The name of a button or an action that silences something: under a video or a piece of audio, it turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it silences the conversation's notifications.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आवाज़ बंद करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒலியடக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "శబ్దం ఆపండి"
           }
         }
       }

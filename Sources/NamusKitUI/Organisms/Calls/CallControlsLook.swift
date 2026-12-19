@@ -18,7 +18,7 @@ enum CallControlsLook {
         case .answer: Face(title: KitWords.accept, systemImage: "phone.fill")
         case .decline: Face(title: KitWords.decline, systemImage: "phone.down.fill")
         case .end: Face(title: endWords, systemImage: "phone.down.fill")
-        case .mute: Face(title: KitWords.mute, systemImage: "mic.slash.fill")
+        case .mute: Face(title: muteWords, systemImage: "mic.slash.fill")
         case .speaker: Face(title: speakerWords, systemImage: "speaker.wave.2.fill")
         case .camera: Face(title: KitWords.camera, systemImage: "video.fill")
         case .flipCamera: Face(title: flipWords, systemImage: "arrow.triangle.2.circlepath.camera.fill")
@@ -86,6 +86,20 @@ enum CallControlsLook {
             comment: """
                 The word under a call's button that opens a menu of where its sound goes, such as the phone's \
                 earpiece, its loudspeaker or headphones, and VoiceOver's name for it.
+                """
+        )
+    }
+
+    /// "Mute", keyed as the call controls': the word under the toggle that turns a call's microphone off and on. The
+    /// kit's shared "Mute" silences a video or a conversation's notifications, which some languages say in other words.
+    static var muteWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "call-controls.mute",
+            defaultValue: "Mute",
+            bundle: #bundle,
+            comment: """
+                The word under a call's toggle that turns the person's own microphone off and on, so the others on \
+                the call stop hearing them, and VoiceOver's name for it: the microphone, never the call's sound.
                 """
         )
     }

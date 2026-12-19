@@ -47,6 +47,17 @@ struct CallControlsTests {
         #expect(symbols.count >= 8, "a symbol is shared only in pairs: answer and call again, decline and end")
     }
 
+    @Test("Mute is the call's own word, for the microphone, apart from the kit's Mute that silences a video or a chat")
+    func muteWord() {
+        let call = CallControlsLook.face(of: .mute).title
+        #expect(call.key == "call-controls.mute")
+        #expect(call.key != KitWords.mute.key)
+        #expect(BuiltStrings.string(call, in: Self.english) == "Mute")
+        if BuiltStrings.areChecked, let telugu = BuiltStrings.languages["te"] {
+            #expect(BuiltStrings.string(call, in: telugu) != BuiltStrings.string(KitWords.mute, in: telugu))
+        }
+    }
+
     @Test("Accept and call again fill their shape in the answer's tone, decline and end in the end's; the rest don't")
     func fills() {
         let standard = CallControlsTokens()
