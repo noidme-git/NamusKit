@@ -81,6 +81,21 @@ public struct GatedContent<Content: View>: View {
         self.init(state: state, reason: reason, message: message, wayForward: nil, content: content)
     }
 
+    /// Creates content held back until the person may see it, with the way forward an app gave a kit view that holds
+    /// it, such as a profile's tile: a button where the app gave both its words and its action, and none where it left
+    /// either out.
+    init(
+        state: GateState,
+        reason: GateReason,
+        message: Text,
+        actionTitle: Text?,
+        action: (() -> Void)?,
+        @ViewBuilder content: () -> Content
+    ) {
+        let wayForward = actionTitle.flatMap { title in action.map { (title: title, action: $0) } }
+        self.init(state: state, reason: reason, message: message, wayForward: wayForward, content: content)
+    }
+
     private init(
         state: GateState,
         reason: GateReason,

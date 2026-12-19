@@ -33,6 +33,30 @@ struct ProfilePhotoGalleryTests {
         #expect(log.written == [Written(.info, "halfTapped side=trailing"), Written(.info, "halfTapped side=leading")])
     }
 
+    /// The halves lay over every visible photo, a failed one's too: a tap meant to load it again paged instead.
+    @Test("A photo that failed keeps its button that loads it again: the halves give way to it, and to nothing else")
+    func failedPhoto() async {
+        #expect(!Look.showsHalves(at: .failed), "a tap reaches the failed placeholder")
+        for stage in [LoadedImageStage.loading, .loaded, .empty, .concealed] {
+            #expect(Look.showsHalves(at: stage), "\(stage): a tap pages")
+        }
+        // A page drawn on its own: the gallery's pages scroll in a lazy stack, which a drawing off screen leaves empty.
+        func failed(_ view: some View) async -> [ViewAccessibility] {
+            let drawn = DrawnAccessibility(view.frame(width: 300, height: 400).imageLoader(FakeImageLoader(.failure)))
+            // The load runs in the photo's task, which a yield lets finish; the next drawing shows how it ended.
+            for _ in 0..<20 where !drawn.applied.contains(LoadedImageLook.retryAccessibility) {
+                await Task.yield()
+                drawn.redraw()
+            }
+            return drawn.applied
+        }
+        let image = ImageReference(id: "first")
+        let page = await failed(ProfilePhotoPage(image: image) { _ in })
+        let alone = await failed(LoadedImage(image))
+        #expect(page.contains(LoadedImageLook.retryAccessibility), "the failed photo's own button")
+        #expect(page == alone, "and nothing over it: the halves gave way")
+    }
+
     @Test("The halves are VoiceOver's to skip: the indicator pages by a swipe up or down")
     func accessibility() {
         #expect(Look.halvesAccessibility == .hidden)
