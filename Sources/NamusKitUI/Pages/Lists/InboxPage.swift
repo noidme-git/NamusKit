@@ -10,7 +10,7 @@ import SwiftUI
 /// ``ActionBar`` while editing, and ``EmptyState``s for none and for a failure.
 struct InboxPage: View {
     @State private var inbox: ChatInbox
-    @State private var opened: OpenedChat?
+    @State private var opened: Opened<SampleChat>?
     @State private var deletion: InboxDeletion?
 
     /// The inbox in `state`, at `now`.
@@ -23,7 +23,7 @@ struct InboxPage: View {
             ForEach(inbox.threads) { thread in
                 ThreadRow(thread, actions: inbox.isEditing ? [] : inbox.actions) {
                     if let chat = inbox.open(thread.id) {
-                        opened = OpenedChat(chat: chat)
+                        opened = Opened(chat)
                     }
                 } perform: { action in
                     if action == .delete {
@@ -85,7 +85,7 @@ struct InboxPage: View {
             }
         }
         .navigationDestination(item: $opened) { opened in
-            ConversationPage(chat: opened.chat)
+            ConversationPage(chat: opened.value)
         }
         .confirmationDialog(
             Text(verbatim: deletion?.question ?? ""),
@@ -148,24 +148,6 @@ struct InboxPage: View {
         case .chat(let id): inbox.perform(.delete, on: id)
         case .selected: inbox.deleteSelected()
         }
-    }
-}
-
-/// A conversation a page opened, from the inbox or a search, as it was when the person opened it; it opens once for
-/// its identity.
-struct OpenedChat: Identifiable, Hashable {
-    let chat: SampleChat
-
-    var id: String {
-        chat.id
-    }
-
-    static func == (lhs: OpenedChat, rhs: OpenedChat) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
     }
 }
 

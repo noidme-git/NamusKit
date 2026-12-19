@@ -11,7 +11,7 @@ import SwiftUI
 /// searches as soon as the words change: its typing state is the moment before it has.
 struct SearchPage: View {
     @State private var search: ChatSearch
-    @State private var opened: OpenedChat?
+    @State private var opened: Opened<SampleChat>?
     @State private var isClearing = false
     @Environment(\.locale) private var locale
 
@@ -79,7 +79,7 @@ struct SearchPage: View {
         }
         .navigationTitle(Text(verbatim: "Search"))
         .navigationDestination(item: $opened) { opened in
-            ConversationPage(chat: opened.chat)
+            ConversationPage(chat: opened.value)
         }
         .confirmationDialog(String("Clear recent searches?"), isPresented: $isClearing, titleVisibility: .visible) {
             Button(String("Clear Recent Searches"), role: .destructive) {
@@ -108,7 +108,7 @@ struct SearchPage: View {
     /// Keeps the search among the recent ones and opens `chat`.
     private func open(_ chat: SampleChat) {
         search.remember()
-        opened = OpenedChat(chat: chat)
+        opened = Opened(chat)
     }
 }
 

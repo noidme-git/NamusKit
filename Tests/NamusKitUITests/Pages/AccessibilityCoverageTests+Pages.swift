@@ -10,7 +10,7 @@ extension AccessibilityCoverageTests {
              .requests, .profileEdit, .notifications, .conversation, .inbox, .call, .calls, .info,
              .settings, .signIn, .onboarding, .search, .lock, .shareCode,
              .orderDetail, .reviews, .matchList, .deleteAccount,
-             .sellerChat:
+             .sellerChat, .matchChat:
             .element(TemplateFrameLook.frame)
         }
     }

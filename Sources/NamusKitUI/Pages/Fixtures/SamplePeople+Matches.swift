@@ -84,3 +84,73 @@ extension SamplePeople {
     /// An hour, in seconds.
     private static let hour: TimeInterval = 60 * 60
 }
+
+/// A question someone answered aloud on their profile, for a match to comment on: the question, and how long their
+/// answer runs.
+struct SampleVoicePrompt: Sendable, Equatable {
+    /// The question, as the app asked it.
+    let question: String
+    /// How long their answer runs.
+    let length: Duration
+}
+
+/// When a new match expires, and how its ring and countdown show the time left: the matches page and a match's
+/// conversation both read it from here.
+extension SampleMatch {
+    /// How long a new match waits for someone to write before it expires.
+    static let lifetime: TimeInterval = 24 * 60 * 60
+    /// How little time left makes a new match's ring and countdown warn.
+    static let warningBelow: TimeInterval = 3 * 60 * 60
+
+    /// When it expires if nobody writes: a day after the match.
+    var expiry: Date {
+        matchedAt.addingTimeInterval(Self.lifetime)
+    }
+
+    /// The share of its day it has left at `now`, from 1 as it's made to 0 as it expires: what its ring fills to.
+    func timeLeftShare(at now: Date) -> Double {
+        min(max(expiry.timeIntervalSince(now) / Self.lifetime, 0), 1)
+    }
+
+    /// Whether it's in its last hours at `now`, when its ring and countdown warn.
+    func isExpiring(at now: Date) -> Bool {
+        expiry.timeIntervalSince(now) < Self.warningBelow
+    }
+
+    /// The question the person matched with answered aloud on their profile.
+    var voicePrompt: SampleVoicePrompt {
+        SamplePeople.voicePrompts[person.id]
+            ?? SampleVoicePrompt(question: "My idea of a good Sunday", length: .seconds(12))
+    }
+
+    /// The identity of the voice prompt, as a comment on it quotes it.
+    var promptID: String {
+        Self.promptID(of: id)
+    }
+
+    /// The identity of the voice prompt of the person `id`.
+    static func promptID(of id: String) -> String {
+        "prompt-\(id)"
+    }
+}
+
+extension SamplePeople {
+    /// The questions some of the people answered aloud, by who answered them.
+    static let voicePrompts: [String: SampleVoicePrompt] = [
+        "u103": SampleVoicePrompt(question: "The board game I'll always say yes to", length: .seconds(14)),
+        "u104": SampleVoicePrompt(question: "What six months at sea taught me", length: .seconds(21)),
+        "u107": SampleVoicePrompt(question: "The last thing I drew for fun", length: .seconds(9))
+    ]
+
+    /// The newest match at `now` once the person has commented on her voice prompt, and she has answered.
+    static func answeredMatch(at now: Date) -> SampleMatch {
+        let messages = SampleChats.Messages(now: now)
+        var comment = messages.mine("v1", minutesAgo: 50, .text("Same here! Best of three?"), .read)
+        comment.replyTo = SampleMatch.promptID(of: "u103")
+        return SampleMatch(
+            person: person("u103"),
+            matchedAt: now.addingTimeInterval(-2 * hour),
+            messages: [comment, messages.from("u103", "v2", minutesAgo: 12, .text("You're on. Saturday afternoon?"))]
+        )
+    }
+}

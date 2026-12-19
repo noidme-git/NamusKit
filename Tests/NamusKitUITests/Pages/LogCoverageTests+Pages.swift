@@ -33,6 +33,7 @@ extension LogCoverageTests {
         case .matchList: .writes(.listTemplate)
         case .deleteAccount: .writes(.formTemplate)
         case .sellerChat: .writes(.conversationTemplate)
+        case .matchChat: .writes(.conversationTemplate)
         }
     }
 

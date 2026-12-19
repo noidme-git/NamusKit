@@ -29,8 +29,8 @@ struct MatchListPageTests {
     func timeLeft() {
         let list = MatchList(.expiring, now: Self.moment)
         #expect(list.newMatches.map(\.id) == ["u104", "u110", "u107", "u103"])
-        #expect(list.newMatches.map { Int(list.timeLeftShare(of: $0) * 100) } == [6, 33, 62, 91])
-        #expect(list.newMatches.map(list.isExpiring) == [true, false, false, false])
+        #expect(list.newMatches.map { Int($0.timeLeftShare(at: list.now) * 100) } == [6, 33, 62, 91])
+        #expect(list.newMatches.map { $0.isExpiring(at: list.now) } == [true, false, false, false])
     }
 
     @Test("A new match leaves the strip the moment its day runs out")

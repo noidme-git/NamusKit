@@ -14,14 +14,9 @@ enum MatchListState: PageState {
 }
 
 /// The person's matches as the page shows them at a moment: the new ones, which nobody has written to yet, each
-/// expiring a day after the match unless someone writes; and the conversations, the newest first. Opening a match
+/// expiring as ``SampleMatch`` says unless someone writes; and the conversations, the newest first. Opening a match
 /// marks it seen.
 struct MatchList: Equatable {
-    /// How long a new match waits for someone to write before it expires.
-    static let lifetime: TimeInterval = 24 * 60 * 60
-    /// How little time left makes a new match's ring and countdown warn.
-    static let warningBelow: TimeInterval = 3 * 60 * 60
-
     /// The moment the list is looked at.
     var now: Date
     private let matches: [SampleMatch]
@@ -53,8 +48,8 @@ struct MatchList: Equatable {
     /// The matches nobody has written to yet whose day hasn't run out, the soonest to expire first.
     var newMatches: [SampleMatch] {
         matches
-            .filter { $0.messages.isEmpty && expiry(of: $0) > now }
-            .sorted { expiry(of: $0) < expiry(of: $1) }
+            .filter { $0.messages.isEmpty && $0.expiry > now }
+            .sorted { $0.expiry < $1.expiry }
     }
 
     /// The conversations with matches, the one written to last first.
@@ -63,21 +58,6 @@ struct MatchList: Equatable {
             .filter { !$0.messages.isEmpty }
             .map(\.chat)
             .sorted { ($0.messages.last?.date ?? .distantPast) > ($1.messages.last?.date ?? .distantPast) }
-    }
-
-    /// When `match` expires if nobody writes: a day after the match.
-    func expiry(of match: SampleMatch) -> Date {
-        match.matchedAt.addingTimeInterval(Self.lifetime)
-    }
-
-    /// The share of its day `match` has left, from 1 as it's made to 0 as it expires: what its ring fills to.
-    func timeLeftShare(of match: SampleMatch) -> Double {
-        min(max(expiry(of: match).timeIntervalSince(now) / Self.lifetime, 0), 1)
-    }
-
-    /// Whether `match` is in its last hours, when its ring and countdown warn.
-    func isExpiring(_ match: SampleMatch) -> Bool {
-        expiry(of: match).timeIntervalSince(now) < Self.warningBelow
     }
 
     /// Whether the person hasn't opened `match` yet.
@@ -91,11 +71,11 @@ struct MatchList: Equatable {
         seen.insert(id)
     }
 
-    /// The conversation with the match `id`, empty for a new one, marked seen as it opens; nil where there's none.
-    mutating func open(_ id: String) -> SampleChat? {
+    /// The match `id`, to open its conversation, empty for a new one, marked seen as it opens; nil where there's none.
+    mutating func open(_ id: String) -> SampleMatch? {
         guard let match = matches.first(where: { $0.id == id }) else { return nil }
         seen.insert(id)
-        return match.chat
+        return match
     }
 
     /// Loads the list again after a failure.
@@ -107,14 +87,14 @@ struct MatchList: Equatable {
 /// The person's matches: the new ones in a strip above the conversations, the soonest to expire first, each in a ring
 /// that empties as its day runs out, with the time left in words, and See All, which shows them as profile tiles;
 /// then the conversations, the one written to last first. A match nobody writes to within a day expires and leaves the
-/// strip. A tap on a match or a conversation opens the conversation, empty for a new match.
+/// strip. A tap on a match or a conversation opens the conversation with the match.
 ///
 /// It fills the list template with a ``SectionHeader`` and the matches' cards in the header: each an ``Avatar`` with a
 /// progress ``AvatarRing``, the name and a ``CountdownText``; ``ThreadRow``s for the conversations; and
 /// ``EmptyState``s for none and for a failure. The grid of new matches is a ``GridTemplate`` of ``ProfileTile``s.
 struct MatchListPage: View {
     @State private var list: MatchList
-    @State private var opened: OpenedChat?
+    @State private var opened: Opened<SampleMatch>?
     @State private var showsAll = false
 
     /// The matches in `state`, looked at `now`.
@@ -165,7 +145,7 @@ struct MatchListPage: View {
         }
         .navigationTitle(Text(verbatim: "Matches"))
         .navigationDestination(item: $opened) { opened in
-            ConversationPage(chat: opened.chat)
+            MatchChatPage(match: opened.value, now: list.now)
         }
         .navigationDestination(isPresented: $showsAll) {
             NewMatchesGrid(list: $list)
@@ -174,7 +154,7 @@ struct MatchListPage: View {
 
     /// Opens the conversation with the match `id`.
     private func open(_ id: String) {
-        opened = list.open(id).map { OpenedChat(chat: $0) }
+        opened = list.open(id).map(Opened.init)
     }
 }
 
@@ -227,15 +207,18 @@ private struct NewMatchCard: View {
         VStack(spacing: theme.spacing.xxSmall) {
             Avatar(match.person.name, colorSeed: match.id, size: .large)
                 .photo(match.person.firstVisiblePhoto(access: .unlocked))
-                .ring(.progress(list.timeLeftShare(of: match), tone: list.isExpiring(match) ? .warning : .accent))
+                .ring(.progress(
+                    match.timeLeftShare(at: list.now),
+                    tone: match.isExpiring(at: list.now) ? .warning : .accent
+                ))
                 .viewAccessibility(.hidden)
             Text(verbatim: match.person.name)
                 .textRole(.headline)
                 .lineLimit(1)
             CountdownText(
-                until: list.expiry(of: match),
+                until: match.expiry,
                 endedText: Text(verbatim: "Expired"),
-                warningBelow: .seconds(MatchList.warningBelow)
+                warningBelow: .seconds(SampleMatch.warningBelow)
             )
         }
         .padding(theme.spacing.small)
