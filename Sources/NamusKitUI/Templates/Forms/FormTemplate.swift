@@ -162,7 +162,7 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                 EmptyView()
             } failure: {
                 failure
-            } top: { _ in
+            } top: {
                 EmptyView()
             } bottom: {
                 bar(FormProxy(isSaving: saving.isSaving) { startSaving(with: reader) })

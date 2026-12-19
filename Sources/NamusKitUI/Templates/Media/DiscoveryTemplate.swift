@@ -11,7 +11,10 @@ import SwiftUI
 ///
 /// - `actions`: the buttons for people who don't swipe, such as a ``SwipeActionBar``, floating over the stack's
 ///   bottom on their own floating surfaces.
-/// - `header`: the deck's filters, such as a ``ChipGroup``, pinned at the top on the theme's bar surface.
+/// - `header`: the deck's filters, such as a ``ChipGroup``, pinned at the top on the theme's bar surface, over the
+///   cards at every text size. While there are no cards to show, loading, empty or failed, at accessibility text sizes
+///   it leads what shows in their place, the placeholder card or the app's empty or failure content, scrolling with
+///   it, so large words never cover it.
 /// - `empty` and `failure`: the app's content for no cards left and for a failure, usually an ``EmptyState``.
 ///
 /// ```swift
@@ -54,7 +57,8 @@ public struct DiscoveryTemplate<Stack: View, Actions: View, Header: View, Empty:
     ///   - phase: What the cards are doing: loaded by default.
     ///   - stack: The stack of cards, which swipes and moves them itself.
     ///   - actions: The buttons for people who don't swipe, floating over the stack's bottom. None by default.
-    ///   - header: The deck's filters, pinned at the top. None by default.
+    ///   - header: The deck's filters, pinned at the top over the cards; at accessibility text sizes, while there are
+    ///     none, scrolling at the top of what shows in their place. None by default.
     ///   - empty: What shows once there are no cards left. Nothing by default.
     ///   - failure: What shows when the cards failed to load. Nothing by default.
     public init(
@@ -81,7 +85,8 @@ public struct DiscoveryTemplate<Stack: View, Actions: View, Header: View, Empty:
         TemplateFrame(
             DiscoveryTemplateEvents.self,
             phase: phase,
-            refresh: nil
+            refresh: nil,
+            topBarScrollsWithContent: false
         ) { arrangement in
             TemplateStage(contentBleeds: .bottom) {
                 EmptyView()
@@ -105,7 +110,7 @@ public struct DiscoveryTemplate<Stack: View, Actions: View, Header: View, Empty:
             empty
         } failure: {
             failure
-        } top: { _ in
+        } top: {
             header
         } bottom: {
             EmptyView()

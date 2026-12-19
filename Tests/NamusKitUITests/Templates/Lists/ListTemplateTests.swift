@@ -168,7 +168,7 @@ struct ListTemplateTests {
     }
 
     @Test(
-        "At accessibility text sizes the filters stay on screen while the rows load, are none or failed, above them",
+        "At accessibility text sizes, with no rows to show, the filters lead the placeholder or the app's content",
         arguments: [ContentPhase.loading, .empty, .failed]
     )
     func filtersStayWithoutRows(phase: ContentPhase) throws {
@@ -183,10 +183,7 @@ struct ListTemplateTests {
         }
         .environment(\.dynamicTypeSize, .accessibility5)
         let pixels = try TemplateDrawing.drawInWindow(list, size: CGSize(width: 390, height: 640))
-        let filters = try #require(pixels.rowSpan(showing: ComponentDirection.blue), "\(phase): no filters")
-        guard phase != .loading else { return }
-        let content = try #require(pixels.rowSpan(showing: ComponentDirection.red), "\(phase): no app content")
-        #expect(filters.upperBound < content.lowerBound, "\(phase)")
+        try TemplateDrawing.expectFiltersLead(pixels, in: phase)
     }
     #endif
 

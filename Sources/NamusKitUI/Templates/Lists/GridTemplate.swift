@@ -11,7 +11,8 @@ import SwiftUI
 ///
 /// - `filters`: a pinned bar above the cards, such as a filter bar; at accessibility text sizes, at the top of the
 ///   cards, scrolling with them, so large words never fill the screen. While there are no cards to show, loading,
-///   empty or failed, it stays pinned at every text size, so people can always change what they filter by.
+///   empty or failed, it leads what shows in their place at those sizes, the placeholder cards or the app's empty or
+///   failure content, scrolling with it, so people can always reach what they filter by.
 /// - `header`: a line that scrolls with the cards, above them, such as how many results there are.
 /// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does.
 /// - `empty` and `failure`: the app's content for nothing to show and for a failure, usually an ``EmptyState``.
@@ -63,8 +64,8 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
     ///     to pause it, wait inside it.
     ///   - loadMore: What asks for more cards when the end comes into view; nil when there's no more.
     ///   - items: The cards.
-    ///   - filters: A pinned bar above the cards, scrolling with them at accessibility text sizes while they show. None
-    ///     by default.
+    ///   - filters: A pinned bar above the cards; at accessibility text sizes, at the top of the cards or of what shows
+    ///     in their place, scrolling. None by default.
     ///   - header: A line that scrolls with the cards, above them. None by default.
     ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
     ///   - empty: What shows when there are no cards. Nothing by default.
@@ -108,10 +109,8 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
             empty
         } failure: {
             failure
-        } top: { arrangement in
-            if arrangement.pinsTopBar {
-                filters
-            }
+        } top: {
+            filters
         } bottom: {
             bar
         }

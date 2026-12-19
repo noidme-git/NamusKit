@@ -190,7 +190,7 @@ public struct SearchTemplate<
             noResults
         } failure: {
             failure
-        } top: { _ in
+        } top: {
             EmptyView()
         } bottom: {
             EmptyView()

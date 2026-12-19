@@ -221,7 +221,7 @@ public struct InfoTemplate<
             empty
         } failure: {
             failure
-        } top: { _ in
+        } top: {
             EmptyView()
         } bottom: {
             EmptyView()

@@ -108,4 +108,39 @@ struct DiscoveryTemplateTests {
         .environment(\.dynamicTypeSize, .accessibility5)
         try ComponentDirection.expectDraws(discovery, width: 390, height: 844, family: .solid, direction: .leftToRight)
     }
+
+    #if os(macOS)
+    @Test(
+        "At accessibility text sizes, with no cards to show, the header leads the placeholder or the app's content",
+        arguments: [ContentPhase.loading, .empty, .failed]
+    )
+    func headerLeadsWithoutCards(phase: ContentPhase) throws {
+        let discovery = DiscoveryTemplate(phase: phase) {
+            Text(verbatim: "Card")
+        } header: {
+            TemplateDrawing.bar(ComponentDirection.blue)
+        } empty: {
+            TemplateDrawing.bar(ComponentDirection.red)
+        } failure: {
+            TemplateDrawing.bar(ComponentDirection.red)
+        }
+        .environment(\.dynamicTypeSize, .accessibility5)
+        let pixels = try TemplateDrawing.drawInWindow(discovery, size: CGSize(width: 390, height: 640))
+        try TemplateDrawing.expectFiltersLead(pixels, in: phase)
+    }
+
+    @Test("At accessibility text sizes the header stays pinned over the cards, which don't scroll it")
+    func headerPinsOverCards() throws {
+        let discovery = DiscoveryTemplate {
+            Color(ComponentDirection.red)
+        } header: {
+            TemplateDrawing.bar(ComponentDirection.blue)
+        }
+        .environment(\.dynamicTypeSize, .accessibility5)
+        let pixels = try TemplateDrawing.drawInWindow(discovery, size: CGSize(width: 390, height: 640))
+        let header = try #require(pixels.rowSpan(showing: ComponentDirection.blue), "no header")
+        let cards = try #require(pixels.rowSpan(showing: ComponentDirection.red), "no cards")
+        #expect(header.upperBound < cards.lowerBound)
+    }
+    #endif
 }

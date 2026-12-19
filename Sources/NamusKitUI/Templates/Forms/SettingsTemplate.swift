@@ -160,7 +160,7 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
                 empty
             } failure: {
                 failure
-            } top: { _ in
+            } top: {
                 EmptyView()
             } bottom: {
                 EmptyView()

@@ -119,7 +119,7 @@ struct TemplateFrameTests {
             EmptyView()
         } failure: {
             EmptyView()
-        } top: { _ in
+        } top: {
             EmptyView()
         } bottom: {
             EmptyView()
@@ -138,7 +138,7 @@ struct TemplateFrameTests {
             EmptyView()
         } failure: {
             EmptyView()
-        } top: { _ in
+        } top: {
             Text(verbatim: "Filters")
         } bottom: {
             Text(verbatim: "Total")
@@ -160,7 +160,7 @@ struct TemplateFrameTests {
             EmptyView()
         } failure: {
             EmptyView()
-        } top: { _ in
+        } top: {
             if showsFilters {
                 Text(verbatim: "Filters")
             }

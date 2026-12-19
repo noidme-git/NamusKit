@@ -138,7 +138,7 @@ public struct DetailTemplate<
             empty
         } failure: {
             failure
-        } top: { _ in
+        } top: {
             EmptyView()
         } bottom: {
             bar

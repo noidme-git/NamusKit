@@ -151,7 +151,7 @@ public struct ConversationTemplate<
             empty
         } failure: {
             failure
-        } top: { _ in
+        } top: {
             EmptyView()
         } bottom: {
             if isSelecting {
