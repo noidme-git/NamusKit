@@ -5852,7 +5852,7 @@
       }
     },
     "Filters" : {
-      "comment" : "The name of the button above results that opens the filters people narrow them by.",
+      "comment" : "The filters people narrow results by: the name of the button above the results that opens them, and the title of the sheet that shows them all.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8558,7 +8558,7 @@
       }
     },
     "Photos" : {
-      "comment" : "VoiceOver's name for the photos and videos of a product or a listing that a person swipes through one at a time.",
+      "comment" : "VoiceOver's name for the photos and videos that a person swipes through one at a time: a product's or a listing's, and those on a person's profile.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

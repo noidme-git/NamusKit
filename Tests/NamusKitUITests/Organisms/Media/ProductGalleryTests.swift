@@ -154,7 +154,7 @@ struct ProductGalleryTests {
         let applied = AppliedAccessibilityReading.values(
             in: ProductGallery(Self.items, selection: .constant(1)).frame(width: 320, height: 420)
         )
-        #expect(applied.contains(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords))))
+        #expect(applied.contains(CarouselLook.accessibility(title: Text(KitWords.photos))))
         #expect(applied.contains(
             ThumbnailStripLook.accessibility(Self.reading(Self.side), at: 1, of: 3, isSelected: true)
         ))

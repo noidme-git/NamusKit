@@ -114,7 +114,7 @@ extension AccessibilityCoverageTests {
             .element(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: samplePicture))
         case .productGallery:
             // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
-            .element(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords)))
+            .element(CarouselLook.accessibility(title: Text(KitWords.photos)))
         case .mediaMosaic, .mediaMosaicThree:
             // A group named by the album, "6 photos and videos"; in it each tile's own button, then "2 more".
             .element(MediaMosaicLook.accessibility(MediaSampleView.album(sample == .mediaMosaic ? 6 : 3)))

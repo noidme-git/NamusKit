@@ -90,7 +90,7 @@ public struct ProfilePhotoGallery: View {
     public var body: some View {
         let events = ProfilePhotoGalleryEvents(log: log)
         Carousel(
-            Text(ProductGalleryLook.titleWords),
+            Text(KitWords.photos),
             photos,
             selection: selection,
             style: .segments(progress: 1)

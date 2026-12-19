@@ -76,7 +76,7 @@ public struct ProductGallery: View {
         let events = ProductGalleryEvents(log: log)
         let shown = CarouselLook.shown(selection.wrappedValue, count: items.count)
         VStack(spacing: metrics.spacing) {
-            Carousel(Text(ProductGalleryLook.titleWords), items, selection: selection) { item in
+            Carousel(Text(KitWords.photos), items, selection: selection) { item in
                 MediaThumbnail(item.image, preview: item.preview, kind: item.kind) {
                     ProductGalleryLook.open(item, in: items, onPlayVideo: onPlayVideo, events: events) {
                         isFullScreen = true

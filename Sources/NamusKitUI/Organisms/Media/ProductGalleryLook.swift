@@ -1,20 +1,9 @@
 import NamusKitCore
 import SwiftUI
 
-/// What a product gallery is called, what a tap on a page does, and what a tap on a small picture does.
+/// What a tap on a product gallery's page does, and what a tap on a small picture does. VoiceOver calls its pages by
+/// the kit's "Photos" (``KitWords/photos``), as a profile's photos are called.
 enum ProductGalleryLook {
-    /// "Photos": VoiceOver's name for a gallery's pages.
-    static var titleWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Photos",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's name for the photos and videos of a product or a listing that a person swipes through \
-                one at a time.
-                """
-        )
-    }
-
     /// What a tap on `item`'s page does, by the item's one rule (``GalleryItem/opening(canPlayVideo:)``): a video the
     /// app plays is written and asked of `onPlayVideo`, by its index among `items`; anything else is written and shows
     /// full screen, through `showFullScreen`, from that index. An item no longer among `items` opens nothing.

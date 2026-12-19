@@ -72,7 +72,7 @@ public struct FilterSheet: View {
         let events = FilterSheetEvents(log: log)
         NavigationStack {
             FacetList(facets: facets, selection: $selection, padding: metrics.padding, spacing: metrics.spacing)
-                .navigationTitle(Text(FilterBarLook.filtersWords))
+                .navigationTitle(Text(KitWords.filters))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button {

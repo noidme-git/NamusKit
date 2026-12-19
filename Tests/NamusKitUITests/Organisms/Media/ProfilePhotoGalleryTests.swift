@@ -38,7 +38,7 @@ struct ProfilePhotoGalleryTests {
         #expect(Look.halvesAccessibility == .hidden)
         let gallery = ProfilePhotoGallery(Self.photos, selection: .constant(0))
         let applied = AppliedAccessibilityReading.values(in: gallery.frame(width: 300, height: 400))
-        #expect(applied.contains(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords))))
+        #expect(applied.contains(CarouselLook.accessibility(title: Text(KitWords.photos))))
         #expect(applied.contains(Look.halvesAccessibility))
     }
 

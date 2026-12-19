@@ -26,7 +26,7 @@ extension AccessibilityCoverageTests {
         case .profilePhotoGallery, .profilePhotoGalleryConcealed:
             // A group named Photos holding the current photo, then the bars; the halves are left to the bars, and a
             // concealed photo reads the app's message in its place, then the request button.
-            .element(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords)))
+            .element(CarouselLook.accessibility(title: Text(KitWords.photos)))
         case .profileSection:
             // The title as a heading, the words, each fact as one element, the hidden one as Hidden, then the button.
             .element(FactRowLook.accessibility)
