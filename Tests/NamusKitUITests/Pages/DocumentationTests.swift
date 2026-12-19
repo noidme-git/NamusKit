@@ -104,7 +104,8 @@ struct DocumentationTests {
     /// The protocols that make a type a component: views, the shapes they draw and the styles of system controls.
     static let componentProtocols: Set<String> = [
         "View", "ViewModifier", "Shape", "InsettableShape",
-        "ButtonStyle", "PrimitiveButtonStyle", "LabelStyle", "ToggleStyle", "GaugeStyle", "ProgressViewStyle"
+        "ButtonStyle", "PrimitiveButtonStyle", "LabelStyle", "ToggleStyle", "GaugeStyle", "ProgressViewStyle",
+        "TipViewStyle"
     ]
 
     /// The name a declaration starting at its first line gives a component, or nil when it declares something else.

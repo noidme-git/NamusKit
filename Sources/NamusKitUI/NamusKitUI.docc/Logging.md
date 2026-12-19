@@ -50,6 +50,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.icon-button` | ``IconButton`` | `tapped`, with its style and role |
 | `ui.field` | `fieldSurface(isFocused:isInvalid:)` | `focusChanged`, `invalid` when it turns or shows up invalid, `valid` when it's valid again |
 | `ui.banner` | ``Banner`` | `appeared`, `changed` and `disappeared`, with its tone, parts and when it announces itself; `announced` at debug, with whether it spoke its title; `closed` when a person closes it |
+| `ui.tip` | ``TipCardStyle`` | `shown` at debug as a tip shows, with its identifier redacted; `actionTapped`, with the action's place among the tip's actions, and `dismissed` when a person closes it; its close button writes its own tap under `ui.icon-button`; never the tip's words or its image |
 | `ui.empty-state` | ``EmptyState`` | `appeared`, `changed` and `disappeared`, with its parts |
 | `ui.countdown` | ``CountdownText``, ``Countdown`` | `appeared` and `phaseChanged`, with its phase: `running`, `endingSoon` or `ended`; `announced` at debug, with the phase a ``Countdown`` posted an announcement for |
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |

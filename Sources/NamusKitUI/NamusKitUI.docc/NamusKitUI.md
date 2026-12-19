@@ -417,6 +417,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/bannerAnnounces(_:)``
 - ``BannerStyle``
 - ``SwiftUI/View/bannerStyle(_:)``
+- ``TipCardStyle``
 - ``RatingPicker``
 - ``PageIndicator``
 - ``SectionHeader``

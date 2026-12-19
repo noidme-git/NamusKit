@@ -26,8 +26,9 @@ import SwiftUI
 ///   ``DeliveryCheck``'s Change, ``ExpandableText``, ``FilterBar``'s Clear all, ``Footnote``'s buttons,
 ///   ``FormTemplate``'s summary of what to fix, ``InlineNotice``'s action, ``OptionSearchList``'s and
 ///   ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code, ``ReviewRow``'s Report, ``SectionHeader``,
-///   ``ShareCodeTemplate``'s reset, ``SharedContactCard``'s actions, ``ShipmentTimeline``'s help, ``VariantPicker``'s
-///   size chart, and an app's actions inside content.
+///   ``ShareCodeTemplate``'s reset, ``SharedContactCard``'s actions, ``ShipmentTimeline``'s help,
+///   ``TipCardStyle``'s actions,
+///   ``VariantPicker``'s size chart, and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone
 

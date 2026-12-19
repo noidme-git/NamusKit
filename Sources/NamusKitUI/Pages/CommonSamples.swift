@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components every kind of app shows: the footnote, the feature row, gated content, the sponsored
-/// mark, the banner's bar style, links that ask before they open, an entry in a list of what happened and the screen
-/// before a system permission.
+/// mark, the banner's bar style, links that ask before they open, an entry in a list of what happened, the screen
+/// before a system permission, and a tip on the theme's card.
 enum CommonSample: String, CaseIterable {
     case footnote
     case footnoteLearnMore
@@ -19,6 +19,8 @@ enum CommonSample: String, CaseIterable {
     case notificationRowRead
     case permissionPrompt
     case permissionPromptDenied
+    case tipCard
+    case tipCardPlain
 }
 
 /// One of the common samples, drawn with the theme above it.
@@ -126,6 +128,27 @@ struct CommonSampleView: View {
             permissionPrompt(.notDetermined)
         case .permissionPromptDenied:
             permissionPrompt(.denied)
+        case .tipCard:
+            // The card the style draws for each tip: the gallery has no TipKit datastore to show a tip from.
+            TipCardStyle.Card(
+                tipID: "starring",
+                image: Image(systemName: "star"),
+                title: Text(verbatim: "Star a message"),
+                message: Text(verbatim: "Starred messages stay at the top of the chat, so they're easy to find."),
+                actions: [TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn more")) {}],
+                close: {}
+            )
+            .frame(width: Self.width)
+        case .tipCardPlain:
+            TipCardStyle.Card(
+                tipID: "swipe-to-reply",
+                image: nil,
+                title: Text(verbatim: "Swipe a message to reply to it"),
+                message: nil,
+                actions: [],
+                close: {}
+            )
+            .frame(width: Self.width)
         }
     }
 

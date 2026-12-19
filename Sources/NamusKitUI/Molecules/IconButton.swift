@@ -35,6 +35,7 @@ import SwiftUI
 ///   ``FilterToken``, ``FormField``, ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen,
 ///   ``ProductCard``'s add button, ``ProductGallery``'s and ``ReviewRow``'s close buttons, ``QuantityStepper``,
 ///   ``ReactionPicker``, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``, ``SponsoredMark``,
+///   ``TipCardStyle``'s close button,
 ///   ``TransferOverlay``, ``VoiceClipPlayer``, ``PlacePickerTemplate``'s recentre button, and an app's toolbars, cards
 ///   and media.
 public struct IconButton: View {

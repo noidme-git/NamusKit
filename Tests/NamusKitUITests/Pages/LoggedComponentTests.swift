@@ -236,6 +236,8 @@ enum LoggedComponent: String, CaseIterable {
     /// ``PlacePickerTemplate``: its phase as it appears and goes, each place chosen, by its list, each live length
     /// chosen, and each recentre.
     case placePickerTemplate
+    /// ``TipCardStyle``: each tip shown, its identifier redacted, each action tapped, by its place, and a tip closed.
+    case tip
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -349,6 +351,7 @@ enum LoggedComponent: String, CaseIterable {
         case .shareCodeTemplate: ShareCodeTemplateEvents.category
         case .mediaSendTemplate: MediaSendTemplateEvents.category
         case .placePickerTemplate: PlacePickerTemplateEvents.category
+        case .tip: TipCardEvents.category
         }
     }
 

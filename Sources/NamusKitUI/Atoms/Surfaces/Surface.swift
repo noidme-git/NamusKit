@@ -48,7 +48,9 @@ extension View {
     ///   ``OptionSearchList``, ``PeoplePicker``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``,
     ///   ``QuantityStepper``, ``RangeSlider``, ``RatingBreakdown``, ``ReactionPicker``, ``ReviewRow``, ``SearchField``,
     ///   ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``,
-    ///   ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
+    ///   ``SwipeStamp``, ``ThemePicker``, ``TimestampLine``,
+    ///   ``TipCardStyle``,
+    ///   ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
     ///   ``VoiceClipPlayer``, `concealed(_:label:)`, `fieldSurface(isFocused:isInvalid:)`, the templates
     ///   ``CallTemplate``, ``ConversationTemplate``, ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``,
     ///   ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``LockTemplate``, ``MediaSendTemplate``,

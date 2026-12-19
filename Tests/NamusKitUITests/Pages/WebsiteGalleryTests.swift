@@ -56,6 +56,7 @@ struct WebsiteGalleryTests {
             "form.cooldownButtonCooling", "form.cooldownButtonReady", "form.phoneField", "form.phoneFieldInvalid",
             "common.bannerBar", "common.footnote", "common.footnoteLearnMore", "common.linkConfirmation",
             "common.sponsoredMark", "common.sponsoredMarkPlain",
+            "common.tipCard", "common.tipCardPlain",
             "entry.copyableText", "entry.copyableTextLabelled", "entry.searchField", "entry.searchFieldSubmitting",
             "entry.searchFieldWithText", "entry.searchSuggestionRow", "entry.searchSuggestionRowCategory",
             "entry.searchSuggestionRowRecent",
