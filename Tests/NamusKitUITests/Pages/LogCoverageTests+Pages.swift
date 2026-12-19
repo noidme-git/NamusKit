@@ -36,6 +36,7 @@ extension LogCoverageTests {
         case .sellerChat: .writes(.conversationTemplate)
         case .matchChat: .writes(.conversationTemplate)
         case .chatMedia: .writes(.mediaViewer)
+        case .mediaSend: .writes(.mediaSendTemplate)
         }
     }
 

@@ -11,7 +11,7 @@ extension AccessibilityCoverageTests {
              .requests, .profileEdit, .notifications, .conversation, .inbox, .call, .calls, .info,
              .settings, .signIn, .onboarding, .search, .lock, .shareCode,
              .orderDetail, .reviews, .matchList, .deleteAccount,
-             .sellerChat, .matchChat:
+             .sellerChat, .matchChat, .mediaSend:
             .element(TemplateFrameLook.frame)
         case .chatMedia:
             .element(MediaViewerLook.accessibility)
