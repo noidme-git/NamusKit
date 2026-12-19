@@ -9,7 +9,7 @@ extension AccessibilityCoverageTests {
         case .productGrid, .productDetail, .cart, .checkout, .outcome, .profileDetail, .discovery,
              .requests, .profileEdit, .notifications, .conversation, .inbox, .call, .calls, .info,
              .settings, .signIn, .onboarding, .search, .lock, .shareCode,
-             .orderDetail, .reviews:
+             .orderDetail, .reviews, .matchList:
             .element(TemplateFrameLook.frame)
         }
     }
