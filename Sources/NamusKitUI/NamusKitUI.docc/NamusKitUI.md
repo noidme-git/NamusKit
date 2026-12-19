@@ -516,6 +516,8 @@ it's made of and what uses it.
 - ``SwipeActionBar``
 - ``CodeField``
 - ``AddressCard``
+- ``SearchSuggestionPhotoRow``
+- ``SearchSuggestionRow/photo(_:)``
 - ``Avatar/photo(_:)``
 - ``Avatar/presence(_:)``
 - ``Avatar/editable(action:)``

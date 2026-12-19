@@ -13,6 +13,15 @@ extension AccessibilityCoverageTests {
             suggestion("Red sandals", kind: .recent)
         case .searchSuggestionRowCategory:
             suggestion("Footwear", kind: .category)
+        case .searchSuggestionRowScope, .searchSuggestionRowPhoto:
+            .control(
+                name: SearchSuggestionRowLook.accessibility(
+                    text: "Red running shoes",
+                    kind: .suggestion,
+                    scope: EntrySampleView.scope
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .codeField:
             code(typed: 0, length: 6)
         case .codeFieldTyped:

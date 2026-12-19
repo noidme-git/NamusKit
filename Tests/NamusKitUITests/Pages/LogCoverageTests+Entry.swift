@@ -10,6 +10,8 @@ extension LogCoverageTests {
             .writes(.searchField)
         case .searchSuggestionRow, .searchSuggestionRowRecent, .searchSuggestionRowCategory:
             .writes(.searchSuggestionRow)
+        case .searchSuggestionRowScope, .searchSuggestionRowPhoto:
+            .writes(.searchSuggestionRow)
         case .codeField, .codeFieldTyped, .codeFieldInvalid, .codeFieldAlphanumeric:
             .writes(.codeField)
         case .copyableText, .copyableTextLabelled:

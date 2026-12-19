@@ -41,7 +41,7 @@ import SwiftUI
 ///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
 /// - Used by: ``CartRow``, ``LinkCard``, ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
 ///   ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s items, ``SwatchPicker``'s image swatches, ``ZoomableImage``,
-///   and an app's product photos, profile photos, thumbnails and media.
+///   ``SearchSuggestionPhotoRow``, and an app's product photos, profile photos, thumbnails and media.
 public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
