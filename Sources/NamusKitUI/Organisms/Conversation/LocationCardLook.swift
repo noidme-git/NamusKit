@@ -71,7 +71,7 @@ enum LocationCardLook {
                         """
                 ),
                 LocalizedStringResource(
-                    "Updated \(now, format: ago)",
+                    "location-card.updated \(now, format: ago)",
                     locale: locale,
                     bundle: #bundle,
                     comment: """

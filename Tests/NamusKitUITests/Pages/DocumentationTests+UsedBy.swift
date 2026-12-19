@@ -132,6 +132,76 @@ extension DocumentationTests {
         #expect(users.contains("pinned"), "a modifier's body follows parameters written over several lines")
     }
 
+    /// A tile whose code names enum cases called like the kit's modifier `concealed`, in patterns and as values, and
+    /// a screen whose generic parameter is named like the kit's `Composer`.
+    private static let casesAndGenericsSource = """
+        public struct Tile: View {
+            let photo: Photo
+            public var body: some View {
+                switch photo {
+                case .concealed(let preview): Preview(preview).surface(.card).framed(Preview(preview))
+                case let .visible(id: id, image: image): Picture(id, image)
+                }
+            }
+
+            var first: Picture? {
+                guard case .visible(_, let image) = photo else { return nil }
+                return Picture(image)
+            }
+
+            var hidden: Photo {
+                switch photo {
+                case .visible: .concealed(preview: nil)
+                case .concealed: photo
+                }
+            }
+
+            static let samples: [Photo] = [.concealed(preview: nil), .visible(id: "1", image: nil)]
+
+            static func sample(_ isHidden: Bool) -> Photo {
+                if isHidden { return .concealed(preview: nil) }
+                return isHidden ? .concealed(preview: nil) : samples[0]
+            }
+        }
+
+        public struct Screen<
+            Content: View, Composer: View
+        >: View {
+            let composer: Composer
+            public var body: some View {
+                composer.surface(.bar)
+            }
+        }
+
+        extension View {
+            public func concealed(_ isConcealed: Bool) -> some View {
+                self
+            }
+
+            public func surface(_ role: SurfaceRole) -> some View {
+                self
+            }
+
+            func framed<Composer: View>(_ composer: Composer) -> some View {
+                overlay { composer }
+            }
+        }
+        """
+
+    /// The reader took `case .concealed(…)`, the pattern of an enum's case, and `.concealed(preview: nil)`, the case
+    /// itself, for calls of the modifier of that name, and a template's generic parameter named `Composer` for the
+    /// kit's composer, so Used by lines had to name components that never use them.
+    @Test("An enum's case, in a pattern or as a value, and a generic parameter named like a component don't use it")
+    func casesAndGenericParametersDontUse() {
+        let components: Set = ["Tile", "Screen", "Composer", "concealed", "surface"]
+        let files = [KitSources.File(path: "Organisms/Tile.swift", text: Self.casesAndGenericsSource)]
+        let uses = ComponentUses(files: files, components: components)
+        #expect(uses.users["concealed"] == nil, "neither a case's pattern nor the case itself is a call")
+        #expect(uses.users["surface"] == ["Tile", "Screen"], "a call after a case's colon is one")
+        #expect(uses.users["Composer"] == nil, "a generic parameter isn't the component its name names")
+        #expect(uses.users(ofInternal: "framed") == ["Tile"], "a function's generic parameter is its own too")
+    }
+
     /// The components and internal parts every kit view or every kit control uses, each with the way it does: a list
     /// of their users would name most of the kit, so their "Used by" lines say so in a sentence. Every other
     /// component, a foundation too, names each component that uses it, as does an internal part with such a line.

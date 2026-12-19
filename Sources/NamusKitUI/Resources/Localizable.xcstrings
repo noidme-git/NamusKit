@@ -12239,35 +12239,6 @@
         }
       }
     },
-    "Updated %@" : {
-      "comment" : "A line on a live location shared in a conversation: when it last moved, already written as the language says how long ago, such as 2 min. ago, or now.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updated %@"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ अपडेट हुआ"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ புதுப்பிக்கப்பட்டது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ అప్‌డేట్ అయింది"
-          }
-        }
-      }
-    },
     "Use Face ID" : {
       "comment" : "The name of the key on a passcode pad that unlocks with Face ID instead. Face ID is Apple's name.",
       "localizations" : {
@@ -14332,6 +14303,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "తెరువు"
+          }
+        }
+      }
+    },
+    "location-card.updated %@" : {
+      "comment" : "A line on a live location shared in a conversation: when it last moved, already written as the language says how long ago, such as 2 min. ago, or now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ अपडेट हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ புதுப்பிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ అప్‌డేట్ అయింది"
           }
         }
       }

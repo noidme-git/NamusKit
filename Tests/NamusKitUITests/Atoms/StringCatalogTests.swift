@@ -140,7 +140,7 @@ struct StringCatalogTests {
         // A poll's card.
         "Select one", "Select one or more", "Poll closed", "View votes",
         // A shared location's card.
-        "Live until %@", "Updated %@", "Live location ended", "Stop sharing",
+        "Live until %@", "Live location ended", "Stop sharing",
         // A person's own checks.
         "Verify",
         // The bar that finds words in a conversation or a page.
@@ -253,7 +253,9 @@ struct StringCatalogTests {
         "place-picker-template.recentre": "Show My Location",
         // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's
         // hidden controls back, such as a video call's.
-        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls"
+        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls",
+        // A live location's line saying when it last moved: the offline bar's "Updated" says when content was fetched.
+        "location-card.updated %@": "Updated %@"
     ]
 
     let catalog: StringCatalog
