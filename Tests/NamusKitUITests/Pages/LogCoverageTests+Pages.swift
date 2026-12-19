@@ -31,6 +31,7 @@ extension LogCoverageTests {
         case .orderDetail: .writes(.detailTemplate)
         case .reviews: .writes(.listTemplate)
         case .matchList: .writes(.listTemplate)
+        case .deleteAccount: .writes(.formTemplate)
         }
     }
 
