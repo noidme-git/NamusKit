@@ -150,8 +150,9 @@ enum DurationFormat {
     }
 
     /// How the time still to play is shown, as a player shows it after its position: the reader's minus sign before
-    /// the time, "-0:50", in the shown style. It rounds up, where the time played rounds down, so the two add up to the
-    /// whole length; less than zero reads as none.
+    /// the time, "-0:50", in the shown style, whole seconds rounded down as every length shows; less than zero reads
+    /// as none. A player works out the time still to play in whole seconds, so it and the time played add up to the
+    /// length shown.
     struct RemainingStyle: FormatStyle {
         /// The locale the time is written in.
         var locale: Locale
@@ -161,10 +162,9 @@ enum DurationFormat {
             self.locale = locale
         }
 
-        /// "-0:50": `remaining`, in whole seconds rounded up, after the locale's minus sign.
+        /// "-0:50": `remaining`, in whole seconds rounded down, after the locale's minus sign.
         func format(_ remaining: Duration) -> String {
-            let parts = max(remaining, .zero).components
-            let left = Duration.seconds(parts.seconds + (parts.attoseconds > 0 ? 1 : 0))
+            let left = max(remaining, .zero)
             return minusSign + DurationFormat.shownStyle(left).locale(locale).format(left)
         }
 

@@ -18,14 +18,19 @@ enum MediaControlsLook {
     enum TrailingTime: Hashable {
         /// The whole length.
         case length(Duration)
-        /// The time still to play: the length less the time shown, never below zero.
+        /// The time still to play, in whole seconds: the length less the time shown, never below zero.
         case remaining(Duration)
     }
 
     /// What the time after the position shows, with `shown` played of `duration`: the time still to play where
     /// `showsTimeRemaining`, else the whole length.
+    ///
+    /// Both times show whole seconds, rounded down, so the time still to play is the length's whole seconds less the
+    /// time played's: the two times shown add up to the length, as 0:12 and -0:50 do for 1:02, whatever fractions of a
+    /// second the player gives.
     static func trailingTime(shown: Duration, duration: Duration, showsTimeRemaining: Bool) -> TrailingTime {
-        showsTimeRemaining ? .remaining(max(duration - shown, .zero)) : .length(duration)
+        guard showsTimeRemaining else { return .length(duration) }
+        return .remaining(.seconds(max(duration.components.seconds - shown.components.seconds, 0)))
     }
 
     /// What VoiceOver hears of the scrubber at `position` of `duration`: one adjustable element, "Playback position",
