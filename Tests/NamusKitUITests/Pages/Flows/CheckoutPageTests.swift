@@ -122,7 +122,7 @@ struct CheckoutPageTests {
     }
 
     @Test(
-        "Each state is drawn as its step, and nothing written carries the shop's words",
+        "Each state is drawn as its step, under the step's headings, and nothing written carries the shop's words",
         arguments: CheckoutState.allCases
     )
     func states(state: CheckoutState) {
@@ -130,6 +130,24 @@ struct CheckoutPageTests {
         let written = PageChecks.written(entries, in: StepFlowTemplateEvents.category)
         #expect(written.first == LogCoverageTests.Written(.notice, "appeared phase=loaded"))
         PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.shopWords + ["1347", "1,347", "1396"])
+        let applied = AppliedAccessibilityReading.values(
+            in: CheckoutPage(state: state).frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+        )
+        let choices = ["Deliver to", "Pay with"].filter { title in
+            applied.contains(ChoiceGroupLook.accessibility(title: Text(verbatim: title)))
+        }
+        let sections = applied.count { $0 == SectionHeaderLook.titleAccessibility }
+        switch state {
+        case .address:
+            #expect(choices == ["Deliver to"])
+            #expect(sections == 0)
+        case .payment, .payOnDeliveryUnavailable:
+            #expect(choices == ["Pay with"])
+            #expect(sections == 0)
+        case .review:
+            #expect(choices.isEmpty)
+            #expect(sections == 3, "Deliver to, Payment and Items, each a heading")
+        }
     }
 
     @Test(
@@ -140,12 +158,12 @@ struct CheckoutPageTests {
         try PageChecks.expectDraws(CheckoutPage(state: state))
     }
 
-    @Test("VoiceOver reads checkout as its template's container, with its bar of actions")
+    @Test("Checkout is drawn in its template's frame, a container, and its bar's total is one element")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
             in: CheckoutPage(state: .payment).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
-        #expect(applied.contains(ActionBarLook.accessibility))
+        #expect(applied.contains(ActionBarLook.summaryAccessibility))
     }
 }

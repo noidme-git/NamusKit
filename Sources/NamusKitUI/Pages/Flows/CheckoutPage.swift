@@ -210,9 +210,9 @@ struct CheckoutOrder: Equatable {
 /// It fills the step flow template with a ``StepProgress`` whose steps done can be gone back to, ``AddressCard``s to
 /// choose from, one the shop doesn't deliver to unavailable with its reason, a ``ChoiceGroup`` of
 /// ``PaymentMethodRow``s whose fees show before they're chosen and where paying on delivery is turned off, with its
-/// limit, for an order over it, a review with gift wrap that starts off, a ``PriceBreakdown`` with every fee from the
-/// first step, and an ``ActionBar``. Placing the order opens its outcome, and Place Order is turned off once it's
-/// placed, so going back can't place it twice.
+/// limit, for an order over it, a review whose parts each have a ``SectionHeader`` and whose gift wrap starts off, a
+/// ``PriceBreakdown`` with every fee from the first step, and an ``ActionBar``. Placing the order opens its outcome,
+/// and Place Order is turned off once it's placed, so going back can't place it twice.
 struct CheckoutPage: View {
     @State private var order: CheckoutOrder
     @State private var showsOutcome = false
@@ -338,8 +338,9 @@ private struct CheckoutPaymentStep: View {
     }
 }
 
-/// Checkout's last step: where the order goes, how it's paid for, what's in it, and gift wrap, off until chosen, its
-/// fee in its label.
+/// Checkout's last step: where the order goes, how it's paid for and what's in it, each a section under a
+/// ``SectionHeader`` that VoiceOver's rotor moves between as headings, and gift wrap, off until chosen, its fee in its
+/// label.
 private struct CheckoutReviewStep: View {
     @Binding var order: CheckoutOrder
 
@@ -349,22 +350,36 @@ private struct CheckoutReviewStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.large) {
             if let address = order.address {
-                AddressCard(address)
+                section("Deliver to") {
+                    AddressCard(address)
+                }
             }
             if let method = order.method {
-                ListRow(Text(verbatim: method.title), subtitle: Text(verbatim: method.detail))
+                section("Payment") {
+                    ListRow(Text(verbatim: method.title), subtitle: Text(verbatim: method.detail))
+                }
             }
-            ForEach(order.items) { item in
-                ListRow(
-                    Text(verbatim: item.product.name),
-                    subtitle: Text(verbatim: "Quantity \(item.quantity)"),
-                    trailing: { PriceText(SampleShop.rupees(item.product.price * Decimal(item.quantity))) }
-                )
+            section("Items") {
+                ForEach(order.items) { item in
+                    ListRow(
+                        Text(verbatim: item.product.name),
+                        subtitle: Text(verbatim: "Quantity \(item.quantity)"),
+                        trailing: { PriceText(SampleShop.rupees(item.product.price * Decimal(item.quantity))) }
+                    )
+                }
             }
             Toggle(isOn: $order.giftWrap) {
                 Text(verbatim: "Gift wrap it for \(SampleShop.money(CheckoutOrder.giftWrapFee, in: locale))")
             }
             .toggleStyle(.selectionMark)
+        }
+    }
+
+    /// A section of the review: its title as a heading, over what it holds.
+    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: theme.spacing.small) {
+            SectionHeader(title)
+            content()
         }
     }
 }
