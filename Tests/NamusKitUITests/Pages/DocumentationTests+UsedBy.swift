@@ -91,7 +91,9 @@ extension DocumentationTests {
     }
 
     /// The reader ended a type at a `where` clause on a line of its own, and a modifier at the line closing its
-    /// parameters, so it missed what RangeSlider, `edgeSwipeAction`, `holdAction` and `toast` use.
+    /// parameters, so it missed what RangeSlider, `edgeSwipeAction`, `holdAction` and `toast` use; and it ended a type
+    /// at the `>` closing generic parameters written over several lines, so it read none of the templates that have
+    /// such a list, nor the frame they're drawn in.
     @Test("A declaration written over several lines uses what its body uses")
     func usesFollowDeclarationsOverSeveralLines() {
         let source = """
@@ -99,6 +101,14 @@ extension DocumentationTests {
             where Value.Stride: BinaryFloatingPoint {
                 public var body: some View {
                     EmptyView().surface(.card)
+                }
+            }
+
+            public struct Gauge<
+                Label: View, Value: View
+            >: View {
+                public var body: some View {
+                    EmptyView().surface(.bar)
                 }
             }
 
@@ -115,8 +125,10 @@ extension DocumentationTests {
             }
             """
         let files = [KitSources.File(path: "Molecules/Meter.swift", text: source)]
-        let users = ComponentUses(files: files, components: ["Meter", "surface", "pinned"]).users["surface"] ?? []
+        let components: Set<String> = ["Meter", "Gauge", "surface", "pinned"]
+        let users = ComponentUses(files: files, components: components).users["surface"] ?? []
         #expect(users.contains("Meter"), "a where clause on a line of its own is part of the type's declaration")
+        #expect(users.contains("Gauge"), "so is the `>` closing generic parameters written over several lines")
         #expect(users.contains("pinned"), "a modifier's body follows parameters written over several lines")
     }
 

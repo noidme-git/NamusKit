@@ -15,6 +15,7 @@ values you can mix:
 | ``Theme/Elevation`` | Whether raised surfaces show their height: shadows in light (the kit's, or a ``SurfaceShadow`` of your own at each height), lighter tones in dark |
 | ``Theme/Density`` | How much space there is between things and inside controls, and how tall rows are |
 | ``Theme/Sizes`` | The sizes controls share by control size: the padding inside buttons and chips, the side of swatches and slider thumbs, a ring's diameter |
+| ``Theme/Layout`` | How screens are laid out at each width class: the margins, the gutter between columns, how many columns a grid takes, the widest readable line, and the column beside the main content on wide screens |
 | ``Theme/Opacities`` | How far a pressed control dims and settles, how far disabled content fades, and how faint a pulse gets |
 | ``Theme/MotionStyle`` | How changes move: reduced, calm, standard or expressive |
 | ``Theme/Haptics`` | How strongly events are answered with haptics |
@@ -89,7 +90,7 @@ let theme = Theme(brand: brand, surfaces: surfaces, borders: borders, elevation:
 ```
 
 A designer's own palettes go through
-``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:opacities:motion:haptics:components:palette:)``.
+``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:layout:opacities:motion:haptics:components:palette:)``.
 Check every theme you make in your tests with ``Theme/verify(overrides:)``, which measures the palette, every surface
 role and the theme's component tokens in every appearance, and keeps glass off the content layer. Pass a part of the
 app's `componentTokens(_:_:)` values as its `overrides` to check the theme as it's drawn there:
@@ -98,6 +99,29 @@ app's `componentTokens(_:_:)` values as its `overrides` to check the theme as it
 #expect(theme.verify().isEmpty)
 #expect(theme.verify(overrides: Theme.Components(chip: FilterBar.chipTokens)).isEmpty)
 ```
+
+### Lay out screens by width
+
+A theme's ``Theme/Layout`` gives a screen its margins, the gutter between its columns, the narrowest a grid's column
+may be, the widest a column of words and rows may be, and the width of a column beside the main content. Each has a
+value, a ``Theme/LayoutMetrics``, for each ``Theme/WidthClass``. The width class comes from the width a screen is
+given, never from the device or how it's held: compact where the system says so, as on a phone held upright, or where
+a screen is given less than ``Theme/Layout/regularMinimumWidth``; regular otherwise. The kit's templates put a summary
+or a gallery in a side column at a regular width, and in the one column at a compact width or at accessibility text
+sizes. A panel under a screen's main view, such as the places under a place picker's map, takes
+``Theme/Layout/panelShare`` of the screen's height, and the larger ``Theme/Layout/stackedPanelShare`` at accessibility
+text sizes.
+
+```swift
+var layout = Theme.Layout.standard
+layout.regular.minimumColumnWidth = 220     // fewer, larger cards on wide screens
+let theme = Theme(brand: brand, layout: layout)
+#expect(theme.verify().isEmpty)
+```
+
+The theme's density scales the margins and gutters, as it scales all space. ``Theme/verify(overrides:)`` reports
+``Theme/Problem/sideColumnTooWide`` when the side column leaves the main column narrower than a grid's narrowest column
+at the narrowest regular width. Every built-in family takes ``Theme/Layout/standard``.
 
 ### What each surface role means
 
@@ -140,7 +164,8 @@ The kit's views apply the system's settings to the theme in one place, so every 
   as coloured, and the states the components show by colour, such as a countdown ending soon or an invalid field,
   are marked by a symbol too.
 - **Dynamic Type**: every font follows the text size; at accessibility sizes a compact density loosens, layouts
-  that sit side by side stack, and short labels wrap rather than being cut.
+  that sit side by side stack, a screen's side column and a grid's columns become one column, and short labels wrap
+  rather than being cut.
 
 The system's own haptics setting always wins over ``Theme/Haptics``. These rules also hold over every component
 override: see <doc:CustomisingOneComponent>.

@@ -149,7 +149,27 @@ struct StringCatalogTests {
         "thread-action.pin": "Pin", "thread-action.unpin": "Unpin", "thread-action.archive": "Archive",
         "thread-row.authored %@ %@": "%@: %@",
         // A delivery check's verbs: "Check" and "Change" are nouns too.
-        "delivery-check.check": "Check", "delivery-check.change": "Change"
+        "delivery-check.check": "Check", "delivery-check.change": "Change",
+        // The templates' words, keyed to the template that says them: the offline bar's title and how long ago its
+        // content was updated, and a flow of steps' back button, a verb, and its summary's label.
+        "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@",
+        "step-flow-template.back": "Back", "step-flow-template.summary": "Summary",
+        // A form's question before leaving with unsaved changes and its answers, its summary's heading, and a failed
+        // save's message: "Discard" and "Keep" read otherwise elsewhere. A summary line, a field's name then its
+        // problem, whose punctuation another name and message pair may want otherwise.
+        "form-template.discard": "Discard Changes", "form-template.keep-editing": "Keep Editing",
+        "form-template.discard-question": "Discard your changes?", "form-template.problems %lld": "%lld fields to fix",
+        "form-template.save-failed": "Couldn't save. Try again.", "form-template.problem %@ %@": "%@: %@",
+        // An outcome's status, as its symbol is named: "Failed" and "Pending" read otherwise on a message or a step.
+        "outcome-template.success": "Success", "outcome-template.failure": "Failed",
+        "outcome-template.pending": "Pending",
+        // A sign-in's line under its consent checkbox after a refused submit.
+        "sign-in-template.consent-needed": "Agree to continue.",
+        // A place picker's button that moves its map back to where people are.
+        "place-picker-template.recentre": "Show My Location",
+        // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's
+        // hidden controls back, such as a video call's.
+        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls"
     ]
 
     let catalog: StringCatalog

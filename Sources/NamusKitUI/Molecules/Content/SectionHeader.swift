@@ -20,9 +20,10 @@ import SwiftUI
 /// are, or both `Text`.
 ///
 /// VoiceOver reads the title and count as one heading, "Similar items, 24", then the action as a button named by its
-/// words, which Voice Control answers to. Hardware keyboards and Full Keyboard Access reach the action, which shows the
-/// theme's focus ring and takes taps over at least ``HitArea/minimumSize``. Disabled, the action's words turn to the
-/// secondary text colour.
+/// words, which Voice Control answers to; a template that reads its sections' headers as headings leaves this one as
+/// it is, so the action isn't read as one. Hardware keyboards and Full Keyboard Access reach the action, which shows
+/// the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. Disabled, the action's words turn to
+/// the secondary text colour.
 ///
 /// It writes to the log under "ui.section-header", at info, each tap on its action; never its title or the action's
 /// words.
@@ -159,6 +160,7 @@ public struct SectionHeader: View {
             }
         }
         .textMarkRoom()
+        .containerValue(\.carriesHeading, true)
     }
 
     /// What a tap on the action does: writes it to `events`, then runs `action`.

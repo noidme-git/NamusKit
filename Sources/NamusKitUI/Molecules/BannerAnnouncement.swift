@@ -38,9 +38,11 @@ extension View {
     /// reads.
     ///
     /// - Made of: an environment value the banners below read.
-    /// - Used by: ``SecurityCodeCard``'s banner, ``ShipmentTimeline``'s, for a problem that arrives while it shows,
-    ///   and an app's screens that show a banner by adding it, or whose banner says what something else on them
-    ///   already says.
+    /// - Used by: ``SecurityCodeCard``'s banner, ``ShipmentTimeline``'s, for a problem that arrives while it shows, the
+    ///   offline bar of the templates whose content loads, ``ConversationTemplate``, ``DetailTemplate``,
+    ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
+    ///   ``SearchTemplate`` and ``SettingsTemplate``, and an app's screens that show a banner by adding it, or whose
+    ///   banner says what something else on them already says.
     ///
     /// - Parameter announcement: When banners announce themselves.
     public func bannerAnnounces(_ announcement: BannerAnnouncement) -> some View {

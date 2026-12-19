@@ -195,6 +195,47 @@ enum LoggedComponent: String, CaseIterable {
     case productGallery
     /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
     case reviewRow
+    /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
+    case listTemplate
+    /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
+    case gridTemplate
+    /// ``DetailTemplate``: its phase, a failure shown, pulls, and each section the first time it comes into view.
+    case detailTemplate
+    /// ``StepFlowTemplate``: its phase, each move between steps, and each try to go on from a step that won't let it.
+    case stepFlowTemplate
+    /// ``InfoTemplate``: its phase, a failure shown, pulls, and each section the first time it comes into view.
+    case infoTemplate
+    /// ``SettingsTemplate``: its phase, a failure shown, each tap on a row, and how many rows a search found.
+    case settingsTemplate
+    /// ``FormTemplate``: its phase, each tap on Save, a save stopped by fields in error, how a save ended, and the
+    /// answer to leaving with unsaved changes.
+    case formTemplate
+    /// ``SearchTemplate``: its phase, each step of the search, each scope chosen, and each result opened.
+    case searchTemplate
+    /// ``OutcomeTemplate``: its phase, its status as it's first shown and changes, and each refresh while pending.
+    case outcomeTemplate
+    /// ``SignInTemplate``: its phase, each step it shows, each submit, each refusal with its reason, and each failure.
+    case signInTemplate
+    /// ``CallTemplate``: its phase as it appears and goes, each phase of the call, and the call made small and full.
+    case callTemplate
+    /// ``DiscoveryTemplate``: its phase, a failure shown, and the stack emptied.
+    case discoveryTemplate
+    /// ``ConversationTemplate``: its phase, a failure shown, each ask for older items, leaving the newest item and
+    /// coming back to it, and each jump.
+    case conversationTemplate
+    /// ``OnboardingTemplate``: its phase as it appears and goes, each page it shows, a skip and completing.
+    case onboardingTemplate
+    /// ``LockTemplate``: its phase as it appears and goes, locking, each tap to unlock and each unlock, each refusal,
+    /// by its method, and each failure.
+    case lockTemplate
+    /// ``ShareCodeTemplate``: its phase as it appears and goes, each tap on share or scan, each reset confirmed, and
+    /// each reset that failed.
+    case shareCodeTemplate
+    /// ``MediaSendTemplate``: its phase as it appears and goes, each option changed, each item removed, and each send.
+    case mediaSendTemplate
+    /// ``PlacePickerTemplate``: its phase as it appears and goes, each place chosen, by its list, each live length
+    /// chosen, and each recentre.
+    case placePickerTemplate
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -290,6 +331,24 @@ enum LoggedComponent: String, CaseIterable {
         case .deliveryCheck: DeliveryCheckEvents.category
         case .productGallery: ProductGalleryEvents.category
         case .reviewRow: ReviewRowEvents.category
+        case .listTemplate: ListTemplateEvents.category
+        case .gridTemplate: GridTemplateEvents.category
+        case .detailTemplate: DetailTemplateEvents.category
+        case .stepFlowTemplate: StepFlowTemplateEvents.category
+        case .infoTemplate: InfoTemplateEvents.category
+        case .settingsTemplate: SettingsTemplateEvents.category
+        case .formTemplate: FormTemplateEvents.category
+        case .searchTemplate: SearchTemplateEvents.category
+        case .outcomeTemplate: OutcomeTemplateEvents.category
+        case .signInTemplate: SignInTemplateEvents.category
+        case .callTemplate: CallTemplateEvents.category
+        case .discoveryTemplate: DiscoveryTemplateEvents.category
+        case .conversationTemplate: ConversationTemplateEvents.category
+        case .onboardingTemplate: OnboardingTemplateEvents.category
+        case .lockTemplate: LockTemplateEvents.category
+        case .shareCodeTemplate: ShareCodeTemplateEvents.category
+        case .mediaSendTemplate: MediaSendTemplateEvents.category
+        case .placePickerTemplate: PlacePickerTemplateEvents.category
         }
     }
 

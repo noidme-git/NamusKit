@@ -143,6 +143,7 @@ enum WebsiteGallery {
         case .share(let sample): ShareSampleView(sample: sample).body
         case .media(let sample): MediaSampleView(sample: sample).body
         case .setting(let sample): SettingSampleView(sample: sample).body
+        case .template(let sample): TemplateSampleView(sample: sample).body
         }
         var words: [String] = []
         collectTexts(in: view, into: &words, depth: 0)
