@@ -56,17 +56,19 @@ Each page has a preview that opens it in the shell, and one gallery sample in it
 - **State**: every state the page can be shown in.
 - **Log**: the console, in a sheet, with every entry written below the shell from the level chosen up.
 
-The shell forces each accessibility setting through the same path the theme reads the system's settings by, so a
-page looks exactly as it does on a phone with the setting on. Every switch applies at once, with no transition: the
-shell adds no motion of its own. `PageGallery` lists every page by its folder and opens each in the shell.
+The shell forces each accessibility setting through the same path the theme reads the system's settings by, so the
+kit's parts on a page draw as they do on a phone with the setting on; the system's own controls follow the phone's
+settings, not the shell's. Every switch applies at once, with no transition: the shell adds no motion of its own.
+`PageGallery` lists every page by its folder and opens each in the shell.
 
 ### Accessibility
 
 Every page is read by VoiceOver as its template's container, in the template's order, and its bar of actions as an
 action bar; the conversation's photos and videos full screen, which is the media viewer itself, as the viewer's
-container, which VoiceOver's escape closes. Every page is drawn inside a phone's screen left to right and right to
-left, and at the largest text size; its components keep their own labels, traits and reading order. Nothing on a page
-is told by colour alone: a sold-out product, a paid placement, a step done, a payment pending, each says so in words.
+container, which VoiceOver's escape closes. The tests draw every state of every page inside a phone's screen, left
+to right and right to left, at the default text size and at the largest; its components keep their own labels,
+traits and reading order. Nothing on a page is told by colour alone: a sold-out product, a paid placement, a step
+done, a payment pending, each says so in words.
 
 ### Logging
 

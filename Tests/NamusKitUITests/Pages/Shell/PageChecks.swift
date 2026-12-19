@@ -4,7 +4,8 @@ import Testing
 @testable import NamusKitUI
 
 /// The checks every page's tests make: what a page writes when it's drawn and taken away, that no entry carries the
-/// page's own words, and that it draws inside a phone's screen in both directions and at the largest text size.
+/// page's own words, and that it draws inside a phone's screen in both directions, at the default text size and the
+/// largest.
 @MainActor
 enum PageChecks {
     /// A phone's width, in points.
@@ -51,21 +52,47 @@ enum PageChecks {
         }
     }
 
-    /// Checks that `page` draws something, and only inside a phone's screen, in `family`, in both directions.
+    /// The text sizes every page is drawn at: the default, and the largest of the accessibility sizes.
+    static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
+
+    /// Checks that `page` draws something, and only inside a phone's screen, in `family`, in both directions, at each
+    /// of ``textSizes``. Where `largestText` is given, the page is known to spill out of the screen at the largest
+    /// size, for that reason, and the drawing at that size is recorded as a known issue.
     static func expectDraws(
         _ page: some View,
         in family: Theme.Family = .solid,
+        largestText knownIssue: Comment? = nil,
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
+        for textSize in textSizes {
+            if textSize.isAccessibilitySize, let knownIssue {
+                withKnownIssue(knownIssue, sourceLocation: sourceLocation) {
+                    try expectDraws(page, in: family, at: textSize, sourceLocation: sourceLocation)
+                }
+            } else {
+                try expectDraws(page, in: family, at: textSize, sourceLocation: sourceLocation)
+            }
+        }
+    }
+
+    /// Checks that `page` draws something, and only inside a phone's screen, in `family`, in both directions, at
+    /// `textSize`, which each failure names.
+    private static func expectDraws(
+        _ page: some View,
+        in family: Theme.Family,
+        at textSize: DynamicTypeSize,
+        sourceLocation: SourceLocation
+    ) throws {
+        let screen = PixelFrame(left: 8, top: 8, width: Int(width), height: Int(height)).scaled(by: 2)
         for direction in ComponentDirection.directions {
-            try ComponentDirection.expectDraws(
-                page,
-                width: width,
-                height: height,
-                family: family,
-                direction: direction,
-                sourceLocation: sourceLocation
+            let pixels = try ComponentDirection.draw(
+                page.environment(\.dynamicTypeSize, textSize).frame(width: width, height: height),
+                in: family,
+                direction: direction
             )
+            let drawn = "\(family), \(direction), \(textSize)"
+            #expect(pixels.isVisible(inside: screen), "\(drawn)", sourceLocation: sourceLocation)
+            #expect(!pixels.isVisible(outside: screen), "\(drawn)", sourceLocation: sourceLocation)
         }
     }
 
