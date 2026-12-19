@@ -4,10 +4,11 @@ import SwiftUI
 /// A list people search to choose others from, such as who a message is forwarded to, who joins a new group or a call,
 /// who sees an update, or who a safety alert goes to: any number of them, up to a limit where the app sets one.
 ///
-/// The app passes its people as ``PeoplePicker/Person``s, each with a name, and a line about them, a photo and the
+/// The app passes its people as ``PeoplePicker/Person``s, each with a name, and a line about them, a photo and other
 /// words they're found by where it has them. The list keeps what's typed in its search and shows, in the app's order,
-/// the people whose words hold every word typed, whatever their case or accents: their name, unless the app gives
-/// others too, such as a nickname or the name in another script. Where a search finds no one, the list says so.
+/// the people whose words hold every word typed, whatever their case or accents: their name, which always finds them,
+/// and any others the app gives, such as a nickname or the name in another script. Where a search finds no one, the
+/// list says so.
 ///
 /// Those chosen show above the search, in the app's order, each a face with a button that takes them out again, so a
 /// person sees who's chosen while they search for others. A tap on a row chooses or clears its person, and "Clear all"
@@ -30,17 +31,20 @@ import SwiftUI
 /// - Interactions: typing in the search; a tap on a row chooses or clears its person; the button on a chosen face
 ///   takes them out; "Clear all".
 ///
-/// VoiceOver reads the list as a container named by its title, then the count and "Clear all", a button for each person
-/// chosen, named "Remove" and their name, the search, and each row as one button, the name, the line about them and why
-/// they can't be chosen, heard as selected while they're chosen. The chosen faces and their names aren't read, as their
-/// buttons name them. Each row shows the theme's focus ring under a keyboard and takes taps across its whole width, at
-/// least the theme's row height tall. Its spacing comes from ``PeoplePickerTokens``.
+/// VoiceOver reads the list as a container named by its title, with how many are chosen, such as "3 chosen", where
+/// there's no limit, then the count and "Clear all", a button for each person chosen, named "Remove" and their name,
+/// the search, and each row as one button, the name, the line about them and why they can't be chosen, heard as
+/// selected while they're chosen. The chosen faces and their names aren't read, as their buttons name them. Each row
+/// shows the theme's focus ring under a keyboard and takes taps across its whole width, at least the theme's row
+/// height tall. Its spacing comes from ``PeoplePickerTokens``.
 ///
 /// It writes to the log under "ui.people-picker": at notice how many people it has as it appears; at info each person
 /// chosen or cleared in the rows and each taken out with the button on their face, by their place among the app's
-/// people, and "Clear all", with how many it cleared; at warning a tap refused at the limit; at debug how many are
-/// chosen whenever that changes, and a search that finds no one. Never a name, an identifier, or what was typed. Its
-/// search field writes its own under "ui.search-field", and its faces' photos theirs under "ui.loaded-image".
+/// people, and "Clear all", with how many it cleared; at warning a tap refused at the limit, and how many people no
+/// search can find, those with an empty name and no other words, as it appears and as that changes, where any; at
+/// debug how many are chosen whenever that changes, and a search that finds no one. Never a name, an identifier, or
+/// what was typed. Its search field writes its own under "ui.search-field", and its faces' photos theirs under
+/// "ui.loaded-image".
 ///
 /// Don't use it to choose among things that aren't people, such as languages: that's an ``OptionSearchList``, which
 /// searches and chooses the same way.
@@ -70,7 +74,29 @@ public struct PeoplePicker: View {
         selection: Binding<Set<String>>,
         limit: Int? = nil
     ) {
-        self.init(title: Text(titleKey), people: people, selection: selection, limit: limit)
+        self.init(Text(titleKey), people: people, selection: selection, limit: limit)
+    }
+
+    /// Creates a list of people to choose from, titled by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        people: [Person],
+        selection: Binding<Set<String>>,
+        limit: Int? = nil
+    ) {
+        self.init(Text(titleResource), people: people, selection: selection, limit: limit)
+    }
+
+    /// Creates a list of people to choose from, titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        people: [Person],
+        selection: Binding<Set<String>>,
+        limit: Int? = nil
+    ) {
+        self.init(Text(title), people: people, selection: selection, limit: limit)
     }
 
     /// Creates a list of people to choose from, titled by a `Text` you have formatted or styled.
@@ -165,7 +191,7 @@ public struct PeoplePicker: View {
     @Previewable @State var chosen: Set<String> = ["asha", "meera"]
     let people = [
         PeoplePicker.Person(id: "asha", name: "Asha Rao", detail: Text(verbatim: "At the station")),
-        PeoplePicker.Person(id: "ravi", name: "Ravi Kumar", searchTerms: ["Ravi Kumar", "Chintu"]),
+        PeoplePicker.Person(id: "ravi", name: "Ravi Kumar", otherSearchTerms: ["Chintu"]),
         PeoplePicker.Person(id: "meera", name: "Meera Iyer", detail: Text(verbatim: "Busy")),
         PeoplePicker.Person(id: "dev", name: "Dev Shah", disabledReason: Text(verbatim: "Already in the group"))
     ]

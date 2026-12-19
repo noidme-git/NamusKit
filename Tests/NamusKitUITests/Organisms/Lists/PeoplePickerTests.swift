@@ -12,7 +12,7 @@ struct PeoplePickerTests {
     /// can't be chosen, with the app's reason.
     static let people = [
         Person(id: "asha", name: "Asha Rao", detail: Text(verbatim: "Hey there!")),
-        Person(id: "ravi", name: "Ravi Kumar", searchTerms: ["Ravi Kumar", "Chintu"]),
+        Person(id: "ravi", name: "Ravi Kumar", otherSearchTerms: ["Chintu"]),
         Person(id: "meera", name: "Meera Iyer", photo: ImageReference(id: "meera-photo")),
         Person(id: "dev", name: "Dev Shah", disabledReason: Text(verbatim: "Already in the group"))
     ]
@@ -50,7 +50,23 @@ struct PeoplePickerTests {
         let query = SearchQuery("zz", locale: Self.locale)
         let rows = SearchableChoiceListLook.rows(Self.people, query: query)
         #expect(SearchableChoiceListLook.findsNothing(rows, query: query), "no one stands alone, so nothing shows")
-        #expect(Self.people[0].searchTerms == ["Asha Rao"], "by name, unless the app gives other words")
+        #expect(Self.people[0].searchTerms == ["Asha Rao"], "by name")
+        #expect(Self.people[1].searchTerms == ["Ravi Kumar", "Chintu"], "by name, then the app's other words")
+    }
+
+    /// The app's other words replaced the name, so a person given only a nickname was found by it and never by the
+    /// name the list showed.
+    @Test("A person given only a nickname is found by their name too, and one with no words at all is written")
+    func nameAlwaysFinds() {
+        let nicknamed = [Person(id: "ravi", name: "Ravi Kumar", otherSearchTerms: ["Chintu"])]
+        func shown(_ query: String) -> [String] {
+            SearchableChoiceListLook.rows(nicknamed, query: SearchQuery(query, locale: Self.locale)).map(\.option.id)
+        }
+        #expect(shown("ravi") == ["ravi"], "the name the list shows")
+        #expect(shown("chintu") == ["ravi"], "the nickname")
+        #expect(SearchableChoiceListLook.unsearchableCount(nicknamed) == 0)
+        let unnamed = [Person(id: "blank", name: " ")]
+        #expect(SearchableChoiceListLook.unsearchableCount(unnamed) == 1, "an empty name and no other words")
     }
 
     @Test("A tap chooses or clears a person, written at info by their place among the app's people, never who")
@@ -113,12 +129,15 @@ struct PeoplePickerTests {
 
     @Test("VoiceOver reads a container named by the title, each person as one button, and each chosen as Remove, name")
     func words() throws {
-        let container = SearchableChoiceListLook.accessibility(title: Text(verbatim: "Forward to"))
+        let chosen = HeldValue<Set<String>>(["asha"])
+        let container = SearchableChoiceListLook.accessibility(
+            title: Text(verbatim: "Forward to"),
+            selection: .multiple(chosen.binding, limit: nil)
+        )
         #expect(container.element == .container)
         #expect(AccessibilityWords(container).label == "Forward to")
         let remove = PeoplePickerLook.removeButton(name: "Asha Rao") {}
         #expect(AccessibilityWords(remove.accessibility).label == "Remove Asha Rao")
-        let chosen = HeldValue<Set<String>>(["asha"])
         let picker = PeoplePicker(Text(verbatim: "Forward to"), people: Self.people, selection: chosen.binding)
             .frame(width: 360, height: 560)
         let applied = AppliedAccessibilityReading.values(in: picker)
@@ -126,6 +145,25 @@ struct PeoplePickerTests {
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 3, isTakingTaps: false)))
+    }
+
+    /// With no limit nothing said how many were chosen: the "3 of 5" beside the title shows only under a limit.
+    @Test("Where any number may be chosen, VoiceOver hears how many are as the list's value; a limit's count says it")
+    func chosenCount() {
+        func value(_ selection: OptionSelection<String>) -> String? {
+            let list = SearchableChoiceListLook.accessibility(title: Text(verbatim: "Forward to"), selection: selection)
+            return AccessibilityWords(list).value
+        }
+        #expect(value(.multiple(.constant(["asha", "ravi", "meera"]), limit: nil)) == "3 chosen")
+        #expect(value(.multiple(.constant(["asha"]), limit: nil)) == "1 chosen")
+        #expect(value(.multiple(.constant([]), limit: nil)) == nil, "no one chosen")
+        #expect(value(.multiple(.constant(["asha", "ravi"]), limit: 5)) == nil, "2 of 5 beside the title says it")
+        #expect(value(.single(.constant("asha"))) == nil, "the one chosen is heard as selected in its row")
+        let chosen = HeldValue<Set<String>>(["asha", "meera"])
+        let picker = PeoplePicker(Text(verbatim: "Forward to"), people: Self.people, selection: chosen.binding)
+            .frame(width: 360, height: 560)
+        let applied = AppliedAccessibilityReading.values(in: picker)
+        #expect(applied.contains { $0.element == .container && AccessibilityWords($0).value == "2 chosen" })
     }
 
     @Test("It writes how many people it shows as it appears, how many are chosen as that changes, and nothing found")
@@ -192,6 +230,20 @@ struct PeoplePickerTests {
                 selection: .constant([])
             )
             .frame(height: 560)
+        }
+    }
+
+    @Test("Each form takes its title as a key, a resource, a string or a Text")
+    func titleForms() {
+        let chosen = Binding.constant(Set<String>())
+        let pickers = [
+            AnyView(PeoplePicker(LocalizedStringResource("Forward to", bundle: #bundle), people: Self.people,
+                                 selection: chosen)),
+            AnyView(PeoplePicker(String("Forward to"), people: Self.people, selection: chosen, limit: 2))
+        ]
+        for picker in pickers {
+            let applied = AppliedAccessibilityReading.values(in: picker.frame(width: 360, height: 560))
+            #expect(applied.contains { $0.element == .container && AccessibilityWords($0).label == "Forward to" })
         }
     }
 

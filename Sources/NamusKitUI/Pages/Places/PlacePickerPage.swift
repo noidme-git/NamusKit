@@ -53,7 +53,7 @@ struct PlacePicker: Equatable {
         case .nearby:
             break
         case .placeChosen:
-            choose(2)
+            choose(1, in: .nearby)
         case .liveSharing:
             shareLive()
             lengthIndex = 1
@@ -91,19 +91,20 @@ struct PlacePicker: Equatable {
         chosen == SamplePlaces.here ? "Send Your Location" : "Send This Place"
     }
 
-    /// Chooses the row at `index`: a match while searching, which ends the search; else where the person is at 0 and
-    /// the places nearby after it. The map moves to it.
-    mutating func choose(_ index: Int) {
-        if isSearching {
+    /// Chooses the place at `index` in `list`, as the template gives a choice: where the person is; a place nearby;
+    /// or a match, which ends the search. The map moves to it.
+    mutating func choose(_ index: Int, in list: PlacePickerList) {
+        switch list {
+        case .current:
+            chosen = SamplePlaces.here
+        case .nearby:
+            guard nearby.indices.contains(index) else { return }
+            chosen = nearby[index]
+        case .completions:
             let matches = completions
             guard matches.indices.contains(index) else { return }
             chosen = matches[index]
             query = ""
-        } else if index == 0 {
-            chosen = SamplePlaces.here
-        } else {
-            guard nearby.indices.contains(index - 1) else { return }
-            chosen = nearby[index - 1]
         }
         mapPlace = chosen
     }
@@ -174,7 +175,7 @@ struct PlacePickerPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ForEach(matches.enumerated(), id: \.element.id) { index, place in
-                    row(place, index: index) { proxy.choose(index) }
+                    row(place, index: index) { proxy.choose(index, in: .completions) }
                 }
             }
         } currentLocation: { proxy in
@@ -186,18 +187,18 @@ struct PlacePickerPage: View {
                 isCurrentLocation: true,
                 isChosen: picker.chosen == here
             ) {
-                proxy.choose(0)
+                proxy.choose(0, in: .current)
             }
         } places: { proxy in
-            ForEach(picker.nearby.enumerated(), id: \.element.id) { offset, place in
-                row(place, index: offset + 1) { proxy.choose(offset + 1) }
+            ForEach(picker.nearby.enumerated(), id: \.element.id) { index, place in
+                row(place, index: index) { proxy.choose(index, in: .nearby) }
             }
         } bar: { proxy in
             bar(proxy)
         } recentre: {
             picker.recentre()
-        } choose: { index in
-            picker.choose(index)
+        } choose: { list, index in
+            picker.choose(index, in: list)
         } chooseLiveLength: { index in
             picker.lengthIndex = index
         }

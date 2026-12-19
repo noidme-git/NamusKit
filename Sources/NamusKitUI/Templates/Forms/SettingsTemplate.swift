@@ -9,7 +9,9 @@ import SwiftUI
 /// the card, read as a heading, and its footer under it as a footnote. A row is the app's view, such as a ``ListRow``
 /// with an ``IconTile`` and a toggle, a value or a chevron, and lays out again at accessibility text sizes as the row
 /// does. A button or link in a row is drawn as the row: its label at the row's full width, taking taps all over, with
-/// the theme's focus ring. Each other part is a slot the app fills or leaves out:
+/// the theme's focus ring. A row that opens a page shows a chevron at its trailing edge,
+/// `Icon(systemImage: "chevron.forward")`, which turns with the reading direction. Each other part is a slot the app
+/// fills or leaves out:
 ///
 /// - `header`: the person's own row, such as their photo and name, on a card above the sections.
 /// - `empty`: what shows when a search finds no settings, such as an ``EmptyState``.
@@ -17,13 +19,17 @@ import SwiftUI
 ///
 /// Given `searchText`, the page has the system's search field. The app filters: while people search, it passes the
 /// sections with the rows that match, and the template leaves the header out, so only what was found shows, or the
-/// `empty` content where nothing was.
+/// `empty` content where nothing was. While the app's phase is offline, the bar that says so stays over either.
 ///
 /// ```swift
 /// SettingsTemplate(searchText: $query) {
 ///     Section {
 ///         NavigationLink { NotificationSettings() } label: {
-///             ListRow("Notifications") { IconTile(Icon(systemImage: "bell.badge"), fill: .danger) }
+///             ListRow("Notifications") {
+///                 IconTile(Icon(systemImage: "bell.badge"), fill: .danger)
+///             } trailing: {
+///                 Icon(systemImage: "chevron.forward")
+///             }
 ///         }
 ///     }
 ///     Section {
@@ -40,11 +46,16 @@ import SwiftUI
 ///
 /// VoiceOver reads the template as a container: the header, then each section's header as a heading, so the rotor
 /// moves from section to section, its rows and its footer. The template writes to the log under
-/// "ui.settings-template": at notice when it appears and goes and as its phase changes; at info each tap on a row,
-/// by its section's position and its own; and at debug how many rows a search found, as it starts and each time that
-/// changes. Never what was typed or a row's words.
+/// "ui.settings-template": at notice when it appears and goes and as the app's phase changes, but not as a search
+/// finds nothing; at info each tap on a row's button or link, by its section's position and its own; and at debug how
+/// many rows a search found, as it starts and each time that changes. Never what was typed or a row's words.
 ///
-/// A button the app gives a style of its own keeps it, and its taps aren't written: give a row's button no style.
+/// Only a row's buttons and links are written: a toggle, a picker or a stepper in a row writes nothing here, so the app
+/// writes the setting it changes. A button the app gives a style of its own keeps it, and its taps aren't written
+/// either: give a row's button or link no style. A kit row that's a button keeps its own style and writes its own tap,
+/// so the template doesn't write it again: a ``PlaceRow``, a ``ThreadRow``, a ``CallRow`` or a ``NotificationRow``
+/// under its own category, and a row of a ``ChoiceGroup``, an ``OptionSearchList`` or a ``PeoplePicker`` under its
+/// list's.
 ///
 /// - Made of: the template frame, a scroll view of the header and the grouped sections on the theme's card surface,
 ///   with a ``Separator`` between rows, `searchable`, ``SkeletonBlock``s while loading, a ``Banner`` in the bar style
@@ -124,8 +135,8 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
             TemplateFrame(
                 SettingsTemplateEvents.self,
                 phase: SettingsTemplateLook.framePhase(phase, search: search),
-                refresh: nil,
-                hasSideColumn: false
+                loggedPhase: phase,
+                refresh: nil
             ) { arrangement in
                 ScrollView {
                     VStack(alignment: .leading, spacing: theme.spacing.large) {
@@ -133,9 +144,9 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
                             TemplateGroupedRows(content: header)
                         }
                         TemplateSectionList(
-                            sections: configurations,
+                            sections: sections,
                             style: .grouped,
-                            report: TemplateSectionReport(rowTapped: rowTapped)
+                            report: SettingsTemplateLook.report(log: log)
                         )
                     }
                     .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
@@ -149,7 +160,7 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
                 empty
             } failure: {
                 failure
-            } top: { _ in
+            } top: {
                 EmptyView()
             } bottom: {
                 EmptyView()
@@ -160,11 +171,6 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
             }
         }
         .modifier(TemplateSearchable(text: searchText, prompt: prompt))
-    }
-
-    /// Writes a tap on the row at `position`.
-    private func rowTapped(_ position: TemplateRowPosition) {
-        SettingsTemplateEvents(log: log).rowTapped(position)
     }
 }
 
@@ -190,8 +196,8 @@ struct TemplateSearchable: ViewModifier {
     }
 }
 
-/// A settings page's rules: when people are searching, and what the page shows while they do. Pure value code: it
-/// writes nothing to the log.
+/// A settings page's rules: when people are searching, what the page shows while they do, and what its sections
+/// report. Pure value code, apart from the log it's handed to write to.
 enum SettingsTemplateLook {
     /// Whether `text`, what people typed in the search field, is a search: something other than spaces. Nil, for a
     /// page without a search, isn't.
@@ -204,6 +210,14 @@ enum SettingsTemplateLook {
     static func framePhase(_ phase: ContentPhase, search: SettingsTemplateSearch) -> ContentPhase {
         guard search.isSearching, search.rowCount == 0, [.loaded, .offline].contains(phase.kind) else { return phase }
         return .empty
+    }
+
+    /// What the page's sections report: each tap on a row's button or link, written to `log` by the row's place.
+    @MainActor
+    static func report(log: Log) -> TemplateSectionReport {
+        TemplateSectionReport(rowTapped: { position in
+            SettingsTemplateEvents(log: log).rowTapped(position)
+        })
     }
 }
 
@@ -220,7 +234,7 @@ struct SettingsTemplateEvents: TemplateEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person tapped the row at `position`.
+    /// A person tapped the button or link in the row at `position`.
     func rowTapped(_ position: TemplateRowPosition) {
         log.info("rowTapped section=\(position.section) index=\(position.index)")
     }

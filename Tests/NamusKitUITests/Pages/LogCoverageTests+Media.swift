@@ -17,8 +17,8 @@ extension LogCoverageTests {
         _ = Stage(Carousel(appText, pages, selection: .constant(0)) { Text(verbatim: $0.id) }.log(log))
         let selection = HeldValue(0)
         let events = CarouselEvents(log: log)
-        CarouselLook.settle(on: 1, from: 0, byPerson: true, selection: selection.binding, events: events)
-        CarouselLook.settle(on: 0, from: 1, byPerson: false, selection: selection.binding, events: events)
+        CarouselLook.arrive(CarouselArrival(page: 1, byPerson: true), selection: selection.binding, events: events)
+        CarouselLook.arrive(CarouselArrival(page: 0, byPerson: false), selection: selection.binding, events: events)
         return [
             Written(.debug, "settled page=1"),
             Written(.info, "swiped page=1"),
@@ -97,18 +97,20 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``ZoomableImage``, which writes that it showed, then ends a pinch and a double tap and closes it,
-    /// through the seams its gestures call. Its image writes its own loads.
+    /// Draws a ``ZoomableImage``, which writes that it showed, then ends a pinch, a double tap and a key's zoom, and
+    /// closes it, through the seams its gestures and keys call. Its image writes its own loads.
     static func driveZoomableImage(_ log: Log) -> [Written] {
         _ = Stage(ZoomableImage(ImageReference(id: appText)) {}.frame(width: 300, height: 400).log(log))
         let events = ZoomableImageEvents(log: log)
         events.ended(.pinch, from: .fit, at: ZoomGeometry(scale: 3, offset: .zero))
         events.ended(.doubleTap, from: .upToFourTimes, at: .fit)
+        events.ended(.keyboard, from: .fit, at: ZoomGeometry(scale: 2, offset: .zero))
         ZoomableImageLook.dismiss(.swipe, events: events) {}
         return [
             Written(.notice, "shown"), Written(.debug, "scale band=upToFourTimes"),
             Written(.info, "zoomed band=upToFourTimes source=pinch"),
-            Written(.info, "zoomed band=fit source=doubleTap"), Written(.notice, "dismissed source=swipe")
+            Written(.info, "zoomed band=fit source=doubleTap"), Written(.info, "zoomed band=upToTwice source=keyboard"),
+            Written(.notice, "dismissed source=swipe")
         ]
     }
 }
@@ -125,10 +127,11 @@ extension LogCoverageTests {
         _ = Stage(ProductGallery(items, selection: .constant(0)).frame(width: 300, height: 400).log(log))
         let events = ProductGalleryEvents(log: log)
         let selection = HeldValue(0)
-        ProductGalleryLook.tapThumbnail(1, selection: selection.binding, events: events)
-        events.fullScreenShown(index: 1)
+        var moves = PositionMoves()
+        ProductGalleryLook.tapThumbnail(1, selection: selection.binding, events: events, moves: &moves)
+        ProductGalleryLook.open(items[1], in: items, onPlayVideo: nil, events: events) {}
         events.fullScreenDismissed()
-        events.videoTapped(index: 1)
+        ProductGalleryLook.open(items[1], in: items, onPlayVideo: { _ in }, events: events, showFullScreen: {})
         return [
             Written(.info, "thumbnailTapped index=1"),
             Written(.notice, "fullScreenShown index=1"),

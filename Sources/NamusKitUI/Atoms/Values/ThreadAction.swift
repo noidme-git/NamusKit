@@ -29,7 +29,8 @@ public enum ThreadAction: Sendable, Hashable, CaseIterable {
     case unmute
     /// Moves it out of the list, into the app's archive.
     case archive
-    /// Deletes it.
+    /// Deletes it. The row runs it as soon as it's chosen, though never from a full swipe, so the app asks first, or
+    /// offers to undo it, in its `perform`.
     case delete
 
     /// Whether the action applies to `thread` as it is: marking read while it's unread, by its count or by the

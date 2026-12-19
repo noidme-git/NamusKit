@@ -27,7 +27,7 @@ struct FacetSectionTests {
     static let delivery = FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
 
     /// The entries the section itself wrote, leaving out its parts'.
-    private static func sectionEntries(_ log: ComponentLog) -> [LogCoverageTests.Written] {
+    static func sectionEntries(_ log: ComponentLog) -> [LogCoverageTests.Written] {
         log.sink.entries.filter { $0.category == FacetSectionEvents.category }.map(LogCoverageTests.Written.init)
     }
 
@@ -54,13 +54,56 @@ struct FacetSectionTests {
     @Test("A range facet's slider spans the whole range while unfiltered, and writes the span fitted to the facet")
     func range() {
         let selection = HeldValue(FilterSelection())
-        let span = FacetSectionLook.span(selection.binding, facet: Self.price, bounds: 0...5_000)
+        let span = Self.span(of: Self.price, in: selection)
         #expect(span.wrappedValue == 0...5_000)
         span.wrappedValue = 500...2_049
         #expect(selection.value.choice(for: Self.price) == .range(500...2_000), "snapped onto the facet's steps")
         #expect(span.wrappedValue == 500...2_000)
         span.wrappedValue = 0...5_000
         #expect(selection.value.choice(for: Self.price) == nil, "the whole range filters nothing")
+    }
+
+    /// A drag on a slider with no steps lands anywhere: it stored 2049.4897959183672, which the values over the track
+    /// and VoiceOver read as "₹2,049.48979591837".
+    @Test("A range with no step stores what it shows: money to its minor units, other numbers to a hundredth")
+    func steplessRange() throws {
+        let rupees = FilterFacet(
+            id: "price",
+            title: Text(verbatim: "Price"),
+            kind: .range(0...5_000, format: .currency(code: "INR"))
+        )
+        let selection = HeldValue(FilterSelection())
+        let span = Self.span(of: rupees, in: selection)
+        span.wrappedValue = 0...2_049.489_795_918_367_2
+        let paise = try #require(Decimal(string: "2049.49"))
+        #expect(selection.value.choice(for: rupees) == .range(0...paise))
+        let shown = FacetValueStyle(.currency(code: "INR")).locale(Locale(identifier: "en_IN"))
+        #expect(shown.format(span.wrappedValue.upperBound) == "₹2,049.49")
+        func stored(
+            _ value: Double,
+            in bounds: ClosedRange<Decimal>,
+            step: Decimal? = nil,
+            format: FilterFacet.RangeFormat
+        ) -> Decimal {
+            FacetSectionLook.stored(value, bounds: bounds, step: step, format: format)
+        }
+        #expect(stored(2_049.49, in: 0...5_000, format: .currency(code: "JPY")) == 2_049, "yen have no minor units")
+        #expect(stored(2_049.49, in: 0...5_000, format: .number) == 2_050, "a hundredth of the range is 50")
+        #expect(stored(0.489_8, in: 0...1, format: .percent) == Decimal(string: "0.49"))
+        #expect(stored(140.7, in: 140...200, format: .number) == Decimal(string: "140.6"), "a hundredth from 140")
+        #expect(
+            stored(2_049.49, in: 0...5_000, step: 100, format: .currency(code: "INR")) == paise,
+            "on a facet with steps, the selection fits it"
+        )
+    }
+
+    /// The binding a range facet's slider moves, as the section makes it from the facet's own bounds, step and format.
+    static func span(
+        of facet: FilterFacet,
+        in selection: HeldValue<FilterSelection>
+    ) -> Binding<ClosedRange<Double>> {
+        guard case let .range(bounds, step, format) = facet.kind else { return .constant(0...0) }
+        return FacetSectionLook.span(selection.binding, facet: facet, bounds: bounds, step: step, format: format)
     }
 
     @Test("A slider's numbers come back as the decimals people read, and go out as the slider's", arguments: [
@@ -91,15 +134,22 @@ struct FacetSectionTests {
         #expect(selection.value.isEmpty)
     }
 
-    @Test("A toggle facet turns on and off")
+    /// A person's turn of the switch wrote nothing at info, where every other facet's taps do.
+    @Test("A toggle facet turns on and off, each turn of its switch written at info with the facet redacted")
     func toggle() {
+        let log = ComponentLog()
         let selection = HeldValue(FilterSelection())
-        let isOn = FacetSectionLook.isOn(selection.binding, facet: Self.delivery)
+        let events = FacetSectionEvents(log: log.log)
+        let isOn = FacetSectionLook.isOn(selection.binding, facet: Self.delivery, events: events)
         #expect(!isOn.wrappedValue)
         isOn.wrappedValue = true
         #expect(selection.value.choice(for: Self.delivery) == .toggledOn)
         isOn.wrappedValue = false
         #expect(selection.value.isEmpty)
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "toggled facet=<redacted> isOn=true"),
+            LogCoverageTests.Written(.info, "toggled facet=<redacted> isOn=false")
+        ])
     }
 
     @Test("Clear clears the facet alone, written at info with the facet redacted; never its title or options")
@@ -161,7 +211,7 @@ struct FacetSectionTests {
         #expect(FacetSectionLook.summary(chosen: ["hindi", "tamil"], options: options) == .several(2))
         #expect(FacetSectionLook.summary(chosen: ["gone"], options: options) == .none, "an option it doesn't have")
         #expect(String(localized: FacetSectionLook.noneWords) == "None")
-        #expect(String(localized: FacetSectionLook.chosenWords(2)) == "2 chosen")
+        #expect(String(localized: KitWords.chosen(2)) == "2 chosen")
     }
 
     @Test("VoiceOver hears the facet as a heading, Clear while it has a choice, and the controls named by the facet")
@@ -237,8 +287,8 @@ extension FacetSectionTests {
     )
     func chosenPlurals(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(FacetSectionLook.chosenWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(FacetSectionLook.chosenWords(5), in: locale) == reading.five)
+        #expect(BuiltStrings.string(KitWords.chosen(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(KitWords.chosen(5), in: locale) == reading.five)
     }
 
     @Test(
@@ -262,7 +312,7 @@ extension FacetSectionTests {
     }
 
     @Test(
-        "A facet's title in each script shows whole over its chips, and a range in the script's digits",
+        "A facet's title and a rating's words in each script show whole, and a range in the script's digits",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
@@ -272,6 +322,17 @@ extension FacetSectionTests {
                     FilterFacet.Option(id: "one", title: Text(verbatim: sample.label))
                 ], allowsMultiple: true)),
                 selection: .constant(FilterSelection())
+            )
+        }
+        // A rating's words beside its stars, or under them at the accessibility sizes, in the group its facet shows.
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
+            ChoiceGroup(
+                title: Text(verbatim: "Rating"),
+                options: [FacetRating(id: 4)],
+                selection: .single(.constant(nil)),
+                row: { rating in FacetRatingRow(rating: rating.id, maximum: 5, words: words) },
+                disabledReason: { _ in nil },
+                showsTitle: false
             )
         }
         let price = FilterFacet(id: "price", title: Text(verbatim: sample.label), kind: .range(0...5_000, step: 100))
@@ -292,7 +353,7 @@ extension FacetSectionTests {
     }
 
     /// The options of an options facet.
-    private static func optionsOf(_ facet: FilterFacet) -> [FilterFacet.Option]? {
+    static func optionsOf(_ facet: FilterFacet) -> [FilterFacet.Option]? {
         if case .options(let options, _, _) = facet.kind { options } else { nil }
     }
 }

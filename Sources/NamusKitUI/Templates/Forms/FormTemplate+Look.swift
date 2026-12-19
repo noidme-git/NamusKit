@@ -1,17 +1,44 @@
 import NamusKitCore
 import SwiftUI
 
-/// A form's rules: where Return goes, whether Save saves, how a save ends, whether leaving asks, when the summary
-/// shows, and the form's words. Pure value code, apart from the events it's handed to write through.
+/// Where a form's save stands: whether it runs, whether people tried to save with fields in error and how often, and
+/// whether the last save failed. The form keeps one, and only ``FormTemplateLook/save(_:problemCount:events:save:)``
+/// moves it on.
+struct FormSaveState: Hashable, Sendable {
+    /// Whether the app's save is running: the bar, Cancel and the fields wait until it ends.
+    var isSaving = false
+    /// Whether people tried to save with fields in error since the form opened or last saved: the summary of what to
+    /// fix shows while fields are in error.
+    var triedToSave = false
+    /// How many times Save was refused for fields in error: after each, VoiceOver moves to the summary, once it's
+    /// drawn.
+    var refusals = 0
+    /// Whether the last save threw: a banner says so until people close it or save again.
+    var hasFailed = false
+}
+
+/// A form's rules: where Return goes, what Save does from start to end, whether leaving asks and the sheet stays, when
+/// the summary shows and what its lines say, and the form's words. Pure value code, apart from the save it runs and the
+/// events it's handed to write through.
 enum FormTemplateLook {
-    /// What a tap on Save does.
+    /// What a tap on Save did.
     enum SaveStart: Hashable, Sendable {
         /// Nothing: a save is already running.
         case ignored
-        /// It doesn't save: fields are in error, so the form shows what to fix.
+        /// It didn't save: fields are in error, so the form shows what to fix.
         case refused
-        /// It starts the app's save.
-        case started
+        /// It started the app's save, in a task of its own, which ends as the save does.
+        case started(Task<Void, Never>)
+    }
+
+    /// How the app's save ended.
+    private enum SaveEnding {
+        /// It worked.
+        case saved
+        /// It threw.
+        case failed
+        /// The app cancelled it.
+        case cancelled
     }
 
     /// What Cancel does.
@@ -51,38 +78,75 @@ enum FormTemplateLook {
         summaryLines(problems).count
     }
 
-    /// What a tap on Save does with `problemCount` fields in error, while a save runs or not, writing to `events`: a
-    /// tap while a save runs is ignored and written nowhere; any other is written, and with fields in error so is the
-    /// refusal, with how many.
-    static func start(problemCount: Int, isSaving: Bool, events: FormTemplateEvents) -> SaveStart {
-        guard !isSaving else { return .ignored }
+    /// A tap on Save with `problemCount` fields in error, from start to end, moving `state` on and writing to
+    /// `events`.
+    ///
+    /// - While a save runs, it does nothing and writes nothing.
+    /// - With fields in error, it writes the tap and the refusal, with how many, and doesn't save: `state` counts the
+    ///   refusal and shows the summary.
+    /// - Otherwise it writes the tap, clears a failure shown, and runs the app's `save` in a task of its own, which it
+    ///   returns: started at once, and never cancelled by the form, so a form that goes while it runs, pushed under
+    ///   another screen or dismissed, doesn't cut the save short; nor does anything else, so the app's save must end.
+    ///   `state` says it's saving until it ends. A save that worked is written and hides the summary until people try
+    ///   again; one that threw is written with the error's type and case, and `state` shows the failure; one the app
+    ///   cancelled writes nothing.
+    @MainActor
+    @discardableResult
+    static func save(
+        _ state: Binding<FormSaveState>,
+        problemCount: Int,
+        events: FormTemplateEvents,
+        save: @escaping @MainActor () async throws -> Void
+    ) -> SaveStart {
+        guard !state.wrappedValue.isSaving else { return .ignored }
         events.saveTapped()
         guard problemCount == 0 else {
             events.validationFailed(fieldCount: problemCount)
+            state.wrappedValue.triedToSave = true
+            state.wrappedValue.refusals += 1
             return .refused
         }
-        return .started
+        state.wrappedValue.hasFailed = false
+        state.wrappedValue.isSaving = true
+        return .started(Task.immediate { @MainActor in
+            let ending = await run(save, events: events)
+            state.wrappedValue.isSaving = false
+            switch ending {
+            case .saved: state.wrappedValue.triedToSave = false
+            case .failed: state.wrappedValue.hasFailed = true
+            case .cancelled: break
+            }
+        })
     }
 
-    /// Runs the app's `save` and writes how it ended to `events`: saved, or failed with the error's type and case.
-    /// A save cancelled, as the form went, writes nothing. Returns whether it failed, so the form says so.
+    /// Runs the app's `save` and writes how it ended to `events`: saved, or failed with the error's type and case. A
+    /// save the app cancelled writes nothing.
     @MainActor
-    static func run(_ save: @MainActor () async throws -> Void, events: FormTemplateEvents) async -> Bool {
+    private static func run(
+        _ save: @MainActor () async throws -> Void,
+        events: FormTemplateEvents
+    ) async -> SaveEnding {
         do {
             try await save()
             events.saved()
-            return false
+            return .saved
         } catch is CancellationError {
-            return false
+            return .cancelled
         } catch {
             events.saveFailed(error)
-            return true
+            return .failed
         }
     }
 
     /// What Cancel does with unsaved changes or none.
     static func leaving(hasChanges: Bool) -> Leaving {
         hasChanges ? .asks : .leaves
+    }
+
+    /// Whether a form presented as a sheet keeps people from swiping it away: while it has unsaved changes, which
+    /// Cancel asks about first, and while a save runs, which ends before the form goes.
+    static func holdsSheet(hasChanges: Bool, isSaving: Bool) -> Bool {
+        hasChanges || isSaving
     }
 
     /// The answer to leaving with unsaved changes, written to `events`: discarding them leaves, through `leave`;
@@ -100,6 +164,20 @@ enum FormTemplateLook {
     /// Whether the summary of what to fix shows: once people tried to save, while `problemCount` fields are in error.
     static func showsSummary(triedToSave: Bool, problemCount: Int) -> Bool {
         triedToSave && problemCount > 0
+    }
+
+    /// "Email: Enter an email address like name@example.com": a line of the summary, the field's name, then what's
+    /// wrong with it, so people and VoiceOver can tell the lines apart where the app's messages don't name their
+    /// fields. Keyed, so a language can take its own punctuation.
+    static func lineWords<Field: Hashable>(_ problem: FormProblem<Field>) -> Text {
+        Text(
+            "form-template.problem \(problem.name) \(problem.message.text)",
+            bundle: #bundle,
+            comment: """
+                A line of the list at the top of a form people tried to save, of what they still need to fix: the \
+                field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.
+                """
+        )
     }
 
     /// "1 field to fix", "5 fields to fix": the summary's heading, for `count` fields in error.

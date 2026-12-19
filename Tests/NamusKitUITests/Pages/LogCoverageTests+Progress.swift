@@ -133,19 +133,22 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``ShipmentTimeline`` with a problem at the stage reached, then taps help through the seam its button
-    /// calls, and returns what it writes under its own category.
+    /// Draws a ``ShipmentTimeline`` at its second stage, then with a problem the carrier reported there, then taps
+    /// help through the seam its button calls, and returns what it writes under its own category.
     static func driveShipmentTimeline(_ log: Log) -> [Written] {
-        let stages = [
-            ShipmentStage(ProgressStep(id: appText, title: Text(verbatim: appText), status: .complete)),
-            ShipmentStage(
-                ProgressStep(id: "next", title: Text(verbatim: appText), status: .current),
-                exception: Text(verbatim: appText)
-            )
-        ]
-        _ = Stage(ShipmentTimeline(stages, arrival: Text(verbatim: appText)) {}.frame(width: 360).log(log))
+        let item = ImageReference(id: appText, accessibilityLabel: Text(verbatim: appText))
+        func timeline(_ exception: Text?) -> some View {
+            let reached = ProgressStep(id: appText, title: Text(verbatim: appText), status: .complete)
+            let next = ProgressStep(id: "next", title: Text(verbatim: appText), status: .current)
+            let stages = [ShipmentStage(reached), ShipmentStage(next, exception: exception)]
+            return ShipmentTimeline(stages, arrival: Text(verbatim: appText), items: [item]) {}
+                .frame(width: 360)
+                .log(log)
+        }
+        Stage(timeline(nil)).show(timeline(Text(verbatim: appText)))
         ShipmentTimelineLook.help(events: ShipmentTimelineEvents(log: log)) {}
         return [
+            Written(.notice, "shown stage=2 status=current"),
             Written(.warning, "problemShown stage=2"),
             Written(.info, "helpTapped")
         ]
@@ -204,7 +207,8 @@ extension LogCoverageTests {
             .writes(.optionSearchList)
         case .variantPicker, .variantPickerMissing:
             .writes(.variantPicker)
-        case .facetSection, .facetSectionRange, .facetSectionRating, .facetSectionSearchable:
+        case .facetSection, .facetSectionCounts, .facetSectionToggle, .facetSectionRange, .facetSectionRating,
+             .facetSectionSearchable:
             .writes(.facetSection)
         case .filterSheet: .writes(.filterSheet)
         case .preferenceForm: .writes(.preferenceForm)

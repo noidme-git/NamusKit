@@ -20,6 +20,16 @@ enum ProfileField: Hashable, CaseIterable {
     case about
     case work
     case phone
+
+    /// The field's name as people see it: its label, or its section's heading for the number.
+    var title: String {
+        switch self {
+        case .name: "Name"
+        case .about: "About you"
+        case .work: "Work"
+        case .phone: "Mobile number"
+        }
+    }
 }
 
 /// One's own profile as its form edits it: what was saved, what the form holds now, and the checks on it. A value
@@ -111,7 +121,7 @@ struct ProfileDraft: Equatable {
     /// The fields in error, in the form's order, with what's wrong with each.
     var problems: [FormProblem<ProfileField>] {
         ProfileField.allCases.compactMap { field in
-            error(for: field).map { FormProblem(field, $0) }
+            error(for: field).map { FormProblem(field, name: Text(verbatim: field.title), $0) }
         }
     }
 
@@ -188,7 +198,7 @@ struct ProfileEditPage: View {
             }
             Section {
                 FormField(
-                    Text(verbatim: "Name"),
+                    Text(verbatim: ProfileField.name.title),
                     text: $draft.fields.name,
                     error: draft.error(for: .name),
                     limit: ProfileDraft.nameLimit,
@@ -196,7 +206,7 @@ struct ProfileEditPage: View {
                 )
                 .formField(ProfileField.name, focus: $focus)
                 FormField(
-                    Text(verbatim: "About you"),
+                    Text(verbatim: ProfileField.about.title),
                     text: $draft.fields.about,
                     help: Text(verbatim: "A few lines in your own words."),
                     error: draft.error(for: .about),
@@ -204,7 +214,7 @@ struct ProfileEditPage: View {
                     axis: .vertical
                 )
                 .formField(ProfileField.about, focus: $focus)
-                FormField(Text(verbatim: "Work"), text: $draft.fields.work)
+                FormField(Text(verbatim: ProfileField.work.title), text: $draft.fields.work)
                     .formField(ProfileField.work, focus: $focus)
             } header: {
                 Text(verbatim: "About you")
@@ -225,7 +235,7 @@ struct ProfileEditPage: View {
                 Toggle(String("Show my number to people I accept"), isOn: $draft.fields.showsNumber)
                     .toggleStyle(.selectionMark)
             } header: {
-                Text(verbatim: "Mobile number")
+                Text(verbatim: ProfileField.phone.title)
             } footer: {
                 Text(verbatim: draft.isPhoneValid
                     ? "No one sees your number unless you turn this on."

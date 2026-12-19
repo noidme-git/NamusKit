@@ -84,13 +84,74 @@ struct VariantPickerTests {
         #expect(!log.written.contains { $0.message.contains("olive") || $0.message.contains("size") })
     }
 
-    @Test("Asking for the size chart runs the app's action and writes it by the dimension's position")
-    func sizeChart() {
+    /// The app's action wasn't told which dimension's chart was asked for, so a product with two charts, such as a
+    /// top's and a bottom's sizes, couldn't open the right one.
+    @Test("Asking for a dimension's size chart gives the app that dimension, and writes it by position")
+    func sizeChart() throws {
         let log = ComponentLog()
-        var opened = 0
-        VariantPickerLook.openSizeChart(dimension: 1, events: VariantPickerEvents(log: log.log)) { opened += 1 }
-        #expect(opened == 1)
+        let events = VariantPickerEvents(log: log.log)
+        var opened: [String] = []
+        let open = try #require(VariantPickerLook.sizeChart(of: Self.size, at: 1, events: events) { opened.append($0) })
+        open()
+        #expect(opened == ["size"])
         #expect(log.written == [Written(.info, "sizeChartTapped dimension=1")])
+        let colourHasChart = VariantPickerLook.sizeChart(of: Self.colour, at: 0, events: events) { _ in } != nil
+        #expect(!colourHasChart, "it has no chart")
+        let opensNone = VariantPickerLook.sizeChart(of: Self.size, at: 1, events: events, open: nil) != nil
+        #expect(!opensNone, "the app opens none")
+    }
+
+    /// The announcement and the warnings ran on every change of what's missing, so choosing one of two missing sizes
+    /// announced "Choose the missing options" again and warned again for the one still missing.
+    @Test("Only a dimension newly marked as missing is written and announced; choosing another is neither")
+    func missingOnlyNew() {
+        #expect(VariantPickerLook.newlyMissing([0, 1], after: []) == [0, 1])
+        #expect(VariantPickerLook.newlyMissing([1], after: [0, 1]).isEmpty)
+        #expect(VariantPickerLook.newlyMissing([0, 1], after: [1]) == [0], "cleared again, it's marked again")
+        let log = ComponentLog()
+        let heard = HeardAnnouncements()
+        func picker(_ selection: [String: String]) -> some View {
+            VariantPicker([Self.colour, Self.size, Self.wrap], selection: .constant(selection), showsMissing: true)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .frame(width: 360)
+                .log(log.log)
+        }
+        let stage = Stage(picker([:]))
+        var own: [Written] {
+            log.sink.entries.filter { $0.category == VariantPickerEvents.category }.map(Written.init)
+        }
+        #expect(own == [
+            Written(.warning, "missingRequired dimension=0"),
+            Written(.warning, "missingRequired dimension=1")
+        ])
+        #expect(heard.words == ["Choose the missing options"])
+        stage.show(picker(["size": "m"]))
+        #expect(own.count == 2, "colour is still marked: nothing new")
+        #expect(heard.words.count == 1)
+    }
+
+    /// A colour that couldn't be had could be chosen, and a size couldn't: two rules for one picker.
+    @Test("A size that can't be had is struck through, read as unavailable, and can be chosen, as a colour can")
+    func unavailableChoosable() {
+        var size = Self.size
+        size.options[2].stock = .outOfStock
+        let everyEnabled = VariantPickerLook.chipOptions(of: size).allSatisfy { $0.isEnabled }
+        #expect(everyEnabled, "every size can be chosen")
+        #expect(VariantPickerLook.unavailable(in: size) == ["l"])
+        #expect(VariantPickerLook.unavailable(in: Self.size).isEmpty, "two left can be had")
+        let drawn = AppliedAccessibilityReading.values(
+            in: VariantPicker([size], selection: .constant([:])).frame(width: 360)
+        )
+        let unavailable = ChipGroupLook.chipAccessibility(isUnavailable: true)
+        #expect(drawn.filter { $0 == unavailable }.count == 1)
+        #expect(AccessibilityWords(unavailable).value == "Unavailable")
+        #expect(ChipGroupLook.chipAccessibility(isUnavailable: false) == ViewAccessibility(), "an option to be had")
+        let log = ComponentLog()
+        let selection = HeldValue<[String: String]>([:])
+        let events = VariantPickerEvents(log: log.log)
+        VariantPickerLook.choose("l", in: size, at: 0, selection: selection.binding, events: events)
+        #expect(selection.value == ["size": "l"])
+        #expect(log.written.last == Written(.warning, "unavailableChosen dimension=0"))
     }
 
     @Test("Asked to show what's missing, it marks each, writes a warning for each and announces once")

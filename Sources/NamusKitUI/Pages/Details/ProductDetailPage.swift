@@ -155,7 +155,12 @@ struct ProductDetailPage: View {
     var body: some View {
         DetailTemplate(phase: choices.phase) {
             Section {
-                VariantPicker(SampleShop.variants, selection: $choices.variants, showsMissing: choices.showsMissing) {
+                VariantPicker(
+                    SampleShop.variants,
+                    selection: $choices.variants,
+                    showsMissing: choices.showsMissing
+                ) { _ in
+                    // Only the size offers a chart, so any dimension's chart is the size chart.
                     isShowingSizeChart = true
                 }
             }

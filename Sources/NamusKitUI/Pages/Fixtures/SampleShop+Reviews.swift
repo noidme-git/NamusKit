@@ -43,7 +43,7 @@ struct SampleReview: Sendable, Equatable, Identifiable {
                     )
                 )
             },
-            helpfulCount: helpfulCount
+            otherHelpfulCount: helpfulCount
         )
     }
 }

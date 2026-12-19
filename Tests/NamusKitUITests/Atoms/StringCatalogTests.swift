@@ -43,7 +43,7 @@ struct StringCatalogTests {
         "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
         "Cancel download",
         "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
-        "Send", "Record voice message", "Save", "Send later", "Cancel", "Recording", "Recording cancelled",
+        "Send", "Record voice message", "Send later", "Cancel", "Recording", "Recording cancelled",
         "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
         "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
@@ -67,9 +67,9 @@ struct StringCatalogTests {
         // Choosing, facts, prices, ratings, swatches and filters.
         "%@ fee", "Show all", "Price details", "Total", "You save %@", "Hides the price details",
         "Shows the price details", "Write a review", "%lld stars", "Show %lld more", "Filters", "Clear all",
-        "%lld applied",
+        "%lld applied", "Clear %@",
         // Quotes, link previews and thumbnails.
-        "Replying to %@", "Original message not found", "Remove preview", "View once", "Opened",
+        "Replying to %@", "Quoting %@", "Original message not found", "Remove preview", "View once", "Opened",
         // Media controls.
         "Playback position", "Mute", "Unmute", "Picture in Picture",
         // Lists people search, and lists of what happened.
@@ -158,6 +158,9 @@ struct StringCatalogTests {
         "cart-line.remove": "Remove",
         // The coupon field's button that takes an applied code away.
         "coupon-field.remove": "Remove",
+        // A product card's heart, which keeps a product among the saved ones, and the button that keeps the changes to
+        // a message being edited: the same English, which other languages may say apart.
+        "product-card.save": "Save", "send-button.save": "Save",
         // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
         "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
@@ -197,17 +200,21 @@ struct StringCatalogTests {
         "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@",
         "step-flow-template.back": "Back", "step-flow-template.summary": "Summary",
         // A form's question before leaving with unsaved changes and its answers, its summary's heading, and a failed
-        // save's message: "Discard" and "Keep" read otherwise elsewhere.
+        // save's message: "Discard" and "Keep" read otherwise elsewhere. A summary line, a field's name then its
+        // problem, whose punctuation another name and message pair may want otherwise.
         "form-template.discard": "Discard Changes", "form-template.keep-editing": "Keep Editing",
         "form-template.discard-question": "Discard your changes?", "form-template.problems %lld": "%lld fields to fix",
-        "form-template.save-failed": "Couldn't save. Try again.",
+        "form-template.save-failed": "Couldn't save. Try again.", "form-template.problem %@ %@": "%@: %@",
         // An outcome's status, as its symbol is named: "Failed" and "Pending" read otherwise on a message or a step.
         "outcome-template.success": "Success", "outcome-template.failure": "Failed",
         "outcome-template.pending": "Pending",
         // A sign-in's line under its consent checkbox after a refused submit.
         "sign-in-template.consent-needed": "Agree to continue.",
         // A place picker's button that moves its map back to where people are.
-        "place-picker-template.recentre": "Show My Location"
+        "place-picker-template.recentre": "Show My Location",
+        // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's
+        // hidden controls back, such as a video call's.
+        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls"
     ]
 
     let catalog: StringCatalog

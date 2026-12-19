@@ -49,16 +49,16 @@ struct MediaSampleView: View {
         case .carouselSegments:
             pages(style: .segments(progress: 0.4))
         case .mediaThumbnail:
-            thumbnail(MediaThumbnail(Self.photo, timestamp: Self.time) {})
+            thumbnail(MediaThumbnail(Self.photo, date: Self.moment, status: .read) {})
         case .mediaThumbnailVideo:
-            thumbnail(MediaThumbnail(Self.photo, kind: Self.video, timestamp: Self.time) {})
+            thumbnail(MediaThumbnail(Self.photo, kind: Self.video, date: Self.moment, status: .read) {})
         case .mediaThumbnailMoving:
             thumbnail(MediaThumbnail(Self.photo, kind: Self.video, transfer: .transferring(progress: 0.4)) {})
         case .mediaThumbnailViewOnce:
-            MediaThumbnail(nil, viewOnce: .unopened, timestamp: TimestampLine(Self.moment)) {}
+            MediaThumbnail(nil, viewOnce: .unopened, date: Self.moment) {}
                 .frame(width: Self.width)
         case .mediaThumbnailOpened:
-            MediaThumbnail(nil, viewOnce: .opened, timestamp: TimestampLine(Self.moment)) {}
+            MediaThumbnail(nil, viewOnce: .opened, date: Self.moment) {}
                 .frame(width: Self.width)
         case .mediaControls:
             controls(.paused)
@@ -84,11 +84,10 @@ struct MediaSampleView: View {
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let pageNames = ["Front", "Side", "Back"].map(MediaSamplePage.init)
-    private static let photo = ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "A beach at dusk"))
+    static let photo = ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "A beach at dusk"))
     private static let video = GalleryItem.Kind.video(length: .seconds(42))
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
-    private static let time = TimestampLine(moment, status: .read, onMedia: true)
     private static let width: CGFloat = 240
     /// A product's two photos and a video.
     static let galleryItems = [

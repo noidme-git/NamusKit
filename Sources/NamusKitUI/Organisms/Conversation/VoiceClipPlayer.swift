@@ -103,6 +103,7 @@ public struct VoiceClipPlayer: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     /// The clip's length in whole seconds, the last position people can move to.
@@ -233,7 +234,7 @@ public struct VoiceClipPlayer: View {
         events.loadFailed()
         var words = KitWords.couldNotPlay
         words.locale = locale
-        AccessibilityNotification.Announcement(String(localized: words)).post()
+        announcer.announce(String(localized: words))
     }
 
     /// What play does in `state`: try again after a failure, else play; written to `events`, then `onPlay` runs.

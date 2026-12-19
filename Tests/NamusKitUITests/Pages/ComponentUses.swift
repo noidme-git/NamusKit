@@ -158,14 +158,15 @@ struct SourceBlock {
     }
 
     /// The last line of the declaration starting at `start`: where its braces close, or the line before the next
-    /// declaration where it has none, as an import. A `where` clause on a line of its own is part of the declaration.
+    /// declaration where it has none, as an import. A `where` clause on a line of its own is part of the declaration,
+    /// as is the `>` that closes generic parameters written over several lines.
     static func end(of start: Int, in lines: [String]) -> Int {
         var depth = 0
         var opened = false
         for index in start..<lines.count {
             let line = lines[index]
             if !opened, index > start, let first = line.first, !first.isWhitespace, first != "{",
-               !line.hasPrefix("where ") {
+               !line.hasPrefix("where "), !line.hasPrefix(">") {
                 return index - 1
             }
             depth += line.count { $0 == "{" } - line.count { $0 == "}" }

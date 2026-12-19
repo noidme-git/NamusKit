@@ -11,7 +11,8 @@ import SwiftUI
 /// part is a slot the app fills or leaves out:
 ///
 /// - `finalPage`: the page people end on, after the app's pages, such as its permission prompt or call to action. It's
-///   given an ``OnboardingProxy``. Without one, the last of the app's pages is the last page.
+///   given an ``OnboardingProxy``, and is one page however many views make it up. Without one, or where it's an `if`
+///   that's false, as once the permission is decided, the last of the app's pages is the last page.
 /// - `bar`: what people do on each page, pinned at the bottom: usually an ``ActionBar``, built with the proxy, such as
 ///   Continue and Skip, and on the last page the app's own action.
 /// - `complete`: what the template runs when people go on from the last page, such as closing onboarding.
@@ -21,11 +22,13 @@ import SwiftUI
 ///     IntroPage()
 ///     FeaturesPage()
 /// } finalPage: { _ in
-///     NotificationsPrompt()
-/// } bar: { onboarding in
+///     if onboarding.asksForNotifications {
+///         NotificationsPrompt()
+///     }
+/// } bar: { pager in
 ///     ActionBar(
-///         primary: BarAction("Continue") { onboarding.next() },
-///         secondary: onboarding.isLast ? nil : BarAction("Skip") { onboarding.skip() }
+///         primary: BarAction("Continue") { pager.next() },
+///         secondary: pager.isLast ? nil : BarAction("Skip") { pager.skip() }
 ///     )
 /// } complete: {
 ///     onboarding.finish()
@@ -62,10 +65,11 @@ public struct OnboardingTemplate<Pages: View, FinalPage: View, Bar: View>: View 
     ///   - page: The page that shows, from 0, which the template moves as people swipe or go on; one past the pages
     ///     shows as the last.
     ///   - pages: The app's pages, each top-level view one page, such as what the app does and its main features.
-    ///   - finalPage: The page people end on, after the app's pages, such as a permission prompt or a call to action;
-    ///     none by default, when the last of `pages` is the last page.
+    ///   - finalPage: The page people end on, after the app's pages, such as a permission prompt or a call to action,
+    ///     one page however many views make it up; none by default, or nothing, as from an `if` that's false, when the
+    ///     last of `pages` is the last page.
     ///   - bar: What people do on each page, pinned at the bottom, built with the proxy, such as an ``ActionBar`` with
-    ///     Continue and Skip. None by default.
+    ///     Continue and Skip, which draws its own surface. None by default.
     ///   - complete: What the template runs when people go on from the last page.
     public init(
         page: Binding<Int>,
@@ -86,45 +90,38 @@ public struct OnboardingTemplate<Pages: View, FinalPage: View, Bar: View>: View 
 
     /// The onboarding.
     public var body: some View {
-        Group(subviews: pages) { subviews in
-            let count = subviews.count + (FinalPage.self == EmptyView.self ? 0 : 1)
-            let proxy = proxy(count: count)
-            TemplateFrame(
-                OnboardingTemplateEvents.self,
-                phase: .loaded,
-                refresh: nil,
-                hasSideColumn: false
-            ) { arrangement in
-                VStack(spacing: 0) {
-                    OnboardingPager(
-                        position: position(count: count),
-                        current: proxy.page,
-                        width: arrangement.width,
-                        inset: arrangement.readableInset(in: arrangement.width)
-                    ) {
-                        ForEach(subviews) { subview in
-                            subview
+        Group(subviews: pages) { appPages in
+            // The final page is built with the proxy it has wherever it draws: one more page than the app's.
+            Group(subviews: finalPage(proxy(count: appPages.count + 1))) { lastPage in
+                let count = OnboardingTemplateLook.count(pages: appPages.count, hasFinalPage: !lastPage.isEmpty)
+                let proxy = proxy(count: count)
+                TemplateScreen(OnboardingTemplateEvents.self) { arrangement in
+                    VStack(spacing: 0) {
+                        OnboardingPager(
+                            position: position(count: count),
+                            current: proxy.page,
+                            width: arrangement.width,
+                            inset: arrangement.readableInset(in: arrangement.width)
+                        ) {
+                            ForEach(appPages) { page in
+                                page
+                            }
+                            if !lastPage.isEmpty {
+                                // One page, however many views the app made it of.
+                                VStack(spacing: theme.spacing.large) {
+                                    lastPage
+                                }
+                            }
                         }
-                        if FinalPage.self != EmptyView.self {
-                            finalPage(proxy)
-                        }
+                        PageIndicator(count: count, selection: selection(count: count))
+                            .padding(.vertical, theme.spacing.small)
                     }
-                    PageIndicator(count: count, selection: selection(count: count))
-                        .padding(.vertical, theme.spacing.small)
+                } bottom: {
+                    bar(proxy)
                 }
-            } placeholder: { _ in
-                EmptyView()
-            } empty: {
-                EmptyView()
-            } failure: {
-                EmptyView()
-            } top: { _ in
-                EmptyView()
-            } bottom: {
-                bar(proxy)
-            }
-            .onChange(of: proxy.page, initial: true) { _, page in
-                OnboardingTemplateEvents(log: log).page(page)
+                .onChange(of: proxy.page, initial: true) { _, page in
+                    OnboardingTemplateEvents(log: log).page(page)
+                }
             }
         }
     }
@@ -190,7 +187,7 @@ public struct OnboardingProxy {
     private let goNext: @MainActor () -> Void
     private let goSkip: @MainActor () -> Void
 
-    /// How many pages there are, the final page among them.
+    /// How many pages there are: the app's, and the final page where it draws something.
     public let count: Int
 
     /// A proxy through `count` pages, reading the page that shows from `page`, going on with `next` and skipping with
@@ -285,8 +282,8 @@ private struct OnboardingPageFade: ViewModifier {
     }
 }
 
-/// An onboarding's rules: where going on and skipping lead, how a page fades where motion is reduced, and what
-/// VoiceOver reads of each page. Pure value code, which writes nothing to the log.
+/// An onboarding's rules: how many pages there are, where going on and skipping lead, how a page fades where motion is
+/// reduced, and what VoiceOver reads of each page. Pure value code, which writes nothing to the log.
 enum OnboardingTemplateLook {
     /// Where going on leads.
     enum Move: Hashable, Sendable {
@@ -303,6 +300,11 @@ enum OnboardingTemplateLook {
         let shift: CGFloat
         /// How opaque the page is, from 0 to 1.
         let opacity: Double
+    }
+
+    /// How many pages there are: the app's `pages`, and the final page where it draws something.
+    static func count(pages: Int, hasFinalPage: Bool) -> Int {
+        pages + (hasFinalPage ? 1 : 0)
     }
 
     /// `page` kept within `count` pages; 0 with none.

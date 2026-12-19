@@ -4,6 +4,8 @@ extension Theme.Components {
     struct Registered: Sendable {
         /// The component's name, as the log writes it: its property's.
         let name: String
+        /// The property that holds the component's tokens, the one `name` names.
+        let tokens: PartialKeyPath<Theme.Components> & Sendable
         /// Sets the component's tokens in the first components to theirs with each value the second's sets in place.
         let overlay: @Sendable (inout Theme.Components, Theme.Components) -> Void
         /// Whether the component's tokens differ between two sets of components.
@@ -16,6 +18,7 @@ extension Theme.Components {
             overriddenBy merge: @escaping @Sendable (Tokens, Tokens) -> Tokens
         ) {
             self.name = name
+            self.tokens = tokens
             overlay = { components, overrides in
                 components[keyPath: tokens] = merge(components[keyPath: tokens], overrides[keyPath: tokens])
             }

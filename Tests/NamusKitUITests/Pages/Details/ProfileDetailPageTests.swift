@@ -173,7 +173,8 @@ struct ProfileDetailPageTests {
     @Test("VoiceOver reads the page as its template's container, with the request's bar and the horoscopes' table")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
-            in: ProfileDetailPage(state: .notSent, now: now).frame(width: PageChecks.width, height: PageChecks.height)
+            in: ProfileDetailPage(state: .notSent, now: now)
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
         #expect(applied.contains(RequestActionBarLook.summaryAccessibility))
@@ -184,7 +185,8 @@ struct ProfileDetailPageTests {
     func connectedAccessibility() {
         let connection = ProfileConnection(.accepted, now: now)
         let applied = AppliedAccessibilityReading.values(
-            in: ProfileDetailPage(state: .accepted, now: now).frame(width: PageChecks.width, height: PageChecks.height)
+            in: ProfileDetailPage(state: .accepted, now: now)
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
         )
         let meter = QuotaMeterLook.accessibility(connection.contactViews, noun: Text(verbatim: "contact views"))
         #expect(applied.contains(meter))

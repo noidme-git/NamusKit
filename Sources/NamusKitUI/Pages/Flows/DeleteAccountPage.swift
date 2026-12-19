@@ -16,6 +16,13 @@ enum DeleteAccountState: PageState {
 /// The fields people type in on the deletion's form.
 enum DeletionField: Hashable, CaseIterable {
     case details
+
+    /// The field's name as people see it: its label.
+    var title: String {
+        switch self {
+        case .details: "Anything else?"
+        }
+    }
 }
 
 /// Deleting the person's account, step by step: why they're leaving, which nobody has to say, and anything else they'd
@@ -114,7 +121,9 @@ struct AccountDeletion: Equatable {
 
     /// The fields in error, with what's wrong with each.
     var problems: [FormProblem<DeletionField>] {
-        detailsError.map { [FormProblem(DeletionField.details, $0)] } ?? []
+        detailsError.map { message in
+            [FormProblem(DeletionField.details, name: Text(verbatim: DeletionField.details.title), message)]
+        } ?? []
     }
 
     /// Asks the server to delete the account, once the person has confirmed and the form has nothing to fix.
@@ -197,7 +206,7 @@ struct DeleteAccountPage: View {
                     Text(verbatim: reason.title)
                 }
                 FormField(
-                    Text(verbatim: "Anything else?"),
+                    Text(verbatim: DeletionField.details.title),
                     text: $deletion.details,
                     help: Text(verbatim: "Optional, like the reason. It helps us make the app better."),
                     error: deletion.detailsError,

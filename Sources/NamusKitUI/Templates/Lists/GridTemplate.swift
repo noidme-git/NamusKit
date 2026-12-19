@@ -9,9 +9,12 @@ import SwiftUI
 /// while offline the cards it last had under a bar that says so. Each other part is a slot the app fills or leaves
 /// out:
 ///
-/// - `filters`: a pinned bar above the cards, such as a filter bar.
+/// - `filters`: a pinned bar above the cards, such as a filter bar; at accessibility text sizes, at the top of the
+///   cards, scrolling with them, so large words never fill the screen. While there are no cards to show, loading,
+///   empty or failed, it leads what shows in their place at those sizes, the placeholder cards or the app's empty or
+///   failure content, scrolling with it, so people can always reach what they filter by.
 /// - `header`: a line that scrolls with the cards, above them, such as how many results there are.
-/// - `bar`: a pinned bar at the bottom.
+/// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does.
 /// - `empty` and `failure`: the app's content for nothing to show and for a failure, usually an ``EmptyState``.
 ///
 /// ```swift
@@ -26,8 +29,10 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// Given `refresh`, people pull to refresh. Given `loadMore`, the template asks for more each time the end of the
-/// cards comes into view at a new count of cards; pass nil once there's no more.
+/// Given `refresh`, people pull to refresh; give it, or nil, for the screen's life. Given `loadMore`, the template asks
+/// for more as the end of the cards comes into view, and again while the end is still in view once the grid holds more
+/// cards than it did as the request began, whatever added them, as a short page leaves it; where it holds no more, it
+/// waits until the end comes into view again. Pass nil once there's no more.
 ///
 /// VoiceOver reads the template as a container: the filters, the header, the cards in reading order, then the bar.
 /// The template writes to the log under "ui.grid-template": at notice when it appears and goes and as its phase
@@ -49,18 +54,20 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
     private let empty: Empty
     private let failure: Failure
 
-    @State private var paging = TemplatePaging()
+    @State private var pager = TemplatePager()
 
     /// Creates a grid.
     ///
     /// - Parameters:
     ///   - phase: What the cards are doing: loaded by default.
-    ///   - refresh: What a pull to refresh runs; nil for no pull to refresh.
+    ///   - refresh: What a pull to refresh runs; nil for no pull to refresh. Give it, or nil, for the screen's life:
+    ///     to pause it, wait inside it.
     ///   - loadMore: What asks for more cards when the end comes into view; nil when there's no more.
     ///   - items: The cards.
-    ///   - filters: A pinned bar above the cards. None by default.
+    ///   - filters: A pinned bar above the cards; at accessibility text sizes, at the top of the cards or of what shows
+    ///     in their place, scrolling. None by default.
     ///   - header: A line that scrolls with the cards, above them. None by default.
-    ///   - bar: A pinned bar at the bottom. None by default.
+    ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
     ///   - empty: What shows when there are no cards. Nothing by default.
     ///   - failure: What shows when the cards failed to load. Nothing by default.
     public init(
@@ -87,17 +94,13 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
 
     /// The grid.
     public var body: some View {
-        TemplateFrame(
-            GridTemplateEvents.self,
-            phase: phase,
-            refresh: refresh,
-            hasSideColumn: false
-        ) { arrangement in
+        TemplateFrame(GridTemplateEvents.self, phase: phase, refresh: refresh) { arrangement in
             GridTemplateCards(
                 arrangement: arrangement,
                 loadMore: loadMore,
-                paging: $paging,
+                pager: pager,
                 items: items,
+                filters: filters,
                 header: header
             )
         } placeholder: { arrangement in
@@ -106,7 +109,7 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
             empty
         } failure: {
             failure
-        } top: { _ in
+        } top: {
             filters
         } bottom: {
             bar
@@ -114,13 +117,14 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
     }
 }
 
-/// The grid itself: the header, the app's cards in the arrangement's columns, and the request for more; with the
-/// columns written as they appear and change.
-private struct GridTemplateCards<Items: View, Header: View>: View {
+/// The grid itself: the filters where they don't pin, the header, the app's cards in the arrangement's columns, and
+/// the request for more; with the columns written as they appear and change.
+private struct GridTemplateCards<Items: View, Filters: View, Header: View>: View {
     let arrangement: TemplateArrangement
     let loadMore: (@MainActor () async -> Void)?
-    @Binding var paging: TemplatePaging
+    let pager: TemplatePager
     let items: Items
+    let filters: Filters
     let header: Header
 
     @Environment(\.resolvedTheme) private var theme
@@ -130,6 +134,9 @@ private struct GridTemplateCards<Items: View, Header: View>: View {
         Group(subviews: items) { cards in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: arrangement.gutter) {
+                    if !arrangement.pinsTopBar {
+                        filters
+                    }
                     header
                     LazyVGrid(
                         columns: GridTemplateLook.columns(arrangement),
@@ -139,11 +146,7 @@ private struct GridTemplateCards<Items: View, Header: View>: View {
                         cards
                     }
                     if let loadMore {
-                        TemplateLoadMore<GridTemplateEvents>(
-                            itemCount: cards.count,
-                            paging: $paging,
-                            loadMore: loadMore
-                        )
+                        TemplateLoadMore<GridTemplateEvents>(pager: pager, count: cards.count, loadMore: loadMore)
                     }
                 }
                 .padding(.vertical, theme.spacing.large)
@@ -219,5 +222,22 @@ struct GridTemplateEvents: TemplateEvents {
     /// The grid lays out `count` columns.
     func columns(_ count: Int) {
         log.debug("columns count=\(count)")
+    }
+}
+
+#Preview("Grid template") {
+    ThemesPreview {
+        ForEach([390, 1_180], id: \.self) { width in
+            GridTemplate {
+                ForEach(1..<7, id: \.self) { card in
+                    Text(verbatim: "Card \(card)")
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                        .surface(.card)
+                }
+            } header: {
+                Text(verbatim: "6 results")
+            }
+            .frame(width: CGFloat(width), height: 640)
+        }
     }
 }

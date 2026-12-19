@@ -11,9 +11,13 @@ import SwiftUI
 /// - Return moves to the next field in `fields`, scrolling it into view; from the last, it ends typing. Mark each
 ///   field with `formField(_:focus:)`, so the form can move its focus and find it.
 /// - Save with fields in error doesn't save: a summary of what to fix shows at the top, and the first field in error
-///   takes the focus and scrolls into view, or with VoiceOver on, VoiceOver moves to the summary. Each line of the
-///   summary takes people to its field. Check fields as people type, and show each error under its field too, as a
-///   ``FormField`` does.
+///   takes the focus and scrolls into view, or with VoiceOver on, VoiceOver moves to the summary, after each refused
+///   Save. Each line of the summary names its field, then what's wrong, and takes people to the field. Check fields
+///   as people type, and show each error under its field too, as a ``FormField`` does.
+/// - The app's save runs in a task of its own: the form going while it runs, pushed under another screen or
+///   dismissed, doesn't cut it short. Until it ends, the bar, Cancel and the fields are disabled, and the sheet can't
+///   be swiped away, so the save must end: give one that waits on the network a timeout. A save that worked hides the
+///   summary until people try again.
 /// - A save that throws leaves the form as it was, with a banner that says so; people can save again.
 /// - Leaving: where the form was pushed or presented, Cancel takes the place of the back button. With unsaved
 ///   changes it asks first, Discard Changes or Keep Editing, and the sheet can't be swiped away.
@@ -24,7 +28,7 @@ import SwiftUI
 /// FormTemplate(
 ///     focus: $focus,
 ///     fields: [.name, .email],
-///     problems: profile.problems.map { FormProblem($0.field, $0.message) },
+///     problems: profile.problems.map { FormProblem($0.field, name: Text($0.field.title), $0.message) },
 ///     hasChanges: profile.hasChanges
 /// ) {
 ///     Section("About you") {
@@ -40,15 +44,17 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// VoiceOver reads the template as a container: the summary's heading, its lines, then each section's header as a
-/// heading and its fields, then the bar. The template writes to the log under "ui.form-template": at notice when it
-/// appears and goes and as its phase changes; at info each tap on Save, a save that worked, and the answer to leaving
-/// with unsaved changes; at warning a save stopped by fields in error, with how many; and at error a save that threw,
-/// with the error's type and case. Never a field's words, what was typed or the error's description.
+/// VoiceOver reads the template as a container: the summary's heading, its lines, each one button, then each section's
+/// header as a heading and its fields, then the bar. The template writes to the log under "ui.form-template": at
+/// notice when it appears and goes and as its phase changes; at info each tap on Save, a save that worked, and the
+/// answer to leaving with unsaved changes; at warning a save stopped by fields in error, with how many; and at error a
+/// save that threw, with the error's type and case. Never a field's name or words, what was typed or the error's
+/// description.
 ///
 /// - Made of: the template frame, a scroll view of the summary and the grouped sections on the theme's card surface,
 ///   the summary on a card with a danger edge, its lines in ``TextButtonStyle``, a ``Banner`` when a save fails, a
-///   confirmation dialog, ``SkeletonBlock``s while loading, and the theme's background surface and standard motion.
+///   confirmation dialog on Cancel, ``SkeletonBlock``s while loading, and the theme's background surface and standard
+///   motion.
 /// - Used by: an app's profile, address, sign-up and report forms.
 public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: View>: View {
     private let focus: FocusState<Field?>.Binding
@@ -61,9 +67,7 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
     private let bar: (FormProxy) -> Bar
     private let failure: Failure
 
-    @State private var isSaving = false
-    @State private var triedToSave = false
-    @State private var saveFailed = false
+    @State private var saving = FormSaveState()
     @State private var isAskingToLeave = false
     @AccessibilityFocusState private var isSummaryFocused: Bool
 
@@ -78,10 +82,12 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
     ///     they have. False by default.
     ///   - phase: What the form's content is doing, such as loading what it edits: loaded by default.
     ///   - sections: The sections of fields, as `Section`s with their headers and footers.
-    ///   - bar: The pinned bar at the bottom, built with the proxy that saves.
+    ///   - bar: The pinned bar at the bottom, built with the proxy that saves, which draws its own surface, as an
+    ///     ``ActionBar`` does.
     ///   - failure: What shows when the form's content failed to load. Nothing by default.
-    ///   - save: The app's save, which Save runs once there are no problems; a throw shows that it failed. Last, so
-    ///     it follows the views as a trailing closure.
+    ///   - save: The app's save, which Save runs once there are no problems; a throw shows that it failed. It must
+    ///     end, as the bar, Cancel and the fields wait for it: give a save that waits on the network a timeout. Last,
+    ///     so it follows the views as a trailing closure.
     public init(
         focus: FocusState<Field?>.Binding,
         fields: [Field],
@@ -116,8 +122,7 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
             TemplateFrame(
                 FormTemplateEvents.self,
                 phase: phase,
-                refresh: nil,
-                hasSideColumn: false
+                refresh: nil
             ) { arrangement in
                 ScrollView {
                     VStack(alignment: .leading, spacing: theme.spacing.large) {
@@ -125,10 +130,13 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                             FormTemplateLook.saveFailedWords,
                             systemImage: "exclamationmark.triangle",
                             tone: .danger,
-                            isPresented: $saveFailed
+                            isPresented: $saving.hasFailed
                         )
                         .id(FormTemplateLook.Anchor.top)
-                        if FormTemplateLook.showsSummary(triedToSave: triedToSave, problemCount: problems.count) {
+                        if FormTemplateLook.showsSummary(
+                            triedToSave: saving.triedToSave,
+                            problemCount: problems.count
+                        ) {
                             FormTemplateSummary(
                                 problems: problems,
                                 fieldCount: FormTemplateLook.fieldCount(of: problems),
@@ -137,10 +145,9 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                                 show(field, with: reader)
                             }
                         }
-                        Group(sections: sections) { configurations in
-                            TemplateSectionList(sections: configurations, style: .grouped)
-                        }
+                        TemplateSectionList(sections: sections, style: .grouped)
                     }
+                    .disabled(saving.isSaving)
                     .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
                     .padding(.vertical, theme.spacing.large)
                 }
@@ -155,24 +162,27 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                 EmptyView()
             } failure: {
                 failure
-            } top: { _ in
+            } top: {
                 EmptyView()
             } bottom: {
-                bar(FormProxy(isSaving: isSaving) { startSaving(with: reader) })
-                    .disabled(isSaving)
+                bar(FormProxy(isSaving: saving.isSaving) { startSaving(with: reader) })
+                    .disabled(saving.isSaving)
             }
-            .onChange(of: saveFailed) { _, hasFailed in
+            .onChange(of: saving.hasFailed) { _, hasFailed in
                 guard hasFailed else { return }
                 withAnimation(theme.motion.animation(.standard)) {
                     reader.scrollTo(FormTemplateLook.Anchor.top, anchor: .top)
                 }
             }
-        }
-        .task(id: isSaving) {
-            await finishSaving()
+            .onChange(of: saving.refusals) {
+                // Asked once the summary is drawn, in the update that showed it, so VoiceOver has it to move to.
+                if isVoiceOverOn {
+                    isSummaryFocused = true
+                }
+            }
         }
         .navigationBarBackButtonHidden(isPresented)
-        .interactiveDismissDisabled(hasChanges)
+        .interactiveDismissDisabled(FormTemplateLook.holdsSheet(hasChanges: hasChanges, isSaving: saving.isSaving))
         .toolbar {
             if isPresented {
                 ToolbarItem(placement: .cancellationAction) {
@@ -181,56 +191,43 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                     } label: {
                         Text(KitWords.cancel)
                     }
+                    .disabled(saving.isSaving)
+                    .confirmationDialog(
+                        Text(FormTemplateLook.discardQuestion),
+                        isPresented: $isAskingToLeave,
+                        titleVisibility: .visible
+                    ) {
+                        Button(role: .destructive) {
+                            FormTemplateLook.answer(discards: true, events: FormTemplateEvents(log: log)) { dismiss() }
+                        } label: {
+                            Text(FormTemplateLook.discardWords)
+                        }
+                        Button(role: .cancel) {
+                            FormTemplateLook.answer(discards: false, events: FormTemplateEvents(log: log)) {
+                                dismiss()
+                            }
+                        } label: {
+                            Text(FormTemplateLook.keepEditingWords)
+                        }
+                    }
                 }
             }
         }
-        .confirmationDialog(
-            Text(FormTemplateLook.discardQuestion),
-            isPresented: $isAskingToLeave,
-            titleVisibility: .visible
-        ) {
-            Button(role: .destructive) {
-                FormTemplateLook.answer(discards: true, events: FormTemplateEvents(log: log)) { dismiss() }
-            } label: {
-                Text(FormTemplateLook.discardWords)
-            }
-            Button(role: .cancel) {
-                FormTemplateLook.answer(discards: false, events: FormTemplateEvents(log: log)) { dismiss() }
-            } label: {
-                Text(FormTemplateLook.keepEditingWords)
-            }
-        }
     }
 
-    /// Save, from the bar: ignored while a save runs; with fields in error, shows what to fix and moves there;
-    /// otherwise starts the app's save.
+    /// Save, from the bar: ignored while a save runs; with fields in error, shows what to fix and, without VoiceOver,
+    /// moves to the first field in error, while VoiceOver moves to the summary once it's drawn; otherwise runs the
+    /// app's save.
     private func startSaving(with reader: ScrollViewProxy) {
-        let start = FormTemplateLook.start(
+        let start = FormTemplateLook.save(
+            $saving,
             problemCount: FormTemplateLook.fieldCount(of: problems),
-            isSaving: isSaving,
-            events: FormTemplateEvents(log: log)
+            events: FormTemplateEvents(log: log),
+            save: save
         )
-        switch start {
-        case .ignored:
-            break
-        case .refused:
-            triedToSave = true
-            if isVoiceOverOn {
-                isSummaryFocused = true
-            } else if let field = problems.first?.field {
-                show(field, with: reader)
-            }
-        case .started:
-            saveFailed = false
-            isSaving = true
+        if start == .refused, !isVoiceOverOn, let field = problems.first?.field {
+            show(field, with: reader)
         }
-    }
-
-    /// Runs the app's save once Save started it, and ends saving when it returns.
-    private func finishSaving() async {
-        guard isSaving else { return }
-        saveFailed = await FormTemplateLook.run(save, events: FormTemplateEvents(log: log))
-        isSaving = false
     }
 
     /// Return: moves the focus to the field after the focused one and scrolls it into view, or from the last ends
@@ -261,7 +258,8 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
 }
 
 /// The summary of what to fix, at the top of a form people tried to save: how many fields are in error, as a heading,
-/// then a line for each, with its first problem, that takes people to the field, on a card with a danger edge.
+/// then a line for each, its name and its first problem, one button that takes people to the field, on a card with a
+/// danger edge.
 private struct FormTemplateSummary<Field: Hashable>: View {
     let problems: [FormProblem<Field>]
     let fieldCount: Int
@@ -284,7 +282,7 @@ private struct FormTemplateSummary<Field: Hashable>: View {
                 Button {
                     show(problem.field)
                 } label: {
-                    problem.message.text
+                    FormTemplateLook.lineWords(problem)
                 }
                 .buttonStyle(TextButtonStyle(tone: .danger))
             }
@@ -319,21 +317,34 @@ public struct FormProxy {
     }
 }
 
-/// A field in error and what's wrong with it, in the app's words: a line of a ``FormTemplate``'s summary, which takes
+/// A field in error, its name, and what's wrong with it, in the app's words: a line of a ``FormTemplate``'s summary,
+/// which says the name, then the message, as in "Email: Enter an email address like name@example.com", and takes
 /// people to the field.
 ///
-/// It holds a ``ValidationMessage``, which holds a `Text`, so it isn't `Sendable`: make problems where the form is
-/// drawn, on the main actor.
+/// The name lets people and VoiceOver tell the lines apart, since a field's own message, such as "Required", often
+/// doesn't name it. Give the name people see on the field, such as its label. The template never writes it to the
+/// log.
+///
+/// It holds a ``ValidationMessage``, which isn't `Sendable`: make problems where the form is drawn, on the main actor.
 public struct FormProblem<Field: Hashable> {
     /// The field in error.
     public let field: Field
 
+    /// The field's name as people see it, such as its label.
+    public let name: Text
+
     /// What's wrong with the field and how to put it right.
     public let message: ValidationMessage
 
-    /// A problem with `field`, as `message` says.
-    public init(_ field: Field, _ message: ValidationMessage) {
+    /// A problem with `field`, called `name`, as `message` says.
+    ///
+    /// - Parameters:
+    ///   - field: The field in error.
+    ///   - name: The field's name as people see it, such as its label: "Email".
+    ///   - message: What's wrong with the field and how to put it right, such as the message shown under it.
+    public init(_ field: Field, name: Text, _ message: ValidationMessage) {
         self.field = field
+        self.name = name
         self.message = message
     }
 }

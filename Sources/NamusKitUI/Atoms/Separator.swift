@@ -20,8 +20,9 @@ import SwiftUI
 /// - Made of: a line in the palette's separator colour, as thick as the theme's separator edge.
 /// - Used by: ``SharedContactCard``, above its actions; ``DataTable``, under each row; ``ChoiceGroup``, ``FactList``,
 ///   ``OptionSearchList`` and ``PeoplePicker``, between their rows; ``PriceBreakdown``, above its total; the sections
-///   of ``FormTemplate``, ``InfoTemplate``, ``SearchTemplate`` and ``SettingsTemplate``, between grouped rows;
-///   ``OutcomeTemplate``, between its facts; and an app's stacks of rows and sections.
+///   the templates share, between grouped rows, as ``FormTemplate``, ``InfoTemplate`` and ``SettingsTemplate`` draw
+///   them, while ``DetailTemplate`` and ``SearchTemplate`` draw theirs plain, without it; ``OutcomeTemplate``, between
+///   its facts; and an app's stacks of rows and sections.
 public struct Separator: View {
     private let leadingInset: KeyPath<Spacing, CGFloat>?
 

@@ -105,7 +105,8 @@ struct SettingsPageTests {
           arguments: [
               (SettingsState.settings, "appeared phase=loaded"),
               (.searching, "appeared phase=loaded"),
-              (.noResults, "appeared phase=empty"),
+              // A search that finds nothing writes the app's phase, not the empty content it shows.
+              (.noResults, "appeared phase=loaded"),
               (.failed, "appeared phase=failed"),
               (.loading, "appeared phase=loading")
           ])

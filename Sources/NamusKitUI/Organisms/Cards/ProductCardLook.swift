@@ -6,6 +6,9 @@ import SwiftUI
 /// Pure value code but ``open(_:events:onOpen:)``, ``perform(_:from:with:events:)`` and ``saved(_:events:)``, which
 /// write what a person does to the log.
 enum ProductCardLook {
+    /// The control size of the plus button that puts the product in the cart, which its room on the card follows.
+    static let addButtonSize = ControlSize.small
+
     /// What a person can do to a product from its card, besides opening it.
     enum Action: Hashable, Sendable {
         /// Save the product among the person's saved ones.
@@ -16,6 +19,8 @@ enum ProductCardLook {
         case add
         /// Ask why a sponsored product shows.
         case explain
+        /// Load the photo again once it failed: VoiceOver's "Try Again", as on every control a photo is drawn in.
+        case retry
     }
 
     /// How a person chose an action: the card's own toggle or button, its menu, or VoiceOver's actions.
@@ -68,22 +73,25 @@ enum ProductCardLook {
         return SwatchRow(shown: shown, more: max(count, 0) - shown)
     }
 
-    /// What VoiceOver hears of the card besides its words, which its button reads: "Saved" as its value while the
-    /// product `isSaved`, and the `offers` as actions by name.
-    static func accessibility(offers: [Action], isSaved: Bool?) -> ViewAccessibility {
+    /// What VoiceOver hears of the card besides its words, which its button reads, its photo's among them: "Saved" as
+    /// its value while the product `isSaved`, and the `offers` as actions by name, then "Try Again" once the photo, as
+    /// `photo` reads it, failed to load.
+    static func accessibility(offers: [Action], isSaved: Bool?, photo: LoadedImageReading? = nil) -> ViewAccessibility {
         ViewAccessibility(
             value: isSaved == true ? .kit(saved) : nil,
             actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: $0) }
+                + (photo?.actions(retry: Action.retry) ?? [])
         )
     }
 
     /// The name of `action`, as the menu and VoiceOver offer it.
     static func name(of action: Action) -> LocalizedStringResource {
         switch action {
-        case .save: KitWords.save
+        case .save: save
         case .unsave: unsave
         case .add: addToCart
         case .explain: KitWords.whyThisAd
+        case .retry: KitWords.tryAgain
         }
     }
 
@@ -94,6 +102,7 @@ enum ProductCardLook {
         case .unsave: "heart.slash"
         case .add: addSymbol
         case .explain: SponsoredMarkLook.explainSymbol
+        case .retry: "arrow.clockwise"
         }
     }
 
@@ -118,25 +127,41 @@ enum ProductCardLook {
         var onAdd: (() -> Void)?
         /// What asking why a sponsored product shows does.
         var onExplain: (() -> Void)?
+        /// What loading the photo again does: the card's own, which the photo writes.
+        var onRetry: (() -> Void)?
     }
 
     /// Runs `action`, chosen from `source`, with the app's `handlers`: saves or unsaves through its binding, or runs
-    /// its add or explain action, written to `events` first; nothing for an action the app didn't give.
-    static func perform(_ action: Action, from source: Source, with handlers: Handlers, events: ProductCardEvents) {
+    /// its add or explain action, written to `events` first, or loads the photo again; nothing for an action the app
+    /// didn't give. Returns the theme's haptic that marks what it did: success as the product goes into the cart; none
+    /// for the rest, as the heart plays its own and a button plays none, nor for an action that didn't run.
+    @discardableResult
+    static func perform(
+        _ action: Action,
+        from source: Source,
+        with handlers: Handlers,
+        events: ProductCardEvents
+    ) -> Theme.HapticEvent? {
         switch action {
         case .save, .unsave:
-            guard let isSaved = handlers.isSaved else { return }
+            guard let isSaved = handlers.isSaved else { return nil }
             let isOn = action == .save
             events.saveToggled(isOn: isOn, source: source)
             isSaved.wrappedValue = isOn
+            return nil
         case .add:
-            guard let onAdd = handlers.onAdd else { return }
+            guard let onAdd = handlers.onAdd else { return nil }
             events.quickAdded(source: source)
             onAdd()
+            return .success
         case .explain:
-            guard let onExplain = handlers.onExplain else { return }
+            guard let onExplain = handlers.onExplain else { return nil }
             events.explainTapped(source: source)
             onExplain()
+            return nil
+        case .retry:
+            handlers.onRetry?()
+            return nil
         }
     }
 
@@ -149,6 +174,20 @@ enum ProductCardLook {
             events.saveToggled(isOn: isOn, source: .control)
             isSaved.wrappedValue = isOn
         }
+    }
+
+    /// "Save", keyed as the card's: the heart, and the action, that keep the product among the person's saved ones, as
+    /// a wishlist does. The English alone also names saving a message being edited, ``KitWords/save``.
+    static var save: LocalizedStringResource {
+        LocalizedStringResource(
+            "product-card.save",
+            defaultValue: "Save",
+            bundle: #bundle,
+            comment: """
+                The name of the heart on a product's card, and of its menu item and VoiceOver action, that keeps the \
+                product among the person's saved products, as a wishlist does.
+                """
+        )
     }
 
     /// "Unsave": the action that takes a saved product out of the person's saved ones.
@@ -249,7 +288,8 @@ struct ProductCardEvents {
     }
 }
 
-/// A product card's lengths and choices where it's drawn: its tokens over the theme's.
+/// A product card's lengths and choices where it's drawn: its tokens over the theme's, and the room its plus button
+/// takes at the card's text size.
 struct ProductCardMetrics: Hashable {
     /// The space between the card's lines of words.
     let spacing: CGFloat
@@ -263,9 +303,12 @@ struct ProductCardMetrics: Hashable {
     let maximumSwatches: Int
     /// The tone of the save toggle's symbol while the product is saved.
     let saveTone: Tone
+    /// The side of the room the plus button takes after the price: the button's own width, as ``IconButton`` works it
+    /// out at this text size, and never less than the taps it takes, ``HitArea/minimumSize``.
+    let addRoom: CGFloat
 
-    /// The metrics of a card with `tokens` in `theme`.
-    init(_ tokens: ProductCardTokens, in theme: ResolvedTheme) {
+    /// The metrics of a card with `tokens` in `theme`, while text is drawn at `textScale` times its default size.
+    init(_ tokens: ProductCardTokens, in theme: ResolvedTheme, textScale: CGFloat) {
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
         padding = TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.small)
         let ratio = tokens.imageAspectRatio ?? 1
@@ -277,5 +320,24 @@ struct ProductCardMetrics: Hashable {
         )
         maximumSwatches = max(tokens.maximumSwatches ?? 4, 0)
         saveTone = tokens.saveTone ?? .accent
+        let addButton = IconButtonMetrics(
+            theme.components.iconButton,
+            size: ProductCardLook.addButtonSize,
+            in: theme,
+            textScale: textScale
+        )
+        addRoom = max(addButton.diameter, HitArea.minimumSize)
+    }
+
+    /// The room a list card keeps after its words for what sits at its trailing edge: the plus button's where it
+    /// `canAdd`, else the heart's taps where it `showsSave`, else none.
+    func trailingRoom(showsSave: Bool, canAdd: Bool) -> CGFloat {
+        if canAdd {
+            addRoom
+        } else if showsSave {
+            HitArea.minimumSize
+        } else {
+            0
+        }
     }
 }

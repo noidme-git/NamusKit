@@ -142,13 +142,16 @@ struct OptionSearchListTests {
         #expect(String(localized: KitWords.clearAll) == "Clear all")
     }
 
-    @Test("VoiceOver reads a container named by the title, and each row as one button, selected while it's chosen")
+    @Test("VoiceOver reads a container named by the title, with how many are chosen, and each row as one button")
     func words() {
-        let container = SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue"))
+        let chosen = OptionSelection<String>.multiple(.constant(["tamil"]), limit: nil)
+        let title = Text(verbatim: "Mother tongue")
+        let container = SearchableChoiceListLook.accessibility(title: title, selection: chosen)
         #expect(container.element == .container)
         #expect(AccessibilityWords(container).label == "Mother tongue")
+        #expect(AccessibilityWords(container).value == "1 chosen")
         let applied = AppliedAccessibilityReading.values(in: Self.list(selection: .constant(["tamil"])))
-        #expect(applied.contains(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Mother tongue"))))
+        #expect(applied.contains(container))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 2, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 4, isTakingTaps: false)))

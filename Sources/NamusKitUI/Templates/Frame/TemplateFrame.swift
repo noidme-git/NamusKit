@@ -1,148 +1,194 @@
 import NamusKitCore
 import SwiftUI
 
-/// The frame every template is drawn in: the one owner of what templates share, so each template only arranges its
-/// own slots.
+/// The phase a template whose content loads draws: the one owner of how a phase looks, drawn on a
+/// ``TemplateScreen``, so each template only arranges its own slots.
 ///
-/// It reads the width it's given and the system's size class, and hands the template a ``TemplateArrangement`` from
-/// the theme's ``Theme/Layout``. It draws the phase: the template's placeholders while loading, shown as one
-/// "Loading" element; the template's content when loaded; the app's empty and failure content, in the middle of a
-/// scroll view, so a pull to refresh still reaches them; and while offline, the content kept under a bar that says
-/// so. It pins the template's top bar, under the offline bar, and the app's bottom bar in the safe areas, so content
-/// scrolls under them with the system's scroll edge effect, and draws the screen on the theme's background surface.
-/// The content is given the room the bars leave, so a bar on top never pushes its foot off the screen. Given the
-/// app's refresh, it offers pull to refresh.
+/// It draws the template's placeholders while loading, shown as one "Loading" element; the template's content when
+/// loaded; the app's empty and failure content, in the middle of a scroll view, so a pull to refresh still reaches
+/// them; and while offline, the content kept under a bar that says so. It pins the offline bar over any banners the
+/// app gives, drawn as bars as the offline bar is, and over the template's top bar; a top bar or banners the template
+/// leaves empty, or fills with an `if` that's false, pin nothing. The template's top bar, such as its filters, pins
+/// where the arrangement pins it (``TemplateArrangement/pinsTopBar``). At accessibility text sizes, where a bar of
+/// large words would take the screen, it scrolls: the template draws it at the top of its content while that shows,
+/// and the frame at the top of its own column while none does, above the placeholders or the app's empty or failure
+/// content, so people can always reach the filters that found nothing. A template whose content doesn't scroll, as a
+/// deck of cards, keeps the bar pinned while the content shows. The screen it's drawn on lays the template out, pins
+/// its bars, draws its background or backdrop in every phase, and offers pull to refresh where the app gives a
+/// refresh: given, or nil, for the screen's life.
 ///
 /// It writes the shared entries through `Events`, under the template's category: the phase as it appears, changes and
-/// goes, a failure shown, a pull to refresh. VoiceOver reads it as a container of the template's parts.
+/// goes, a failure shown, a pull to refresh. The phase it writes is the one it draws, unless the template gives
+/// another: one that draws phases of its own making, such as a search's steps, writes the screen's phase at notice and
+/// those steps itself, at debug. The offline bar follows the phase it writes, so it stays through those steps: a
+/// search that runs, or finds nothing, while offline keeps the bar over its placeholders or its no-results content.
+/// VoiceOver reads it as a container of the template's parts.
 struct TemplateFrame<
-    Events: TemplateEvents, Content: View, Placeholder: View, Empty: View, Failure: View, Top: View, Bottom: View
+    Events: TemplateEvents, Content: View, Placeholder: View, Empty: View, Failure: View, Top: View, Bottom: View,
+    Banners: View, Backdrop: View
 >: View {
     private let phase: ContentPhase
+    private let loggedPhase: ContentPhase
     private let refresh: (@MainActor () async -> Void)?
-    private let hasSideColumn: Bool
+    private let topBarScrollsWithContent: Bool
     private let content: (TemplateArrangement) -> Content
     private let placeholder: (TemplateArrangement) -> Placeholder
     private let empty: Empty
     private let failure: Failure
-    private let top: (TemplateArrangement) -> Top
+    private let top: Top
     private let bottom: Bottom
+    private let banners: Banners
+    private let backdrop: Backdrop
 
     /// A frame drawing `phase`, writing through `events`.
     ///
     /// - Parameters:
     ///   - events: The template's events, which give its category.
-    ///   - phase: What the content is doing.
-    ///   - refresh: The app's refresh, which a pull to refresh runs; nil for none.
-    ///   - hasSideColumn: Whether the template has something to put in a side column on a wide screen.
+    ///   - phase: What the content is doing: the phase drawn.
+    ///   - loggedPhase: The phase written to the log, which the offline bar follows too, so it stays through phases a
+    ///     template draws of its own making, such as a search running or finding nothing while offline; nil, the
+    ///     default, for `phase`.
+    ///   - refresh: The app's refresh, which a pull to refresh runs; nil for none. Given or nil for the screen's life.
+    ///   - topBarScrollsWithContent: Whether the template draws its top bar at the top of its content, scrolling with
+    ///     it, while that shows at a text size where the arrangement doesn't pin the bar, as a list's filters are its
+    ///     first row: true, the default. False for content that doesn't scroll, such as a deck of cards, over which
+    ///     the frame keeps the bar pinned.
     ///   - content: The template's content, laid out in the arrangement given.
     ///   - placeholder: What stands for the content while it loads, as blocks.
     ///   - empty: The app's content for nothing to show.
     ///   - failure: The app's content for a failure.
-    ///   - top: The template's pinned top bar; none when it's an `EmptyView`.
+    ///   - top: The template's top bar, such as its filters: pinned where the arrangement pins it, and elsewhere at the
+    ///     top of the template's content or of the frame's own column; none where it's empty.
     ///   - bottom: The app's pinned bottom bar, which draws its own surface, as an action bar does.
+    ///   - banners: The app's banners, drawn as bars under the offline bar; none by default.
+    ///   - backdrop: What the screen is drawn on in place of the theme's background surface, such as a wallpaper;
+    ///     none by default, for the surface.
     init(
         _ events: Events.Type,
         phase: ContentPhase,
+        loggedPhase: ContentPhase? = nil,
         refresh: (@MainActor () async -> Void)?,
-        hasSideColumn: Bool,
+        topBarScrollsWithContent: Bool = true,
         @ViewBuilder content: @escaping (TemplateArrangement) -> Content,
         @ViewBuilder placeholder: @escaping (TemplateArrangement) -> Placeholder,
         @ViewBuilder empty: () -> Empty,
         @ViewBuilder failure: () -> Failure,
-        @ViewBuilder top: @escaping (TemplateArrangement) -> Top,
-        @ViewBuilder bottom: () -> Bottom
+        @ViewBuilder top: () -> Top,
+        @ViewBuilder bottom: () -> Bottom,
+        @ViewBuilder banners: () -> Banners = { EmptyView() },
+        @ViewBuilder backdrop: () -> Backdrop = { EmptyView() }
     ) {
         self.phase = phase
+        self.loggedPhase = loggedPhase ?? phase
         self.refresh = refresh
-        self.hasSideColumn = hasSideColumn
+        self.topBarScrollsWithContent = topBarScrollsWithContent
         self.content = content
         self.placeholder = placeholder
         self.empty = empty()
         self.failure = failure()
-        self.top = top
+        self.top = top()
         self.bottom = bottom()
+        self.banners = banners()
+        self.backdrop = backdrop()
     }
 
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
     var body: some View {
-        GeometryReader { proxy in
-            let arrangement = TemplateArrangement(
-                width: proxy.size.width,
-                sizeClass: sizeClass,
-                layout: theme.layout,
-                stacksContent: theme.stacksContent,
-                hasSideColumn: hasSideColumn
-            )
+        TemplateScreen(Events.self, loggedPhase: loggedPhase, refresh: refresh) { arrangement in
             phaseContent(arrangement)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .safeAreaBar(edge: .top, spacing: 0) {
-                    TemplateTopBar(phase: phase, margin: arrangement.margin) {
-                        top(arrangement)
-                    }
-                }
-                .safeAreaBar(edge: .bottom, spacing: 0) {
-                    // Never a bare `EmptyView`: a bar of one leaves the content nothing to draw in.
-                    VStack(spacing: 0) {
-                        bottom
-                    }
-                }
+        } top: { arrangement in
+            if topBarPlace(in: arrangement) == .pinned {
+                top
+            }
+        } bottom: {
+            bottom
+        } bars: {
+            if case .offline(let lastUpdated) = loggedPhase {
+                TemplateOfflineBar(lastUpdated: lastUpdated)
+            }
+            // Styled before the screen's slot reads them: SwiftUI gives nothing set on the parts it read to the views
+            // in them, so a style set there would leave each banner a card.
+            banners.bannerStyle(.bar)
+        } backdrop: {
+            backdrop
         }
-        .background {
-            Color.clear
-                .surface(.background, extendingInto: .all)
-        }
-        .modifier(TemplateRefresh<Events>(refresh: refresh))
-        .viewAccessibility(TemplateFrameLook.frame)
-        .logsShowing(phase.kind, as: Events.self)
     }
 
     @ViewBuilder
     private func phaseContent(_ arrangement: TemplateArrangement) -> some View {
         switch phase {
         case .loading:
-            placeholder(arrangement)
-                .skeleton(true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .clipped()
+            TemplateSlot(columnBar(in: arrangement)) { bar in
+                // The bar scrolls away, so large words never take the screen; the placeholders fill it under the bar.
+                ScrollView {
+                    VStack(spacing: 0) {
+                        TemplateColumnBar(parts: bar)
+                            .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
+                        placeholderBlocks(arrangement)
+                            .containerRelativeFrame(.vertical, alignment: .top)
+                    }
+                }
+            } otherwise: {
+                placeholderBlocks(arrangement)
+            }
         case .loaded, .offline:
             content(arrangement)
         case .empty:
-            TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
-                empty
-            }
+            centred(empty, in: arrangement)
         case .failed:
-            TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
-                failure
+            centred(failure, in: arrangement)
+        }
+    }
+
+    /// Where the template's top bar goes in `arrangement`, in the phase drawn.
+    private func topBarPlace(in arrangement: TemplateArrangement) -> TemplateFrameLook.TopBarPlace {
+        TemplateFrameLook.topBarPlace(in: phase, arrangement: arrangement, scrollsWithContent: topBarScrollsWithContent)
+    }
+
+    /// The template's top bar where the frame draws it at the top of its own column in `arrangement`; nothing
+    /// elsewhere.
+    @ViewBuilder
+    private func columnBar(in arrangement: TemplateArrangement) -> some View {
+        if topBarPlace(in: arrangement) == .column {
+            top
+        }
+    }
+
+    /// The template's placeholders, as blocks, from the top of the room they're given, cut at its foot.
+    private func placeholderBlocks(_ arrangement: TemplateArrangement) -> some View {
+        placeholder(arrangement)
+            .skeleton(true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .clipped()
+    }
+
+    /// The app's empty or failure content, `appContent`, in the middle of a scroll view, under the template's top bar
+    /// where the frame draws it at the top of its own column.
+    private func centred(_ appContent: some View, in arrangement: TemplateArrangement) -> some View {
+        TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
+            VStack(spacing: 0) {
+                TemplateSlot(columnBar(in: arrangement)) { bar in
+                    TemplateColumnBar(parts: bar)
+                }
+                appContent
             }
         }
     }
 }
 
-/// The frame's pinned top bar: the offline bar while offline, then the template's own bar, such as its filters, at
-/// the margins on the theme's bar surface.
-private struct TemplateTopBar<Top: View>: View {
-    let phase: ContentPhase
-    let margin: CGFloat
-    @ViewBuilder let top: Top
+/// The template's top bar at the top of the frame's own column, while none of the template's content shows at a text
+/// size where the bar doesn't pin: its parts one under another, with the room a pinned bar keeps above and below them,
+/// on the screen's background, scrolling with what follows.
+private struct TemplateColumnBar: View {
+    let parts: SubviewsCollection
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
         VStack(spacing: 0) {
-            if case .offline(let lastUpdated) = phase {
-                TemplateOfflineBar(lastUpdated: lastUpdated)
-            }
-            if Top.self != EmptyView.self {
-                top
-                    .safeAreaPadding(.horizontal, margin)
-                    .padding(.vertical, theme.spacing.small)
-                    .frame(maxWidth: .infinity)
-                    .surface(.bar)
-            }
+            parts
         }
+        .padding(.vertical, theme.spacing.small)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -181,7 +227,11 @@ struct TemplateOfflineBar: View {
 }
 
 /// Offers pull to refresh where the app gives a refresh, writing each pull before the refresh runs.
-private struct TemplateRefresh<Events: TemplateEvents>: ViewModifier {
+///
+/// Whether there's a refresh is part of the screen's structure: a refresh that comes and goes would make SwiftUI draw
+/// the screen anew, losing its scroll position and state, so the templates ask the app to keep it given, or nil, for
+/// the screen's life, and to pause it inside its own closure.
+struct TemplateRefresh<Events: TemplateEvents>: ViewModifier {
     let refresh: (@MainActor () async -> Void)?
 
     @EnvironmentLog private var log
@@ -189,128 +239,126 @@ private struct TemplateRefresh<Events: TemplateEvents>: ViewModifier {
     func body(content: Content) -> some View {
         if let refresh {
             content.refreshable {
-                Events(log: log).refreshPulled()
-                await refresh()
+                await Self.pull(refresh, events: Events(log: log))
             }
         } else {
             content
         }
     }
+
+    /// A pull to refresh: writes it to `events`, then runs the app's `refresh`, which the system's indicator waits
+    /// on. What the template's pull runs, and what a test pulls through.
+    static func pull(_ refresh: @MainActor () async -> Void, events: Events) async {
+        events.refreshPulled()
+        await refresh()
+    }
 }
 
-/// The main column and, where it fits, a side column at `sideEdge`, each a container VoiceOver reads in turn: the
-/// side column holds what a template moves beside its content on a wide screen, such as a summary or a gallery.
+/// The main column and, where it fits and the template has something to put there, a side column at `sideEdge`, each
+/// a container VoiceOver reads in turn: the side column holds what a template moves beside its content on a wide
+/// screen, such as a summary or a gallery, in a scroll view of its own.
+///
+/// The one owner of a template's columns. It tells whether the side column shows by what the app put in it, so a slot
+/// left empty, or filled with an `if` that's false, takes no room. It draws the margin at the screen's edges and the
+/// gutter between the columns, and hands the main column where its content sits, from the arrangement.
 struct TemplateColumns<Main: View, Side: View>: View {
     private let arrangement: TemplateArrangement
     private let sideEdge: HorizontalEdge
-    private let main: Main
+    private let main: (TemplateMainColumn) -> Main
     private let side: Side
 
-    /// The columns in `arrangement`, with the side column at `sideEdge` where the arrangement shows one.
+    /// The columns in `arrangement`, with the side column at `sideEdge` where the arrangement fits one and `side`
+    /// holds something.
     init(
         _ arrangement: TemplateArrangement,
         sideEdge: HorizontalEdge,
-        @ViewBuilder main: () -> Main,
+        @ViewBuilder main: @escaping (TemplateMainColumn) -> Main,
         @ViewBuilder side: () -> Side
     ) {
         self.arrangement = arrangement
         self.sideEdge = sideEdge
-        self.main = main()
+        self.main = main
         self.side = side()
     }
 
+    @Environment(\.resolvedTheme) private var theme
+
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            if arrangement.showsSideColumn, sideEdge == .leading {
-                sideColumn
-            }
-            main
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .viewAccessibility(TemplateFrameLook.column)
-            if arrangement.showsSideColumn, sideEdge == .trailing {
-                sideColumn
+        Group(subviews: side) { parts in
+            let showsSide = arrangement.fitsSideColumn && !parts.isEmpty
+            HStack(alignment: .top, spacing: 0) {
+                if showsSide, sideEdge == .leading {
+                    sideColumn(parts)
+                }
+                main(arrangement.mainColumn(besideSideColumnAt: showsSide ? sideEdge : nil))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .viewAccessibility(TemplateFrameLook.column)
+                if showsSide, sideEdge == .trailing {
+                    sideColumn(parts)
+                }
             }
         }
     }
 
-    private var sideColumn: some View {
-        side
-            .frame(width: arrangement.sideColumnWidth)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .padding(sideEdge == .leading ? .leading : .trailing, arrangement.margin)
-            .viewAccessibility(TemplateFrameLook.column)
+    /// The side column: the app's parts one under another in a scroll view, the side column's width, at the margin
+    /// from the screen's edge.
+    private func sideColumn(_ parts: SubviewsCollection) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                parts
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, theme.spacing.large)
+        }
+        .frame(width: arrangement.sideColumnWidth)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(sideEdge == .leading ? .leading : .trailing, arrangement.margin)
+        .viewAccessibility(TemplateFrameLook.column)
     }
 }
 
-/// Placed after a template's last row or card: shows the system's progress indicator and, as it comes into view at a
-/// count of items it hasn't asked at, asks the app for more, writing the request first.
-struct TemplateLoadMore<Events: TemplateEvents>: View {
-    let itemCount: Int
-    @Binding var paging: TemplatePaging
-    let loadMore: @MainActor () async -> Void
+/// A template's slot drawn by what the app put in it: `content`, given the slot's parts, where it holds something, and
+/// where the slot is empty, as a slot the app left out or filled with an `if` that's false, what the template draws
+/// in its place, such as the kit's own label: nothing by default.
+///
+/// The one owner of how a template tells an empty slot: by what the slot holds, not by its type.
+struct TemplateSlot<Slot: View, Content: View, Otherwise: View>: View {
+    private let slot: Slot
+    private let content: (SubviewsCollection) -> Content
+    private let otherwise: Otherwise
 
-    @EnvironmentLog private var log
+    /// `slot`, drawn by `content` where it holds something, and `otherwise` where it's empty.
+    init(
+        _ slot: Slot,
+        @ViewBuilder content: @escaping (SubviewsCollection) -> Content,
+        @ViewBuilder otherwise: () -> Otherwise
+    ) {
+        self.slot = slot
+        self.content = content
+        self.otherwise = otherwise()
+    }
 
     var body: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .task(id: itemCount) {
-                guard let request = paging.request(at: itemCount) else { return }
-                Events(log: log).loadMoreRequested(request: request)
-                await loadMore()
+        // A slot left out is an `EmptyView`: nothing to look into.
+        if Slot.self == EmptyView.self {
+            otherwise
+        } else {
+            Group(subviews: slot) { parts in
+                if parts.isEmpty {
+                    otherwise
+                } else {
+                    content(parts)
+                }
             }
+        }
     }
 }
 
-/// A template's requests for more: how many it made since it appeared, and the count of items it last asked at, so
-/// the end coming into view again at the same count asks nothing.
-struct TemplatePaging: Equatable {
-    /// How many requests the template made.
-    private(set) var requests = 0
-    /// The count of items the last request was made at; nil before the first.
-    private(set) var requestedAt: Int?
-
-    /// Records a request at `itemCount` and returns its number, or nil where the last request was at that count.
-    mutating func request(at itemCount: Int) -> Int? {
-        guard requestedAt != itemCount else { return nil }
-        requestedAt = itemCount
-        requests += 1
-        return requests
-    }
-}
-
-/// What the frame reads to VoiceOver, and its words.
-enum TemplateFrameLook {
-    /// The frame: a container of the template's parts, so VoiceOver reads them in order and can skip past them.
-    static let frame = ViewAccessibility(element: .container)
-
-    /// A column: a container, so VoiceOver reads one column through before the next.
-    static let column = ViewAccessibility(element: .container)
-
-    /// "You're offline": the offline bar's title.
-    static var offlineTitle: LocalizedStringResource {
-        LocalizedStringResource(
-            "template-frame.offline",
-            defaultValue: "You're offline",
-            bundle: #bundle,
-            comment: """
-                The title of a bar at the top of a screen while the phone has no connection: the screen still shows \
-                what it last loaded.
-                """
-        )
-    }
-
-    /// "Updated 5 min. ago": how long ago the content an offline screen shows was updated, written as a relative
-    /// timestamp at `moment`.
-    static func updated(at moment: TimestampMoment) -> Text {
-        let relative = TimestampFormat.words(.relative, at: moment).text(in: moment.locale)
-        return Text(
-            "template-frame.updated \(relative)",
-            bundle: #bundle,
-            comment: """
-                Under the title of a bar saying the phone is offline: how long ago the screen's content was last \
-                updated, such as Updated 5 min. ago.
-                """
-        )
+extension TemplateSlot where Otherwise == EmptyView {
+    /// `slot`, drawn by `content` where it holds something, and nothing where it's empty.
+    init(_ slot: Slot, @ViewBuilder content: @escaping (SubviewsCollection) -> Content) {
+        self.init(slot, content: content) {
+            EmptyView()
+        }
     }
 }

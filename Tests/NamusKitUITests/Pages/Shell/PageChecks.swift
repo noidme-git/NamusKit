@@ -11,6 +11,9 @@ enum PageChecks {
     static let width: CGFloat = 390
     /// A phone's height, in points.
     static let height: CGFloat = 640
+    /// A height, in points, at which a page's every section is built: the templates build their sections only as
+    /// they come near the screen, so a check of what a section far down applies draws the page this tall.
+    static let wholeHeight: CGFloat = 4_000
 
     /// Every entry `page` writes when it's drawn a phone's size at `textSize` under a log, then taken away.
     static func entries(of page: some View, textSize: DynamicTypeSize = .large) -> [LogEntry] {

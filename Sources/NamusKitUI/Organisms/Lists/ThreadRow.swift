@@ -15,8 +15,9 @@ import SwiftUI
 ///
 /// A tap opens the conversation. The actions the app offers, ``ThreadAction``s, show where they apply to it as it is:
 /// in a list, reading and pinning behind the leading edge and archiving, muting and deleting behind the trailing one,
-/// a full swipe running the first of each; every one in its menu, which shows the app's `peek` of the conversation
-/// where it gives one; and among VoiceOver's actions.
+/// a full swipe running the first of each, though never Delete; every one in its menu, which shows the app's `peek`
+/// of the conversation where it gives one; and among VoiceOver's actions. The row runs Delete as soon as it's
+/// chosen, so the app asks first or offers to undo it, in its `perform`.
 ///
 /// ```swift
 /// ThreadRow(thread, actions: Set(ThreadAction.allCases)) {
@@ -32,12 +33,13 @@ import SwiftUI
 ///   author named; a last item the person sent, with its delivery mark; empty.
 /// - Interactions: a tap opens it; a swipe in a list, the menu, or VoiceOver's actions run the app's actions.
 ///
-/// VoiceOver reads the row as one button: how many are unread first, then the name, the time in words, the last item
-/// with its delivery mark, and its marks by name, "Muted", "Pinned", "Mentions you", with its actions by name. The row
-/// shows the theme's focus ring under a keyboard, takes taps across its whole width, at least the theme's row height
-/// tall, and every part starts at the leading edge, so it mirrors in right-to-left languages; at accessibility text
-/// sizes the time moves under the name and the marks under the last item. Its spacing and its picture's size come
-/// from ``ThreadRowTokens``.
+/// VoiceOver reads the row as one button: how many are unread first, then the name, the time in words, the last item,
+/// with what kind it is and its delivery mark after its words, such as "You: Photo, At the beach, Read", its marks by
+/// name, "Muted", "Pinned", "Mentions you", and "Online" last, with its actions by name; Voice Control answers to the
+/// conversation's name. The row shows the theme's focus ring under a keyboard, takes taps across its whole width, at
+/// least the theme's row height tall, and every part starts at the leading edge, so it mirrors in right-to-left
+/// languages; at accessibility text sizes the time moves under the name and the marks under the last item. Its
+/// spacing and its picture's size come from ``ThreadRowTokens``.
 ///
 /// It writes to the log under "ui.thread-row", at info: a person opening it, with its identifier redacted, an action
 /// chosen by a swipe or by name, with its kind and which, and one chosen from the menu, with its kind. Never its
@@ -60,20 +62,21 @@ public struct ThreadRow<Peek: View>: View {
     private let peek: Peek
     private let hasPeek: Bool
 
-    /// Creates a conversation's row whose menu shows a peek of it.
+    /// Creates a conversation's row with actions, whose menu shows a peek of it above them.
     ///
     /// - Parameters:
     ///   - thread: What the row shows.
-    ///   - actions: What a person may do to the conversation from its row; none by default. Each shows where it
-    ///     applies to the conversation as it is.
+    ///   - actions: What a person may do to the conversation from its row. Each shows where it applies to the
+    ///     conversation as it is.
     ///   - onOpen: What a tap does: open the conversation.
-    ///   - perform: What each action does, with the action the person chose.
+    ///   - perform: What each action does, with the action the person chose. Delete runs as soon as it's chosen, so
+    ///     the app asks first or offers to undo it.
     ///   - peek: What the menu shows above its actions, such as the conversation's latest items.
     public init(
         _ thread: ThreadSummary,
-        actions: Set<ThreadAction> = [],
+        actions: Set<ThreadAction>,
         onOpen: @escaping () -> Void,
-        perform: @escaping (ThreadAction) -> Void = { _ in },
+        perform: @escaping (ThreadAction) -> Void,
         @ViewBuilder peek: () -> Peek
     ) {
         self.thread = thread
@@ -87,7 +90,8 @@ public struct ThreadRow<Peek: View>: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
 
-    /// The row.
+    /// The row. Its menu is always attached, empty while no action applies, which shows no menu, so the row keeps its
+    /// identity, and its picture its photo, as its actions come and go with its state.
     public var body: some View {
         let metrics = ThreadRowMetrics(theme.components.threadRow, in: theme)
         let events = ThreadRowEvents(log: log)
@@ -98,7 +102,9 @@ public struct ThreadRow<Peek: View>: View {
             content(metrics: metrics)
         }
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
-        .viewAccessibility(ThreadRowLook.accessibility(actions: placement.menu)) { (action: ThreadAction) in
+        .viewAccessibility(
+            ThreadRowLook.accessibility(title: thread.title, actions: placement.menu)
+        ) { (action: ThreadAction) in
             ThreadRowLook.perform(action, from: .action, events: events, perform: perform)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -106,7 +112,7 @@ public struct ThreadRow<Peek: View>: View {
                 button(action, from: .swipe, events: events)
             }
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+        .swipeActions(edge: .trailing, allowsFullSwipe: placement.allowsFullTrailingSwipe) {
             ForEach(placement.trailing, id: \.self) { action in
                 button(action, from: .swipe, events: events)
             }
@@ -117,8 +123,6 @@ public struct ThreadRow<Peek: View>: View {
             } preview: {
                 peek
             }
-        } else if placement.menu.isEmpty {
-            row
         } else {
             row.contextMenu {
                 menu(placement.menu, events: events)
@@ -155,8 +159,9 @@ public struct ThreadRow<Peek: View>: View {
         HStack(spacing: metrics.spacing) {
             Avatar(thread.title, colorSeed: thread.colorSeed, size: metrics.avatarSize)
                 .photo(thread.image)
-                .presence(thread.shownPresence)
+                .presence(thread.avatarPresence)
                 .environment(\.avatarsNamedAround, true)
+                .viewAccessibility(ThreadRowLook.leadingAccessibility)
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 line(spacing: metrics.spacing) {
                     Text(verbatim: thread.title)
@@ -233,6 +238,7 @@ public struct ThreadRow<Peek: View>: View {
                 }
             }
             .textRole(.secondary)
+            .viewAccessibility(ThreadRowLook.itemAccessibility(item))
         case .nothing:
             EmptyView()
         }
@@ -276,19 +282,29 @@ public struct ThreadRow<Peek: View>: View {
 }
 
 extension ThreadRow where Peek == EmptyView {
-    /// Creates a conversation's row.
+    /// Creates a conversation's row that only opens it, with no actions, such as in a list that selects rows.
     ///
     /// - Parameters:
     ///   - thread: What the row shows.
-    ///   - actions: What a person may do to the conversation from its row; none by default. Each shows where it
-    ///     applies to the conversation as it is.
     ///   - onOpen: What a tap does: open the conversation.
-    ///   - perform: What each action does, with the action the person chose.
+    public init(_ thread: ThreadSummary, onOpen: @escaping () -> Void) {
+        self.init(thread, actions: [], onOpen: onOpen) { _ in }
+    }
+
+    /// Creates a conversation's row with actions.
+    ///
+    /// - Parameters:
+    ///   - thread: What the row shows.
+    ///   - actions: What a person may do to the conversation from its row. Each shows where it applies to the
+    ///     conversation as it is.
+    ///   - onOpen: What a tap does: open the conversation.
+    ///   - perform: What each action does, with the action the person chose. Delete runs as soon as it's chosen, so
+    ///     the app asks first or offers to undo it.
     public init(
         _ thread: ThreadSummary,
-        actions: Set<ThreadAction> = [],
+        actions: Set<ThreadAction>,
         onOpen: @escaping () -> Void,
-        perform: @escaping (ThreadAction) -> Void = { _ in }
+        perform: @escaping (ThreadAction) -> Void
     ) {
         self.thread = thread
         self.actions = actions
@@ -328,7 +344,7 @@ extension ThreadRow where Peek == EmptyView {
     return ThemesPreview {
         VStack(spacing: 0) {
             ForEach(threads) { thread in
-                ThreadRow(thread, actions: Set(ThreadAction.allCases)) {}
+                ThreadRow(thread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
             }
         }
         .frame(width: 360)

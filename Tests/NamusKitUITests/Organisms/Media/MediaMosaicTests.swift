@@ -69,7 +69,9 @@ struct MediaMosaicTests {
         )
         #expect(mosaic.applied.contains(Look.accessibility(items)))
         #expect(mosaic.applied.contains(Look.moreAccessibility(hidden: 2)))
-        let photo = MediaThumbnailLook.accessibility(kind: .photo, viewOnce: nil)
+        // Drawn with no loader, each tile's photo reads as still loading, and none of them has a label of its own.
+        let picture = LoadedImageReading(.loading, of: items[0].image, hasLoader: false)
+        let photo = MediaThumbnailLook.accessibility(kind: .photo, picture: picture)
         #expect(mosaic.applied.filter { $0 == photo }.count == 4, "four tiles shown, each its own button")
         try mosaic.activate { $0 == photo }
         #expect(opened.count == 1)

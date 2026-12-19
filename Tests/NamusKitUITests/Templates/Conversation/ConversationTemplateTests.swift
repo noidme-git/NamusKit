@@ -5,11 +5,13 @@ import Testing
 @testable import NamusKitUI
 
 /// The conversation template: where its jumps go, when people count as at the newest, what it writes, the composer
-/// and the selection bar taking turns, the jump button kept away from the newest, where the timeline opens, the
-/// items' direction, and its layout at the largest text size.
+/// and the selection bar taking turns, the jump button kept away from the newest, where the timeline opens and when
+/// it works that out, its backdrop and banners, the items' direction, and its layout at the largest text size. Its
+/// requests for older items are in ConversationTemplateTests+Paging.
 ///
 /// Where a long timeline scrolls to can't be seen off screen: no host draws a scroll view's bottom anchor or a lazy
-/// stack's far items there. The opening position is checked as a value; scrolling is left to a device.
+/// stack's far items there. The opening position is checked as a value, and that it's worked out once the items are
+/// there by the jump button the timeline asks for while it's away from the newest; scrolling is left to a device.
 @MainActor
 struct ConversationTemplateTests {
     @Test("A jump goes to the newest item, the first unread or a given item, only where the timeline holds it")
@@ -41,6 +43,55 @@ struct ConversationTemplateTests {
         #expect(ConversationJump<Int>.newest.anchor == .bottom)
         #expect(ConversationJump<Int>.unread.anchor == .top)
         #expect(ConversationJump.item(7).anchor == .center)
+    }
+
+    @Test("The timeline opens at the first unread the app gives once its items are there, not where loading left it")
+    func opensOnceLoaded() {
+        func conversation(_ phase: ContentPhase, items: [Int], unread: Int?, jumps: JumpAsks) -> some View {
+            ConversationTemplate(items: items, unread: unread, phase: phase) { item, _ in
+                Text(verbatim: "Message \(item)")
+            } jump: { scroll in
+                jumps.ask(scroll)
+            }
+            .frame(width: 390, height: 844)
+        }
+        // The app knows its first unread before the items arrive: loading, the timeline holds none of them.
+        let atUnread = JumpAsks()
+        let stage = Stage(conversation(.loading, items: [], unread: 2, jumps: atUnread))
+        stage.show(conversation(.loaded, items: [1, 2, 3], unread: 2, jumps: atUnread))
+        #expect(atUnread.asked > 0, "it opens at the first unread, away from the newest, so it asks for the button")
+        let atNewest = JumpAsks()
+        let newest = Stage(conversation(.loading, items: [], unread: nil, jumps: atNewest))
+        newest.show(conversation(.loaded, items: [1, 2, 3], unread: nil, jumps: atNewest))
+        #expect(atNewest.asked == 0, "with nothing unread it opens at the newest, where the button stays hidden")
+    }
+
+    @Test(
+        "The app's backdrop is behind the conversation in every phase, loading and empty too, as one wallpaper",
+        arguments: [ContentPhase.loading, .empty, .loaded]
+    )
+    func backdropInEveryPhase(phase: ContentPhase) throws {
+        let conversation = ConversationTemplate(items: phase == .loaded ? [1] : [], phase: phase) { _, _ in
+            Text(verbatim: "Hello")
+        } backdrop: {
+            Color(ComponentDirection.red)
+        }
+        .frame(width: 390, height: 844)
+        let pixels = try TemplateDrawing.draw(conversation)
+        #expect(pixels.columnSpan(showing: ComponentDirection.red) == 0...389, "\(phase)")
+    }
+
+    @Test("Its banners lie across the whole width under the navigation bar, as bars, as the offline bar does")
+    func bannersAsBars() throws {
+        let conversation = ConversationTemplate(items: [1]) { _, _ in
+            Text(verbatim: "Hello")
+        } banners: {
+            BannerStyleProbe()
+        }
+        .frame(width: 390, height: 844)
+        let pixels = try TemplateDrawing.draw(conversation)
+        #expect(pixels.columnSpan(showing: ComponentDirection.red) == 0...389, "a bar, the screen's width")
+        #expect(pixels.columnSpan(showing: ComponentDirection.blue) == nil, "never a card")
     }
 
     @Test("A jump names its target, never the item it goes to")
@@ -208,4 +259,25 @@ struct ConversationTemplateTests {
 @MainActor
 private final class ConversationTaps {
     var proxy: ConversationProxy<Int>?
+}
+
+/// Counts how often a conversation asks for its jump button, which it does only while people are away from the newest.
+@MainActor
+private final class JumpAsks {
+    private(set) var asked = 0
+
+    /// Counts the ask, and returns a button that draws nothing.
+    func ask(_ scroll: ConversationScrollToNewest) -> Color {
+        asked += 1
+        return .clear
+    }
+}
+
+/// A banner that shows the style it's given: a red bar where it's drawn as a bar, a blue one as a card.
+private struct BannerStyleProbe: View {
+    @Environment(\.bannerStyle) private var style
+
+    var body: some View {
+        TemplateDrawing.bar(style == .bar ? ComponentDirection.red : ComponentDirection.blue, height: 40)
+    }
 }

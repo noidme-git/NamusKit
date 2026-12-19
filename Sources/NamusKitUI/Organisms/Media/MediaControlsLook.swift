@@ -4,15 +4,9 @@ import SwiftUI
 /// A player's controls' rules and what VoiceOver hears of them: pure value code, and the seams its buttons and its
 /// scrubber call, which write what a person asked for to the events they're given.
 enum MediaControlsLook {
-    /// `duration` in seconds, with any fraction; never below zero.
-    static func seconds(_ duration: Duration) -> Double {
-        let parts = duration.components
-        return max(Double(parts.seconds) + Double(parts.attoseconds) / 1e18, 0)
-    }
-
     /// The scrubber's bounds: from the start to the length, in whole seconds, rounded down; none for no length.
     static func bounds(duration: Duration) -> ClosedRange<Double> {
-        0...seconds(duration).rounded(.down)
+        0...TokenSafety.seconds(duration).rounded(.down)
     }
 
     /// Whether a person can move the position: there's a length to move through, and it hasn't failed.
@@ -40,7 +34,7 @@ enum MediaControlsLook {
         RangeSliderLook.thumbAccessibility(
             .value,
             title: Text(positionName),
-            value: seconds(position).rounded(),
+            value: TokenSafety.seconds(position).rounded(),
             format: PlaybackPositionFormat(duration: duration)
         )
     }
@@ -78,7 +72,7 @@ enum MediaControlsLook {
     /// settled where the position already is, rounded as the scrubber rounds it, as a tap on the thumb does.
     static func seek(_ position: Binding<Duration>, to seconds: Double, events: MediaControlsEvents) {
         let target = max(seconds.rounded(), 0)
-        guard target != Self.seconds(position.wrappedValue).rounded() else { return }
+        guard target != TokenSafety.seconds(position.wrappedValue).rounded() else { return }
         position.wrappedValue = .seconds(target)
         events.seeked(to: DurationBand(seconds: Int(target)))
     }

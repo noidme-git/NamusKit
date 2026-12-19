@@ -4,14 +4,15 @@ import SwiftUI
 /// A product on a card, in a grid, a list or a row that scrolls sideways: its photo, its name, what it costs, how it
 /// was rated, the colours it comes in, whether it can be bought, and ways to save it and put it in the cart.
 ///
-/// The card draws the app's ``ProductSummary`` as it is: the price, the original price and the discount between them
-/// as a ``PriceLabel`` shows them, the rating as a ``RatingIndicator``, the stock in words unless it's in stock, and a
+/// The card draws the app's ``ProductSummary`` as it is: the price, the original price and the discount between them as
+/// a ``PriceLabel`` shows them, the rating as a ``RatingIndicator``, the stock in words unless it's in stock, and a
 /// product someone paid to show always under a ``SponsoredMark``. It works out nothing else, so it never shows a
 /// saving, a count or a highlight the app didn't give. The whole card is one button that opens the product. Given
-/// `isSaved`, a heart at its top trailing corner saves it, filled while it's saved; given `onAdd`, a plus button at
-/// its bottom trailing corner puts it in the cart, while it can be bought and isn't there already, and "In cart"
-/// shows while it is. Both sit beside the card's button, never in it. The card's menu offers the same, and why a
-/// sponsored product shows where the app explains it.
+/// `isSaved`, a heart at its top trailing corner saves it, filled while it's saved; given `onAdd`, a plus button at its
+/// bottom trailing corner puts it in the cart, while it can be bought and isn't there already, with the theme's success
+/// haptic, and "In cart" shows while it is. Both sit beside the card's button, never in it, in room the card keeps for
+/// them as they grow with the text. The card's menu offers the same, and why a sponsored product shows where the app
+/// explains it. A photo that fails to load shows the failed placeholder, and the card's button keeps every tap.
 ///
 /// ```swift
 /// ProductCard(product, isSaved: $isSaved, onAdd: { cart.add(product) }, onOpen: { open(product) })
@@ -21,15 +22,16 @@ import SwiftUI
 /// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, saved, in the cart. While
 ///   products load, draw cards for placeholder products with `skeleton(_:)`.
 /// - Interactions: a tap opens it; the heart saves it; the plus adds it; the menu does either, or explains a
-///   sponsored one.
+///   sponsored one; VoiceOver's "Try Again" loads a photo that failed.
 ///
 /// How it lays out comes from `productCardStyle(_:)`: a tile with its photo across the top in a grid, a row with a
 /// square photo at the leading edge in a list, or a small tile with only the name and the price in a row. VoiceOver
-/// reads the card as one button, its words in the order shown and "Saved" while it is, with its actions by name:
-/// "Save" or "Unsave", "Add to cart", and "Why am I seeing this ad?". The words wrap at every text size, a list card
-/// stacks its photo over its words at accessibility sizes, and every part starts at the leading edge, so it mirrors in
-/// right-to-left languages. It looks the way ``ProductCardTokens`` and the theme say: its spacing and padding, its
-/// photo's shape, how many colours show and the heart's tone.
+/// reads the card as one button, its words in the order shown and "Saved" while it is, with its actions by name: "Save"
+/// or "Unsave", "Add to cart", "Why am I seeing this ad?", and "Try Again" once its photo failed to load, as every
+/// control a photo is drawn in offers. The words wrap at every text size, a list card stacks its photo over its words
+/// at accessibility sizes, and every part starts at the leading edge, so it mirrors in right-to-left languages. It
+/// looks the way ``ProductCardTokens`` and the theme say: its spacing and padding, its photo's shape, how many colours
+/// show and the heart's tone.
 ///
 /// It writes to the log under "ui.product-card": at debug, that it appeared, with the product's identifier redacted;
 /// at info, a person opening it, with its identifier redacted, saving or unsaving it, adding it, and asking why it
@@ -42,7 +44,7 @@ import SwiftUI
 /// - Made of: a ``LoadedImage``, a ``SponsoredMark``, highlights in the ``CaptionLabelStyle`` with an ``Icon``, the
 ///   name and the subtitle in text roles, a ``RatingIndicator``, a ``Swatch`` for each colour shown, a ``PriceLabel``
 ///   and a ``StockStatusText``, as one button in the ``CardSurfaceButtonStyle``, beside a `Toggle` in the
-///   ``SymbolToggleStyle`` on a floating control's surface, and an ``IconButton``.
+///   ``SymbolToggleStyle`` on a floating control's surface, and an ``IconButton`` with the theme's success haptic.
 /// - Used by: an app's product grids, search results, wishlists and rows of similar products.
 public struct ProductCard: View {
     private let product: ProductSummary
@@ -80,11 +82,19 @@ public struct ProductCard: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.productCardStyle) private var style
+    @Environment(\.imageLoader) private var loader
     @EnvironmentLog private var log
+    @TextScale(relativeTo: .body) private var textScale
+    /// Where the photo's load is, as the photo reports it.
+    @State private var photoStage = LoadedImageStage.loading
+    /// The times VoiceOver's "Try Again" asked to load the photo again.
+    @State private var retries = 0
+    /// The adds a person made from the card, each marked with the theme's success haptic.
+    @State private var adds = 0
 
     /// The card.
     public var body: some View {
-        let metrics = ProductCardMetrics(theme.components.productCard, in: theme)
+        let metrics = ProductCardMetrics(theme.components.productCard, in: theme, textScale: textScale)
         let events = ProductCardEvents(log: log)
         let canAdd = ProductCardLook.canAdd(stock: product.stock, isInCart: isInCart, hasAdd: onAdd != nil)
         let offers = ProductCardLook.offers(
@@ -92,13 +102,18 @@ public struct ProductCard: View {
             canAdd: canAdd,
             explains: product.isSponsored && onExplainSponsored != nil
         )
-        let accessibility = ProductCardLook.accessibility(offers: offers, isSaved: isSaved?.wrappedValue)
+        let accessibility = ProductCardLook.accessibility(
+            offers: offers,
+            isSaved: isSaved?.wrappedValue,
+            photo: LoadedImageReading(photoStage, of: product.image, hasLoader: loader != nil)
+        )
         Button {
             ProductCardLook.open(product.id, events: events, onOpen: onOpen)
         } label: {
             content(metrics: metrics, canAdd: canAdd)
         }
         .buttonStyle(.cardSurface)
+        .hearsLoadedImage($photoStage)
         .viewAccessibility(accessibility) { (action: ProductCardLook.Action) in
             perform(action, from: .accessibility, events: events)
         }
@@ -127,6 +142,7 @@ public struct ProductCard: View {
                     .padding(metrics.padding)
             }
         }
+        .haptic(.success, trigger: adds)
         .onAppear {
             events.appeared(id: product.id)
         }
@@ -149,7 +165,7 @@ public struct ProductCard: View {
                 details(metrics: metrics, reservesAdd: false)
                     .padding(.vertical, metrics.padding)
                     .padding(.trailing, metrics.padding)
-                    .padding(.trailing, isSaved != nil || canAdd ? HitArea.minimumSize : 0)
+                    .padding(.trailing, metrics.trailingRoom(showsSave: isSaved != nil, canAdd: canAdd))
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
@@ -163,9 +179,10 @@ public struct ProductCard: View {
         }
     }
 
-    /// The product's photo, filling its frame; a placeholder where the app gives none.
+    /// The product's photo, filling its frame; a placeholder where the app gives none. Failed, it's the placeholder
+    /// alone, never a button in the card's, and loads again at each of the card's retries.
     private var photo: some View {
-        LoadedImage(product.image)
+        LoadedImage(product.image, failure: .placeholder, retries: retries)
     }
 
     /// The card's words, from the leading edge: the sponsored mark, the highlights, the name and the subtitle, the
@@ -203,9 +220,9 @@ public struct ProductCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if reservesAdd {
-                    // The plus button sits over this room, beside the card's button.
+                    // The plus button sits over this room, beside the card's button, as wide as it's drawn here.
                     Color.clear
-                        .frame(width: HitArea.minimumSize, height: HitArea.minimumSize)
+                        .frame(width: metrics.addRoom, height: metrics.addRoom)
                 }
             }
         }
@@ -260,7 +277,7 @@ public struct ProductCard: View {
         events: ProductCardEvents
     ) -> some View {
         let toggle = Toggle(isOn: ProductCardLook.saved(isSaved, events: events)) {
-            Text(KitWords.save)
+            Text(ProductCardLook.save)
         }
         .toggleStyle(.symbol(ProductCardLook.saveSymbol, tone: metrics.saveTone))
         if isRow {
@@ -279,18 +296,26 @@ public struct ProductCard: View {
         IconButton(Text(ProductCardLook.addToCart), systemImage: ProductCardLook.addSymbol, style: .primary) {
             perform(.add, from: .control, events: events)
         }
-        .controlSize(.small)
+        .controlSize(ProductCardLook.addButtonSize)
         .viewAccessibility(.hidden)
     }
 
-    /// Runs `action`, chosen from `source`, written to the log first; nothing for an action the app didn't give.
+    /// Runs `action`, chosen from `source`, written to the log first; nothing for an action the app didn't give. An
+    /// add that ran plays the theme's success haptic.
     private func perform(
         _ action: ProductCardLook.Action,
         from source: ProductCardLook.Source,
         events: ProductCardEvents
     ) {
-        let handlers = ProductCardLook.Handlers(isSaved: isSaved, onAdd: onAdd, onExplain: onExplainSponsored)
-        ProductCardLook.perform(action, from: source, with: handlers, events: events)
+        let handlers = ProductCardLook.Handlers(
+            isSaved: isSaved,
+            onAdd: onAdd,
+            onExplain: onExplainSponsored,
+            onRetry: { LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log)) }
+        )
+        if ProductCardLook.perform(action, from: source, with: handlers, events: events) == .success {
+            adds += 1
+        }
     }
 }
 

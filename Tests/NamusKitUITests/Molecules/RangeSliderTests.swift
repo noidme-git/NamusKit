@@ -143,6 +143,14 @@ struct RangeSliderTests {
         #expect(single.value == "25")
     }
 
+    /// A facet with no step fired the haptic on every frame of a drag.
+    @Test("A value's change plays the selection haptic only on a scale with steps, never as a part of another control")
+    func selectionHaptic() {
+        #expect(RangeSliderLook.playsSelectionHaptic(on: SliderScale(bounds: 0...100, step: 1), isPart: false))
+        #expect(!RangeSliderLook.playsSelectionHaptic(on: SliderScale(bounds: 0...100, step: 0), isPart: false))
+        #expect(!RangeSliderLook.playsSelectionHaptic(on: SliderScale(bounds: 0...100, step: 1), isPart: true))
+    }
+
     @Test("Each thumb is adjustable by a step up or down, and takes taps over the minimum area")
     func adjustable() throws {
         let thumb = RangeSliderLook.thumbAccessibility(.lower, title: Text(verbatim: "Age"), value: 25, format: .number)

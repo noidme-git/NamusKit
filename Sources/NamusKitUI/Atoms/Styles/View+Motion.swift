@@ -19,8 +19,9 @@ extension View {
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: ``CallControls``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``, ``SendButton``,
     ///   ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`,
-    ///   ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change, ``CallTemplate``, ``DiscoveryTemplate`` and
-    ///   ``MediaSendTemplate`` as their chrome fades, ``ConversationTemplate`` as its jump button comes and goes,
+    ///   ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change, the templates' full-bleed stage, which
+    ///   ``CallTemplate``, ``DiscoveryTemplate`` and ``MediaSendTemplate`` are drawn on, as its chrome fades where a
+    ///   template hides it, as a video call's does, ``ConversationTemplate`` as its jump button comes and goes,
     ///   ``PlacePickerTemplate`` as its panel grows for a search, and an app's own changes.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
@@ -43,8 +44,8 @@ extension View {
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
     /// - Used by: ``CallControls``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
     ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`,
-    ///   ``ConversationTemplate``'s jump button, ``PlacePickerTemplate``'s map, ``SignInTemplate``'s and
-    ///   ``StepFlowTemplate``'s steps, and an app's views that come and go.
+    ///   ``ConversationTemplate``'s jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps, and an app's
+    ///   views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }

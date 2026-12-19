@@ -110,7 +110,11 @@ struct MediaViewerTests {
     @Test("A page is the app's player for a video, where it gave one, and else the picture to zoom into")
     func page() {
         let marker = ViewAccessibility.reading(.given(Text(verbatim: "The app's player")))
-        let zoomable = ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true)
+        // Drawn with no loader, each page's picture reads as its own item's, still loading.
+        func zoomable(_ item: MediaViewerItem) -> ViewAccessibility {
+            let picture = LoadedImageReading(.loading, of: item.media.image, hasLoader: false)
+            return ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: picture)
+        }
         func drawn(_ item: MediaViewerItem, playsVideo: Bool) -> [ViewAccessibility] {
             AppliedAccessibilityReading.values(
                 in: MediaViewerPage(item: item, playsVideo: playsVideo, video: { _ in
@@ -121,14 +125,14 @@ struct MediaViewerTests {
         }
         let clip = drawn(Self.items[1], playsVideo: true)
         #expect(clip.contains(marker))
-        #expect(!clip.contains(zoomable))
+        #expect(!clip.contains(zoomable(Self.items[1])))
         // Without the app's player, a video's frame is a photo.
         let frame = drawn(Self.items[1], playsVideo: false)
         #expect(!frame.contains(marker))
-        #expect(frame.contains(zoomable))
+        #expect(frame.contains(zoomable(Self.items[1])))
         let photo = drawn(Self.items[0], playsVideo: true)
         #expect(!photo.contains(marker))
-        #expect(photo.contains(zoomable))
+        #expect(photo.contains(zoomable(Self.items[0])))
     }
 
     @Test("A swipe down on the picture, or its own escape, closes the viewer")

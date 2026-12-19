@@ -137,12 +137,14 @@ struct OrderDetailPageTests {
     @Test("A delivery that failed is written as a problem at its stage, by number, never in its words")
     func problemWritten() {
         let entries = PageChecks.entries(of: NavigationStack { OrderDetailPage(state: .deliveryAttempted) })
+        // The timeline writes the stage it's reached as it appears, then the problem at it.
+        let reached = LogCoverageTests.Written(.notice, "shown stage=3 status=current")
         let written = PageChecks.written(entries, in: ShipmentTimelineEvents.category)
-        #expect(written == [LogCoverageTests.Written(.warning, "problemShown stage=3")])
+        #expect(written == [reached, LogCoverageTests.Written(.warning, "problemShown stage=3")])
         #expect(PageChecks.written(
             PageChecks.entries(of: NavigationStack { OrderDetailPage(state: .outForDelivery) }),
             in: ShipmentTimelineEvents.category
-        ).isEmpty)
+        ) == [reached])
     }
 
     @Test("Each state draws inside a phone's screen, in both directions", arguments: OrderDetailState.allCases)

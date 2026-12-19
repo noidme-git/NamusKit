@@ -3,8 +3,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The search template: its phases from what was typed and how the results stand, what it draws in each, the phases,
-/// scopes and opened results it writes, never what was typed, and its results leading in both directions.
+/// The search template: its phases from what was typed and how the results stand, what it draws and writes in each,
+/// the scopes and opened results it writes, never what was typed, its headers read as headings, and its results
+/// leading in both directions.
 @MainActor
 struct SearchTemplateTests {
     @Test(
@@ -89,35 +90,117 @@ struct SearchTemplateTests {
         #expect(!found.suggestions && found.results)
     }
 
-    @Test("A scope people choose is written by its place; the app setting the scope itself writes nothing")
-    func scopeChosen() {
+    @Test("A scope people choose is written by its place; choosing it again, or the app setting it, writes nothing")
+    func scopeChosen() throws {
         let sink = InMemoryLogSink()
-        let events = SearchTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
         let state = ScopeState()
-        let choice = SearchTemplateLook.scopeChoice(
+        let choice = try #require(SearchTemplateLook.scopeChoice(
             state.binding,
-            scopes: [SearchScopeSample.all, .people, .products]
-        ) {
-            events
-        }
+            scopes: [SearchScopeSample.all, .people, .products],
+            log: log
+        ))
         choice.wrappedValue = .products
         #expect(state.scope == .products)
         #expect(choice.wrappedValue == .products)
+        choice.wrappedValue = .products
         state.scope = .people
         #expect(sink.entries.map(LogCoverageTests.Written.init) == [
             LogCoverageTests.Written(.info, "scopeChosen index=2")
         ])
+        #expect(sink.entries.map(\.category) == [SearchTemplateEvents.category])
+        // A search without scopes has no scope bar to choose with.
+        #expect(SearchTemplateLook.scopeChoice(Binding<SearchScopeSample>?.none, scopes: [], log: log) == nil)
     }
 
-    @Test("An opened result is written at info by its section and its place in it")
-    func resultOpened() {
+    @Test("A result's button opened is written at info by its section and its place in it")
+    func resultOpened() throws {
         let sink = InMemoryLogSink()
-        let events = SearchTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
-        events.resultOpened(TemplateRowPosition(section: 1, index: 0))
+        let report = SearchTemplateLook.report(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        let rowTapped = try #require(report.rowTapped)
+        rowTapped(TemplateRowPosition(section: 1, index: 0))
         #expect(sink.entries.map(LogCoverageTests.Written.init) == [
             LogCoverageTests.Written(.info, "resultOpened section=1 index=0")
         ])
         #expect(sink.entries.map(\.category) == [SearchTemplateEvents.category])
+        // A search writes no section coming into view.
+        #expect(report.sectionVisibility == nil)
+    }
+
+    @Test("Drawn, a result's button is drawn as its row, and opening it is written by its place, never its words")
+    func resultOpenedDrawn() throws {
+        let sink = InMemoryLogSink()
+        let kept = KeptRowTaps()
+        func search() -> some View {
+            SearchTemplate(text: .constant(LogCoverageTests.appText)) {
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+                Section {
+                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .info))
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
+        }
+        let stage = Stage(search())
+        stage.show(search())
+        let tapped = try #require(kept.handles.first?.tap.tapped)
+        tapped()
+        let written = sink.entries.filter { $0.category == SearchTemplateEvents.category && $0.level == .info }
+        #expect(written.map(\.message) == ["resultOpened section=1 index=0"])
+        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+    }
+
+    @Test("A kit row that's a button, such as a place row, keeps its own tap, which the template doesn't write again")
+    func kitRowWritesItsOwnTap() throws {
+        let sink = InMemoryLogSink()
+        let kept = KeptRowTaps()
+        func search() -> some View {
+            SearchTemplate(text: .constant(LogCoverageTests.appText)) {
+                Section {
+                    PlaceRow(LogCoverageTests.appText, index: 0) {}
+                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(Log(category: "app", sink: sink, minimumLevel: .info))
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
+        }
+        let stage = Stage(search())
+        stage.show(search())
+        // Only the plain button, the second result, hands its tap up to its row: the place row writes its own.
+        #expect(kept.handles.count == 1)
+        let tapped = try #require(kept.handles.first?.tap.tapped)
+        tapped()
+        let written = sink.entries.filter { $0.category == SearchTemplateEvents.category && $0.level == .info }
+        #expect(written.map(\.message) == ["resultOpened section=0 index=1"])
+    }
+
+    @Test("The suggestions' headers and the results' are read as headings", arguments: ["", "shoes"])
+    func headersAreHeadings(query: String) {
+        let applied = AppliedAccessibilityReading.values(
+            in: SearchTemplate(text: .constant(query)) {
+                Section {
+                    Text(verbatim: "Trail shoes")
+                } header: {
+                    Text(verbatim: "Products")
+                }
+            } suggestions: {
+                Section {
+                    Text(verbatim: "shoes")
+                } header: {
+                    Text(verbatim: "Recent")
+                }
+            }
+            .frame(width: 390, height: 640)
+        )
+        #expect(applied.contains(TemplateSectionsLook.heading))
     }
 
     // SwiftUI's scroll views take the mode from the environment and give their content the default, so no view the

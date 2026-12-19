@@ -2,20 +2,20 @@ import NamusKitCore
 import SwiftUI
 
 /// The form that reports a person, a listing or a message: why, chosen from the app's reasons, anything else to say,
-/// and a button that sends it.
+/// and a button that sends it, on the bar along the screen's bottom.
 ///
 /// The app passes its reasons and its way of sending; the form keeps what's chosen and written. A reason must be chosen
 /// before it sends, and where the app asks for details, they must be written too: sending without them is stopped
-/// with an error under the field. While it sends, its button waits; once sent, the form gives way to the kit's thanks,
-/// and VoiceOver announces it; if sending fails, it says so above the button and keeps what the person chose and
-/// wrote, to send again.
+/// with an error under the field. While it sends, the form can't be changed and its button shows a spinner and waits;
+/// once sent, the form gives way to the kit's thanks, and VoiceOver announces it; if sending fails, it says so under
+/// the details and keeps what the person chose and wrote, to send again.
 ///
 /// ```swift
-/// ReportForm(Text("Why are you reporting Asha?"), reasons: [
+/// ReportForm("Why are you reporting this profile?", reasons: [
 ///     ReportForm.Reason(id: "fake", title: Text("Fake profile")),
 ///     ReportForm.Reason(id: "abuse", title: Text("Abusive messages")),
 /// ]) { reason, details in
-///     try await reports.send(profile: asha.id, reason: reason, details: details)
+///     try await reports.send(profile: profile.id, reason: reason, details: details)
 /// }
 /// ```
 ///
@@ -23,19 +23,21 @@ import SwiftUI
 /// - Interactions: a tap on a reason chooses it; typing details; the send button.
 ///
 /// VoiceOver reads the reasons as a group named by the title, each a button heard as selected while it's chosen, then
-/// the details field by its label, then the button; it announces a send that went or failed. Every part starts at
-/// the leading edge, so it mirrors in right-to-left languages, and the form scrolls where it's longer than its space.
-/// It takes its spacing from the theme.
+/// the details field by its label, then the button, with "In progress" as its value while it sends, which it
+/// announces; it announces a send that went or failed. Every part starts at the leading edge, so it mirrors in
+/// right-to-left languages, and the form scrolls where it's longer than its space, with the button kept in view under
+/// it, on the bar along the screen's bottom. It takes its spacing from the theme, and its bar's from
+/// ``ActionBarTokens``.
 ///
 /// It writes to the log under "ui.report-form": at notice how many reasons it shows; at info the send tapped and sent;
 /// at debug sending; at warning details missing; at error a failed send, by the error's kind. Never the reason chosen
-/// or the details. Its reasons write each choice under "ui.choice-group", and its field its own under
-/// "ui.form-field".
+/// or the details. Its reasons write each choice under "ui.choice-group", its field its own under "ui.form-field", and
+/// its bar its own under "ui.action-bar".
 ///
 /// Don't use it to block or mute: those are actions of their own, with their own confirmation.
 ///
-/// - Made of: a ``ChoiceGroup`` of the reasons, a ``FormField`` for the details, words in text roles, and a button in
-///   the ``PrimaryButtonStyle``; an ``IconTile`` with the thanks once sent.
+/// - Made of: a ``ChoiceGroup`` of the reasons, a ``FormField`` for the details, words in text roles, and an
+///   ``ActionBar`` with its one action; an ``IconTile`` with the thanks once sent.
 /// - Used by: ``SafetyMenu``'s report sheet, and an app's report sheets, for a person, a listing or a message.
 public struct ReportForm: View {
     /// One reason a person may report something for, such as "Fake profile" or "Spam".
@@ -61,24 +63,68 @@ public struct ReportForm: View {
     private let detailsRequired: Bool
     private let submit: @MainActor (String, String) async throws -> Void
 
-    /// Creates a report form.
+    /// Creates a report form, titled by a localized string from the app's main bundle.
     ///
     /// - Parameters:
-    ///   - title: What the person is asked, such as "Why are you reporting Asha?".
+    ///   - titleKey: What the person is asked, such as "Why are you reporting this profile?".
     ///   - reasons: The reasons they may choose from, in order.
     ///   - detailsRequired: Whether details must be written before it sends; false by default.
     ///   - submit: How the app sends the report: the chosen reason's identifier and the details, without the spaces
     ///     around them. Throw where it fails, and the form says so.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        reasons: [Reason],
+        detailsRequired: Bool = false,
+        submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
+    ) {
+        self.init(Text(titleKey), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+    }
+
+    /// Creates a report form, titled by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        reasons: [Reason],
+        detailsRequired: Bool = false,
+        submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
+    ) {
+        self.init(Text(titleResource), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+    }
+
+    /// Creates a report form, titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        reasons: [Reason],
+        detailsRequired: Bool = false,
+        submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
+    ) {
+        self.init(Text(title), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+    }
+
+    /// Creates a report form, titled by a `Text` you have formatted or styled.
     public init(
         _ title: Text,
         reasons: [Reason],
         detailsRequired: Bool = false,
         submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
     ) {
+        self.init(title: title, reasons: reasons, detailsRequired: detailsRequired, submit: submit, phase: .editing)
+    }
+
+    /// The form titled `title`, as the public initialisers make it, already at `phase`.
+    init(
+        title: Text,
+        reasons: [Reason],
+        detailsRequired: Bool,
+        submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void,
+        phase: ReportFormPhase
+    ) {
         self.title = title
         self.reasons = reasons
         self.detailsRequired = detailsRequired
         self.submit = submit
+        _phase = State(initialValue: phase)
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -87,7 +133,8 @@ public struct ReportForm: View {
     @EnvironmentLog private var log
     @State private var reasonID: String?
     @State private var details = ""
-    @State private var phase = ReportFormPhase.editing
+    /// Where the form is: being filled in, sending, sent or failed. While it sends, the bar's button waits.
+    @State private var phase: ReportFormPhase
     @State private var isDetailsMissing = false
 
     /// The form, or the thanks once it's sent.
@@ -113,7 +160,7 @@ public struct ReportForm: View {
         }
     }
 
-    /// The reasons, the details and the button.
+    /// The reasons and the details, which can't be changed while the report sends, over the bar with the button.
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.large) {
@@ -134,47 +181,53 @@ public struct ReportForm: View {
                         .textRole(.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Button {
-                    send()
-                } label: {
-                    Text(ReportFormLook.sendWords)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.primary)
-                .controlSize(.large)
-                .disabled(!ReportFormLook.canSend(reasonID: reasonID, phase: phase))
             }
             .padding(theme.spacing.large)
         }
         .disabled(phase == .sending)
+        .safeAreaInset(edge: .bottom) {
+            ActionBar(
+                isLoading: phase == .sending,
+                primary: BarAction(
+                    ReportFormLook.sendWords,
+                    isEnabled: ReportFormLook.canSend(reasonID: reasonID, phase: phase)
+                ) {
+                    send()
+                }
+            )
+        }
         .onChange(of: details) {
             isDetailsMissing = false
         }
     }
 
-    /// Sends the report through the app, and shows and announces how it went.
+    /// Sends the report through the app, and shows and announces how it went; with details missing, says so without
+    /// starting to send.
     private func send() {
         guard let reasonID, ReportFormLook.canSend(reasonID: reasonID, phase: phase) else { return }
         let events = ReportFormEvents(log: log)
-        let previous = phase
+        let toSend = ReportFormLook.detailsToSend(details, detailsRequired: detailsRequired, events: events)
+        guard let toSend else {
+            show(ReportFormLook.step(after: .detailsMissing, from: phase))
+            return
+        }
         phase = .sending
         Task { @MainActor in
-            let outcome = await ReportFormLook.send(
+            let outcome = await ReportFormLook.submit(
                 reasonID: reasonID,
-                details: details,
-                detailsRequired: detailsRequired,
+                details: toSend,
                 events: events,
                 submit: submit
             )
-            switch outcome {
-            case .sent: phase = .sent
-            case .failed: phase = .failed
-            case .detailsMissing:
-                phase = previous
-                isDetailsMissing = true
-            }
-            ReportFormLook.announce(outcome, in: locale, through: announcer)
+            show(ReportFormLook.step(after: outcome, from: .sending))
         }
+    }
+
+    /// Shows `step`: the form's phase, whether its details field says they're missing, and what VoiceOver hears.
+    private func show(_ step: ReportFormStep) {
+        phase = step.phase
+        isDetailsMissing = step.isDetailsMissing
+        ReportFormLook.announce(step, in: locale, through: announcer)
     }
 }
 

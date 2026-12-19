@@ -71,4 +71,17 @@ enum AvatarPhotoLook {
         guard let reference, case .loaded(let image) = phase else { return nil }
         return KeptImage(id: reference.id, image: image)
     }
+
+    /// The photo an avatar shows for `reference`, with `shown` showing, once its load ends with `loaded`, or as the
+    /// load starts, with nothing loaded yet: the photo loaded for it; else, where the load failed, was cancelled or
+    /// had nothing to load, the one shown while it's this reference's, as a photo loaded at another size stays while
+    /// a sharper one loads, and after that load fails; else none, so a row reused for another person drops the last
+    /// one's face at once, and never shows a photo loaded for another reference.
+    static func photo(
+        _ loaded: KeptImage? = nil,
+        for reference: ImageReference?,
+        showing shown: KeptImage?
+    ) -> KeptImage? {
+        KeptImage.kept(loaded, for: reference) ?? KeptImage.kept(shown, for: reference)
+    }
 }

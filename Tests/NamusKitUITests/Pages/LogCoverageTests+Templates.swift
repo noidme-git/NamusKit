@@ -51,11 +51,8 @@ extension LogCoverageTests {
         stage.show(list(.failed, rows: 5))
         stage.show(list(.failed, rows: 5, isShown: false))
         let events = ListTemplateEvents(log: log)
-        events.refreshPulled()
-        var paging = TemplatePaging()
-        if let request = paging.request(at: 5) {
-            events.loadMoreRequested(request: request)
-        }
+        pull(events)
+        TemplatePager().endAppeared(count: 0, loadMore: {}, events: events)
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
@@ -116,7 +113,7 @@ extension LogCoverageTests {
         let stage = Stage(detail(.loading))
         stage.show(detail(.loaded))
         stage.show(detail(.loaded, isShown: false))
-        DetailTemplateEvents(log: log).refreshPulled()
+        pull(DetailTemplateEvents(log: log))
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
@@ -126,15 +123,18 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``StepFlowTemplate`` on its first step, then its second, then its first again, then gone; then tries
-    /// to go on from a step that doesn't let it, through the seam its bar's proxy calls.
+    /// Draws a ``StepFlowTemplate`` on its first step, then its second, then its first again, where it tries to go on
+    /// through the proxy its bar is given, though the step doesn't let it; then gone.
     static func driveStepFlowTemplate(_ log: Log) -> [Written] {
-        func flow(step: Int, isShown: Bool = true) -> some View {
+        let kept = KeptFlowProxy()
+        func flow(step: Int, canContinue: Bool = true, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
-                StepFlowTemplate(step: .constant(step), count: 3) {
+                StepFlowTemplate(step: .constant(step), count: 3, canContinue: canContinue) {
                     Text(verbatim: appText)
                 } summary: {
                     Text(verbatim: appText)
+                } bar: { proxy in
+                    kept.keep(proxy)
                 }
                 .frame(width: 390, height: 640)
             }
@@ -142,16 +142,25 @@ extension LogCoverageTests {
         }
         let stage = Stage(flow(step: 0))
         stage.show(flow(step: 1))
-        stage.show(flow(step: 0))
-        stage.show(flow(step: 0, isShown: false))
-        StepFlowTemplateEvents(log: log).stepBlocked(1)
+        stage.show(flow(step: 0, canContinue: false))
+        kept.proxy?.next()
+        stage.show(flow(step: 0, canContinue: false))
+        stage.show(flow(step: 0, canContinue: false, isShown: false))
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "navigated from=1 to=2"),
             Written(.notice, "navigated from=2 to=1"),
-            Written(.notice, "disappeared"),
-            Written(.warning, "stepBlocked step=2")
+            Written(.warning, "stepBlocked step=1"),
+            Written(.notice, "disappeared")
         ]
+    }
+
+    /// Pulls the template `events` writes for to refresh, through the step its pull to refresh runs, with a refresh
+    /// that returns at once.
+    private static func pull<Events: TemplateEvents>(_ events: Events) {
+        Task.immediate {
+            await TemplateRefresh<Events>.pull({}, events: events)
+        }
     }
 
     /// Draws an ``InfoTemplate`` loading, then loaded, which brings its one section into view, then gone; then pulls
@@ -173,7 +182,7 @@ extension LogCoverageTests {
         let stage = Stage(info(.loading))
         stage.show(info(.loaded))
         stage.show(info(.loaded, isShown: false))
-        InfoTemplateEvents(log: log).refreshPulled()
+        pull(InfoTemplateEvents(log: log))
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
@@ -183,15 +192,16 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``SettingsTemplate`` with its three rows, then searched down to one, then gone; then taps a row through
-    /// the seam its rows' buttons call.
+    /// Draws a ``SettingsTemplate`` with three rows, each a button, and taps the third as its button runs; then
+    /// searched down to one and to none, which leaves its phase as it is, then gone.
     static func driveSettingsTemplate(_ log: Log) -> [Written] {
+        let kept = KeptRowTaps()
         func settings(query: String, rows: Int, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 SettingsTemplate(searchText: .constant(query)) {
                     Section {
                         ForEach(0..<rows, id: \.self) { row in
-                            Text(verbatim: "\(appText) \(row)")
+                            Button {} label: { Text(verbatim: "\(appText) \(row)") }
                         }
                     } header: {
                         Text(verbatim: appText)
@@ -200,21 +210,27 @@ extension LogCoverageTests {
                 .frame(width: 390, height: 640)
             }
             .log(log)
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
         }
         let stage = Stage(settings(query: "", rows: 3))
+        stage.show(settings(query: "", rows: 3))
+        kept.handles.last?.tap.tapped?()
         stage.show(settings(query: appText, rows: 1))
-        stage.show(settings(query: appText, rows: 1, isShown: false))
-        SettingsTemplateEvents(log: log).rowTapped(TemplateRowPosition(section: 0, index: 2))
+        stage.show(settings(query: appText, rows: 0))
+        stage.show(settings(query: appText, rows: 0, isShown: false))
         return [
             Written(.notice, "appeared phase=loaded"),
+            Written(.info, "rowTapped section=0 index=2"),
             Written(.debug, "searched resultCount=1"),
-            Written(.notice, "disappeared"),
-            Written(.info, "rowTapped section=0 index=2")
+            Written(.debug, "searched resultCount=0"),
+            Written(.notice, "disappeared")
         ]
     }
 
-    /// Draws a ``FormTemplate`` with two fields in error and saves through its bar's proxy, then hides it; then ends a
-    /// save each way and answers leaving each way, through the seams its views call.
+    /// Draws a ``FormTemplate`` with two fields in error and saves through its bar's proxy, then hides it; then saves
+    /// with a save that works and one that throws, and answers leaving each way, through the seams its views call.
     static func driveFormTemplate(_ log: Log) -> [Written] {
         let kept = KeptFormProxy()
         func form(isShown: Bool = true) -> some View {
@@ -228,8 +244,11 @@ extension LogCoverageTests {
         kept.proxy?.save()
         stage.show(form(isShown: false))
         let events = FormTemplateEvents(log: log)
-        events.saved()
-        events.saveFailed(FormSaveFailure.offline)
+        // Saves that don't wait end as they start.
+        FormTemplateLook.save(HeldValue(FormSaveState()).binding, problemCount: 0, events: events, save: {})
+        FormTemplateLook.save(HeldValue(FormSaveState()).binding, problemCount: 0, events: events) {
+            throw FormSaveFailure.offline
+        }
         FormTemplateLook.answer(discards: false, events: events) {}
         FormTemplateLook.answer(discards: true, events: events) {}
         return [
@@ -237,21 +256,26 @@ extension LogCoverageTests {
             Written(.info, "saveTapped"),
             Written(.warning, "validationFailed fieldCount=2"),
             Written(.notice, "disappeared"),
+            Written(.info, "saveTapped"),
             Written(.info, "saved"),
+            Written(.info, "saveTapped"),
             Written(.error, "saveFailed error=FormSaveFailure.offline"),
             Written(.info, "discardCancelled"),
             Written(.info, "discardConfirmed")
         ]
     }
 
-    /// Draws a ``SearchTemplate`` with nothing typed, then with results, then finding nothing, then gone; then
-    /// chooses a scope and opens a result through the seams its scope bar and rows call.
+    /// Draws a ``SearchTemplate`` with nothing typed, then with results, two buttons, and opens the second as its
+    /// button runs; then finding nothing, then failed, then gone; then chooses a scope through the binding its scope
+    /// bar sets.
     static func driveSearchTemplate(_ log: Log) -> [Written] {
+        let kept = KeptRowTaps()
         func search(_ query: String, _ phase: ContentPhase, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 SearchTemplate(text: .constant(query), phase: phase) {
                     Section {
-                        Text(verbatim: appText)
+                        Button {} label: { Text(verbatim: appText) }
+                        Button {} label: { Text(verbatim: appText) }
                     } header: {
                         Text(verbatim: appText)
                     }
@@ -261,24 +285,44 @@ extension LogCoverageTests {
                 .frame(width: 390, height: 640)
             }
             .log(log)
+            .overlayPreferenceValue(TemplateRowTaps.self) { handles in
+                kept.keep(handles)
+            }
         }
         let stage = Stage(search("", .loaded))
         stage.show(search(appText, .loaded))
+        stage.show(search(appText, .loaded))
+        kept.handles.last?.tap.tapped?()
         stage.show(search(appText, .empty))
-        stage.show(search(appText, .empty, isShown: false))
-        let events = SearchTemplateEvents(log: log)
-        events.scopeChosen(index: 1)
-        events.resultOpened(TemplateRowPosition(section: 0, index: 1))
-        // The search's first step is written as it's first drawn, before the frame writes that it appeared.
+        stage.show(search(appText, .failed))
+        stage.show(search(appText, .failed, isShown: false))
+        let scope = SearchTemplateLook.scopeChoice(HeldValue(0).binding, scopes: [0, 1], log: log)
+        scope?.wrappedValue = 1
+        // The search's first step is written as it's first drawn, before the frame writes that it appeared; its steps
+        // after that leave the screen's phase as it is, until the results fail.
         return [
             Written(.debug, "searchPhase phase=idle"),
             Written(.notice, "appeared phase=loaded"),
             Written(.debug, "searchPhase phase=results"),
-            Written(.notice, "phaseChanged phase=empty"),
+            Written(.info, "resultOpened section=0 index=1"),
             Written(.debug, "searchPhase phase=noResults"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown"),
+            Written(.debug, "searchPhase phase=results"),
             Written(.notice, "disappeared"),
-            Written(.info, "scopeChosen index=1"),
-            Written(.info, "resultOpened section=0 index=1")
+            Written(.info, "scopeChosen index=1")
         ]
+    }
+}
+
+/// Keeps the proxy a flow hands its bar, as an app's bar holds it to act on.
+@MainActor
+private final class KeptFlowProxy {
+    var proxy: StepFlowProxy?
+
+    /// Keeps `proxy`, and returns nothing to draw.
+    func keep(_ proxy: StepFlowProxy) -> EmptyView {
+        self.proxy = proxy
+        return EmptyView()
     }
 }

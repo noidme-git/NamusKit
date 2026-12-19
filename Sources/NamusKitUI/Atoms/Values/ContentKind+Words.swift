@@ -29,6 +29,17 @@ extension ContentKind {
         }
     }
 
+    /// What VoiceOver reads of an item of this kind with `excerpt`, in order, wherever the item is named, as a quote of
+    /// it or a list row: text's excerpt alone; else the word for the kind, whose symbol VoiceOver doesn't read, then
+    /// the excerpt, or without one the length in words, as "Photo, Sunset" or "Voice message, 42 seconds".
+    func spokenParts(excerpt: Text?) -> [Text] {
+        if case .text = self, let excerpt {
+            return [excerpt]
+        }
+        let detail = excerpt ?? length.map { Text($0, format: DurationFormat.spokenStyle) }
+        return [shownWords] + [detail].compactMap(\.self)
+    }
+
     /// What's shown for this kind of content where there's no excerpt: the kit's word, or an app's own kind's title.
     var shownWords: Text {
         if case .custom(_, let title) = self {
@@ -115,13 +126,17 @@ extension ContentKind {
         }
     }
 
-    /// "Photo": a photo, as its thumbnail, a quote of it or a list row names it.
+    /// "Photo": a photo, as its thumbnail, a quote of it or a list row names it, and as VoiceOver names a photo shown
+    /// full screen that has no words of its own.
     static var photoWords: LocalizedStringResource {
         LocalizedStringResource(
             "content-kind.photo",
             defaultValue: "Photo",
             bundle: #bundle,
-            comment: "A photo, as its thumbnail in a conversation, a quote of one or a list row names it."
+            comment: """
+                A photo, as its thumbnail in a conversation, a quote of one or a list row names it, and as VoiceOver \
+                names a photo shown full screen that has no words of its own.
+                """
         )
     }
 

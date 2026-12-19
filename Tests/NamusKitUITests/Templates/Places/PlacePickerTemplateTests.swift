@@ -3,21 +3,22 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The place-picker template: what choosing a place, a live length and recentring write and do, how tall its panel
-/// is, what it shows while people search, and its layout in both directions and at the largest text size.
+/// The place-picker template: what choosing a place, by its list, a live length and recentring write and do, how tall
+/// its panel is at each text size, what it shows while people search, that searching never takes the app's map down,
+/// and its layout in both directions and at the largest text size.
 @MainActor
 struct PlacePickerTemplateTests {
     typealias Written = LogCoverageTests.Written
 
-    @Test("The events write each place and live length chosen, by position, and each recentre, at info")
+    @Test("The events write each place chosen, by list and position, each live length and each recentre, at info")
     func entries() {
         let log = ComponentLog()
         let events = PlacePickerTemplateEvents(log: log.log)
-        events.placeChosen(index: 2)
+        events.placeChosen(.nearby, index: 2)
         events.liveLengthChosen(index: 1)
         events.recentred()
         #expect(log.written == [
-            Written(.info, "placeChosen index=2"),
+            Written(.info, "placeChosen list=nearby index=2"),
             Written(.info, "liveLengthChosen index=1"),
             Written(.info, "recentred")
         ])
@@ -25,19 +26,19 @@ struct PlacePickerTemplateTests {
         #expect(log.sink.entries.allSatisfy { LogCoverageTests.hasEntryShape($0.message) })
     }
 
-    @Test("Through its proxy, a place or a live length chosen is written by position and passed to the app")
+    @Test("Through its proxy, a place is written and passed to the app with its list, so each list counts from 0")
     func proxyChooses() throws {
         let log = ComponentLog()
         let kept = KeptPlacePickerProxy()
-        let places = HeldValue<[Int]>([])
+        let places = HeldValue<[String]>([])
         let lengths = HeldValue<[Int]>([])
         _ = Stage(
             PlacePickerTemplate {
                 Color.clear
             } places: { picker in
                 kept.keep(picker)
-            } choose: { index in
-                places.value.append(index)
+            } choose: { list, index in
+                places.value.append("\(list) \(index)")
             } chooseLiveLength: { index in
                 lengths.value.append(index)
             }
@@ -45,15 +46,18 @@ struct PlacePickerTemplateTests {
             .log(log.log)
         )
         let picker = try #require(kept.proxy)
-        #expect(!picker.isSearching)
-        picker.choose(3)
+        picker.choose(0, in: .current)
+        picker.choose(0, in: .completions)
+        picker.choose(3, in: .nearby)
         picker.chooseLiveLength(0)
-        #expect(places.value == [3])
+        #expect(places.value == ["current 0", "completions 0", "nearby 3"])
         #expect(lengths.value == [0])
         let written = log.sink.entries.filter { $0.category == PlacePickerTemplateEvents.category }
         #expect(written.map(Written.init) == [
             Written(.notice, "appeared phase=loaded"),
-            Written(.info, "placeChosen index=3"),
+            Written(.info, "placeChosen list=current index=0"),
+            Written(.info, "placeChosen list=completions index=0"),
+            Written(.info, "placeChosen list=nearby index=3"),
             Written(.info, "liveLengthChosen index=0")
         ])
     }
@@ -68,11 +72,68 @@ struct PlacePickerTemplateTests {
         #expect(heard == [Written(.info, "recentred")])
     }
 
-    @Test("The panel takes half the screen under the map, as a sheet's medium height, and all of it while searching")
+    @Test("The panel takes the theme's share of the screen under the map, and all of it while people search")
     func panelHeight() {
-        #expect(PlacePickerTemplateLook.panelShare == 0.5)
-        #expect(PlacePickerTemplateLook.panelHeight(in: 640, isSearching: false) == 320)
-        #expect(PlacePickerTemplateLook.panelHeight(in: 640, isSearching: true) == 640)
+        #expect(PlacePickerTemplateLook.panelHeight(in: 640, isSearching: false, share: 0.5) == 320)
+        #expect(PlacePickerTemplateLook.panelHeight(in: 640, isSearching: false, share: 0.75) == 480)
+        #expect(PlacePickerTemplateLook.panelHeight(in: 640, isSearching: true, share: 0.5) == 640)
+    }
+
+    @Test("At accessibility text sizes the panel takes three quarters of the screen: the map keeps a quarter, not half")
+    func largerPanelAtLargeText() throws {
+        func mapRows(at size: DynamicTypeSize) throws -> Int {
+            let picker = PlacePickerTemplate {
+                Color(ComponentDirection.red)
+            } places: { _ in
+                Text(verbatim: "Corner Café")
+            }
+            .frame(width: 390, height: 640)
+            .environment(\.dynamicTypeSize, size)
+            let rows = try #require(try TemplateDrawing.draw(picker).rowSpan(showing: ComponentDirection.red))
+            return rows.count
+        }
+        // Within a few rows, which the sheet surface's edge may shade.
+        let standard = try mapRows(at: .large)
+        let largest = try mapRows(at: .accessibility5)
+        #expect(abs(standard - 320) <= 8, "half of 640: \(standard)")
+        #expect(abs(largest - 160) <= 8, "a quarter of 640: \(largest)")
+    }
+
+    @Test("Searching folds the app's map away without taking it down: built once, never gone, as people search, stop")
+    func mapStaysBuilt() {
+        let appearances = HeldValue(0)
+        let departures = HeldValue(0)
+        func picker(isSearching: Bool) -> some View {
+            PlacePickerTemplate(isSearching: isSearching) {
+                Color(ComponentDirection.red)
+                    .onAppear { appearances.value += 1 }
+                    .onDisappear { departures.value += 1 }
+            } completions: { _ in
+                Text(verbatim: "Corner Café")
+            }
+            .frame(width: 390, height: 640)
+        }
+        let stage = Stage(picker(isSearching: false))
+        stage.show(picker(isSearching: true))
+        stage.show(picker(isSearching: false))
+        #expect(appearances.value == 1)
+        #expect(departures.value == 0)
+    }
+
+    @Test("While people search, VoiceOver skips the folded map; otherwise it reads it")
+    func foldedMapIsSkipped() {
+        func applied(isSearching: Bool) -> [ViewAccessibility] {
+            AppliedAccessibilityReading.values(
+                in: PlacePickerTemplate(isSearching: isSearching) {
+                    Color.clear
+                }
+                .frame(width: 390, height: 640)
+            )
+        }
+        #expect(PlacePickerTemplateLook.map(isShown: false).isHidden)
+        #expect(!PlacePickerTemplateLook.map(isShown: true).isHidden)
+        #expect(applied(isSearching: true).contains(PlacePickerTemplateLook.map(isShown: false)))
+        #expect(!applied(isSearching: false).contains(PlacePickerTemplateLook.map(isShown: false)))
     }
 
     @Test("Its recentre button is named in the kit's words")
@@ -168,7 +229,7 @@ struct PlacePickerTemplateTests {
         } currentLocation: { _ in
             Text(verbatim: "Send your current location")
         } places: { _ in
-            Text(verbatim: "Cafe Madras · 200 m")
+            Text(verbatim: "Corner Café · 200 m")
         } bar: { _ in
             Text(verbatim: "Share live location for 15 minutes")
         } recentre: {}

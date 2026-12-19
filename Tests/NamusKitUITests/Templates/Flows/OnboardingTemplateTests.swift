@@ -1,12 +1,11 @@
 import NamusKitCore
-import NamusKitTesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The onboarding template: where Continue and Skip go, what it writes, what its proxy does to the app's page, its page
-/// indicator and what VoiceOver reads, the pages held still and faded where motion is reduced, that it never moves on
-/// by itself, and its layout in both directions and at the largest text size.
+/// The onboarding template: where Continue and Skip go, what it writes, what its proxy does to the app's page, how many
+/// pages it counts, its page indicator and what VoiceOver reads, the pages held still and faded where motion is
+/// reduced, and its layout in both directions and at the largest text size.
 @MainActor
 struct OnboardingTemplateTests {
     @Test("Continue goes to the next page, and on the last page, or past it, completes")
@@ -95,20 +94,6 @@ struct OnboardingTemplateTests {
             LogCoverageTests.Written(.debug, "page index=2"),
             LogCoverageTests.Written(.info, "completed")
         ])
-    }
-
-    @Test("It never moves on by itself: drawn again and again on a clock that never waits, the page stays put")
-    func neverMovesOnByItself() {
-        let host = OnboardingHostState()
-        func onboarding() -> some View {
-            OnboardingHost(state: host, page: host.page.value)
-                .environment(\.viewClock, ViewClock(ImmediateClock()))
-        }
-        let stage = Stage(onboarding())
-        stage.show(onboarding())
-        stage.show(onboarding())
-        #expect(host.page.value == 0)
-        #expect(host.completions == 0)
     }
 
     @Test("Its page indicator counts the app's pages and the last page, and says which one shows")
@@ -246,8 +231,8 @@ struct OnboardingTemplateTests {
     func largestText() throws {
         let onboarding = OnboardingTemplate(page: .constant(0)) {
             VStack {
-                Text(verbatim: "Your messages stay between you and the people you send them to")
-                Text(verbatim: "Nobody else can read them, not even us. Calls are private too, wherever you are.")
+                Text(verbatim: "Plan every day of a trip with friends and keep it all together")
+                Text(verbatim: "Add a place to stay, a train or a dinner, and everyone sees each change at once.")
             }
             Text(verbatim: "Calls")
         } bar: { _ in

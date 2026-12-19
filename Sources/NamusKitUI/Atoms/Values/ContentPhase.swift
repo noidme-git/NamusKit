@@ -60,12 +60,4 @@ public enum ContentPhase: Sendable, Hashable {
         case .offline: .offline
         }
     }
-
-    /// Whether the template shows the app's content: loaded, or offline with what it last had.
-    var showsContent: Bool {
-        switch self {
-        case .loaded, .offline: true
-        case .loading, .empty, .failed: false
-        }
-    }
 }

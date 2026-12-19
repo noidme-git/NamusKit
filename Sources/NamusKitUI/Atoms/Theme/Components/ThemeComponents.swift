@@ -294,7 +294,7 @@ extension View {
     /// takes it from one place.
     ///
     /// - Made of: the environment's component overrides.
-    /// - Used by: ``ZoomableImage``, and an app's screens and sections that draw a component their own way.
+    /// - Used by: an app's screens and sections that draw a component their own way.
     ///
     /// - Parameters:
     ///   - component: The component to change, such as `\.chip`.

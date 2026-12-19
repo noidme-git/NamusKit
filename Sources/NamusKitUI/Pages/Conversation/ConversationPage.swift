@@ -90,7 +90,7 @@ struct ConversationPage: View {
                 }
             }
         }
-        .confirmationDialog(Text(verbatim: "Share"), isPresented: $asksWhatToAttach) {
+        .confirmationDialog(Text(verbatim: "Share"), isPresented: $asksWhatToAttach, titleVisibility: .visible) {
             Button(String("Photos and Videos")) { attaching = .media }
             Button(String("Location")) { attaching = .place }
             Button(String("Cancel"), role: .cancel) {}

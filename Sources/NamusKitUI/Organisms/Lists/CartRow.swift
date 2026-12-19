@@ -6,10 +6,12 @@ import SwiftUI
 ///
 /// The row draws the app's ``CartLine`` as it is: the price as a ``PriceLabel`` shows it, the stock in words unless
 /// it's in stock, and, where the app gives what the line cost when it was added, the change from it, "Price dropped
-/// from ₹599" or "Price went up from ₹399". In the cart a ``QuantityStepper`` sets how many, from one to the line's
-/// limit or the stock left, whose trash removes the line at one; a line that can't be bought shows no stepper. Saved
-/// for later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers
-/// it, and "Remove" follow.
+/// from ₹599" or "Price went up from ₹399", each price for one of the product, as ``CartLine`` says. In the cart a
+/// ``QuantityStepper`` sets how many, from one to the line's limit or the stock left, whose trash removes the line at
+/// one; a line that can't be bought shows no stepper. The app keeps its quantity within that range: one above it, as
+/// when the stock falls, shows as the app holds it, with the plus disabled, so the person can bring it down. Saved for
+/// later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers it,
+/// and "Remove" follow.
 ///
 /// ```swift
 /// CartRow(line, quantity: $quantity, onSaveForLater: { cart.saveForLater(line) }, onRemove: { cart.remove(line) })
@@ -21,16 +23,18 @@ import SwiftUI
 /// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart or remove it.
 ///   To let people take a removal back, show a ``Toast`` with "Undo", which owns the undo and its time.
 ///
-/// VoiceOver reads the row's words as one element, with its actions by name: "Save for later" or "Move to cart", and
-/// "Remove". The stepper follows, as its own adjustable element. The photo is left out: the name says what it is. The
-/// words wrap at every text size, the photo goes over the words at accessibility sizes, the buttons wrap onto the next
-/// line where they don't fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. It
-/// looks the way ``CartRowTokens`` and the theme say: its photo's side, its spacing and its padding.
+/// VoiceOver reads the row as a group: its words as one element, then the stepper, as its own adjustable element, then
+/// "Save for later" or "Move to cart", and "Remove", each a button of its own, which Voice Control answers to by name.
+/// The photo is left out, since the name says what it is, unless it failed to load: then its "Couldn't load" button,
+/// which tries again, is read after the row's controls. The words wrap at every text size, the photo goes over the
+/// words at accessibility sizes, the buttons wrap onto the next line where they don't fit, and every part starts at the
+/// leading edge, so it mirrors in right-to-left languages. It looks the way ``CartRowTokens`` and the theme say: its
+/// photo's side, its spacing and its padding.
 ///
 /// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart or
-/// removing it, with its identifier redacted and how they chose to; at warning, a line shown that can't be bought; at
-/// debug, a price shown that changed, the way it went. Never its name, its options, its price or its identifier as it
-/// is. Its parts write their own: the stepper each change of the quantity, the photo its loads.
+/// removing it, with its identifier redacted; at warning, a line shown that can't be bought; at debug, a price shown
+/// that changed, the way it went. Never its name, its options, its price or its identifier as it is. Its parts write
+/// their own: the stepper each change of the quantity, the photo its loads.
 ///
 /// Don't use it for a product people haven't put in the cart: that's a ``ProductCard``.
 ///
@@ -47,7 +51,8 @@ public struct CartRow: View {
     ///
     /// - Parameters:
     ///   - line: What the row shows.
-    ///   - quantity: How many the person buys, which the stepper sets within the line's limit and its stock.
+    ///   - quantity: How many the person buys, which the stepper sets within the line's limit and its stock. Keep it
+    ///     within them: one above shows as it is, and the stepper only takes it down.
     ///   - isUpdating: Whether the app is updating the quantity, such as checking the stock: the stepper waits. False
     ///     by default.
     ///   - onSaveForLater: What "Save for later" does: move the line to the list saved for later. Nil, the default,
@@ -79,6 +84,8 @@ public struct CartRow: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// Where the photo's load is, as the photo reports it.
+    @State private var photoStage = LoadedImageStage.loading
 
     /// The row.
     public var body: some View {
@@ -92,14 +99,13 @@ public struct CartRow: View {
         )
         layout(metrics: metrics) {
             words(metrics: metrics)
-                .viewAccessibility(CartRowLook.accessibility(offers: offers)) { (action: CartRowLook.Action) in
-                    run(action, from: .accessibility, events: events)
-                }
+                .viewAccessibility(CartRowLook.wordsAccessibility)
             controls(range: range, offers: offers, events: events)
         }
         .padding(metrics.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface(.card)
+        .viewAccessibility(CartRowLook.rowAccessibility)
         .onAppear {
             CartRowLook.shown(line, events: events)
         }
@@ -127,12 +133,14 @@ public struct CartRow: View {
         }
     }
 
-    /// The product's photo, a square of the tokens' side; a placeholder where the app gives none.
+    /// The product's photo, a square of the tokens' side; a placeholder where the app gives none. VoiceOver skips it
+    /// unless it failed to load, where its button that tries again is the row's last element.
     private func photo(metrics: CartRowMetrics) -> some View {
         LoadedImage(line.image)
             .frame(width: metrics.imageSide, height: metrics.imageSide)
             .clipped()
-            .viewAccessibility(.hidden)
+            .hearsLoadedImage($photoStage)
+            .viewAccessibility(CartRowLook.photoAccessibility(photoStage))
     }
 
     /// The row's words, from the leading edge: the name, the options, the price, the stock where it isn't plainly in
@@ -167,35 +175,38 @@ public struct CartRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The stepper, or "Move to cart", then "Save for later" and "Remove", wrapping where they don't fit. VoiceOver
-    /// reaches the buttons as the words' actions, and the stepper as itself.
+    /// The stepper, or "Move to cart", then "Save for later" and "Remove", wrapping where they don't fit, each its own
+    /// element for VoiceOver, in that order.
     private func controls(range: ClosedRange<Int>?, offers: [CartRowLook.Action], events: CartRowEvents) -> some View {
         FlowStack(spacing: \.small) {
             if case .cart(let quantity, let isUpdating, _) = placement, let range {
-                QuantityStepper(value: quantity, in: range, isUpdating: isUpdating) {
-                    run(.remove, from: .control, events: events)
+                QuantityStepper(
+                    value: quantity,
+                    in: CartRowLook.stepperRange(range, quantity: quantity.wrappedValue),
+                    isUpdating: isUpdating
+                ) {
+                    run(.remove, events: events)
                 }
             }
             ForEach(offers, id: \.self) { action in
                 Button {
-                    run(action, from: .control, events: events)
+                    run(action, events: events)
                 } label: {
                     Text(CartRowLook.name(of: action))
                 }
                 .buttonStyle(TextButtonStyle())
-                .viewAccessibility(.hidden)
             }
         }
     }
 
-    /// Runs `action`, chosen from `source`, written to the log first; nothing for an action the row doesn't offer.
-    private func run(_ action: CartRowLook.Action, from source: CartRowLook.Source, events: CartRowEvents) {
+    /// Runs `action`, written to the log first; nothing for an action the row doesn't offer.
+    private func run(_ action: CartRowLook.Action, events: CartRowEvents) {
         let handler: (() -> Void)? = switch action {
         case .saveForLater: placement.onSaveForLater
         case .moveToCart: placement.onMoveToCart
         case .remove: onRemove
         }
-        CartRowLook.run(action, id: line.id, from: source, events: events, handler: handler)
+        CartRowLook.run(action, id: line.id, events: events, handler: handler)
     }
 }
 

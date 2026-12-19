@@ -20,9 +20,10 @@ import SwiftUI
 /// are, or both `Text`.
 ///
 /// VoiceOver reads the title and count as one heading, "Similar items, 24", then the action as a button named by its
-/// words, which Voice Control answers to. Hardware keyboards and Full Keyboard Access reach the action, which shows the
-/// theme's focus ring and takes taps over at least ``HitArea/minimumSize``. Disabled, the action's words turn to the
-/// secondary text colour.
+/// words, which Voice Control answers to; a template that reads its sections' headers as headings leaves this one as
+/// it is, so the action isn't read as one. Hardware keyboards and Full Keyboard Access reach the action, which shows
+/// the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. Disabled, the action's words turn to
+/// the secondary text colour.
 ///
 /// It writes to the log under "ui.section-header", at info, each tap on its action; never its title or the action's
 /// words.
@@ -38,6 +39,10 @@ public struct SectionHeader: View {
     private let count: Int?
     private let actionTitle: Text?
     private let action: (() -> Void)?
+    /// VoiceOver's name for the action where its words alone don't say what it acts on; nil to read its words.
+    private let actionName: Text?
+    /// Whether the action goes once it has run, so VoiceOver's focus moves to the heading rather than being lost.
+    private let focusesHeadingAfterAction: Bool
 
     /// Creates a section header titled by a localized string from the app's main bundle, its action named by another.
     ///
@@ -86,14 +91,40 @@ public struct SectionHeader: View {
     ///   - actionTitle: The words of the action, such as "See all"; with `action`, the header has a button.
     ///   - action: What the button does.
     public init(_ title: Text, count: Int? = nil, actionTitle: Text? = nil, action: (() -> Void)? = nil) {
+        self.init(
+            title,
+            count: count,
+            actionTitle: actionTitle,
+            actionName: nil,
+            focusesHeadingAfterAction: false,
+            action: action
+        )
+    }
+
+    /// Creates a header as the public initializers do, whose action VoiceOver reads by `actionName` where its words
+    /// alone don't say what it acts on, as each facet's Clear in a sheet of filters, "Clear Colour"; Voice Control
+    /// answers to its words and to `actionName`. Where `focusesHeadingAfterAction`, the action goes once it has run,
+    /// as Clear does once nothing is left to clear, so VoiceOver's focus moves to the heading rather than being lost
+    /// with the button.
+    init(
+        _ title: Text,
+        count: Int? = nil,
+        actionTitle: Text?,
+        actionName: Text?,
+        focusesHeadingAfterAction: Bool,
+        action: (() -> Void)?
+    ) {
         self.title = title
         self.count = count
         self.actionTitle = actionTitle
         self.action = action
+        self.actionName = actionName
+        self.focusesHeadingAfterAction = focusesHeadingAfterAction
     }
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    @AccessibilityFocusState private var isHeadingFocused: Bool
 
     /// The header.
     public var body: some View {
@@ -115,16 +146,22 @@ public struct SectionHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .viewAccessibility(SectionHeaderLook.titleAccessibility)
+            .accessibilityFocused($isHeadingFocused)
             if let actionTitle, let action {
                 Button {
                     Self.perform(action, events: SectionHeaderEvents(log: log))
+                    if focusesHeadingAfterAction {
+                        isHeadingFocused = true
+                    }
                 } label: {
                     actionTitle
                 }
                 .buttonStyle(TextButtonStyle(tone: tokens.resolvedActionTone))
+                .viewAccessibility(SectionHeaderLook.actionAccessibility(title: actionTitle, name: actionName))
             }
         }
         .textMarkRoom()
+        .containerValue(\.carriesHeading, true)
     }
 
     /// What a tap on the action does: writes it to `events`, then runs `action`.
@@ -138,6 +175,15 @@ public struct SectionHeader: View {
 enum SectionHeaderLook {
     /// The title and count: one element, read as a heading.
     static let titleAccessibility = ViewAccessibility(element: .combined, traits: .isHeader)
+
+    /// What VoiceOver and Voice Control know the action by besides its words, `title`: nothing more where it has no
+    /// `name`; else VoiceOver reads `name` in their place, saying what the action acts on, "Clear Colour", and Voice
+    /// Control answers to the words it shows first, then to `name`. One value either way, so the button keeps its
+    /// identity.
+    static func actionAccessibility(title: Text, name: Text?) -> ViewAccessibility {
+        guard let name else { return ViewAccessibility() }
+        return ViewAccessibility(label: .words(.given(name)), inputLabels: [.given(title), .given(name)])
+    }
 }
 
 /// What a section header writes to the log, under "ui.section-header": each tap on its action. Never its words.

@@ -27,10 +27,10 @@ struct PlacePickerPageTests {
         #expect(picker.content(at: now) == .place(name: SamplePlaces.here.name, address: SamplePlaces.here.address))
     }
 
-    @Test("A place nearby is chosen by its row, after the current location's, and the map moves to it")
+    @Test("A place nearby is chosen by its place in the nearby list, and the map moves to it")
     func choosePlace() {
         var picker = PlacePicker(.nearby)
-        picker.choose(2)
+        picker.choose(1, in: .nearby)
         let place = SamplePlaces.nearby[1]
         #expect(picker.chosen == place)
         #expect(picker.mapImage == ImageReference(id: "map-\(place.id)"))
@@ -45,7 +45,7 @@ struct PlacePickerPageTests {
         var picker = PlacePicker(.searching)
         #expect(picker.isSearching)
         #expect(picker.completions.map(\.id) == ["p-library", "p-library-cafe"])
-        picker.choose(1)
+        picker.choose(1, in: .completions)
         #expect(!picker.isSearching)
         #expect(picker.query.isEmpty)
         #expect(picker.chosen.id == "p-library-cafe")

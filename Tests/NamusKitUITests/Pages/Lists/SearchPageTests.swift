@@ -119,10 +119,11 @@ struct SearchPageTests {
     @Test("Each state is drawn at its step, and nothing written carries the search, a recent one or a result",
           arguments: [
               (SearchState.recent, "appeared phase=loaded", "idle"),
-              (.typing, "appeared phase=loading", "typing"),
+              // A search that runs or finds nothing keeps the phase the last results left: loaded at first.
+              (.typing, "appeared phase=loaded", "typing"),
               (.results, "appeared phase=loaded", "results"),
               (.messages, "appeared phase=loaded", "results"),
-              (.noResults, "appeared phase=empty", "noResults")
+              (.noResults, "appeared phase=loaded", "noResults")
           ])
     func written(state: SearchState, appeared: String, step: String) {
         let entries = PageChecks.entries(of: NavigationStack { SearchPage(state: state, now: Self.now) })

@@ -40,10 +40,13 @@ import SwiftUI
 /// ```
 ///
 /// A submit the app refuses throws a ``SignInRejection``, which the template writes and hands to the fields through
-/// the proxy, so the app says why in its words; any other error is a failure, which the proxy says too. Without the
-/// consent the app asks for, a submit is refused before the app's submit runs: the template says "Agree to continue."
-/// under the checkbox, VoiceOver moves there, and people feel the theme's warning haptic, as they do for each refusal.
-/// The alternatives take no taps until people agree.
+/// the proxy, so the app says why in its words; any other error is a failure, which the proxy says too. Either moves
+/// VoiceOver to the step's field, but for a refused code, whose ``CodeField`` says so itself. A refusal or a failure
+/// counts only on the step it was submitted from: where people went back while the app checked their code, it's
+/// written, and the identifier step shows nothing of it. Without the consent the app asks for, a submit is refused
+/// before the app's submit runs: the template says "Agree to continue." under the checkbox, VoiceOver moves there,
+/// and people feel the theme's warning haptic, as they do for each refusal. The alternatives take no taps until people
+/// agree, and VoiceOver says why after each: "Agree to continue."
 ///
 /// VoiceOver reads the template as a container: the brand, the step's field, the checkbox, its note and the
 /// alternatives, then the bar. The template writes to the log under "ui.sign-in-template": at notice when it appears
@@ -81,6 +84,8 @@ public struct SignInTemplate<
     /// How many submits were refused or failed, each of which plays the warning haptic.
     @State private var refusals = 0
     @FocusState private var focus: SignInStep?
+    /// The step's field, where VoiceOver moves once the app refuses the step or the submit fails.
+    @AccessibilityFocusState private var fieldFocus: SignInStep?
     @AccessibilityFocusState private var isConsentNeededFocused: Bool
 
     /// Creates a sign-in.
@@ -96,7 +101,8 @@ public struct SignInTemplate<
     ///   - alternatives: Apple's sign-in and passkey buttons, as the app makes them. None by default.
     ///   - consentLabel: The consent checkbox's label, shown where `consent` is given. None by default.
     ///   - footnote: A note under the checkbox, such as a link to the terms. None by default.
-    ///   - bar: What people press to go on, given the proxy, pinned at the bottom. None by default.
+    ///   - bar: What people press to go on, given the proxy, pinned at the bottom, which draws its own surface, as an
+    ///     ``ActionBar`` does. None by default.
     ///   - submit: Checks the step people submitted: returns once the app accepts it, throws a ``SignInRejection`` to
     ///     refuse it, or another error where it failed.
     public init(
@@ -137,12 +143,7 @@ public struct SignInTemplate<
             submit: { startSubmitting() },
             back: { goBack() }
         )
-        TemplateFrame(
-            SignInTemplateEvents.self,
-            phase: .loaded,
-            refresh: nil,
-            hasSideColumn: false
-        ) { arrangement in
+        TemplateScreen(SignInTemplateEvents.self) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
                 VStack(spacing: theme.spacing.xLarge) {
                     brand
@@ -157,18 +158,11 @@ public struct SignInTemplate<
                         consentRow
                         alternatives
                             .disabled(!SignInTemplateLook.alternativesEnabled(hasConsent: consent?.wrappedValue))
+                            .viewAccessibility(SignInTemplateLook.alternatives(hasConsent: consent?.wrappedValue))
                     }
                 }
                 .padding(.vertical, theme.spacing.xLarge)
             }
-        } placeholder: { _ in
-            EmptyView()
-        } empty: {
-            EmptyView()
-        } failure: {
-            EmptyView()
-        } top: { _ in
-            EmptyView()
         } bottom: {
             bar(proxy)
                 .disabled(proxy.isSubmitting)
@@ -192,16 +186,19 @@ public struct SignInTemplate<
         }
     }
 
-    /// The field of `step`, which takes the keyboard's focus as the step changes to it.
+    /// The field of `step`, which takes the keyboard's focus as the step changes to it, and VoiceOver's once the app
+    /// refuses the step or the submit fails.
     @ViewBuilder
     private func stepField(_ step: SignInStep, proxy: SignInProxy) -> some View {
         switch step {
         case .identifier:
             identifier(proxy)
                 .focused($focus, equals: .identifier)
+                .accessibilityFocused($fieldFocus, equals: .identifier)
         case .code:
             code(proxy)
                 .focused($focus, equals: .code)
+                .accessibilityFocused($fieldFocus, equals: .code)
         }
     }
 
@@ -218,6 +215,7 @@ public struct SignInTemplate<
                 if rejection == .consentMissing {
                     Text(SignInTemplateLook.consentNeededWords)
                         .textRole(.danger)
+                        .viewAccessibility(SignInTemplateLook.consentNeeded)
                         .accessibilityFocused($isConsentNeededFocused)
                 }
             }
@@ -251,23 +249,26 @@ public struct SignInTemplate<
         }
     }
 
-    /// Runs the app's submit once a submit started it, and moves on, or says why not, when it returns.
+    /// Runs the app's submit once a submit started it, and, when it returns, moves on or says why not, on the step it
+    /// was submitted from.
     private func finishSubmitting() async {
         guard let submitted = submitting else { return }
         let ending = await SignInTemplateLook.run(submitted, events: SignInTemplateEvents(log: log), submit: submit)
-        switch ending {
-        case .accepted:
-            if step.wrappedValue == submitted, let next = SignInTemplateLook.next(after: submitted) {
-                step.wrappedValue = next
-            }
-        case .rejected(let reason):
+        switch SignInTemplateLook.settle(ending, of: submitted, on: step.wrappedValue) {
+        case .nothing:
+            break
+        case .moveOn(let next):
+            step.wrappedValue = next
+        case .refuse(let reason, let focusesField):
             rejection = reason
             refusals += 1
-        case .failed:
+            if focusesField {
+                fieldFocus = submitted
+            }
+        case .fail:
             hasFailed = true
             refusals += 1
-        case .cancelled:
-            break
+            fieldFocus = submitted
         }
         submitting = nil
     }

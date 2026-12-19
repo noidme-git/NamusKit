@@ -108,7 +108,9 @@ value, a ``Theme/LayoutMetrics``, for each ``Theme/WidthClass``. The width class
 given, never from the device or how it's held: compact where the system says so, as on a phone held upright, or where
 a screen is given less than ``Theme/Layout/regularMinimumWidth``; regular otherwise. The kit's templates put a summary
 or a gallery in a side column at a regular width, and in the one column at a compact width or at accessibility text
-sizes.
+sizes. A panel under a screen's main view, such as the places under a place picker's map, takes
+``Theme/Layout/panelShare`` of the screen's height, and the larger ``Theme/Layout/stackedPanelShare`` at accessibility
+text sizes.
 
 ```swift
 var layout = Theme.Layout.standard

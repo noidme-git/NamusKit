@@ -28,7 +28,7 @@ enum SampleCallingCodes {
 extension View {
     /// The dialog that offers the samples' calling codes while `isPresented`, setting `selection` to the one chosen.
     func sampleCallingCodeDialog(isPresented: Binding<Bool>, selection: Binding<CallingCode>) -> some View {
-        confirmationDialog(String("Country code"), isPresented: isPresented) {
+        confirmationDialog(String("Country code"), isPresented: isPresented, titleVisibility: .visible) {
             ForEach(SampleCallingCodes.all, id: \.self) { code in
                 Button(SampleCallingCodes.title(of: code)) {
                     selection.wrappedValue = code

@@ -79,36 +79,40 @@ enum RangeSliderSelection {
     /// Ends `drag`, which a person let go of or, where `isCancelled`, the system took over, as it does for an alert
     /// or a scroll: the thumb stays where the drag left it, and `events` gets the cancellation, then, where the thumb
     /// moved, which one and where it settled. A tap that moved nothing writes no adjustment. The caller then forgets
-    /// the drag, so the next one starts from where the thumb is.
-    func end(_ drag: SliderDrag, isCancelled: Bool, in scale: SliderScale, events: RangeSliderEvents) {
+    /// the drag, so the next one starts from where the thumb is. Returns whether the thumb moved.
+    @discardableResult
+    func end(_ drag: SliderDrag, isCancelled: Bool, in scale: SliderScale, events: RangeSliderEvents) -> Bool {
         if isCancelled {
             events.cancelled(drag.thumb)
         }
         let values = values(in: scale)
-        guard scale.share(of: values.value(of: drag.thumb)) != drag.startShare else { return }
+        guard scale.share(of: values.value(of: drag.thumb)) != drag.startShare else { return false }
         events.adjusted(drag.thumb, source: .drag)
         events.settled(values, isRange: isRange, in: scale)
+        return true
     }
 
     /// Moves `thumb` by `steps` steps of `scale`, asked for from `source`, and writes to `events` which thumb moved
     /// and where it settled; or, where it can't go further that way, at a bound or against the other thumb, the step
-    /// refused.
+    /// refused. Returns whether the thumb moved.
+    @discardableResult
     func step(
         _ thumb: RangeSliderThumb,
         by steps: Int,
         source: InputSource,
         in scale: SliderScale,
         events: RangeSliderEvents
-    ) {
+    ) -> Bool {
         let before = values(in: scale).value(of: thumb)
         set(thumb, to: scale.value(before, movedBy: steps), in: scale)
         let after = values(in: scale)
         guard after.value(of: thumb) != before else {
             events.stepRefused(thumb, towardsUpper: steps > 0)
-            return
+            return false
         }
         events.adjusted(thumb, source: source)
         events.settled(after, isRange: isRange, in: scale)
+        return true
     }
 }
 

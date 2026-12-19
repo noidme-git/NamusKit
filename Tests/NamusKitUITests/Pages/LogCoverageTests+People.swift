@@ -15,8 +15,11 @@ extension LogCoverageTests {
             .silent(.avatarRing)
         case .avatarPhoto:
             .writes(.loadedImage)
-        case .addressCard, .addressCardSelectable, .addressCardUnavailable:
+        case .addressCard:
             .writes(.addressCard)
+        case .addressCardSelectable, .addressCardUnavailable:
+            // An address card in a row only draws; the group around it writes the choice.
+            .writes(.choiceGroup)
         case .avatarStack, .avatarStackOverflow:
             .silent(.avatarStack)
         case .peoplePicker:
@@ -26,15 +29,13 @@ extension LogCoverageTests {
 
     static func driveAddressCard(_ log: Log) -> [Written] {
         let address = PostalAddress(id: appText, label: appText, recipientName: appText, city: appText)
-        _ = Stage(AddressCard(address, onSelect: {}, onEdit: {}, onDelete: {}).log(log))
+        _ = Stage(AddressCard(address, onEdit: {}, onDelete: {}).log(log))
         let events = AddressCardEvents(log: log)
-        AddressCardLook.run(.select, id: address.id, events: events) {}
-        AddressCardLook.run(.edit, id: address.id, events: events) {}
-        AddressCardLook.run(.delete, id: address.id, events: events) {}
+        AddressCardLook.run(.edit, events: events) {}
+        AddressCardLook.run(.delete, events: events) {}
         // An action the card doesn't offer writes nothing.
-        AddressCardLook.run(.delete, id: address.id, events: events, handler: nil)
+        AddressCardLook.run(.delete, events: events, handler: nil)
         return [
-            Written(.info, "selected id=<redacted>"),
             Written(.info, "editTapped"),
             Written(.info, "deleteTapped")
         ]

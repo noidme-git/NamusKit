@@ -119,7 +119,6 @@ struct MediaControlsTests {
         #expect(MediaControlsLook.bounds(duration: Self.duration) == 0...62)
         #expect(MediaControlsLook.bounds(duration: .milliseconds(62_900)) == 0...62)
         #expect(MediaControlsLook.bounds(duration: .seconds(-3)) == 0...0)
-        #expect(MediaControlsLook.seconds(.milliseconds(12_500)) == 12.5)
         #expect(MediaControlsLook.isSeekable(state: .playing, duration: Self.duration))
         #expect(MediaControlsLook.isSeekable(state: .loading, duration: Self.duration))
         #expect(!MediaControlsLook.isSeekable(state: .failed, duration: Self.duration))

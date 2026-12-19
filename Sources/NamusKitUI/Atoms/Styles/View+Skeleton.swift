@@ -20,11 +20,10 @@ extension View {
     /// with an ``EmptyState``.
     ///
     /// - Made of: SwiftUI's placeholder redaction, the theme's pulse, and one "Loading" element for VoiceOver.
-    /// - Used by: ``LoadedImage``, the templates ``CallTemplate``, ``ConversationTemplate``, ``DetailTemplate``,
+    /// - Used by: ``LoadedImage``; the template frame, for a template's placeholders while its app gives it a phase
+    ///   that's loading, in every template whose content loads: ``ConversationTemplate``, ``DetailTemplate``,
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
-    ///   ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``, ``PlacePickerTemplate``,
-    ///   ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate``, ``SignInTemplate`` and ``StepFlowTemplate``
-    ///   while their content loads, and an app's rows and cards while their content loads.
+    ///   ``SearchTemplate`` and ``SettingsTemplate``; and an app's rows and cards while their content loads.
     public func skeleton(_ isLoading: Bool) -> some View {
         modifier(SkeletonModifier(isLoading: isLoading))
     }

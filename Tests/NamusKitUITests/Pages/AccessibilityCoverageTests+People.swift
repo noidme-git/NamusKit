@@ -23,20 +23,12 @@ extension AccessibilityCoverageTests {
         case .avatarPhoto:
             .element(DecoratedAvatarLook.accessibility(presence: .online, ring: nil))
         case .addressCard:
-            address(.notChosen, offers: [.edit, .delete])
+            address(PeopleSampleView.home, offers: [.edit, .delete])
         case .addressCardSelectable:
-            address(.available(isSelected: true), offers: [.edit, .delete])
+            // The row's button, named by the card it holds; the card offers nothing of its own there.
+            address(PeopleSampleView.home, offers: [])
         case .addressCardUnavailable:
-            .control(
-                name: AddressCardLook.accessibility(
-                    PeopleSampleView.work,
-                    parts: AddressCardLook.parts(of: PeopleSampleView.work),
-                    note: PeopleSampleView.unavailable,
-                    choice: .unavailable(isSelected: false),
-                    offers: []
-                ),
-                target: ButtonChromeLook.labelAccessibility
-            )
+            address(PeopleSampleView.work, offers: [])
         case .avatarStack:
             .element(AvatarStackLook.accessibility(names: ["Ada Lovelace", "Grace Hopper"], overflow: 0, label: nil))
         case .avatarStackOverflow:
@@ -46,19 +38,22 @@ extension AccessibilityCoverageTests {
                 label: nil
             ))
         case .peoplePicker:
-            .element(SearchableChoiceListLook.accessibility(title: Text(verbatim: "Add members")))
+            // Under its limit, the count beside the title says how many are chosen, so the list has no value.
+            .element(SearchableChoiceListLook.accessibility(
+                title: Text(verbatim: "Add members"),
+                selection: .multiple(.constant([]), limit: 3)
+            ))
         }
     }
 
-    /// The gallery's home address card, chosen as `choice` says, offering `offers`: one element, and the card's
-    /// button, its menu or both, each taking the keyboard's focus ring and taps over the minimum area.
-    private static func address(_ choice: AddressCardLook.Choice, offers: Set<AddressCardLook.Action>) -> Reading {
+    /// One of the gallery's address cards, offering `offers`: one element, read by the card, and the menu that offers
+    /// them, or the row it's chosen in, taking the keyboard's focus ring and taps over the minimum area.
+    private static func address(_ address: PostalAddress, offers: Set<AddressCardLook.Action>) -> Reading {
         .control(
             name: AddressCardLook.accessibility(
-                PeopleSampleView.home,
-                parts: AddressCardLook.parts(of: PeopleSampleView.home),
+                address,
+                parts: AddressCardLook.parts(of: address),
                 note: nil,
-                choice: choice,
                 offers: offers
             ),
             target: ButtonChromeLook.labelAccessibility

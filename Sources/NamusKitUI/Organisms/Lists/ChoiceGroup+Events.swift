@@ -1,4 +1,5 @@
 import NamusKitCore
+import SwiftUI
 
 /// What a choice group writes to the log, under "ui.choice-group": each row a person chooses or clears, by position;
 /// the selection as it changes, as a redacted identifier or a count; and each disabled row as it shows, by position.
@@ -39,5 +40,19 @@ struct ChoiceGroupEvents {
     /// The row at `index` shows as disabled, with the app's reason, which isn't written.
     func disabledShown(index: Int) {
         log.debug("disabledShown index=\(index)")
+    }
+}
+
+/// A choice group's spacing where it's drawn: its tokens over the theme's.
+struct ChoiceGroupMetrics: Hashable {
+    /// The space under the title, and between each row's mark and its content.
+    let spacing: CGFloat
+    /// The space around each row's content, inside the card.
+    let padding: CGFloat
+
+    /// The metrics of a choice group with `tokens` in `theme`.
+    init(_ tokens: ChoiceGroupTokens, in theme: ResolvedTheme) {
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
+        padding = TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.medium)
     }
 }

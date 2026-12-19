@@ -245,28 +245,20 @@ struct CheckoutPage: View {
     }
 }
 
-/// Checkout's first step: the customer's addresses, the one chosen marked, and one the shop doesn't deliver to
-/// unavailable with its reason.
+/// Checkout's first step: the customer's addresses, each card a row of a choice group, the one chosen marked, and one
+/// the shop doesn't deliver to unavailable with its reason.
 private struct CheckoutAddressStep: View {
     @Binding var order: CheckoutOrder
 
-    @Environment(\.resolvedTheme) private var theme
-
     var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
-            Text(verbatim: "Deliver to")
-                .textRole(.headline)
-                .viewAccessibility(ViewAccessibility(traits: .isHeader))
-            ForEach(SampleShop.addresses) { address in
-                let reason = order.reason(for: address)
-                AddressCard(
-                    address,
-                    isSelected: order.addressID == address.id,
-                    note: reason,
-                    isAvailable: reason == nil,
-                    onSelect: { order.addressID = address.id }
-                )
-            }
+        ChoiceGroup(
+            Text(verbatim: "Deliver to"),
+            options: SampleShop.addresses,
+            selection: $order.addressID
+        ) { address in
+            AddressCard(address)
+        } disabledReason: { address in
+            order.reason(for: address)
         }
     }
 }

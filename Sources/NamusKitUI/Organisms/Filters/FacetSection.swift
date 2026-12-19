@@ -21,19 +21,26 @@ import SwiftUI
 /// Put it in a `NavigationStack`, as a filters sheet has, where a facet is searchable: its row pushes the list, with
 /// the system's Back button to return, so a sheet never opens over the sheet it's in.
 ///
-/// - States: unfiltered or chosen; options the app disabled; a searchable list's choice as None, the option or a
-///   count.
+/// - States: unfiltered or chosen; options' counts, and options the app disabled; a searchable list's choice as None,
+///   the option or a count.
 /// - Interactions: the control's own; Clear clears the facet.
 ///
-/// VoiceOver reads the facet's title as a heading, so the headings rotor moves from facet to facet, then Clear while
-/// there's a choice, then the control, named by the facet: the chips as a group, the slider's thumbs as "Price,
-/// minimum" and "Price, maximum", the ratings as a group, the searchable row as one button, the facet's title then
-/// what's chosen. Every part mirrors in right-to-left languages and wraps or stacks at the largest text sizes, as its
-/// parts do. Its spacing comes from ``FacetSectionTokens``.
+/// VoiceOver reads the facet's title as a heading, so the headings rotor moves among the facets that have one, then
+/// Clear while there's a choice, named with the facet, "Clear Colour", which Voice Control answers to as well as to
+/// "Clear"; once Clear has run, VoiceOver's focus moves to the heading. Then the control, named by the facet: the chips
+/// as a group, each with its count after its title where the app gives one, "Navy, 12"; the slider's thumbs as "Price,
+/// minimum" and "Price, maximum", money read with its currency's name; the ratings as a group; the searchable row as
+/// one button, the facet's title then what's chosen. A toggle facet has no heading, so the headings rotor passes it
+/// by: it's one switch, named by the facet. Every part mirrors in right-to-left languages. At the accessibility text
+/// sizes Clear goes under the facet's title, the chips wrap onto more lines, each rating's words go under its stars,
+/// and the slider's values, the searchable row's words and the switch's title wrap rather than being cut short. Its
+/// spacing comes from ``FacetSectionTokens``.
 ///
-/// It writes to the log under "ui.facet-section": at debug each change of the facet's choice, at info Clear, and at
-/// notice the searchable list showing and going, each with the facet's identifier redacted. Never a title, an option
-/// or a value. Its parts write their own: the chips, slider, ratings and list their taps, the heading its Clear.
+/// It writes to the log under "ui.facet-section": at debug each change of the facet's choice, a range's once a
+/// person's move of its slider settles rather than at each step of a drag; at info Clear, and each turn of a toggle
+/// facet's switch, with whether it's on; and at notice the searchable list showing and going; each with the facet's
+/// identifier redacted. Never a title, an option or a value. Its parts write their own: the chips, slider, ratings and
+/// list their taps, the heading its Clear.
 ///
 /// Don't use it to show what's applied above results: that's a ``FilterBar``.
 ///
@@ -63,7 +70,7 @@ public struct FacetSection: View {
         let choice = selection.choice(for: facet)
         Group {
             if case .toggle = facet.kind {
-                Toggle(isOn: FacetSectionLook.isOn($selection, facet: facet)) {
+                Toggle(isOn: FacetSectionLook.isOn($selection, facet: facet, events: FacetSectionEvents(log: log))) {
                     facet.title
                         .textRole(.body)
                         .fixedSize(horizontal: false, vertical: true)
@@ -71,25 +78,23 @@ public struct FacetSection: View {
                 .textMarkRoom()
             } else {
                 VStack(alignment: .leading, spacing: metrics.spacing) {
-                    header(hasChoice: choice != nil)
+                    SectionHeader(
+                        facet.title,
+                        actionTitle: Text(KitWords.clear),
+                        actionName: FacetSectionLook.clearName(facet.title),
+                        focusesHeadingAfterAction: true,
+                        action: choice == nil ? nil : {
+                            FacetSectionLook.clear($selection, facet: facet, events: FacetSectionEvents(log: log))
+                        }
+                    )
                     control
                 }
             }
         }
         .onChange(of: choice) { _, _ in
+            // A range's choice changes with each step of a drag; its slider says once the person settles it.
+            guard FacetSectionLook.writesEachChange(of: facet) else { return }
             FacetSectionEvents(log: log).changed(facetID: facet.id)
-        }
-    }
-
-    /// The facet's title as a heading, with Clear while the facet has a choice.
-    @ViewBuilder
-    private func header(hasChoice: Bool) -> some View {
-        if hasChoice {
-            SectionHeader(facet.title, actionTitle: Text(KitWords.clear)) {
-                FacetSectionLook.clear($selection, facet: facet, events: FacetSectionEvents(log: log))
-            }
-        } else {
-            SectionHeader(facet.title)
         }
     }
 
@@ -102,9 +107,7 @@ public struct FacetSection: View {
             ChipGroup(
                 title: facet.title,
                 options: options,
-                selection: allowsMultiple
-                    ? .multiple(FacetSectionLook.chosenOptions($selection, facet: facet), limit: nil)
-                    : .single(FacetSectionLook.chosenOption($selection, facet: facet)),
+                selection: FacetSectionLook.optionSelection($selection, facet: facet, allowsMultiple: allowsMultiple),
                 layout: .wrapping,
                 accessory: EmptyView(),
                 showsTitle: false
@@ -112,18 +115,28 @@ public struct FacetSection: View {
         case let .range(bounds, step, format):
             RangeSlider(
                 title: facet.title,
-                selection: .range(FacetSectionLook.span($selection, facet: facet, bounds: bounds)),
+                selection: .range(
+                    FacetSectionLook.span($selection, facet: facet, bounds: bounds, step: step, format: format)
+                ),
                 bounds: FacetSectionLook.double(bounds.lowerBound)...FacetSectionLook.double(bounds.upperBound),
                 step: step.map(FacetSectionLook.double) ?? 0,
                 format: FacetValueStyle(format),
-                showsTitle: false
+                spokenFormat: FacetValueStyle(format, reading: .spoken),
+                showsTitle: false,
+                onAdjusted: { FacetSectionEvents(log: log).changed(facetID: facet.id) }
             )
         case .minimumRating(let maximum):
             ChoiceGroup(
                 title: facet.title,
                 options: FacetSectionLook.ratings(maximum: maximum).map(FacetRating.init),
                 selection: .single(FacetSectionLook.minimumRating($selection, facet: facet)),
-                row: { rating in FacetRatingRow(rating: rating.id, maximum: maximum) },
+                row: { rating in
+                    FacetRatingRow(
+                        rating: rating.id,
+                        maximum: maximum,
+                        words: Text(FacetSectionLook.andUpWords(rating.id))
+                    )
+                },
                 disabledReason: { _ in nil },
                 showsTitle: false
             )
@@ -139,18 +152,26 @@ struct FacetRating: Identifiable {
     let id: Int
 }
 
-/// A least rating's row: the symbols filled to it, which VoiceOver skips, then "4 and up".
-private struct FacetRatingRow: View {
+/// A least rating's row: the symbols filled to it, which VoiceOver skips, then its `words`, "4 and up". Side by side,
+/// and the words under the symbols at the accessibility text sizes, as the kit's side-by-side parts stack there, so
+/// neither is squeezed in a narrow row.
+struct FacetRatingRow: View {
     let rating: Int
     let maximum: Int
+    let words: Text
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
+        let layout = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: theme.spacing.small,
+            stackedSpacing: theme.spacing.xxSmall
+        )
+        layout {
             RatingIndicator(RatingSummary(average: Double(rating), count: 1, maximum: maximum), style: .symbols)
                 .viewAccessibility(.hidden)
-            Text(FacetSectionLook.andUpWords(rating))
+            words
                 .textRole(.body)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -168,10 +189,8 @@ private struct FacetListLink: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let summary = FacetSectionLook.summary(
-            chosen: FacetSectionLook.chosenOptions($selection, facet: facet).wrappedValue,
-            options: options
-        )
+        let chosen = FacetSectionLook.chosen(in: selection, facet: facet)
+        let summary = FacetSectionLook.summary(chosen: chosen, options: options)
         NavigationLink {
             FacetOptionList(facet: facet, options: options, allowsMultiple: allowsMultiple, selection: $selection)
         } label: {
@@ -204,26 +223,14 @@ struct FacetOptionList: View {
     @EnvironmentLog private var log
 
     var body: some View {
-        list
-            .padding(theme.spacing.medium)
-            .onAppear { FacetSectionEvents(log: log).listShown(facetID: facet.id) }
-            .onDisappear { FacetSectionEvents(log: log).listDismissed(facetID: facet.id) }
-    }
-
-    @ViewBuilder private var list: some View {
-        if allowsMultiple {
-            OptionSearchList(
-                title: facet.title,
-                options: options,
-                selection: .multiple(FacetSectionLook.chosenOptions($selection, facet: facet), limit: nil)
-            )
-        } else {
-            OptionSearchList(
-                title: facet.title,
-                options: options,
-                selection: .single(FacetSectionLook.chosenOption($selection, facet: facet))
-            )
-        }
+        OptionSearchList(
+            title: facet.title,
+            options: options,
+            selection: FacetSectionLook.optionSelection($selection, facet: facet, allowsMultiple: allowsMultiple)
+        )
+        .padding(theme.spacing.medium)
+        .onAppear { FacetSectionEvents(log: log).listShown(facetID: facet.id) }
+        .onDisappear { FacetSectionEvents(log: log).listDismissed(facetID: facet.id) }
     }
 }
 

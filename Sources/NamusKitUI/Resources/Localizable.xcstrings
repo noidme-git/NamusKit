@@ -803,7 +803,7 @@
       }
     },
     "%lld chosen" : {
-      "comment" : "Under the title of a long list people search and choose from, such as languages, in a filter or a preference: how many options in it are chosen, such as 3. Tapping it opens the list.",
+      "comment" : "How many options are chosen, such as 3 chosen: under the title of a long list people search and choose from, such as languages, in a filter or a preference, where tapping it opens the list; and VoiceOver's value for such a list, or a list of people to choose, where any number may be chosen. The one form is for a single option.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3890,6 +3890,35 @@
         }
       }
     },
+    "Clear %@" : {
+      "comment" : "VoiceOver's name for the Clear button beside a filter's title: Clear, then that title, such as Clear Colour. It clears what's chosen in that filter alone. Voice Control also answers to it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ साफ़ करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ஐ அழி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ క్లియర్ చేయి"
+          }
+        }
+      }
+    },
     "Clear all" : {
       "comment" : "The button that clears every choice at once: after the filters applied to results, which removes every one of them; or beside the title of a long list people search and choose from, such as languages, which clears every option chosen.",
       "localizations" : {
@@ -6665,7 +6694,7 @@
       }
     },
     "Move to cart" : {
-      "comment" : "The name of a button on a line the person saved for later, and of its VoiceOver action, that moves it back into their shopping cart.",
+      "comment" : "The name of a button on a line the person saved for later that moves it back into their shopping cart.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8133,6 +8162,35 @@
         }
       }
     },
+    "Quoting %@" : {
+      "comment" : "VoiceOver's name for a quote of an earlier post or message inside one that shares it with a comment: the quoted person's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quoting %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को उद्धृत करते हुए"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ இன் மேற்கோள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ను ఉల్లేఖిస్తూ"
+          }
+        }
+      }
+    },
     "Rated %@ out of %@" : {
       "comment" : "VoiceOver's reading of a rating: its average, then the highest on the scale: Rated 4.3 out of 5.",
       "localizations" : {
@@ -8916,37 +8974,8 @@
         }
       }
     },
-    "Save" : {
-      "comment" : "The name of a button, a toggle or an action that keeps something: the button that saves a message being edited; and, on a product's card, the heart that saves the product among the person's saved ones, as a wishlist does, which VoiceOver also offers as an action.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "सहेजें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "சேமி"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "సేవ్ చేయండి"
-          }
-        }
-      }
-    },
     "Save for later" : {
-      "comment" : "The name of a button on a line of a shopping cart, and of its VoiceOver action, that moves the line out of the cart into a list the person keeps to buy later.",
+      "comment" : "The name of a button on a line of a shopping cart that moves the line out of the cart into a list the person keeps to buy later.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11844,6 +11873,35 @@
         }
       }
     },
+    "call-template.return-to-call" : {
+      "comment" : "The name of a small tile showing a call in progress, such as its video, in a corner of the screen: activating it makes the call full screen again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to call"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कॉल पर लौटें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அழைப்புக்குத் திரும்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కాల్‌కు తిరిగి వెళ్ళు"
+          }
+        }
+      }
+    },
     "cart-line.remove" : {
       "comment" : "The name of a button and an action that take a line out of a cart, or out of the list saved for later: a quantity stepper's trash button at the lowest quantity, and a cart row's Remove button, which VoiceOver also offers as an action.",
       "localizations" : {
@@ -12077,7 +12135,7 @@
       }
     },
     "content-kind.photo" : {
-      "comment" : "A photo, as its thumbnail in a conversation, a quote of one or a list row names it.",
+      "comment" : "A photo, as its thumbnail in a conversation, a quote of one or a list row names it, and as VoiceOver names a photo shown full screen that has no words of its own.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12656,6 +12714,35 @@
         }
       }
     },
+    "form-template.problem %@ %@" : {
+      "comment" : "A line of the list at the top of a form people tried to save, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        }
+      }
+    },
     "form-template.problems %lld" : {
       "comment" : "The heading of a list at the top of a form people tried to save, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
       "localizations" : {
@@ -13139,6 +13226,35 @@
         }
       }
     },
+    "product-card.save" : {
+      "comment" : "The name of the heart on a product's card, and of its menu item and VoiceOver action, that keeps the product among the person's saved products, as a wishlist does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
     "profile-tile.new" : {
       "comment" : "A badge over the photo on a person's tile in a grid of profiles: the person using the app hasn't seen this profile there yet. An adjective, as in a new match.",
       "localizations" : {
@@ -13193,6 +13309,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఆడియో రికార్డ్ చేస్తున్నారు…"
+          }
+        }
+      }
+    },
+    "send-button.save" : {
+      "comment" : "The name of the button, and its VoiceOver action, that keeps the changes to a message being edited, where the send button is while there's no edit.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
           }
         }
       }
@@ -13657,6 +13802,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ అప్‌డేట్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "template-stage.show-controls" : {
+      "comment" : "The name of a button covering a full-screen video, such as a video call's, while its controls are hidden: activating it shows the controls again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show controls"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नियंत्रण दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கட்டுப்பாடுகளைக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నియంత్రణలను చూపించు"
           }
         }
       }

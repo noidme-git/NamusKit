@@ -99,11 +99,16 @@ struct SkeletonAccessibility: Equatable {
 
     /// "Loading": what VoiceOver reads for a view shown as placeholders.
     static var label: ViewAccessibility.Words {
-        .kit(LocalizedStringResource(
+        .kit(loadingWords)
+    }
+
+    /// "Loading", the words of ``label``: also what a control adds to the label of an image of its own that loads.
+    static var loadingWords: LocalizedStringResource {
+        LocalizedStringResource(
             "Loading",
             bundle: #bundle,
             comment: "VoiceOver's reading of content shown as placeholders while it loads."
-        ))
+        )
     }
 }
 

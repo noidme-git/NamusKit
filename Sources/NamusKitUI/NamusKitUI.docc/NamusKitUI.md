@@ -32,7 +32,7 @@ Templates lay out whole screens from slots the app fills: ``ListTemplate``, ``Gr
 ``ContentPhase`` the app gives it (placeholders while loading, the app's empty and failure content, and while offline
 the content it last had under a bar that says so) and lays its columns out with the theme's ``Theme/Layout``: one column
 on a phone and at accessibility text sizes, a side column beside the main one on a wide screen. Others take the screen
-for one purpose: ``OutcomeTemplate`` says how something people asked for went, by its ``OutcomeStatus``, and
+for one purpose: ``OutcomeTemplate`` says how something people asked for went, by its ``OutcomeStatus``,
 ``SignInTemplate`` signs people in with an identifier and a code, ``CallTemplate`` lays out a call over its video,
 ``DiscoveryTemplate`` lays out a deck of cards people swipe through, ``ConversationTemplate`` keeps a
 conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
@@ -612,7 +612,7 @@ it's made of and what uses it.
 - ``SecurityCodeCard``
 - ``ThemePicker``
 
-### Organisms: shopping
+### Organisms: products, carts, delivery and reviews
 
 - ``ProductCard``
 - ``ProductCardStyle``
@@ -674,6 +674,7 @@ it's made of and what uses it.
 
 - ``PlacePickerTemplate``
 - ``PlacePickerProxy``
+- ``PlacePickerList``
 
 ### Templates: calls
 

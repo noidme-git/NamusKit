@@ -73,6 +73,6 @@ public struct VoiceClipPlayerTokens: Sendable, Hashable {
 
     /// How far a swipe or an arrow key moves the position, in whole seconds: at least one.
     var resolvedSkipSeconds: Int {
-        max(Int(TokenSafety.seconds(skipInterval ?? .seconds(5)).rounded()), 1)
+        TokenSafety.skipSeconds(skipInterval)
     }
 }

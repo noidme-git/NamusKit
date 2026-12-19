@@ -9,7 +9,8 @@ extension LogCoverageTests {
         let options = [
             FilterFacet.Option(id: appText, title: Text(verbatim: appText), isExclusive: true),
             FilterFacet.Option(id: "b", title: Text(verbatim: appText), searchTerms: [appText]),
-            FilterFacet.Option(id: "c", title: Text(verbatim: appText), searchTerms: [appText])
+            FilterFacet.Option(id: "c", title: Text(verbatim: appText), searchTerms: [appText]),
+            FilterFacet.Option(id: "d", title: Text(verbatim: appText))
         ]
         func list(_ chosen: Set<String>) -> some View {
             OptionSearchList(
@@ -34,7 +35,8 @@ extension LogCoverageTests {
         SearchableChoiceListLook.toggle("c", at: 2, selection: capped, options: options, events: events)
         SearchableChoiceListLook.clearAll(.multiple(full.binding, limit: nil), events: events)
         return [
-            Written(.notice, "shown count=3"),
+            Written(.notice, "shown count=4"),
+            Written(.warning, "unsearchable count=1"),
             Written(.debug, "nothingFound"),
             Written(.debug, "chosenCount count=2"),
             Written(.info, "toggled index=2 isOn=true"),
@@ -52,7 +54,12 @@ extension LogCoverageTests {
     /// what it writes.
     static func drivePeoplePicker(_ log: Log) -> [Written] {
         let people = [
-            PeoplePicker.Person(id: appText, name: appText, detail: Text(verbatim: appText), searchTerms: [appText]),
+            PeoplePicker.Person(
+                id: appText,
+                name: appText,
+                detail: Text(verbatim: appText),
+                otherSearchTerms: [appText]
+            ),
             PeoplePicker.Person(id: "b", name: appText, photo: ImageReference(id: appText))
         ]
         func picker(_ chosen: Set<String>) -> some View {
@@ -98,7 +105,11 @@ extension LogCoverageTests {
             lastItem: .init(excerpt: Text(verbatim: appText), author: Text(verbatim: appText), date: .now),
             unreadCount: 2
         )
-        _ = Stage(ThreadRow(thread, actions: Set(ThreadAction.allCases)) {}.frame(width: 360).log(log))
+        _ = Stage(
+            ThreadRow(thread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
+                .frame(width: 360)
+                .log(log)
+        )
         let events = ThreadRowEvents(log: log)
         ThreadRowLook.open(appText, events: events) {}
         ThreadRowLook.perform(.archive, from: .swipe, events: events) { _ in }

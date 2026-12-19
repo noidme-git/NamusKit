@@ -3,7 +3,8 @@ import SwiftUI
 
 /// What a review's row reads as, the rating and the count it shows, what its Helpful and Report do, and its words.
 ///
-/// Pure value code but ``helpful(_:id:events:)`` and ``report(id:events:handler:)``, which write to the log.
+/// Pure value code but ``helpful(_:id:events:)``, ``report(id:events:handler:)`` and
+/// ``open(_:of:onPlayVideo:events:showPhotos:)``, which write to the log.
 enum ReviewRowLook {
     /// What the row shows for reporting the review.
     enum ReportOffer: Equatable {
@@ -26,7 +27,7 @@ enum ReviewRowLook {
     /// How many people the review helped, as the row shows it: the others, never fewer than none, and the person
     /// reading while their Helpful is on.
     static func helpfulCount(of review: ReviewSummary, isHelpful: Bool) -> Int {
-        max(review.helpfulCount, 0) + (isHelpful ? 1 : 0)
+        max(review.otherHelpfulCount, 0) + (isHelpful ? 1 : 0)
     }
 
     /// What the row shows for reporting: "Reported" once the person has reported the review, a Report button where
@@ -53,6 +54,28 @@ enum ReviewRowLook {
     static func report(id: String, events: ReviewRowEvents, handler: () -> Void) {
         events.reportTapped(id: id)
         handler()
+    }
+
+    /// What a tap on the review's photo at `index` does, by the item's one rule, as a gallery's page does
+    /// (``GalleryItem/opening(canPlayVideo:)``): a video the app plays is written and asked of `onPlayVideo`; a photo,
+    /// or a video the app doesn't play, is written and shows the photos full screen from it, through `showPhotos`.
+    /// Each is written with the review's identifier redacted. An index past the review's photos opens nothing.
+    static func open(
+        _ index: Int,
+        of review: ReviewSummary,
+        onPlayVideo: ((Int) -> Void)?,
+        events: ReviewRowEvents,
+        showPhotos: (Int) -> Void
+    ) {
+        guard review.photos.indices.contains(index) else { return }
+        switch review.photos[index].opening(canPlayVideo: onPlayVideo != nil) {
+        case .playVideo:
+            events.videoTapped(id: review.id, index: index)
+            onPlayVideo?(index)
+        case .showFullScreen:
+            events.photoOpened(id: review.id, index: index)
+            showPhotos(index)
+        }
     }
 
     /// "Helpful": the chip a person turns on when a review helped them.
@@ -101,9 +124,9 @@ enum ReviewRowLook {
     }
 }
 
-/// What a review's row writes to the log, under "ui.review-row": a person turning Helpful on or off, opening a photo
-/// and reporting the review, each with the review's identifier redacted. Never its words, its writer or its photos; its
-/// parts write their own.
+/// What a review's row writes to the log, under "ui.review-row": a person turning Helpful on or off, opening a photo,
+/// asking to play a video and reporting the review, each with the review's identifier redacted. Never its words, its
+/// writer or its photos; its parts write their own.
 struct ReviewRowEvents {
     private let log: Log
 
@@ -125,6 +148,11 @@ struct ReviewRowEvents {
         log.info("photoOpened review=\(redacted: id) index=\(index)")
     }
 
+    /// A person asked to play the video at `index` of the review `id`.
+    func videoTapped(id: String, index: Int) {
+        log.info("videoTapped review=\(redacted: id) index=\(index)")
+    }
+
     /// A person tapped Report on the review `id`.
     func reportTapped(id: String) {
         log.info("reportTapped review=\(redacted: id)")
@@ -135,7 +163,7 @@ struct ReviewRowEvents {
 struct ReviewRowMetrics: Hashable {
     /// The space between the row's parts: its heading, its words, its photos and its buttons.
     let spacing: CGFloat
-    /// The side of each of its photos.
+    /// The side of each of its photos, never under the minimum tap area.
     let photoSide: CGFloat
     /// The space between its photos.
     let photoSpacing: CGFloat
@@ -143,7 +171,7 @@ struct ReviewRowMetrics: Hashable {
     /// The metrics of a row with `tokens` in `theme`.
     init(_ tokens: ReviewRowTokens, in theme: ResolvedTheme) {
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
-        photoSide = TokenSafety.spacing(tokens.photoSide, in: theme, standard: theme.sizes.controlSide(.large))
+        photoSide = ThumbnailStripLook.side(tokens.photoSide, in: theme)
         photoSpacing = TokenSafety.spacing(tokens.photoSpacing, in: theme, standard: theme.spacing.xSmall)
     }
 }

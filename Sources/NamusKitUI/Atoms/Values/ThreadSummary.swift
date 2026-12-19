@@ -82,7 +82,7 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
     /// Whether the person pinned the conversation to the top.
     public var isPinned: Bool
     /// Whether the other person is around. In a group, the app passes ``Presence/composing(_:)`` while a member is
-    /// composing, and the row shows nothing else.
+    /// composing, which the row shows in words, and nothing else: a group's picture never shows a presence.
     public var presence: Presence
 
     /// Creates a conversation's summary.
@@ -141,10 +141,9 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
         shownUnreadCount > 0 || isMarkedUnread
     }
 
-    /// The presence the views show: a group shows only a member composing, since a group is never online itself.
-    var shownPresence: Presence {
-        guard isGroup else { return presence }
-        if case .composing = presence { return presence }
-        return .hidden
+    /// The presence the picture shows: the other person's, with its dot while they're online or composing; none for a
+    /// group, which is never online itself, so a member composing shows only in words on the row's second line.
+    var avatarPresence: Presence {
+        isGroup ? .hidden : presence
     }
 }

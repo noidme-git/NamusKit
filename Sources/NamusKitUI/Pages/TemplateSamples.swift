@@ -181,7 +181,7 @@ struct TemplateSampleView: View {
             FormTemplate(
                 focus: $focus,
                 fields: [TemplateSampleField.name, .email],
-                problems: [FormProblem(TemplateSampleField.email, Self.emailProblem)],
+                problems: [FormProblem(TemplateSampleField.email, name: Text(verbatim: "Email"), Self.emailProblem)],
                 hasChanges: true
             ) {
                 Section {
@@ -322,7 +322,7 @@ extension TemplateSampleView {
                 Text(verbatim: ["Are we still on for tonight?", "Yes, at eight", "See you there"][item])
                     .frame(maxWidth: .infinity, alignment: item.isMultiple(of: 2) ? .leading : .trailing)
             } banners: {
-                Text(verbatim: "Not in your contacts")
+                Banner(String("Not in your contacts"), systemImage: "person.fill.questionmark")
             } composer: {
                 Text(verbatim: "Message")
             }
@@ -419,12 +419,16 @@ extension TemplateSampleView {
             } search: {
                 SearchField(String("Search for a place"), text: .constant(""))
             } currentLocation: { picker in
-                PlaceRow(String("Send your current location"), index: 0, isCurrentLocation: true) { picker.choose(0) }
+                PlaceRow(String("Send your current location"), index: 0, isCurrentLocation: true) {
+                    picker.choose(0, in: .current)
+                }
             } places: { picker in
-                PlaceRow(String("Cafe Madras"), address: Text(verbatim: "Matunga East"), index: 1) { picker.choose(1) }
+                PlaceRow(String("Corner Café"), address: Text(verbatim: "Market Street"), index: 0) {
+                    picker.choose(0, in: .nearby)
+                }
             } bar: { picker in
                 ActionBar(
-                    primary: BarAction(Text(verbatim: "Send This Location")) { picker.choose(0) },
+                    primary: BarAction(Text(verbatim: "Send This Location")) { picker.choose(0, in: .current) },
                     secondary: BarAction(Text(verbatim: "Share Live Location")) { picker.chooseLiveLength(0) }
                 )
             } recentre: {}

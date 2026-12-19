@@ -146,10 +146,7 @@ extension LogCoverageTests {
         events.keptToNewest(isOn: false)
         events.jumped(target: .newest)
         events.keptToNewest(isOn: true)
-        var paging = TemplatePaging()
-        if let request = paging.request(at: 2) {
-            events.loadMoreRequested(request: request)
-        }
+        TemplatePager().endAppeared(count: 0, loadMore: {}, events: events)
         return [
             Written(.notice, "appeared phase=loading"),
             Written(.notice, "phaseChanged phase=loaded"),
@@ -190,8 +187,8 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``LockTemplate``, then gone; then taps to unlock, and ends an unlock unlocked, one refused and one
-    /// failed, through the seams its button and its unlock call.
+    /// Draws a ``LockTemplate``, then gone; then taps to unlock, and ends an unlock unlocked, a passcode and a face
+    /// refused, and one failed, through the seams its button and its unlock call.
     static func driveLockTemplate(_ log: Log) -> [Written] {
         func lock(isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
@@ -209,7 +206,9 @@ extension LogCoverageTests {
         let events = LockTemplateEvents(log: log)
         _ = LockTemplateLook.start(.biometrics, isTapped: true, isUnlocking: false, events: events)
         events.unlocked(.biometrics)
-        _ = LockTemplateLook.failures(after: .refused, from: 0, events: events)
+        _ = LockTemplateLook.Refusals()
+            .after(.refused, of: .passcode, events: events)
+            .after(.refused, of: .biometrics, events: events)
         events.unlockFailed(.passcode, LockTestFailure.unavailable)
         return [
             Written(.notice, "appeared phase=loaded"),
@@ -217,13 +216,14 @@ extension LogCoverageTests {
             Written(.notice, "disappeared"),
             Written(.info, "unlockTapped method=biometrics"),
             Written(.info, "unlocked method=biometrics"),
-            Written(.warning, "failedAttempt count=1"),
+            Written(.warning, "failedAttempt method=passcode count=1"),
+            Written(.warning, "failedAttempt method=biometrics count=1"),
             Written(.error, "unlockFailed method=passcode error=LockTestFailure.unavailable")
         ]
     }
 
-    /// Draws a ``ShareCodeTemplate``, then gone; then taps share and scan, and confirms a reset, through the seams its
-    /// buttons and its dialog call.
+    /// Draws a ``ShareCodeTemplate``, then gone; then taps share and scan, confirms a reset and fails one, through the
+    /// seams its buttons and its dialog call.
     static func driveShareCodeTemplate(_ log: Log) -> [Written] {
         func shareCode(isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
@@ -241,13 +241,15 @@ extension LogCoverageTests {
         let events = ShareCodeTemplateEvents(log: log)
         ShareCodeTemplateLook.run(.share, events: events) {}
         ShareCodeTemplateLook.run(.scan, events: events) {}
-        ShareCodeTemplateLook.confirmReset(events: events) {}
+        ShareCodeTemplateLook.reset(HeldValue(false).binding, events: events) {}
+        events.resetFailed(ShareCodeTestFailure.offline)
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared"),
             Written(.info, "shareTapped"),
             Written(.info, "scanTapped"),
-            Written(.info, "resetConfirmed")
+            Written(.info, "resetConfirmed"),
+            Written(.error, "resetFailed error=ShareCodeTestFailure.offline")
         ]
     }
 
@@ -299,14 +301,14 @@ extension LogCoverageTests {
         let stage = Stage(picker())
         stage.show(picker(isShown: false))
         let events = PlacePickerTemplateEvents(log: log)
-        let proxy = PlacePickerProxy(isSearching: false, events: events, choose: { _ in }, chooseLiveLength: { _ in })
-        proxy.choose(2)
+        let proxy = PlacePickerProxy(events: events, choose: { _, _ in }, chooseLiveLength: { _ in })
+        proxy.choose(2, in: .nearby)
         proxy.chooseLiveLength(1)
         PlacePickerTemplateLook.recentre(events: events) {}
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared"),
-            Written(.info, "placeChosen index=2"),
+            Written(.info, "placeChosen list=nearby index=2"),
             Written(.info, "liveLengthChosen index=1"),
             Written(.info, "recentred")
         ]

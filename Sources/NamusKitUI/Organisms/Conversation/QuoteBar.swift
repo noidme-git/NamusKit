@@ -20,7 +20,8 @@ import SwiftUI
 /// - Interactions: the close button, or VoiceOver's activation of it, runs `onClose`.
 ///
 /// VoiceOver reads the quote as one element that only shows, "Replying to Ada", "Editing" or "Commenting on Ada",
-/// then the excerpt or the word for what it quotes; then the close button, named for what it cancels. Its padding
+/// then the excerpt or the word for what it quotes, and its thumbnail's state, with "Try Again" once the thumbnail
+/// failed to load, as a quote that only shows reads; then the close button, named for what it cancels. Its padding
 /// comes from ``QuoteBarTokens`` and the quote's lengths from ``QuoteBlockTokens``; the close button sits at the
 /// trailing edge, mirrored in right-to-left languages, and the words wrap at the largest text sizes.
 ///
@@ -60,14 +61,26 @@ public struct QuoteBar: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.imageLoader) private var loader
     @EnvironmentLog private var log
+    /// Where the thumbnail's load is, as the thumbnail reports it.
+    @State private var thumbnailStage = LoadedImageStage.loading
+    /// The times VoiceOver's "Try Again" asked to load the thumbnail again.
+    @State private var retries = 0
 
     /// The bar.
     public var body: some View {
         let metrics = QuoteBarMetrics(theme.components.quoteBar, in: theme)
         HStack(alignment: .center, spacing: metrics.padding) {
-            QuoteBlockContent(quote: quote, surface: .bar)
-                .viewAccessibility(QuoteBarLook.quoteAccessibility(quote, kind: kind))
+            // Nothing in the quote takes a tap, so a thumbnail that failed keeps its own button to try again.
+            QuoteBlockContent(quote: quote, surface: .bar, thumbnailFailure: .retry, retries: retries)
+                .hearsLoadedImage($thumbnailStage)
+                .viewAccessibility(QuoteBarLook.quoteAccessibility(quote, kind: kind, thumbnail: thumbnailReading)) {
+                    (action: QuoteBlockLook.Action) in
+                    if action == .retry {
+                        LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
+                    }
+                }
             IconButton(QuoteBarLook.closeTitle(kind), systemImage: "xmark") {
                 QuoteBarLook.close(kind, events: QuoteBarEvents(log: log), onClose: onClose)
             }
@@ -76,17 +89,28 @@ public struct QuoteBar: View {
         .frame(maxWidth: .infinity)
         .surface(SurfaceRequest(role: .bar))
     }
+
+    /// The thumbnail, as VoiceOver reads it in the quote's element; nil for a quote without one.
+    private var thumbnailReading: LoadedImageReading? {
+        guard case .available(_, _, let thumbnail?) = quote.content else { return nil }
+        return LoadedImageReading(thumbnailStage, of: thumbnail, hasLoader: loader != nil)
+    }
 }
 
 /// What the bar shows and says: the words for each kind, and what its close button does.
 enum QuoteBarLook {
-    /// What VoiceOver hears of the quote in the bar: one element that only shows, naming what the bar is for and who
-    /// is quoted, then the excerpt or the word for what it quotes.
-    static func quoteAccessibility(_ quote: QuoteSummary, kind: QuoteBar.Kind) -> ViewAccessibility {
-        ViewAccessibility(
-            element: .ignoringParts,
-            label: .words(.given(label(kind, author: quote.author))),
-            value: QuoteBlockLook.value(of: quote.content)
+    /// What VoiceOver hears of the quote in the bar, with its `thumbnail` as it reads: the quote's own reading, as one
+    /// element that only shows, named for what the bar is for and who is quoted.
+    static func quoteAccessibility(
+        _ quote: QuoteSummary,
+        kind: QuoteBar.Kind,
+        thumbnail: LoadedImageReading? = nil
+    ) -> ViewAccessibility {
+        QuoteBlockLook.accessibility(
+            quote,
+            relation: .custom(label(kind, author: quote.author)),
+            isTappable: false,
+            thumbnail: thumbnail
         )
     }
 
@@ -94,7 +118,7 @@ enum QuoteBarLook {
     static func label(_ kind: QuoteBar.Kind, author: Text) -> Text {
         switch kind {
         case .reply:
-            QuoteBlockLook.label(author: author)
+            QuoteBlockLook.label(.reply, author: author)
         case .edit:
             Text(
                 "Editing",

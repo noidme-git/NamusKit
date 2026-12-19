@@ -22,6 +22,8 @@ struct ThemeLayoutTests {
         ))
         #expect(layout.sideColumnWidth == 320)
         #expect(layout.regularMinimumWidth == 600)
+        #expect(layout.panelShare == 0.5)
+        #expect(layout.stackedPanelShare == 0.75)
         #expect(layout[.compact] == layout.compact)
         #expect(layout[.regular] == layout.regular)
     }
@@ -111,6 +113,19 @@ struct ThemeLayoutTests {
         var changed = Theme.glass
         changed.layout = layout
         #expect(changed == theme)
+    }
+
+    @Test("A panel takes its share, a larger one at accessibility text sizes, kept from 0 to 1 whatever the theme says")
+    func panelShares() {
+        #expect(Theme.Layout.standard.panelShare(stacksContent: false) == 0.5)
+        #expect(Theme.Layout.standard.panelShare(stacksContent: true) == 0.75)
+        var layout = Theme.Layout.standard
+        layout.panelShare = -0.2
+        layout.stackedPanelShare = 1.5
+        #expect(layout.panelShare(stacksContent: false) == 0)
+        #expect(layout.panelShare(stacksContent: true) == 1)
+        layout.panelShare = .nan
+        #expect(layout.panelShare(stacksContent: false) == 1)
     }
 
     @Test("A negative margin or gutter is drawn as none, and a grid still takes one column")

@@ -140,19 +140,19 @@ extension FilterBar where Sort == EmptyView {
     }
 }
 
+/// What tells one of a filter bar's tokens from the others: its facet and its option, kept apart. Joined into one
+/// string, a facet "size" with an option "eu.42" and a facet "size.eu" with an option "42" would be one token.
+struct FilterBarTokenID: Hashable {
+    /// The facet it filters by.
+    let facetID: String
+    /// The option chosen, or nil for a facet of another kind.
+    let optionID: String?
+}
+
 /// Which tokens a filter bar shows, what VoiceOver hears of it, and what its buttons do.
 enum FilterBarLook {
     /// One filter that applies, as a token: an option chosen, or a facet with a choice of another kind.
     struct Token: Identifiable {
-        /// What tells one token from the others: its facet and its option, kept apart. Joined into one string, a
-        /// facet "size" with an option "eu.42" and a facet "size.eu" with an option "42" would be one token.
-        struct ID: Hashable {
-            /// The facet it filters by.
-            let facetID: String
-            /// The option chosen, or nil for a facet of another kind.
-            let optionID: String?
-        }
-
         /// The facet it filters by.
         let facetID: String
         /// The option chosen, or nil for a facet of another kind.
@@ -161,8 +161,8 @@ enum FilterBarLook {
         let title: Text
 
         /// Its facet and option, which no other token of the bar shares.
-        var id: ID {
-            ID(facetID: facetID, optionID: optionID)
+        var id: FilterBarTokenID {
+            FilterBarTokenID(facetID: facetID, optionID: optionID)
         }
     }
 

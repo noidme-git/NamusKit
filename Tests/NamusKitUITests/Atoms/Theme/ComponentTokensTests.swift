@@ -62,6 +62,23 @@ struct ComponentTokensTests {
         #expect(TokenSafety.length(.nan) == 0)
     }
 
+    @Test("A duration is read in seconds, with any fraction, never below 0", arguments: [
+        (Duration.seconds(2), 2.0), (.milliseconds(1_500), 1.5), (.milliseconds(12_500), 12.5), (.zero, 0.0),
+        (.seconds(-1), 0.0)
+    ])
+    func seconds(duration: Duration, seconds: Double) {
+        #expect(abs(TokenSafety.seconds(duration) - seconds) < 1e-9)
+    }
+
+    @Test("A player's step is its tokens' interval in whole seconds: five where none is given, and never below one")
+    func skipSeconds() {
+        #expect(TokenSafety.skipSeconds(nil) == 5)
+        #expect(TokenSafety.skipSeconds(.seconds(10)) == 10)
+        #expect(TokenSafety.skipSeconds(.milliseconds(2_600)) == 3)
+        #expect(TokenSafety.skipSeconds(.zero) == 1)
+        #expect(TokenSafety.skipSeconds(.seconds(-4)) == 1)
+    }
+
     // MARK: - Icon buttons
 
     @Test("An icon button's tokens change its widths, symbol and shape; the density and Dynamic Type still apply")
@@ -146,9 +163,16 @@ struct ComponentTokensTests {
     /// of one was neither merged nor logged, with nothing to say so.
     @Test("Every component's tokens are registered once, by their property's name, in the order they're declared")
     func registry() {
-        let declared = Mirror(reflecting: Theme.Components()).children.compactMap(\.label)
+        let declared = Mirror(reflecting: Theme.Components()).children.map { child in
+            (label: child.label ?? "", type: type(of: child.value))
+        }
         #expect(declared.count > 0)
-        #expect(Theme.Components.registry.map(\.name) == declared)
+        #expect(Theme.Components.registry.map(\.name) == declared.map(\.label))
+        // Each component's tokens are a type of their own, so the type a key path reads names the one property it is.
+        #expect(Set(declared.map { ObjectIdentifier($0.type) }).count == declared.count)
+        for (entry, property) in zip(Theme.Components.registry, declared) {
+            #expect(type(of: entry.tokens).valueType == property.type, "\(entry.name) is paired with its own tokens")
+        }
     }
 
     @Test("A registered component merges its own tokens and no other's, and is named where they differ")

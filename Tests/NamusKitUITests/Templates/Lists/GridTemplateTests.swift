@@ -45,14 +45,73 @@ struct GridTemplateTests {
         #expect(written.map(\.message) == ["columns count=2", "columns count=4"])
     }
 
+    @Test("Filters the app leaves empty pin no bar: the cards draw where they do with no filters")
+    func emptyFilters() throws {
+        let showsFilters = false
+        let filtered = GridTemplate {
+            TemplateDrawing.bar(ComponentDirection.red)
+        } filters: {
+            if showsFilters {
+                Text(verbatim: "Size")
+            }
+        }
+        .frame(width: 390, height: 640)
+        let plain = GridTemplate {
+            TemplateDrawing.bar(ComponentDirection.red)
+        }
+        .frame(width: 390, height: 640)
+        let card = try #require(try TemplateDrawing.draw(plain).rowSpan(showing: ComponentDirection.red))
+        #expect(try TemplateDrawing.draw(filtered).rowSpan(showing: ComponentDirection.red) == card)
+    }
+
+    @Test("At accessibility text sizes the filters scroll with the cards, where the first card would start")
+    func filtersScrollAtLargeText() throws {
+        func grid(showsFilters: Bool) -> some View {
+            GridTemplate {
+                TemplateDrawing.bar(ComponentDirection.red)
+            } filters: {
+                if showsFilters {
+                    TemplateDrawing.bar(ComponentDirection.blue)
+                }
+            }
+            .frame(width: 390, height: 640)
+            .environment(\.dynamicTypeSize, .accessibility5)
+        }
+        let plain = try TemplateDrawing.draw(grid(showsFilters: false))
+        let filtered = try TemplateDrawing.draw(grid(showsFilters: true))
+        let card = try #require(plain.rowSpan(showing: ComponentDirection.red))
+        let filters = try #require(filtered.rowSpan(showing: ComponentDirection.blue))
+        #expect(filters.lowerBound == card.lowerBound)
+    }
+
+    #if os(macOS)
+    @Test(
+        "At accessibility text sizes, with no cards to show, the filters lead the placeholder or the app's content",
+        arguments: [ContentPhase.loading, .empty, .failed]
+    )
+    func filtersStayWithoutCards(phase: ContentPhase) throws {
+        let grid = GridTemplate(phase: phase) {
+            Text(verbatim: "Card")
+        } filters: {
+            TemplateDrawing.bar(ComponentDirection.blue)
+        } empty: {
+            TemplateDrawing.bar(ComponentDirection.red)
+        } failure: {
+            TemplateDrawing.bar(ComponentDirection.red)
+        }
+        .environment(\.dynamicTypeSize, .accessibility5)
+        let pixels = try TemplateDrawing.drawInWindow(grid, size: CGSize(width: 390, height: 640))
+        try TemplateDrawing.expectFiltersLead(pixels, in: phase)
+    }
+    #endif
+
     @Test("A card is the width between the margins, less the gutters, shared by the columns")
     func cardWidth() {
         let phone = TemplateArrangement(
             width: 390,
             sizeClass: .compact,
             layout: .standard,
-            stacksContent: false,
-            hasSideColumn: false
+            stacksContent: false
         )
         // 390 - 32 - 12 = 346, in two columns.
         #expect(GridTemplateLook.cardWidth(phone) == 173)
@@ -61,8 +120,7 @@ struct GridTemplateTests {
             width: 390,
             sizeClass: .compact,
             layout: .standard,
-            stacksContent: true,
-            hasSideColumn: false
+            stacksContent: true
         )
         #expect(GridTemplateLook.cardWidth(stacked) == 358)
         #expect(GridTemplateLook.columns(stacked).count == 1)
