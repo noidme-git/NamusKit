@@ -24,9 +24,10 @@ import SwiftUI
 /// - Made of: the label in the control-label text look and the tone's text colour, the theme's focus ring and press.
 /// - Used by: ``Banner``'s actions, ``CartRow``'s buttons, ``CompletenessCard``'s next step, ``CooldownButton``,
 ///   ``DeliveryCheck``'s Change, ``ExpandableText``, ``FilterBar``'s Clear all, ``Footnote``'s buttons,
-///   ``InlineNotice``'s action, ``LocationCard``'s Stop sharing,
+///   ``FormTemplate``'s summary of what to fix, ``InlineNotice``'s action, ``LocationCard``'s Stop sharing,
 ///   ``OptionSearchList``'s and ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code,
-///   ``PollCard``'s View votes, ``ReviewRow``'s Report, ``SectionHeader``, ``SharedContactCard``'s actions,
+///   ``PollCard``'s View votes, ``ReviewRow``'s Report, ``SectionHeader``, ``ShareCodeTemplate``'s reset,
+///   ``SharedContactCard``'s actions,
 ///   ``PromotionList``'s View terms,
 ///   ``QuestionAnswerRow``'s See all, Answer and Report,
 ///   ``ShipmentTimeline``'s help, ``VariantPicker``'s size chart, and an app's actions inside content.

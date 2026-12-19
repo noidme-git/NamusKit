@@ -19,21 +19,24 @@ extension View {
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
-    ///   ``DeliveryCheck``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``, ``FileCard``,
-    ///   ``Footnote``, ``FormField``, ``GatedContent``, ``LinkCard``, ``ListRow``, ``LocationCard``,
+    ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
+    ///   ``FileCard``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``,
+    ///   ``ListRow``, ``LocationCard``,
     ///   ``InstallmentPlanPicker``,
     ///   ``MatchBreakdown``, ``MatchHighlightText``,
     ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
-    ///   ``OptionSearchList``, ``OriginalPriceText``, ``ParticipantGrid``, ``PaymentMethodRow``, ``PeoplePicker``,
-    ///   ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``, ``PreferenceForm``,
-    ///   ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``, ``ProfileTile``,
+    ///   ``OptionSearchList``, ``OriginalPriceText``, ``OutcomeTemplate``, ``ParticipantGrid``, ``PaymentMethodRow``,
+    ///   ``PeoplePicker``, ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``,
+    ///   ``PreferenceForm``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``,
+    ///   ``ProfileTile``,
     ///   ``PromotionList``,
     ///   ``QuestionAnswerRow``,
     ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
     ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
-    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SectionHeader``, ``SharedContactCard``,
-    ///   ``ShipmentTimeline``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``, ``StockStatusText``,
-    ///   ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an app's own text.
+    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``,
+    ///   ``SettingsTemplate``, ``SharedContactCard``, ``ShipmentTimeline``, ``SignInTemplate``, ``SortMenu``,
+    ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``,
+    ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

@@ -94,6 +94,15 @@ WindowGroup {
 }
 ```
 
+### Screens
+
+A screen's ``ContentPhase`` says where its content is: loading, loaded, empty, failed, or offline with the date it
+was last updated. The app's data source works it out and hands it to a template, which draws placeholders, the app's
+own empty and failure content, or a bar saying it's offline over the content it last had. An ``OutcomeStatus`` says
+where something people asked for stands, such as a payment: done, failed, or pending until the app's server knows.
+A ``SignInStep`` says where a sign-in is, and a ``SignInRejection`` why the app refused a step. A ``CallPhase``
+says where a call is, from its first ring to its end. An ``UnlockMethod`` says how people unlock an app's lock.
+
 ### Honest values
 
 Some values carry the rules of an honest interface in their shape. ``ProductSummary`` has no default for
@@ -190,3 +199,12 @@ they change.
 - ``ValidationMessage``
 - ``GateState``
 - ``GateReason``
+
+### Screens
+
+- ``ContentPhase``
+- ``OutcomeStatus``
+- ``SignInStep``
+- ``SignInRejection``
+- ``CallPhase``
+- ``UnlockMethod``

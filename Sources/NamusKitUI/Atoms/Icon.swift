@@ -28,8 +28,9 @@ import SwiftUI
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
 ///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,
-///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``ParticipantTile``, ``PermissionPrompt``,
-///   ``PhoneField``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``ProfileCard``, ``ProfileTile``,
+///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OutcomeTemplate``, ``ParticipantTile``,
+///   ``PermissionPrompt``, ``PhoneField``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``ProfileCard``,
+///   ``ProfileTile``,
 ///   ``PhotoSlotGrid``,
 ///   ``PromotionList``,
 ///   ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,
@@ -38,8 +39,9 @@ import SwiftUI
 ///   ``ThumbnailStrip``'s video marks,
 ///   ``TimestampLine``, ``VariantPicker``, ``VerificationBadge``, ``VerificationList``, ``VoiceClipPlayer``,
 ///   ``ThresholdNote``'s and
-///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, `fieldSurface(isFocused:isInvalid:)`,
-///   `concealed(_:label:)`, `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
+///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, ``FormTemplate``'s summary of what to fix,
+///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
+///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
     public enum Coloring: Sendable, Hashable {

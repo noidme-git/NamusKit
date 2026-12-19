@@ -9,12 +9,13 @@ type. A ``Theme`` works out the rest: a palette for light and dark, at standard 
 text colour reads on every surface at WCAG AA (AAA with Increase Contrast). A colour that already reads is kept
 exactly; any other keeps its hue and moves only its lightness. An app with a designer's own colours makes its theme
 from palettes drawn by hand instead, with
-``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:opacities:motion:haptics:components:palette:)``,
+``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:layout:opacities:motion:haptics:components:palette:)``,
 and checks the theme with ``Theme/verify(overrides:)``.
 
 A theme decides every other visual choice too: what each kind of surface is drawn with (Liquid Glass, an opaque
 surface at a height, a system material, or only an edge), corners, borders, elevation, density, the sizes and
-opacities controls share, motion, haptics, and how each kind of component differs from the standard look.
+opacities controls share, how screens are laid out at each width, motion, haptics, and how each kind of component
+differs from the standard look.
 Six families ship, each made from a brand: ``Theme/glass``, the default, ``Theme/solid``, ``Theme/elevated``,
 ``Theme/outlined``, ``Theme/immersive`` and ``Theme/highContrast``. Views ask for a ``SurfaceRole`` with
 `surface(_:isSelected:isFocused:isInvalid:isInteractive:)`, never for a material, so every view follows the theme.
@@ -25,6 +26,19 @@ themselves to VoiceOver and Voice Control, take taps over Apple's minimum area, 
 they mirror in right-to-left languages. Each says in its documentation what VoiceOver reads of it. The theme applies
 the accessibility settings once for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate
 Without Color and Dynamic Type.
+
+Templates lay out whole screens from slots the app fills: ``ListTemplate``, ``GridTemplate``, ``SearchTemplate``,
+``DetailTemplate``, ``InfoTemplate``, ``StepFlowTemplate``, ``SettingsTemplate`` and ``FormTemplate``. Each draws the
+``ContentPhase`` the app gives it (placeholders while loading, the app's empty and failure content, and while offline
+the content it last had under a bar that says so) and lays its columns out with the theme's ``Theme/Layout``: one column
+on a phone and at accessibility text sizes, a side column beside the main one on a wide screen. Others take the screen
+for one purpose: ``OutcomeTemplate`` says how something people asked for went, by its ``OutcomeStatus``,
+``SignInTemplate`` signs people in with an identifier and a code, ``CallTemplate`` lays out a call over its video,
+``DiscoveryTemplate`` lays out a deck of cards people swipe through, ``ConversationTemplate`` keeps a
+conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
+they start, ``LockTemplate`` covers an app while it's locked, ``ShareCodeTemplate`` shares a code to scan and its
+link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent, and
+``PlacePickerTemplate`` lays out the app's map over a panel of places to send.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -176,6 +190,9 @@ it's made of and what uses it.
 - ``Theme/Density``
 - ``Theme/Sizes``
 - ``Theme/ControlPadding``
+- ``Theme/Layout``
+- ``Theme/LayoutMetrics``
+- ``Theme/WidthClass``
 - ``Theme/Opacities``
 - ``Theme/MotionStyle``
 - ``Theme/Haptics``
@@ -642,3 +659,57 @@ it's made of and what uses it.
 
 - ``FindBar``
 - ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)``
+
+### Templates: lists and grids
+
+- ``ListTemplate``
+- ``GridTemplate``
+- ``SearchTemplate``
+
+### Templates: details and flows
+
+- ``DetailTemplate``
+- ``InfoTemplate``
+- ``StepFlowTemplate``
+- ``StepFlowProxy``
+- ``OutcomeTemplate``
+- ``SignInTemplate``
+- ``SignInProxy``
+- ``OnboardingTemplate``
+- ``OnboardingProxy``
+
+### Templates: settings and forms
+
+- ``SettingsTemplate``
+- ``FormTemplate``
+- ``FormProxy``
+- ``FormProblem``
+- ``SwiftUI/View/formField(_:focus:)``
+
+### Templates: conversation
+
+- ``ConversationTemplate``
+- ``ConversationProxy``
+- ``ConversationScrollToNewest``
+
+### Templates: security and sharing
+
+- ``LockTemplate``
+- ``LockProxy``
+- ``ShareCodeTemplate``
+
+### Templates: places
+
+- ``PlacePickerTemplate``
+- ``PlacePickerProxy``
+- ``PlacePickerList``
+
+### Templates: calls
+
+- ``CallTemplate``
+
+### Templates: media
+
+- ``DiscoveryTemplate``
+- ``MediaSendTemplate``
+- ``MediaSendProxy``

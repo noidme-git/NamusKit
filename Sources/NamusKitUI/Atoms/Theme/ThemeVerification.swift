@@ -11,6 +11,9 @@ extension Theme {
         /// A role other than ``SurfaceRole/overlayOnMedia`` is drawn on clear glass, whose white content reads only
         /// over media dark enough for its dimming.
         case clearGlassOffMedia(SurfaceRole)
+        /// At the narrowest width that counts as regular, the layout's side column, with the margins and the gutter
+        /// at the theme's density, leaves the main column narrower than the narrowest column the layout allows.
+        case sideColumnTooWide
 
         /// The problem in words.
         public var description: String {
@@ -18,6 +21,7 @@ extension Theme {
             case .contrast(let failure): "\(failure)"
             case .glassOnContent(let role): "\(role) is on the content layer but drawn on Liquid Glass"
             case .clearGlassOffMedia(let role): "\(role) is drawn on clear glass but isn't over media"
+            case .sideColumnTooWide: "the layout's side column leaves the main column too narrow at a regular width"
             }
         }
     }
@@ -49,7 +53,9 @@ extension Theme {
     /// - the components' tokens (``Components``), the theme's with `overrides` over them, the same way, such as a
     ///   chip's own material and selected tone;
     /// - that no role on the content layer, and no component on it, is drawn on Liquid Glass, and that clear glass is
-    ///   only over media.
+    ///   only over media;
+    /// - that the ``Layout``'s side column, with its margins and gutter at the theme's density, leaves the main column
+    ///   at least the narrowest column wide at the narrowest regular width.
     ///
     /// The rest is complete by construction, so there's nothing to check: every surface role has a material, an edge
     /// and a shape, every ``Motion`` kind has an animation in every ``MotionStyle``, and Reduce Motion, Reduce
@@ -74,6 +80,9 @@ extension Theme {
         problems += SurfaceRole.allCases.flatMap { materialProblems(surfaces[$0], role: $0) }
         if let chip = components.chip.material {
             problems += materialProblems(chip, role: .chip)
+        }
+        if !layout.scaled(for: density).sideColumnFits {
+            problems.append(.sideColumnTooWide)
         }
         for appearance in Appearance.allCases {
             for check in surfaceChecks() {

@@ -36,7 +36,8 @@ import SwiftUI
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,
 ///   ``CallRow``, ``Composer``'s attach and camera, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FindBar``'s up
 ///   and down buttons, ``FormField``,
-///   ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen, ``ProductCard``'s add button,
+///   ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen, ``PlacePickerTemplate``'s recentre
+///   button, ``ProductCard``'s add button,
 ///   ``ProfileCard``'s View profile, ``OngoingBar``, ``QuantityStepper``, ``QuoteBar``, ``ReactionPicker``,
 ///   ``RecordingBar``, ``RequestRow``'s Accept and Decline, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``,
 ///   ``SponsoredMark``, ``TransferOverlay``, ``VoiceClipPlayer``, and an app's toolbars, cards and media.

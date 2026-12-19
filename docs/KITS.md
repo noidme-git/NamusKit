@@ -102,8 +102,9 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 ## Themes
 
 NamusKitUI's `Theme` decides every visual choice: the palette from a `Brand`, type and the weight of each text role,
-the material of each surface role, corners, borders, elevation, density, the sizes and opacities controls share,
-motion and haptics, and per-component overrides (`ChipTokens` and the like, as values, never closures, set on the
+the material of each surface role, corners, borders, elevation, density, the sizes and opacities controls share, a
+screen's layout at each width class (margins, gutters, columns, the widest readable line and the side column), motion
+and haptics, and per-component overrides (`ChipTokens` and the like, as values, never closures, set on the
 theme or on one part of an app with `.componentTokens(_:_:)`). Six families ship, each made from a brand: `.glass`
 (the default: Liquid Glass on the floating layer, solid content), `.solid`, `.elevated`, `.outlined`, `.immersive`
 and `.highContrast`; an app mixes the same parts into its own theme. Views ask for a `SurfaceRole`
@@ -115,8 +116,6 @@ theme an app makes, alone or with the overrides one part of the app passes to `.
 
 Open theme work, each with the step that owns it:
 
-- **Layout** (grid, margins, gutters, columns and the widest readable line, by width class) becomes `Theme.Layout` as
-  the first job of the templates level, before any template lays out a screen.
 - **Hover** colours and pointer effects come with the iPad and Mac pointer work; pressed and focus are already the
   theme's (`Theme.Opacities`, `Theme.Borders.focusTone`).
 - **The next component tokens**, so no component keeps a size or an opacity of its own: the watermark's opacity

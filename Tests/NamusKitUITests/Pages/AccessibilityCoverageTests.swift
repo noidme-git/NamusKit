@@ -130,6 +130,7 @@ struct AccessibilityCoverageTests {
         case .setting(let sample): settingReading(of: sample)
         case .profile(let sample): profileReading(of: sample)
         case .shop(let sample): shopReading(of: sample)
+        case .template(let sample): templateReading(of: sample)
         }
     }
     // swiftlint:enable cyclomatic_complexity

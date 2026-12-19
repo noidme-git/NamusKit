@@ -56,7 +56,12 @@ extension View {
     ///   ``TimestampLine``, ``Toast``, ``TransferOverlay``,
     ///   ``TypingIndicator``, ``VerificationList``, ``VoiceClipPlayer``,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`, `concealed(_:label:)`,
-    ///   `fieldSurface(isFocused:isInvalid:)`, and an app's own cards, panels and bars.
+    ///   `fieldSurface(isFocused:isInvalid:)`, the templates ``CallTemplate``, ``ConversationTemplate``,
+    ///   ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``,
+    ///   ``ListTemplate``, ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``,
+    ///   ``PlacePickerTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate``, ``SignInTemplate``
+    ///   and ``StepFlowTemplate``, for a screen's background, its pinned bar and the cards of grouped sections, and an
+    ///   app's own cards, panels and bars.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

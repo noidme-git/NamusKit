@@ -61,6 +61,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case profile(ProfileSample)
     /// A sample of a component about buying and orders: the offers on an order.
     case shop(ShopSample)
+    /// A sample of a template: a screen's layout, with its slots filled.
+    case template(TemplateSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
@@ -81,6 +83,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + SettingSample.allCases.map(Self.setting)
             + ProfileSample.allCases.map(Self.profile)
             + ShopSample.allCases.map(Self.shop)
+            + TemplateSample.allCases.map(Self.template)
     }
 
     var id: Self {
@@ -113,6 +116,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .setting(let sample): sample.rawValue
         case .profile(let sample): sample.rawValue
         case .shop(let sample): sample.rawValue
+        case .template(let sample): sample.rawValue
         }
     }
 }
@@ -146,6 +150,7 @@ struct ComponentSampleView: View {
         case .setting(let sample): SettingSampleView(sample: sample)
         case .profile(let sample): ProfileSampleView(sample: sample)
         case .shop(let sample): ShopSampleView(sample: sample)
+        case .template(let sample): TemplateSampleView(sample: sample)
         }
     }
 }

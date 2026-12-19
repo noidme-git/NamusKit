@@ -47,7 +47,7 @@ import SwiftUI
 ///
 /// - Made of: an ``IconButton`` in the primary style, its ``Icon`` the mode's symbol, a press and slide gesture, and
 ///   the theme's haptics and motion.
-/// - Used by: an app's composers.
+/// - Used by: ``MediaSendTemplate``'s caption, and an app's composers.
 public struct SendButton: View {
     /// What the button does.
     public enum Mode: Sendable, Hashable, CaseIterable {

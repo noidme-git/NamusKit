@@ -20,8 +20,8 @@ extension View {
     ///   ``CopyableText``, ``DeliveryCheck``, ``NumberPad``, ``OptionSearchList``, ``PageIndicator``, ``PeoplePicker``,
     ///   ``PollOptionRow``, ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``RangeSlider``,
     ///   ``RatingPicker``, ``ReactionPicker``, ``RequestActionBar``, ``SelectionMarkToggleStyle``, ``SendButton``,
-    ///   ``ShutterButton``, ``SuggestionChips``, ``SwatchPicker``, ``SwipeActionBar``, ``SymbolToggleStyle``,
-    ///   ``VoiceClipPlayer``,
+    ///   ``ShutterButton``, ``SignInTemplate``, ``StepFlowTemplate``, ``SuggestionChips``, ``SwatchPicker``,
+    ///   ``SwipeActionBar``, ``SymbolToggleStyle``, ``VoiceClipPlayer``,
     ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `holdAction(duration:progress:label:perform:)`,
     ///   `snapsToCorners(allowed:corner:)`, and an app's own controls.
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {

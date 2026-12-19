@@ -58,6 +58,13 @@ final class DrawnAccessibility {
         _ = renderer.cgImage
     }
 
+    /// Draws the view again, as its state now stands, and returns what it drew: what a test calls once the view's
+    /// state changed, such as after one of its actions ran or its clock moved, before it reads what the view applies.
+    @discardableResult
+    func draw() -> CGImage? {
+        renderer.cgImage
+    }
+
     /// Every value the drawn views applied, inner views first.
     var applied: [ViewAccessibility] {
         recording.performers.map(\.accessibility)
@@ -141,6 +148,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
     enum LabelSource: Equatable {
         case own
         case words
+        case wordsThenOwn
         case configuration
     }
 
@@ -164,6 +172,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
         label = switch accessibility.label {
         case .own: .own
         case .words: .words
+        case .wordsThenOwn: .wordsThenOwn
         case .configuration: .configuration
         }
         hasValue = accessibility.value != nil
@@ -191,7 +200,8 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
 /// the name of each action it offers, and the names Voice Control answers to. A drawn component is checked against
 /// these as well as its ``AccessibilityStructure``, so one that read another state's words, or renamed its actions,
 /// fails, not only one that changed its shape. A label the view keeps as its own (``ViewAccessibility/Label/own``)
-/// has no words here: SwiftUI reads it from what's drawn.
+/// has no words here: SwiftUI reads it from what's drawn. One that leads the view's own with words
+/// (``ViewAccessibility/Label/wordsThenOwn(_:)``) has those words, which come first.
 struct AccessibilityWords: Equatable, CustomStringConvertible {
     let label: String?
     let value: String?
@@ -202,7 +212,10 @@ struct AccessibilityWords: Equatable, CustomStringConvertible {
     /// The words of `accessibility`, in English.
     @MainActor
     init(_ accessibility: ViewAccessibility) {
-        label = accessibility.label.words?.spokenEnglish
+        label = switch accessibility.label {
+        case .words(let words), .wordsThenOwn(let words): words.spokenEnglish
+        case .own, .configuration: nil
+        }
         value = accessibility.value?.spokenEnglish
         hint = accessibility.hint?.spokenEnglish
         actionNames = accessibility.actions.map(\.name.spokenEnglish)

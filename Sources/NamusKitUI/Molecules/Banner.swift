@@ -67,8 +67,10 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` in the tone, the title and message, the actions in ``TextButtonStyle``, and an
 ///   ``IconButton`` to close it, on the theme's card surface in the tone, or its bar surface in the bar style.
-/// - Used by: ``SecurityCodeCard``'s warning, ``ShipmentTimeline``'s problem, and an app's screens, above their
-///   content, or docked under their navigation bar.
+/// - Used by: ``SecurityCodeCard``'s warning, ``ShipmentTimeline``'s problem, ``FormTemplate``'s failed save, the
+///   offline bar of the templates whose content loads, ``ConversationTemplate``, ``DetailTemplate``,
+///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``SearchTemplate``
+///   and ``SettingsTemplate``, and an app's screens, above their content, or docked under their navigation bar.
 public struct Banner<Actions: View>: View {
     private let title: Text
     private let message: Text?
