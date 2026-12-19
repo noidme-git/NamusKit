@@ -64,9 +64,9 @@ shell adds no motion of its own. `PageGallery` lists every page by its folder an
 
 Every page is read by VoiceOver as its template's container, in the template's order, and its bar of actions as an
 action bar; the conversation's photos and videos full screen, which is the media viewer itself, as the viewer's
-container, which VoiceOver's escape closes. Every page is drawn inside a phone's screen left to right and right to left, and at the largest text
-size; its components keep their own labels, traits and reading order. Nothing on a page is told by colour alone: a
-sold-out product, a paid placement, a step done, a payment pending, each says so in words.
+container, which VoiceOver's escape closes. Every page is drawn inside a phone's screen left to right and right to
+left, and at the largest text size; its components keep their own labels, traits and reading order. Nothing on a page
+is told by colour alone: a sold-out product, a paid placement, a step done, a payment pending, each says so in words.
 
 ### Logging
 
