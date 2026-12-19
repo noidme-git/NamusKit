@@ -49,6 +49,26 @@ struct OutcomePageTests {
         #expect(paid.state == .paymentSucceeded)
     }
 
+    @Test("Continue Shopping shows only where the flow's start gave a way to leave it; a failure keeps Try Again")
+    func leaving() {
+        // The bar's group and its buttons apply values other parts of a page may apply too, so the bar and its
+        // buttons are counted as what a page applies beyond the same page without a way to leave.
+        func count(_ value: ViewAccessibility, in page: OutcomePage) -> Int {
+            AppliedAccessibilityReading.values(in: page.frame(width: PageChecks.width, height: PageChecks.height))
+                .count { $0 == value }
+        }
+        let bar = ActionBarLook.accessibility
+        let button = ActionBarLook.buttonAccessibility(isLoading: false)
+        let placed = OutcomePage(state: .orderPlaced)
+        let leavable = OutcomePage(state: .orderPlaced, onLeave: {})
+        #expect(count(bar, in: leavable) == count(bar, in: placed) + 1, "with nowhere to leave to, no bar")
+        #expect(count(button, in: leavable) == count(button, in: placed) + 1, "Continue Shopping, alone")
+        let failed = OutcomePage(state: .paymentFailed)
+        let failedLeavable = OutcomePage(state: .paymentFailed, onLeave: {})
+        #expect(count(bar, in: failedLeavable) == count(bar, in: failed), "Try Again keeps the bar either way")
+        #expect(count(button, in: failedLeavable) == count(button, in: failed) + 1)
+    }
+
     @Test("Each state writes its status, and never the amount, the order's number or the shop's words", arguments: [
         (OutcomeState.paymentSucceeded, "outcome status=success"),
         (.paymentFailed, "outcome status=failure"),
@@ -76,7 +96,7 @@ struct OutcomePageTests {
     @Test("VoiceOver reads the outcome as its template's container, with its bar of actions")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
-            in: OutcomePage(state: .orderPlaced).frame(width: PageChecks.width, height: PageChecks.height)
+            in: OutcomePage(state: .orderPlaced, onLeave: {}).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
         #expect(applied.contains(ActionBarLook.accessibility))

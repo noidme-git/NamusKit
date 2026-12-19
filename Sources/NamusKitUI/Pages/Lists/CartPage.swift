@@ -19,7 +19,8 @@ enum CartState: PageState {
 /// ``ThresholdNote`` for free delivery, a ``CouponField`` and a ``PriceBreakdown`` whose lines add up to its total, and
 /// an ``ActionBar`` whose Checkout waits while a line can't be bought. A line removed shows the kit's ``Toast``, whose
 /// Undo puts it back where it was. The coupon is never applied on its own, and no fee is added after this page: what it
-/// shows is what checkout starts from.
+/// shows is what checkout starts from. Once checkout places the order, the cart lets the lines it bought go, and the
+/// outcome's Continue Shopping comes back here.
 struct CartPage: View {
     @State private var cart: CartContents
     @State private var code = ""
@@ -111,7 +112,12 @@ struct CartPage: View {
         }
         .navigationTitle(Text(verbatim: "Cart"))
         .navigationDestination(isPresented: $isCheckingOut) {
-            CheckoutPage(cart: cart)
+            CheckoutPage(cart: cart) {
+                cart.removeOrdered()
+                code = ""
+            } onLeave: {
+                isCheckingOut = false
+            }
         }
     }
 }

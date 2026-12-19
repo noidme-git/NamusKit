@@ -191,9 +191,14 @@ struct CheckoutOrder: Equatable {
         method?.isPayOnDelivery == true ? .orderPlaced : .paymentPending
     }
 
-    /// Places the order: only from the last step, with every step's choice made.
+    /// Whether the order can be placed now: from the last step, with every step's choice made, and only once.
+    var canPlace: Bool {
+        step == Self.stepIDs.count - 1 && canContinue && !isPlaced
+    }
+
+    /// Places the order, where it can be placed.
     mutating func place() {
-        guard step == Self.stepIDs.count - 1, canContinue else { return }
+        guard canPlace else { return }
         isPlaced = true
     }
 }
@@ -206,20 +211,33 @@ struct CheckoutOrder: Equatable {
 /// choose from, one the shop doesn't deliver to unavailable with its reason, a ``ChoiceGroup`` of
 /// ``PaymentMethodRow``s whose fees show before they're chosen and where paying on delivery is turned off, with its
 /// limit, for an order over it, a review with gift wrap that starts off, a ``PriceBreakdown`` with every fee from the
-/// first step, and an ``ActionBar``. Placing the order opens its outcome.
+/// first step, and an ``ActionBar``. Placing the order opens its outcome, and Place Order is turned off once it's
+/// placed, so going back can't place it twice.
 struct CheckoutPage: View {
     @State private var order: CheckoutOrder
     @State private var showsOutcome = false
+    private let onPlaced: () -> Void
+    private let onLeave: (() -> Void)?
 
     /// Checkout of what `cart` holds, from its first step. The cart sets the order up once, as it stands when checkout
     /// opens.
-    init(cart: CartContents) {
+    ///
+    /// - Parameters:
+    ///   - cart: What's bought.
+    ///   - onPlaced: What placing the order does where checkout started, such as the cart letting its lines go.
+    ///   - onLeave: What the outcome's Continue Shopping does: close the flow, back where it started. Without it, the
+    ///     outcome offers no way on.
+    init(cart: CartContents, onPlaced: @escaping () -> Void = {}, onLeave: (() -> Void)? = nil) {
         _order = State(initialValue: CheckoutOrder(cart: cart))
+        self.onPlaced = onPlaced
+        self.onLeave = onLeave
     }
 
-    /// Checkout in `state`.
+    /// Checkout in `state`, with nowhere to leave to once the order is placed.
     init(state: CheckoutState) {
         _order = State(initialValue: CheckoutOrder(state))
+        onPlaced = {}
+        onLeave = nil
     }
 
     var body: some View {
@@ -239,7 +257,7 @@ struct CheckoutPage: View {
             PriceText(SampleShop.rupees(order.total))
         } bar: { flow in
             if flow.isLast {
-                ActionBar(primary: BarAction(String("Place Order"), isEnabled: order.canContinue) { place() }) {
+                ActionBar(primary: BarAction(String("Place Order"), isEnabled: order.canPlace) { place() }) {
                     PriceLabel(SampleShop.rupees(order.total), caption: Text(verbatim: "Inclusive of all taxes"))
                 }
             } else {
@@ -250,7 +268,7 @@ struct CheckoutPage: View {
         }
         .navigationTitle(Text(verbatim: "Checkout"))
         .navigationDestination(isPresented: $showsOutcome) {
-            OutcomePage(state: order.outcome, order: order)
+            OutcomePage(state: order.outcome, order: order, onLeave: onLeave)
         }
     }
 
@@ -261,10 +279,12 @@ struct CheckoutPage: View {
         flow.next()
     }
 
-    /// Places the order, and shows its outcome once it's placed.
+    /// Places the order, once, tells where checkout started, and shows the order's outcome.
     private func place() {
+        guard order.canPlace else { return }
         order.place()
-        showsOutcome = order.isPlaced
+        onPlaced()
+        showsOutcome = true
     }
 }
 

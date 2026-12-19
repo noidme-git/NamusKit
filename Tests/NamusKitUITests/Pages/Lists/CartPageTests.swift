@@ -121,6 +121,17 @@ struct CartPageTests {
         #expect(!cart.items.contains { $0.id == "p03" })
     }
 
+    @Test("An order placed takes its lines and the coupon out of the cart, and leaves the lines saved for later")
+    func ordered() {
+        var cart = CartContents(.lines)
+        cart.apply(SampleShop.couponCode)
+        cart.removeOrdered()
+        #expect(cart.items.isEmpty)
+        #expect(cart.coupon == .unapplied)
+        #expect(cart.saved.map(\.id) == ["p16"])
+        #expect(!cart.showsTotals, "nothing left to check out")
+    }
+
     @Test("A price that changed since the line was added shows what it was")
     func priceChanged() throws {
         let cart = CartContents(.priceChanged)

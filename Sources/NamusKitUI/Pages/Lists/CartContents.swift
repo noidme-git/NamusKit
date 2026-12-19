@@ -291,6 +291,14 @@ struct CartContents: Equatable {
         settleCoupon()
     }
 
+    /// Lets go of the lines an order bought, once it's placed, and the coupon with them; the lines saved for later
+    /// stay, so nothing in the cart asks people to buy what they've just bought.
+    mutating func removeOrdered() {
+        items.removeAll { $0.stock.isAvailable }
+        coupon = .unapplied
+        removal = nil
+    }
+
     /// Lets the line removed last go, once the chance to put it back has passed.
     mutating func keepRemoved() {
         removal = nil

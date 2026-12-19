@@ -63,17 +63,19 @@ struct OutcomeProgress: Equatable {
 /// It fills the outcome template with the status the shop gives and no other: a pending payment refreshes on the
 /// template's clock until the shop settles it, and is never shown as paid before. A failed payment can be tried again;
 /// nothing on a pending one asks people to pay twice. The order's number is a ``CopyableText``, the amount and the way
-/// to pay are ``FactRow``s, and the actions are an ``ActionBar``.
+/// to pay are ``FactRow``s, and the actions are an ``ActionBar``: Continue Shopping leaves the whole flow through the
+/// closure the flow's start gives, and shows only where there is one.
 struct OutcomePage: View {
     private let order: CheckoutOrder
+    private let onLeave: (() -> Void)?
     @State private var progress: OutcomeProgress
 
-    @Environment(\.dismiss) private var dismiss
-
     /// The outcome of `order` in `state`: by default the cart's three lines, paid for on delivery where the order was
-    /// placed so.
-    init(state: OutcomeState, order: CheckoutOrder? = nil) {
+    /// placed so. `onLeave` closes the flow the outcome ends, from Continue Shopping; without it, there's no Continue
+    /// Shopping.
+    init(state: OutcomeState, order: CheckoutOrder? = nil, onLeave: (() -> Void)? = nil) {
         self.order = order ?? Self.sampleOrder(for: state)
+        self.onLeave = onLeave
         _progress = State(initialValue: OutcomeProgress(state))
     }
 
@@ -99,16 +101,19 @@ struct OutcomePage: View {
             },
             bar: {
                 if progress.state == .paymentFailed {
-                    ActionBar(
-                        primary: BarAction(String("Try Again")) { progress.retry() },
-                        secondary: BarAction(String("Continue Shopping")) { dismiss() }
-                    )
-                } else {
-                    ActionBar(primary: BarAction(String("Continue Shopping")) { dismiss() })
+                    ActionBar(primary: BarAction(String("Try Again")) { progress.retry() }, secondary: leave)
+                } else if let leave {
+                    ActionBar(primary: leave)
                 }
             },
             refresh: refresh
         )
+    }
+
+    /// Continue Shopping, which leaves the flow; nil where there's nowhere to leave to.
+    private var leave: BarAction? {
+        guard let onLeave else { return nil }
+        return BarAction(String("Continue Shopping"), action: onLeave)
     }
 
     /// What the template runs while the payment is pending: one more of the shop's checks; nil once it's settled.

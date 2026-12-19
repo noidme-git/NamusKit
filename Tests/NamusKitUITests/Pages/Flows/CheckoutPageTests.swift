@@ -108,14 +108,17 @@ struct CheckoutPageTests {
         #expect(order.total == before + CheckoutOrder.giftWrapFee)
     }
 
-    @Test("The order is placed only from the last step, with every step's choice made")
+    @Test("The order is placed only from the last step, with every step's choice made, and only once")
     func placing() {
         var order = CheckoutOrder(.payment)
+        #expect(!order.canPlace)
         order.place()
         #expect(!order.isPlaced)
         order.step = 2
+        #expect(order.canPlace)
         order.place()
         #expect(order.isPlaced)
+        #expect(!order.canPlace, "once placed, going back to the review can't place it again")
     }
 
     @Test(
