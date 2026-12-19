@@ -17,6 +17,7 @@ enum TextSample: String, CaseIterable {
     case countText
     case countTextCompact
     case countTextNoun
+    case countTextAtLeast
     case countdown
     case countdownEndingSoon
     case countdownEnded
@@ -84,6 +85,8 @@ struct TextSampleView: View {
             CountText(1_204, notation: .compact, isParenthesized: true)
         case .countTextNoun:
             CountText(14) { _ in Text(verbatim: "bids") }
+        case .countTextAtLeast:
+            CountText(1_000, notation: .atLeast)
         case .countdown:
             CountdownSample(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:

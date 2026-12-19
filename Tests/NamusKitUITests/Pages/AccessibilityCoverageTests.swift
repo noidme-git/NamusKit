@@ -221,6 +221,8 @@ struct AccessibilityCoverageTests {
             .element(CountText.accessibility(1_204, noun: nil))
         case .countTextNoun:
             .element(CountText.accessibility(14) { _ in Text(verbatim: "bids") })
+        case .countTextAtLeast:
+            .element(CountText.accessibility(1_000, notation: .atLeast, noun: nil))
         case .countdown:
             countdown(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:

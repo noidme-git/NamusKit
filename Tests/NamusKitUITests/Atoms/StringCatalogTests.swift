@@ -11,6 +11,8 @@ struct StringCatalogTests {
         // Text, prices and counts.
         "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
         "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here",
+        // A count of at least so many, shown and read.
+        "%@+", "%@ or more",
         // Marks and placeholders.
         "Identity verified", "Photo verified", "Phone verified", "Email verified", "Verified purchase",
         "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden",

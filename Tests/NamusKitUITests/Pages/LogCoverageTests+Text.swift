@@ -17,7 +17,7 @@ extension LogCoverageTests {
             .silent(.priceText)
         case .originalPriceText, .originalPriceTextCaption:
             .silent(.originalPriceText)
-        case .countText, .countTextCompact, .countTextNoun:
+        case .countText, .countTextCompact, .countTextNoun, .countTextAtLeast:
             .silent(.countText)
         case .countdown, .countdownEndingSoon, .countdownEnded:
             .writes(.countdown)
