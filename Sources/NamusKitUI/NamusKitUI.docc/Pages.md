@@ -20,12 +20,13 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
 | `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account |
-| `Pages/Media` | Pages that fill the discovery template: a deck of profiles |
+| `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
 | `Pages/Forms` | Pages that fill the form or settings template: editing one's own profile, and the app's settings |
-| `Pages/Conversation` | Pages that fill the conversation template: a conversation with one person or a group |
+| `Pages/Conversation` | Pages that fill the conversation template through one shared screen: a conversation with one person or a group, with a seller about one product, and with a match |
 | `Pages/Calls` | Pages that fill the call template: a voice, video or group call |
 | `Pages/Security` | Pages that fill the lock template: the lock over the app |
 | `Pages/Sharing` | Pages that fill the share-code template: a person's code to scan, and a group's |
+| `Pages/Places` | Pages that fill the place-picker template: a place to send, or where one is, shared live |
 | `Pages/Fixtures` | The pages' sample data: a made-up shop, people, chats and calls, with invented names, places and numbers |
 
 `PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
@@ -62,7 +63,8 @@ shell adds no motion of its own. `PageGallery` lists every page by its folder an
 ### Accessibility
 
 Every page is read by VoiceOver as its template's container, in the template's order, and its bar of actions as an
-action bar. Every page is drawn inside a phone's screen left to right and right to left, and at the largest text
+action bar; the conversation's photos and videos full screen, which is the media viewer itself, as the viewer's
+container, which VoiceOver's escape closes. Every page is drawn inside a phone's screen left to right and right to left, and at the largest text
 size; its components keep their own labels, traits and reading order. Nothing on a page is told by colour alone: a
 sold-out product, a paid placement, a step done, a payment pending, each says so in words.
 
@@ -96,6 +98,9 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
   each topic how many reviews mention it, filters that match nothing say so with a way back, and a review can be
   reported, giving a reason.
+- A conversation with a seller keeps the product pinned over it, with its price and whether it's still for sale. It
+  suggests questions before the first one, offers below the price once the seller answers, and answers to the
+  seller's own price; a product sold out takes no offers. It opens with a note on paying safely.
 
 ### The people's pages
 
@@ -114,6 +119,9 @@ edits their own. They hold to the same honesty, and keep people's privacy:
 - One's own number is shown to no one until one turns that on.
 - A new match waits a day for someone to write: its ring empties as the day runs out, the time left says so in words
   and warns in the last hours, and the match leaves the strip when its day ends.
+- A match's conversation opens on the match: the same ring and time left, and their voice prompt, which plays and
+  takes a comment, quoted as one. Icebreakers wait in the field, never sent for the person; once anyone writes, the
+  match no longer expires.
 - Deleting the account happens inside the app, as App Review asks: it says what goes and that a subscription isn't
   cancelled with it, asks why without needing an answer, and is held to confirm, or confirmed in a question for
   VoiceOver and keyboards. It's never shown as done before the server says so, and a failure says nothing was
@@ -133,6 +141,14 @@ and the calls list calls back and opens the same info. They hold to how people e
 - A call shows only the controls that work in its phase, says when the link is weak, and once made small stays one
   tap from full and one from ending; the conversation under it starts no second call.
 - A blocked person can't be called from their info, and their info says how to take it back.
+- A photo or a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once
+  shows alone, once. A protected photo can't be saved or sent on, Delete asks first and names what goes, and Reply
+  goes back to the conversation.
+- Photos and videos picked to send are looked over first: one photo goes as a photo, or to be seen once; more go as
+  an album; removing the last closes the screen. A conversation that keeps its media in the app offers no options.
+- A place goes from a picker that starts on where the person is, finds places by name, and shares a live location
+  only for a length the person chooses, starting at the shortest. The map stays the app's; nothing written carries a
+  place, an address or a distance.
 
 ### The everyday pages
 
