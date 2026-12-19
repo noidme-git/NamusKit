@@ -196,37 +196,10 @@ enum SampleShop {
     /// What buyers rated the featured product, out of five.
     static let ratings = RatingSummary(average: 4.4, count: 1_204, distribution: [5: 702, 4: 288, 3: 121, 2: 46, 1: 47])
 
-    /// Three buyers' reviews of the featured product.
-    static let reviews = [
-        ReviewSummary(
-            id: "r1",
-            rating: 5,
-            title: Text(verbatim: "Soft and true to size"),
-            body: Text(verbatim: "Washed it twice and the colour held. The cotton is light enough for summer."),
-            author: Text(verbatim: "A buyer in Pune"),
-            date: moment.addingTimeInterval(-6 * 86_400),
-            verification: .purchase,
-            helpfulCount: 41
-        ),
-        ReviewSummary(
-            id: "r2",
-            rating: 4,
-            title: Text(verbatim: "Good, a little long"),
-            body: Text(verbatim: "Nice fabric. I'm short, so it fell below the knee."),
-            author: Text(verbatim: "A buyer in Kochi"),
-            date: moment.addingTimeInterval(-19 * 86_400),
-            verification: .purchase,
-            helpfulCount: 12
-        ),
-        ReviewSummary(
-            id: "r3",
-            rating: 5,
-            body: Text(verbatim: "Bought two more for my sisters."),
-            author: Text(verbatim: "A buyer in Indore"),
-            date: moment.addingTimeInterval(-33 * 86_400),
-            helpfulCount: 3
-        )
-    ]
+    /// Three buyers' reviews of the featured product: the first of ``reviewSamples``, which its page shows.
+    static var reviews: [ReviewSummary] {
+        reviewSamples.prefix(3).map(\.summary)
+    }
 
     // MARK: Delivery
 

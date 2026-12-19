@@ -29,6 +29,7 @@ extension LogCoverageTests {
         case .lock: .writes(.lockTemplate)
         case .shareCode: .writes(.shareCodeTemplate)
         case .orderDetail: .writes(.detailTemplate)
+        case .reviews: .writes(.listTemplate)
         }
     }
 

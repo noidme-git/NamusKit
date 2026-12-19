@@ -138,8 +138,9 @@ struct ProductDetailChoices: Equatable {
 /// It fills the detail template with a ``ProductGallery``, a ``PriceLabel`` that shows the MRP inclusive of taxes and
 /// the discount on it, a ``RatingIndicator``, a ``VariantPicker`` that marks a sold-out size and the dimensions still
 /// to choose and opens the size chart, a ``DataTable`` in centimetres or inches with the size chosen highlighted, a
-/// ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s shown, and an
-/// ``ActionBar`` whose button can't add a sold-out size. Its menu saves the product to the wishlist.
+/// ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s shown, with a link to
+/// every review, and an ``ActionBar`` whose button can't add a sold-out size. Its menu saves the product to the
+/// wishlist.
 struct ProductDetailPage: View {
     private let product: SampleProduct
     @State private var choices: ProductDetailChoices
@@ -269,7 +270,8 @@ private struct ProductDetailHeader: View {
     }
 }
 
-/// A product's ratings and the reviews of the rating chosen, or a line saying there are none yet.
+/// A product's ratings and the reviews of the rating chosen, with a link to every review, or a line saying there are
+/// none yet.
 private struct ProductReviews: View {
     @Binding var choices: ProductDetailChoices
 
@@ -282,6 +284,12 @@ private struct ProductReviews: View {
             ForEach(choices.shownReviews) { review in
                 ReviewRow(review, isHelpful: $choices[isHelpful: review.id])
             }
+            NavigationLink {
+                ReviewsPage(state: .reviews)
+            } label: {
+                Text(verbatim: "See All Reviews")
+            }
+            .buttonStyle(TextButtonStyle())
         }
     }
 }
