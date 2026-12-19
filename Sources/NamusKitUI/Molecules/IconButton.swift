@@ -170,9 +170,11 @@ public struct IconButton: View {
     }
 
     @EnvironmentLog private var log
+    @Environment(\.isEnabled) private var isEnabled
 
     /// The button.
     public var body: some View {
+        let isEnabled = isEnabled
         Button(role: role) {
             tap(log: log)
         } label: {
@@ -184,16 +186,23 @@ public struct IconButton: View {
             .labelStyle(.iconOnly)
         }
         .buttonStyle(IconButtonChromeStyle(style: style))
-        .viewAccessibility(accessibility)
+        .viewAccessibility(accessibility) { (_: IconButtonAction) in
+            // A disabled button never acts, however it's asked.
+            if isEnabled {
+                tap(log: log)
+            }
+        }
         .help(title)
     }
 
     /// What VoiceOver hears of the button: its name, as a button, the system's trait. Voice Control answers to the same
     /// name, which pointer tooltips show, since the symbol has no words of its own, and to any other names the kit gave
-    /// it, after the name.
+    /// it, after the name. Activating it, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do,
+    /// runs ``tap(log:)``, as a touch does, so it's written alike.
     var accessibility: ViewAccessibility {
         ViewAccessibility(
             label: .words(.given(title)),
+            activation: ViewAccessibility.ActionValue(IconButtonAction.tap),
             inputLabels: ([title] + otherNames).map(ViewAccessibility.Words.given)
         )
     }
@@ -203,6 +212,12 @@ public struct IconButton: View {
         IconButtonEvents(log: log).tapped(style: style, role: role)
         action()
     }
+}
+
+/// What activating an icon button asks for, through VoiceOver, Voice Control or Full Keyboard Access: its tap.
+enum IconButtonAction: Hashable, Sendable {
+    /// Run the button's tap.
+    case tap
 }
 
 /// What an icon button writes to the log, under "ui.icon-button": a tap, through ``IconButton/tap(log:)``.
