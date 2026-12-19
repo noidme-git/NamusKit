@@ -50,6 +50,7 @@ extension View {
     ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PhotoSlotGrid``, ``PriceBreakdown``,
     ///   ``ProductCard``, ``ProductGallery``, ``PromotionList``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``,
     ///   ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``,
+    ///   ``SafetyMenu``'s report form,
     ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
     ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``,
     ///   ``ThumbnailStrip``,

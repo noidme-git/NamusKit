@@ -8,7 +8,7 @@ extension View {
     /// Apply it to the sheet's content as a whole, around any navigation stack the sheet brings, so it holds for every
     /// screen the stack shows.
     ///
-    /// - Used by: ``Footnote``'s explanation.
+    /// - Used by: ``Footnote``'s explanation and ``SafetyMenu``'s report form.
     func sheetSurface() -> some View {
         presentationBackground {
             SheetSurfaceBackground()
