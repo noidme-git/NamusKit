@@ -34,7 +34,12 @@ extension AccessibilityCoverageTests {
         case .swipeActionBarBoosted:
             .element(SwipeActionBarLook.buttonAccessibility(quota: .unlimited, effectProgress: 0.4))
         case .cardStack:
-            .element(CardStackLook.topAccessibility(directions: [.left: .pass, .right: .like], canUndo: false))
+            // One element for the deck, read as its top card, with the deck's meanings as actions.
+            .element(CardStackLook.deckAccessibility(
+                directions: [.left: .pass, .right: .like],
+                hasCard: true,
+                canUndo: false
+            ))
         case .cardStackEmpty:
             .addsNothing("An empty deck shows only the app's own view for it, read as the app made it.")
         }

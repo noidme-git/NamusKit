@@ -1,15 +1,56 @@
 import NamusKitCore
 import SwiftUI
 
-/// What a deck shows of its cards, where its drag moves the top one and how a card leaves, what VoiceOver gets of it,
-/// and what a swipe and an undo do.
+/// What a deck shows of its cards, where its drag moves the top one and how a card leaves, and what VoiceOver gets of
+/// it.
 ///
-/// Pure value code but ``commit(_:source:remaining:state:events:onSwipe:onNeedsMore:)``, ``undo(state:events:onUndo:)``
-/// and ``writeChange(from:to:events:)``, which write to the log.
+/// Pure value code but ``writeChange(from:to:events:)`` and ``release(_:predictedEnd:threshold:events:)``, which write
+/// a drag's moves to the log. What a swipe and an undo do is ``CardStackHandlers``'s.
 enum CardStackLook {
     /// The cards still on the deck, top first: the app's, less the ones swiped off.
     static func visible<Item: Identifiable>(_ items: [Item], hiding hidden: Set<Item.ID>) -> [Item] {
         items.filter { !hidden.contains($0.id) }
+    }
+
+    /// The cards the deck draws, bottom first, so each draws over the ones before: the one under the top card, the
+    /// top card of `visible`, then the cards of `departures` leaving, the latest last. A card back on the deck draws
+    /// there, not leaving, and a card that left twice draws its latest way off.
+    static func drawn<Item: Identifiable>(
+        _ visible: [Item],
+        leaving departures: [CardDeparture<Item>]
+    ) -> [DrawnCard<Item>] {
+        let deck = visible.prefix(2).enumerated().reversed().map { index, item in
+            DrawnCard(item: item, place: index == 0 ? .top : .behind)
+        }
+        var drawnIDs = Set(deck.map(\.id))
+        var leaving: [DrawnCard<Item>] = []
+        for departure in departures.reversed() where drawnIDs.insert(departure.item.id).inserted {
+            leaving.insert(DrawnCard(item: departure.item, place: .leaving(departure.flight)), at: 0)
+        }
+        return deck + leaving
+    }
+
+    /// The stamp a card shows where the deck draws it, at `place`: on top, what letting `drag` go would do, by
+    /// `directions`, as far as it has got toward `threshold`; leaving, the stamp it was let go with; nil under the top
+    /// card, and while a drag goes a way with no meaning.
+    static func stamp(
+        _ place: CardPlace,
+        drag: CardDrag,
+        threshold: CGFloat,
+        directions: [SwipeDirection: SwipeActionBar.Kind]
+    ) -> CardStamp? {
+        switch place {
+        case .behind:
+            nil
+        case .top:
+            drag.direction.flatMap { direction in
+                directions[direction].map { kind in
+                    CardStamp(direction: direction, kind: kind, progress: drag.progress(threshold: threshold))
+                }
+            }
+        case .leaving(let flight):
+            flight.stamp
+        }
     }
 
     /// The way the deck gives `kind`, among `directions`, in the order left, right, up; nil where it gives none.
@@ -55,21 +96,24 @@ enum CardStackLook {
         from start: CGSize,
         size: CGSize,
         fades: Bool
-    ) -> CardDeparture.End {
-        guard !fades else { return CardDeparture.End(offset: start, opacity: 0) }
+    ) -> CardDepartureEnd {
+        guard !fades else { return CardDepartureEnd(offset: start, opacity: 0) }
         let reach = CardStackMetrics.departureReach
         let offset = switch direction {
         case .left: CGSize(width: -size.width * reach, height: start.height)
         case .right: CGSize(width: size.width * reach, height: start.height)
         case .up: CGSize(width: start.width, height: -size.height * reach)
         }
-        return CardDeparture.End(offset: offset, opacity: 1)
+        return CardDepartureEnd(offset: offset, opacity: 1)
     }
 
-    /// What VoiceOver hears of the top card: the card read as one element, with the deck's meanings as actions by
-    /// name, "Pass", "Like", "Highlight", in the order left, right, up, then "Undo" while it can.
-    static func topAccessibility(
+    /// What VoiceOver hears of the deck: one element, read as the top card's own words, with the deck's meanings as
+    /// actions by name, "Pass", "Like", "Highlight", in the order left, right, up, then "Undo" while it can. It's the
+    /// same element whichever card is on top, so VoiceOver stays on it as cards leave and come back; with no card it's
+    /// skipped, and the app's empty view reads.
+    static func deckAccessibility(
         directions: [SwipeDirection: SwipeActionBar.Kind],
+        hasCard: Bool,
         canUndo: Bool
     ) -> ViewAccessibility {
         var actions = SwipeDirection.allCases.compactMap { direction in
@@ -84,11 +128,14 @@ enum CardStackLook {
             let undo = SwipeActionBarLook.title(of: .undo)
             actions.append(ViewAccessibility.NamedAction(.given(undo), runs: CardStackAction.undo))
         }
-        return ViewAccessibility(element: .combined, actions: actions)
+        return ViewAccessibility(isHidden: !hasCard, element: .combined, actions: hasCard ? actions : [])
     }
 
-    /// What VoiceOver hears of a card behind the top one: nothing, until it's on top.
-    static let behindAccessibility = ViewAccessibility.hidden
+    /// What VoiceOver hears of a card at `place` in the deck's element: the top card's own words, which the deck reads;
+    /// nothing of the card under it, until it's on top, or of a card leaving.
+    static func cardAccessibility(_ place: CardPlace) -> ViewAccessibility {
+        place == .top ? ViewAccessibility() : .hidden
+    }
 
     /// Writes what a drag's move from `old` to `new` started: the drag itself, and each direction it armed.
     static func writeChange(from old: CardDrag, to new: CardDrag, events: CardStackEvents) {
@@ -177,118 +224,6 @@ enum CardStackSource: CaseIterable {
     case accessibility
     /// The app, through ``CardStackState``: a button of its own, or its code.
     case app
-}
-
-/// A card leaving the deck, drawn over it until it's gone.
-struct CardDeparture: Identifiable, Equatable {
-    /// Where a leaving card ends.
-    struct End: Equatable {
-        /// Its offset, as the screen measures it.
-        let offset: CGSize
-        /// Its opacity.
-        let opacity: Double
-    }
-
-    /// The number the departure takes, so a card swiped, undone and swiped again leaves twice.
-    let id: Int
-    /// The card's identifier, as a hashable value.
-    let cardID: AnyHashable
-    /// The way it leaves.
-    let direction: SwipeDirection
-    /// Where it starts, as the screen measures it: where the finger let it go, or the deck's middle.
-    let start: CGSize
-}
-
-/// Where a drag of the top card has got: how far the finger moved, as the screen measures it, which way it's going,
-/// and whether letting go there swipes. A value the deck keeps while the finger is down, and the tests drive.
-struct CardDrag: Equatable {
-    /// What the drag is doing.
-    enum Phase: Equatable {
-        /// No drag.
-        case idle
-        /// A drag short of the threshold, going the way the deck gives a meaning, or nil for one it doesn't, such as
-        /// down.
-        case dragging(SwipeDirection?)
-        /// A drag past the threshold, a way the deck gives a meaning: letting go swipes.
-        case armed(SwipeDirection)
-    }
-
-    /// What the drag is doing.
-    private(set) var phase = Phase.idle
-    /// How far the finger moved since it went down, rightward and downward positive, as the screen measures it.
-    private(set) var translation = CGSize.zero
-
-    /// A drag at rest.
-    init() {}
-
-    /// The way the drag is going, where the deck gives it a meaning.
-    var direction: SwipeDirection? {
-        switch phase {
-        case .idle: nil
-        case .dragging(let direction): direction
-        case .armed(let direction): direction
-        }
-    }
-
-    /// Whether letting go now swipes.
-    var isArmed: Bool {
-        if case .armed = phase { true } else { false }
-    }
-
-    /// The drag after the finger has moved `translation` since it went down: going the way it moved most, armed from
-    /// `threshold` on where that's one of `directions`.
-    func changed(translation: CGSize, threshold: CGFloat, directions: Set<SwipeDirection>) -> CardDrag {
-        var next = self
-        next.translation = translation
-        guard let direction = Self.direction(of: translation), directions.contains(direction) else {
-            next.phase = .dragging(nil)
-            return next
-        }
-        let isPast = Self.distance(translation, along: direction) >= threshold
-        next.phase = isPast ? .armed(direction) : .dragging(direction)
-        return next
-    }
-
-    /// How far toward `threshold` the drag has got the way it's going, from 0 to 1; 0 where the way has no meaning.
-    func progress(threshold: CGFloat) -> Double {
-        guard let direction, threshold > 0 else { return 0 }
-        return min(max(Double(Self.distance(translation, along: direction) / threshold), 0), 1)
-    }
-
-    /// The way letting go sends the card, with the finger heading for `predictedEnd`: the way it's armed; or, short of
-    /// the threshold, the way it's going where the finger is flung on that way past ``CardStackMetrics/flingFactor``
-    /// thresholds; else nil, and the card comes back.
-    func released(predictedEnd: CGSize, threshold: CGFloat) -> SwipeDirection? {
-        switch phase {
-        case .armed(let direction):
-            return direction
-        case .dragging(let direction?):
-            let flung = Self.direction(of: predictedEnd) == direction
-                && Self.distance(predictedEnd, along: direction) >= threshold * CardStackMetrics.flingFactor
-            return flung ? direction : nil
-        case .dragging(nil), .idle:
-            return nil
-        }
-    }
-
-    /// The way `translation` goes most: left or right where it's more sideways, up where it's more upward; nil for
-    /// down, or no move.
-    static func direction(of translation: CGSize) -> SwipeDirection? {
-        if abs(translation.width) >= abs(translation.height) {
-            translation.width > 0 ? .right : translation.width < 0 ? .left : nil
-        } else {
-            translation.height < 0 ? .up : nil
-        }
-    }
-
-    /// How far `translation` goes `direction`.
-    static func distance(_ translation: CGSize, along direction: SwipeDirection) -> CGFloat {
-        switch direction {
-        case .left: -translation.width
-        case .right: translation.width
-        case .up: -translation.height
-        }
-    }
 }
 
 /// A deck's sizes where it's drawn: its tokens over the theme's, and the distances a swipe is measured by.
