@@ -207,6 +207,8 @@ struct AccessibilityCoverageTests {
         switch sample {
         case .textRoles:
             .addsNothing("A text role only sets the font and colour of the words, which read themselves")
+        case .textTones:
+            .addsNothing("A tone only sets the colour of the words, which say what it means themselves")
         case .icon, .iconOverMedia:
             .hidden(Icon(systemImage: "chevron.forward").accessibility)
         case .iconNamed:

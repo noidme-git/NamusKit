@@ -315,6 +315,7 @@ it's made of and what uses it.
 ### Atoms: styles, behaviours and layout
 
 - ``SwiftUI/View/textRole(_:)``
+- ``SwiftUI/View/textTone(_:)``
 - ``SwiftUI/View/textStyle(_:)``
 - ``SwiftUI/View/motion(_:value:)``
 - ``SwiftUI/View/motionTransition(_:)``

@@ -23,6 +23,7 @@ extension LogCoverageTests {
         case motion
         case haptic
         case textRole
+        case textTone
         case icon
         case iconTile
         case separator
@@ -87,6 +88,8 @@ extension LogCoverageTests {
                     + "theme's, written when it's installed."
             case .textRole:
                 "textRole(_:) only sets a font and a colour from the theme."
+            case .textTone:
+                "textTone(_:) only sets a tone's text colour from the theme; the app writes the change of status."
             case .icon:
                 "Icon only draws the symbol it's given; nothing in it can be tapped or changes by itself."
             case .iconTile:

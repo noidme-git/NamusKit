@@ -3,6 +3,7 @@ import SwiftUI
 /// The samples of text, prices and counts.
 enum TextSample: String, CaseIterable {
     case textRoles
+    case textTones
     case icon
     case iconNamed
     case iconOverMedia
@@ -51,6 +52,12 @@ struct TextSampleView: View {
             VStack(alignment: .leading) {
                 ForEach(TextRole.allCases, id: \.self) { role in
                     Text(verbatim: "\(role)").textRole(role)
+                }
+            }
+        case .textTones:
+            VStack(alignment: .leading) {
+                ForEach(Tone.allCases, id: \.self) { tone in
+                    Text(verbatim: "\(tone)").textRole(.headline).textTone(tone)
                 }
             }
         case .icon:

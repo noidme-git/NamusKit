@@ -5,10 +5,12 @@ import SwiftUI
 extension LogCoverageTests {
     /// What one of the samples of text, prices and counts writes, as ``duty(of:)`` asks; the gallery draws these
     /// samples with `TextSampleView`.
-    static func textDuty(of sample: TextSample) -> Duty {
+    static func textDuty(of sample: TextSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .textRoles:
             .silent(.textRole)
+        case .textTones:
+            .silent(.textTone)
         case .icon, .iconNamed, .iconOverMedia:
             .silent(.icon)
         case .separator, .separatorInset:
