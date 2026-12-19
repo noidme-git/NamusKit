@@ -5,10 +5,13 @@ import SwiftUI
 ///
 /// The end of the content coming into view asks, unless a request is still running. The pager runs the app's request
 /// in a task of its own, so neither a count that changes while it runs nor the end going out of view cancels it or
-/// starts a second. A request that brought something, so the content no longer holds the count it began with, asks
-/// again while the end is still in view: as it returns, or as what it brought is drawn, so a page too short to push the
-/// end out of view never stops the paging. A request that brought nothing asks again only the next time the end comes
-/// into view, such as after a pull to refresh, so the template never asks in a loop.
+/// starts a second. While the end is still in view, the pager asks again once the content holds more than it did as
+/// the last request began: as that request returns, or as what came is drawn, so a page too short to push the end out
+/// of view never stops the paging. Whatever added them counts, so rows that arrive at the far end while the end is in
+/// view, such as a conversation's new items, bring one more request, and an app's request must cope with being called
+/// again after it found nothing. Content that holds as many or fewer, as when the app takes a row of its own away as a
+/// request starts and puts it back as the request fails, asks again only the next time the end comes into view, such
+/// as after a pull to refresh, so the template never asks in a loop.
 @MainActor
 final class TemplatePager {
     /// How many requests the template made.
@@ -42,8 +45,8 @@ final class TemplatePager {
     }
 
     /// The content now holds `count` rows, cards or items, as drawn: where the end is in view, no request is running
-    /// and the last one began with another count, so it brought something, asks again, as the end coming into view
-    /// does; otherwise does nothing and returns nil.
+    /// and the content holds more than it did as the last one began, asks again, as the end coming into view does;
+    /// otherwise does nothing and returns nil.
     @discardableResult
     func countChanged<Events: TemplateEvents>(
         to count: Int,
@@ -54,18 +57,19 @@ final class TemplatePager {
         return askAgain(loadMore: loadMore, events: events)
     }
 
-    /// Asks again where the end is in view and the content's count isn't the one the last request began with.
+    /// Asks again where the end is in view and the content holds more than it did as the last request began; never
+    /// where it holds as many or fewer, so a row that comes and goes around each request can't make it ask in a loop.
     @discardableResult
     private func askAgain<Events: TemplateEvents>(
         loadMore: @escaping @MainActor () async -> Void,
         events: Events
     ) -> Task<Void, Never>? {
-        guard isEndInView, count != countAsked else { return nil }
+        guard isEndInView, let asked = countAsked, count > asked else { return nil }
         return ask(loadMore: loadMore, events: events)
     }
 
-    /// Where no request is running, writes one and runs it in a task of its own; when it returns, asks again where it
-    /// brought something and the end is still in view.
+    /// Where no request is running, writes one and runs it in a task of its own; when it returns, asks again where the
+    /// content then holds more than it did as the request began and the end is still in view.
     private func ask<Events: TemplateEvents>(
         loadMore: @escaping @MainActor () async -> Void,
         events: Events

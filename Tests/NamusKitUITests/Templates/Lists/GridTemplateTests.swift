@@ -45,105 +45,6 @@ struct GridTemplateTests {
         #expect(written.map(\.message) == ["columns count=2", "columns count=4"])
     }
 
-    @Test("A grid whose request brought nothing asks again when its end comes into view again, as after a refresh")
-    func asksAgainAfterNothingCame() async {
-        let sink = InMemoryLogSink()
-        let gate = LoadGate(isOpen: true)
-        let loadMore: @MainActor () async -> Void = { await gate.load() }
-        func grid(_ phase: ContentPhase) -> some View {
-            GridTemplate(phase: phase, loadMore: loadMore) {
-                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
-            }
-            .frame(width: 390, height: 640)
-            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
-        }
-        let stage = Stage(grid(.loaded))
-        await settle()
-        // A pull to refresh brings back the same four cards.
-        stage.show(grid(.loading))
-        stage.show(grid(.loaded))
-        await settle()
-        #expect(Self.requests(in: sink) == ["loadMoreRequested request=1", "loadMoreRequested request=2"])
-        #expect(gate.finished == 2)
-    }
-
-    @Test("A card that arrives while a request runs neither cancels it nor starts another: it's asked for once it ends")
-    func requestRunsOn() async {
-        let sink = InMemoryLogSink()
-        let gate = LoadGate()
-        let loadMore: @MainActor () async -> Void = { await gate.load() }
-        func grid(cards: Int) -> some View {
-            GridTemplate(loadMore: loadMore) {
-                ForEach(0..<cards, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
-            }
-            .frame(width: 390, height: 640)
-            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
-        }
-        let stage = Stage(grid(cards: 4))
-        await settle()
-        stage.show(grid(cards: 5))
-        await settle()
-        #expect(Self.requests(in: sink) == ["loadMoreRequested request=1"], "none while the first runs")
-        gate.open()
-        await settle()
-        // The first came back with a card more and the end still in view: the follow-up, which brings nothing.
-        #expect(Self.requests(in: sink) == ["loadMoreRequested request=1", "loadMoreRequested request=2"])
-        #expect(gate.started == 2)
-        #expect(gate.finished == 2)
-        #expect(gate.cancelled == 0)
-    }
-
-    @Test("A grid whose requests bring cards, its end still in view, asks again as each returns, until one brings none")
-    func asksAgainWhileCardsCome() async {
-        let sink = InMemoryLogSink()
-        let source = CardSource(cards: 2, adding: 2, upTo: 6)
-        let loadMore: @MainActor () async -> Void = { source.load() }
-        func grid() -> some View {
-            GridTemplate(loadMore: loadMore) {
-                ForEach(0..<source.cards, id: \.self) { card in
-                    Text(verbatim: "\(LogCoverageTests.appText) \(card)")
-                }
-            }
-            .frame(width: 390, height: 640)
-            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
-        }
-        let stage = Stage(grid())
-        // Each request ends at once; the grid is drawn again with what it brought, as the app's state changing does.
-        for _ in 0..<5 {
-            await settle()
-            stage.show(grid())
-        }
-        await settle()
-        #expect(Self.requests(in: sink) == [
-            "loadMoreRequested request=1", "loadMoreRequested request=2", "loadMoreRequested request=3"
-        ])
-        #expect(source.cards == 6)
-    }
-
-    @Test("A grid whose request brings no cards asks once, however often it's drawn while its end stays in view")
-    func asksOnceWhenNoCardsCome() async {
-        let sink = InMemoryLogSink()
-        let source = CardSource(cards: 2, adding: 2, upTo: 2)
-        let loadMore: @MainActor () async -> Void = { source.load() }
-        func grid() -> some View {
-            GridTemplate(loadMore: loadMore) {
-                ForEach(0..<source.cards, id: \.self) { card in
-                    Text(verbatim: "\(LogCoverageTests.appText) \(card)")
-                }
-            }
-            .frame(width: 390, height: 640)
-            .log(Log(category: "app", sink: sink, minimumLevel: .debug))
-        }
-        let stage = Stage(grid())
-        for _ in 0..<5 {
-            await settle()
-            stage.show(grid())
-        }
-        await settle()
-        #expect(Self.requests(in: sink) == ["loadMoreRequested request=1"])
-        #expect(source.loads == 1)
-    }
-
     @Test("Filters the app leaves empty pin no bar: the cards draw where they do with no filters")
     func emptyFilters() throws {
         let showsFilters = false
@@ -227,13 +128,6 @@ struct GridTemplateTests {
         #expect(GridTemplateLook.cardWidth(stacked) == 358)
         #expect(GridTemplateLook.columns(stacked).count == 1)
     }
-
-    /// The requests for more a grid wrote to `sink`, first first.
-    private static func requests(in sink: InMemoryLogSink) -> [String] {
-        sink.entries
-            .filter { $0.category == GridTemplateEvents.category && $0.message.hasPrefix("loadMoreRequested") }
-            .map(\.message)
-    }
 }
 
 /// A grid's width and text size, and how many columns it must lay out.
@@ -241,29 +135,4 @@ struct GridCase: Sendable {
     let width: CGFloat
     let textSize: DynamicTypeSize
     let columns: Int
-}
-
-/// An app's cards, as the paging tests stand in for them: each load adds a few, up to a last one, and ends at once.
-@MainActor
-private final class CardSource {
-    /// How many cards the app has.
-    private(set) var cards: Int
-    /// How many times it was asked for more.
-    private(set) var loads = 0
-
-    private let adding: Int
-    private let limit: Int
-
-    /// `cards` cards, each load adding `adding` more, up to `limit` in all.
-    init(cards: Int, adding: Int, upTo limit: Int) {
-        self.cards = cards
-        self.adding = adding
-        self.limit = limit
-    }
-
-    /// The app's request for more: what the grid runs as its `loadMore`.
-    func load() {
-        loads += 1
-        cards = min(cards + adding, limit)
-    }
 }

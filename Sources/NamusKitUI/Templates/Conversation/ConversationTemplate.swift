@@ -39,11 +39,13 @@ import SwiftUI
 /// opens anew rather than keeping where people were in the last one.
 ///
 /// Older items load at the top without moving what people read: given `loadOlder`, the template asks for more as the
-/// top comes into view, and again as a request returns with items while the top is still in view, as a short
-/// conversation leaves it; a request that brings none waits until the top comes into view again, and an item that
-/// arrives meanwhile doesn't cancel it. A scroll dismisses the keyboard as it goes. The ``ConversationProxy`` each item
-/// gets scrolls to the newest, the first unread or any item, with the theme's standard motion. The template leaves the
-/// items' direction alone: each item lines itself up.
+/// top comes into view, and again while the top is still in view once the conversation holds more items than it did as
+/// the request began, as a short conversation leaves it. Items that arrive at the newest end count too: while the top
+/// is in view, a new item makes the template ask again, so the app's `loadOlder` must cope with being called again
+/// after it found nothing. Where the conversation holds no more, the template waits until the top comes into view
+/// again, and an item that arrives while a request runs doesn't cancel it. A scroll dismisses the keyboard as it goes.
+/// The ``ConversationProxy`` each item gets scrolls to the newest, the first unread or any item, with the theme's
+/// standard motion. The template leaves the items' direction alone: each item lines itself up.
 ///
 /// VoiceOver reads the template as a container: the banners, the items oldest first, then the composer. The template
 /// writes to the log under "ui.conversation-template": at notice when it appears, its phase changes and it goes; at
@@ -81,7 +83,8 @@ public struct ConversationTemplate<
     ///     as the timeline first shows its items.
     ///   - phase: What the items are doing.
     ///   - isSelecting: Whether people are selecting items: the selection bar takes the composer's place.
-    ///   - loadOlder: Loads the items before the oldest; nil where there are none.
+    ///   - loadOlder: Loads the items before the oldest; nil where there are none. Called again after it found nothing
+    ///     where items arrive while the top is in view.
     ///   - item: One item, given its identity and the proxy that scrolls the timeline.
     ///   - footer: What follows the newest item.
     ///   - header: The person or group, in the navigation bar.

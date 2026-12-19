@@ -29,9 +29,9 @@ import SwiftUI
 /// ```
 ///
 /// Given `refresh`, people pull to refresh; give it, or nil, for the screen's life. Given `loadMore`, the template asks
-/// for more as the end of the cards comes into view, and again as a request returns with cards while the end is still
-/// in view, as a short page leaves it; a request that brings none waits until the end comes into view again. Pass nil
-/// once there's no more.
+/// for more as the end of the cards comes into view, and again while the end is still in view once the grid holds more
+/// cards than it did as the request began, whatever added them, as a short page leaves it; where it holds no more, it
+/// waits until the end comes into view again. Pass nil once there's no more.
 ///
 /// VoiceOver reads the template as a container: the filters, the header, the cards in reading order, then the bar.
 /// The template writes to the log under "ui.grid-template": at notice when it appears and goes and as its phase

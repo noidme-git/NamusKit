@@ -36,6 +36,11 @@ final class LoadGate {
     /// Lets every request waiting go on, and every later one end at once.
     func open() {
         isOpen = true
+        release()
+    }
+
+    /// Lets every request waiting go on, and keeps the gate as it is, so a later one waits again while it's shut.
+    func release() {
         let resumed = waiting
         waiting = []
         for continuation in resumed {

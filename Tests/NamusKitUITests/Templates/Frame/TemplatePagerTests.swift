@@ -80,4 +80,27 @@ struct TemplatePagerTests {
         await pager.endAppeared(count: 6, loadMore: { await gate.load() }, events: events)?.value
         #expect(pager.requests == 2)
     }
+
+    @Test("A row the app takes away as a request starts and puts back as it fails asks once more at most, then waits")
+    func countComingBackWaitsForTheEnd() async {
+        let gate = LoadGate(isOpen: true)
+        let load: @MainActor () async -> Void = { await gate.load() }
+        let events = ListTemplateEvents(log: .disabled)
+        let pager = TemplatePager()
+        // Three rows with the end in view: the first request, which fails, so the app shows a retry row.
+        await pager.endAppeared(count: 3, loadMore: load, events: events)?.value
+        let second = pager.countChanged(to: 4, loadMore: load, events: events)
+        #expect(pager.requests == 2, "the retry row took the count past the one the first request began with")
+        // The second request starts, and the app takes its retry row away; it fails, and the app puts the row back.
+        pager.countChanged(to: 3, loadMore: load, events: events)
+        await second?.value
+        await settle()
+        pager.countChanged(to: 4, loadMore: load, events: events)
+        await settle()
+        #expect(pager.requests == 2, "the count never went past the one the second request began with")
+        // The end comes into view again, as after a pull to refresh: one request more.
+        pager.endDisappeared()
+        await pager.endAppeared(count: 4, loadMore: load, events: events)?.value
+        #expect(pager.requests == 3)
+    }
 }
