@@ -25,6 +25,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | `Pages/Conversation` | Pages that fill the conversation template: a conversation with one person or a group |
 | `Pages/Calls` | Pages that fill the call template: a voice, video or group call |
 | `Pages/Security` | Pages that fill the lock template: the lock over the app |
+| `Pages/Sharing` | Pages that fill the share-code template: a person's code to scan, and a group's |
 | `Pages/Fixtures` | The pages' sample data: a made-up shop, people, chats and calls, with invented names, places and numbers |
 
 `PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
@@ -123,8 +124,8 @@ and the calls list calls back and opens the same info. They hold to how people e
 
 ### The everyday pages
 
-Most apps have the same few screens around their own: settings, signing in, a first run, a search and a lock. The
-messenger's are the samples, and they hold to how people expect those screens to behave:
+Most apps have the same few screens around their own: settings, signing in, a first run, a search, a lock and a code
+to share. The messenger's are the samples, and they hold to how people expect those screens to behave:
 
 - Settings are searched by a setting's name or what it's about, and the notes under the sections step aside while a
   search runs. Media waits for Wi-Fi, and only contacts see when the person was last on, until they choose otherwise.
@@ -136,6 +137,8 @@ messenger's are the samples, and they hold to how people expect those screens to
   with the rest behind See All, and keeps the searches whose results were opened; clearing them asks first.
 - The lock offers Face ID first, then a passcode pad that counts wrong passcodes, says how many tries are left and
   waits a minute after five. Nothing behind it shows through, and VoiceOver never reaches it.
+- A code to share holds a link of its own, to copy or send. Resetting it asks first, makes a link never used before
+  and says the old one no longer works; a group's link is reset only by its admins, and says so.
 - None of them writes what was typed: a number, a code, a passcode or a search.
 
 ### Adding a page
