@@ -5,7 +5,7 @@ import SwiftUI
 extension LogCoverageTests {
     /// What one of the samples of the marks, placeholders and card surface button writes, as ``duty(of:)`` asks; the
     /// gallery draws these samples with `MarkSampleView`.
-    static func markDuty(of sample: MarkSample) -> Duty {
+    static func markDuty(of sample: MarkSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .ratingSymbol, .ratingSymbolInput:
             .silent(.ratingSymbol)
@@ -19,6 +19,8 @@ extension LogCoverageTests {
             .silent(.stepMarker)
         case .stepConnector, .stepConnectorVertical:
             .silent(.stepConnector)
+        case .viewfinderFrame, .viewfinderFrameChosen:
+            .silent(.viewfinderFrame)
         case .swipeStamp:
             .silent(.swipeStamp)
         case .imagePlaceholder:

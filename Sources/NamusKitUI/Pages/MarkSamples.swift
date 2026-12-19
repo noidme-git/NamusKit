@@ -13,6 +13,8 @@ enum MarkSample: String, CaseIterable {
     case stepMarkerPlain
     case stepConnector
     case stepConnectorVertical
+    case viewfinderFrame
+    case viewfinderFrameChosen
     case swipeStamp
     case imagePlaceholder
     case skeletonBlock
@@ -35,6 +37,8 @@ struct MarkSampleView: View {
     private static let thumbnailSide: CGFloat = 64
     private static let stepBarWidth: CGFloat = 280
     private static let timelineHeight: CGFloat = 160
+    private static let viewfinderSide: CGFloat = 160
+    private static let cornerLength: CGFloat = 16
 
     var body: some View {
         switch sample {
@@ -120,6 +124,20 @@ struct MarkSampleView: View {
                 StepMarker(status: .upcoming)
             }
             .frame(height: Self.timelineHeight)
+        case .viewfinderFrame:
+            MediaBackdrop {
+                ViewfinderFrame()
+                    .frame(width: Self.viewfinderSide, height: Self.viewfinderSide)
+            }
+        case .viewfinderFrameChosen:
+            MediaBackdrop {
+                HStack(spacing: theme.spacing.large) {
+                    ViewfinderFrame(cornerLength: Self.cornerLength)
+                        .frame(width: Self.thumbnailSide * 1.5, height: Self.thumbnailSide)
+                    ViewfinderFrame(isChosen: true, cornerLength: Self.cornerLength)
+                        .frame(width: Self.thumbnailSide * 1.5, height: Self.thumbnailSide)
+                }
+            }
         case .swipeStamp:
             MediaBackdrop {
                 HStack(spacing: theme.spacing.medium) {

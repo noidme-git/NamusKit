@@ -39,6 +39,7 @@ extension LogCoverageTests {
         case selectionMark
         case stepMarker
         case stepConnector
+        case viewfinderFrame
         case swipeStamp
         case imagePlaceholder
         case skeleton
@@ -123,6 +124,8 @@ extension LogCoverageTests {
                 "StepMarker only draws its step's status; the view that lays the steps out writes the change of step."
             case .stepConnector:
                 "StepConnector only draws the line to a step; the markers and their view carry the steps."
+            case .viewfinderFrame:
+                "ViewfinderFrame only draws corners where the app puts it; the scan around it writes what's found."
             case .swipeStamp:
                 "SwipeStamp only follows the drag progress it's given; the card that owns the drag writes the swipe."
             case .imagePlaceholder:

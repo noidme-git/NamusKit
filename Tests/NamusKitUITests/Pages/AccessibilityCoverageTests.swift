@@ -266,6 +266,8 @@ struct AccessibilityCoverageTests {
             .hidden(StepMarker.accessibility)
         case .stepConnector, .stepConnectorVertical:
             .hidden(StepConnector.accessibility)
+        case .viewfinderFrame, .viewfinderFrameChosen:
+            .hidden(ViewfinderFrame.accessibility)
         case .swipeStamp:
             .hidden(SwipeStamp.accessibility)
         case .imagePlaceholder:

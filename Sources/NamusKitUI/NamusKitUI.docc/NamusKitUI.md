@@ -347,6 +347,7 @@ it's made of and what uses it.
 - ``IndicatorDot``
 - ``SelectionMark``
 - ``StepConnector``
+- ``ViewfinderFrame``
 - ``SkeletonBlock``
 
 ### Atoms: text and counts
