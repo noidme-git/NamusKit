@@ -49,6 +49,8 @@ enum LoggedComponent: String, CaseIterable {
     case sectionHeader
     /// ``ExpandableText``: words shown whole and cut again.
     case expandableText
+    /// ``LocationLine``: a tap, with the status it showed.
+    case locationLine
     /// ``QuantityStepper``: steps, removes, a refused step, and each change of the quantity.
     case quantityStepper
     /// ``RangeSlider``: a thumb moved, and where its values settled.
@@ -262,6 +264,7 @@ enum LoggedComponent: String, CaseIterable {
         case .shipmentTimeline: ShipmentTimelineEvents.category
         case .sectionHeader: SectionHeaderEvents.category
         case .expandableText: ExpandableTextEvents.category
+        case .locationLine: LocationLineEvents.category
         case .quantityStepper: QuantityStepperEvents.category
         case .rangeSlider: RangeSliderEvents.category
         case .chipGroup: ChipGroupEvents.category

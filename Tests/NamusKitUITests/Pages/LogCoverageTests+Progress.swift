@@ -37,6 +37,8 @@ extension LogCoverageTests {
             .writes(.concealed)
         case .factList, .factListCollapsed:
             .writes(.factList)
+        case .locationLine, .locationLineStatuses:
+            .writes(.locationLine)
         }
     }
 

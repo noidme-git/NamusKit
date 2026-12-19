@@ -426,6 +426,7 @@ it's made of and what uses it.
 - ``PageIndicator``
 - ``SectionHeader``
 - ``ExpandableText``
+- ``LocationLine``
 
 ### Molecules: choosing, adjusting and confirming
 

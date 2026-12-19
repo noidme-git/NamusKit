@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The samples of the components that show and take content: ratings, tags, section headers, long words and facts.
+/// The samples of the components that show and take content: ratings, tags, section headers, long words, facts and
+/// where things go.
 ///
 /// The gallery groups samples by what the component is about, not by the folder its code sits in: the rating picker,
 /// a control in `Molecules/Controls`, is here beside the tags and facts it's shown with on a product or a review, as
@@ -20,6 +21,8 @@ enum ContentSample: String, CaseIterable {
     case factRowEmphasized
     case factList
     case factListCollapsed
+    case locationLine
+    case locationLineStatuses
 }
 
 /// One of the content samples, drawn with the theme above it.
@@ -82,6 +85,16 @@ struct ContentSampleView: View {
         case .factListCollapsed:
             FactList(Text(verbatim: "Specifications"), facts: Self.specifications, collapsedCount: 2)
                 .frame(width: Self.width)
+        case .locationLine:
+            LocationLine(String("Deliver to Asha, Bengaluru 560001")) {}
+                .frame(width: Self.width)
+        case .locationLineStatuses:
+            VStack(alignment: .leading) {
+                LocationLine(String("Add a delivery address"), status: .notSet) {}
+                LocationLine(String("Finding where you are"), status: .detecting) {}
+                LocationLine(String("Nothing is delivered to 744101 yet"), status: .notServiceable) {}
+            }
+            .frame(width: Self.width)
         }
     }
 }
