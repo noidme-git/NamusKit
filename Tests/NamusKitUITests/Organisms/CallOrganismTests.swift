@@ -32,6 +32,26 @@ struct CallOrganismTests {
         #expect(applied.contains(toggle))
     }
 
+    @Test("Activating a tile, as VoiceOver's double tap does, runs its tap as a touch does; a disabled one never acts")
+    func tileActivation() throws {
+        let log = ComponentLog()
+        var taps = 0
+        try DrawnAccessibility(ActionTile(Text(verbatim: "Flip"), systemImage: "camera") { taps += 1 }.log(log.log))
+            .activate()
+        #expect(taps == 1)
+        #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
+        let isOn = HeldValue(false)
+        try DrawnAccessibility(ActionTile(Text(verbatim: "Mute"), systemImage: "mic.slash.fill", isOn: isOn.binding))
+            .activate()
+        #expect(isOn.value)
+        var disabledTaps = 0
+        try DrawnAccessibility(
+            ActionTile(Text(verbatim: "Flip"), systemImage: "camera") { disabledTaps += 1 }.disabled(true)
+        )
+        .activate()
+        #expect(disabledTaps == 0)
+    }
+
     @Test("A tile's symbol shape grows with the text, up to twice its size, and keeps to the 2-point grid")
     func tileSize() throws {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

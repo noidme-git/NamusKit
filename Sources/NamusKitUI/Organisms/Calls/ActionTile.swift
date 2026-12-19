@@ -20,10 +20,11 @@ import SwiftUI
 /// - Interactions: a tap runs `action`, or flips `isOn`, with the theme's selection haptic.
 ///
 /// VoiceOver reads it as a button named by its word, or as a toggle, selected while it's on, then the count or how far
-/// the task has gone; Voice Control answers to the word. It shows the theme's focus ring and takes taps over at least
-/// ``HitArea/minimumSize``. It writes to the log under "ui.action-tile", at info, each tap, and each toggle with the
-/// value it turns to, and at debug each change to a toggle, by a person or by the app: never its word. The screen
-/// around it writes which action it was.
+/// the task has gone; Voice Control answers to the word. Activating it, as VoiceOver's double tap, Voice Control's
+/// "Tap" and Full Keyboard Access do, runs its tap as a touch does, so it's written alike; a disabled tile never acts.
+/// It shows the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. It writes to the log under
+/// "ui.action-tile", at info, each tap, and each toggle with the value it turns to, and at debug each change to a
+/// toggle, by a person or by the app: never its word. The screen around it writes which action it was.
 ///
 /// Don't use it for a list's actions, which are rows, or for a symbol without a word: that's an ``IconButton``.
 ///
@@ -246,6 +247,7 @@ public struct ActionTile: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
 
     /// The tile.
@@ -260,12 +262,9 @@ public struct ActionTile: View {
     /// A tile that runs an action or flips a value: a button.
     private var button: some View {
         let isOn = if case .toggle(let isOn) = kind { isOn.wrappedValue } else { false }
+        let isEnabled = isEnabled
         return Button {
-            switch kind {
-            case .action(let action): Self.tap(events: ActionTileEvents(log: log), action: action)
-            case .toggle(let isOn): ToggleEvents(log: log, category: ActionTileEvents.category).toggle(isOn)
-            case .choice: break
-            }
+            run()
         } label: {
             face(isOn: isOn)
         }
@@ -275,7 +274,12 @@ public struct ActionTile: View {
             isOn: isOn,
             badgeCount: badgeCount,
             progress: progress
-        ))
+        )) { (_: ActionTileAction) in
+            // A disabled tile never acts, however it's asked.
+            if isEnabled {
+                run()
+            }
+        }
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: ActionTileEvents.category).changed(isOn: isOn)
@@ -326,6 +330,15 @@ public struct ActionTile: View {
             backdrop: backdrop,
             fill: fill
         )
+    }
+
+    /// What a tap does, by touch or activated: runs the action, or turns the toggle over, and writes which.
+    private func run() {
+        switch kind {
+        case .action(let action): Self.tap(events: ActionTileEvents(log: log), action: action)
+        case .toggle(let isOn): ToggleEvents(log: log, category: ActionTileEvents.category).toggle(isOn)
+        case .choice: break
+        }
     }
 
     /// What a tap on an action tile does: writes it, then runs `action`.
