@@ -19,7 +19,7 @@ import SwiftUI
 ///
 /// Given `searchText`, the page has the system's search field. The app filters: while people search, it passes the
 /// sections with the rows that match, and the template leaves the header out, so only what was found shows, or the
-/// `empty` content where nothing was.
+/// `empty` content where nothing was. While the app's phase is offline, the bar that says so stays over either.
 ///
 /// ```swift
 /// SettingsTemplate(searchText: $query) {

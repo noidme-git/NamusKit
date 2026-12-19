@@ -11,8 +11,9 @@ import SwiftUI
 ///   ``SearchSuggestionRow``, in sections under their headers.
 /// - Typed, while `phase` is loading: placeholders where the results go.
 /// - Results: the app's sections, each under its header, such as a ``SectionHeader`` with "See all"; while offline,
-///   under a bar that says so; failed, the app's `failure` content. The results are built as they come near the
-///   screen, so a section of hundreds of them costs only the rows people see.
+///   under a bar that says so, which stays while a new search runs or finds nothing, until results show that aren't
+///   offline or people clear the search; failed, the app's `failure` content. The results are built as they come near
+///   the screen, so a section of hundreds of them costs only the rows people see.
 /// - No results, where `phase` is empty: the app's `noResults` content, such as an ``EmptyState``.
 ///
 /// Given scopes, the search field has the system's scope bar, such as All, People and Groups, which sets `scope`.

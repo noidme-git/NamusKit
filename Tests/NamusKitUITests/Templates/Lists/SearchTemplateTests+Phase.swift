@@ -82,4 +82,28 @@ extension SearchTemplateTests {
             LogCoverageTests.Written(.warning, "failedShown")
         ])
     }
+
+    @Test("Offline, the bar stays through a new search, its results and one that finds nothing: it shows once")
+    func offlineBarStays() {
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .notice)
+        let typed = LogCoverageTests.appText
+        func search(_ query: String, _ results: ContentPhase) -> some View {
+            SearchTemplate(text: .constant(query), phase: results) {
+                Section {
+                    Text(verbatim: LogCoverageTests.appText)
+                }
+            }
+            .frame(width: 390, height: 640)
+            .log(log)
+        }
+        let stage = Stage(search(typed, .offline(lastUpdated: nil)))
+        // Another search while offline: typing, its results offline too, then one that finds nothing in what's kept.
+        stage.show(search("\(typed) more", .loading))
+        stage.show(search("\(typed) more", .offline(lastUpdated: nil)))
+        stage.show(search("\(typed) else", .loading))
+        stage.show(search("\(typed) else", .empty))
+        let bar = sink.entries.filter { $0.category == BannerEvents.category }.map(\.message)
+        #expect(bar == ["appeared tone=warning message=false actions=false closable=false announces=whenFirstShown"])
+    }
 }

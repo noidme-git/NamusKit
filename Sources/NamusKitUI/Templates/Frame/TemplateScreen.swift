@@ -9,9 +9,12 @@ import SwiftUI
 /// and the app's bottom bar, in the safe areas, so content scrolls under them with the system's scroll edge effect. It
 /// draws the screen on the theme's background surface, or on the template's backdrop in its place, such as a
 /// conversation's wallpaper. The content is given the room the bars leave, so a bar on top never pushes its foot off
-/// the screen. Bars, a top bar or a backdrop the template leaves empty, or fills with an `if` that's false, take no
-/// room. Given the app's refresh, it offers pull to refresh: the refresh must stay given, or stay nil, for the
-/// screen's life, as the pull is part of the screen's structure.
+/// the screen. It draws the content as one view, so the bars keep their identity, and their state, whatever the content
+/// does: a template that switches what it draws, as the frame does between phases, never draws them anew, so a banner
+/// isn't shown and announced again, and filters keep what people were doing in them. Bars, a top bar or a backdrop the
+/// template leaves empty, or fills with an `if` that's false, take no room. Given the app's refresh, it offers pull to
+/// refresh: the refresh must stay given, or stay nil, for the screen's life, as the pull is part of the screen's
+/// structure.
 ///
 /// It writes, through `Events`, under the template's category, the phase it's given as the screen appears, changes
 /// and goes: loaded, for a template that always draws its content. VoiceOver reads it as a container of the
@@ -73,19 +76,23 @@ struct TemplateScreen<
                 layout: theme.layout,
                 stacksContent: theme.stacksContent
             )
-            content(arrangement)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .safeAreaBar(edge: .top, spacing: 0) {
-                    TemplateTopBar(margin: arrangement.margin, bars: bars) {
-                        top(arrangement)
-                    }
+            // One view, whatever the template draws: content that switches what it draws, as the frame's phases do,
+            // would otherwise take the bars with it, so they'd be drawn anew, and a banner shown and announced again.
+            ZStack(alignment: .top) {
+                content(arrangement)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .safeAreaBar(edge: .top, spacing: 0) {
+                TemplateTopBar(margin: arrangement.margin, bars: bars) {
+                    top(arrangement)
                 }
-                .safeAreaBar(edge: .bottom, spacing: 0) {
-                    // Never a bare `EmptyView`: a bar of one leaves the content nothing to draw in.
-                    VStack(spacing: 0) {
-                        bottom
-                    }
+            }
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                // Never a bare `EmptyView`: a bar of one leaves the content nothing to draw in.
+                VStack(spacing: 0) {
+                    bottom
                 }
+            }
         }
         .background {
             TemplateBackground(backdrop: backdrop)

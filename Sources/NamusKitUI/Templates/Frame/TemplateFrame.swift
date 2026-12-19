@@ -18,7 +18,9 @@ import SwiftUI
 /// It writes the shared entries through `Events`, under the template's category: the phase as it appears, changes and
 /// goes, a failure shown, a pull to refresh. The phase it writes is the one it draws, unless the template gives
 /// another: one that draws phases of its own making, such as a search's steps, writes the screen's phase at notice and
-/// those steps itself, at debug. VoiceOver reads it as a container of the template's parts.
+/// those steps itself, at debug. The offline bar follows the phase it writes, so it stays through those steps: a
+/// search that runs, or finds nothing, while offline keeps the bar over its placeholders or its no-results content.
+/// VoiceOver reads it as a container of the template's parts.
 struct TemplateFrame<
     Events: TemplateEvents, Content: View, Placeholder: View, Empty: View, Failure: View, Top: View, Bottom: View,
     Banners: View, Backdrop: View
@@ -40,7 +42,9 @@ struct TemplateFrame<
     /// - Parameters:
     ///   - events: The template's events, which give its category.
     ///   - phase: What the content is doing: the phase drawn.
-    ///   - loggedPhase: The phase written to the log; nil, the default, for `phase`.
+    ///   - loggedPhase: The phase written to the log, which the offline bar follows too, so it stays through phases a
+    ///     template draws of its own making, such as a search running or finding nothing while offline; nil, the
+    ///     default, for `phase`.
     ///   - refresh: The app's refresh, which a pull to refresh runs; nil for none. Given or nil for the screen's life.
     ///   - content: The template's content, laid out in the arrangement given.
     ///   - placeholder: What stands for the content while it loads, as blocks.
@@ -87,7 +91,7 @@ struct TemplateFrame<
         } bottom: {
             bottom
         } bars: {
-            if case .offline(let lastUpdated) = phase {
+            if case .offline(let lastUpdated) = loggedPhase {
                 TemplateOfflineBar(lastUpdated: lastUpdated)
             }
             // Styled before the screen's slot reads them: SwiftUI gives nothing set on the parts it read to the views
