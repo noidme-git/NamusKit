@@ -1,8 +1,8 @@
 import NamusKitCore
 import SwiftUI
 
-/// What the pages write to the log, under "ui.page": from the shell, the page, its state and its look as it appears,
-/// each state and look the shell switches to, and the page going; from a page, what a person does that no kit
+/// What the pages write to the log, under "ui.page": from the shell, the page, its state and its theme as it appears,
+/// each state and theme the shell switches to, and the page going; from a page, what a person does that no kit
 /// component writes for it, as an app writes its own actions, such as clearing the filters from the empty grid.
 ///
 /// It names the page, its state and its theme by the kit's own case names, and never writes a page's words or the
@@ -18,11 +18,11 @@ struct PageEvents {
         self.log = log.component(Self.category)
     }
 
-    /// `page` appeared in `state`, drawn in `look`.
-    func appeared(_ page: PageSample, state: some PageState, look: PageLook) {
+    /// `page` appeared in `state`, drawn in `theme`.
+    func appeared(_ page: PageSample, state: some PageState, theme: PageThemeChoice) {
         log.notice("""
-            appeared page=\(name: page) state=\(name: state) family=\(name: look.family) \
-            appearance=\(name: look.colorScheme)
+            appeared page=\(name: page) state=\(name: state) family=\(name: theme.family) \
+            appearance=\(name: theme.colorScheme)
             """)
     }
 
@@ -31,9 +31,9 @@ struct PageEvents {
         log.debug("stateChanged state=\(name: state)")
     }
 
-    /// The shell switched the page's theme family or appearance to `look`.
-    func lookChanged(to look: PageLook) {
-        log.debug("themeChanged family=\(name: look.family) appearance=\(name: look.colorScheme)")
+    /// The shell switched the page's theme family or appearance to `theme`.
+    func themeChanged(to theme: PageThemeChoice) {
+        log.debug("themeChanged family=\(name: theme.family) appearance=\(name: theme.colorScheme)")
     }
 
     /// `page` went.
@@ -48,27 +48,27 @@ struct PageEvents {
 }
 
 /// Writes a page's events to the log from the environment: as the page appears, as the shell switches its state or
-/// its look, and as it goes.
+/// its theme, and as it goes.
 ///
 /// Not `logsShowing(_:as:)`, which writes one change of everything a view shows and goes without a name: a page names
-/// itself as it goes, so a log of several pages reads plainly, and a switch of state is told apart from one of look.
+/// itself as it goes, so a log of several pages reads plainly, and a switch of state is told apart from one of theme.
 struct PageLogging<Shown: PageState>: ViewModifier {
     let page: PageSample
     let state: Shown
-    let look: PageLook
+    let theme: PageThemeChoice
 
     @EnvironmentLog private var log
 
     func body(content: Content) -> some View {
         content
             .onAppear {
-                PageEvents(log: log).appeared(page, state: state, look: look)
+                PageEvents(log: log).appeared(page, state: state, theme: theme)
             }
             .onChange(of: state) { _, state in
                 PageEvents(log: log).stateChanged(to: state)
             }
-            .onChange(of: look) { _, look in
-                PageEvents(log: log).lookChanged(to: look)
+            .onChange(of: theme) { _, theme in
+                PageEvents(log: log).themeChanged(to: theme)
             }
             .onDisappear {
                 PageEvents(log: log).disappeared(page)

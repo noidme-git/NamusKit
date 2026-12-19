@@ -52,7 +52,7 @@ struct PageShell<Shown: PageState, Content: View>: View {
                     .presentationDetents([.medium, .large])
             }
         }
-        .modifier(PageLogging(page: page, state: state, look: settings.look))
+        .modifier(PageLogging(page: page, state: state, theme: settings.themeChoice))
         .pageSettings(settings)
     }
 }

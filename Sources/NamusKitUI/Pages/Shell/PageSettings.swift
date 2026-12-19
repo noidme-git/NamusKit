@@ -53,15 +53,15 @@ struct PageSettings: Hashable, Sendable {
         return usesLargestText ? largest ... largest : DynamicTypeSize.xSmall ... largest
     }
 
-    /// What the log may say about how the page is drawn: its family and appearance. Never the accessibility settings,
-    /// which can say something about a person's health.
-    var look: PageLook {
-        PageLook(family: family, colorScheme: colorScheme)
+    /// What the log may say about how the page is drawn: the theme chosen, its family and appearance. Never the
+    /// accessibility settings, which can say something about a person's health.
+    var themeChoice: PageThemeChoice {
+        PageThemeChoice(family: family, colorScheme: colorScheme)
     }
 }
 
-/// The part of a page's settings its log writes: the theme's family and light or dark.
-struct PageLook: Hashable, Sendable {
+/// The theme chosen for a page, the part of its settings its log writes: the built-in family, light or dark.
+struct PageThemeChoice: Hashable, Sendable {
     /// The built-in family.
     let family: Theme.Family
     /// Light or dark.
