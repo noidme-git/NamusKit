@@ -123,6 +123,7 @@ public struct GatedContent<Content: View>: View {
         VStack(spacing: tokens.spacing(in: theme)) {
             content
                 .concealed(isHidden)
+                .anchorPreference(key: GatedContentBounds.self, value: .bounds) { $0 }
             if isHidden {
                 GatedContentMessage(message: message, role: tokens.resolvedMessageTextRole)
             }
@@ -171,6 +172,19 @@ private struct GatedContentMessage: View {
         .textRole(role)
         .textMarkRoom()
         .viewAccessibility(GatedContentLook.messageAccessibility(message))
+    }
+}
+
+/// Where gated content's own content sits, hidden or shown, for a kit view that lays something over it alone, such as
+/// a profile's gallery, whose halves page over a hidden photo: the content takes no taps while it's hidden, and the
+/// message and the button under it keep theirs. Nil where there's no gated content.
+struct GatedContentBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? {
+        nil
+    }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 

@@ -188,7 +188,7 @@ public struct ProfileTile: View {
                     // The failed placeholder alone: a button of its own would take the tile's taps.
                     case .visible(let image): LoadedImage(image, failure: .placeholder, retries: retries)
                     case .concealed(let preview): LoadedImage(nil, preview: preview)
-                    case .none: ImagePlaceholder(.empty)
+                    case .none: ProfilePhotoPlaceholder()
                     }
                 }
                 .viewAccessibility(ProfileTileLook.photoAccessibility)
