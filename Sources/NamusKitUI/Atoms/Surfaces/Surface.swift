@@ -44,6 +44,7 @@ extension View {
     ///   ``Bubble``, ``CardStack``, ``CardSurfaceButtonStyle``, ``CartRow``, ``CelebrationOverlay``, ``Chip``,
     ///   ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``, ``CompletenessCard``, ``Composer``, ``CouponField``,
     ///   ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``, ``FilterBar``, ``FindBar``,
+    ///   ``FilterSheet``,
     ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``, ``IconButton``,
     ///   ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MatchBreakdown``, ``MediaControls``, ``MediaGrid``,
     ///   ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,

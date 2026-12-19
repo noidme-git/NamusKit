@@ -44,8 +44,8 @@ enum FilterSheetLook {
         events.clearedAll()
     }
 
-    /// The app's count changed to `count`: written, with a warning where the choice finds nothing; nothing while it
-    /// counts.
+    /// The sheet opened with the app's count at `count`, or it changed to it: written, with a warning where the choice
+    /// finds nothing; nothing while it counts.
     static func countChanged(to count: Int?, events: FilterSheetEvents) {
         guard let count else { return }
         events.resultCount(count)
@@ -93,7 +93,7 @@ struct FilterSheetEvents: ShowingEvents {
         log.info("clearedAll")
     }
 
-    /// The app counted `count` results for the choice.
+    /// The app counted `count` results for the choice, as the sheet opened or since.
     func resultCount(_ count: Int) {
         log.debug("resultCount count=\(count)")
     }
