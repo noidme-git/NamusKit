@@ -11,7 +11,7 @@ import SwiftUI
 ///
 /// - Made of: an ``IndicatorDot`` beside "Online", a ``TimestampText`` for when the person was last seen, and a
 ///   ``DistanceText``, in a ``FlowStack``.
-/// - Used by: ``ProfileCard``.
+/// - Used by: ``ProfileCard`` and ``ProfileTile``.
 struct ProfilePresenceLine: View {
     let profile: ProfileSummary
 

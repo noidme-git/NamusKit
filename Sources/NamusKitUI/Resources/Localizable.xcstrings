@@ -5764,35 +5764,6 @@
         }
       }
     },
-    "Expired" : {
-      "comment" : "Where a request between two people stands, such as a request to connect: it ran out before anyone answered it. Also what its time left turns to as it runs out.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expired"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "समय समाप्त"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "காலாவதியானது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "గడువు ముగిసింది"
-          }
-        }
-      }
-    },
     "Fill in" : {
       "comment" : "Another name Voice Control answers to for the arrow button that puts a suggestion in a search field.",
       "localizations" : {
@@ -6142,7 +6113,7 @@
       }
     },
     "Hidden profile" : {
-      "comment" : "A person's tile in a grid of profiles, such as those who liked the person, while the app keeps the profile hidden: shown under a lock in place of the name and photo, and read by VoiceOver.",
+      "comment" : "A person's tile in a grid of profiles, such as those who liked the person, while the app keeps the profile hidden and gives no reason of its own: shown beside a lock in place of the name and photo, and read by VoiceOver.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7930,7 +7901,7 @@
       }
     },
     "Online" : {
-      "comment" : "A person who is using the app now: the words under their name at the top of a conversation and on their profile's card, and VoiceOver's value for their picture with a green dot on it.",
+      "comment" : "A person who is using the app now: the words under their name at the top of a conversation and on their profile's card and tile, and VoiceOver's value for their picture with a green dot on it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14742,6 +14713,35 @@
         }
       }
     },
+    "profile-tile.expired" : {
+      "comment" : "Under the photo on a person's tile in a grid of profiles that stays only for a while, such as one of the day's picks: shown in place of its time left once that runs out. An adjective about the profile.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समय समाप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காலாவதியானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గడువు ముగిసింది"
+          }
+        }
+      }
+    },
     "profile-tile.new" : {
       "comment" : "A badge over the photo on a person's tile in a grid of profiles: the person using the app hasn't seen this profile there yet. An adjective, as in a new match.",
       "localizations" : {
@@ -14854,6 +14854,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
+    "request-status.expired" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it ran out before anyone answered it. Also what its time left turns to as it runs out. An adjective about the request.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समय समाप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காலாவதியானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గడువు ముగిసింది"
           }
         }
       }

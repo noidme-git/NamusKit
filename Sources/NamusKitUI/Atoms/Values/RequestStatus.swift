@@ -62,14 +62,17 @@ public enum RequestStatus: Sendable, Hashable, CaseIterable {
         }
     }
 
-    /// "Expired": what a request that ran out says, and what its time left turns to as it runs out.
+    /// "Expired": what a request that ran out says, and what its time left turns to as it runs out. Keyed: an
+    /// adjective about the request, which other languages may make agree with it, where a profile tile's "Expired" is
+    /// about the profile.
     static var expiredWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Expired",
+            "request-status.expired",
+            defaultValue: "Expired",
             bundle: #bundle,
             comment: """
                 Where a request between two people stands, such as a request to connect: it ran out before anyone \
-                answered it. Also what its time left turns to as it runs out.
+                answered it. Also what its time left turns to as it runs out. An adjective about the request.
                 """
         )
     }

@@ -272,15 +272,15 @@ enum KitWords {
         )
     }
 
-    /// "Online": a person using the app now, under their name in a conversation and on their card, and VoiceOver's
-    /// value for their picture with a green dot.
+    /// "Online": a person using the app now, under their name in a conversation and on their profile's card and tile,
+    /// and VoiceOver's value for their picture with a green dot.
     static var online: LocalizedStringResource {
         LocalizedStringResource(
             "Online",
             bundle: #bundle,
             comment: """
                 A person who is using the app now: the words under their name at the top of a conversation and on \
-                their profile's card, and VoiceOver's value for their picture with a green dot on it.
+                their profile's card and tile, and VoiceOver's value for their picture with a green dot on it.
                 """
         )
     }

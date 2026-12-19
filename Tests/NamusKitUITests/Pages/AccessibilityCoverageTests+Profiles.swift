@@ -15,11 +15,12 @@ extension AccessibilityCoverageTests {
             // One button, with Withdraw and Remind among its actions.
             .element(RequestRowLook.openAccessibility(named: [.cancel, .remind]))
         case .profileTile:
-            // One button: "New" first, then the name and age, the check and the highlight.
+            // One button: "New" first, then the name and age, the check, the presence, the distance, the highlight and
+            // the time left.
             .element(ProfileTileLook.newBadgeAccessibility)
         case .profileTileHidden:
-            // "Hidden profile", never the name.
-            .element(ProfileTileLook.accessibility(isConcealed: true, isNew: false))
+            // A group: "New" first, then the app's reason in the person's place and its way forward; never the name.
+            .element(ProfileTileLook.hiddenAccessibility)
         case .safetyMenu:
             // A button named More options, whose items are the app's and Report… and Block.
             .element(SafetyMenuLook.labelAccessibility)

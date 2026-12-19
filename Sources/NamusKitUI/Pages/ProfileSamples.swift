@@ -43,6 +43,16 @@ struct ProfileSampleView: View {
         verifications: [.photo],
         highlights: [Highlight(Text(verbatim: "Liked you"), systemImage: "heart")]
     )
+    /// Asha, online and 3 km away, with no photo either.
+    private static let ashaNearby = ProfileSummary(
+        id: "sample",
+        name: "Asha",
+        age: 29,
+        verifications: [.photo],
+        highlights: [Highlight(Text(verbatim: "Liked you"), systemImage: "heart")],
+        distance: Measurement(value: 3, unit: .kilometers),
+        presence: .online
+    )
     private static let tileWidth: CGFloat = 180
     private static let galleryWidth: CGFloat = 300
     private static let galleryHeight: CGFloat = 420
@@ -90,11 +100,19 @@ struct ProfileSampleView: View {
             ) {} perform: { _ in }
             .frame(width: Self.barWidth)
         case .profileTile:
-            ProfileTile(Self.asha, isNew: true) {}
+            ProfileTilePickSample(profile: Self.ashaNearby)
                 .frame(width: Self.tileWidth)
         case .profileTileHidden:
-            ProfileTile(Self.asha, isConcealed: true) {}
-                .frame(width: Self.tileWidth)
+            ProfileTile(
+                Self.asha,
+                isNew: true,
+                access: .locked,
+                message: Text(verbatim: "Upgrade to see who liked you"),
+                requestTitle: Text(verbatim: "See plans"),
+                onRequest: {},
+                onOpen: {}
+            )
+            .frame(width: Self.tileWidth)
         case .safetyMenu:
             SafetyMenu(
                 name: "Asha",
@@ -226,4 +244,16 @@ struct ProfileSampleView: View {
         presence: .online
     )
     private static let cardHeight: CGFloat = 620
+}
+
+/// One of the day's picks, new, here for five hours from when the sample first appears, so it counts down rather than
+/// starting again at each update.
+private struct ProfileTilePickSample: View {
+    let profile: ProfileSummary
+
+    @State private var start = Date.now
+
+    var body: some View {
+        ProfileTile(profile, isNew: true, expiresAt: start.addingTimeInterval(5 * 60 * 60)) {}
+    }
 }

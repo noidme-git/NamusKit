@@ -13,7 +13,8 @@ import SwiftUI
 public struct ProfileTileTokens: Sendable, Hashable {
     /// The space around the words over the photo and under it. Nil: the theme's small space.
     public var padding: CGFloat?
-    /// The space between the name and the marks beside it. Nil: the theme's smallest space.
+    /// The space between the name and the marks beside it, and between the lines under the photo. Nil: the theme's
+    /// smallest space.
     public var spacing: CGFloat?
     /// The photo's width over its height, such as 1 for a square. Nil, or a ratio that isn't above zero: three wide
     /// to four high.
@@ -23,7 +24,7 @@ public struct ProfileTileTokens: Sendable, Hashable {
     ///
     /// - Parameters:
     ///   - padding: The space around the words over the photo and under it.
-    ///   - spacing: The space between the name and the marks beside it.
+    ///   - spacing: The space between the name and the marks beside it, and between the lines under the photo.
     ///   - photoAspectRatio: The photo's width over its height.
     public init(padding: CGFloat? = nil, spacing: CGFloat? = nil, photoAspectRatio: CGFloat? = nil) {
         self.padding = padding

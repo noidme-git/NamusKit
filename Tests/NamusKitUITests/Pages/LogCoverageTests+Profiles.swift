@@ -11,8 +11,11 @@ extension LogCoverageTests {
             .writes(.requestActionBar)
         case .requestRowReceived, .requestRowSent:
             .writes(.requestRow)
-        case .profileTile, .profileTileHidden:
+        case .profileTile:
             .writes(.profileTile)
+        case .profileTileHidden:
+            // No button of its own while hidden: its gate writes.
+            .writes(.gatedContent)
         case .safetyMenu:
             .writes(.safetyMenu)
         case .profilePhotoGallery, .profilePhotoGalleryConcealed:

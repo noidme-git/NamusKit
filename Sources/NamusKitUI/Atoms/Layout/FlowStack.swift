@@ -24,8 +24,8 @@ import SwiftUI
 /// - Made of: a SwiftUI `Layout`, spaced by the theme's spacing; the views are the caller's.
 /// - Used by: ``AddressCard``, ``CartRow``'s controls, ``CollectionCard``'s count,
 ///   ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
-///   presence line, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``, and an app's chips, tags,
-///   swatches and filters.
+///   and ``ProfileTile``'s presence lines, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``, and an
+///   app's chips, tags, swatches and filters.
 public struct FlowStack<Content: View>: View {
     private let alignment: HorizontalAlignment
     private let spacing: KeyPath<Spacing, CGFloat>

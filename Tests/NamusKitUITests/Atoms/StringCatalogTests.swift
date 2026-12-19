@@ -107,7 +107,7 @@ struct StringCatalogTests {
         // A person's tile in a call.
         "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen",
         // A request's bar: where it stands, its actions, the question before declining, and a failure.
-        "Request sent", "Accepted", "Declined", "Expired", "Send request", "Accept", "Decline", "Withdraw", "Remind",
+        "Request sent", "Accepted", "Declined", "Send request", "Accept", "Decline", "Withdraw", "Remind",
         "Decline this request?", "Couldn't do that. Try again.",
         // What it announces once a request was withdrawn or a reminder sent, which change none of its words.
         "Request withdrawn", "Reminder sent",
@@ -218,8 +218,9 @@ struct StringCatalogTests {
         // A delivery check's verbs: "Check" and "Change" are nouns too.
         "delivery-check.check": "Check", "delivery-check.change": "Change",
         // A badge on a profile not seen yet: other languages make "New" agree with what it describes, so a new
-        // profile's may differ from a new message's.
-        "profile-tile.new": "New",
+        // profile's may differ from a new message's. And "Expired", once a tile's or a request's time runs out: an
+        // adjective other languages may make agree with the profile or the request.
+        "profile-tile.new": "New", "profile-tile.expired": "Expired", "request-status.expired": "Expired",
         // The menu of where a call's sound goes: "Audio" is also a kind of content.
         "call-controls.audio": "Audio",
         // Where a person's own check stands: "Verified" also marks someone else's check, as a badge's words do.

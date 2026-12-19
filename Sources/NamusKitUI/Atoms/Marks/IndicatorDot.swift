@@ -17,9 +17,9 @@ import SwiftUI
 /// Don't make it the only sign of a state: put words beside it, or give the view it marks a label that says the state.
 ///
 /// - Made of: a circle in the palette's colours, sized by its own metrics.
-/// - Used by: ``PageIndicator``, ``ScaleIndicator``, ``NumberPad``'s dots, ``DecoratedAvatar``'s and ``ProfileCard``'s
-///   presence, ``NotificationRow``'s, ``RequestRow``'s and ``ThreadRow``'s unread marks, ``RecordingBar``'s recording
-///   mark, and an app's page indicators and status marks.
+/// - Used by: ``PageIndicator``, ``ScaleIndicator``, ``NumberPad``'s dots, ``DecoratedAvatar``'s, ``ProfileCard``'s
+///   and ``ProfileTile``'s presence, ``NotificationRow``'s, ``RequestRow``'s and ``ThreadRow``'s unread marks,
+///   ``RecordingBar``'s recording mark, and an app's page indicators and status marks.
 public struct IndicatorDot: View {
     /// How large a dot is, at the default text size.
     public enum Size: Sendable, Hashable, CaseIterable {
