@@ -92,10 +92,12 @@ enum FlowAlignment: Hashable, Sendable {
 }
 
 /// The layout behind ``FlowStack``: each view at its ideal size, or at the row's width where it's wider, placed in
-/// order and wrapped.
+/// order and wrapped. Given a `minimumSpacing`, views that fit on one line closer than `spacing`, though not closer
+/// than that, stay on it before they wrap, as a call's controls do.
 struct FlowLayout: Layout {
     var alignment: FlowAlignment
     var spacing: CGFloat
+    var minimumSpacing: CGFloat?
     var lineSpacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -123,6 +125,7 @@ struct FlowLayout: Layout {
             sizes: sizes,
             width: width,
             spacing: spacing,
+            minimumSpacing: minimumSpacing,
             lineSpacing: lineSpacing,
             alignment: alignment
         )
@@ -139,17 +142,40 @@ struct FlowArrangement: Equatable {
     /// Views of `sizes` placed in order, `spacing` apart, wrapped onto lines `lineSpacing` apart wherever the next
     /// view would pass `width`, each line aligned by `alignment` and its views centred on each other. Without a finite
     /// width, every view sits on one line. A view wider than `width` takes a line of its own, at its own width.
-    init(sizes: [CGSize], width: CGFloat?, spacing: CGFloat, lineSpacing: CGFloat, alignment: FlowAlignment) {
+    ///
+    /// Given a `minimumSpacing` below `spacing`, views too wide for one line `spacing` apart that fit on it closer
+    /// stay on that one line, as far apart as `width` lets them and never closer than `minimumSpacing`; only views that
+    /// don't fit even then wrap, `spacing` apart.
+    init(
+        sizes: [CGSize],
+        width: CGFloat?,
+        spacing: CGFloat,
+        minimumSpacing: CGFloat? = nil,
+        lineSpacing: CGFloat,
+        alignment: FlowAlignment
+    ) {
         let limit = width.flatMap { $0.isFinite ? $0 : nil } ?? .infinity
         var lines: [[Int]] = []
         var lineWidths: [CGFloat] = []
-        for (index, size) in sizes.enumerated() {
-            if let last = lineWidths.last, last + spacing + size.width <= limit {
-                lines[lines.count - 1].append(index)
-                lineWidths[lineWidths.count - 1] = last + spacing + size.width
-            } else {
-                lines.append([index])
-                lineWidths.append(size.width)
+        let closer = Self.oneLineSpacing(
+            widths: sizes.map(\.width),
+            limit: limit,
+            spacing: spacing,
+            minimumSpacing: minimumSpacing
+        )
+        let gap = closer ?? spacing
+        if closer != nil {
+            lines = [Array(sizes.indices)]
+            lineWidths = [sizes.map(\.width).reduce(0, +) + gap * CGFloat(sizes.count - 1)]
+        } else {
+            for (index, size) in sizes.enumerated() {
+                if let last = lineWidths.last, last + gap + size.width <= limit {
+                    lines[lines.count - 1].append(index)
+                    lineWidths[lineWidths.count - 1] = last + gap + size.width
+                } else {
+                    lines.append([index])
+                    lineWidths.append(size.width)
+                }
             }
         }
         let widest = lineWidths.max() ?? 0
@@ -162,12 +188,26 @@ struct FlowArrangement: Equatable {
             for index in line {
                 let size = sizes[index]
                 frames[index] = CGRect(origin: CGPoint(x: leading, y: top + (height - size.height) / 2), size: size)
-                leading += size.width + spacing
+                leading += size.width + gap
             }
             top += height + lineSpacing
         }
         self.frames = frames
         size = CGSize(width: widest, height: lines.isEmpty ? 0 : top - lineSpacing)
+    }
+
+    /// The spacing that keeps views of `widths` on one line of `limit` where they're too wide for it `spacing` apart:
+    /// as much as the line leaves between them, from `minimumSpacing` up. Nil where they fit `spacing` apart, where
+    /// they don't fit even `minimumSpacing` apart, and where there's no minimum below `spacing`.
+    private static func oneLineSpacing(
+        widths: [CGFloat],
+        limit: CGFloat,
+        spacing: CGFloat,
+        minimumSpacing: CGFloat?
+    ) -> CGFloat? {
+        guard let minimumSpacing, minimumSpacing < spacing, widths.count > 1, limit.isFinite else { return nil }
+        let room = (limit - widths.reduce(0, +)) / CGFloat(widths.count - 1)
+        return room < spacing && room >= minimumSpacing ? room : nil
     }
 }
 
