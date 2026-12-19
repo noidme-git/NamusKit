@@ -173,7 +173,7 @@ struct PlacePickerPage: View {
                     .textRole(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                ForEach(Array(matches.enumerated()), id: \.element.id) { index, place in
+                ForEach(matches.enumerated(), id: \.element.id) { index, place in
                     row(place, index: index) { proxy.choose(index) }
                 }
             }
@@ -189,7 +189,7 @@ struct PlacePickerPage: View {
                 proxy.choose(0)
             }
         } places: { proxy in
-            ForEach(Array(picker.nearby.enumerated()), id: \.element.id) { offset, place in
+            ForEach(picker.nearby.enumerated(), id: \.element.id) { offset, place in
                 row(place, index: offset + 1) { proxy.choose(offset + 1) }
             }
         } bar: { proxy in

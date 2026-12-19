@@ -160,7 +160,7 @@ struct MediaSendPage: View {
             }
         } options: { proxy in
             HStack(spacing: theme.spacing.small) {
-                ForEach(Array(send.options.enumerated()), id: \.element) { index, option in
+                ForEach(send.options.enumerated(), id: \.element) { index, option in
                     switch option {
                     case .viewOnce:
                         ActionTile(
