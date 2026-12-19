@@ -241,8 +241,8 @@ extension Theme {
         public var filterSheet = FilterSheetTokens()
         /// How a call's controls space their tiles and fill the ones that answer and end it: ``CallControls``.
         public var callControls = CallControlsTokens()
-        /// How a call's grid of people spaces its tiles and sizes your own and the row under someone shown large:
-        /// ``ParticipantGrid``.
+        /// How a call's grid of people spaces its tiles, sizes your own and the row under someone shown large, and how
+        /// small its tiles get before the rest are counted: ``ParticipantGrid``.
         public var participantGrid = ParticipantGridTokens()
         /// How a person's card pads and spaces the details under the photos: ``ProfileCard``.
         public var profileCard = ProfileCardTokens()

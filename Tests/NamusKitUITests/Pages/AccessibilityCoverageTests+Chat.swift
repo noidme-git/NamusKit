@@ -141,16 +141,13 @@ extension AccessibilityCoverageTests {
                 name: ActionTileLook.choiceAccessibility(chosen: Text(verbatim: "Headphones")),
                 target: ButtonChromeLook.labelAccessibility
             )
-        case .participantGridOneToOne, .participantGrid:
-            .control(
-                name: ParticipantGridLook.tileAccessibility(isFocused: false),
-                target: ButtonChromeLook.labelAccessibility
-            )
+        case .participantGridOneToOne:
+            // One to one, no tile takes a tap; your own tile in its corner offers its moves to the other corners.
+            .gesture(CornerSnap.accessibility(resting: .bottomTrailing, allowed: .all, layoutDirection: .leftToRight))
+        case .participantGrid:
+            .gesture(ParticipantGridLook.tileAccessibility(isFocused: false))
         case .participantGridFocused:
-            .control(
-                name: ParticipantGridLook.tileAccessibility(isFocused: true),
-                target: ButtonChromeLook.labelAccessibility
-            )
+            .gesture(ParticipantGridLook.tileAccessibility(isFocused: true))
         }
     }
 

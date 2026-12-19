@@ -106,8 +106,8 @@ extension Theme.Components {
     ///   - profileTile: How a profile's tile pads its words and shapes its photo.
     ///   - filterSheet: How a filter sheet pads and spaces its facets.
     ///   - callControls: How a call's controls space their tiles and fill the ones that answer and end it.
-    ///   - participantGrid: How a call's grid of people spaces its tiles and sizes your own and the row under someone
-    ///     shown large.
+    ///   - participantGrid: How a call's grid of people spaces its tiles, sizes your own and the row under someone
+    ///     shown large, and how small its tiles get before the rest are counted.
     ///   - profileCard: How a person's card pads and spaces the details under the photos.
     ///   - recordingBar: How a voice recording's bar pads and spaces its parts.
     ///   - mediaViewer: A media viewer's bars.
