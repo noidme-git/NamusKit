@@ -167,6 +167,8 @@ struct StringCatalogTests {
         "outcome-template.pending": "Pending",
         // A sign-in's line under its consent checkbox after a refused submit.
         "sign-in-template.consent-needed": "Agree to continue.",
+        // A disclosure row's state, an adjective: whether its content shows.
+        "disclosure-row.expanded": "Expanded", "disclosure-row.collapsed": "Collapsed",
         // A place picker's button that moves its map back to where people are.
         "place-picker-template.recentre": "Show My Location",
         // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's

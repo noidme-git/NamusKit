@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the components that show and take content: ratings, tags, section headers, long words, facts and
-/// where things go.
+/// The samples of the components that show and take content: ratings, tags, section headers, long words, facts,
+/// where things go, and rows that open.
 ///
 /// The gallery groups samples by what the component is about, not by the folder its code sits in: the rating picker,
 /// a control in `Molecules/Controls`, is here beside the tags and facts it's shown with on a product or a review, as
@@ -23,6 +23,9 @@ enum ContentSample: String, CaseIterable {
     case factListCollapsed
     case locationLine
     case locationLineStatuses
+    case disclosureRow
+    case disclosureRowExpanded
+    case disclosureRowStyle
 }
 
 /// One of the content samples, drawn with the theme above it.
@@ -35,6 +38,7 @@ struct ContentSampleView: View {
     static let specifications = [("Brand", "Acme"), ("Colour", "Navy"), ("Material", "Cotton"), ("Fit", "Regular")]
         .map { Fact(id: $0.0, label: Text(verbatim: $0.0), value: .shown(Text(verbatim: $0.1))) }
     static let shared: Set<String> = ["Jazz", "Travel"]
+    static let answer = "Start a return from your orders, within 7 days of delivery."
     static let description = String(
         repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest and a curved hem. ",
         count: 4
@@ -94,6 +98,22 @@ struct ContentSampleView: View {
                 LocationLine(String("Finding where you are"), status: .detecting) {}
                 LocationLine(String("Nothing is delivered to 744101 yet"), status: .notServiceable) {}
             }
+            .frame(width: Self.width)
+        case .disclosureRow:
+            DisclosureRow(String("How do I return an item?")) {
+                Text(verbatim: Self.answer)
+            }
+            .frame(width: Self.width)
+        case .disclosureRowExpanded:
+            DisclosureRow(String("How do I return an item?"), isExpanded: .constant(true)) {
+                Text(verbatim: Self.answer)
+            }
+            .frame(width: Self.width)
+        case .disclosureRowStyle:
+            DisclosureGroup(String("Delivery")) {
+                Text(verbatim: "Free on orders over ₹499.")
+            }
+            .disclosureGroupStyle(DisclosureRowStyle())
             .frame(width: Self.width)
         }
     }

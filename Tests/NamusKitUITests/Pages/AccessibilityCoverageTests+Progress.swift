@@ -79,6 +79,16 @@ extension AccessibilityCoverageTests {
             .control(name: LocationLineLook.accessibility(.set), target: ButtonChromeLook.labelAccessibility)
         case .locationLineStatuses:
             .control(name: LocationLineLook.accessibility(.detecting), target: ButtonChromeLook.labelAccessibility)
+        case .disclosureRow, .disclosureRowStyle:
+            .control(
+                name: DisclosureRowLook.accessibility(isExpanded: false),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .disclosureRowExpanded:
+            .control(
+                name: DisclosureRowLook.accessibility(isExpanded: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
 

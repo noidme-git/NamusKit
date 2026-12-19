@@ -22,7 +22,7 @@ import SwiftUI
 ///   ``OptionSearchList`` and ``PeoplePicker``, between their rows; ``PriceBreakdown``, above its total; the sections
 ///   the templates share, between grouped rows, as ``FormTemplate``, ``InfoTemplate`` and ``SettingsTemplate`` draw
 ///   them, while ``DetailTemplate`` and ``SearchTemplate`` draw theirs plain, without it; ``OutcomeTemplate``, between
-///   its facts; and an app's stacks of rows and sections.
+///   its facts; ``DisclosureRowStyle``, under each row; and an app's stacks of rows and sections.
 public struct Separator: View {
     private let leadingInset: KeyPath<Spacing, CGFloat>?
 

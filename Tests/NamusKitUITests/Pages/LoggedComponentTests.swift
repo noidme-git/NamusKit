@@ -51,6 +51,8 @@ enum LoggedComponent: String, CaseIterable {
     case expandableText
     /// ``LocationLine``: a tap, with the status it showed.
     case locationLine
+    /// ``DisclosureRow`` and ``DisclosureRowStyle``: each time a person opens or closes it.
+    case disclosureRow
     /// ``QuantityStepper``: steps, removes, a refused step, and each change of the quantity.
     case quantityStepper
     /// ``RangeSlider``: a thumb moved, and where its values settled.
@@ -265,6 +267,7 @@ enum LoggedComponent: String, CaseIterable {
         case .sectionHeader: SectionHeaderEvents.category
         case .expandableText: ExpandableTextEvents.category
         case .locationLine: LocationLineEvents.category
+        case .disclosureRow: DisclosureRowEvents.category
         case .quantityStepper: QuantityStepperEvents.category
         case .rangeSlider: RangeSliderEvents.category
         case .chipGroup: ChipGroupEvents.category

@@ -10637,6 +10637,64 @@
         }
       }
     },
+    "disclosure-row.collapsed" : {
+      "comment" : "VoiceOver's value for a row that opens, such as a question, while what it holds is hidden.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संक्षिप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுருக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కుదించబడింది"
+          }
+        }
+      }
+    },
+    "disclosure-row.expanded" : {
+      "comment" : "VoiceOver's value for a row that opens, such as a question, while what it holds shows.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विस्तृत"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விரிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విస్తరించబడింది"
+          }
+        }
+      }
+    },
     "footnote.done" : {
       "comment" : "The button that closes a sheet explaining a note under a setting or a form: Done, as in finished.",
       "localizations" : {

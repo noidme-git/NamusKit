@@ -427,6 +427,8 @@ it's made of and what uses it.
 - ``SectionHeader``
 - ``ExpandableText``
 - ``LocationLine``
+- ``DisclosureRow``
+- ``DisclosureRowStyle``
 
 ### Molecules: choosing, adjusting and confirming
 
