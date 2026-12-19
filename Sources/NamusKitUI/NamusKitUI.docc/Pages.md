@@ -17,9 +17,9 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search |
-| `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info |
-| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches |
+| `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
+| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account |
 | `Pages/Media` | Pages that fill the discovery template: a deck of profiles |
 | `Pages/Forms` | Pages that fill the form or settings template: editing one's own profile, and the app's settings |
 | `Pages/Conversation` | Pages that fill the conversation template: a conversation with one person or a group |
@@ -90,6 +90,12 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   reason.
 - A payment is never shown as paid before the shop says so, and nothing on a pending payment asks people to pay
   twice.
+- An order's page follows it to the door: each stage, a delivery that failed and when it's tried again, and what
+  it cost, every fee a line. It can be cancelled until it ships and returned for a week after delivery, the last day
+  said; each asks first and says where the money goes.
+- A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
+  each topic how many reviews mention it, filters that match nothing say so with a way back, and a review can be
+  reported, giving a reason.
 
 ### The people's pages
 
@@ -106,6 +112,12 @@ edits their own. They hold to the same honesty, and keep people's privacy:
 - Swipes are physical, the same in every language, and every swipe is a button and a VoiceOver action too.
 - Declining a request, removing a photo and blocking a person each ask first, with a way back where there is one.
 - One's own number is shown to no one until one turns that on.
+- A new match waits a day for someone to write: its ring empties as the day runs out, the time left says so in words
+  and warns in the last hours, and the match leaves the strip when its day ends.
+- Deleting the account happens inside the app, as App Review asks: it says what goes and that a subscription isn't
+  cancelled with it, asks why without needing an answer, and is held to confirm, or confirmed in a question for
+  VoiceOver and keyboards. It's never shown as done before the server says so, and a failure says nothing was
+  deleted. Nothing written carries why someone left.
 
 ### The messenger's pages
 
