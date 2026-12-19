@@ -230,8 +230,10 @@ struct ReviewsPage: View {
     }
 }
 
-/// A review being reported, by its identifier.
-private struct ReviewReport: Identifiable {
+/// A review being reported, by its identifier: what a page's report sheet is for, on the reviews page and on a
+/// product's.
+struct ReviewReport: Identifiable {
+    /// The review's identifier.
     let id: String
 }
 

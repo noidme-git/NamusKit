@@ -178,16 +178,20 @@ enum SampleShop {
         Fact(id: "care", label: Text(verbatim: "Care"), value: .shown(Text(verbatim: "Machine wash cold")))
     ]
 
-    /// What an Indian listing must declare about `product`: its MRP, inclusive of taxes; its net quantity; its unit
-    /// sale price; its country of origin; who made or imported it; and where to reach customer care.
+    /// The declarations the sample makes about `product`: its MRP, inclusive of all taxes, its unit sale price, and
+    /// where to reach customer care; and for the featured product, whose making the sample knows, its net quantity,
+    /// its country of origin and who made it. What a listing must declare is the app's to know, not the sample's.
     static func declarations(of product: SampleProduct) -> [Fact] {
-        [
-            Fact(id: "mrp", label: Text(verbatim: "MRP, inclusive of all taxes"), value: .shown(amount(product.mrp))),
+        let made = product.id == featured.id ? [
             Fact(id: "netQuantity", label: Text(verbatim: "Net quantity"), value: .shown(Text(verbatim: "1 piece"))),
-            Fact(id: "unitPrice", label: Text(verbatim: "Unit sale price"), value: .shown(amount(product.price))),
             Fact(id: "origin", label: Text(verbatim: "Country of origin"), value: .shown(Text(verbatim: "India"))),
             Fact(id: "maker", label: Text(verbatim: "Made by"),
-                 value: .shown(Text(verbatim: "Sample Textiles, Unit 4, Weavers' Estate"))),
+                 value: .shown(Text(verbatim: "Sample Textiles, Unit 4, Weavers' Estate")))
+        ] : []
+        return [
+            Fact(id: "mrp", label: Text(verbatim: "MRP, inclusive of all taxes"), value: .shown(amount(product.mrp))),
+            Fact(id: "unitPrice", label: Text(verbatim: "Unit sale price"), value: .shown(amount(product.price)))
+        ] + made + [
             Fact(id: "customerCare", label: Text(verbatim: "Customer care"),
                  value: .shown(Text(verbatim: "help@example.com")))
         ]

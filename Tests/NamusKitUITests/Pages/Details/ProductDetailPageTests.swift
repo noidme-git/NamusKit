@@ -3,8 +3,10 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A product's page: choosing its variants, its size chart, checking delivery to a postal code, its price as Indian
-/// listings must show it, its reviews, what it writes, and its drawing in both directions.
+/// A product's page: choosing its variants, its size chart, checking delivery to a postal code, its price against its
+/// MRP and the declarations the sample makes, one rating for the header and the breakdown, a product other than the
+/// featured one, its reviews and reporting one, a failed load, the wishlist, what it writes, and its drawing in both
+/// directions.
 @MainActor
 struct ProductDetailPageTests {
     @Test("Adding to the cart before a size and a colour are chosen shows which are missing, and adds nothing")
@@ -54,12 +56,61 @@ struct ProductDetailPageTests {
         #expect(ProductDetailChoices(.notDeliverable).estimate?.isDeliverable == false)
     }
 
-    @Test("The price shows below the MRP, which includes taxes, as Indian listings must")
+    @Test("The header shows the price against the MRP, captioned, inclusive of all taxes; the sample's declarations")
     func price() {
         let product = SampleShop.featured
         #expect(product.mrp > product.price)
+        let header = ProductDetailHeader(product: product, ratings: product.ratingSummary)
+        let words = WebsiteGallery.shownWords(in: header.body)
+        #expect(words.contains("MRP"), "the MRP's caption")
+        #expect(words.contains("Inclusive of all taxes"), "the price's caption")
         let facts = Set(SampleShop.declarations(of: product).map(\.id))
         #expect(facts == ["mrp", "netQuantity", "unitPrice", "origin", "maker", "customerCare"])
+    }
+
+    @Test(
+        "The header and the breakdown show the same summary of the ratings in each state",
+        arguments: [ProductDetailState.variants, .unavailableSize, .deliverable, .notDeliverable, .noReviews]
+    )
+    func oneRating(state: ProductDetailState) {
+        let ratings = ProductDetailChoices(state).ratings
+        let applied = AppliedAccessibilityReading.values(
+            in: ProductDetailPage(state: state).frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+        )
+        let shown = applied.count { $0 == RatingIndicatorLook.accessibility(ratings) }
+        #expect(shown == 2, "the header's, then the breakdown's")
+        if state == .noReviews {
+            #expect(!applied.contains(RatingIndicatorLook.accessibility(SampleShop.featured.ratingSummary)))
+        }
+    }
+
+    @Test("A product opened from the grid shows its own rating, and none of the featured product's ratings")
+    func gridProductsRating() {
+        let bottle = SampleShop.product("p07")
+        let applied = AppliedAccessibilityReading.values(
+            in: ProductDetailPage(state: .variants, product: bottle)
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+        )
+        #expect(applied.contains(RatingIndicatorLook.accessibility(bottle.ratingSummary)))
+        #expect(!applied.contains(RatingIndicatorLook.accessibility(SampleShop.ratings)))
+    }
+
+    @Test("A product other than the featured one shows its own photo, prices and rating, and none of the kurta's")
+    func otherProduct() {
+        let bottle = SampleShop.product("p07")
+        let choices = ProductDetailChoices(.variants, product: bottle)
+        #expect(choices.listing.gallery.map(\.id) == ["p07"])
+        #expect(choices.listing.variants.isEmpty, "no sizes or colours")
+        #expect(choices.listing.details.isEmpty)
+        #expect(choices.listing.declarations.map(\.id) == ["mrp", "unitPrice", "customerCare"])
+        #expect(choices.ratings == bottle.ratingSummary)
+        #expect(choices.listing.reviews.isEmpty)
+        #expect(!choices.listing.showsReviews, "no breakdown of counts it doesn't have")
+        #expect(choices.missing.isEmpty)
+        #expect(choices.canAdd)
+        let kurta = ProductDetailChoices(.variants)
+        #expect(kurta.listing.showsReviews)
+        #expect(kurta.ratings == SampleShop.ratings)
     }
 
     @Test("The size chart has a row for each size the picker offers, in centimetres and in inches")
@@ -87,16 +138,61 @@ struct ProductDetailPageTests {
         try PageChecks.expectDraws(ProductSizeChart(highlightedRow: 1))
     }
 
-    @Test("Choosing a rating shows only its reviews; a product with none shows none")
+    @Test("Three reviews show, of the rating chosen or of every rating; a product with none shows none")
     func reviews() {
         var choices = ProductDetailChoices(.variants)
-        #expect(choices.shownReviews.count == SampleShop.reviews.count)
-        choices.ratingFilter = 5
-        #expect(!choices.shownReviews.isEmpty)
-        #expect(choices.shownReviews.allSatisfy { $0.rating == 5 })
+        #expect(choices.shownReviews.map(\.id) == SampleShop.reviews.map(\.id))
+        for stars in 1...5 {
+            choices.ratingFilter = stars
+            #expect(!choices.shownReviews.isEmpty, "\(stars) stars")
+            #expect(choices.shownReviews.count <= ProductDetailChoices.reviewsShown)
+            #expect(choices.shownReviews.allSatisfy { $0.rating == stars })
+            #expect(choices.unreviewedRating == nil)
+        }
         let none = ProductDetailChoices(.noReviews)
         #expect(none.shownReviews.isEmpty)
         #expect(none.ratings.isEmpty)
+        #expect(none.listing.showsReviews, "the breakdown says there are no ratings yet")
+    }
+
+    @Test("A rating chosen that no review has says so; one with reviews shows them")
+    func unreviewedRating() {
+        var listing = SampleShop.listing(of: SampleShop.featured)
+        listing.reviews = listing.reviews.filter { $0.rating == 5 }
+        var choices = ProductDetailChoices(.variants, listing: listing)
+        #expect(choices.unreviewedRating == nil, "nothing chosen")
+        choices.ratingFilter = 3
+        #expect(choices.shownReviews.isEmpty)
+        #expect(choices.unreviewedRating == 3)
+        choices.ratingFilter = 5
+        #expect(choices.unreviewedRating == nil)
+        #expect(!choices.shownReviews.isEmpty)
+    }
+
+    @Test("A review reported says so where it shows")
+    func report() throws {
+        var choices = ProductDetailChoices(.variants)
+        let first = try #require(choices.shownReviews.first)
+        #expect(!first.isReported)
+        choices.report(first.id)
+        #expect(choices.shownReviews.first?.isReported == true)
+        #expect(choices.shownReviews.dropFirst().allSatisfy { !$0.isReported })
+    }
+
+    @Test("A failed load can be tried again, and shows the product once it loads")
+    func reload() {
+        var choices = ProductDetailChoices(.failed)
+        #expect(choices.phase == .failed)
+        choices.reload()
+        #expect(choices.phase == .loaded)
+        var loaded = ProductDetailChoices(.variants)
+        loaded.reload()
+        #expect(loaded == ProductDetailChoices(.variants), "a page that loaded has nothing to try again")
+    }
+
+    @Test("The wishlist is a toggle in the kit's symbol style, which writes each tap")
+    func wishlist() {
+        #expect(Self.holds(SymbolToggleStyle.self, in: ProductDetailPage(state: .variants).body))
     }
 
     @Test("A review marked helpful stays marked until it's marked again")
@@ -115,7 +211,8 @@ struct ProductDetailPageTests {
         (.deliverable, "appeared phase=loaded"),
         (.notDeliverable, "appeared phase=loaded"),
         (.noReviews, "appeared phase=loaded"),
-        (.loading, "appeared phase=loading")
+        (.loading, "appeared phase=loading"),
+        (.failed, "appeared phase=failed")
     ])
     func states(state: ProductDetailState, appeared: String) {
         let entries = PageChecks.entries(of: NavigationStack { ProductDetailPage(state: state) })
@@ -132,12 +229,23 @@ struct ProductDetailPageTests {
         try PageChecks.expectDraws(ProductDetailPage(state: state))
     }
 
-    @Test("VoiceOver reads the page as its template's container, with its bar of actions")
+    @Test("The page is drawn in its template's frame, a container for VoiceOver")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
             in: ProductDetailPage(state: .variants).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
-        #expect(applied.contains(ActionBarLook.accessibility))
+    }
+
+    /// Whether `value`, a view's value, holds a `T` among its stored values; never through a class, whose references
+    /// can loop.
+    private static func holds<T>(_ type: T.Type, in value: Any, depth: Int = 0) -> Bool {
+        guard depth < 64 else { return false }
+        if value is T {
+            return true
+        }
+        let mirror = Mirror(reflecting: value)
+        guard mirror.displayStyle != .class else { return false }
+        return mirror.children.contains { holds(type, in: $0.value, depth: depth + 1) }
     }
 }

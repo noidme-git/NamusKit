@@ -11,7 +11,7 @@ struct SampleProduct: Sendable, Equatable, Identifiable {
     let colour: SampleColour
     /// What it sells for, in rupees.
     let price: Decimal
-    /// Its maximum retail price, inclusive of taxes, in rupees: what Indian listings must show.
+    /// Its maximum retail price, inclusive of all taxes, in rupees: what its card and page show the price against.
     let mrp: Decimal
     /// Its average rating, out of five.
     let rating: Double

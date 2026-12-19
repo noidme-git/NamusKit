@@ -147,11 +147,17 @@ enum WebsiteGallery {
         case .template(let sample): TemplateSampleView(sample: sample).body
         case .page(let sample): PageSampleView(sample: sample).body
         }
+        return shownWords(in: view)
+    }
+    // swiftlint:enable cyclomatic_complexity
+
+    /// The words of each `Text` stored in `view`, a view's value, in the order its views hold them, once each: read off
+    /// the view, not its drawing, as ``shownWords(_:)`` reads a sample's.
+    static func shownWords(in view: Any) -> [String] {
         var words: [String] = []
         collectTexts(in: view, into: &words, depth: 0)
         return words
     }
-    // swiftlint:enable cyclomatic_complexity
 
     /// Adds the words of each `Text` in `value`'s stored values to `words`, depth first; never through a class,
     /// whose references can loop.
