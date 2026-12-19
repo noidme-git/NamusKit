@@ -1,15 +1,16 @@
 import SwiftUI
 
 /// A page in the gallery's shell: the page in a navigation stack, drawn as the shell's settings say, with three
-/// switchers among the toolbar's secondary actions (the look, the page's state, and the log console) and the page's
-/// events written to the log.
+/// switchers in a bar under the stack (the look, the page's state, and the log console) and the page's events written
+/// to the log. The bar is outside the stack, so every page pushed onto it, such as checkout from the cart, keeps the
+/// switchers.
 ///
 /// The shell keeps nothing of its own but whether the console shows: the state and the settings are bindings, so a
 /// preview keeps them and a test sets them, and the console is the one the host gave the page's log to. A state
 /// switched to draws the page afresh in it, and every setting applies at once, with no transition. The console shows
 /// in a sheet, at half the screen's height at first, so the page stays in view above it.
 ///
-/// The settings reach everything below, the toolbar's menus and the console too, as a person's own settings would.
+/// The settings reach everything below, the bar's menus and the console too, as a person's own settings would.
 struct PageShell<Shown: PageState, Content: View>: View {
     private let page: PageSample
     @Binding private var state: Shown
@@ -39,17 +40,11 @@ struct PageShell<Shown: PageState, Content: View>: View {
         NavigationStack {
             content(state)
                 .id(state)
-                .toolbar {
-                    ToolbarItemGroup(placement: .secondaryAction) {
-                        PageLookMenu(settings: $settings)
-                        PageStateMenu(state: $state)
-                        if console != nil {
-                            Button(String("Log"), systemImage: "list.bullet.rectangle") {
-                                isConsolePresented.toggle()
-                            }
-                        }
-                    }
-                }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            PageShellBar(state: $state, settings: $settings, showsLog: console != nil) {
+                isConsolePresented.toggle()
+            }
         }
         .sheet(isPresented: $isConsolePresented) {
             if let console {
@@ -59,6 +54,31 @@ struct PageShell<Shown: PageState, Content: View>: View {
         }
         .modifier(PageLogging(page: page, state: state, look: settings.look))
         .pageSettings(settings)
+    }
+}
+
+/// The shell's bar of switchers, under its navigation stack: the look, the page's state and, given a console, the log,
+/// in the theme's bar surface and spacing.
+private struct PageShellBar<Shown: PageState>: View {
+    @Binding var state: Shown
+    @Binding var settings: PageSettings
+    let showsLog: Bool
+    let openLog: () -> Void
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: theme.spacing.large) {
+            PageLookMenu(settings: $settings)
+            PageStateMenu(state: $state)
+            Spacer(minLength: 0)
+            if showsLog {
+                IconButton(String("Log"), systemImage: "list.bullet.rectangle", action: openLog)
+            }
+        }
+        .padding(.horizontal, theme.spacing.medium)
+        .padding(.vertical, theme.spacing.small)
+        .surface(.bar)
     }
 }
 

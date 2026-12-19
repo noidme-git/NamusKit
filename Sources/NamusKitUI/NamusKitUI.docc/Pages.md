@@ -49,7 +49,8 @@ Each page has a preview that opens it in the shell, and one gallery sample in it
 
 ### The shell
 
-`PageShell` draws a page in a navigation stack with three switchers among the toolbar's secondary actions:
+`PageShell` draws a page in a navigation stack with three switchers in a bar under the stack, so every page pushed
+onto it keeps them:
 
 - **Look**: the built-in theme family, light or dark, right to left, and the accessibility settings every page must
   answer: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and the largest text.

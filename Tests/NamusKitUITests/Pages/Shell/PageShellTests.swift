@@ -150,6 +150,20 @@ struct PageShellTests {
         #expect(console.lines.isEmpty)
     }
 
+    @Test("The switchers sit outside the page's navigation stack, so pages pushed onto it keep them: Log is drawn")
+    func switchersOutsideTheStack() {
+        func logButtons(console: PageConsole?) -> Int {
+            let shell = PageShell(.cart, state: .constant(CartState.lines), settings: .constant(PageSettings()),
+                                  console: console) { state in
+                CartPage(state: state)
+            }
+            let drawn = shell.frame(width: PageChecks.width, height: PageChecks.height)
+            return AppliedAccessibilityReading.values(in: drawn).count { $0.spokenGivenLabel == "Log" }
+        }
+        #expect(logButtons(console: PageConsole()) == 1)
+        #expect(logButtons(console: nil) == 0, "no console, no Log button")
+    }
+
     @Test("The shell draws its page inside a phone's screen in both directions")
     func draws() throws {
         try PageChecks.expectDraws(
