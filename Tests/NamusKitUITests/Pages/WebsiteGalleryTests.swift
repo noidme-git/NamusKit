@@ -50,7 +50,7 @@ struct WebsiteGalleryTests {
             "content.expandableText", "content.expandableTextExpanded", "content.ratingPicker",
             "content.ratingPickerDisabled", "content.ratingPickerUnset", "content.sectionHeader",
             "content.sectionHeaderPlain",
-            "content.locationLine", "content.locationLineStatuses",
+            "content.locationLine", "content.locationLineStatuses", "content.ratingPickerLabels",
             "content.disclosureRow", "content.disclosureRowExpanded", "content.disclosureRowStyle",
             "input.holdToConfirmButton", "input.quantityStepper", "input.quantityStepperAtMinimum",
             "input.quantityStepperUpdating", "input.rangeSlider", "input.rangeSliderSingle", "input.sortMenu",

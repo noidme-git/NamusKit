@@ -28,8 +28,8 @@ import SwiftUI
 ///   ``SearchSuggestionRow``, ``TimestampLine``, ``CallHeader``, ``ActionTile``, ``CapacityGaugeStyle``,
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
 ///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar``, ``OptionSearchList``, ``NotificationRow``,
-///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``LocationLine`` and
-///   ``DisclosureRowStyle``.
+///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``LocationLine``,
+///   ``DisclosureRowStyle`` and ``RatingPicker``'s words.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set

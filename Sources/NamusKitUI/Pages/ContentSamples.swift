@@ -10,6 +10,7 @@ enum ContentSample: String, CaseIterable {
     case ratingPicker
     case ratingPickerUnset
     case ratingPickerDisabled
+    case ratingPickerLabels
     case tagList
     case tagListPlain
     case sectionHeader
@@ -38,6 +39,8 @@ struct ContentSampleView: View {
     static let specifications = [("Brand", "Acme"), ("Colour", "Navy"), ("Material", "Cotton"), ("Fit", "Regular")]
         .map { Fact(id: $0.0, label: Text(verbatim: $0.0), value: .shown(Text(verbatim: $0.1))) }
     static let shared: Set<String> = ["Jazz", "Travel"]
+    static let ratingWords = ["Hated it", "Disliked it", "It was fine", "Liked it", "Loved it"]
+        .map { Text(verbatim: $0) }
     static let answer = "Start a return from your orders, within 7 days of delivery."
     static let description = String(
         repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest and a curved hem. ",
@@ -53,6 +56,8 @@ struct ContentSampleView: View {
         case .ratingPickerDisabled:
             RatingPicker(selection: .constant(4))
                 .disabled(true)
+        case .ratingPickerLabels:
+            RatingPicker(selection: .constant(4), labels: Self.ratingWords)
         case .tagList:
             TagList(Self.interests, highlighted: Self.shared)
                 .frame(width: Self.width)

@@ -89,6 +89,16 @@ extension AccessibilityCoverageTests {
                 name: DisclosureRowLook.accessibility(isExpanded: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .ratingPickerLabels:
+            .control(
+                name: RatingPickerLook.accessibility(
+                    title: RatingPickerLook.defaultTitle,
+                    rating: 4,
+                    maximum: 5,
+                    word: ContentSampleView.ratingWords[3]
+                ),
+                target: PositionInputLook.target
+            )
         }
     }
 

@@ -39,6 +39,7 @@ extension LogCoverageTests {
             .writes(.factList)
         case .locationLine, .locationLineStatuses: .writes(.locationLine)
         case .disclosureRow, .disclosureRowExpanded, .disclosureRowStyle: .writes(.disclosureRow)
+        case .ratingPickerLabels: .writes(.ratingPicker)
         }
     }
 
