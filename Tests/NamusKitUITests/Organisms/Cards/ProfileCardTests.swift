@@ -32,11 +32,20 @@ struct ProfileCardTests {
     @Test("Presence is said in a conversation's words: online while composing too, nothing where it's hidden")
     func presence() {
         let moment = Date(timeIntervalSince1970: 1_796_000_000)
-        #expect(Look.presenceLine(.online) == .online)
-        #expect(Look.presenceLine(.composing(.text)) == .online, "composing to someone else says only online")
-        #expect(Look.presenceLine(.recentlyActive) == .recentlyActive)
-        #expect(Look.presenceLine(.lastSeen(moment)) == .lastSeen(moment))
-        #expect(Look.presenceLine(.hidden) == nil)
+        #expect(ProfilePresenceLine.line(.online) == .online)
+        #expect(ProfilePresenceLine.line(.composing(.text)) == .online, "composing to someone else says only online")
+        #expect(ProfilePresenceLine.line(.recentlyActive) == .recentlyActive)
+        #expect(ProfilePresenceLine.line(.lastSeen(moment)) == .lastSeen(moment))
+        #expect(ProfilePresenceLine.line(.hidden) == nil)
+    }
+
+    @Test("The presence line shows where the profile shares its presence or its distance, and nothing where neither")
+    func presenceLineShows() {
+        #expect(ProfilePresenceLine.shows(Self.asha))
+        #expect(ProfilePresenceLine.shows(ProfileSummary(id: "p2", name: "Ravi", presence: .recentlyActive)))
+        let far = ProfileSummary(id: "p2", name: "Ravi", distance: Measurement(value: 4, unit: .kilometers))
+        #expect(ProfilePresenceLine.shows(far))
+        #expect(!ProfilePresenceLine.shows(ProfileSummary(id: "p2", name: "Ravi")))
     }
 
     @Test("Each level of detail shows less, down to the name alone; the fullest at most 3 facts, 6 tags, 2 highlights")

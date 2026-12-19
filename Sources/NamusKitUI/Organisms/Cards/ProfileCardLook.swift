@@ -7,8 +7,8 @@ enum ProfileCardAction: Hashable, Sendable {
     case expand
 }
 
-/// How much of a profile a person's card shows, the presence it says, what VoiceOver hears, and what its button does:
-/// pure value code, which writes nothing to the log but through the events it's given.
+/// How much of a profile a person's card shows, what VoiceOver hears, and what its button does: pure value code, which
+/// writes nothing to the log but through the events it's given.
 enum ProfileCardLook {
     /// How much of the profile the details under the photos show, the most first: the card shows the most that fits
     /// its height, so at the largest text sizes it keeps the name and leaves the rest to the whole profile.
@@ -58,12 +58,6 @@ enum ProfileCardLook {
     /// The first `limit` of `items`, in order.
     static func shown<Item>(_ items: [Item], limit: Int) -> [Item] {
         Array(items.prefix(max(limit, 0)))
-    }
-
-    /// The presence the card says, in a conversation's words: online while the person composes something too, since
-    /// what they compose is for someone else; nil where they don't share it.
-    static func presenceLine(_ presence: Presence) -> PersonTitleLook.Line? {
-        presence.isOnline ? .online : PersonTitleLook.line(presence: presence, subtitle: nil)
     }
 
     /// What VoiceOver hears of the card: one element, its details' words in order, with "View profile" as its action

@@ -100,7 +100,7 @@ public struct ProfileCard: View {
         VStack(alignment: .leading, spacing: metrics.spacing) {
             nameLine
             if detail.showsPresence {
-                presenceLine
+                ProfilePresenceLine(profile: profile)
             }
             ForEach(Array(ProfileCardLook.shown(profile.highlights, limit: detail.highlightLimit).enumerated()),
                     id: \.offset) { _, highlight in
@@ -140,30 +140,6 @@ public struct ProfileCard: View {
                 }
                 .viewAccessibility(ProfileCardLook.expandButtonAccessibility)
             }
-        }
-    }
-
-    /// Whether the person is around, in words, and how far away they are.
-    @ViewBuilder private var presenceLine: some View {
-        let line = ProfileCardLook.presenceLine(profile.presence)
-        if line != nil || profile.distance != nil {
-            FlowStack(spacing: \.small) {
-                switch line {
-                case .online:
-                    HStack(spacing: theme.spacing.xxSmall) {
-                        IndicatorDot(tone: .success, size: .small)
-                        Text(KitWords.online)
-                    }
-                case .recentlyActive:
-                    Text(PersonTitleLook.activeTodayWords)
-                case .lastSeen(let date):
-                    TimestampText(date, style: .lastSeen)
-                case .composing, .subtitle, nil:
-                    EmptyView()
-                }
-                DistanceText(profile.distance)
-            }
-            .textRole(.secondary)
         }
     }
 
