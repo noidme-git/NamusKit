@@ -64,7 +64,8 @@ extension AccessibilityCoverageTests {
                 return .element(QuoteBlockLook.accessibility(quote, relation: relation, isTappable: false))
             } ?? .addsNothing("no quote")
         case .personTitle, .personTitleComposing:
-            .element(PersonTitleLook.accessibility)
+            // One button that reads the name then the line; the gallery's person is Ada Lovelace.
+            .element(PersonTitleLook.accessibility(name: "Ada Lovelace", hint: nil, isTappable: true))
         case .recordingBar:
             // A running time is read with the moment it's read at; its buttons read by their titles.
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)

@@ -14376,7 +14376,7 @@
       }
     },
     "recording audio…" : {
-      "comment" : "A conversation's row, in place of its last message, while the other person records a voice clip.",
+      "comment" : "A conversation's row, in place of its last message, or the line under the person's name at the top of a conversation, while the other person records a voice clip.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14463,7 +14463,7 @@
       }
     },
     "sending a photo or file…" : {
-      "comment" : "A conversation's row, in place of its last message, while the other person chooses a photo, a video or a file to send.",
+      "comment" : "A conversation's row, in place of its last message, or the line under the person's name at the top of a conversation, while the other person chooses a photo, a video or a file to send.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15159,7 +15159,7 @@
       }
     },
     "typing…" : {
-      "comment" : "A conversation's row, in place of its last message, while the other person types.",
+      "comment" : "A conversation's row, in place of its last message, or the line under the person's name at the top of a conversation, while the other person types.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
