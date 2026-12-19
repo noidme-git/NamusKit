@@ -35,10 +35,13 @@ import SwiftUI
 ///
 /// VoiceOver reads the template as a container: the status first, as an image named "Success", "Failed" or
 /// "Pending", then the title, as a heading, the detail, each fact, and the bar. A status that changes while the screen
-/// shows is announced in those words, and VoiceOver stays where it was. The template writes to the log under
-/// "ui.outcome-template": at notice when it appears and goes, and the status as it's first shown and each time it
-/// changes; and at debug each refresh, with the status after it. Never the title, the detail or the facts. The bar
-/// writes its own taps, as an action bar does under "ui.action-bar".
+/// shows is announced in those words, and VoiceOver stays where it was.
+///
+/// An outcome screen's log is the template's and its bar's. The template writes under "ui.outcome-template": at notice
+/// when it appears and goes, and the status as it's first shown and each time it changes; and at debug each refresh,
+/// with the status after it. Never the title, the detail or the facts. It writes no tap of its own, as the `bar` slot
+/// takes any view: the screen's taps are the bar's, as an ``ActionBar`` writes `primaryTapped` and `secondaryTapped`
+/// at info under "ui.action-bar", and an app that passes buttons of its own writes their taps itself.
 ///
 /// Don't use it for a step of a task, which takes a ``StepFlowTemplate``, or for a short confirmation that needn't
 /// take the screen, which takes a toast.
