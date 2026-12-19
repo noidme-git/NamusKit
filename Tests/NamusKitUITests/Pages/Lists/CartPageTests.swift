@@ -49,6 +49,44 @@ struct CartPageTests {
         }
     }
 
+    @Test("A coupon applied over its minimum is turned down once lines removed take the subtotal under it")
+    func couponFallsUnderItsMinimum() {
+        var cart = CartContents(.lines)
+        #expect(cart.subtotal == 1_347)
+        cart.apply(SampleShop.couponCode)
+        #expect(cart.coupon == .applied(message: nil))
+        // The bottle, at 549, leaves 798: under the coupon's minimum.
+        cart.remove("p07")
+        #expect(cart.subtotal < CartContents.couponMinimum)
+        guard case .rejected(.notEligible, _) = cart.coupon else {
+            Issue.record("a coupon the order no longer qualifies for stays applied: \(cart.coupon)")
+            return
+        }
+        #expect(cart.total == cart.subtotal + cart.delivery, "the total counts no discount the order doesn't get")
+    }
+
+    @Test("The coupon's code is turned down as not eligible for a subtotal under its minimum")
+    func couponUnderItsMinimum() {
+        var cart = CartContents(.lines)
+        cart.saveForLater("p07")
+        #expect(cart.subtotal < CartContents.couponMinimum)
+        cart.apply(SampleShop.couponCode)
+        guard case .rejected(.notEligible, _) = cart.coupon else {
+            Issue.record("a coupon under its minimum isn't turned down as not eligible: \(cart.coupon)")
+            return
+        }
+        #expect(cart.total == cart.subtotal + cart.delivery)
+    }
+
+    @Test("The summary's amounts add up to the total, with the coupon off and applied", arguments: CartState.allCases)
+    func summaryAddsUp(state: CartState) {
+        var cart = CartContents(state)
+        #expect(cart.summary.reduce(0) { $0 + $1.amount } == cart.total)
+        cart.apply(SampleShop.couponCode)
+        #expect(cart.summary.reduce(0) { $0 + $1.amount } == cart.total)
+        #expect(cart.breakdown.map(\.id) == cart.summary.map(\.id), "the facts shown are the summary's lines")
+    }
+
     @Test("A price that changed since the line was added shows what it was")
     func priceChanged() throws {
         let cart = CartContents(.priceChanged)

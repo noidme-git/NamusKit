@@ -48,12 +48,35 @@ struct CheckoutPageTests {
     @Test("Every fee is in the summary before the order is placed: delivery, paying on delivery and gift wrap")
     func fees() throws {
         var order = CheckoutOrder(.payment)
-        #expect(order.breakdown.map(\.id) == ["items", "delivery"])
+        #expect(order.breakdown.map(\.id) == ["items", "discount", "delivery"])
         #expect(order.total == order.subtotal + order.delivery)
         let method = try #require(SampleShop.paymentMethods.first { $0.isPayOnDelivery })
         order.methodID = method.id
-        #expect(order.breakdown.map(\.id) == ["items", "delivery", "paymentFee"])
+        #expect(order.breakdown.map(\.id) == ["items", "discount", "delivery", "paymentFee"])
         #expect(order.total == order.subtotal + order.delivery + (method.fee ?? 0))
+        #expect(order.summary.reduce(0) { $0 + $1.amount } == order.total)
+    }
+
+    @Test("Checkout's order is the cart it opens from: its coupon, quantities and lines, then checkout's own fees")
+    func fromTheCart() throws {
+        var cart = CartContents(.lines)
+        cart.apply(SampleShop.couponCode)
+        cart[quantity: "p08"] = 3
+        cart.remove("p03")
+        var order = CheckoutOrder(cart: cart)
+        #expect(order.total == cart.total)
+        #expect(order.summary == cart.summary)
+        #expect(order.breakdown.map(\.id).contains("coupon"), "the coupon the cart applied stays a line")
+        #expect(order.items.map(\.id) == ["p08", "p07"])
+        #expect(order.items.first?.quantity == 3)
+        let method = try #require(SampleShop.paymentMethods.first { $0.isPayOnDelivery })
+        order.methodID = method.id
+        order.giftWrap = true
+        #expect(order.summary == cart.summary + [
+            SummaryLine(id: "paymentFee", label: "\(method.title) fee", amount: method.fee ?? 0),
+            SummaryLine(id: "giftWrap", label: "Gift wrap", amount: CheckoutOrder.giftWrapFee)
+        ])
+        #expect(order.total == cart.total + (method.fee ?? 0) + CheckoutOrder.giftWrapFee)
     }
 
     @Test("Gift wrap starts off, and once chosen its fee is a line of its own")

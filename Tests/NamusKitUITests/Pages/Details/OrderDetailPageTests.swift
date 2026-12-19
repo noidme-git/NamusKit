@@ -102,7 +102,7 @@ struct OrderDetailPageTests {
     func cost() {
         let order = PlacedOrder(.shipped, now: Self.now)
         #expect(order.contents.items.map(\.product.id) == ["p03", "p08", "p07"])
-        #expect(order.contents.breakdown.map(\.id) == ["items", "delivery"])
+        #expect(order.contents.breakdown.map(\.id) == ["items", "discount", "delivery"])
         #expect(order.contents.total == 1_396)
         #expect(order.contents.method?.id == "upi")
     }

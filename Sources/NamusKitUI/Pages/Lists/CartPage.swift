@@ -12,6 +12,29 @@ enum CartState: PageState {
     static let gallery = CartState.lines
 }
 
+/// One line of an order's summary: what it's for, and its amount in rupees, a discount's negative. The cart's summary
+/// is a list of these, and checkout's is the cart's with its own fees after them; the facts the summary shows are made
+/// from them, so the amounts that add up to a total are the ones on screen.
+struct SummaryLine: Equatable, Identifiable {
+    /// What the line is for, such as "delivery": its fact's identifier.
+    let id: String
+    /// What its label says.
+    let label: String
+    /// Its amount in rupees: negative for a discount.
+    let amount: Decimal
+    /// Whether an amount of nothing reads "Free", as delivery's does.
+    var readsFreeAtZero = false
+
+    /// The line as the summary shows it: its label, and its amount in the reader's money format, or "Free".
+    var fact: Fact {
+        Fact(
+            id: id,
+            label: Text(verbatim: label),
+            value: .shown(readsFreeAtZero && amount == 0 ? Text(verbatim: "Free") : SampleShop.amount(amount))
+        )
+    }
+}
+
 /// What's in the cart: its lines and how many of each, the lines saved for later, and a coupon; and what they come
 /// to, with every fee shown before checkout. A value the page keeps; every change a person makes goes through it.
 struct CartContents: Equatable {
@@ -86,8 +109,16 @@ struct CartContents: Equatable {
         isLoading = state == .loading
     }
 
-    /// The lines that can be bought: the only ones the totals count.
-    private var available: [Item] {
+    /// A cart of one of each of the products with the identifiers `productIDs`, in that order, with nothing saved for
+    /// later and no coupon.
+    init(buying productIDs: [String]) {
+        items = productIDs.map { Item(product: SampleShop.product($0)) }
+        saved = []
+        isLoading = false
+    }
+
+    /// The lines that can be bought: the only ones the totals count, and the ones an order buys.
+    var available: [Item] {
         items.filter(\.stock.isAvailable)
     }
 
@@ -141,35 +172,22 @@ struct CartContents: Equatable {
     }
 
     /// The summary's lines, every fee among them: the items at their MRP, the discount on it, the coupon while it's
-    /// applied, and delivery. They add up to ``total``.
-    var breakdown: [Fact] {
-        var lines = [
-            Fact(
-                id: "items",
-                label: Text(verbatim: "Items (\(itemCount))"),
-                value: .shown(SampleShop.amount(subtotal + savings))
-            )
-        ]
+    /// applied, and delivery. Their amounts add up to ``total``.
+    var summary: [SummaryLine] {
+        var lines = [SummaryLine(id: "items", label: "Items (\(itemCount))", amount: subtotal + savings)]
         if savings > 0 {
-            lines.append(Fact(
-                id: "discount",
-                label: Text(verbatim: "Discount on MRP"),
-                value: .shown(SampleShop.amount(-savings))
-            ))
+            lines.append(SummaryLine(id: "discount", label: "Discount on MRP", amount: -savings))
         }
         if couponDiscount > 0 {
-            lines.append(Fact(
-                id: "coupon",
-                label: Text(verbatim: "Coupon \(SampleShop.couponCode)"),
-                value: .shown(SampleShop.amount(-couponDiscount))
-            ))
+            lines.append(SummaryLine(id: "coupon", label: "Coupon \(SampleShop.couponCode)", amount: -couponDiscount))
         }
-        lines.append(Fact(
-            id: "delivery",
-            label: Text(verbatim: "Delivery"),
-            value: .shown(delivery == 0 ? Text(verbatim: "Free") : SampleShop.amount(delivery))
-        ))
+        lines.append(SummaryLine(id: "delivery", label: "Delivery", amount: delivery, readsFreeAtZero: true))
         return lines
+    }
+
+    /// The summary as the breakdown shows it: a fact for each of its lines.
+    var breakdown: [Fact] {
+        summary.map(\.fact)
     }
 
     /// Whether a line can't be bought: checkout waits until it's saved for later or removed.
@@ -336,7 +354,7 @@ struct CartPage: View {
         }
         .navigationTitle(Text(verbatim: "Cart"))
         .navigationDestination(isPresented: $isCheckingOut) {
-            CheckoutPage(state: .address)
+            CheckoutPage(cart: cart)
         }
     }
 }

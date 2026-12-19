@@ -11,9 +11,9 @@ enum CheckoutState: PageState {
     static let gallery = CheckoutState.address
 }
 
-/// An order on its way through checkout: the step it's at, the address and the way to pay chosen, whether it's gift
-/// wrapped, and what it comes to, with every fee a line of its own. A value the page keeps; every change a person
-/// makes goes through it.
+/// An order on its way through checkout: the cart it started from, the step it's at, the address and the way to pay
+/// chosen, whether it's gift wrapped, and what it comes to: the cart's summary, with checkout's own fees after it,
+/// every fee a line of its own. A value the page keeps; every change a person makes goes through it.
 struct CheckoutOrder: Equatable {
     /// The largest subtotal that can be paid for on delivery, in rupees.
     static let payOnDeliveryLimit: Decimal = 5_000
@@ -32,18 +32,25 @@ struct CheckoutOrder: Equatable {
     var giftWrap = false
     /// Whether the order has been placed.
     private(set) var isPlaced = false
-    /// What's being bought.
-    let items: [CartContents.Item]
+    /// The cart checkout started from: its lines, their quantities, its coupon and its delivery, which the order keeps
+    /// as they were.
+    let cart: CartContents
+
+    /// The order of what `cart` holds, at its first step, with the default address chosen and no way to pay yet.
+    init(cart: CartContents) {
+        self.cart = cart
+        step = 0
+        addressID = SampleShop.addresses.first(where: \.isDefault)?.id
+    }
 
     /// The order as `state` shows it: the cart's three lines, or two dearer ones for an order over the limit for
     /// paying on delivery, with the default address chosen.
     init(_ state: CheckoutState) {
-        let products = state == .payOnDeliveryUnavailable ? ["p13", "p19"] : ["p03", "p08", "p07"]
-        items = products.map { CartContents.Item(product: SampleShop.product($0)) }
-        addressID = SampleShop.addresses.first(where: \.isDefault)?.id
+        let isLarge = state == .payOnDeliveryUnavailable
+        self.init(cart: isLarge ? CartContents(buying: ["p13", "p19"]) : CartContents(.lines))
         switch state {
         case .address:
-            step = 0
+            break
         case .payment:
             step = 1
             // The way the customer paid last time.
@@ -56,6 +63,11 @@ struct CheckoutOrder: Equatable {
         }
     }
 
+    /// What's being bought: the cart's lines that can be bought.
+    var items: [CartContents.Item] {
+        cart.available
+    }
+
     /// The address chosen.
     var address: PostalAddress? {
         SampleShop.addresses.first { $0.id == addressID }
@@ -66,19 +78,14 @@ struct CheckoutOrder: Equatable {
         SampleShop.paymentMethods.first { $0.id == methodID }
     }
 
-    /// How many items are being bought.
-    var itemCount: Int {
-        items.reduce(0) { $0 + $1.quantity }
-    }
-
-    /// What the items cost, in rupees.
+    /// What the items cost, in rupees, as the cart counts them: the limit for paying on delivery is measured on it.
     var subtotal: Decimal {
-        items.reduce(0) { $0 + $1.product.price * Decimal($1.quantity) }
+        cart.subtotal
     }
 
     /// What delivery costs, in rupees: as the cart charges it.
     var delivery: Decimal {
-        CartContents.delivery(for: subtotal)
+        cart.delivery
     }
 
     /// What the way to pay chosen costs, in rupees.
@@ -86,41 +93,28 @@ struct CheckoutOrder: Equatable {
         method?.fee ?? 0
     }
 
-    /// What the order comes to, in rupees: the items, delivery, the way to pay, and gift wrap where it's chosen.
+    /// What the order comes to, in rupees: the cart's total, then the way to pay's fee, and gift wrap where it's
+    /// chosen.
     var total: Decimal {
-        subtotal + delivery + paymentFee + (giftWrap ? Self.giftWrapFee : 0)
+        cart.total + paymentFee + (giftWrap ? Self.giftWrapFee : 0)
     }
 
-    /// The summary's lines, every fee a line of its own, shown from the first step: the items, delivery, the way to
-    /// pay's fee and gift wrap, where each applies. They add up to ``total``.
-    var breakdown: [Fact] {
-        var lines = [
-            Fact(
-                id: "items",
-                label: Text(verbatim: "Items (\(itemCount))"),
-                value: .shown(SampleShop.amount(subtotal))
-            ),
-            Fact(
-                id: "delivery",
-                label: Text(verbatim: "Delivery"),
-                value: .shown(delivery == 0 ? Text(verbatim: "Free") : SampleShop.amount(delivery))
-            )
-        ]
+    /// The summary's lines, every fee a line of its own, shown from the first step: the cart's, with its coupon, then
+    /// the way to pay's fee and gift wrap, where each applies. Their amounts add up to ``total``.
+    var summary: [SummaryLine] {
+        var lines = cart.summary
         if paymentFee > 0, let method {
-            lines.append(Fact(
-                id: "paymentFee",
-                label: Text(verbatim: "\(method.title) fee"),
-                value: .shown(SampleShop.amount(paymentFee))
-            ))
+            lines.append(SummaryLine(id: "paymentFee", label: "\(method.title) fee", amount: paymentFee))
         }
         if giftWrap {
-            lines.append(Fact(
-                id: "giftWrap",
-                label: Text(verbatim: "Gift wrap"),
-                value: .shown(SampleShop.amount(Self.giftWrapFee))
-            ))
+            lines.append(SummaryLine(id: "giftWrap", label: "Gift wrap", amount: Self.giftWrapFee))
         }
         return lines
+    }
+
+    /// The summary as the breakdown shows it: a fact for each of its lines.
+    var breakdown: [Fact] {
+        summary.map(\.fact)
     }
 
     /// The steps as the progress shows them: done, current or to come.
@@ -190,7 +184,8 @@ struct CheckoutOrder: Equatable {
 }
 
 /// Checkout in three steps: where to deliver, how to pay, and a review of the order with gift wrap to add, under the
-/// steps' progress and beside the order's summary, over a bar to go on and, last, to place the order.
+/// steps' progress and beside the order's summary, over a bar to go on and, last, to place the order. It starts from
+/// the cart it's given: its summary is the cart's, coupon and all, with checkout's own fees after it.
 ///
 /// It fills the step flow template with a ``StepProgress`` whose steps done can be gone back to, ``AddressCard``s to
 /// choose from, one the shop doesn't deliver to unavailable with its reason, a ``ChoiceGroup`` of
@@ -200,6 +195,12 @@ struct CheckoutOrder: Equatable {
 struct CheckoutPage: View {
     @State private var order: CheckoutOrder
     @State private var showsOutcome = false
+
+    /// Checkout of what `cart` holds, from its first step. The cart sets the order up once, as it stands when checkout
+    /// opens.
+    init(cart: CartContents) {
+        _order = State(initialValue: CheckoutOrder(cart: cart))
+    }
 
     /// Checkout in `state`.
     init(state: CheckoutState) {
