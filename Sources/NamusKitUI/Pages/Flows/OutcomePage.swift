@@ -62,13 +62,15 @@ struct OutcomeProgress: Equatable {
 ///
 /// It fills the outcome template with the status the shop gives and no other: a pending payment refreshes on the
 /// template's clock until the shop settles it, and is never shown as paid before. A failed payment can be tried again;
-/// nothing on a pending one asks people to pay twice. The order's number is a ``CopyableText``, the amount and the way
-/// to pay are ``FactRow``s, and the actions are an ``ActionBar``: Continue Shopping leaves the whole flow through the
-/// closure the flow's start gives, and shows only where there is one.
+/// nothing on a pending one asks people to pay twice. The order's number is a ``CopyableText``, the amount, the way
+/// to pay and the date are ``FactRow``s, and the actions are an ``ActionBar``: Continue Shopping leaves the whole flow
+/// through the closure the flow's start gives, and shows only where there is one.
 struct OutcomePage: View {
     private let order: CheckoutOrder
     private let onLeave: (() -> Void)?
     @State private var progress: OutcomeProgress
+
+    @Environment(\.locale) private var locale
 
     /// The outcome of `order` in `state`: by default the cart's three lines, paid for on delivery where the order was
     /// placed so. `onLeave` closes the flow the outcome ends, from Continue Shopping; without it, there's no Continue
@@ -86,17 +88,8 @@ struct OutcomePage: View {
             detail: Text(verbatim: detail),
             facts: {
                 CopyableText(SampleShop.orderNumber, label: Text(verbatim: "Order number"))
-                FactRow(Fact(
-                    id: "amount",
-                    label: Text(verbatim: "Amount"),
-                    value: .shown(SampleShop.amount(order.total))
-                ))
-                if let method = order.method {
-                    FactRow(Fact(
-                        id: "method",
-                        label: Text(verbatim: "Payment"),
-                        value: .shown(Text(verbatim: method.title))
-                    ))
+                ForEach(Self.facts(of: order, in: locale)) { fact in
+                    FactRow(fact)
                 }
             },
             bar: {
@@ -108,6 +101,25 @@ struct OutcomePage: View {
             },
             refresh: refresh
         )
+    }
+
+    /// The facts under the order's number: the amount, the way it's paid for where one was chosen, and the day, as
+    /// `locale` writes it.
+    static func facts(of order: CheckoutOrder, in locale: Locale) -> [Fact] {
+        var facts = [Fact(id: "amount", label: Text(verbatim: "Amount"), value: .shown(SampleShop.amount(order.total)))]
+        if let method = order.method {
+            facts.append(Fact(
+                id: "method",
+                label: Text(verbatim: "Payment"),
+                value: .shown(Text(verbatim: method.title))
+            ))
+        }
+        facts.append(Fact(
+            id: "date",
+            label: Text(verbatim: "Date"),
+            value: .shown(Text(verbatim: OrderDates.day(SampleShop.moment, in: locale)))
+        ))
+        return facts
     }
 
     /// Continue Shopping, which leaves the flow; nil where there's nowhere to leave to.

@@ -92,14 +92,22 @@ struct CartContents: Equatable {
     private(set) var coupon = CouponField.Status.unapplied
     /// The line removed last, while it can still be put back; nil once it's back, or the chance has passed.
     private(set) var removal: Removal?
-    private let isLoading: Bool
+    /// Where getting the cart stands.
+    private var load: Load
+
+    /// Where getting the cart stands: on its way, failed, or got.
+    private enum Load: Equatable {
+        case loading
+        case failed
+        case loaded
+    }
 
     /// The cart as `state` shows it.
     init(_ state: CartState) {
         var items = ["p03", "p08", "p07"].map { Item(product: SampleShop.product($0)) }
         var saved = [Item(product: SampleShop.product("p16"))]
         switch state {
-        case .lines, .loading:
+        case .lines, .loading, .failed:
             break
         case .priceChanged:
             // The bottle cost less when it was added.
@@ -113,7 +121,11 @@ struct CartContents: Equatable {
         }
         self.items = items
         self.saved = saved
-        isLoading = state == .loading
+        load = switch state {
+        case .loading: .loading
+        case .failed: .failed
+        default: .loaded
+        }
     }
 
     /// A cart of one of each of the products with the identifiers `productIDs`, in that order, with nothing saved for
@@ -121,7 +133,7 @@ struct CartContents: Equatable {
     init(buying productIDs: [String]) {
         items = productIDs.map { Item(product: SampleShop.product($0)) }
         saved = []
-        isLoading = false
+        load = .loaded
     }
 
     /// The lines that can be bought: the only ones the totals count, and the ones an order buys.
@@ -209,7 +221,7 @@ struct CartContents: Equatable {
 
     /// Whether the totals and the checkout bar show: once loaded, with something to buy.
     var showsTotals: Bool {
-        !isLoading && !items.isEmpty
+        load == .loaded && !items.isEmpty
     }
 
     /// Whether checkout can go on: every line to buy can be bought.
@@ -217,12 +229,19 @@ struct CartContents: Equatable {
         showsTotals && !hasUnavailable
     }
 
-    /// What the cart shows: placeholders, its lines, or the empty content.
+    /// What the cart shows: placeholders, its lines, the empty content, or the failure.
     var phase: ContentPhase {
-        if isLoading {
-            return .loading
+        switch load {
+        case .loading: .loading
+        case .failed: .failed
+        case .loaded: items.isEmpty && saved.isEmpty ? .empty : .loaded
         }
-        return items.isEmpty && saved.isEmpty ? .empty : .loaded
+    }
+
+    /// Tries a failed load again, which in the sample gets the cart; a cart that loaded has nothing to try again.
+    mutating func reload() {
+        guard load == .failed else { return }
+        load = .loaded
     }
 
     /// How many of the line with the identifier `id` are in the cart: a binding for its row's stepper.

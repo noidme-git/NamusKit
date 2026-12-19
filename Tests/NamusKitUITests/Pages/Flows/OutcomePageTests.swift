@@ -49,6 +49,21 @@ struct OutcomePageTests {
         #expect(paid.state == .paymentSucceeded)
     }
 
+    @Test("Its facts are the amount, the way to pay where one was chosen, and the day, written in the reader's locale")
+    func facts() throws {
+        let locale = Locale(identifier: "hi_IN")
+        let order = CheckoutOrder(.review)
+        let facts = OutcomePage.facts(of: order, in: locale)
+        #expect(facts.map(\.id) == ["amount", "method", "date"])
+        #expect(facts.first?.value == .shown(SampleShop.amount(order.total)))
+        let method = try #require(order.method)
+        #expect(facts.dropFirst().first?.value == .shown(Text(verbatim: method.title)))
+        let day = SampleShop.moment.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale))
+        #expect(facts.last?.value == .shown(Text(verbatim: day)))
+        let unpaid = OutcomePage.facts(of: CheckoutOrder(cart: CartContents(.lines)), in: locale)
+        #expect(unpaid.map(\.id) == ["amount", "date"], "no way to pay chosen, so none shown")
+    }
+
     @Test("Continue Shopping shows only where the flow's start gave a way to leave it; a failure keeps Try Again")
     func leaving() {
         // The bar's group and its buttons apply values other parts of a page may apply too, so the bar and its

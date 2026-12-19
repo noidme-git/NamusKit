@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// The states the cart is shown in: three lines; a line whose price changed since it was added; a line sold out;
-/// empty; and loading.
+/// empty; loading; and a load that failed.
 enum CartState: PageState {
     case lines
     case priceChanged
     case outOfStock
     case empty
     case loading
+    case failed
 
     static let gallery = CartState.lines
 }
@@ -17,10 +18,10 @@ enum CartState: PageState {
 ///
 /// It fills the list template with ``CartRow``s, a ``Banner`` for a line sold out or a price that changed, a
 /// ``ThresholdNote`` for free delivery, a ``CouponField`` and a ``PriceBreakdown`` whose lines add up to its total, and
-/// an ``ActionBar`` whose Checkout waits while a line can't be bought. A line removed shows the kit's ``Toast``, whose
-/// Undo puts it back where it was. The coupon is never applied on its own, and no fee is added after this page: what it
-/// shows is what checkout starts from. Once checkout places the order, the cart lets the lines it bought go, and the
-/// outcome's Continue Shopping comes back here.
+/// an ``ActionBar`` whose Checkout waits while a line can't be bought; a load that failed shows an ``EmptyState`` that
+/// tries again. A line removed shows the kit's ``Toast``, whose Undo puts it back where it was. The coupon is never
+/// applied on its own, and no fee is added after this page: what it shows is what checkout starts from. Once checkout
+/// places the order, the cart lets the lines it bought go, and the outcome's Continue Shopping comes back here.
 struct CartPage: View {
     @State private var cart: CartContents
     @State private var code = ""
@@ -101,6 +102,13 @@ struct CartPage: View {
                 systemImage: "cart",
                 description: Text(verbatim: "Products you add show here, with their totals.")
             )
+        } failure: {
+            EmptyState(
+                failure: Text(verbatim: "Couldn't load your cart"),
+                description: Text(verbatim: "Check your connection, then try again.")
+            ) {
+                cart.reload()
+            }
         }
         .toast(item: removal) { removal in
             Toast(

@@ -165,12 +165,27 @@ struct CartPageTests {
         #expect(CartContents(.loading).phase == .loading)
     }
 
+    @Test("A failed load shows no totals and can be tried again, then shows the cart's lines and totals")
+    func reload() {
+        var cart = CartContents(.failed)
+        #expect(cart.phase == .failed)
+        #expect(!cart.showsTotals, "no totals or Checkout over the failure")
+        cart.reload()
+        #expect(cart.phase == .loaded)
+        #expect(cart.showsTotals)
+        #expect(cart.items == CartContents(.lines).items)
+        var loaded = CartContents(.lines)
+        loaded.reload()
+        #expect(loaded == CartContents(.lines), "a cart that loaded has nothing to try again")
+    }
+
     @Test("Each state is drawn under its template's phase, and nothing written carries the shop's words", arguments: [
         (CartState.lines, "appeared phase=loaded"),
         (.priceChanged, "appeared phase=loaded"),
         (.outOfStock, "appeared phase=loaded"),
         (.empty, "appeared phase=empty"),
-        (.loading, "appeared phase=loading")
+        (.loading, "appeared phase=loading"),
+        (.failed, "appeared phase=failed")
     ])
     func states(state: CartState, appeared: String) {
         let entries = PageChecks.entries(of: NavigationStack { CartPage(state: state) })
