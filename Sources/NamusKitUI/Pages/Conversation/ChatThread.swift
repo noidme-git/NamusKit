@@ -141,7 +141,7 @@ struct ChatThread: Equatable {
         case .send, .sendItem, .cancelComposing, .reply, .edit: compose(action, at: date)
         case .retry, .react, .vote, .openViewOnce, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
         case .startRecording, .lockRecording, .sendRecording, .discardRecording: record(action, at: date)
-        case .select, .toggleSelection, .deleteSelected, .endSelecting: select(action)
+        case .select, .toggleSelection, .deleteSelected, .endSelecting, .delete: select(action)
         case .play, .pause, .seek, .rate: play(action)
         case .reload:
             if loadPhase == .failed {
@@ -247,7 +247,7 @@ extension ChatThread {
         }
     }
 
-    /// Ticks and unticks items, deletes those ticked, and stops selecting.
+    /// Ticks and unticks items, deletes those ticked or one on its own, and stops selecting.
     private mutating func select(_ action: ChatAction) {
         switch action {
         case .select(let id):
@@ -258,12 +258,11 @@ extension ChatThread {
                 selection.insert(id)
             }
         case .deleteSelected:
-            for message in messages where selection.contains(message.id) {
-                removedAuthors[message.id] = message.author
-            }
-            messages.removeAll { selection.contains($0.id) }
+            remove(selection)
             selection = []
             isSelecting = false
+        case .delete(let id):
+            remove([id])
         case .endSelecting:
             selection = []
             isSelecting = false
@@ -290,6 +289,15 @@ extension ChatThread {
         default:
             break
         }
+    }
+
+    /// Deletes the items `ids` for the person, keeping who wrote each, so a quote of one still names its author.
+    private mutating func remove(_ ids: Set<String>) {
+        for message in messages where ids.contains(message.id) {
+            removedAuthors[message.id] = message.author
+        }
+        messages.removeAll { ids.contains($0.id) }
+        selection.subtract(ids)
     }
 
     /// Adds `content` as the person's newest item, still sending, answering `quoted`.

@@ -3,8 +3,9 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the pages' samples writes: through the template it fills, in the state the gallery draws. The
-    /// page itself adds no entries; its shell does, and the shell isn't a sample (see ``drivePage(_:)``).
+    /// What one of the pages' samples writes: through the template it fills, or the organism that is the whole page,
+    /// such as the media viewer, in the state the gallery draws. The page itself adds no entries; its shell does, and
+    /// the shell isn't a sample (see ``drivePage(_:)``).
     static func pageDuty(of sample: PageSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .productGrid: .writes(.gridTemplate)
@@ -34,6 +35,7 @@ extension LogCoverageTests {
         case .deleteAccount: .writes(.formTemplate)
         case .sellerChat: .writes(.conversationTemplate)
         case .matchChat: .writes(.conversationTemplate)
+        case .chatMedia: .writes(.mediaViewer)
         }
     }
 

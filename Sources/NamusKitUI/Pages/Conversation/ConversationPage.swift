@@ -4,10 +4,12 @@ import SwiftUI
 /// the first unread item under the line that counts them; who's typing at its foot; the person or group in the
 /// navigation bar; a warning in a stranger's conversation; and the composer, which replies, edits, records a voice
 /// message, or says why the person can't write. Selecting items puts Delete, which asks first, in the composer's
-/// place. The bar's buttons start a video or a voice call, and the person or group in it opens their info.
+/// place. The bar's buttons start a video or a voice call, and the person or group in it opens their info. A photo or
+/// a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once opens alone.
 ///
 /// It fills a ``ChatScreen`` with a ``PersonTitle``, a ``Banner`` in the bar style and an ``EmptyState`` for none; the
-/// screen draws the items, the composer, the selection and the jump back to the newest.
+/// screen draws the items, the composer, the selection and the jump back to the newest. The full screen is a
+/// ``ChatMediaPage``.
 struct ConversationPage: View {
     @State private var thread: ChatThread
     @State private var showsStrangerNote = true
@@ -15,6 +17,8 @@ struct ConversationPage: View {
     @State private var call: StartedCall?
     /// Whether the person opened the info of who the conversation is with.
     @State private var showsInfo = false
+    /// The photos and videos shown full screen; nil while none are.
+    @State private var viewing: ChatMedia?
 
     /// The conversation in `state`, at `now`.
     init(state: ConversationState, now: Date = .now) {
@@ -46,6 +50,8 @@ struct ConversationPage: View {
                 systemImage: "message",
                 description: Text(verbatim: "Send a message to start the conversation.")
             )
+        } open: { id in
+            viewing = ChatMedia(messages: thread.messages, opening: id)
         }
         .navigationTitle(Text(verbatim: thread.subject.title))
         .toolbarTitleDisplayMode(.inline)
@@ -66,6 +72,15 @@ struct ConversationPage: View {
         }
         .navigationDestination(isPresented: $showsInfo) {
             InfoPage(subject: thread.subject, isInCall: thread.isInCall)
+        }
+        .presentsFullScreen(isPresented: Binding { viewing != nil } set: { if !$0 { viewing = nil } }) {
+            viewing = nil
+        } content: {
+            if let viewing {
+                ChatMediaPage(media: viewing) { action in
+                    thread.perform(action, at: .now)
+                }
+            }
         }
     }
 

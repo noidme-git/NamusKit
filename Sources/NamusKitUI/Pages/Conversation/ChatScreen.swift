@@ -151,14 +151,15 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         thread.selection.count == 1 ? "Delete this message?" : "Delete \(thread.selection.count) messages?"
     }
 
-    /// Does `action` now: opening what an item holds is the page's, and a photo seen once is opened as it's seen.
+    /// Does `action` now: opening what an item holds is the page's, and a photo seen once is opened as it's seen: the
+    /// page shows it as it is, then the conversation marks it opened.
     private func perform(_ action: ChatAction) {
         switch action {
         case .open(let id):
             open(id)
         case .openViewOnce(let id):
-            thread.perform(action, at: .now)
             open(id)
+            thread.perform(action, at: .now)
         default:
             thread.perform(action, at: .now)
         }

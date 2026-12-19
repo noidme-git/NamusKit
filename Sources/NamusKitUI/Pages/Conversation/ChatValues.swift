@@ -104,9 +104,12 @@ enum ChatAction: Equatable {
     case toggleSelection(String)
     /// Delete the items ticked, for the person.
     case deleteSelected
+    /// Delete one item, for the person, as its photos' full screen does.
+    case delete(String)
     /// Stop selecting.
     case endSelecting
-    /// Open what an item holds, such as its photo, its file or the person it shares: the page's, not the thread's.
+    /// Open what an item holds, by its identity: a photo's or a video's own, each of an album's photos', else the
+    /// item's, for its file, its place or the person it shares. The page's, not the thread's.
     case open(String)
     /// Open a photo that can be seen once.
     case openViewOnce(String)

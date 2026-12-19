@@ -3,7 +3,8 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the pages' samples: the frame of the template the page fills, a container of
-    /// the page's parts, each read as its own component reads it.
+    /// the page's parts, each read as its own component reads it; or, for a page that is one organism full screen,
+    /// such as the media viewer, that organism's reading.
     static func pageReading(of sample: PageSample) -> Reading {
         switch sample {
         case .productGrid, .productDetail, .cart, .checkout, .outcome, .profileDetail, .discovery,
@@ -12,6 +13,8 @@ extension AccessibilityCoverageTests {
              .orderDetail, .reviews, .matchList, .deleteAccount,
              .sellerChat, .matchChat:
             .element(TemplateFrameLook.frame)
+        case .chatMedia:
+            .element(MediaViewerLook.accessibility)
         }
     }
 }

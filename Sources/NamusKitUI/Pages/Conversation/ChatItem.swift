@@ -84,13 +84,13 @@ private struct ChatItemContent: View {
                 Text(Self.linked(words, address: link.address))
             }
         case .photo(let image):
-            MediaThumbnail(ImageReference(id: image)) { perform(.open(id)) }
+            MediaThumbnail(ImageReference(id: image)) { perform(.open(image)) }
                 .aspectRatio(SampleChats.photoShape, contentMode: .fit)
         case .viewOncePhoto(let isOpened):
             MediaThumbnail(nil, viewOnce: isOpened ? .opened : .unopened) { perform(.openViewOnce(id)) }
         case .video(let image, let length, let transfer):
             MediaThumbnail(ImageReference(id: image), kind: .video(length: length), transfer: transfer) {
-                perform(.open(id))
+                perform(.open(image))
             } onStartTransfer: {
                 perform(.startTransfer(id))
             } onCancelTransfer: {
@@ -100,7 +100,9 @@ private struct ChatItemContent: View {
             }
             .aspectRatio(SampleChats.photoShape, contentMode: .fit)
         case .album(let images):
-            MediaMosaic(images.map { GalleryItem(id: $0, image: ImageReference(id: $0)) }) { _ in perform(.open(id)) }
+            MediaMosaic(images.map { GalleryItem(id: $0, image: ImageReference(id: $0)) }) { index in
+                perform(.open(images.indices.contains(index) ? images[index] : id))
+            }
         case .voice(let length):
             voice(length: length)
         case .document(let name, let detail, let transfer):

@@ -31,6 +31,7 @@ enum PageSample: String, CaseIterable, Identifiable {
     case deleteAccount
     case sellerChat
     case matchChat
+    case chatMedia
 
     /// The folders pages sit in, by what they do, as the templates' are.
     enum Folder: String, CaseIterable {
@@ -84,6 +85,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case .deleteAccount: .flows
         case .sellerChat: .conversation
         case .matchChat: .conversation
+        case .chatMedia: .media
         }
     }
 }
@@ -127,6 +129,7 @@ struct PageSampleView: View {
             case .deleteAccount: DeleteAccountPage(state: .gallery)
             case .sellerChat: SellerChatPage(state: .gallery)
             case .matchChat: MatchChatPage(state: .gallery)
+            case .chatMedia: ChatMediaPage(state: .gallery)
             }
         }
         .frame(width: Self.width, height: Self.height)
@@ -167,6 +170,7 @@ struct PageSampleRoot: View {
         case .deleteAccount: PagePreview(sample) { (state: DeleteAccountState) in DeleteAccountPage(state: state) }
         case .sellerChat: PagePreview(sample) { (state: SellerChatState) in SellerChatPage(state: state) }
         case .matchChat: PagePreview(sample) { (state: MatchChatState) in MatchChatPage(state: state) }
+        case .chatMedia: PagePreview(sample) { (state: ChatMediaState) in ChatMediaPage(state: state) }
         }
     }
 }
