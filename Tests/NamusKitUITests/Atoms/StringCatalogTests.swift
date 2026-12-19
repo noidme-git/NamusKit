@@ -215,7 +215,8 @@ struct StringCatalogTests {
         "thread-row.authored %@ %@": "%@: %@",
         // A delivery check's verbs: "Check" and "Change" are nouns too.
         "delivery-check.check": "Check", "delivery-check.change": "Change",
-        // A badge on a profile not seen yet: "New" is also a verb's word, as in a new message.
+        // A badge on a profile not seen yet: other languages make "New" agree with what it describes, so a new
+        // profile's may differ from a new message's.
         "profile-tile.new": "New",
         // The menu of where a call's sound goes: "Audio" is also a kind of content.
         "call-controls.audio": "Audio",

@@ -61,7 +61,8 @@ enum ProfileTileLook {
         )
     }
 
-    /// "New": the badge on a profile the person hasn't seen here yet. Keyed: "New" alone is also a verb's word.
+    /// "New": the badge on a profile the person hasn't seen here yet. Keyed: other languages make "New" agree with
+    /// what it describes, so a new profile's may differ from a new message's.
     static var newWords: LocalizedStringResource {
         LocalizedStringResource(
             "profile-tile.new",

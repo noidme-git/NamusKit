@@ -23,10 +23,11 @@ struct RequestRowTests {
         #expect(ProfileSummary(id: "p2", name: "Ravi").nameAndAge.spokenWords == "Ravi")
     }
 
-    @Test("The picture shows the first photo only where it's visible; a concealed one never reaches the screen")
+    /// A concealed first photo left the picture with the initials, though a later photo was one the person may see.
+    @Test("The picture shows the first photo the person may see; a concealed one never reaches the screen")
     func photo() {
         #expect(Self.asha.firstVisiblePhoto == ImageReference(id: "photo"))
-        let concealed = ProfileSummary(
+        let concealedFirst = ProfileSummary(
             id: "p2",
             name: "Ravi",
             photos: [.concealed(id: "first", preview: ImageReference(id: "blurred")), .visible(
@@ -34,8 +35,14 @@ struct RequestRowTests {
                 image: ImageReference(id: "second")
             )]
         )
-        #expect(concealed.firstVisiblePhoto == nil, "the initials stay")
-        #expect(ProfileSummary(id: "p3", name: "Meera").firstVisiblePhoto == nil)
+        #expect(concealedFirst.firstVisiblePhoto == ImageReference(id: "second"), "never the blurred preview")
+        let allConcealed = ProfileSummary(
+            id: "p3",
+            name: "Meera",
+            photos: [.concealed(id: "first", preview: ImageReference(id: "blurred"))]
+        )
+        #expect(allConcealed.firstVisiblePhoto == nil, "the initials stay")
+        #expect(ProfileSummary(id: "p4", name: "Kavya").firstVisiblePhoto == nil)
     }
 
     @Test("A request received shows Accept and Decline as buttons; the others' actions are the row's, by name")
