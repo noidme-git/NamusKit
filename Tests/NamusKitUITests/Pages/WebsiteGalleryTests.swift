@@ -276,6 +276,7 @@ extension WebsiteGalleryTests {
         "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
         "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
         "people.addressCard", "people.addressCardSelectable", "people.addressCardUnavailable",
+        "people.addressCardMenu",
         "people.avatarDecorated", "people.avatarEditable", "people.avatarPhoto", "people.avatarPresence",
         "people.avatarPresenceLarge",
         "people.avatarRingProgress", "people.avatarRingSegments", "people.avatarStack",

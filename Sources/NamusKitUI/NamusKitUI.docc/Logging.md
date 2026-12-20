@@ -77,7 +77,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.toast` | `toast(item:edge:duration:content:)` | `shown`, with its edge and whether it has an action, and `dismissed`, with why, at notice; `actionTapped`; `announced` at debug |
 | `ui.code-field` | ``CodeField`` | `filled` at debug, with how many characters of how many; `pasted`; `completed`; `invalid` at warning; never the code |
 | `ui.copyable-text` | ``CopyableText`` | `copied`; never the string |
-| `ui.address-card` | ``AddressCard`` | `editTapped` and `deleteTapped`; never the address. The ``ChoiceGroup`` it's chosen in writes the choice |
+| `ui.address-card` | ``AddressCard`` | `editTapped` and `deleteTapped`; `menuItemChosen`, with the app's item's place in the menu; never the address, its instructions, or an item's words or identifier. The ``ChoiceGroup`` it's chosen in writes the choice |
 | `ui.coupon-field` | ``CouponField`` | `applyTapped` and `removeTapped`; `status`, `checking` or `applied`, at debug; `rejected` at warning, with the kit's reason; `applyFailed` at error, with the error's summary; never the code or the app's message |
 | `ui.number-pad` | ``NumberPad`` | `entered` at debug, with how many digits; `lockChanged` at debug, as the keys lock and come back; `deleteTapped`, `biometricsTapped` and `completed`; `rejected` at warning; never the digits |
 | `ui.poll-option-row` | ``PollOptionRow`` | `tapped`, with the option's place; `chosen` at debug as the person's choice changes; never the words or the votes |
