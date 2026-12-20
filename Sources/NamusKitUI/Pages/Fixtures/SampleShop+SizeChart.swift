@@ -37,6 +37,24 @@ extension SampleShop {
         let length: Double
     }
 
+    /// One row of the size chart: a size, and its chest and length in one unit.
+    struct SizeChartRow {
+        /// The size's identifier, as the size picker's option has it.
+        let id: String
+        /// The size's name, such as "M".
+        let name: String
+        /// The size's chest, then its length.
+        let measurements: [Measurement<UnitLength>]
+    }
+
+    /// How the size chart writes a measurement: in the unit it's given, to the whole unit, abbreviated, such as
+    /// "102 cm".
+    static let sizeChartFormat = Measurement<UnitLength>.FormatStyle(
+        width: .abbreviated,
+        usage: .asProvided,
+        numberFormatStyle: .number.precision(.fractionLength(0))
+    )
+
     /// The featured kurta's chest and length in each size the picker offers.
     private static let sizeMeasurements = [
         SizeMeasurement(id: "s", name: "S", chest: 38, length: 41),
@@ -45,19 +63,24 @@ extension SampleShop {
         SizeMeasurement(id: "xl", name: "XL", chest: 44, length: 44)
     ]
 
-    /// The size chart's rows, one for each size the picker offers, in `unit`: converted here, by the app, since the
-    /// table never converts a value.
+    /// Each size's chest and length in `unit`: converted here, by the app, since the table never converts a value.
+    static func sizeChartMeasurements(in unit: SizeChartUnit) -> [SizeChartRow] {
+        sizeMeasurements.map { size in
+            SizeChartRow(id: size.id, name: size.name, measurements: [size.chest, size.length].map { inches in
+                Measurement(value: inches, unit: UnitLength.inches).converted(to: unit.length)
+            })
+        }
+    }
+
+    /// The size chart's rows, one for each size the picker offers, in `unit`, each measurement written as
+    /// ``sizeChartFormat`` writes it.
     static func sizeChart(in unit: SizeChartUnit) -> [DataTable.Row] {
-        let format = Measurement<UnitLength>.FormatStyle(
-            width: .abbreviated,
-            usage: .asProvided,
-            numberFormatStyle: .number.precision(.fractionLength(0))
-        )
-        return sizeMeasurements.map { size in
-            let cells = [size.chest, size.length].map { inches in
-                Text(Measurement(value: inches, unit: UnitLength.inches).converted(to: unit.length), format: format)
-            }
-            return DataTable.Row(id: size.id, header: Text(verbatim: size.name), cells: cells)
+        sizeChartMeasurements(in: unit).map { row in
+            DataTable.Row(
+                id: row.id,
+                header: Text(verbatim: row.name),
+                cells: row.measurements.map { Text($0, format: sizeChartFormat) }
+            )
         }
     }
 }

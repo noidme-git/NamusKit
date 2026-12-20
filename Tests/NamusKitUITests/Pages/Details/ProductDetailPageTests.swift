@@ -113,7 +113,21 @@ struct ProductDetailPageTests {
         #expect(kurta.ratings == SampleShop.ratings)
     }
 
-    @Test("The size chart has a row for each size the picker offers, in centimetres and in inches")
+    @Test(
+        "Before the product loads there's nothing to add: Add to Cart is neither tappable nor on the page",
+        arguments: [(ProductDetailState.variants, true), (.failed, false), (.loading, false)]
+    )
+    func addOnceLoaded(state: ProductDetailState, adds: Bool) {
+        var choices = ProductDetailChoices(state)
+        #expect(choices.canAdd == adds)
+        choices.variants = ["size": "m", "colour": "indigo"]
+        choices.add()
+        #expect(choices.isInCart == adds)
+        let words = WebsiteGallery.shownWords(in: ProductDetailPage(state: state).body)
+        #expect(words.contains("Add to Cart") == adds)
+    }
+
+    @Test("The size chart has a row for each size the picker offers, its chest and length in centimetres and in inches")
     func sizeChartRows() throws {
         let sizes = try #require(SampleShop.variants.first { $0.id == "size" }).options.map(\.id)
         #expect(SampleShop.sizeChartUnits.map(\.id) == ["cm", "in"])
@@ -121,7 +135,14 @@ struct ProductDetailPageTests {
             let rows = SampleShop.sizeChart(in: unit)
             #expect(rows.map(\.id) == sizes, "\(unit)")
             #expect(rows.allSatisfy { $0.cells.count == SampleShop.sizeChartColumns.count - 1 }, "\(unit)")
+            #expect(SampleShop.sizeChartMeasurements(in: unit).map(\.id) == sizes, "\(unit)")
         }
+        let format = SampleShop.sizeChartFormat.locale(Locale(identifier: "en_US"))
+        func written(_ unit: SampleShop.SizeChartUnit) -> [String]? {
+            SampleShop.sizeChartMeasurements(in: unit).first { $0.id == "m" }?.measurements.map(format.format)
+        }
+        #expect(written(.centimetres) == ["102 cm", "107 cm"], "size M's chest and length")
+        #expect(written(.inches) == ["40 in", "42 in"])
     }
 
     @Test("The size chart highlights the size chosen, sold out or not, and none before one is chosen", arguments: [

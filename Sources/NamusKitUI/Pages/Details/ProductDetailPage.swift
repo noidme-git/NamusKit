@@ -107,9 +107,18 @@ struct ProductDetailChoices: Equatable {
         listing.variants.first { $0.id == "size" }?.options.firstIndex { $0.id == variants["size"] }
     }
 
-    /// Whether Add to Cart can be tapped: not for a sold-out choice, nor once the product is in the cart.
+    /// Whether the product shows: loaded, not loading or failed. Until then there's nothing to add.
+    var showsProduct: Bool {
+        switch phase {
+        case .loaded, .offline: true
+        case .loading, .empty, .failed: false
+        }
+    }
+
+    /// Whether Add to Cart can be tapped: once the product shows, not for a sold-out choice, nor once the product is
+    /// in the cart.
     var canAdd: Bool {
-        chosenStock.isAvailable && !isInCart
+        showsProduct && chosenStock.isAvailable && !isInCart
     }
 
     /// The reviews the page shows: the first ``reviewsShown`` of the rating chosen, or of every rating, each saying
@@ -237,15 +246,18 @@ struct ProductDetailPage: View {
         } header: {
             ProductDetailHeader(product: product, ratings: choices.ratings)
         } bar: {
-            ActionBar(
-                primary: BarAction(
-                    String(choices.isInCart ? "In Your Cart" : "Add to Cart"),
-                    systemImage: "cart.badge.plus",
-                    isEnabled: choices.canAdd
-                ) {
-                    choices.add()
-                }
-            )
+            // Until the product loads there's nothing to add, so no bar to add it with.
+            if choices.showsProduct {
+                ActionBar(
+                    primary: BarAction(
+                        String(choices.isInCart ? "In Your Cart" : "Add to Cart"),
+                        systemImage: "cart.badge.plus",
+                        isEnabled: choices.canAdd
+                    ) {
+                        choices.add()
+                    }
+                )
+            }
         } menu: {
             Toggle(isOn: $choices.isSaved) {
                 Text(verbatim: "Save to Wishlist")
