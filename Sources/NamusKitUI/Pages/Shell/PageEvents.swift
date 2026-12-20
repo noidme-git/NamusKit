@@ -3,7 +3,8 @@ import SwiftUI
 
 /// What the pages write to the log, under "ui.page": from the shell, the page, its state and its theme as it appears,
 /// each state and theme the shell switches to, and the page going; from a page, what a person does that no kit
-/// component writes for it, as an app writes its own actions, such as clearing the filters from the empty grid.
+/// component writes for it, as an app writes its own actions, such as clearing the filters from the empty grid or
+/// choosing one of the requests' segments.
 ///
 /// It names the page, its state and its theme by the kit's own case names, and never writes a page's words or the
 /// accessibility settings the shell forces on: they can say something about a person's health.
@@ -44,6 +45,11 @@ struct PageEvents {
     /// A person cleared every filter from the page's own button, `count` of them applied; never which.
     func filtersCleared(count: Int) {
         log.info("filtersCleared count=\(count)")
+    }
+
+    /// A person chose the page's own segment at `index`, counting from the first; never its name.
+    func segmentChosen(index: Int) {
+        log.info("segmentChosen index=\(index)")
     }
 }
 

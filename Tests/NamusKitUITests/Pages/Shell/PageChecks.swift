@@ -52,6 +52,46 @@ enum PageChecks {
         }
     }
 
+    /// Whether `view`, a page's built view, gives its template a pull to refresh: a stored `refresh` that isn't nil,
+    /// read off the view's value, as ``WebsiteGallery/shownWords(in:)`` reads its words; never through a class.
+    static func pullsToRefresh(_ view: Any) -> Bool {
+        func search(_ value: Any, depth: Int) -> Bool {
+            guard depth < 32 else { return false }
+            let mirror = Mirror(reflecting: value)
+            guard mirror.displayStyle != .class else { return false }
+            return mirror.children.contains { child in
+                if child.label == "refresh" {
+                    let refresh = Mirror(reflecting: child.value)
+                    if refresh.displayStyle == .optional, !refresh.children.isEmpty {
+                        return true
+                    }
+                }
+                return search(child.value, depth: depth + 1)
+            }
+        }
+        return search(view, depth: 0)
+    }
+
+    /// The identifiers of the images `view`, a page's built view, holds to load, read off the view's value as
+    /// ``WebsiteGallery/shownWords(in:)`` reads its words; never through a class.
+    static func imageIDs(in view: Any) -> Set<String> {
+        var ids: Set<String> = []
+        func collect(_ value: Any, depth: Int) {
+            guard depth < 64 else { return }
+            if let image = value as? ImageReference {
+                ids.insert(image.id)
+                return
+            }
+            let mirror = Mirror(reflecting: value)
+            guard mirror.displayStyle != .class else { return }
+            for child in mirror.children {
+                collect(child.value, depth: depth + 1)
+            }
+        }
+        collect(view, depth: 0)
+        return ids
+    }
+
     /// The text sizes every page is drawn at: the default, and the largest of the accessibility sizes.
     static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
 
@@ -104,11 +144,18 @@ enum PageChecks {
             + [SampleShop.orderNumber, SampleShop.couponCode, "₹"]
     }
 
-    /// The words the people's sample data shows: names, cities, work, a person's own words, contact details, family
-    /// and horoscope details, and the viewer's member ID. None may reach a log.
+    /// The words the people's sample data shows of each person: name, city, work, education, mother tongue, their own
+    /// words and interests, who made the profile, contact details, and every family and horoscope detail, kept back
+    /// or not; and the viewer's member ID. Read off the fixtures, so a detail added there is checked too. None may
+    /// reach a log.
     static var peopleWords: [String] {
-        SamplePeople.everyone.flatMap { [$0.name, $0.city, $0.work, $0.headline, $0.phone, $0.email] }
-            + [SamplePeople.viewerID, "Thrissur", "Rohini", "Taurus"]
+        let people = SamplePeople.everyone.flatMap { person in
+            let details = (person.familyFacts(access: .unlocked) + person.horoscopeFacts(access: .unlocked))
+                .flatMap { WebsiteGallery.shownWords(in: $0.value) }
+            let own = [person.name, person.city, person.work, person.education, person.motherTongue, person.headline]
+            return own + person.interests + [person.createdBy, person.phone, person.email].compactMap(\.self) + details
+        }
+        return people + [SamplePeople.viewerID]
     }
 
     /// The words the messenger's sample data shows: names and numbers, groups, what people wrote, their files, places,

@@ -3,22 +3,55 @@ import SwiftUI
 /// A person's whole profile, as someone deciding whether to connect with them reads it: their photos, marked with the
 /// viewer's member ID; who they are and who made the profile; their own words and facts, with family details and
 /// horoscope held back until asked for; how the two horoscopes match; their contact details behind acceptance and the
-/// month's allowance; and the request between the two, in a bar along the bottom.
+/// month's allowance; and the interest between the two, in a bar along the bottom.
 ///
-/// It fills the detail template with a ``ProfilePhotoGallery`` whose concealed photos never reach the screen, with the
-/// ``View/watermark(_:)-(Text?)`` over it; a header of the name and age with ``VerificationBadge``s, the profile's
-/// highlights, a ``DistanceText`` and a ``TagList``; ``ProfileSection``s, each asking for what it holds back; a
-/// ``DataTable`` of the horoscopes' match with its total highlighted; a ``GatedContent`` and a ``QuotaMeter`` for the
-/// contact details; a ``RequestActionBar`` that sends interest and saves the profile; a ``SafetyMenu`` in the toolbar
-/// with Hide Profile; and a ``PersonTitle`` with the person's presence as the title. Blocking or hiding shows an
-/// ``EmptyState`` that undoes it.
+/// The page as it opens where nothing keeps requests, as the gallery, the deck, the matches and the notifications open
+/// it: it keeps the interest between the two itself, and draws the ``ProfileScreen`` with it. The requests page opens
+/// the screen with its inbox's interest instead, so an answer there is the inbox's.
 struct ProfileDetailPage: View {
-    @State private var connection: ProfileConnection
+    @State private var interest: SampleRequest
+    private let connection: ProfileConnection
 
     /// The profile of `person` in `state`, at `now`: the featured profile by default. The state sets the page up once,
-    /// as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
+    /// the interest and the rest, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: ProfileDetailState, person: SampleProfile = SamplePeople.featured, now: Date = .now) {
-        _connection = State(initialValue: ProfileConnection(state, person: person, now: now))
+        _interest = State(initialValue: SampleRequest.interest(state, with: person.id, at: now))
+        connection = ProfileConnection(state, person: person, now: now)
+    }
+
+    /// The profile of `person` at `now`, opened where nothing keeps requests: the interest between the two starts as
+    /// the sample's requests have it, read once as the page opens.
+    init(person: SampleProfile, now: Date = .now) {
+        _interest = State(initialValue: SamplePeople.interest(with: person.id, at: now))
+        connection = ProfileConnection(person: person, now: now)
+    }
+
+    var body: some View {
+        ProfileScreen(connection, interest: $interest)
+    }
+}
+
+/// A person's whole profile as every page that shows one draws it, with the interest between the two as whoever
+/// opened it keeps it: its bar shows that interest where it stands, and sends, answers and takes it back through the
+/// request's own rules, while the profile shows.
+///
+/// It fills the detail template with a ``ProfilePhotoGallery`` whose concealed photos never reach the screen, with the
+/// ``View/watermark(_:)-(Text?)`` over a photo they share; a header of the name and age with ``VerificationBadge``s,
+/// the profile's highlights, a ``DistanceText`` and a ``TagList``; ``ProfileSection``s, each asking for what it holds
+/// back; a ``DataTable`` of the horoscopes' match with its total highlighted; a ``GatedContent`` and a ``QuotaMeter``
+/// for the contact details; a ``RequestActionBar`` that sends interest and saves the profile; a ``SafetyMenu`` in the
+/// toolbar with Hide Profile; and a ``PersonTitle`` with the person's presence as the title. Blocking or hiding shows
+/// an ``EmptyState`` that undoes it, with no bar, a menu that only reports, and the title without the person's photo
+/// or presence, as before the profile loads.
+struct ProfileScreen: View {
+    @State private var connection: ProfileConnection
+    @Binding private var interest: SampleRequest
+
+    /// The profile `connection` is about, starting where it stands, read once as the screen opens; `interest` is the
+    /// interest between the two, kept by whoever opened the profile.
+    init(_ connection: ProfileConnection, interest: Binding<SampleRequest>) {
+        _connection = State(initialValue: connection)
+        _interest = interest
     }
 
     private var person: SampleProfile {
@@ -26,6 +59,9 @@ struct ProfileDetailPage: View {
     }
 
     var body: some View {
+        let access = connection.access(with: interest)
+        let photos = person.photos(access: access.photos)
+        let shows = connection.showsProfile
         DetailTemplate(phase: connection.phase) {
             Section {
                 ProfileSection(Text(verbatim: "About"), about: Text(verbatim: person.headline), facts: person.basics)
@@ -36,74 +72,81 @@ struct ProfileDetailPage: View {
             Section {
                 ProfileSection(
                     Text(verbatim: "Family"),
-                    facts: SamplePeople.family(access: connection.detailsAccess),
-                    access: connection.detailsAccess,
+                    facts: person.familyFacts(access: access.family),
+                    access: access.family,
                     requestTitle: Text(verbatim: "Request Family Details")
                 ) {
-                    connection.requestDetails()
+                    connection.ask(for: .family)
                 }
             }
             Section {
                 ProfileSection(
                     Text(verbatim: "Horoscope"),
-                    facts: SamplePeople.horoscope(access: connection.horoscopeAccess),
-                    access: connection.horoscopeAccess,
+                    facts: person.horoscopeFacts(access: access.horoscope),
+                    access: access.horoscope,
                     requestTitle: Text(verbatim: "Request Horoscope")
                 ) {
-                    connection.requestHoroscope()
+                    connection.ask(for: .horoscope)
                 }
             }
             Section {
                 DataTable(
                     columns: SamplePeople.compatibilityColumns,
-                    rows: SamplePeople.compatibilityRows,
+                    rows: person.compatibilityRows,
                     highlightedRow: SamplePeople.compatibilityTotalRow
                 )
             } header: {
                 Text(verbatim: "How your horoscopes match")
             }
             Section {
-                ProfileContact(connection: $connection)
+                ProfileContact(connection: $connection, interest: interest)
             } header: {
                 Text(verbatim: "Contact details")
             }
         } media: {
             ProfilePhotoGallery(
-                person.photos(access: connection.photoAccess),
+                photos,
                 selection: $connection.photo,
-                access: connection.photoAccess,
+                access: access.photos,
                 reason: .request,
                 message: Text(verbatim: "\(person.name) shares more photos when asked."),
                 requestTitle: Text(verbatim: "Request Photos")
             ) {
-                connection.requestPhotos()
+                connection.ask(for: .photos)
             }
             .aspectRatio(3 / 4, contentMode: .fit)
-            .watermark(SamplePeople.viewerID)
+            // The mark goes over a photo they share, and never over the words and button of one kept back.
+            .watermark(person.isPhotoVisible(at: connection.photo, access: access.photos) ? SamplePeople.viewerID : nil)
         } header: {
             ProfileDetailHeader(person: person)
         } bar: {
-            RequestActionBar(
-                status: connection.status,
-                sendTitle: Text(verbatim: "Send Interest"),
-                expiresAt: connection.expiresAt,
-                isSaved: $connection.isSaved
-            ) { action in
-                connection.perform(action)
+            if shows {
+                RequestActionBar(
+                    status: interest.status,
+                    sendTitle: Text(verbatim: "Send Interest"),
+                    expiresAt: interest.expiresAt,
+                    isSaved: $connection.isSaved
+                ) { action in
+                    connection.perform(action, on: &interest)
+                }
             }
         } menu: {
+            // Once blocked or hidden, or before the profile loads, the menu only reports: there's no one to block or
+            // hide.
             SafetyMenu(
                 name: person.name,
                 reasons: SamplePeople.reportReasons,
                 reportQuestion: Text(verbatim: "Why are you reporting this profile?"),
-                blockMessage: Text(verbatim: "\(person.name) won't see your profile or be able to contact you.")
-            ) { _, _ in
-                // The sample has nowhere to send a report: the form says it went.
-            } block: {
-                connection.block()
-            } more: {
-                Button(String("Hide Profile"), systemImage: "eye.slash") {
-                    connection.hide()
+                blockMessage: Text(verbatim: "\(person.name) won't see your profile or be able to contact you."),
+                report: { _, _ in
+                    // The sample has nowhere to send a report: the form says it went.
+                },
+                block: shows ? { connection.block() } : nil
+            ) {
+                if shows {
+                    Button(String("Hide Profile"), systemImage: "eye.slash") {
+                        connection.hide()
+                    }
                 }
             }
         } empty: {
@@ -123,9 +166,9 @@ struct ProfileDetailPage: View {
             ToolbarItem(placement: .principal) {
                 PersonTitle(
                     person.name,
-                    image: person.firstVisiblePhoto(access: connection.photoAccess),
+                    image: shows ? person.firstVisiblePhoto(access: access.photos) : nil,
                     colorSeed: person.id,
-                    presence: person.presence
+                    presence: shows ? person.presence : .hidden
                 )
             }
         }
@@ -150,11 +193,15 @@ private struct ProfileDetailHeader: View {
                     VerificationBadge(kind)
                 }
             }
-            if let managedBy = person.managedBy {
-                HighlightLabel(highlight: managedBy)
-            }
-            if let newHere = person.newHere {
-                HighlightLabel(highlight: newHere)
+            ForEach(Array(person.highlights.enumerated()), id: \.offset) { _, highlight in
+                Label {
+                    highlight.title
+                } icon: {
+                    if let systemImage = highlight.systemImage {
+                        Icon(systemImage: systemImage, coloring: .inherited)
+                    }
+                }
+                .labelStyle(.caption(tone: highlight.tone))
             }
             FlowStack(spacing: \.small) {
                 Text(verbatim: person.city)
@@ -168,32 +215,36 @@ private struct ProfileDetailHeader: View {
 
 /// A person's contact details: held back until the two are connected, then shown for one of the month's contact
 /// views, with how many are left and when more come.
-private struct ProfileContact: View {
+struct ProfileContact: View {
+    /// Where things stand on the profile, which a contact view is spent through.
     @Binding var connection: ProfileConnection
+    /// The interest between the two, which connects them once accepted.
+    let interest: SampleRequest
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
+        let contactAccess = connection.access(with: interest).contact
         VStack(alignment: .leading, spacing: theme.spacing.medium) {
-            switch connection.contactAccess {
+            switch contactAccess {
             case .afterAcceptance:
                 GatedContent(
                     state: .locked,
                     reason: .acceptance,
                     message: Text(verbatim: "Contact details show once one of you accepts the other's interest.")
                 ) {
-                    facts
+                    facts(isShown: false)
                 }
             case .viewable, .shown:
                 GatedContent(
-                    state: connection.contactAccess == .shown ? .unlocked : .locked,
+                    state: contactAccess == .shown ? .unlocked : .locked,
                     reason: .plan,
                     message: Text(verbatim: "Viewing them uses one of this month's contact views."),
                     actionTitle: Text(verbatim: "View Contact Details")
                 ) {
-                    connection.viewContact()
+                    connection.viewContact(with: interest)
                 } content: {
-                    facts
+                    facts(isShown: contactAccess == .shown)
                 }
             case .exhausted:
                 GatedContent(
@@ -201,21 +252,18 @@ private struct ProfileContact: View {
                     reason: .plan,
                     message: Text(verbatim: "You've used this month's contact views. More come when they renew.")
                 ) {
-                    facts
+                    facts(isShown: false)
                 }
             }
-            if connection.contactAccess != .afterAcceptance {
+            if contactAccess != .afterAcceptance {
                 QuotaMeter(connection.contactViews, noun: Text(verbatim: "contact views"))
             }
         }
     }
 
-    /// The details, concealed until shown, so they never reach the screen before.
-    private var facts: some View {
-        FactList(
-            Text(verbatim: "Phone and email"),
-            facts: connection.person.contact(isShown: connection.contactAccess == .shown)
-        )
+    /// The details, concealed until `isShown`, so they never reach the screen before.
+    private func facts(isShown: Bool) -> some View {
+        FactList(Text(verbatim: "Phone and email"), facts: connection.person.contact(isShown: isShown))
     }
 }
 

@@ -21,9 +21,10 @@ enum RequestsSegment: String, CaseIterable {
     case sent
     case accepted
 
-    /// The segment's name.
-    var title: String {
-        PageNames.words(rawValue)
+    /// The segment's name, Received with how many of its requests are new, `newCount`, while any are.
+    func title(newCount: Int) -> String {
+        let name = PageNames.words(rawValue)
+        return self == .received && newCount > 0 ? "\(name) (\(newCount))" : name
     }
 
     /// Whether `request` belongs in the segment: one received while it waits for an answer; one sent while it waits,
@@ -56,15 +57,17 @@ enum RequestsSegment: String, CaseIterable {
 }
 
 /// The requests between the person using the app and others, as the requests page keeps them: the segment chosen,
-/// each request where it stands, and which are new. A value the page keeps; every answer, withdrawal, reminder and
-/// open goes through it.
+/// each request where it stands, and which are new. A value the page keeps, and the one owner of its requests: every
+/// answer, withdrawal, reminder and open goes through it, from a row or from the profile a request opens, each by the
+/// request's own rules.
 struct RequestsInbox: Equatable {
     /// The segment chosen.
     var segment = RequestsSegment.received
     /// Every request, in no order.
     private(set) var requests: [SampleRequest]
+    /// The moment the requests are kept at, which an answer or a send is made at.
+    let now: Date
     private var loadPhase = ContentPhase.loaded
-    private let now: Date
 
     /// The requests in `state`, at `now`.
     init(_ state: RequestsState, now: Date) {
@@ -110,22 +113,27 @@ struct RequestsInbox: Equatable {
     /// Performs `action` on the request with the identifier `id`, where it applies to the request as it stands:
     /// sending one that ran out again starts it now.
     mutating func perform(_ action: RequestAction, on id: String) {
-        guard let index = requests.firstIndex(where: { $0.id == id }),
-              action.applies(to: requests[index].status) else { return }
-        switch action {
-        case .send:
-            requests[index].status = .sent
-            requests[index].date = now
-        case .accept:
-            requests[index].status = .accepted
-            requests[index].isNew = false
-        case .decline:
-            requests[index].status = .declined
-            requests[index].isNew = false
-        case .withdraw:
-            requests[index].status = .notSent
-        case .remind:
-            break
+        guard let index = requests.firstIndex(where: { $0.id == id }) else { return }
+        requests[index].perform(action, at: now)
+    }
+
+    /// The interest between the person using the app and the person with the identifier `personID`, either way: what
+    /// that person's profile shows and answers, whichever of their requests opened it. A request for photos, a
+    /// horoscope or contact details isn't an interest, so it's answered in its row and never from the profile.
+    ///
+    /// Where there's none yet, one not sent, which joins the inbox once it's sent. Set it through the request's own
+    /// rules, ``SampleRequest/perform(_:at:)``, as the profile does through its binding.
+    subscript(interestWith personID: String) -> SampleRequest {
+        get {
+            requests.first { $0.personID == personID && $0.kind == .interest }
+                ?? .interest(notSentTo: personID, at: now)
+        }
+        set {
+            if let index = requests.firstIndex(where: { $0.id == newValue.id }) {
+                requests[index] = newValue
+            } else if newValue.status != .notSent {
+                requests.append(newValue)
+            }
         }
     }
 
@@ -135,19 +143,7 @@ struct RequestsInbox: Equatable {
         requests[index].isNew = false
     }
 
-    /// The state the profile of the request with the identifier `id` opens in: where the request stands.
-    func profileState(of id: String) -> ProfileDetailState {
-        switch requests.first(where: { $0.id == id })?.status {
-        case .sent: .sent
-        case .received: .received
-        case .accepted: .accepted
-        case .declined: .declined
-        case .expired: .expired
-        case .notSent, nil: .notSent
-        }
-    }
-
-    /// Loads the requests again, after a failure.
+    /// Loads the requests again: after a failure, or a pull to refresh.
     mutating func reload() {
         loadPhase = .loaded
     }
@@ -155,10 +151,14 @@ struct RequestsInbox: Equatable {
 
 /// The requests between the person using the app and others, split into Received, Sent and Accepted: each says who
 /// it's with, what it asks for, when it came and where it stands, with Accept and Decline beside one received and
-/// every action that applies in its swipe and among VoiceOver's actions. A request opens the person's profile.
+/// every action that applies in its swipe and among VoiceOver's actions. A request opens the person's profile at the
+/// interest between the two, which the inbox keeps: Send Interest, Accept and the rest there change the inbox's
+/// request, and a request for photos, a horoscope or contact details is answered in its row.
 ///
-/// It fills the list template with ``RequestRow``s, a segmented `Picker` in the filters' bar, and ``EmptyState``s for
-/// an empty segment and for a failure. The interface says "interest", the app's word; the kit's types say "request".
+/// It fills the list template with ``RequestRow``s, a segmented `Picker` in the filters' bar, whose Received says how
+/// many are new, and ``EmptyState``s for an empty segment and for a failure; pulling the list loads it again. The
+/// interface says "interest", the app's word; the kit's types say "request". The page writes the segment a person
+/// chooses, as no kit component does.
 struct RequestsPage: View {
     @State private var inbox: RequestsInbox
     @State private var opened: SampleRequest?
@@ -170,7 +170,7 @@ struct RequestsPage: View {
     }
 
     var body: some View {
-        ListTemplate(phase: inbox.phase) {
+        ListTemplate(phase: inbox.phase, refresh: reload) {
             ForEach(inbox.shown) { request in
                 RequestsRow(request: request) {
                     inbox.open(request.id)
@@ -180,14 +180,7 @@ struct RequestsPage: View {
                 }
             }
         } filters: {
-            Picker(String("Requests"), selection: $inbox.segment) {
-                ForEach(RequestsSegment.allCases, id: \.self) { segment in
-                    Text(verbatim: segment.title)
-                        .tag(segment)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            RequestsSegmentPicker(segment: $inbox.segment, newCount: inbox.newCount)
         } empty: {
             EmptyState(
                 Text(verbatim: inbox.segment.emptyTitle),
@@ -204,7 +197,40 @@ struct RequestsPage: View {
         }
         .navigationTitle(Text(verbatim: "Requests"))
         .navigationDestination(item: $opened) { request in
-            ProfileDetailPage(state: inbox.profileState(of: request.id), person: request.person)
+            ProfileScreen(
+                ProfileConnection(person: request.person, now: inbox.now),
+                interest: $inbox[interestWith: request.personID]
+            )
+        }
+    }
+
+    /// Loads the requests again, as a pull to refresh asks.
+    private func reload() {
+        inbox.reload()
+    }
+}
+
+/// The requests' segments, Received, Sent and Accepted, as a segmented picker, Received with how many are new; it
+/// writes each segment a person chooses.
+struct RequestsSegmentPicker: View {
+    /// The segment chosen.
+    @Binding var segment: RequestsSegment
+    /// How many requests received are new.
+    let newCount: Int
+
+    @EnvironmentLog private var log
+
+    var body: some View {
+        Picker(String("Requests"), selection: $segment) {
+            ForEach(RequestsSegment.allCases, id: \.self) { segment in
+                Text(verbatim: segment.title(newCount: newCount))
+                    .tag(segment)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .onChange(of: segment) { _, segment in
+            PageEvents(log: log).segmentChosen(index: RequestsSegment.allCases.firstIndex(of: segment) ?? 0)
         }
     }
 }

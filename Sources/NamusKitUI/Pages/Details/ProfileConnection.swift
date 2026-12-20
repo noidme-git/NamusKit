@@ -38,26 +38,39 @@ enum ProfileRemoval: Equatable {
     case hidden
 }
 
-/// Where things stand between the person viewing and the person whose profile it is: the request between them, what
-/// it lets through of the photos, family details and horoscope each asked for on their own, the month's contact
-/// views, whether the profile is saved, and whether it was blocked or hidden. A value the page keeps; every change a
-/// person makes goes through it.
-struct ProfileConnection: Equatable {
-    /// How long a request waits for an answer before it runs out: six days.
-    static let requestLifetime: TimeInterval = 6 * 86_400
+/// What a profile keeps back until the person viewing asks for it and is let see it, each asked for on its own.
+enum ProfilePart: CaseIterable, Equatable {
+    /// The photos after the first ones they share.
+    case photos
+    /// Some of their family's details.
+    case family
+    /// Their time and place of birth.
+    case horoscope
+}
 
+/// What the person viewing may see of a profile, with the interest between the two where it stands: each part kept
+/// back, and the contact details.
+struct ProfileAccess: Equatable {
+    /// Where the concealed photos stand.
+    let photos: GateState
+    /// Where the family's concealed details stand.
+    let family: GateState
+    /// Where the horoscope's concealed details stand.
+    let horoscope: GateState
+    /// Where the contact details stand.
+    let contact: ContactAccess
+}
+
+/// Where things stand on a person's profile for the person viewing it, beside the interest between the two, which
+/// whoever opened the profile keeps: what the person viewing asked to see, the month's contact views, whether the
+/// profile is saved, and whether it was blocked or hidden. A value the profile keeps; every change the person viewing
+/// makes goes through it, and it says what the interest lets them see.
+///
+/// Nothing goes from the profile unless it shows: once it's blocked or hidden, or before it loads, the interest isn't
+/// sent or answered, the person isn't blocked or hidden again, and nothing is asked for.
+struct ProfileConnection: Equatable {
     /// The person whose profile it is.
     let person: SampleProfile
-    /// Where the request between them stands.
-    private(set) var status = RequestStatus.notSent
-    /// When a request that waits for an answer runs out; nil where none waits.
-    private(set) var expiresAt: Date?
-    /// Where the person's concealed photos stand.
-    private(set) var photoAccess = GateState.locked
-    /// Where their family's concealed details stand.
-    private(set) var detailsAccess = GateState.locked
-    /// Where their horoscope's concealed details stand.
-    private(set) var horoscopeAccess = GateState.locked
     /// The contact views the person viewing has left this month.
     private(set) var contactViews: Quota
     /// Whether the profile was blocked or hidden; nil while it shows.
@@ -66,113 +79,102 @@ struct ProfileConnection: Equatable {
     var isSaved = false
     /// The photo in view, by its place in the gallery.
     var photo = 0
+    private var asked: Set<ProfilePart> = []
     private var isContactShown = false
     private var loadPhase = ContentPhase.loaded
     private let now: Date
 
-    /// Where things stand in `state`, with `person`, at `now`.
-    init(_ state: ProfileDetailState, person: SampleProfile = SamplePeople.featured, now: Date) {
+    /// Where things stand on the profile of `person` in `state`, at `now`: with photos asked for once interest is
+    /// sent, none of the month's contact views left, blocked, a failed load or loading; as it opens otherwise. The
+    /// interest between the two is ``SampleRequest/interest(_:with:at:)``'s.
+    init(_ state: ProfileDetailState = .notSent, person: SampleProfile = SamplePeople.featured, now: Date) {
         self.person = person
         self.now = now
         let renewal = now.addingTimeInterval(9 * 86_400)
         let total = SamplePeople.contactViewsPerMonth
         contactViews = .limited(remaining: state == .noContactViews ? 0 : 18, total: total, renewalDate: renewal)
         switch state {
-        case .notSent:
-            break
         case .sent:
-            perform(.send)
-            photoAccess = .requested
-        case .received:
-            status = .received
-            expiresAt = now.addingTimeInterval(Self.requestLifetime - 86_400)
-        case .accepted, .noContactViews:
-            connect()
-        case .declined:
-            status = .declined
-        case .expired:
-            status = .expired
+            asked = [.photos]
         case .blocked:
             removal = .blocked
         case .failed:
             loadPhase = .failed
         case .loading:
             loadPhase = .loading
+        case .notSent, .received, .accepted, .noContactViews, .declined, .expired:
+            break
         }
     }
 
     /// What the page shows: the profile, its empty state once blocked or hidden, or the load's phase.
     var phase: ContentPhase {
-        guard case .loaded = loadPhase, removal != nil else { return loadPhase }
+        guard removal != nil, Self.showsContent(loadPhase) else { return loadPhase }
         return .empty
     }
 
-    /// Where the person's contact details stand.
-    var contactAccess: ContactAccess {
-        guard status == .accepted else { return .afterAcceptance }
-        if isContactShown {
-            return .shown
-        }
-        return contactViews.isExhausted ? .exhausted : .viewable
+    /// Whether the profile shows, loaded and neither blocked nor hidden: the only time anything goes from it.
+    var showsProfile: Bool {
+        removal == nil && Self.showsContent(loadPhase)
     }
 
-    /// Performs `action` on the request, where it applies to the request as it stands.
-    mutating func perform(_ action: RequestAction) {
-        guard action.applies(to: status) else { return }
-        switch action {
-        case .send:
-            status = .sent
-            expiresAt = now.addingTimeInterval(Self.requestLifetime)
-        case .accept:
-            connect()
-        case .decline:
-            status = .declined
-            expiresAt = nil
-        case .withdraw:
-            status = .notSent
-            expiresAt = nil
-        case .remind:
-            break
+    /// What the person viewing may see with `interest` where it stands: everything kept back once the two are
+    /// connected; until then, each part asked for waiting on its answer, and the rest locked; and the contact details
+    /// only once connected, for one of the month's views.
+    func access(with interest: SampleRequest) -> ProfileAccess {
+        let isConnected = interest.status == .accepted
+        func gate(_ part: ProfilePart) -> GateState {
+            if isConnected {
+                return .unlocked
+            }
+            return asked.contains(part) ? .requested : .locked
         }
+        let contact: ContactAccess = if !isConnected {
+            .afterAcceptance
+        } else if isContactShown {
+            .shown
+        } else {
+            contactViews.isExhausted ? .exhausted : .viewable
+        }
+        return ProfileAccess(
+            photos: gate(.photos),
+            family: gate(.family),
+            horoscope: gate(.horoscope),
+            contact: contact
+        )
     }
 
-    /// Asks to see the person's concealed photos.
-    mutating func requestPhotos() {
-        if photoAccess == .locked {
-            photoAccess = .requested
-        }
+    /// Performs `action` on `interest`, the interest between the two, by its own rules: only while the profile shows.
+    func perform(_ action: RequestAction, on interest: inout SampleRequest) {
+        guard showsProfile else { return }
+        interest.perform(action, at: now)
     }
 
-    /// Asks for the family's concealed details.
-    mutating func requestDetails() {
-        if detailsAccess == .locked {
-            detailsAccess = .requested
-        }
+    /// Asks to see `part`, while the profile shows.
+    mutating func ask(for part: ProfilePart) {
+        guard showsProfile else { return }
+        asked.insert(part)
     }
 
-    /// Asks for the horoscope's concealed details.
-    mutating func requestHoroscope() {
-        if horoscopeAccess == .locked {
-            horoscopeAccess = .requested
-        }
-    }
-
-    /// Shows the person's contact details for one of the month's views, once connected and while one is left.
-    mutating func viewContact() {
-        guard contactAccess == .viewable else { return }
+    /// Shows the person's contact details for one of the month's views, while the profile shows, once `interest`
+    /// connects the two and while a view is left.
+    mutating func viewContact(with interest: SampleRequest) {
+        guard showsProfile, access(with: interest).contact == .viewable else { return }
         if case .limited(let remaining, let total, let renewalDate) = contactViews {
             contactViews = .limited(remaining: remaining - 1, total: total, renewalDate: renewalDate)
         }
         isContactShown = true
     }
 
-    /// Blocks the person.
+    /// Blocks the person, while the profile shows.
     mutating func block() {
+        guard showsProfile else { return }
         removal = .blocked
     }
 
-    /// Hides the person's profile from the person viewing's matches and searches.
+    /// Hides the person's profile from the person viewing's matches and searches, while it shows.
     mutating func hide() {
+        guard showsProfile else { return }
         removal = .hidden
     }
 
@@ -186,12 +188,11 @@ struct ProfileConnection: Equatable {
         loadPhase = .loaded
     }
 
-    /// Connects the two: the request accepted, and the photos and details it lets through shown.
-    private mutating func connect() {
-        status = .accepted
-        expiresAt = nil
-        photoAccess = .unlocked
-        detailsAccess = .unlocked
-        horoscopeAccess = .unlocked
+    /// Whether `phase` shows the profile: loaded, or offline with what it last had.
+    private static func showsContent(_ phase: ContentPhase) -> Bool {
+        switch phase {
+        case .loaded, .offline: true
+        case .loading, .empty, .failed: false
+        }
     }
 }

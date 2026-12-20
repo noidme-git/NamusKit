@@ -11,101 +11,180 @@ struct ProfileDetailPageTests {
     private static let day: TimeInterval = 86_400
     private let now = SamplePeople.moment
 
+    /// The interest between the person viewing and the featured profile in `state`, as the page opened on its own
+    /// keeps it.
+    private func interest(_ state: ProfileDetailState) -> SampleRequest {
+        SampleRequest.interest(state, with: SamplePeople.featured.id, at: now)
+    }
+
     @Test("Sending interest starts a request that runs out in six days; withdrawing it takes it back")
     func send() {
-        var connection = ProfileConnection(.notSent, now: now)
-        #expect(connection.status == .notSent)
-        #expect(connection.expiresAt == nil)
-        connection.perform(.send)
-        #expect(connection.status == .sent)
-        #expect(connection.expiresAt == now.addingTimeInterval(6 * Self.day))
-        connection.perform(.remind)
-        #expect(connection.status == .sent, "a reminder leaves the request waiting")
-        #expect(connection.expiresAt == now.addingTimeInterval(6 * Self.day))
-        connection.perform(.withdraw)
-        #expect(connection.status == .notSent)
-        #expect(connection.expiresAt == nil)
+        let connection = ProfileConnection(now: now)
+        var interest = interest(.notSent)
+        #expect(interest.status == .notSent)
+        #expect(interest.expiresAt == nil)
+        connection.perform(.send, on: &interest)
+        #expect(interest.status == .sent)
+        #expect(interest.expiresAt == now.addingTimeInterval(6 * Self.day))
+        connection.perform(.remind, on: &interest)
+        #expect(interest.status == .sent, "a reminder leaves the request waiting")
+        #expect(interest.expiresAt == now.addingTimeInterval(6 * Self.day))
+        connection.perform(.withdraw, on: &interest)
+        #expect(interest.status == .notSent)
+        #expect(interest.expiresAt == nil)
+    }
+
+    @Test("Opened from a notification or the deck, a profile shows the interest the requests hold, and no other kind")
+    func interestFromTheRequests() {
+        let meera = SamplePeople.interest(with: "u101", at: now)
+        #expect(meera.id == "rq5", "the interest she was sent a day ago")
+        #expect(meera.status == .sent)
+        let viewed = SamplePeople.notifications(at: now).first { $0.id == "n5" }
+        #expect(viewed?.target == .profile("u101"), "her notification opens her profile, at that interest")
+        #expect(SamplePeople.interest(with: "u105", at: now).status == .notSent, "Tanvi asked only to see photos")
     }
 
     @Test("Accepting her interest shows her photos, family and horoscope, and offers her contact for one of the views")
     func accept() {
-        var connection = ProfileConnection(.received, now: now)
-        #expect(connection.status == .received)
-        #expect(connection.expiresAt == now.addingTimeInterval(5 * Self.day))
-        #expect(connection.photoAccess == .locked)
-        #expect(connection.contactAccess == .afterAcceptance)
-        connection.perform(.accept)
-        #expect(connection.status == .accepted)
-        #expect(connection.expiresAt == nil)
-        #expect(connection.photoAccess == .unlocked)
-        #expect(connection.detailsAccess == .unlocked)
-        #expect(connection.horoscopeAccess == .unlocked)
-        #expect(connection.contactAccess == .viewable)
+        let connection = ProfileConnection(.received, now: now)
+        var interest = interest(.received)
+        #expect(interest.status == .received)
+        #expect(interest.expiresAt == now.addingTimeInterval(5 * Self.day))
+        #expect(connection.access(with: interest).photos == .locked)
+        #expect(connection.access(with: interest).contact == .afterAcceptance)
+        connection.perform(.accept, on: &interest)
+        #expect(interest.status == .accepted)
+        #expect(interest.expiresAt == nil)
+        let access = connection.access(with: interest)
+        #expect(access == ProfileAccess(photos: .unlocked, family: .unlocked, horoscope: .unlocked, contact: .viewable))
     }
 
     @Test("Declining her interest ends the request and lets nothing through")
     func decline() {
-        var connection = ProfileConnection(.received, now: now)
-        connection.perform(.decline)
-        #expect(connection.status == .declined)
-        #expect(connection.expiresAt == nil)
-        #expect(connection.photoAccess == .locked)
-        #expect(connection.detailsAccess == .locked)
-        #expect(connection.contactAccess == .afterAcceptance)
+        let connection = ProfileConnection(.received, now: now)
+        var interest = interest(.received)
+        connection.perform(.decline, on: &interest)
+        #expect(interest.status == .declined)
+        #expect(interest.expiresAt == nil)
+        let access = connection.access(with: interest)
+        let nothing = ProfileAccess(photos: .locked, family: .locked, horoscope: .locked, contact: .afterAcceptance)
+        #expect(access == nothing)
     }
 
     @Test("Her photos, her family's details and her horoscope are each asked for on their own")
     func requests() {
-        var connection = ProfileConnection(.notSent, now: now)
-        connection.requestPhotos()
-        #expect(connection.photoAccess == .requested)
-        #expect(connection.detailsAccess == .locked)
-        #expect(connection.horoscopeAccess == .locked)
-        connection.requestDetails()
-        #expect(connection.detailsAccess == .requested)
-        #expect(connection.horoscopeAccess == .locked)
-        connection.requestHoroscope()
-        #expect(connection.horoscopeAccess == .requested)
-        #expect(ProfileConnection(.sent, now: now).photoAccess == .requested, "the sent state has asked for photos")
+        let waiting = interest(.notSent)
+        var connection = ProfileConnection(now: now)
+        connection.ask(for: .photos)
+        #expect(connection.access(with: waiting).photos == .requested)
+        #expect(connection.access(with: waiting).family == .locked)
+        #expect(connection.access(with: waiting).horoscope == .locked)
+        connection.ask(for: .family)
+        #expect(connection.access(with: waiting).family == .requested)
+        #expect(connection.access(with: waiting).horoscope == .locked)
+        connection.ask(for: .horoscope)
+        #expect(connection.access(with: waiting).horoscope == .requested)
+        let sent = ProfileConnection(.sent, now: now)
+        #expect(sent.access(with: interest(.sent)).photos == .requested, "the sent state has asked for photos")
     }
 
-    @Test("Photos and details she keeps back never reach the screen until she lets them")
+    /// What the profile of `person` in `state` puts on the page, read off the views it builds: every word, its
+    /// contact details' included, and every photo it would load.
+    private func shown(
+        _ state: ProfileDetailState,
+        person: SampleProfile = SamplePeople.featured
+    ) -> (words: Set<String>, photos: Set<String>) {
+        let connection = ProfileConnection(state, person: person, now: now)
+        let interest = SampleRequest.interest(state, with: person.id, at: now)
+        let screen = ProfileScreen(connection, interest: .constant(interest)).body
+        let contact = ProfileContact(connection: .constant(connection), interest: interest).body
+        let words = WebsiteGallery.shownWords(in: screen) + WebsiteGallery.shownWords(in: contact)
+        return (Set(words), PageChecks.imageIDs(in: screen))
+    }
+
+    @Test("Until she accepts, nothing she keeps back reaches the page, and only the photo she shares; then it all does")
     func privacy() {
         let meera = SamplePeople.featured
-        let locked = meera.photos(access: .locked)
-        #expect(locked.count == 4)
-        #expect(locked.filter { if case .concealed(_, .none) = $0 { true } else { false } }.count == 3)
-        #expect(meera.photos(access: .requested).filter { if case .visible = $0 { true } else { false } }.count == 1)
-        #expect(meera.photos(access: .unlocked).allSatisfy { if case .visible = $0 { true } else { false } })
-        let hidden = SamplePeople.family(access: .locked).filter { $0.value == .concealed }.map(\.id)
-        #expect(hidden == ["siblings", "hometown"])
-        #expect(SamplePeople.family(access: .unlocked).allSatisfy { $0.value != .concealed })
-        let horoscope = SamplePeople.horoscope(access: .requested).filter { $0.value == .concealed }.map(\.id)
-        #expect(horoscope == ["birthTime", "birthPlace"])
-        #expect(meera.contact(isShown: false).allSatisfy { $0.value == .concealed })
+        let keptBack = [
+            meera.family.siblings, meera.family.homeTown, meera.horoscope.birthTime, meera.horoscope.birthPlace
+        ]
+        let contact = [meera.phone, meera.email]
+        for state in [ProfileDetailState.notSent, .sent, .received, .declined, .expired] {
+            let waiting = shown(state)
+            #expect(waiting.words.isDisjoint(with: keptBack + contact), "\(state)")
+            #expect(waiting.photos == ["u101-1"], "\(state): only the photo she shares")
+        }
+        let connected = shown(.accepted)
+        #expect(connected.words.isSuperset(of: keptBack))
+        #expect(connected.photos == ["u101-1", "u101-2", "u101-3", "u101-4"])
+        #expect(connected.words.isDisjoint(with: contact), "her contact shows only for one of the month's views")
         #expect(meera.contact(isShown: true).allSatisfy { $0.value != .concealed })
+    }
+
+    @Test("Each person's family, horoscope and match are their own: Kabir's profile shows his, never Meera's")
+    func ownDetails() {
+        let people = SamplePeople.everyone
+        #expect(Set(people.map(\.horoscope.birthPlace)).count == people.count)
+        #expect(Set(people.map(\.family.homeTown)).count == people.count)
+        #expect(Set(people.map(\.horoscope.matchPoints)).count == people.count)
+        #expect(people.allSatisfy { $0.horoscope.matchPoints.count == SamplePeople.compatibilityAreas.count })
+        let kabir = SamplePeople.person("u102")
+        let meera = SamplePeople.featured
+        let words = shown(.accepted, person: kabir).words
+        func details(of person: SampleProfile) -> [String] {
+            [person.family.father, person.family.siblings, person.family.homeTown, person.horoscope.star,
+             person.horoscope.birthPlace]
+        }
+        #expect(words.isSuperset(of: details(of: kabir)))
+        #expect(words.isDisjoint(with: details(of: meera)))
+    }
+
+    @Test("A height is a length, written in the reader's own units for a person's height")
+    func heights() {
+        let meera = SamplePeople.featured
+        #expect(meera.height == Measurement(value: 163, unit: UnitLength.centimeters))
+        let american = SampleProfile.heightStyle.locale(Locale(identifier: "en_US"))
+        #expect(american.format(meera.height) == "5 ft, 4 in")
+        let german = SampleProfile.heightStyle.locale(Locale(identifier: "de_DE"))
+        #expect(german.format(meera.height) == "163 cm")
+    }
+
+    @Test("The watermark marks a photo she shares, and never one kept back, whose words and button stay clear")
+    func watermark() {
+        let meera = SamplePeople.featured
+        #expect(meera.isPhotoVisible(at: 0, access: .locked))
+        #expect(!meera.isPhotoVisible(at: 1, access: .locked))
+        #expect(meera.isPhotoVisible(at: 1, access: .unlocked))
+        #expect(!meera.isPhotoVisible(at: 4, access: .unlocked), "no photo there")
+        var onKeptBack = ProfileConnection(now: now)
+        onKeptBack.photo = 1
+        let interest = SampleRequest.interest(.notSent, with: meera.id, at: now)
+        let marked = WebsiteGallery.shownWords(in: ProfileScreen(onKeptBack, interest: .constant(interest)).body)
+        #expect(!marked.contains(SamplePeople.viewerID))
+        #expect(shown(.notSent).words.contains(SamplePeople.viewerID), "the photo she shares is marked")
     }
 
     @Test("Viewing her contact spends one of the month's views, once, and none before she's connected")
     func contactViews() {
         let renewal = now.addingTimeInterval(9 * Self.day)
-        var waiting = ProfileConnection(.notSent, now: now)
-        waiting.viewContact()
-        #expect(waiting.contactAccess == .afterAcceptance)
+        var waiting = ProfileConnection(now: now)
+        waiting.viewContact(with: interest(.notSent))
+        #expect(waiting.access(with: interest(.notSent)).contact == .afterAcceptance)
         #expect(waiting.contactViews == .limited(remaining: 18, total: 30, renewalDate: renewal))
 
+        let accepted = interest(.accepted)
         var connected = ProfileConnection(.accepted, now: now)
-        #expect(connected.contactAccess == .viewable)
-        connected.viewContact()
-        #expect(connected.contactAccess == .shown)
+        #expect(connected.access(with: accepted).contact == .viewable)
+        connected.viewContact(with: accepted)
+        #expect(connected.access(with: accepted).contact == .shown)
         #expect(connected.contactViews == .limited(remaining: 17, total: 30, renewalDate: renewal))
-        connected.viewContact()
+        connected.viewContact(with: accepted)
         #expect(connected.contactViews == .limited(remaining: 17, total: 30, renewalDate: renewal))
 
         var spent = ProfileConnection(.noContactViews, now: now)
-        #expect(spent.contactAccess == .exhausted)
-        spent.viewContact()
-        #expect(spent.contactAccess == .exhausted)
+        #expect(spent.access(with: interest(.noContactViews)).contact == .exhausted)
+        spent.viewContact(with: interest(.noContactViews))
+        #expect(spent.access(with: interest(.noContactViews)).contact == .exhausted)
         #expect(spent.contactViews == .limited(remaining: 0, total: 30, renewalDate: renewal))
     }
 
@@ -127,13 +206,66 @@ struct ProfileDetailPageTests {
         #expect(failed.phase == .loaded)
     }
 
-    @Test("The horoscopes' match lists its eight areas, then the total, which it highlights")
-    func compatibility() {
-        let rows = SamplePeople.compatibilityRows
-        #expect(rows.map(\.id) == [
+    @Test("Once she's blocked or hidden, or before her profile loads, nothing goes from it: no interest, block or ask")
+    func nothingGoesWithoutTheProfile() {
+        var interest = interest(.notSent)
+        var blocked = ProfileConnection(now: now)
+        blocked.block()
+        blocked.perform(.send, on: &interest)
+        #expect(interest.status == .notSent, "no interest goes to someone blocked")
+        blocked.hide()
+        #expect(blocked.removal == .blocked, "a blocked profile isn't hidden as well")
+        blocked.ask(for: .photos)
+        #expect(blocked.access(with: interest).photos == .locked)
+        #expect(!blocked.showsProfile)
+        for state in [ProfileDetailState.failed, .loading] {
+            var unloaded = ProfileConnection(state, now: now)
+            unloaded.block()
+            unloaded.hide()
+            unloaded.perform(.send, on: &interest)
+            #expect(unloaded.removal == nil, "\(state)")
+            #expect(interest.status == .notSent, "\(state)")
+            #expect(!unloaded.showsProfile, "\(state)")
+        }
+        #expect(ProfileConnection(now: now).showsProfile)
+    }
+
+    @Test("A blocked profile, or one not loaded, draws no request bar: there's no interest to send", arguments: [
+        (ProfileDetailState.notSent, 1),
+        (.blocked, 0),
+        (.failed, 0),
+        (.loading, 0)
+    ])
+    func barOnlyWithTheProfile(state: ProfileDetailState, bars: Int) {
+        let applied = AppliedAccessibilityReading.values(
+            in: NavigationStack { ProfileDetailPage(state: state, now: now) }
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+        )
+        #expect(applied.count { $0 == RequestActionBarLook.summaryAccessibility } == bars)
+    }
+
+    @Test("The page draws the person's own match: each area, then their total, which it highlights")
+    func compatibility() throws {
+        let kabir = SamplePeople.person("u102")
+        #expect(kabir.compatibilityRows.map(\.id) == [
             "Varna", "Vashya", "Tara", "Yoni", "Graha Maitri", "Gana", "Bhakoot", "Nadi", "total"
         ])
         #expect(SamplePeople.compatibilityTotalRow == 8)
+        func total(of person: SampleProfile) throws -> ViewAccessibility {
+            DataTableLook.rowAccessibility(
+                try #require(person.compatibilityRows.last),
+                columns: SamplePeople.compatibilityColumns,
+                highlightedColumn: nil,
+                isHighlighted: true,
+                isTappable: false
+            )
+        }
+        let applied = AppliedAccessibilityReading.values(
+            in: ProfileDetailPage(state: .accepted, person: kabir, now: now)
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+        )
+        #expect(applied.contains(try total(of: kabir)))
+        #expect(!applied.contains(try total(of: SamplePeople.featured)), "never Meera's")
     }
 
     @Test("Each state is drawn under its template's phase, and nothing written carries a person's words", arguments: [
@@ -178,7 +310,7 @@ struct ProfileDetailPageTests {
         )
         #expect(applied.contains(TemplateFrameLook.frame))
         #expect(applied.contains(RequestActionBarLook.summaryAccessibility))
-        #expect(applied.contains(DataTableLook.accessibility(rows: SamplePeople.compatibilityRows.count)))
+        #expect(applied.contains(DataTableLook.accessibility(rows: SamplePeople.featured.compatibilityRows.count)))
     }
 
     @Test("Once connected, the page says how many of the month's contact views are left")
