@@ -42,6 +42,14 @@ enum DiscoveryFilter: String, CaseIterable {
     }
 }
 
+/// What the empty state of a deck of profiles offers once everyone the filters let through is swiped.
+enum DiscoveryEmptyAction: Hashable {
+    /// Brings back the profile swiped last, as the bar's undo does.
+    case undo
+    /// Clears the filters, so everyone they left out shows.
+    case clearFilters
+}
+
 /// What a person does in a deck of profiles: the filters chosen, every swipe in order, today's highlights and the
 /// boosts left as the app counts them, and a boost while it runs. A value the page keeps; the deck tells it each swipe
 /// and undo, and the bar's boost goes through it.
@@ -57,6 +65,9 @@ struct DiscoveryDeck: Equatable {
     private(set) var highlights: Quota
     /// The boosts left this week.
     private(set) var boosts: Quota
+    /// Whether the deck shows again to bring back the profile swiped last, as the empty state's undo asks, until the
+    /// deck takes that swipe back.
+    private(set) var isBringingBack = false
     private var boostEnds: Date?
     private var loadPhase = ContentPhase.loaded
     private let now: Date
@@ -99,16 +110,23 @@ struct DiscoveryDeck: Equatable {
         return SamplePeople.everyone.filter { person in chosen.allSatisfy { $0.admits(person) } }
     }
 
-    /// What the page shows: the deck, its empty state once everyone the filters let through is swiped, or the load's
-    /// phase.
+    /// What the page shows: the deck, its empty state once everyone the filters let through is swiped and none is on
+    /// its way back, or the load's phase.
     var phase: ContentPhase {
         switch loadPhase {
         case .loaded, .offline:
             let swiped = Set(swipes.map(\.id))
-            return profiles.allSatisfy { swiped.contains($0.id) } ? .empty : loadPhase
+            let isSpent = !isBringingBack && profiles.allSatisfy { swiped.contains($0.id) }
+            return isSpent ? .empty : loadPhase
         case .loading, .empty, .failed:
             return loadPhase
         }
+    }
+
+    /// What the empty state offers: undo while the deck can bring back the profile swiped last, so a mistaken last
+    /// swipe can be undone as any other, and Clear Filters while filters narrow the deck.
+    func emptyActions(canUndo: Bool) -> [DiscoveryEmptyAction] {
+        (canUndo ? [.undo] : []) + (filters.isEmpty ? [] : [.clearFilters])
     }
 
     /// What each way of swiping means: left passes, right likes, and up highlights while one is left today.
@@ -154,9 +172,17 @@ struct DiscoveryDeck: Equatable {
     mutating func takeBack(_ swipe: CardSwipe<String>) {
         guard let index = swipes.lastIndex(of: swipe) else { return }
         swipes.remove(at: index)
+        isBringingBack = false
         if swipe.kind == .highlight {
             highlights = Self.adding(1, to: highlights)
         }
+    }
+
+    /// Shows the deck again from its empty state, to bring back the profile swiped last: the deck's own undo then
+    /// takes the swipe back, as the bar's does. Nothing before a swipe.
+    mutating func bringBack() {
+        guard !swipes.isEmpty else { return }
+        isBringingBack = true
     }
 
     /// Starts a boost, while none runs and one is left.
@@ -185,8 +211,9 @@ struct DiscoveryDeck: Equatable {
 /// It fills the discovery template with a ``CardStack`` of ``ProfileCard``s, whose View Profile opens the person's
 /// page; a ``SwipeActionBar`` of pass, undo, highlight, like and boost, which ask the deck to swipe as a finger
 /// would; a ``ChipGroup`` of filters on one scrolling line; and ``EmptyState``s for everyone seen and for a failure.
-/// The directions are physical, the same in right-to-left languages. Where motion is reduced, the deck's cards fade
-/// as its own motion says; the page adds none.
+/// Everyone seen offers Undo while the last swipe can be undone, so a mistaken last pass is undone as any other: the
+/// deck shows again and brings the profile back. The directions are physical, the same in right-to-left languages.
+/// Where motion is reduced, the deck's cards fade as its own motion says; the page adds none.
 struct DiscoveryPage: View {
     @State private var deck: DiscoveryDeck
     @State private var stack: CardStackState<String>
@@ -197,17 +224,8 @@ struct DiscoveryPage: View {
     init(state: DiscoveryState, now: Date = .now) {
         let deck = DiscoveryDeck(state, now: now)
         _deck = State(initialValue: deck)
-        _stack = State(initialValue: Self.stack(replaying: deck.swipes))
-    }
-
-    /// A deck's state with `swipes` made, oldest first: how the sample opens partway through a session, as an app's
-    /// deck only ever is after its person swiped.
-    static func stack(replaying swipes: [CardSwipe<String>]) -> CardStackState<String> {
-        let stack = CardStackState<String>()
-        for swipe in swipes {
-            stack.record(swipe)
-        }
-        return stack
+        // The sample opens partway through a session, as an app's deck only ever is after its person swiped.
+        _stack = State(initialValue: CardStackState(swipes: deck.swipes))
     }
 
     var body: some View {
@@ -222,6 +240,12 @@ struct DiscoveryPage: View {
                 }
             } empty: {
                 EmptyView()
+            }
+            .onAppear {
+                // The deck shows again for the empty state's undo: it brings the profile back once it's drawn.
+                if deck.isBringingBack {
+                    stack.undo()
+                }
             }
         } actions: {
             SwipeActionBar(actions: deck.actions(canUndo: stack.canUndo)) { kind in
@@ -246,10 +270,12 @@ struct DiscoveryPage: View {
                     ? "New people join every day. Come back later to see them."
                     : "Try fewer filters to see more people.")
             ) {
-                if !deck.filters.isEmpty {
-                    Button(String("Clear Filters")) {
-                        deck.filters = []
-                    }
+                let actions = deck.emptyActions(canUndo: stack.canUndo)
+                if actions.contains(.undo) {
+                    Button { deck.bringBack() } label: { Text(verbatim: "Undo") }
+                }
+                if actions.contains(.clearFilters) {
+                    Button { deck.filters = [] } label: { Text(verbatim: "Clear Filters") }
                 }
             }
         } failure: {
@@ -262,7 +288,7 @@ struct DiscoveryPage: View {
         }
         .navigationTitle(Text(verbatim: "Discover"))
         .navigationDestination(item: $opened) { id in
-            ProfileDetailPage(state: .notSent, person: SamplePeople.person(id))
+            ProfileDetailPage(person: SamplePeople.person(id))
         }
     }
 }

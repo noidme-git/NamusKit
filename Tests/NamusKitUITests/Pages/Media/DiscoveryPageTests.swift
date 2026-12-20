@@ -4,8 +4,8 @@ import Testing
 @testable import NamusKitUI
 
 /// A deck of ten profiles: its filters, its swipes and their undo, today's highlights and a boost as their real
-/// allowances, the deck running out, VoiceOver's actions on the top card, what it writes, and its drawing in both
-/// directions, at the largest text size and with Reduce Motion on.
+/// allowances, the deck running out and its last swipe undone, VoiceOver's actions on the top card, what it writes,
+/// and its drawing in both directions and at the largest text size.
 @MainActor
 struct DiscoveryPageTests {
     private let now = SamplePeople.moment
@@ -101,19 +101,59 @@ struct DiscoveryPageTests {
         #expect(narrowed.phase == .loaded)
     }
 
+    @Test("Once the last profile is swiped the empty state offers Undo, which shows the deck again until it's undone")
+    func lastSwipeUndone() {
+        var deck = DiscoveryDeck(.deck, now: now)
+        let swipes = SamplePeople.everyone.map { Self.swipe($0.id, .pass) }
+        for swipe in swipes {
+            deck.record(swipe)
+        }
+        #expect(deck.phase == .empty)
+        #expect(deck.emptyActions(canUndo: true) == [.undo])
+        #expect(deck.emptyActions(canUndo: false).isEmpty)
+        deck.bringBack()
+        #expect(deck.phase == .loaded, "the deck shows again, to bring the profile back")
+        deck.takeBack(swipes[9])
+        #expect(!deck.isBringingBack)
+        #expect(deck.phase == .loaded)
+        deck.record(swipes[9])
+        #expect(deck.phase == .empty, "swiped again, the deck is empty again")
+
+        var narrowed = DiscoveryDeck(.deck, now: now)
+        narrowed.filters = ["newHere"]
+        narrowed.record(Self.swipe("u102", .like))
+        narrowed.record(Self.swipe("u107", .pass))
+        #expect(narrowed.emptyActions(canUndo: true) == [.undo, .clearFilters])
+        #expect(narrowed.emptyActions(canUndo: false) == [.clearFilters])
+        var unswiped = DiscoveryDeck(.deck, now: now)
+        unswiped.bringBack()
+        #expect(!unswiped.isBringingBack, "nothing to bring back before a swipe")
+    }
+
+    @Test("The deck just emptied offers Undo in its empty state, as its bar did")
+    func emptyStateUndo() {
+        let words = WebsiteGallery.shownWords(in: DiscoveryPage(state: .empty, now: now).body)
+        #expect(words.contains("Undo"))
+        #expect(words.contains("You've seen everyone for now"))
+    }
+
     @Test("The undo state opens one pass in, ready to bring that profile back")
     func undoState() {
         let deck = DiscoveryDeck(.undo, now: now)
         #expect(deck.swipes == [Self.swipe("u101", .pass)])
-        #expect(DiscoveryPage.stack(replaying: deck.swipes).canUndo)
-        #expect(!DiscoveryPage.stack(replaying: []).canUndo)
+        #expect(CardStackState(swipes: deck.swipes).canUndo)
+        #expect(!CardStackState(swipes: DiscoveryDeck(.deck, now: now).swipes).canUndo)
     }
 
-    @Test("VoiceOver's actions on the top card swipe it, and in the undo state bring the last one back")
-    func voiceOverSwipes() throws {
+    @Test(
+        "VoiceOver's actions on the top card swipe it, and in the undo state bring the last one back",
+        arguments: [false, true]
+    )
+    func voiceOverSwipes(reducesMotion: Bool) throws {
         func drawn(_ state: DiscoveryState, _ log: ComponentLog) -> DrawnAccessibility {
             DrawnAccessibility(
                 NavigationStack { DiscoveryPage(state: state, now: now) }
+                    .forcingAccessibility(reducesMotion ? .reducesMotion : [])
                     .frame(width: PageChecks.width, height: PageChecks.height)
                     .log(log.log)
             )
@@ -129,23 +169,6 @@ struct DiscoveryPageTests {
         let oneIn = ComponentLog()
         try drawn(.undo, oneIn).performAction(named: "Undo")
         #expect(swipes(oneIn) == [LogCoverageTests.Written(.info, "undone item=<redacted>")])
-    }
-
-    @Test("With Reduce Motion on, VoiceOver's actions still swipe the top card, and the deck draws inside the screen")
-    func reducedMotion() throws {
-        let log = ComponentLog()
-        let drawn = DrawnAccessibility(
-            NavigationStack { DiscoveryPage(state: .deck, now: now) }
-                .forcingAccessibility(.reducesMotion)
-                .frame(width: PageChecks.width, height: PageChecks.height)
-                .log(log.log)
-        )
-        try drawn.performAction(named: "Pass")
-        let swipes = PageChecks.written(log.sink.entries, in: CardStackEvents.category).filter { $0.level == .info }
-        #expect(swipes == [
-            LogCoverageTests.Written(.info, "swiped direction=left action=pass source=accessibility item=<redacted>")
-        ])
-        try PageChecks.expectDraws(DiscoveryPage(state: .deck, now: now).forcingAccessibility(.reducesMotion))
     }
 
     @Test("Each state is drawn under its template's phase, and nothing written carries a person's words", arguments: [
