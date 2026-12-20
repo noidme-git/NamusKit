@@ -24,7 +24,8 @@ import SwiftUI
 /// time still to come that counts down: that's ``CountdownText``. The view only draws, and writes nothing to the log.
 ///
 /// - Made of: `Text` formatting the date, in a text role.
-/// - Used by: ``CallRow``, ``InlineNotice``, ``NotificationRow``, ``ReceiptRow``, ``ReviewRow``, ``StatusTimeline``,
+/// - Used by: ``CallRow``, ``InlineNotice``, ``MediaViewer``, ``NotificationRow``, ``PersonTitle``, ``ProfileCard``,
+///   ``ProfileTile``, ``QuestionAnswerRow``, ``ReceiptRow``, ``RequestRow``, ``ReviewRow``, ``StatusTimeline``,
 ///   ``ThreadRow``, ``TimestampLine``, and an app's rows, messages, orders and people.
 public struct TimestampText: View {
     /// How a timestamp is written.

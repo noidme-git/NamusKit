@@ -22,6 +22,9 @@ extension LogCoverageTests {
         case .placeRow, .placeRowCurrentLocation: .writes(.placeRow)
         case .sharedContactCard, .sharedContactCardKnown, .sharedContactCardYou: .writes(.sharedContactCard)
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
+        case .fileCard, .fileCardOnDevice: .writes(.fileCard)
+        case .pollCard, .pollCardResults: .writes(.pollCard)
+        case .locationCard, .locationCardLive: .writes(.locationCard)
         }
     }
 
@@ -36,6 +39,10 @@ extension LogCoverageTests {
         case .mediaControls, .mediaControlsFailed: .writes(.mediaControls)
         case .zoomableImage: .writes(.zoomableImage)
         case .productGallery: .writes(.productGallery)
+        case .mediaViewer, .mediaViewerViewOnce: .writes(.mediaViewer)
+        case .mediaMosaic, .mediaMosaicThree: .writes(.mediaMosaic)
+        case .mediaGrid, .mediaGridSelecting: .writes(.mediaGrid)
+        case .thumbnailStrip: .writes(.thumbnailStrip)
         }
     }
 
@@ -165,6 +172,59 @@ extension LogCoverageTests {
             Written(.info, "actionTapped kind=message"),
             Written(.info, "actionTapped kind=add")
         ]
+    }
+
+    /// Draws an album of six, then opens its third item through the seam its tiles call, and returns what it writes.
+    static func driveMediaMosaic(_ log: Log) -> [Written] {
+        let open: (Int) -> Void = { _ in }
+        _ = Stage(MediaMosaic(MediaSampleView.album(6), onOpen: open).frame(width: 240).log(log))
+        MediaMosaicLook.open(2, events: MediaMosaicEvents(log: log), onOpen: open)
+        return [Written(.info, "opened index=2")]
+    }
+
+    /// Draws one's own live location, then opens it and stops sharing through the seams they call, and returns what it
+    /// writes.
+    static func driveLocationCard(_ log: Log) -> [Written] {
+        let place = PlaceSummary(id: appText, name: Text(verbatim: appText), address: Text(verbatim: appText))
+        let live = LocationCard.Sharing.live(until: .now.addingTimeInterval(60 * 60), updated: .now)
+        _ = Stage(LocationCard(place, sharing: live, onOpen: {}, onStop: {}).log(log))
+        let events = LocationCardEvents(log: log)
+        LocationCardLook.open(events: events) {}
+        LocationCardLook.stop(events: events) {}
+        return [
+            Written(.debug, "appeared phase=live"),
+            Written(.info, "opened"),
+            Written(.info, "stopTapped")
+        ]
+    }
+
+    /// Draws a poll with its results, then votes, takes a vote back and opens View votes through the seams they call,
+    /// and returns what it writes.
+    static func drivePollCard(_ log: Log) -> [Written] {
+        let options = ShareSampleView.pollOptions(hasResults: true)
+        let vote: (PollOption.ID) -> Void = { _ in }
+        _ = Stage(PollCard(Text(verbatim: appText), options: options, total: 4, onVote: vote).log(log))
+        let events = PollCardEvents(log: log)
+        PollCardLook.tap(options[1], index: 1, events: events, onVote: vote)
+        PollCardLook.tap(options[0], index: 0, events: events, onVote: vote)
+        PollCardLook.viewVotes(events: events) {}
+        return [
+            Written(.debug, "results shown=true"),
+            Written(.info, "voted index=1"),
+            Written(.info, "unvoted index=0"),
+            Written(.info, "viewVotesTapped")
+        ]
+    }
+
+    /// Draws a ``FileCard`` waiting to download, then opens it through the seam its tap calls, and returns what it
+    /// writes.
+    static func driveFileCard(_ log: Log) -> [Written] {
+        _ = Stage(
+            FileCard(appText, detail: Text(verbatim: appText), transfer: .notStarted(byteCount: 1), onOpen: {})
+                .log(log)
+        )
+        FileCardLook.open(events: FileCardEvents(log: log)) {}
+        return [Written(.info, "opened")]
     }
 
     /// Draws a ``SecurityCodeCard`` whose code has changed, then verified, then changed again, then takes it away, and

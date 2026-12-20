@@ -36,21 +36,31 @@ extension View {
     /// would rest on top of each other.
     ///
     /// - Made of: a drag, the area's size, and the theme's spacing, motion and selection haptic.
-    /// - Used by: ``CallTemplate``'s own camera and minimized tile, and an app's own camera over a call's video, a
-    ///   participant grid's own tile, and a call made small.
+    /// - Used by: ``ParticipantGrid``, for your own tile; ``CallTemplate``'s own camera and minimized tile; and an
+    ///   app's own camera over a call's video, or a call made small.
     ///
     /// - Parameters:
     ///   - allowed: The corners the view may rest in: all four by default.
     ///   - corner: The corner the view rests in, which a drag or a named action changes.
     public func snapsToCorners(allowed: ScreenCorner.Set = .all, corner: Binding<ScreenCorner>) -> some View {
-        modifier(SnapsToCornersModifier(allowed: allowed, corner: corner))
+        modifier(SnapsToCornersModifier(allowed: allowed, corner: corner, isFloating: true))
+    }
+
+    /// Floats this view in a corner as `snapsToCorners(allowed:corner:)` does while `isFloating`; otherwise it fills
+    /// the space it's given, in place, with no drag and no moves to offer, as your own tile does in a call's grid of
+    /// several people. Whether it floats changes only values, so the view keeps its identity, and its state, as it
+    /// starts and stops floating, and moves between its corner and its place in the theme's motion around it.
+    func snapsToCorners(allowed: ScreenCorner.Set, corner: Binding<ScreenCorner>, isFloating: Bool) -> some View {
+        modifier(SnapsToCornersModifier(allowed: allowed, corner: corner, isFloating: isFloating))
     }
 }
 
-/// The resting place, the drag, the settling, and the named moves.
+/// The resting place, the drag, the settling, and the named moves, while the view floats; while it doesn't, the same
+/// modifiers with values that leave it in place.
 private struct SnapsToCornersModifier: ViewModifier {
     let allowed: ScreenCorner.Set
     @Binding var corner: ScreenCorner
+    let isFloating: Bool
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
@@ -62,11 +72,9 @@ private struct SnapsToCornersModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let resting = CornerSnap.resting(corner, allowed: allowed)
-        let accessibility = CornerSnap.accessibility(
-            resting: resting,
-            allowed: allowed,
-            layoutDirection: layoutDirection
-        )
+        let accessibility = isFloating
+            ? CornerSnap.accessibility(resting: resting, allowed: allowed, layoutDirection: layoutDirection)
+            : CornerSnap.inPlaceAccessibility
         let space = space
         content
             .viewAccessibility(accessibility) { (corner: ScreenCorner) in
@@ -77,10 +85,10 @@ private struct SnapsToCornersModifier: ViewModifier {
             } action: { frame in
                 self.frame = frame
             }
-            .offset(CornerSnap.offset(translation: translation, layoutDirection: layoutDirection))
-            .gesture(drag)
-            .padding(theme.spacing.medium)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: resting.alignment)
+            .offset(isFloating ? CornerSnap.offset(translation: translation, layoutDirection: layoutDirection) : .zero)
+            .gesture(drag, including: isFloating ? .all : .subviews)
+            .padding(isFloating ? theme.spacing.medium : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isFloating ? resting.alignment : .center)
             .onGeometryChange(for: CGSize.self) { proxy in
                 proxy.size
             } action: { size in
@@ -186,6 +194,10 @@ enum CornerSnap {
             minimumHitSide: HitArea.minimumSize
         )
     }
+
+    /// What a view that could float but rests in place gets: no moves, and the same taps over the minimum area as
+    /// while it floats, so its accessibility keeps one structure.
+    static let inPlaceAccessibility = ViewAccessibility(minimumHitSide: HitArea.minimumSize)
 
     /// The name of the move to `corner`, as the screen shows it in `layoutDirection`: "Move to top left" and so on.
     static func actionName(_ corner: ScreenCorner, layoutDirection: LayoutDirection) -> LocalizedStringResource {

@@ -33,9 +33,9 @@ extension View {
     /// itself.
     ///
     /// - Made of: a gradient behind the view, dark enough for white text at the theme's text contrast.
-    /// - Used by: the templates' full-bleed stage, which ``CallTemplate``, ``DiscoveryTemplate`` and
-    ///   ``MediaSendTemplate`` are drawn on, under its chrome where it lies over media, as over a call's video or a
-    ///   photo about to be sent; and an app's words over photos.
+    /// - Used by: ``CallControls``, ``ParticipantTile``, ``ProfileTile``; the templates' full-bleed stage, which
+    ///   ``CallTemplate``, ``DiscoveryTemplate`` and ``MediaSendTemplate`` are drawn on, under its chrome where it lies
+    ///   over media, as over a call's video or a photo about to be sent; and an app's words over photos.
     ///
     /// - Parameter edge: The picture's edge the words sit along, where the scrim is darkest.
     public func legibilityScrim(edge: VerticalEdge) -> some View {

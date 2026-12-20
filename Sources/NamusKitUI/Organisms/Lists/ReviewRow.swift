@@ -44,7 +44,7 @@ import SwiftUI
 /// - Made of: a ``RatingIndicator`` in its symbols style, the title and the writer in text roles, a ``TimestampText``,
 ///   a ``VerificationBadge``, an ``ExpandableText``, a strip of ``LoadedImage`` buttons each marked with an ``Icon``
 ///   while it's a video, a `Toggle` in the ``ChipToggleStyle``, a button in the ``TextButtonStyle``, in
-///   ``FlowStack``s; full screen, a ``ZoomableImage`` with an ``IconButton`` to close it.
+///   ``FlowStack``s; full screen, a ``MediaViewer``.
 /// - Used by: an app's product, place and seller reviews.
 public struct ReviewRow: View {
     private let review: ReviewSummary
@@ -91,7 +91,7 @@ public struct ReviewRow: View {
                 ExpandableText(words)
             }
             if !review.photos.isEmpty {
-                ThumbnailStrip(
+                ThumbnailRow(
                     items: review.photos,
                     selection: nil,
                     side: metrics.photoSide,
@@ -109,18 +109,7 @@ public struct ReviewRow: View {
         .presentsFullScreen(isPresented: $isShowingPhotos) {
             // Closing writes nothing: the photos' zoom writes its own.
         } content: {
-            GalleryViewer(
-                items: review.photos,
-                selection: shownPhoto,
-                thumbnailSide: metrics.photoSide,
-                thumbnailSpacing: metrics.photoSpacing,
-                spacing: metrics.spacing
-            ) { index in
-                // Full screen shows a video's frame, as a photo: it plays none.
-                ReviewRowLook.open(index, of: review, onPlayVideo: nil, events: events) { index in
-                    shownPhoto = index
-                }
-            } close: {
+            MediaViewer(review.photos.map { MediaViewerItem($0) }, selection: $shownPhoto) {
                 isShowingPhotos = false
             }
         }
@@ -155,18 +144,11 @@ public struct ReviewRow: View {
     private func footer(events: ReviewRowEvents) -> some View {
         let count = ReviewRowLook.helpfulCount(of: review, isHelpful: isHelpful)
         let report = ReviewRowLook.reportOffer(isReported: review.isReported, canReport: onReport != nil)
-        if count > 0 {
-            Text(ReviewRowLook.helpfulCountWords(count))
-                .textRole(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        HelpfulCountLine(count: count)
         if offersHelpful || report != nil {
             FlowStack(spacing: \.small) {
                 if offersHelpful {
-                    Toggle(isOn: ReviewRowLook.helpful($isHelpful, id: review.id, events: events)) {
-                        Text(ReviewRowLook.helpfulWords)
-                    }
-                    .toggleStyle(.chip)
+                    HelpfulChip(isOn: ReviewRowLook.helpful($isHelpful, id: review.id, events: events))
                 }
                 switch report {
                 case .button:

@@ -30,6 +30,64 @@
         }
       }
     },
+    "%@ a month" : {
+      "comment" : "What each payment of a monthly installment plan is, such as ₹1,250 a month.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a month"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति माह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாதம் %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నెలకు %@"
+          }
+        }
+      }
+    },
+    "%@ a year" : {
+      "comment" : "The yearly interest rate of a plan to pay in installments, such as 15% a year.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a year"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति वर्ष"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஆண்டுக்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సంవత్సరానికి %@"
+          }
+        }
+      }
+    },
     "%@ away" : {
       "comment" : "How far away someone or something is, in whole units: 3 km away.",
       "localizations" : {
@@ -55,6 +113,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ దూరంలో"
+          }
+        }
+      }
+    },
+    "%@ every %@" : {
+      "comment" : "What each payment of an installment plan is and how often it falls, such as ₹25 every 14 days. The second value is the interval, written as the language writes one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ every %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हर %2$@ में %1$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒவ்வொரு %2$@ க்கும் %1$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రతి %2$@కు %1$@"
           }
         }
       }
@@ -292,7 +379,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, then the next; or a country, then its calling code, such as India, +91.",
+      "comment" : "Two parts of one element, with a pause between them, as VoiceOver reads it or as the screen shows it: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, then the next; a country, then its calling code, such as India, +91; or a person's name, then their age, such as Asha, 29, on their row or card.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1033,6 +1120,83 @@
         }
       }
     },
+    "%lld items" : {
+      "comment" : "Under the name of a collection of saved things, such as a wishlist or a shortlist: how many things it holds. The one form is for a single item.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld आइटम"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld आइटम"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பொருள்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பொருட்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld అంశం"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld అంశాలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld left" : {
       "comment" : "How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card people swipe through, such as Highlight, that people can use a limited number of times; and the words beside an allowance, such as likes or contacts a person may view. The one form is for a single one.",
       "localizations" : {
@@ -1110,8 +1274,85 @@
         }
       }
     },
+    "%lld months" : {
+      "comment" : "The name of a plan to pay for a purchase in monthly installments, such as 6 months.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld month"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld months"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld महीना"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld महीने"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மாதம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மாதங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld నెల"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld నెలలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld more" : {
-      "comment" : "VoiceOver's reading of the chip after a message's reactions that counts the ones there's no room for, such as 2 more. The one form is for a single reaction.",
+      "comment" : "VoiceOver's reading of a count of the things there's no room to show, such as 2 more: the chip after a message's reactions, and the count over the last tile of an album of photos and videos. The one form is for a single one.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1188,7 +1429,7 @@
       }
     },
     "%lld more people" : {
-      "comment" : "VoiceOver's words after the names of the people whose faces show in a row of overlapping faces: how many more people there are, such as 3 more people. The one form is for a single person.",
+      "comment" : "VoiceOver's words for how many more people there are than those shown, such as 3 more people: after the names of the people whose faces show in a row of overlapping faces, and for the tile after the people a call's grid has room for. The one form is for a single person.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1681,8 +1922,114 @@
         }
       }
     },
+    "%lld of %lld match" : {
+      "comment" : "Under the title of a breakdown of how well something matches what a person asked for, such as a profile against their partner preferences: how many of the criteria match, then how many there are. Use %1$lld and %2$lld to change their order.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld match"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld में से %1$lld मेल खाते हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld-இல் %1$lld பொருந்துகின்றன"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld లో %1$lld సరిపోలాయి"
+          }
+        }
+      }
+    },
+    "%lld payments" : {
+      "comment" : "The name of a plan to pay for a purchase in installments that don't fall monthly, such as 4 payments, one every 14 days.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld payment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld payments"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld भुगतान"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld भुगतान"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld கட்டணம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld கட்டணங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld చెల్లింపు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld చెల్లింపులు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld people found this helpful" : {
-      "comment" : "Under a review: how many people said it helped them, the person reading among them once they have, such as 12 people found this helpful.",
+      "comment" : "Under a review, or an answer to a question about a product: how many people said it helped them, the person reading among them once they have, such as 12 people found this helpful.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1828,6 +2175,160 @@
                 "stringUnit" : {
                   "state" : "needs_review",
                   "value" : "%lld శాతం తగ్గింపు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos" : {
+      "comment" : "VoiceOver's name for photos sent together as an album in a conversation, read before each photo: 4 photos. Always two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படம்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படங்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటో"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటోలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos and videos" : {
+      "comment" : "VoiceOver's name for photos and videos sent together as an album in a conversation, read before each of them: 5 photos and videos. Always two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo or video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos and videos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो या वीडियो"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld फ़ोटो और वीडियो"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படம் அல்லது வீடியோ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புகைப்படங்கள் மற்றும் வீடியோக்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటో లేదా వీడియో"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫోటోలు మరియు వీడియోలు"
                 }
               }
             }
@@ -2066,6 +2567,83 @@
         }
       }
     },
+    "%lld suggestions" : {
+      "comment" : "What VoiceOver announces as a list of completions appears by a text field while a person types, and as it changes, such as the people a mention can name: how many there are. The one form is for a single suggestion.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suggestion"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suggestions"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld सुझाव"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld सुझाव"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பரிந்துரை"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பரிந்துரைகள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld సూచన"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld సూచనలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld times" : {
       "comment" : "VoiceOver's reading of the count in brackets after a name in a calls list: how many calls in a row the line stands for, such as 3 times. The one form is for a single call.",
       "localizations" : {
@@ -2213,6 +2791,83 @@
                 "stringUnit" : {
                   "state" : "needs_review",
                   "value" : "%lld చదవనివి"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld videos" : {
+      "comment" : "VoiceOver's name for videos sent together as an album in a conversation, read before each video: 2 videos. Always two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld videos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld वीडियो"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld वीडियो"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld வீடியோ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld வீடியோக்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వీడియో"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వీడియోలు"
                 }
               }
             }
@@ -2510,7 +3165,7 @@
       }
     },
     "+%lld" : {
-      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, and the count after the colours shown on a product's card.",
+      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, the tile after the people a call's grid has room for, and the count over the last tile of an album of photos and videos.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2586,6 +3241,122 @@
         }
       }
     },
+    "Accept" : {
+      "comment" : "The name of a button and an action that say yes to what another person asked: a request they sent, such as one to connect; and the word under the button that answers a call ringing.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्वीकार करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்றுக்கொள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అంగీకరించండి"
+          }
+        }
+      }
+    },
+    "Accepted" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it was accepted.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepted"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అంగీకరించబడింది"
+          }
+        }
+      }
+    },
+    "Active today" : {
+      "comment" : "Under a person's name at the top of a conversation or their profile: they used the app earlier today, without saying when.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active today"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आज सक्रिय"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்று செயலில் இருந்தார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈరోజు యాక్టివ్‌గా ఉన్నారు"
+          }
+        }
+      }
+    },
+    "Add Photo" : {
+      "comment" : "The button in the first free place among a profile's or a listing's photos: adds a photo there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படம் சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో జోడించు"
+          }
+        }
+      }
+    },
     "Add details to send your report." : {
       "comment" : "Under the details field of a form that reports a person or a listing, when the app asks for details and the person tried to send it without any.",
       "localizations" : {
@@ -2611,6 +3382,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రిపోర్ట్ పంపడానికి వివరాలను జోడించండి."
+          }
+        }
+      }
+    },
+    "Add people" : {
+      "comment" : "The word under a call's button that asks someone else to join the call, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add people"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लोग जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நபர்களைச் சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వ్యక్తులను జోడించు"
           }
         }
       }
@@ -2732,7 +3532,7 @@
       }
     },
     "Applied" : {
-      "comment" : "VoiceOver's word after a coupon code at checkout: the code is applied to the order.",
+      "comment" : "An offer or a coupon code in use on the order at checkout: a badge on an offer in a list of offers, and VoiceOver's word after a coupon code applied in its field.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2847,6 +3647,35 @@
         }
       }
     },
+    "Attach" : {
+      "comment" : "The name of the button beside a message being written that offers things to send with it, such as photos, documents, a place or a contact.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अटैच करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இணை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జోడించు"
+          }
+        }
+      }
+    },
     "Available" : {
       "comment" : "Beside Pay on delivery, after checking a postal code: the person can pay when it's delivered.",
       "localizations" : {
@@ -2934,6 +3763,64 @@
         }
       }
     },
+    "Block" : {
+      "comment" : "The item in a person's menu that asks before blocking them, and the button in that question that blocks them, so they can no longer reach the person using the app.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ब्लॉक करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "బ్లాక్ చేయండి"
+          }
+        }
+      }
+    },
+    "Block %@?" : {
+      "comment" : "The title of the dialog that asks before blocking a person, with their name, such as Block Asha?, over what blocking does and the buttons Block and Cancel.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block %@?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को ब्लॉक करें?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ஐத் தடுக்கவா?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ను బ్లాక్ చేయాలా?"
+          }
+        }
+      }
+    },
     "Boost" : {
       "comment" : "The name of a button under profile cards: shows the person's own profile to more people.",
       "localizations" : {
@@ -2959,6 +3846,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "బూస్ట్ చేయి"
+          }
+        }
+      }
+    },
+    "Call again" : {
+      "comment" : "The word under the button that calls the same person again, on the screen after a call that didn't happen or dropped.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call again"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फिर से कॉल करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மீண்டும் அழை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మళ్లీ కాల్ చేయి"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "comment" : "The camera: the word under a call's toggle that turns the person's camera on and off, and VoiceOver's name for it; and the name of the button beside a message being written that opens the camera, to send a photo or a video.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कैमरा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கேமரா"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కెమెరా"
           }
         }
       }
@@ -2992,6 +3937,35 @@
         }
       }
     },
+    "Cancel comment" : {
+      "comment" : "The close button of the bar above the composer: the next message won't comment on the post.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel comment"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "टिप्पणी रद्द करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கருத்தை ரத்துசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వ్యాఖ్యను రద్దు చేయండి"
+          }
+        }
+      }
+    },
     "Cancel download" : {
       "comment" : "The name of the button over a photo, video or file that stops it downloading.",
       "localizations" : {
@@ -3017,6 +3991,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "డౌన్‌లోడ్ రద్దు చేయండి"
+          }
+        }
+      }
+    },
+    "Cancel editing" : {
+      "comment" : "The close button of the bar above the composer: the message being changed stays as it was.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel editing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संपादन रद्द करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திருத்தத்தை ரத்துசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సవరణను రద్దు చేయండి"
+          }
+        }
+      }
+    },
+    "Cancel reply" : {
+      "comment" : "The close button of the bar above the composer: the next message no longer answers the quote.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel reply"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाब रद्द करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலை ரத்துசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జవాబును రద్దు చేయండి"
           }
         }
       }
@@ -3399,7 +4431,7 @@
       }
     },
     "Close" : {
-      "comment" : "The spoken name of an X button that closes what it's on: a banner, or a product's photos shown full screen.",
+      "comment" : "The name of an X button that closes what it's on: spoken, on a banner or a product's photos shown full screen; and the word under it on the screen after a call ended.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3510,6 +4542,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కోడ్ అంగీకరించబడలేదు"
+          }
+        }
+      }
+    },
+    "Commenting on %@" : {
+      "comment" : "VoiceOver's name for the bar above the composer while the person comments on a post or a status: the name of the person who posted it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commenting on %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ पर टिप्पणी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ க்குக் கருத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ పై వ్యాఖ్య"
           }
         }
       }
@@ -3688,6 +4749,35 @@
         }
       }
     },
+    "Couldn't do that. Try again." : {
+      "comment" : "Shown, and announced by VoiceOver, when the app couldn't do what the person chose, such as accepting a request from its bar, which keeps its buttons to try again, saving a form of preferences, under its Save button, or blocking someone from a profile's menu, in an alert.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't do that. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह नहीं हो सका। फिर से कोशिश करें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அதைச் செய்ய முடியவில்லை. மீண்டும் முயலவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అది చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."
+          }
+        }
+      }
+    },
     "Couldn't load" : {
       "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
       "localizations" : {
@@ -3829,6 +4919,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కూపన్ కోడ్"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "comment" : "The name of a button and an action that say no to what another person asked: a request they sent, such as one to connect, and the button that confirms it; and the word under the button that turns down a call ringing. A neutral word: never one that blames or shames.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decline"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अस्वीकार करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிராகரி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిరాకరించండి"
+          }
+        }
+      }
+    },
+    "Decline this request?" : {
+      "comment" : "The title of the dialog that asks before declining a request another person sent, such as one to connect, with the buttons Decline and Cancel. Neutral: never blames or shames either person.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decline this request?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह अनुरोध अस्वीकार करें?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்தக் கோரிக்கையை மறுக்கவா?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ అభ్యర్థనను నిరాకరించాలా?"
+          }
+        }
+      }
+    },
+    "Declined" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it was declined.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अस्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறுக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిరాకరించబడింది"
           }
         }
       }
@@ -4003,6 +5180,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అంకెను తొలగించు"
+          }
+        }
+      }
+    },
+    "Delete recording" : {
+      "comment" : "The button beside a voice message being recorded that throws the recording away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete recording"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग हटाएं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவை நீக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్‌ను తొలగించండి"
           }
         }
       }
@@ -4413,6 +5619,35 @@
         }
       }
     },
+    "Editing" : {
+      "comment" : "VoiceOver's name for the bar above the composer while the person changes a message they sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संपादित कर रहे हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திருத்துகிறீர்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సవరిస్తున్నారు"
+          }
+        }
+      }
+    },
     "Email verified" : {
       "comment" : "A verification badge's words: the person's email address was checked.",
       "localizations" : {
@@ -4438,6 +5673,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈమెయిల్ ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "End call" : {
+      "comment" : "The word under a call's button that hangs up, or stops a call still ringing at the other end, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End call"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कॉल समाप्त करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அழைப்பை முடி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కాల్ ముగించు"
           }
         }
       }
@@ -4559,7 +5823,7 @@
       }
     },
     "Filters" : {
-      "comment" : "The name of the button above results that opens the filters people narrow them by.",
+      "comment" : "The filters people narrow results by: the name of the button above the results that opens them, and the title of the sheet that shows them all.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4583,6 +5847,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫిల్టర్‌లు"
+          }
+        }
+      }
+    },
+    "Find" : {
+      "comment" : "Shown in the field of a bar that finds words in one conversation or one page, until people type: what they type is found there, one match at a time.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "खोजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கண்டுபிடி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కనుగొనండి"
+          }
+        }
+      }
+    },
+    "Flip" : {
+      "comment" : "The word under a call's button that switches between the front and back cameras, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flip"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पलटें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మార్చు"
+          }
+        }
+      }
+    },
+    "Forwarded" : {
+      "comment" : "Small words over a message that someone forwarded into this conversation from another one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forwarded"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ॉरवर्ड किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫార్వర్డ్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "Forwarded many times" : {
+      "comment" : "Small words over a message that was forwarded from one conversation to the next many times, as a chain message is.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forwarded many times"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कई बार फ़ॉरवर्ड किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பலமுறை முன்அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చాలాసార్లు ఫార్వర్డ్ చేయబడింది"
           }
         }
       }
@@ -4616,8 +5996,37 @@
         }
       }
     },
+    "Full" : {
+      "comment" : "After the hours of a delivery, pickup or appointment window, which are struck through: no more bookings fit in it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भरा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிரம்பியது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిండింది"
+          }
+        }
+      }
+    },
     "Helpful" : {
-      "comment" : "A chip under a review that the person turns on when the review helped them, which counts them among the people it helped, and turns off again.",
+      "comment" : "A chip under a review, or under an answer to a question about a product, that the person turns on when it helped them, which counts them among the people it helped, and turns off again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4674,6 +6083,93 @@
         }
       }
     },
+    "Hidden from others" : {
+      "comment" : "Read by VoiceOver after a photo on a person's profile that other people don't see.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden from others"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दूसरों से छिपा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மற்றவர்களிடமிருந்து மறைக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇతరుల నుండి దాచబడింది"
+          }
+        }
+      }
+    },
+    "Hidden profile" : {
+      "comment" : "A person's tile in a grid of profiles, such as those who liked the person, while the app keeps the profile hidden and gives no reason of its own: shown beside a lock in place of the name and photo, and read by VoiceOver.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden profile"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "छिपी प्रोफ़ाइल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறைக்கப்பட்ட சுயவிவரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దాచిన ప్రొఫైల్"
+          }
+        }
+      }
+    },
+    "Hide From Others" : {
+      "comment" : "A menu item on a photo on a person's profile: other people no longer see it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide From Others"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दूसरों से छिपाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மற்றவர்களிடமிருந்து மறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇతరుల నుండి దాచు"
+          }
+        }
+      }
+    },
     "Hide password" : {
       "comment" : "The spoken name of the eye button in a password field that hides the password again.",
       "localizations" : {
@@ -4699,6 +6195,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పాస్‌వర్డ్‌ను దాచు"
+          }
+        }
+      }
+    },
+    "Hides the criteria" : {
+      "comment" : "VoiceOver's hint for the header of a breakdown of how well something matches what a person asked for, while its criteria show: activating it hides them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides the criteria"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मापदंड छिपाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவுகோல்களை மறைக்கும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రమాణాలను దాచిపెడుతుంది"
           }
         }
       }
@@ -5022,6 +6547,35 @@
         }
       }
     },
+    "Index" : {
+      "comment" : "VoiceOver's name for the column of short words, such as the letters A to Z, at the edge of a long list of options: a person swipes up or down on it to jump from one part of the list to the next.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Index"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुक्रमणिका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அட்டவணை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సూచిక"
+          }
+        }
+      }
+    },
     "Info" : {
       "comment" : "The name of the button beside a call in a calls list that shows the call's details.",
       "localizations" : {
@@ -5047,6 +6601,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సమాచారం"
+          }
+        }
+      }
+    },
+    "Interest" : {
+      "comment" : "The label of the interest a plan to pay in installments charges in all, such as Interest ₹300.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interest"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ब्याज"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வட்டி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వడ్డీ"
           }
         }
       }
@@ -5197,7 +6780,7 @@
       }
     },
     "Like" : {
-      "comment" : "The name of a button under a profile or item card: likes it.",
+      "comment" : "The name of a button that likes something: under a profile or item card in a deck, the button that likes it; and on a person's answer to a question on their profile, the heart that likes the answer, which VoiceOver reads as a toggle.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5221,6 +6804,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఇష్టపడు"
+          }
+        }
+      }
+    },
+    "Live location ended" : {
+      "comment" : "A line on a live location shared in a conversation, once it stops moving with the person.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live location ended"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लाइव लोकेशन बंद हो गई"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேரலை இருப்பிடம் முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లైవ్ లొకేషన్ ముగిసింది"
+          }
+        }
+      }
+    },
+    "Live until %@" : {
+      "comment" : "A line on a live location shared in a conversation: until when it moves with the person. The time is already written as the language writes one, such as 15:30.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live until %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ तक लाइव"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ வரை நேரலை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ వరకు లైవ్"
           }
         }
       }
@@ -5279,6 +6920,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "లోడ్ అవుతోంది"
+          }
+        }
+      }
+    },
+    "Make Main Photo" : {
+      "comment" : "A menu item on a photo on a profile or a listing: makes it the first, main photo.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make Main Photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मुख्य फ़ोटो बनाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முதன்மைப் புகைப்படமாக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రధాన ఫోటోగా చేయి"
           }
         }
       }
@@ -5370,6 +7040,35 @@
         }
       }
     },
+    "Microphone off" : {
+      "comment" : "VoiceOver's words for a person's tile in a call, after their name: their microphone is off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "माइक्रोफ़ोन बंद है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மைக்ரோஃபோன் அணைக்கப்பட்டுள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మైక్రోఫోన్ ఆఫ్‌లో ఉంది"
+          }
+        }
+      }
+    },
     "Missed video call" : {
       "comment" : "How a call in a calls list went: a video call to the person that nobody answered.",
       "localizations" : {
@@ -5424,6 +7123,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "మిస్డ్ వాయిస్ కాల్"
+          }
+        }
+      }
+    },
+    "More options" : {
+      "comment" : "What VoiceOver calls the button with an ellipsis on a person's profile or conversation that opens a menu of actions about them, such as reporting or blocking them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More options"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "और विकल्प"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேலும் விருப்பங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మరిన్ని ఎంపికలు"
           }
         }
       }
@@ -5530,6 +7258,64 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Move Earlier" : {
+      "comment" : "A menu item on a photo on a profile or a listing: moves it one place earlier.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Earlier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहले ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்னே நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ముందుకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move Later" : {
+      "comment" : "A menu item on a photo on a profile or a listing: moves it one place later.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Later"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बाद में ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பின்னே நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వెనక్కు జరుపు"
           }
         }
       }
@@ -5679,31 +7465,31 @@
         }
       }
     },
-    "Mute" : {
-      "comment" : "The name of a button or an action that silences something: under a video or a piece of audio, it turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it silences the conversation's notifications.",
+    "Must match" : {
+      "comment" : "A switch under one preference in a form of preferences, such as an age range or a language: on, the preference is a must, and only what matches it is shown.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mute"
+            "value" : "Must match"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "आवाज़ बंद करें"
+            "value" : "मेल खाना ज़रूरी"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ஒலியடக்கு"
+            "value" : "பொருந்த வேண்டும்"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "శబ్దం ఆపండి"
+            "value" : "సరిపోలాలి"
           }
         }
       }
@@ -5762,6 +7548,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సహాయం కావాలా?"
+          }
+        }
+      }
+    },
+    "Next result" : {
+      "comment" : "The name of a button on a bar that finds words in one conversation or one page: it shows the match after the one shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next result"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अगला परिणाम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அடுத்த முடிவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తదుపరి ఫలితం"
+          }
+        }
+      }
+    },
+    "No answers yet" : {
+      "comment" : "Under a question people asked about a product, in place of its answer, while it has none.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answers yet"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अभी तक कोई जवाब नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்னும் பதில்கள் இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇంకా సమాధానాలు లేవు"
+          }
+        }
+      }
+    },
+    "No interest" : {
+      "comment" : "A badge on a plan to pay in installments whose interest is waived or refunded, so the person pays no more than the price.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No interest"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कोई ब्याज नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வட்டி இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వడ్డీ లేదు"
           }
         }
       }
@@ -5911,6 +7784,35 @@
         }
       }
     },
+    "Not available for this purchase" : {
+      "comment" : "Under a plan to pay in installments that the person can't choose for what they're buying.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available for this purchase"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इस खरीद के लिए उपलब्ध नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த வாங்குதலுக்குக் கிடைக்காது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ కొనుగోలుకు అందుబాటులో లేదు"
+          }
+        }
+      }
+    },
     "Not available here" : {
       "comment" : "A product's stock: it's sold, but not where the person is, such as outside the delivery area.",
       "localizations" : {
@@ -5970,7 +7872,7 @@
       }
     },
     "Online" : {
-      "comment" : "VoiceOver's value for a person's picture with a green dot on it: the person is using the app now.",
+      "comment" : "A person who is using the app now: the words under their name at the top of a conversation and on their profile's card and tile, and VoiceOver's value for their picture with a green dot on it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6452,6 +8354,35 @@
         }
       }
     },
+    "Pause recording" : {
+      "comment" : "The button beside a voice message being recorded that puts the recording on hold.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause recording"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग रोकें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவை இடைநிறுத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్‌ను పాజ్ చేయండి"
+          }
+        }
+      }
+    },
     "Pay on delivery" : {
       "comment" : "A label beside whether the person can pay when the product is delivered, such as cash on delivery, after checking a postal code: Available or Unavailable.",
       "localizations" : {
@@ -6569,7 +8500,7 @@
       }
     },
     "Photos" : {
-      "comment" : "VoiceOver's name for the photos and videos of a product or a listing that a person swipes through one at a time.",
+      "comment" : "VoiceOver's name for the photos and videos that a person swipes through one at a time: a product's or a listing's, and those on a person's profile.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6593,6 +8524,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫోటోలు"
+          }
+        }
+      }
+    },
+    "Photos and videos" : {
+      "comment" : "VoiceOver's name for the photos and videos a person swipes through one at a time, full screen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos and videos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो और वीडियो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படங்களும் வீடியோக்களும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటోలు మరియు వీడియోలు"
           }
         }
       }
@@ -6655,6 +8615,35 @@
         }
       }
     },
+    "Pinned to the screen" : {
+      "comment" : "VoiceOver's word for a person's tile in a call, after their name: the person using the app pinned them, so their tile stays the largest.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned to the screen"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्क्रीन पर पिन किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திரையில் பின் செய்யப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "స్క్రీన్‌పై పిన్ చేయబడింది"
+          }
+        }
+      }
+    },
     "Play" : {
       "comment" : "The name of a button that plays a voice message, a video or a piece of audio.",
       "localizations" : {
@@ -6713,6 +8702,35 @@
         }
       }
     },
+    "Poll closed" : {
+      "comment" : "Small words under a poll's question once it has closed: no one can vote or change a vote.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poll closed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पोल बंद हो गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வாக்கெடுப்பு முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పోల్ ముగిసింది"
+          }
+        }
+      }
+    },
     "Postal code" : {
       "comment" : "The name of a field on a product's page where the person types the postal code, such as a PIN code, of where they want it delivered, to check whether and when it can be.",
       "localizations" : {
@@ -6738,6 +8756,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పిన్ కోడ్"
+          }
+        }
+      }
+    },
+    "Previous result" : {
+      "comment" : "The name of a button on a bar that finds words in one conversation or one page: it shows the match before the one shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous result"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पिछला परिणाम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முந்தைய முடிவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మునుపటి ఫలితం"
           }
         }
       }
@@ -6825,6 +8872,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ధర %@ నుండి పెరిగింది"
+          }
+        }
+      }
+    },
+    "Private" : {
+      "comment" : "Under the name of a collection of saved things, such as a wishlist: only its owner sees it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "निजी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தனிப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రైవేట్"
           }
         }
       }
@@ -7293,6 +9369,35 @@
         }
       }
     },
+    "Recording paused" : {
+      "comment" : "What VoiceOver calls a voice message on hold while it's recorded, before its length.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording paused"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग रुकी है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவு இடைநிறுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్ పాజ్ అయింది"
+          }
+        }
+      }
+    },
     "Recording video" : {
       "comment" : "What VoiceOver announces as a camera starts recording a video.",
       "localizations" : {
@@ -7318,6 +9423,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "వీడియో రికార్డ్ అవుతోంది"
+          }
+        }
+      }
+    },
+    "Remind" : {
+      "comment" : "The button and action that remind another person of a request the person sent them, which still waits for an answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "याद दिलाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நினைவூட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గుర్తు చేయండి"
+          }
+        }
+      }
+    },
+    "Reminder sent" : {
+      "comment" : "Said by VoiceOver once the other person was reminded of a request the person sent them, which still waits for an answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminder sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "याद दिलाया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நினைவூட்டல் அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గుర్తు చేయబడింది"
           }
         }
       }
@@ -7467,6 +9630,35 @@
         }
       }
     },
+    "Reply" : {
+      "comment" : "The action on an item in a conversation, such as a message, that starts an answer quoting it: offered by a swipe on the item, and by this name to VoiceOver and Voice Control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reply"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाब दें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலளி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రత్యుత్తరం ఇవ్వండి"
+          }
+        }
+      }
+    },
     "Replying to %@" : {
       "comment" : "VoiceOver's name for a quote of an earlier message above a reply: the quoted person's name.",
       "localizations" : {
@@ -7497,7 +9689,7 @@
       }
     },
     "Report" : {
-      "comment" : "The button under a review that starts reporting it to the app's moderators, such as for abuse or for not being about the product.",
+      "comment" : "The button under a review, or a question about a product, that starts reporting it to the app's moderators, such as for abuse or for not being about the product.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7550,6 +9742,180 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రిపోర్ట్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "Report…" : {
+      "comment" : "The item in a person's menu that opens a form to report them to the app, such as for a fake profile or abuse. The ellipsis says the form asks why before anything is sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिपोर्ट करें…"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகாரளி…"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రిపోర్ట్ చేయండి…"
+          }
+        }
+      }
+    },
+    "Request details" : {
+      "comment" : "The button at the end of a part of a person's profile, such as Family, that asks them to let the person viewing see the details hidden there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request details"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विवरण का अनुरोध करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விவரங்களைக் கோருங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వివరాలను అభ్యర్థించండి"
+          }
+        }
+      }
+    },
+    "Request sent" : {
+      "comment" : "Where a request the person sent stands, such as a request to connect: it waits for the other person's answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुरोध भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கோரிக்கை அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అభ్యర్థన పంపబడింది"
+          }
+        }
+      }
+    },
+    "Request withdrawn" : {
+      "comment" : "Said by VoiceOver once a request the person sent, such as one to connect, was taken back at their Withdraw: the request no longer stands.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request withdrawn"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुरोध वापस लिया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கோரிக்கை திரும்பப் பெறப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అభ్యర్థన ఉపసంహరించబడింది"
+          }
+        }
+      }
+    },
+    "Result %lld of %lld" : {
+      "comment" : "What VoiceOver reads, and announces as it changes, of where a bar that finds words in one conversation or one page stands: the match shown, then how many there are. Use %1$lld and %2$lld to change their order.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result %lld of %lld"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld में से परिणाम %1$lld"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld-இல் முடிவு %1$lld"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld లో ఫలితం %1$lld"
+          }
+        }
+      }
+    },
+    "Resume recording" : {
+      "comment" : "The button beside a voice message on hold that goes on recording it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume recording"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग फिर शुरू करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவைத் தொடர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్‌ను కొనసాగించండి"
           }
         }
       }
@@ -7728,6 +10094,170 @@
         }
       }
     },
+    "See all" : {
+      "comment" : "The button beside the heading of a row of photos and videos, such as a conversation's \"Media, links and docs\" or a profile's photos, that opens all of them on a screen of their own.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See all"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सभी देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைத்தையும் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్నీ చూడండి"
+          }
+        }
+      }
+    },
+    "See all %lld answers" : {
+      "comment" : "A button under the top answer to a question about a product, which shows all its answers, such as See all 4 answers.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "See %lld answer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "See all %lld answers"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld जवाब देखें"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "सभी %lld जवाब देखें"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld பதிலைக் காண்க"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "அனைத்து %lld பதில்களையும் காண்க"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld సమాధానం చూడండి"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "మొత్తం %lld సమాధానాలు చూడండి"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Select one" : {
+      "comment" : "Small words under a poll's question where people vote for one of its options.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select one"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एक चुनें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒன்றைத் தேர்ந்தெடுக்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఒకటి ఎంచుకోండి"
+          }
+        }
+      }
+    },
+    "Select one or more" : {
+      "comment" : "Small words under a poll's question where people may vote for several of its options.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select one or more"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एक या अधिक चुनें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒன்று அல்லது அதற்கு மேல் தேர்ந்தெடுக்கவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఒకటి లేదా అంతకంటే ఎక్కువ ఎంచుకోండి"
+          }
+        }
+      }
+    },
     "Send" : {
       "comment" : "The name of a button or an action that sends a message, a recording or a file.",
       "localizations" : {
@@ -7815,6 +10345,35 @@
         }
       }
     },
+    "Send request" : {
+      "comment" : "The button that sends a request to another person, such as a request to connect, where the app gives no words of its own.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send request"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुरोध भेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கோரிக்கை அனுப்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అభ్యర్థన పంపండి"
+          }
+        }
+      }
+    },
     "Sending complete" : {
       "comment" : "What VoiceOver announces when a photo, video or file the person sends finishes sending.",
       "localizations" : {
@@ -7869,6 +10428,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పంపడం విఫలమైంది"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "comment" : "A verb: the name of the button on the card of a collection of saved things, such as a wishlist, that shares the collection with other people.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शेयर करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகிர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "షేర్ చేయండి"
+          }
+        }
+      }
+    },
+    "Shared" : {
+      "comment" : "Under the name of a collection of saved things, such as a wishlist: other people see it too.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "साझा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகிரப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "భాగస్వామ్యం చేయబడింది"
           }
         }
       }
@@ -7950,8 +10567,85 @@
         }
       }
     },
+    "Show %lld results" : {
+      "comment" : "The main button of a sheet of filters: how many results the chosen filters find, such as Show 128 results; it applies the filters and closes the sheet.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld result"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld results"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld परिणाम दिखाएँ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld परिणाम दिखाएँ"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld முடிவைக் காட்டு"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld முடிவுகளைக் காட்டு"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫలితాన్ని చూపించు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld ఫలితాలను చూపించు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Show all" : {
-      "comment" : "The button above a list of facts, such as specifications, that shows the ones hidden at first.",
+      "comment" : "The button above a list that shows the items hidden at first: a product's specifications or a profile's facts, or the offers on an order, such as bank discounts and coupons.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8004,6 +10698,151 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పాస్‌వర్డ్‌ను చూపించు"
+          }
+        }
+      }
+    },
+    "Show results" : {
+      "comment" : "The main button of a sheet of filters, while the app counts what the chosen filters find: it applies the filters and closes the sheet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show results"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "परिणाम दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முடிவுகளைக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫలితాలను చూపించు"
+          }
+        }
+      }
+    },
+    "Show to Others" : {
+      "comment" : "A menu item on a profile's photo hidden from other people: shows it to them again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show to Others"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दूसरों को दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மற்றவர்களுக்குக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇతరులకు చూపించు"
+          }
+        }
+      }
+    },
+    "Shows everyone again" : {
+      "comment" : "VoiceOver's hint on the tile of the person shown large in a call: activating it shows everyone's tiles at one size again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows everyone again"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सभी को फिर से दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைவரையும் மீண்டும் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అందరినీ మళ్లీ చూపిస్తుంది"
+          }
+        }
+      }
+    },
+    "Shows only what matches it" : {
+      "comment" : "VoiceOver's hint on the Must match switch under one preference in a form of preferences: what turning it on does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows only what matches it"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सिर्फ़ मेल खाने वाले दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பொருந்துபவற்றை மட்டும் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సరిపోయే వాటిని మాత్రమే చూపిస్తుంది"
+          }
+        }
+      }
+    },
+    "Shows the criteria" : {
+      "comment" : "VoiceOver's hint for the header of a breakdown of how well something matches what a person asked for, while its criteria are hidden: activating it shows them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the criteria"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मापदंड दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அளவுகோல்களைக் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రమాణాలను చూపిస్తుంది"
           }
         }
       }
@@ -8066,6 +10905,35 @@
         }
       }
     },
+    "Shows this person large" : {
+      "comment" : "VoiceOver's hint on a person's tile in a call: activating it shows that person, or the screen they share, large, with everyone else small under them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows this person large"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इस व्यक्ति को बड़ा दिखाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த நபரைப் பெரிதாகக் காட்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ వ్యక్తిని పెద్దగా చూపిస్తుంది"
+          }
+        }
+      }
+    },
     "Shows what was checked" : {
       "comment" : "VoiceOver's hint on a verification badge people can tap: it explains what was verified, and how.",
       "localizations" : {
@@ -8124,6 +10992,35 @@
         }
       }
     },
+    "Slide to cancel" : {
+      "comment" : "The hint beside a voice message being recorded while a finger holds the record button: moving the finger away throws the recording away. VoiceOver doesn't read it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide to cancel"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रद्द करने के लिए खिसकाएं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ரத்துசெய்ய நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రద్దు చేయడానికి జరపండి"
+          }
+        }
+      }
+    },
     "Sort" : {
       "comment" : "The name of a menu that chooses the order results are listed in.",
       "localizations" : {
@@ -8149,6 +11046,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "క్రమబద్ధీకరించు"
+          }
+        }
+      }
+    },
+    "Speaker" : {
+      "comment" : "The word under a call's toggle that puts its sound on the device's loudspeaker, and VoiceOver's name for it: the loudspeaker, never a person speaking.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speaker"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्पीकर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஸ்பீக்கர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "స్పీకర్"
+          }
+        }
+      }
+    },
+    "Speaking" : {
+      "comment" : "VoiceOver's word for a person's tile in a call, after their name: they're talking now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speaking"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बोल रहे हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பேசுகிறார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మాట్లాడుతున్నారు"
           }
         }
       }
@@ -8410,6 +11365,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రికార్డింగ్ ఆపండి"
+          }
+        }
+      }
+    },
+    "Stop sharing" : {
+      "comment" : "The button under a person's own live location in a conversation: others no longer see where they are.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop sharing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शेयर करना बंद करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகிர்வதை நிறுத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "షేర్ చేయడం ఆపండి"
           }
         }
       }
@@ -8850,7 +11834,7 @@
       }
     },
     "Total" : {
-      "comment" : "The label of what an order costs in all, under the lines of its price.",
+      "comment" : "The label of what an order costs in all, under the lines of its price; or of what a plan to pay in installments costs in all, interest included.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8908,7 +11892,7 @@
       }
     },
     "Try Again" : {
-      "comment" : "The name of a button that tries again something that failed: loading what a screen shows, playing a voice message, or sending or downloading a file.",
+      "comment" : "The name of a button that tries again something that failed: loading what a screen shows, playing a voice message, sending a message, or sending or downloading a file.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9400,6 +12384,93 @@
         }
       }
     },
+    "Verify" : {
+      "comment" : "At the end of a row in a list of a person's own checks, such as their phone number, that they haven't started: a tap starts the check.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించండి"
+          }
+        }
+      }
+    },
+    "Video off" : {
+      "comment" : "VoiceOver's words for a person's tile in a call, after their name: they turned their camera off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो बंद है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ அணைக்கப்பட்டுள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో ఆఫ్‌లో ఉంది"
+          }
+        }
+      }
+    },
+    "Video paused" : {
+      "comment" : "A note over a person's video in a call, and what VoiceOver reads after their name: their video stopped for a while, such as on a weak network, and shows its last picture.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video paused"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो रुका हुआ है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ இடைநிறுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో పాజ్ అయింది"
+          }
+        }
+      }
+    },
     "Video recording stopped" : {
       "comment" : "What VoiceOver announces as a camera stops recording a video, whoever stopped it.",
       "localizations" : {
@@ -9454,6 +12525,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఒకసారి చూడండి"
+          }
+        }
+      }
+    },
+    "View profile" : {
+      "comment" : "A button on a person's card, in a deck people swipe through or a feed, that opens the person's whole profile; also the name of VoiceOver's action for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View profile"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "प्रोफ़ाइल देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுயவிவரத்தைப் பார்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రొఫైల్ చూడండి"
+          }
+        }
+      }
+    },
+    "View terms" : {
+      "comment" : "The button under an offer, such as a bank discount or a coupon, that shows its terms.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View terms"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शर्तें देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விதிமுறைகளைக் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిబంధనలు చూడండి"
+          }
+        }
+      }
+    },
+    "View votes" : {
+      "comment" : "The button under a poll's results in a conversation or a group that shows who voted for each option.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View votes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वोट देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வாக்குகளைக் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఓట్లను చూడండి"
           }
         }
       }
@@ -9599,6 +12757,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ ప్రకటన ఎందుకు"
+          }
+        }
+      }
+    },
+    "Withdraw" : {
+      "comment" : "The button and action that take back a request the person sent, which still waits for an answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वापस लें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திரும்பப் பெறு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఉపసంహరించండి"
           }
         }
       }
@@ -9767,6 +12954,35 @@
         }
       }
     },
+    "answer-card.comment" : {
+      "comment" : "The name of a button on a person's answer to a question on their profile, beside the heart that likes the answer: starts writing a comment on it, sent with a like. A verb, not a noun.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "टिप्पणी करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கருத்து தெரிவி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వ్యాఖ్యానించు"
+          }
+        }
+      }
+    },
     "appearance.dark" : {
       "comment" : "In an app's appearance settings: the app always has dark backgrounds and light text.",
       "localizations" : {
@@ -9850,6 +13066,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సిస్టమ్"
+          }
+        }
+      }
+    },
+    "call-controls.audio" : {
+      "comment" : "The word under a call's button that opens a menu of where its sound goes, such as the phone's earpiece, its loudspeaker or headphones, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऑडियो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஆடியோ"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆడియో"
+          }
+        }
+      }
+    },
+    "call-controls.mute" : {
+      "comment" : "The word under a call's toggle that turns the person's own microphone off and on, so the others on the call stop hearing them, and VoiceOver's name for it: the microphone, never the call's sound.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "म्यूट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மியூட்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మ్యూట్"
           }
         }
       }
@@ -10917,6 +14191,35 @@
         }
       }
     },
+    "kit-words.mute" : {
+      "comment" : "The name of a button or an action that silences something: under a video or a piece of audio, it turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it silences the conversation's notifications.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आवाज़ बंद करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒலியடக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "శబ్దం ఆపండి"
+          }
+        }
+      }
+    },
     "last seen %@" : {
       "comment" : "A line under a person's name: when they were last around, more than a week ago. The date is already written as the language writes one, such as 4 Dec.",
       "localizations" : {
@@ -11062,6 +14365,122 @@
         }
       }
     },
+    "location-card.updated %@" : {
+      "comment" : "A line on a live location shared in a conversation: when it last moved, already written as the language says how long ago, such as 2 min. ago, or now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ अपडेट हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ புதுப்பிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ అప్‌డేట్ అయింది"
+          }
+        }
+      }
+    },
+    "match-status.differs" : {
+      "comment" : "VoiceOver's reading of a criterion, such as a diet, that differs from what someone asked for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doesn't match"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मेल नहीं खाता"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பொருந்தவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సరిపోలలేదు"
+          }
+        }
+      }
+    },
+    "match-status.matches" : {
+      "comment" : "VoiceOver's reading of a criterion, such as an age range, that matches what was asked for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मेल खाता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பொருந்துகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సరిపోలుతుంది"
+          }
+        }
+      }
+    },
+    "match-status.unknown" : {
+      "comment" : "VoiceOver's reading of a criterion, such as smoking, where it isn't known whether it matches what a person asked for, as when the other side hasn't shared it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not known"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पता नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தெரியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తెలియదు"
+          }
+        }
+      }
+    },
     "outcome-template.failure" : {
       "comment" : "The name of the cross at the top of a screen saying something people asked for, such as a payment, didn't go through.",
       "localizations" : {
@@ -11178,6 +14597,64 @@
         }
       }
     },
+    "photo-slot.main" : {
+      "comment" : "A short badge on the first photo of a profile or a listing: the main photo, the one shown first.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मुख्य"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முதன்மை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రధాన"
+          }
+        }
+      }
+    },
+    "photo-slot.remove" : {
+      "comment" : "A menu item on a photo on a profile or a listing: takes the photo off it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తీసివేయి"
+          }
+        }
+      }
+    },
     "place-picker-template.recentre" : {
       "comment" : "The name of a button over a map that moves the map back to where the person is now.",
       "localizations" : {
@@ -11203,6 +14680,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "నా లొకేషన్ చూపించు"
+          }
+        }
+      }
+    },
+    "preference-form.save" : {
+      "comment" : "The button at the foot of a form of preferences, such as who a person wants to meet, that keeps the changes made to them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
           }
         }
       }
@@ -11236,8 +14742,95 @@
         }
       }
     },
+    "profile-tile.expired" : {
+      "comment" : "Under the photo on a person's tile in a grid of profiles that stays only for a while, such as one of the day's picks: shown in place of its time left once that runs out. An adjective about the profile.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समय समाप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காலாவதியானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గడువు ముగిసింది"
+          }
+        }
+      }
+    },
+    "profile-tile.new" : {
+      "comment" : "A badge over the photo on a person's tile in a grid of profiles: the person using the app hasn't seen this profile there yet. An adjective, as in a new match.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नई"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புதியது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కొత్తది"
+          }
+        }
+      }
+    },
+    "question-answer-row.answer" : {
+      "comment" : "A button under a question people asked about a product, which starts the person's own answer to it: to answer the question, not a call.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाब दें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலளி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సమాధానం ఇవ్వండి"
+          }
+        }
+      }
+    },
     "recording audio…" : {
-      "comment" : "A conversation's row, in place of its last message, while the other person records a voice clip.",
+      "comment" : "A conversation's row, in place of its last message, or the line under the person's name at the top of a conversation, while the other person records a voice clip.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11261,6 +14854,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఆడియో రికార్డ్ చేస్తున్నారు…"
+          }
+        }
+      }
+    },
+    "request-action-bar.save" : {
+      "comment" : "The name of the bookmark on the bar of actions about a request, such as an interest or an invitation, that keeps the person among those saved to look at again later, as a shortlist does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सहेजें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேமி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
+    "request-status.expired" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it ran out before anyone answered it. Also what its time left turns to as it runs out. An adjective about the request.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समय समाप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காலாவதியானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గడువు ముగిసింది"
           }
         }
       }
@@ -11295,7 +14946,7 @@
       }
     },
     "sending a photo or file…" : {
-      "comment" : "A conversation's row, in place of its last message, while the other person chooses a photo, a video or a file to send.",
+      "comment" : "A conversation's row, in place of its last message, or the line under the person's name at the top of a conversation, while the other person chooses a photo, a video or a file to send.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12165,7 +15816,7 @@
       }
     },
     "typing…" : {
-      "comment" : "A conversation's row, in place of its last message, while the other person types.",
+      "comment" : "A conversation's row, in place of its last message, or the line under the person's name at the top of a conversation, while the other person types.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12189,6 +15840,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "టైప్ చేస్తున్నారు…"
+          }
+        }
+      }
+    },
+    "verification-status.failed" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their photos: it didn't pass, and they can try again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't verify"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित नहीं हो सका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்க முடியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించలేకపోయాము"
+          }
+        }
+      }
+    },
+    "verification-status.not-started" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their email address: they haven't started it yet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்படவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడలేదు"
+          }
+        }
+      }
+    },
+    "verification-status.pending" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their ID: it was started and is waiting to be reviewed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In review"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समीक्षा में"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மதிப்பாய்வில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సమీక్షలో ఉంది"
+          }
+        }
+      }
+    },
+    "verification-status.verified" : {
+      "comment" : "Beside a check in a list of a person's own checks, such as their phone number: it passed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడింది"
           }
         }
       }

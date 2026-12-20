@@ -35,7 +35,7 @@ import SwiftUI
 ///   value's label is the option's count of votes and its percentage. The votes are the kit's own phrase, "4 votes",
 ///   rather than a ``CountText``: a count with the kit's noun is one string in the kit's catalogue, with a form for
 ///   each count, so each language puts the number where it reads it; ``CountText`` takes the app's nouns.
-/// - Used by: an app's polls in conversations, groups and communities.
+/// - Used by: ``PollCard``'s options, and an app's own polls in conversations, groups and communities.
 public struct PollOptionRow: View {
     private let option: PollOption
     private let total: Int

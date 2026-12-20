@@ -71,7 +71,7 @@ struct StringCatalogTests {
         // Quotes, link previews and thumbnails.
         "Replying to %@", "Quoting %@", "Original message not found", "Remove preview", "View once", "Opened",
         // Media controls.
-        "Playback position", "Mute", "Unmute", "Picture in Picture",
+        "Playback position", "Unmute", "Picture in Picture",
         // Lists people search, and lists of what happened.
         "Search", "No results", "Unread",
         // A conversation's row.
@@ -99,7 +99,74 @@ struct StringCatalogTests {
         // A review's row.
         "Helpful", "%lld people found this helpful", "Report", "Reported",
         // A facet's section.
-        "None", "%lld chosen", "%lld and up"
+        "None", "%lld chosen", "%lld and up",
+        // The bar above a composer.
+        "Editing", "Commenting on %@", "Cancel reply", "Cancel editing", "Cancel comment",
+        // A person's title.
+        "Active today",
+        // A person's tile in a call.
+        "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen",
+        // A request's bar: where it stands, its actions, the question before declining, and a failure.
+        "Request sent", "Accepted", "Declined", "Send request", "Accept", "Decline", "Withdraw", "Remind",
+        "Decline this request?", "Couldn't do that. Try again.",
+        // What it announces once a request was withdrawn or a reminder sent, which change none of its words.
+        "Request withdrawn", "Reminder sent",
+        // A profile's tile kept hidden.
+        "Hidden profile",
+        // A person's safety menu.
+        "More options", "Report…", "Block", "Block %@?",
+        // A sheet of filters' main button.
+        "Show results", "Show %lld results",
+        // A profile's section: the button that asks for its hidden details.
+        "Request details",
+        // A call's controls; Accept, Decline and Close are the kit's shared words, and Mute is keyed as theirs.
+        "End call", "Speaker", "Camera", "Flip", "Add people", "Call again",
+        // A call's grid of people: VoiceOver's hints on a tile.
+        "Shows this person large", "Shows everyone again",
+        // A person's card: the button that opens the whole profile.
+        "View profile",
+        // A voice recording's bar.
+        "Delete recording", "Pause recording", "Resume recording", "Recording paused", "Slide to cancel",
+        // A media viewer's pages.
+        "Photos and videos",
+        // A form of preferences.
+        "Must match", "Shows only what matches it",
+        // A long list's index.
+        "Index",
+        // A composer's attach button.
+        "Attach",
+        // A message's bubble.
+        "Forwarded", "Forwarded many times", "Reply",
+        // An album's name.
+        "%lld photos", "%lld videos", "%lld photos and videos",
+        // A poll's card.
+        "Select one", "Select one or more", "Poll closed", "View votes",
+        // A shared location's card.
+        "Live until %@", "Live location ended", "Stop sharing",
+        // A person's own checks.
+        "Verify",
+        // The bar that finds words in a conversation or a page.
+        "Find", "Previous result", "Next result", "Result %lld of %lld",
+        // How well something matches what a person asked for.
+        "%lld of %lld match", "Hides the criteria", "Shows the criteria",
+        // A list of completions floating by a field.
+        "%lld suggestions",
+        // A grid of a person's own photos.
+        "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
+        "Hidden from others",
+        // A list of offers on an order.
+        "View terms",
+        // A choice of a delivery, pickup or appointment window.
+        "Full",
+        // A question about a product, with its top answer.
+        "No answers yet", "See all %lld answers",
+        // A choice of plans to pay in installments.
+        "%lld months", "%lld payments", "%@ a month", "%@ every %@", "%@ a year", "No interest", "Interest",
+        "Not available for this purchase",
+        // A row of photos and videos under a heading.
+        "See all",
+        // A card of a collection of saved things.
+        "%lld items", "Shared", "Private", "Share"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -150,6 +217,29 @@ struct StringCatalogTests {
         "thread-row.authored %@ %@": "%@: %@",
         // A delivery check's verbs: "Check" and "Change" are nouns too.
         "delivery-check.check": "Check", "delivery-check.change": "Change",
+        // A badge on a profile not seen yet: other languages make "New" agree with what it describes, so a new
+        // profile's may differ from a new message's. And "Expired", once a tile's or a request's time runs out: an
+        // adjective other languages may make agree with the profile or the request.
+        "profile-tile.new": "New", "profile-tile.expired": "Expired", "request-status.expired": "Expired",
+        // The menu of where a call's sound goes: "Audio" is also a kind of content. And the call's own "Mute", for its
+        // microphone, apart from the kit's shared "Mute", which silences a video's sound or a conversation's
+        // notifications: some languages say the two otherwise.
+        "call-controls.audio": "Audio", "call-controls.mute": "Mute", "kit-words.mute": "Mute",
+        // Where a person's own check stands: "Verified" also marks someone else's check, as a badge's words do.
+        "verification-status.verified": "Verified", "verification-status.pending": "In review",
+        "verification-status.not-started": "Not verified", "verification-status.failed": "Couldn't verify",
+        // How a criterion matches what a person asked for: "Matches" is also a noun, the plural of a match.
+        "match-status.matches": "Matches", "match-status.differs": "Doesn't match",
+        "match-status.unknown": "Not known",
+        // The button on a person's answer that starts a comment on it: "Comment" is also a noun.
+        "answer-card.comment": "Comment",
+        // A photo's menu item that takes it off a profile, and the badge on the main photo: "Main" alone is ambiguous.
+        "photo-slot.remove": "Remove", "photo-slot.main": "Main",
+        // The button under a question that starts the person's answer: "Answer" is also what a call's button says.
+        "question-answer-row.answer": "Answer",
+        // A request bar's bookmark, which keeps a person to look at again, and a form's button that keeps changed
+        // preferences: the English of a product's heart and of a message's edit, which other languages may say apart.
+        "request-action-bar.save": "Save", "preference-form.save": "Save",
         // The templates' words, keyed to the template that says them: the offline bar's title and how long ago its
         // content was updated, and a flow of steps' back button, a verb, and its summary's label.
         "template-frame.offline": "You're offline", "template-frame.updated %@": "Updated %@",
@@ -169,7 +259,9 @@ struct StringCatalogTests {
         "place-picker-template.recentre": "Show My Location",
         // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's
         // hidden controls back, such as a video call's.
-        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls"
+        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls",
+        // A live location's line saying when it last moved: the offline bar's "Updated" says when content was fetched.
+        "location-card.updated %@": "Updated %@"
     ]
 
     let catalog: StringCatalog
@@ -293,90 +385,4 @@ struct StringCatalogTests {
         // Words still awaiting a native speaker's review ship too; the release gate stops a tag until they're reviewed.
         #expect(hindi.localizedString(forKey: "In progress", value: nil, table: nil) == "जारी है")
     }
-}
-
-/// The parts of a String Catalog's JSON the tests read.
-struct StringCatalog: Decodable {
-    struct Entry: Decodable {
-        var comment: String?
-        var localizations: [String: Localization]
-    }
-
-    /// One language's words: one string, a form for each plural category, or one string with one of its numbers
-    /// varied by that number's plural, through a substitution.
-    struct Localization: Decodable {
-        var stringUnit: StringUnit?
-        var variations: Variations?
-        var substitutions: [String: Substitution]?
-
-        /// The forms for each plural category, such as "one" and "other"; nil for one string.
-        var plural: [String: Variation]? {
-            variations?.plural
-        }
-
-        /// Every form, by its plural category, or "" for one string. A string with a number varied by its plural has a
-        /// form for each of that number's categories, with the number's form written in.
-        var forms: [String: StringUnit] {
-            if let plural {
-                return plural.mapValues(\.stringUnit)
-            }
-            guard let stringUnit else { return [:] }
-            guard let substitutions, !substitutions.isEmpty else { return ["": stringUnit] }
-            let categories = Set(substitutions.values.flatMap { ($0.variations.plural ?? [:]).keys })
-            return Dictionary(uniqueKeysWithValues: categories.map { category in
-                (category, Self.written(stringUnit, substitutions: substitutions, category: category))
-            })
-        }
-
-        /// The form whose English is the key: the one string, or the form for other counts, its numbers written in
-        /// order, as the key writes them.
-        var sourceForm: StringUnit? {
-            guard substitutions == nil else {
-                return forms["other"].map { other in
-                    StringUnit(state: other.state, value: other.value.replacing(/%[0-9]+\$/, with: "%"))
-                }
-            }
-            return stringUnit ?? plural?["other"]?.stringUnit
-        }
-
-        /// `unit` with each substitution it names written in, in its form for `category`, "%arg" as the number's own
-        /// numbered placeholder, as the compiler writes it: reviewed only where the string and each form are.
-        static func written(_ unit: StringUnit, substitutions: [String: Substitution], category: String) -> StringUnit {
-            var state = unit.state
-            let value = unit.value.replacing(/%(?:[0-9]+\$)?#@(?<name>[A-Za-z0-9_]+)@/) { match in
-                guard let substitution = substitutions[String(match.output.name)],
-                      let form = substitution.variations.plural?[category]?.stringUnit else {
-                    return String(match.output.0)
-                }
-                if form.state != "translated" {
-                    state = form.state
-                }
-                return form.value.replacing("%arg", with: "%\(substitution.argNum)$\(substitution.formatSpecifier)")
-            }
-            return StringUnit(state: state, value: value)
-        }
-    }
-
-    struct Variations: Decodable {
-        var plural: [String: Variation]?
-    }
-
-    /// One number of a string, varied by its plural: which of the string's numbers, its format, and its forms.
-    struct Substitution: Decodable {
-        var argNum: Int
-        var formatSpecifier: String
-        var variations: Variations
-    }
-
-    struct Variation: Decodable {
-        var stringUnit: StringUnit
-    }
-
-    struct StringUnit: Decodable, Equatable {
-        var state: String
-        var value: String
-    }
-
-    var sourceLanguage: String
-    var strings: [String: Entry]
 }

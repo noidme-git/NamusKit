@@ -17,7 +17,8 @@ extension View {
     /// for people who turned motion down, so give the view ``SwiftUI/View/motionTransition(_:)``.
     ///
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
-    /// - Used by: ``RatingPicker``, ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
+    /// - Used by: ``CallControls``, ``MediaGrid``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``,
+    ///   ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
     ///   the templates' full-bleed stage, which ``CallTemplate``, ``DiscoveryTemplate`` and ``MediaSendTemplate`` are
     ///   drawn on, as its chrome fades where a template hides it, as a video call's does, ``ConversationTemplate`` as
@@ -42,9 +43,13 @@ extension View {
     /// takes ``SwiftUI/View/motion(_:value:)``.
     ///
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
-    /// - Used by: ``JumpButton``, ``ReactionPicker``, ``TypingIndicator``, `concealed(_:label:)`,
-    ///   `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`, ``ConversationTemplate``'s
-    ///   jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps, and an app's views that come and go.
+    /// - Used by: ``CallControls``,
+    ///   ``CelebrationOverlay``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
+    ///   ``MediaGrid``'s checkboxes,
+    ///   `completionList(isPresented:items:edge:onChoose:row:)`,
+    ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`,
+    ///   ``ConversationTemplate``'s jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps, and an app's
+    ///   views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }

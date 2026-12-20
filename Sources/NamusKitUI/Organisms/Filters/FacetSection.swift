@@ -46,7 +46,7 @@ import SwiftUI
 ///
 /// - Made of: a ``SectionHeader`` with its Clear; a ``ChipGroup``, a ``RangeSlider``, a ``ChoiceGroup`` of
 ///   ``RatingIndicator``s, or a `NavigationLink` to an ``OptionSearchList``; or a `Toggle`.
-/// - Used by: an app's filters and preferences.
+/// - Used by: ``FilterSheet``, ``PreferenceForm``, and an app's own filters.
 public struct FacetSection: View {
     private let facet: FilterFacet
     @Binding private var selection: FilterSelection

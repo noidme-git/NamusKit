@@ -57,6 +57,30 @@ extension AccessibilityCoverageTests {
             .element(ThreadRowLook.mentionAccessibility)
         case .threadRowQuiet:
             .element(ThreadRowLook.mutedAccessibility)
+        case .quoteBar, .quoteBarEdit:
+            // The bar's quote only shows, named for what the bar is for.
+            sample.quote.map { quote in
+                let relation = QuoteBarLook.relation(sample == .quoteBarEdit ? .edit : .reply, author: quote.author)
+                return .element(QuoteBlockLook.accessibility(quote, relation: relation, isTappable: false))
+            } ?? .addsNothing("no quote")
+        case .personTitle, .personTitleComposing:
+            // One button that reads the name then the line; the gallery's person is Ada Lovelace.
+            .element(PersonTitleLook.accessibility(name: "Ada Lovelace", hint: nil, isTappable: true))
+        case .recordingBar:
+            // A running time is read with the moment it's read at; its buttons read by their titles.
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
+        case .recordingBarPaused:
+            .element(RecordingBarLook.statusAccessibility(ChatSampleView.pausedRecording, now: .distantPast))
+        case .composer:
+            // The quote above the field, attach, the field named by its placeholder, and Send.
+            .element(ComposerTests.attach)
+        case .composerReadOnly:
+            .system("the app's reason is text the system reads, alone, in place of the field and its buttons")
+        case .bubble:
+            // Each bubble one element: the sender, "Forwarded", the quote, the words, the time and the ticks.
+            .element(BubbleLook.accessibility(offersRetry: false))
+        case .bubbleFailed:
+            .element(BubbleLook.accessibility(offersRetry: true))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -82,7 +106,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the call samples.
-    static func callReading(of sample: CallSample) -> Reading {
+    static func callReading(of sample: CallSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .actionTiles, .actionTileSquare, .actionTilePlain:
             actionTile(isToggle: false, isOn: false)
@@ -98,6 +122,32 @@ extension AccessibilityCoverageTests {
             .element(CallHeaderLook.nameAccessibility)
         case .callRowMissed, .callRowOutgoing, .callRowRepeated:
             .control(name: CallRowLook.accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .participantTile:
+            .element(ParticipantTileLook.accessibility(
+                name: "Ada Lovelace",
+                state: ParticipantTileLook.State(video: .on, isSpeaking: true, isPinned: true)
+            ))
+        case .participantTileVideoOff:
+            .element(ParticipantTileLook.accessibility(
+                name: "Ada Lovelace",
+                state: ParticipantTileLook.State(video: .off, isMuted: true)
+            ))
+        case .callControls:
+            actionTile(isToggle: true, isOn: true)
+        case .callControlsRinging:
+            actionTile(isToggle: false, isOn: false)
+        case .callControlsOverVideo:
+            .control(
+                name: ActionTileLook.choiceAccessibility(chosen: Text(verbatim: "Headphones")),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .participantGridOneToOne:
+            // One to one, no tile takes a tap; your own tile in its corner offers its moves to the other corners.
+            .gesture(CornerSnap.accessibility(resting: .bottomTrailing, allowed: .all, layoutDirection: .leftToRight))
+        case .participantGrid:
+            .gesture(ParticipantGridLook.tileAccessibility(isFocused: false))
+        case .participantGridFocused:
+            .gesture(ParticipantGridLook.tileAccessibility(isFocused: true))
         }
     }
 

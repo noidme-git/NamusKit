@@ -33,6 +33,16 @@ extension LogCoverageTests {
             .writes(.linkCard)
         case .threadRow, .threadRowQuiet:
             .writes(.threadRow)
+        case .quoteBar, .quoteBarEdit:
+            .writes(.quoteBar)
+        case .personTitle, .personTitleComposing:
+            .writes(.personTitle)
+        case .recordingBar, .recordingBarPaused:
+            .writes(.recordingBar)
+        case .composer, .composerReadOnly:
+            .writes(.composer)
+        case .bubble, .bubbleFailed:
+            .writes(.bubble)
         }
     }
 
@@ -47,7 +57,79 @@ extension LogCoverageTests {
             .silent(.callHeader)
         case .callRowMissed, .callRowOutgoing, .callRowRepeated:
             .writes(.callRow)
+        case .participantTile, .participantTileVideoOff:
+            .silent(.participantTile)
+        case .callControls, .callControlsRinging, .callControlsOverVideo:
+            .writes(.callControls)
+        case .participantGridOneToOne, .participantGrid, .participantGridFocused:
+            .writes(.participantGrid)
         }
+    }
+
+    /// Draws ``CallControls`` over a video as they hide and show again, then taps a control, turns a toggle and
+    /// chooses where the sound goes through the seams their tiles call, and returns what they write.
+    static func driveCallControls(_ log: Log) -> [Written] {
+        let outputs = [
+            CallControls.AudioOutput(id: appText, title: Text(verbatim: appText), systemImage: appText),
+            CallControls.AudioOutput(id: "other", title: Text(verbatim: appText), systemImage: appText, isChosen: true)
+        ]
+        func controls(isShown: Bool) -> some View {
+            CallControls(
+                [.init(.mute), .init(.speaker), .init(.end)],
+                audioOutputs: outputs,
+                backdrop: .media,
+                isShown: .constant(isShown)
+            ) { _ in }
+            .log(log)
+        }
+        let stage = Stage(controls(isShown: true))
+        stage.show(controls(isShown: false))
+        stage.show(controls(isShown: true))
+        let events = CallControlsEvents(log: log)
+        CallControls.tap(.end, events: events) { _ in }
+        CallControls.toggle(.mute, to: true, events: events) { _ in }
+        CallControls.choose(appText, in: outputs, events: events) { _ in }
+        return [
+            Written(.debug, "hidden"),
+            Written(.debug, "shown"),
+            Written(.info, "tapped control=end"),
+            Written(.info, "toggled control=mute isOn=true"),
+            Written(.info, "audioOutputChosen index=0")
+        ]
+    }
+
+    /// Draws a ``ParticipantGrid`` one to one, moves your tile to another corner, lays out more people, then shows a
+    /// person large and everyone again through the seam its tiles call, and returns what it writes.
+    static func driveParticipantGrid(_ log: Log) -> [Written] {
+        struct Person: Identifiable {
+            let id: String
+        }
+        let others = [Person(id: appText), Person(id: appText + "2"), Person(id: appText + "3")]
+        func grid(_ count: Int, corner: ScreenCorner) -> some View {
+            ParticipantGrid(
+                Array(others.prefix(count)),
+                you: Person(id: appText + "you"),
+                focused: .constant(nil),
+                yourCorner: .constant(corner)
+            ) {
+                ParticipantTile($0.id)
+            }
+            .log(log)
+        }
+        let stage = Stage(grid(1, corner: .bottomTrailing))
+        stage.show(grid(1, corner: .topLeading))
+        stage.show(grid(3, corner: .topLeading))
+        let events = ParticipantGridEvents(log: log)
+        let focused = HeldValue<String?>(nil)
+        ParticipantGridLook.tap(appText, at: 0, focused: focused.binding, events: events)
+        ParticipantGridLook.tap(appText, at: 0, focused: focused.binding, events: events)
+        return [
+            Written(.debug, "layout count=2 arrangement=oneToOne"),
+            Written(.info, "selfMoved corner=topLeading"),
+            Written(.debug, "layout count=4 arrangement=grid"),
+            Written(.info, "pinned index=0"),
+            Written(.info, "unpinned")
+        ]
     }
 
     /// Draws an ``InlineNotice`` with an action, then taps it through the seam its button calls, and returns what it

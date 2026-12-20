@@ -143,6 +143,8 @@ enum WebsiteGallery {
         case .share(let sample): ShareSampleView(sample: sample).body
         case .media(let sample): MediaSampleView(sample: sample).body
         case .setting(let sample): SettingSampleView(sample: sample).body
+        case .profile(let sample): ProfileSampleView(sample: sample).body
+        case .shop(let sample): ShopSampleView(sample: sample).body
         case .template(let sample): TemplateSampleView(sample: sample).body
         }
         var words: [String] = []

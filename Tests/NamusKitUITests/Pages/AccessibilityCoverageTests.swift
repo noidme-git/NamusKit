@@ -128,6 +128,8 @@ struct AccessibilityCoverageTests {
         case .share(let sample): shareReading(of: sample)
         case .media(let sample): mediaReading(of: sample)
         case .setting(let sample): settingReading(of: sample)
+        case .profile(let sample): profileReading(of: sample)
+        case .shop(let sample): shopReading(of: sample)
         case .template(let sample): templateReading(of: sample)
         }
     }

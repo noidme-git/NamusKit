@@ -37,7 +37,8 @@ import SwiftUI
 /// choices a person needs to compare side by side.
 ///
 /// - Made of: the pages in a horizontal paging `ScrollView`, and a ``PageIndicator``.
-/// - Used by: ``ProductGallery``, and an app's photo galleries, banners and profile photos.
+/// - Used by: ``MediaViewer``, ``ProductGallery``, ``ProfilePhotoGallery``, and an app's photo galleries, banners and
+///   profile photos.
 public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Data.Element: Identifiable {
     private let title: Text
     private let data: Data

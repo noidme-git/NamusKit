@@ -173,21 +173,26 @@ enum ThreadRowLook {
         )
     }
 
-    /// "typing…": what the other person is composing, shown on the row's second line in place of the last item.
+    /// "typing…": what the other person is composing, shown on the row's second line in place of the last item, and
+    /// under their name in a ``PersonTitle``.
     static func composingWords(_ kind: Presence.Composing) -> LocalizedStringResource {
         switch kind {
         case .text:
             LocalizedStringResource(
                 "typing…",
                 bundle: #bundle,
-                comment: "A conversation's row, in place of its last message, while the other person types."
+                comment: """
+                    A conversation's row, in place of its last message, or the line under the person's name at the \
+                    top of a conversation, while the other person types.
+                    """
             )
         case .audio:
             LocalizedStringResource(
                 "recording audio…",
                 bundle: #bundle,
                 comment: """
-                    A conversation's row, in place of its last message, while the other person records a voice clip.
+                    A conversation's row, in place of its last message, or the line under the person's name at the \
+                    top of a conversation, while the other person records a voice clip.
                     """
             )
         case .media:
@@ -195,8 +200,8 @@ enum ThreadRowLook {
                 "sending a photo or file…",
                 bundle: #bundle,
                 comment: """
-                    A conversation's row, in place of its last message, while the other person chooses a photo, a \
-                    video or a file to send.
+                    A conversation's row, in place of its last message, or the line under the person's name at the \
+                    top of a conversation, while the other person chooses a photo, a video or a file to send.
                     """
             )
         }

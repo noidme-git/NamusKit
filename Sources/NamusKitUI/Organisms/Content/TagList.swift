@@ -25,7 +25,7 @@ import SwiftUI
 /// means the same.
 ///
 /// - Made of: a ``Chip`` for each tag, in a ``FlowStack``.
-/// - Used by: an app's profiles and product comparisons.
+/// - Used by: ``ProfileCard``, and an app's profiles and product comparisons.
 public struct TagList<Tag: Hashable>: View {
     private let tags: [Tag]
     private let highlighted: Set<Tag>

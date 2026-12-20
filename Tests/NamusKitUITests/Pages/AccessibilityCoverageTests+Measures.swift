@@ -54,6 +54,18 @@ extension AccessibilityCoverageTests {
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged:
             // A group named Security code: the warning banner, the QR code, the code's groups, the mark, the buttons.
             .element(SecurityCodeCardLook.accessibility)
+        case .fileCard, .fileCardOnDevice:
+            // One button by the file's name, its line as the value; the download beside it is the overlay's own.
+            .element(FileCardLook.accessibility(name: ShareSampleView.fileName, detail: ShareSampleView.fileDetail))
+        case .pollCard, .pollCardResults:
+            // A group named by the question; in it each option's own button, then View votes.
+            .element(PollCardLook.accessibility(question: ShareSampleView.pollQuestion))
+        case .locationCard, .locationCardLive:
+            // One button by the place's name, its address and where a live location stands as the value; Stop
+            // sharing is a text button of its own.
+            .element(
+                LocationCardLook.accessibility(name: ShareSampleView.placeName, details: [ShareSampleView.placeAddress])
+            )
         }
     }
 
@@ -68,7 +80,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the media samples.
-    static func mediaReading(of sample: MediaSample) -> Reading {
+    static func mediaReading(of sample: MediaSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .shutterButton:
             .control(
@@ -102,7 +114,31 @@ extension AccessibilityCoverageTests {
             .element(ZoomableImageLook.accessibility(zoom: .fit, canDismiss: true, picture: samplePicture))
         case .productGallery:
             // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
-            .element(CarouselLook.accessibility(title: Text(ProductGalleryLook.titleWords)))
+            .element(CarouselLook.accessibility(title: Text(KitWords.photos)))
+        case .mediaMosaic, .mediaMosaicThree:
+            // A group named by the album, "6 photos and videos"; in it each tile's own button, then "2 more".
+            .element(MediaMosaicLook.accessibility(MediaSampleView.album(sample == .mediaMosaic ? 6 : 3)))
+        case .mediaViewer, .mediaViewerViewOnce:
+            // One container, which VoiceOver's escape closes; its bars' buttons are read by their names, and its
+            // pages are a group named Photos and videos.
+            .element(MediaViewerLook.accessibility)
+        case .mediaGrid:
+            // Each heading a heading, then each tile a group whose thumbnail is its own button.
+            .element(MediaGridLook.tileAccessibility(isSelecting: false, isSelected: false))
+        case .mediaGridSelecting:
+            // Each tile one button joining its thumbnail's words, selected while it's ticked.
+            .element(MediaGridLook.tileAccessibility(isSelecting: true, isSelected: true))
+        case .thumbnailStrip:
+            // The title and count one heading, See all a button by its words, then each picture its own button, read
+            // by its kind and its place; the samples have no loader, so each picture reads as still loading.
+            .element(
+                ThumbnailStripLook.accessibility(
+                    GalleryItemReading(MediaSampleView.album(5)[0], stage: .loading, hasLoader: false),
+                    at: 0,
+                    of: 5,
+                    isSelected: false
+                )
+            )
         }
     }
 

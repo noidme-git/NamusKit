@@ -23,7 +23,7 @@ import SwiftUI
 /// Don't make the swipe the only way to act: give the card buttons, or accessibility actions, for the same choices.
 ///
 /// - Made of: the app's words on the theme's floating surface, faded in with the drag's progress.
-/// - Used by: an app's swiped cards.
+/// - Used by: ``CardStack``, and an app's swiped cards.
 public struct SwipeStamp: View {
     private let title: Text
     private let tone: Tone

@@ -166,7 +166,7 @@ enum CouponFieldLook {
     /// value.
     static func appliedAccessibility(code: String, label: Text?) -> ViewAccessibility {
         let name = label.map(ViewAccessibility.Words.given) ?? .kit(couponCodeWords)
-        let value = SpokenList.joined([Text(verbatim: code), Text(appliedWords)]) ?? Text(appliedWords)
+        let value = SpokenList.joined([Text(verbatim: code), Text(KitWords.applied)]) ?? Text(KitWords.applied)
         return ViewAccessibility(element: .ignoringParts, label: .words(name), value: .given(value))
     }
 

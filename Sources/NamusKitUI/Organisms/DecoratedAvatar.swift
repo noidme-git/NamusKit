@@ -225,7 +225,7 @@ enum DecoratedAvatarLook {
         let presenceValue = presence.flatMap(AvatarPresenceLook.value)
         let value: ViewAccessibility.Words? = switch (ringValue, presenceValue) {
         case (let ring?, .some):
-            .given(SpokenList.joined([ring, Text(AvatarPresenceLook.onlineWords)]) ?? ring)
+            .given(SpokenList.joined([ring, Text(KitWords.online)]) ?? ring)
         case (let ring?, nil):
             .given(ring)
         case (nil, let presence?):

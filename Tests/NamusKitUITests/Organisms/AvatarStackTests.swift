@@ -62,8 +62,8 @@ struct AvatarStackTests {
     )
     func more(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(AvatarStackLook.moreWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(AvatarStackLook.moreWords(5), in: locale) == reading.five)
+        #expect(BuiltStrings.string(KitWords.morePeople(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(KitWords.morePeople(5), in: locale) == reading.five)
     }
 
     @Test(

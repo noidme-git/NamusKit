@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components for what people share or check with each other: a place, a contact
-/// someone shared and a security code two people compare.
+/// someone shared, a document, a poll, a location shared once or live, and a security code two people compare.
 enum ShareSample: String, CaseIterable {
     case placeRow
     case placeRowCurrentLocation
@@ -11,6 +11,12 @@ enum ShareSample: String, CaseIterable {
     case securityCodeCard
     case securityCodeCardVerified
     case securityCodeCardChanged
+    case fileCard
+    case fileCardOnDevice
+    case pollCard
+    case pollCardResults
+    case locationCard
+    case locationCardLive
 }
 
 /// One of the sharing samples, drawn with the theme above it.
@@ -23,6 +29,31 @@ struct ShareSampleView: View {
     static let hereName = Text(verbatim: "Current location")
     private static let code = "37281 04815 99210 66473 12058 74391"
     private static let payload = "sample-pairing-payload"
+    static let fileName = "Lease agreement.pdf"
+    static let fileDetail = Text(verbatim: "PDF · 12 pages · 2.4 MB")
+    private static let nothing = {}
+    static let pollQuestion = Text(verbatim: "Where shall we meet?")
+    private static let vote: (PollOption.ID) -> Void = { _ in }
+    static let placeAddress = Text(verbatim: "12 Market Road")
+    private static let place = PlaceSummary(
+        id: "corner-cafe",
+        name: placeName,
+        address: placeAddress,
+        systemImage: "cup.and.saucer.fill",
+        snapshot: ImageReference(id: "corner-cafe-map")
+    )
+
+    /// Who voted for the station, beside its row.
+    private static let voters = [Avatar("Asha Rao", size: .small), Avatar("Ravi Kumar", size: .small)]
+
+    /// Two options, with their votes and the person's choice where the results show.
+    static func pollOptions(hasResults: Bool) -> [PollOption] {
+        [
+            PollOption(id: "station", title: Text(verbatim: "The station"), voteCount: hasResults ? 3 : nil,
+                       isChosen: hasResults),
+            PollOption(id: "cafe", title: Text(verbatim: "The café"), voteCount: hasResults ? 1 : nil)
+        ]
+    }
 
     var body: some View {
         switch sample {
@@ -59,6 +90,39 @@ struct ShareSampleView: View {
         case .securityCodeCardChanged:
             SecurityCodeCard(code: Self.code, payload: Self.payload, status: .changed) {} onMarkVerified: {}
                 .frame(width: Self.width)
+        case .fileCard, .fileCardOnDevice:
+            FileCard(
+                Self.fileName,
+                detail: Self.fileDetail,
+                systemImage: "doc.richtext",
+                transfer: sample == .fileCard ? .notStarted(byteCount: 2_400_000) : .complete,
+                onOpen: Self.nothing
+            )
+            .frame(width: Self.width)
+        case .pollCard, .pollCardResults:
+            let hasResults = sample == .pollCardResults
+            PollCard(
+                Self.pollQuestion,
+                options: Self.pollOptions(hasResults: hasResults),
+                total: hasResults ? 4 : 0,
+                allowsMultiple: hasResults,
+                voters: hasResults ? ["station": Self.voters] : [:],
+                onVote: Self.vote,
+                onViewVotes: hasResults ? Self.nothing : nil
+            )
+            .frame(width: Self.width)
+        case .locationCard:
+            LocationCard(Self.place, onOpen: Self.nothing)
+                .frame(width: Self.width)
+        case .locationCardLive:
+            LocationCard(
+                Self.place,
+                sharing: .live(until: .now.addingTimeInterval(45 * 60), updated: .now.addingTimeInterval(-120)),
+                sharer: Avatar("Asha Rao", size: .small),
+                onOpen: Self.nothing,
+                onStop: Self.nothing
+            )
+            .frame(width: Self.width)
         }
     }
 }

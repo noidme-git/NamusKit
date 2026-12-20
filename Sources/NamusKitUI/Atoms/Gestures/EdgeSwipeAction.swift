@@ -32,7 +32,7 @@ extension View {
     /// that's `swipeActions(edge:allowsFullSwipe:content:)`. Give a view one swipe for each edge at most.
     ///
     /// - Made of: a drag, and an ``Icon`` uncovered under the view.
-    /// - Used by: ``SearchSuggestionRow``, and an app's message rows and bubbles, to reply with a swipe.
+    /// - Used by: ``Bubble``, to reply, ``SearchSuggestionRow``, and an app's own rows, to act with a swipe.
     ///
     /// - Parameters:
     ///   - edge: The edge the symbol is uncovered at, which the view moves away from.

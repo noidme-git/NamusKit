@@ -29,12 +29,17 @@ import SwiftUI
 /// whose total stands apart: that's a ``PriceBreakdown``.
 ///
 /// - Made of: a ``SectionHeader``, a ``FactRow`` for each fact shown, ``Separator``s between them, on the card
-///   `surface(_:)`.
-/// - Used by: an app's product details, profiles and listings.
+///   `surface(_:)`; in a ``ProfileSection``, an ``ExpandableText`` before the facts and a button in the
+///   ``SecondaryButtonStyle`` after them.
+/// - Used by: ``ProfileSection``, and an app's product details, profiles and listings.
 public struct FactList: View {
     private let title: Text
     private let facts: [Fact]
     private let collapsedCount: Int?
+    /// Words before the facts, such as a person's own about a part of their profile; none in a list of facts alone.
+    private let intro: Text?
+    /// The button after the facts, such as one that asks for the hidden ones; none in a list of facts alone.
+    private let footer: FactListFooter?
 
     /// Creates a list of facts titled by a localized string from the app's main bundle.
     ///
@@ -65,9 +70,24 @@ public struct FactList: View {
     ///   - facts: The facts, in the order they show.
     ///   - collapsedCount: How many show until a person asks for all; nil, the default, for all of them.
     public init(_ title: Text, facts: [Fact], collapsedCount: Int? = nil) {
+        self.init(title, intro: nil, facts: facts, collapsedCount: collapsedCount, footer: nil)
+    }
+
+    /// Creates a list of facts with words before them and a button after them, as a ``ProfileSection`` shows a part of
+    /// a person's profile: their own words, the facts, and a way to ask for the hidden ones.
+    ///
+    /// - Parameters:
+    ///   - title: What the facts are.
+    ///   - intro: Words before the facts, which open to their full length; none for the facts alone.
+    ///   - facts: The facts, in the order they show.
+    ///   - collapsedCount: How many show until a person asks for all; nil, the default, for all of them.
+    ///   - footer: The button after the facts; none for no button.
+    init(_ title: Text, intro: Text?, facts: [Fact], collapsedCount: Int? = nil, footer: FactListFooter?) {
         self.title = title
+        self.intro = intro
         self.facts = facts
         self.collapsedCount = collapsedCount
+        self.footer = footer
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -81,7 +101,7 @@ public struct FactList: View {
         let metrics = FactListMetrics(theme.components.factList, in: theme)
         let hidden = FactListLook.hiddenCount(facts, collapsedCount: collapsedCount, isShowingAll: isShowingAll)
         VStack(alignment: .leading, spacing: metrics.rowSpacing) {
-            SectionHeader(title, actionTitle: hidden > 0 ? Text(FactListLook.showAllWords) : nil) {
+            SectionHeader(title, actionTitle: hidden > 0 ? Text(KitWords.showAll) : nil) {
                 FactListLook.showAll(
                     $isShowingAll,
                     revealing: hidden,
@@ -89,13 +109,23 @@ public struct FactList: View {
                     events: FactListEvents(log: log)
                 )
             }
+            if let intro {
+                ExpandableText(intro)
+            }
             let shown = FactListLook.shown(facts, collapsedCount: collapsedCount, isShowingAll: isShowingAll)
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, fact in
-                if index > 0 {
+                if index > 0 || intro != nil {
                     Separator()
                 }
                 FactRow(fact)
                     .accessibilityFocused($focusedFact, equals: fact.id)
+            }
+            if let footer {
+                Button(action: footer.action) {
+                    footer.title
+                }
+                .buttonStyle(.secondary)
+                .disabled(!footer.isEnabled)
             }
         }
         .padding(metrics.padding)
@@ -107,17 +137,18 @@ public struct FactList: View {
     }
 }
 
+/// The button after a list's facts: its words, whether it takes taps, and what a tap does.
+struct FactListFooter {
+    /// What the button says.
+    let title: Text
+    /// Whether it takes taps: a way forward already taken, which waits on someone else, doesn't.
+    let isEnabled: Bool
+    /// What a tap does.
+    let action: () -> Void
+}
+
 /// Which facts a list shows, and what showing all of them does.
 enum FactListLook {
-    /// "Show all": the header's button that reveals every fact.
-    static var showAllWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Show all",
-            bundle: #bundle,
-            comment: "The button above a list of facts, such as specifications, that shows the ones hidden at first."
-        )
-    }
-
     /// The facts shown: the first `collapsedCount` of `facts` until a person shows all, else every one.
     static func shown(_ facts: [Fact], collapsedCount: Int?, isShowingAll: Bool) -> ArraySlice<Fact> {
         guard let collapsedCount, !isShowingAll else { return facts[...] }

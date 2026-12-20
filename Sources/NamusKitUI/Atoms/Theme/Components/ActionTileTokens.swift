@@ -8,7 +8,7 @@ import SwiftUI
 /// size.
 ///
 /// ```swift
-/// CallControls()
+/// CallControls(controls) { control in model.press(control) }
 ///     .componentTokens(\.actionTile, ActionTileTokens(diameter: 64, onTone: .success))
 /// ```
 ///

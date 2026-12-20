@@ -47,7 +47,22 @@ extension AccessibilityCoverageTests {
             .element(ShipmentTimelineLook.arrivalAccessibility)
         case .shipmentTimelineDelivered:
             .element(StatusTimelineLook.accessibility)
+        case .ongoingBar:
+            // The time held at the moment is the button's value.
+            ongoingBar("Return to call", time: .running(since: moment.addingTimeInterval(-252), pausedAt: moment))
+        case .ongoingBarStop:
+            // The stop button reads by its title, as any icon button does.
+            ongoingBar("Sharing your location", time: nil)
         }
+    }
+
+    /// An ongoing bar's button, named by its `title`, which Voice Control answers to, with its `time`, where it has
+    /// one, as the value it has at the gallery's moment.
+    private static func ongoingBar(_ title: String, time: DurationContent?) -> Reading {
+        .control(
+            name: OngoingBarLook.accessibility(title: Text(verbatim: title), time: time, now: moment),
+            target: ButtonChromeLook.labelAccessibility
+        )
     }
 
     /// What VoiceOver gets from one of the content samples.
@@ -156,6 +171,9 @@ extension AccessibilityCoverageTests {
             ))
         case .optionSearchListSingle:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true))
+        case .optionSearchListGrouped:
+            // Each letter's heading, and the index of the letters, at its first.
+            .element(SectionIndexLook.accessibility(title: Text(verbatim: "B")))
         case .variantPicker, .variantPickerMissing:
             .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
         case .facetSection:
@@ -176,6 +194,12 @@ extension AccessibilityCoverageTests {
             .system("A toggle facet is the system's switch, named by the facet's title, with no heading above it")
         case .facetSectionSearchable:
             .element(FacetSectionLook.listAccessibility(title: Text(verbatim: "Mother tongue"), summary: .several(2)))
+        case .filterSheet:
+            // Each facet under its heading, then the bar's group: Clear all and Show 128 results.
+            .element(ActionBarLook.accessibility)
+        case .preferenceForm:
+            // Each facet under its heading, then its Must match switch with the hint of what it does.
+            .element(PreferenceFormLook.mustMatchAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -239,6 +263,9 @@ extension AccessibilityCoverageTests {
         case .cartRow, .cartRowOutOfStock, .cartRowSaved:
             // A group: the words as one element, then the stepper, then each button as its own.
             .element(CartRowLook.wordsAccessibility)
+        case .cartRowChoosing:
+            // One button joining the row's words, selected while the line is chosen.
+            .element(SelectableRowLook.accessibility(isSelecting: true, isSelected: true))
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)

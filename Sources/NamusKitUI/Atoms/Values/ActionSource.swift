@@ -17,11 +17,12 @@ public enum ActionSource: Sendable, Hashable, CaseIterable, CustomStringConverti
     /// The action's name, chosen through VoiceOver's actions, Voice Control or Full Keyboard Access.
     case accessibilityAction
 
-    /// The source in a word or two, safe to write to a log: `gesture` or `accessibility-action`.
+    /// The source in a word, safe to write to a log, as the kit's entries write a value: `gesture` or
+    /// `accessibilityAction`.
     public var description: String {
         switch self {
         case .gesture: "gesture"
-        case .accessibilityAction: "accessibility-action"
+        case .accessibilityAction: "accessibilityAction"
         }
     }
 }

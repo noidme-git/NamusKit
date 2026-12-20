@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components that answer what people do or show how others answered: the toast, the swipe action
-/// bar under a card, with its allowances and a boost under way, and the rows of a rating breakdown.
+/// bar under a card, with its allowances and a boost under way, the rows of a rating breakdown, and a deck of cards
+/// people swipe, full and empty.
 enum FeedbackSample: String, CaseIterable {
     case toast
     case toastWithAction
@@ -12,6 +13,8 @@ enum FeedbackSample: String, CaseIterable {
     case histogramRowSelected
     case histogramRowEmpty
     case swipeActionBarBoosted
+    case cardStack
+    case cardStackEmpty
 }
 
 /// One of the feedback samples, drawn with the theme above it.
@@ -69,6 +72,35 @@ struct FeedbackSampleView: View {
                     SwipeActionBar.Action(.like)
                 ]
             ) { _ in }
+        case .cardStack:
+            CardStackSample(cards: ["Hiking", "Jazz", "Cooking"])
+                .frame(width: Self.width, height: 300)
+        case .cardStackEmpty:
+            CardStackSample(cards: [])
+                .frame(width: Self.width, height: 300)
+        }
+    }
+}
+
+/// A deck of cards with `cards`' names, passed left and liked right, keeping its own state as an app does.
+private struct CardStackSample: View {
+    /// A card: only its name.
+    struct Card: Identifiable {
+        let id: String
+    }
+
+    let cards: [String]
+
+    @State private var deck = CardStackState<String>()
+
+    var body: some View {
+        CardStack(cards.map(Card.init), state: deck, directions: [.left: .pass, .right: .like]) { _ in
+        } card: { card in
+            Text(verbatim: card.id)
+                .textRole(.title)
+        } empty: {
+            Text(verbatim: "No one new nearby")
+                .textRole(.secondary)
         }
     }
 }

@@ -96,6 +96,37 @@ extension Theme.Components {
     ///   - productGallery: How a product's gallery spaces its pages and its strip of small pictures.
     ///   - reviewRow: How a review's row spaces its parts and draws its photos.
     ///   - facetSection: How a facet's section spaces its heading and its control.
+    ///   - cardStack: How a deck of cards insets the stamp a drag shows.
+    ///   - quoteBar: How the bar above a composer spaces its quote and its close button.
+    ///   - ongoingBar: How the bar for something still going on spaces its parts.
+    ///   - personTitle: How a person's title sizes its avatar and spaces its parts.
+    ///   - participantTile: How a call's tile insets its parts and sizes its avatar.
+    ///   - requestActionBar: How a request's action bar spaces its summary.
+    ///   - requestRow: How a request's row spaces its parts and sizes its picture.
+    ///   - profileTile: How a profile's tile pads its words and shapes its photo.
+    ///   - filterSheet: How a filter sheet pads and spaces its facets.
+    ///   - callControls: How a call's controls space their tiles and fill the ones that answer and end it.
+    ///   - participantGrid: How a call's grid of people spaces its tiles, sizes your own and the row under someone
+    ///     shown large, and how small its tiles get before the rest are counted.
+    ///   - profileCard: How much of a person's card its photos keep, and how it pads and spaces the details under them.
+    ///   - recordingBar: How a voice recording's bar pads and spaces its parts.
+    ///   - mediaViewer: A media viewer's bars.
+    ///   - preferenceForm: A form of preferences.
+    ///   - composer: How a composer pads and spaces its parts, and how many lines its field grows to.
+    ///   - fileCard: How a file's card spaces its parts.
+    ///   - mediaMosaic: How an album of photos and videos spaces its tiles.
+    ///   - pollCard: How a poll's card spaces its parts.
+    ///   - locationCard: How a shared location's card spaces its parts.
+    ///   - answerCard: How the card of a person's answer tints its heart.
+    ///   - mediaGrid: How a grid of photos and videos sizes and spaces its tiles.
+    ///   - photoSlotGrid: How a grid of photo slots lays out its slots.
+    ///   - promotionList: How a list of offers spaces its parts.
+    ///   - slotPicker: How a slot picker lays out: the space between its days and the shown day's windows.
+    ///   - questionAnswerRow: How a question's row lays out: the space between its question, answer and buttons.
+    ///   - installmentPlanPicker: How an installment plan picker lays out a plan: the space between its row's lines.
+    ///   - categoryTile: How a category tile is drawn: its padding, the space under its picture, the picture's shape.
+    ///   - thumbnailStrip: How a strip of photos and videos under a heading sizes and spaces its pictures.
+    ///   - collectionCard: How a collection's card spaces its words and its covers.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -190,7 +221,37 @@ extension Theme.Components {
         deliveryCheck: DeliveryCheckTokens = DeliveryCheckTokens(),
         productGallery: ProductGalleryTokens = ProductGalleryTokens(),
         reviewRow: ReviewRowTokens = ReviewRowTokens(),
-        facetSection: FacetSectionTokens = FacetSectionTokens()
+        facetSection: FacetSectionTokens = FacetSectionTokens(),
+        cardStack: CardStackTokens = CardStackTokens(),
+        quoteBar: QuoteBarTokens = QuoteBarTokens(),
+        ongoingBar: OngoingBarTokens = OngoingBarTokens(),
+        personTitle: PersonTitleTokens = PersonTitleTokens(),
+        participantTile: ParticipantTileTokens = ParticipantTileTokens(),
+        requestActionBar: RequestActionBarTokens = RequestActionBarTokens(),
+        requestRow: RequestRowTokens = RequestRowTokens(),
+        profileTile: ProfileTileTokens = ProfileTileTokens(),
+        filterSheet: FilterSheetTokens = FilterSheetTokens(),
+        callControls: CallControlsTokens = CallControlsTokens(),
+        participantGrid: ParticipantGridTokens = ParticipantGridTokens(),
+        profileCard: ProfileCardTokens = ProfileCardTokens(),
+        recordingBar: RecordingBarTokens = RecordingBarTokens(),
+        mediaViewer: MediaViewerTokens = MediaViewerTokens(),
+        preferenceForm: PreferenceFormTokens = PreferenceFormTokens(),
+        composer: ComposerTokens = ComposerTokens(),
+        fileCard: FileCardTokens = FileCardTokens(),
+        mediaMosaic: MediaMosaicTokens = MediaMosaicTokens(),
+        pollCard: PollCardTokens = PollCardTokens(),
+        locationCard: LocationCardTokens = LocationCardTokens(),
+        answerCard: AnswerCardTokens = AnswerCardTokens(),
+        mediaGrid: MediaGridTokens = MediaGridTokens(),
+        photoSlotGrid: PhotoSlotGridTokens = PhotoSlotGridTokens(),
+        promotionList: PromotionListTokens = PromotionListTokens(),
+        slotPicker: SlotPickerTokens = SlotPickerTokens(),
+        questionAnswerRow: QuestionAnswerRowTokens = QuestionAnswerRowTokens(),
+        installmentPlanPicker: InstallmentPlanPickerTokens = InstallmentPlanPickerTokens(),
+        categoryTile: CategoryTileTokens = CategoryTileTokens(),
+        thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
+        collectionCard: CollectionCardTokens = CollectionCardTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -286,5 +347,35 @@ extension Theme.Components {
         self.productGallery = productGallery
         self.reviewRow = reviewRow
         self.facetSection = facetSection
+        self.cardStack = cardStack
+        self.quoteBar = quoteBar
+        self.ongoingBar = ongoingBar
+        self.personTitle = personTitle
+        self.participantTile = participantTile
+        self.requestActionBar = requestActionBar
+        self.requestRow = requestRow
+        self.profileTile = profileTile
+        self.filterSheet = filterSheet
+        self.callControls = callControls
+        self.participantGrid = participantGrid
+        self.profileCard = profileCard
+        self.recordingBar = recordingBar
+        self.mediaViewer = mediaViewer
+        self.preferenceForm = preferenceForm
+        self.composer = composer
+        self.fileCard = fileCard
+        self.mediaMosaic = mediaMosaic
+        self.pollCard = pollCard
+        self.locationCard = locationCard
+        self.answerCard = answerCard
+        self.mediaGrid = mediaGrid
+        self.photoSlotGrid = photoSlotGrid
+        self.promotionList = promotionList
+        self.slotPicker = slotPicker
+        self.questionAnswerRow = questionAnswerRow
+        self.installmentPlanPicker = installmentPlanPicker
+        self.categoryTile = categoryTile
+        self.thumbnailStrip = thumbnailStrip
+        self.collectionCard = collectionCard
     }
 }

@@ -73,16 +73,7 @@ enum AvatarPresenceLook {
 
     /// What VoiceOver hears of `presence` after the avatar's name: "Online" while the dot shows, else nothing.
     static func value(_ presence: Presence) -> ViewAccessibility.Words? {
-        presence.isOnline ? .kit(onlineWords) : nil
-    }
-
-    /// "Online": what VoiceOver reads after the name while the dot shows.
-    static var onlineWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Online",
-            bundle: #bundle,
-            comment: "VoiceOver's value for a person's picture with a green dot on it: the person is using the app now."
-        )
+        presence.isOnline ? .kit(KitWords.online) : nil
     }
 }
 

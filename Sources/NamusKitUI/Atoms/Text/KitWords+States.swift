@@ -170,15 +170,46 @@ extension KitWords {
         )
     }
 
-    /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions or a
-    /// product's colours.
+    /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions, a
+    /// product's colours, the people in a call past the tiles its grid has room for, or an album's photos past its
+    /// last tile.
     static func overflow(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "+\(count)",
             bundle: #bundle,
             comment: """
                 A count of the things there's no room to show, after those shown, such as +2: the chip after a \
-                message's reactions, and the count after the colours shown on a product's card.
+                message's reactions, the count after the colours shown on a product's card, the tile after the \
+                people a call's grid has room for, and the count over the last tile of an album of photos and videos.
+                """
+        )
+    }
+
+    /// "2 more", as VoiceOver reads a count of the things there's no room to show: the chip after a message's
+    /// reactions, or the count over an album's last tile.
+    static func more(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) more",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's reading of a count of the things there's no room to show, such as 2 more: the chip after \
+                a message's reactions, and the count over the last tile of an album of photos and videos. The one \
+                form is for a single one.
+                """
+        )
+    }
+
+    /// "3 more people": how many people there are past those shown, in the form the language gives that number, such
+    /// as past the faces in a row of overlapping faces, or past the tiles a call's grid has room for. Words of their
+    /// own, not a count's "3 more", since the languages say people with a noun of their own.
+    static func morePeople(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) more people",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's words for how many more people there are than those shown, such as 3 more people: after \
+                the names of the people whose faces show in a row of overlapping faces, and for the tile after the \
+                people a call's grid has room for. The one form is for a single person.
                 """
         )
     }
@@ -191,6 +222,20 @@ extension KitWords {
             comment: """
                 Announced when someone tries to choose more options than allowed, in a group of chips or a long list \
                 people search, such as You can choose up to 5.
+                """
+        )
+    }
+
+    /// "Couldn't do that. Try again.": what a view says, and VoiceOver hears, when the app couldn't do what the person
+    /// chose, such as a request's action or blocking someone.
+    static var couldNotDoThat: LocalizedStringResource {
+        LocalizedStringResource(
+            "Couldn't do that. Try again.",
+            bundle: #bundle,
+            comment: """
+                Shown, and announced by VoiceOver, when the app couldn't do what the person chose, such as accepting \
+                a request from its bar, which keeps its buttons to try again, saving a form of preferences, under its \
+                Save button, or blocking someone from a profile's menu, in an alert.
                 """
         )
     }

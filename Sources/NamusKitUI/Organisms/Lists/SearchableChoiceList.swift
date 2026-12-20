@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The kit's one list people search and choose from: the title, with how many are chosen of the most that may be and
 /// "Clear all"; what the list shows between its title and its search; the search; and a ``ChoiceRow`` for each option
-/// the search finds, on the card surface, or "No results".
+/// the search finds, on the card surface, in the options' groups where they have them, or "No results".
 ///
 /// ``OptionSearchList`` and ``PeoplePicker`` are each one of these, with their own rows, spacing and log category:
 /// the search, the rule for choosing, the refusal at the limit with its haptic and announcement, and the entries each
@@ -66,20 +66,15 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
             header(chosen: chosen)
             accessory
             SearchField(Text(KitWords.search), text: $query)
-            ScrollView {
-                VStack(spacing: spacing) {
-                    if !rows.isEmpty {
-                        LazyVStack(spacing: 0) {
-                            SearchableChoiceListRows(rows: rows) { row in
-                                choiceRow(row, isSelected: chosen.contains(row.option.id))
-                            }
-                        }
-                        .surface(.card)
-                    }
-                    if findsNothing {
-                        EmptyState(KitWords.nothingFound, systemImage: "magnifyingglass")
-                    }
-                }
+            SearchableChoiceListSections(
+                rows: rows,
+                findsNothing: findsNothing,
+                spacing: spacing,
+                rowPadding: padding
+            ) { position in
+                Events(log: log).indexJumped(position: position)
+            } row: { row in
+                choiceRow(row, isSelected: chosen.contains(row.option.id))
             }
         }
         .viewAccessibility(SearchableChoiceListLook.accessibility(title: title, selection: selection))

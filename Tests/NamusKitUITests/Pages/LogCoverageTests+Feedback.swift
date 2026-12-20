@@ -12,7 +12,54 @@ extension LogCoverageTests {
             .writes(.swipeActionBar)
         case .histogramRow, .histogramRowSelected, .histogramRowEmpty:
             .writes(.histogramRow)
+        case .cardStack, .cardStackEmpty:
+            .writes(.cardStack)
         }
+    }
+
+    /// Swipes the one card of a ``CardStack`` away, undoes it, asks for an undo there's none of, then drags a card
+    /// past its threshold and lets a short drag go, and returns what it writes.
+    static func driveCardStack(_ log: Log) -> [Written] {
+        struct Card: Identifiable {
+            let id: String
+        }
+        let state = CardStackState<String>()
+        func deck() -> some View {
+            CardStack([Card(id: appText)], state: state, directions: [.right: .like]) { _ in
+            } onNeedsMore: {
+            } card: { card in
+                Text(verbatim: card.id)
+            } empty: {
+                Text(verbatim: appText)
+            }
+            .log(log)
+        }
+        let stage = Stage(deck())
+        state.swipe(.right)
+        stage.show(deck())
+        state.undo()
+        stage.show(deck())
+        state.undo()
+        stage.show(deck())
+        let events = CardStackEvents(log: log)
+        let threshold: CGFloat = 100
+        func dragged(_ width: CGFloat) -> CardDrag {
+            CardDrag().changed(translation: CGSize(width: width, height: 0), threshold: threshold, directions: [.right])
+        }
+        let armed = dragged(120)
+        CardStackLook.writeChange(from: CardDrag(), to: armed, events: events)
+        let short = dragged(20)
+        _ = CardStackLook.release(short, predictedEnd: .zero, threshold: threshold, events: events)
+        return [
+            Written(.info, "swiped direction=right action=like source=app item=<redacted>"),
+            Written(.debug, "prefetchRequested remaining=0"),
+            Written(.notice, "emptied"),
+            Written(.info, "undone item=<redacted>"),
+            Written(.warning, "undoUnavailable"),
+            Written(.debug, "dragBegan"),
+            Written(.debug, "thresholdCrossed direction=right"),
+            Written(.debug, "returned")
+        ]
     }
 
     static func driveHistogramRow(_ log: Log) -> [Written] {

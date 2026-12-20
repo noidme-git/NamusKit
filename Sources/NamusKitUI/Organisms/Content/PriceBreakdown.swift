@@ -131,7 +131,10 @@ enum PriceBreakdownLook {
         LocalizedStringResource(
             "Total",
             bundle: #bundle,
-            comment: "The label of what an order costs in all, under the lines of its price."
+            comment: """
+                The label of what an order costs in all, under the lines of its price; or of what a plan to pay in \
+                installments costs in all, interest included.
+                """
         )
     }
 

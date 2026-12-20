@@ -74,7 +74,7 @@ public struct FilterBar<Sort: View>: View {
         line {
             HStack(spacing: metrics.spacing) {
                 IconButton(
-                    Text(FilterBarLook.filtersWords),
+                    Text(KitWords.filters),
                     systemImage: FilterBarLook.filtersSymbol,
                     style: .secondary
                 ) {
@@ -168,15 +168,6 @@ enum FilterBarLook {
 
     /// The symbol of the filters button.
     static let filtersSymbol = "line.3.horizontal.decrease"
-
-    /// "Filters": the name of the button that opens the app's filters.
-    static var filtersWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Filters",
-            bundle: #bundle,
-            comment: "The name of the button above results that opens the filters people narrow them by."
-        )
-    }
 
     /// "3 applied": how many filters apply, in the form the number needs.
     static func appliedWords(_ count: Int) -> LocalizedStringResource {
