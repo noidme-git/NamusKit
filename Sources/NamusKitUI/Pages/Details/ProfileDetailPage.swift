@@ -141,14 +141,15 @@ struct ProfileScreen: View {
                 report: { _, _ in
                     // The sample has nowhere to send a report: the form says it went.
                 },
-                block: shows ? { connection.block() } : nil
-            ) {
-                if shows {
-                    Button(String("Hide Profile"), systemImage: "eye.slash") {
-                        connection.hide()
+                block: shows ? { connection.block() } : nil,
+                more: {
+                    if shows {
+                        Button(String("Hide Profile"), systemImage: "eye.slash") {
+                            connection.hide()
+                        }
                     }
                 }
-            }
+            )
         } empty: {
             ProfileRemovedState(removal: connection.removal, name: person.name) {
                 connection.restore()

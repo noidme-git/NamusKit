@@ -9,7 +9,8 @@ import Testing
 @MainActor
 struct ProfileDetailPageTests {
     private static let day: TimeInterval = 86_400
-    private let now = SamplePeople.moment
+    /// The moment the profile is drawn at.
+    let now = SamplePeople.moment
 
     /// The interest between the person viewing and the featured profile in `state`, as the page opened on its own
     /// keeps it.
@@ -86,82 +87,6 @@ struct ProfileDetailPageTests {
         #expect(connection.access(with: waiting).horoscope == .requested)
         let sent = ProfileConnection(.sent, now: now)
         #expect(sent.access(with: interest(.sent)).photos == .requested, "the sent state has asked for photos")
-    }
-
-    /// What the profile of `person` in `state` puts on the page, read off the views it builds: every word, its
-    /// contact details' included, and every photo it would load.
-    private func shown(
-        _ state: ProfileDetailState,
-        person: SampleProfile = SamplePeople.featured
-    ) -> (words: Set<String>, photos: Set<String>) {
-        let connection = ProfileConnection(state, person: person, now: now)
-        let interest = SampleRequest.interest(state, with: person.id, at: now)
-        let screen = ProfileScreen(connection, interest: .constant(interest)).body
-        let contact = ProfileContact(connection: .constant(connection), interest: interest).body
-        let words = WebsiteGallery.shownWords(in: screen) + WebsiteGallery.shownWords(in: contact)
-        return (Set(words), PageChecks.imageIDs(in: screen))
-    }
-
-    @Test("Until she accepts, nothing she keeps back reaches the page, and only the photo she shares; then it all does")
-    func privacy() {
-        let meera = SamplePeople.featured
-        let keptBack = [
-            meera.family.siblings, meera.family.homeTown, meera.horoscope.birthTime, meera.horoscope.birthPlace
-        ]
-        let contact = [meera.phone, meera.email]
-        for state in [ProfileDetailState.notSent, .sent, .received, .declined, .expired] {
-            let waiting = shown(state)
-            #expect(waiting.words.isDisjoint(with: keptBack + contact), "\(state)")
-            #expect(waiting.photos == ["u101-1"], "\(state): only the photo she shares")
-        }
-        let connected = shown(.accepted)
-        #expect(connected.words.isSuperset(of: keptBack))
-        #expect(connected.photos == ["u101-1", "u101-2", "u101-3", "u101-4"])
-        #expect(connected.words.isDisjoint(with: contact), "her contact shows only for one of the month's views")
-        #expect(meera.contact(isShown: true).allSatisfy { $0.value != .concealed })
-    }
-
-    @Test("Each person's family, horoscope and match are their own: Kabir's profile shows his, never Meera's")
-    func ownDetails() {
-        let people = SamplePeople.everyone
-        #expect(Set(people.map(\.horoscope.birthPlace)).count == people.count)
-        #expect(Set(people.map(\.family.homeTown)).count == people.count)
-        #expect(Set(people.map(\.horoscope.matchPoints)).count == people.count)
-        #expect(people.allSatisfy { $0.horoscope.matchPoints.count == SamplePeople.compatibilityAreas.count })
-        let kabir = SamplePeople.person("u102")
-        let meera = SamplePeople.featured
-        let words = shown(.accepted, person: kabir).words
-        func details(of person: SampleProfile) -> [String] {
-            [person.family.father, person.family.siblings, person.family.homeTown, person.horoscope.star,
-             person.horoscope.birthPlace]
-        }
-        #expect(words.isSuperset(of: details(of: kabir)))
-        #expect(words.isDisjoint(with: details(of: meera)))
-    }
-
-    @Test("A height is a length, written in the reader's own units for a person's height")
-    func heights() {
-        let meera = SamplePeople.featured
-        #expect(meera.height == Measurement(value: 163, unit: UnitLength.centimeters))
-        let american = SampleProfile.heightStyle.locale(Locale(identifier: "en_US"))
-        #expect(american.format(meera.height) == "5 ft, 4 in")
-        let german = SampleProfile.heightStyle.locale(Locale(identifier: "de_DE"))
-        #expect(german.format(meera.height) == "163 cm")
-    }
-
-    @Test("The watermark marks a photo she shares, and never one kept back, whose words and button stay clear")
-    func watermark() {
-        let meera = SamplePeople.featured
-        #expect(meera.isPhotoVisible(at: 0, access: .locked))
-        #expect(!meera.isPhotoVisible(at: 1, access: .locked))
-        #expect(meera.isPhotoVisible(at: 1, access: .unlocked))
-        #expect(!meera.isPhotoVisible(at: 4, access: .unlocked), "no photo there")
-        var onKeptBack = ProfileConnection(now: now)
-        onKeptBack.photo = 1
-        let interest = SampleRequest.interest(.notSent, with: meera.id, at: now)
-        let marked = WebsiteGallery.shownWords(in: ProfileScreen(onKeptBack, interest: .constant(interest)).body)
-        #expect(!marked.contains(SamplePeople.viewerID))
-        #expect(shown(.notSent).words.contains(SamplePeople.viewerID), "the photo she shares is marked")
     }
 
     @Test("Viewing her contact spends one of the month's views, once, and none before she's connected")
@@ -242,30 +167,6 @@ struct ProfileDetailPageTests {
                 .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
         )
         #expect(applied.count { $0 == RequestActionBarLook.summaryAccessibility } == bars)
-    }
-
-    @Test("The page draws the person's own match: each area, then their total, which it highlights")
-    func compatibility() throws {
-        let kabir = SamplePeople.person("u102")
-        #expect(kabir.compatibilityRows.map(\.id) == [
-            "Varna", "Vashya", "Tara", "Yoni", "Graha Maitri", "Gana", "Bhakoot", "Nadi", "total"
-        ])
-        #expect(SamplePeople.compatibilityTotalRow == 8)
-        func total(of person: SampleProfile) throws -> ViewAccessibility {
-            DataTableLook.rowAccessibility(
-                try #require(person.compatibilityRows.last),
-                columns: SamplePeople.compatibilityColumns,
-                highlightedColumn: nil,
-                isHighlighted: true,
-                isTappable: false
-            )
-        }
-        let applied = AppliedAccessibilityReading.values(
-            in: ProfileDetailPage(state: .accepted, person: kabir, now: now)
-                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
-        )
-        #expect(applied.contains(try total(of: kabir)))
-        #expect(!applied.contains(try total(of: SamplePeople.featured)), "never Meera's")
     }
 
     @Test("Each state is drawn under its template's phase, and nothing written carries a person's words", arguments: [
