@@ -24,9 +24,6 @@ struct NotificationSection: Identifiable, Equatable {
 /// The person's notifications, as the page keeps them: each entry, read or not, until it's deleted. A value the page
 /// keeps; every open, delete and Mark All as Read goes through it.
 struct NotificationFeed: Equatable {
-    /// How far back the Today section reaches: a day.
-    static let today: TimeInterval = 24 * 3_600
-
     /// Every entry, newest first.
     private(set) var entries: [SampleNotification]
     private var loadPhase = ContentPhase.loaded
@@ -57,14 +54,14 @@ struct NotificationFeed: Equatable {
         self.entries = entries
     }
 
-    /// The entries from the last day under Today, and the rest under Earlier, each newest first; a section with none
-    /// is left out.
-    var sections: [NotificationSection] {
+    /// The entries from today, as `calendar` counts days in its time zone, under Today, and the rest under Earlier,
+    /// each newest first; a section with none is left out. Last night's entries are Earlier, however recent.
+    func sections(in calendar: Calendar) -> [NotificationSection] {
         let newest = entries.sorted { $0.date > $1.date }
-        let cutoff = now.addingTimeInterval(-Self.today)
+        let today = newest.filter { calendar.isDate($0.date, inSameDayAs: now) }
         return [
-            NotificationSection(id: "Today", entries: newest.filter { $0.date > cutoff }),
-            NotificationSection(id: "Earlier", entries: newest.filter { $0.date <= cutoff })
+            NotificationSection(id: "Today", entries: today),
+            NotificationSection(id: "Earlier", entries: newest.filter { !today.contains($0) })
         ]
         .filter { !$0.entries.isEmpty }
     }
@@ -72,6 +69,15 @@ struct NotificationFeed: Equatable {
     /// How many entries are unread.
     var unreadCount: Int {
         entries.filter(\.isUnread).count
+    }
+
+    /// Whether Mark All as Read does anything: once the entries show, loaded or offline, while one is unread.
+    var canMarkAllRead: Bool {
+        guard unreadCount > 0 else { return false }
+        switch loadPhase {
+        case .loaded, .offline: return true
+        case .loading, .empty, .failed: return false
+        }
     }
 
     /// What the page shows: the entries, its empty state with none, or the load's phase.
@@ -93,22 +99,24 @@ struct NotificationFeed: Equatable {
         entries.removeAll { $0.id == id }
     }
 
-    /// Reads every entry.
+    /// Reads every entry, while the entries show.
     mutating func markAllRead() {
+        guard canMarkAllRead else { return }
         for index in entries.indices {
             entries[index].isUnread = false
         }
     }
 
-    /// Loads the notifications again, after a failure.
+    /// Loads the notifications again: after a failure, or a pull to refresh.
     mutating func reload() {
         loadPhase = .loaded
     }
 }
 
-/// What happened, newest first, under Today and Earlier: who or what each entry is about, its sentence, when, a
-/// picture where there's one, and a mark while it's unread. An entry opens what it's about: a person's profile, the
-/// requests, or the person's own profile. Mark All as Read is in the toolbar.
+/// What happened, newest first, under Today and Earlier, as the reader's calendar counts days: who or what each entry
+/// is about, its sentence, when, a picture where there's one, and a mark while it's unread. An entry opens what it's
+/// about: a person's profile, the requests, or the person's own profile. Mark All as Read is in the toolbar, while
+/// something shown is unread; pulling the list loads it again.
 ///
 /// It fills the list template with ``NotificationRow``s, each led by an ``Avatar`` with the person's photo where it
 /// may show, an ``AvatarStack`` for several people or an ``IconTile`` for the app's own news, and ``EmptyState``s for
@@ -117,6 +125,9 @@ struct NotificationsPage: View {
     @State private var feed: NotificationFeed
     @State private var opened: SampleNotificationTarget?
 
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
+
     /// The notifications in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
     /// switches to afresh, with `.id(state)`.
     init(state: NotificationsState, now: Date = .now) {
@@ -124,8 +135,8 @@ struct NotificationsPage: View {
     }
 
     var body: some View {
-        ListTemplate(phase: feed.phase) {
-            ForEach(feed.sections) { section in
+        ListTemplate(phase: feed.phase, refresh: reload) {
+            ForEach(feed.sections(in: zonedCalendar)) { section in
                 Section {
                     ForEach(section.entries) { entry in
                         NotificationsRow(entry: entry) {
@@ -159,16 +170,28 @@ struct NotificationsPage: View {
                 Button(String("Mark All as Read"), systemImage: "envelope.open") {
                     feed.markAllRead()
                 }
-                .disabled(feed.unreadCount == 0)
+                .disabled(!feed.canMarkAllRead)
             }
         }
         .navigationDestination(item: $opened) { target in
             switch target {
-            case .profile(let id, let state): ProfileDetailPage(state: state, person: SamplePeople.person(id))
+            case .profile(let id): ProfileDetailPage(person: SamplePeople.person(id))
             case .requests(let state): RequestsPage(state: state)
             case .ownProfile: ProfileEditPage(state: .editing)
             }
         }
+    }
+
+    /// The reader's calendar, counting days in their time zone.
+    private var zonedCalendar: Calendar {
+        var zoned = calendar
+        zoned.timeZone = timeZone
+        return zoned
+    }
+
+    /// Loads the notifications again, as a pull to refresh asks.
+    private func reload() {
+        feed.reload()
     }
 }
 

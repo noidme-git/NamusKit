@@ -10,11 +10,46 @@ import Testing
 struct NotificationsPageTests {
     private let now = SamplePeople.moment
 
-    @Test("The last day's entries show under Today and the rest under Earlier, newest first")
-    func sections() {
+    /// A calendar counting days in `zone`, as the page counts them in the reader's time zone.
+    private static func calendar(in zone: String) throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: zone))
+        return calendar
+    }
+
+    @Test("Today's entries show under Today, as the reader's calendar counts days, and the rest under Earlier")
+    func sections() throws {
+        // The sample's moment is twenty past six in the morning in Kolkata: Imran's and Tanvi's likes came twenty hours
+        // before, yesterday morning, so they're Earlier, however recent.
         let feed = NotificationFeed(.unread, now: now)
-        #expect(feed.sections.map(\.id) == ["Today", "Earlier"])
-        #expect(feed.sections.map { $0.entries.map(\.id) } == [["n1", "n2", "n3"], ["n4", "n5", "n6", "n7"]])
+        let kolkata = feed.sections(in: try Self.calendar(in: "Asia/Kolkata"))
+        #expect(kolkata.map(\.id) == ["Today", "Earlier"])
+        #expect(kolkata.map { $0.entries.map(\.id) } == [["n1", "n2"], ["n3", "n4", "n5", "n6", "n7"]])
+        // Fifty minutes after midnight in London, nothing came today.
+        let london = feed.sections(in: try Self.calendar(in: "Europe/London"))
+        #expect(london.map { $0.entries.map(\.id) } == [["n1", "n2", "n3", "n4", "n5", "n6", "n7"]])
+        #expect(london.map(\.id) == ["Earlier"])
+    }
+
+    @Test("Mark All as Read works only once the entries show, while one is unread", arguments: [
+        (NotificationsState.unread, true),
+        (.allRead, false),
+        (.empty, false),
+        (.offline, true),
+        (.failed, false),
+        (.loading, false)
+    ])
+    func markAllReadWhileShown(state: NotificationsState, canMark: Bool) {
+        var feed = NotificationFeed(state, now: now)
+        #expect(feed.canMarkAllRead == canMark)
+        let unread = feed.unreadCount
+        feed.markAllRead()
+        #expect(feed.unreadCount == (canMark ? 0 : unread), "it reads nothing it doesn't show")
+    }
+
+    @Test("Pulling the list loads the notifications again")
+    func pullToRefresh() {
+        #expect(PageChecks.pullsToRefresh(NotificationsPage(state: .unread, now: now).body))
     }
 
     @Test("Opening an entry reads it, and Mark All as Read reads every one")
@@ -29,15 +64,14 @@ struct NotificationsPageTests {
     }
 
     @Test("Deleting an entry takes it out; with none left, the page shows its empty state")
-    func deleting() {
+    func deleting() throws {
         var feed = NotificationFeed(.unread, now: now)
+        let kolkata = try Self.calendar(in: "Asia/Kolkata")
         feed.delete("n1")
-        #expect(feed.sections.first?.entries.map(\.id) == ["n2", "n3"])
-        for id in ["n2", "n3"] {
-            feed.delete(id)
-        }
-        #expect(feed.sections.map(\.id) == ["Earlier"], "a section with no entries goes")
-        for id in ["n4", "n5", "n6", "n7"] {
+        #expect(feed.sections(in: kolkata).first?.entries.map(\.id) == ["n2"])
+        feed.delete("n2")
+        #expect(feed.sections(in: kolkata).map(\.id) == ["Earlier"], "a section with no entries goes")
+        for id in ["n3", "n4", "n5", "n6", "n7"] {
             feed.delete(id)
         }
         #expect(feed.phase == .empty)
@@ -50,7 +84,7 @@ struct NotificationsPageTests {
 
     @Test("An entry's row offers Delete to VoiceOver, as its swipe does")
     func rowDelete() throws {
-        let entry = try #require(NotificationFeed(.unread, now: now).sections.first?.entries.first)
+        let entry = try #require(NotificationFeed(.unread, now: now).entries.first)
         var deleted = false
         let drawn = DrawnAccessibility(
             NotificationsRow(entry: entry) {} delete: { deleted = true }.frame(width: PageChecks.width)

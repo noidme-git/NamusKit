@@ -12,8 +12,8 @@ enum SampleNotificationSubject: Hashable {
 
 /// Where opening a notification takes the person using the app.
 enum SampleNotificationTarget: Hashable {
-    /// A person's profile, by identifier, where things stand between them.
-    case profile(String, ProfileDetailState)
+    /// A person's profile, by identifier, at the interest between them as the sample's requests have it.
+    case profile(String)
     /// The requests, in a state.
     case requests(RequestsState)
     /// The person's own profile, to edit.
@@ -48,10 +48,10 @@ extension SamplePeople {
         return [
             SampleNotification(id: "n1", subject: .person("u102"), sentence: "Kabir sent you interest.",
                                date: now.addingTimeInterval(-2 * hour), isUnread: true,
-                               target: .profile("u102", .received)),
+                               target: .profile("u102")),
             SampleNotification(id: "n2", subject: .person("u103"), sentence: "Nisha accepted your interest.",
                                date: now.addingTimeInterval(-6 * hour), isUnread: true,
-                               target: .profile("u103", .accepted)),
+                               target: .profile("u103")),
             SampleNotification(id: "n3", subject: .people(["u105", "u106"], total: 5),
                                sentence: "Tanvi, Imran and 3 others liked your photo.",
                                date: now.addingTimeInterval(-20 * hour), isUnread: true, thumbnail: ownPhoto,
@@ -60,7 +60,7 @@ extension SamplePeople {
                                sentence: "Your new photo was checked and now shows on your profile.",
                                date: now.addingTimeInterval(-2 * day), thumbnail: ownPhoto, target: .ownProfile),
             SampleNotification(id: "n5", subject: .person("u101"), sentence: "Meera viewed your profile.",
-                               date: now.addingTimeInterval(-3 * day), target: .profile("u101", .notSent)),
+                               date: now.addingTimeInterval(-3 * day), target: .profile("u101")),
             SampleNotification(id: "n6", subject: .person("u104"),
                                sentence: "Your interest to Arjun ran out. You can send it again.",
                                date: now.addingTimeInterval(-8 * day), target: .requests(.sent)),
