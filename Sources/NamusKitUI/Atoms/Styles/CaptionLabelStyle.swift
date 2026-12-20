@@ -21,8 +21,8 @@ import SwiftUI
 ///
 /// - Made of: the label's own icon and words, in the caption text role or a tone's text colour.
 /// - Used by: ``CallHeader``'s note, ``CartRow``'s price change, ``DeliveryCheck``'s errors, ``FormField``'s error,
-///   ``ProductCard``'s highlights and "In cart", ``SponsoredMark``, ``VariantPicker``'s "Choose one", and an app's
-///   message, review and post captions.
+///   ``ProductCard``'s highlights and "In cart", ``SponsoredMark``, ``VariantPicker``'s "Choose one",
+///   ``PromotionTile``'s "Applied", and an app's message, review and post captions.
 public struct CaptionLabelStyle: LabelStyle {
     /// The tone the label is drawn in; nil for the caption's quieter text colour.
     let tone: Tone?

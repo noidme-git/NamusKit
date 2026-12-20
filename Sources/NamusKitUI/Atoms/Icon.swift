@@ -27,6 +27,7 @@ import SwiftUI
 ///   ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``, ``InlineNotice``,
 ///   ``LocationLine``,
 ///   ``DisclosureRowStyle``,
+///   ``PromotionTile``,
 ///   ``MediaThumbnail``, ``OutcomeTemplate``, ``PermissionPrompt``, ``PhoneField``, ``PriceBreakdown``,
 ///   ``ProductCard``, ``ProductGallery``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``ReportForm``,
 ///   ``ReviewRow``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``,

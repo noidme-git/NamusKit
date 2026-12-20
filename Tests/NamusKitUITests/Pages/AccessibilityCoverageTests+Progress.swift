@@ -260,6 +260,9 @@ extension AccessibilityCoverageTests {
             productCard(offers: [.unsave], isSaved: true)
         case .productCardLoading:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .promotionTile, .promotionTileApplied, .promotionTileUnavailable:
+            // The system reads a card button by its content, the words in the order drawn, "dimmed" while disabled.
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .cartRow, .cartRowOutOfStock, .cartRowSaved:
             // A group: the words as one element, then the stepper, then each button as its own.
             .element(CartRowLook.wordsAccessibility)

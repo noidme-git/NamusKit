@@ -583,6 +583,7 @@ it's made of and what uses it.
 - ``ProductCardStyle``
 - ``SwiftUI/View/productCardStyle(_:)``
 - ``CartRow``
+- ``PromotionTile``
 - ``VariantPicker``
 - ``DeliveryCheck``
 - ``ReviewRow``

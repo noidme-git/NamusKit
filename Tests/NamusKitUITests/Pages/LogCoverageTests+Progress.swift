@@ -242,6 +242,7 @@ extension LogCoverageTests {
             .writes(.cartRow)
         case .reviewRow, .reviewRowReported:
             .writes(.reviewRow)
+        case .promotionTile, .promotionTileApplied, .promotionTileUnavailable: .writes(.promotionTile)
         }
     }
 }

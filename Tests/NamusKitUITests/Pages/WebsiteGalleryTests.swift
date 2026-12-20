@@ -263,6 +263,7 @@ extension WebsiteGalleryTests {
         "display.receiptRow", "display.receiptRowMember", "display.productCard", "display.productCardList",
         "display.productCardCompact", "display.productCardSoldOut", "display.productCardLoading", "display.cartRow",
         "display.cartRowSaved", "display.cartRowOutOfStock", "display.reviewRow", "display.reviewRowReported",
+        "display.promotionTile", "display.promotionTileApplied", "display.promotionTileUnavailable",
         "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
         "form.formFieldOverLimit", "form.formFieldSecure", "form.reportForm", "form.deliveryCheck",
         "form.deliveryCheckDeliverable", "form.deliveryCheckUnavailable",

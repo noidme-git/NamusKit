@@ -223,6 +223,7 @@ extension LogCoverageTests {
         case .expandableText: driveExpandableText(log)
         case .locationLine: driveLocationLine(log)
         case .disclosureRow: driveDisclosureRow(log)
+        case .promotionTile: drivePromotionTile(log)
         case .quantityStepper: driveQuantityStepper(log)
         case .rangeSlider: driveRangeSlider(log)
         case .chipGroup: driveChipGroup(log)
