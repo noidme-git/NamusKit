@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components that show and take content: ratings, tags, section headers, long words, facts,
-/// where things go, and rows that open.
+/// where things go, rows that open, and delivery promises.
 ///
 /// The gallery groups samples by what the component is about, not by the folder its code sits in: the rating picker,
 /// a control in `Molecules/Controls`, is here beside the tags and facts it's shown with on a product or a review, as
@@ -27,6 +27,9 @@ enum ContentSample: String, CaseIterable {
     case disclosureRow
     case disclosureRowExpanded
     case disclosureRowStyle
+    case deliveryPromiseLine
+    case deliveryPromiseLineCompact
+    case deliveryPromiseLineUnavailable
 }
 
 /// One of the content samples, drawn with the theme above it.
@@ -120,6 +123,49 @@ struct ContentSampleView: View {
             }
             .disclosureGroupStyle(DisclosureRowStyle())
             .frame(width: Self.width)
+        case .deliveryPromiseLine:
+            DeliveryPromiseSample(style: .full)
+                .frame(width: Self.width)
+        case .deliveryPromiseLineCompact:
+            DeliveryPromiseSample(style: .compact)
+                .frame(width: Self.width)
+        case .deliveryPromiseLineUnavailable:
+            DeliveryPromiseLine(
+                DeliveryEstimate(
+                    isDeliverable: false,
+                    title: Text(verbatim: "Not delivered to 744101"),
+                    notes: [Text(verbatim: "Try another address")]
+                )
+            )
+            .frame(width: Self.width)
         }
+    }
+}
+
+/// A delivery promise counted from when it first appears, so its cut-off counts down rather than passing: free
+/// delivery in two days, if ordered within 3 hours 20 minutes, or the fastest tomorrow, for a fee.
+private struct DeliveryPromiseSample: View {
+    let style: DeliveryPromiseLine.Style
+
+    @State private var start = Date.now
+
+    var body: some View {
+        let day: TimeInterval = 24 * 60 * 60
+        DeliveryPromiseLine(
+            DeliveryEstimate(
+                isDeliverable: true,
+                title: Text(verbatim: "Free delivery"),
+                arrival: start.addingTimeInterval(2 * day)...start.addingTimeInterval(2 * day),
+                cutoff: start.addingTimeInterval(200 * 60)
+            ),
+            alternative: DeliveryEstimate(
+                isDeliverable: true,
+                title: Text(verbatim: "Or fastest delivery"),
+                arrival: start.addingTimeInterval(day)...start.addingTimeInterval(day),
+                fee: Price(amount: 40, currencyCode: "INR")
+            ),
+            style: style,
+            cutoffTitle: Text(verbatim: "Order within")
+        )
     }
 }

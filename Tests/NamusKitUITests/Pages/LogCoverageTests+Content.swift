@@ -57,4 +57,28 @@ extension LogCoverageTests {
         PromotionTileLook.open(index: 2, events: PromotionTileEvents(log: log)) {}
         return [Written(.info, "opened index=2")]
     }
+
+    /// Draws a ``DeliveryPromiseLine`` full, with a cut-off still to come, then compact, then one that can't deliver,
+    /// and returns what it writes: how many options it shows and whether a cut-off shows, never a date, a fee or the
+    /// app's words.
+    static func driveDeliveryPromiseLine(_ log: Log) -> [Written] {
+        let words = Text(verbatim: appText)
+        // A cut-off that never passes, so the line shows it whenever the test runs.
+        let estimate = DeliveryEstimate(
+            isDeliverable: true,
+            title: words,
+            arrival: AccessibilityCoverageTests.moment...AccessibilityCoverageTests.moment,
+            cutoff: .distantFuture,
+            fee: Price(amount: 40, currencyCode: "INR"),
+            notes: [words]
+        )
+        _ = Stage(DeliveryPromiseLine(estimate, alternative: estimate, cutoffTitle: words).log(log))
+        _ = Stage(DeliveryPromiseLine(estimate, style: .compact, cutoffTitle: words).log(log))
+        _ = Stage(DeliveryPromiseLine(DeliveryEstimate(isDeliverable: false, title: words, notes: [words])).log(log))
+        return [
+            Written(.debug, "shown options=2 hasCutoff=true"),
+            Written(.debug, "shown options=1 hasCutoff=false"),
+            Written(.debug, "shown options=1 hasCutoff=false")
+        ]
+    }
 }

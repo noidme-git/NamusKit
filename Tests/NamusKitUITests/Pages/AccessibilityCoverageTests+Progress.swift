@@ -99,7 +99,30 @@ extension AccessibilityCoverageTests {
                 ),
                 target: PositionInputLook.target
             )
+        case .deliveryPromiseLine, .deliveryPromiseLineCompact, .deliveryPromiseLineUnavailable:
+            deliveryPromise
         }
+    }
+
+    /// A delivery promise line: one element, read by its words in the order drawn, whatever it shows; the cut-off's
+    /// time reads on focus, never aloud. The words are the sample's that can't deliver: the others' are worked out
+    /// from the moment they're drawn.
+    static var deliveryPromise: Reading {
+        .element(DeliveryPromiseLineLook.accessibility(
+            [DeliveryEstimate(
+                isDeliverable: false,
+                title: Text(verbatim: "Not delivered to 744101"),
+                notes: [Text(verbatim: "Try another address")]
+            )],
+            style: .full,
+            cutoffTitle: nil,
+            at: DeliveryPromiseLineLook.Moment(
+                now: moment,
+                calendar: calendar,
+                timeZone: utc,
+                locale: Locale(identifier: "en_IN")
+            )
+        ))
     }
 
     /// A rating picker of five stars named `title` at `rating`: the adjustable element, and the row inside it that

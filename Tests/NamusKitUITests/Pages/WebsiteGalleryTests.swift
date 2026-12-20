@@ -248,6 +248,7 @@ extension WebsiteGalleryTests {
         "progress.shipmentTimeline", "progress.shipmentTimelineDelivered",
         "content.factList", "content.factListCollapsed", "content.factRow", "content.factRowConcealed",
         "content.factRowEmphasized", "content.tagList", "content.tagListPlain",
+        "content.deliveryPromiseLine", "content.deliveryPromiseLineCompact", "content.deliveryPromiseLineUnavailable",
         "input.chipGroup", "input.chipGroupScrolling", "input.choiceGroup", "input.choiceGroupMultiple",
         "input.facetSectionCounts", "input.facetSectionToggle",
         "input.filterBar", "input.filterToken", "input.optionSearchList", "input.optionSearchListSingle",

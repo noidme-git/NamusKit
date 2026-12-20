@@ -26,6 +26,7 @@ extension AccessibilityCoverageTests {
     static let wordsDependOnTheMoment: Set<ComponentSample> = [
         .text(.countdown), .text(.countdownEndingSoon), .text(.countdownEnded),
         .text(.timestampRelative), .text(.timestampDate), .text(.timestampTime),
+        .content(.deliveryPromiseLine), .content(.deliveryPromiseLineCompact),
         .conversation(.timestampCompact), .conversation(.timestampDay), .conversation(.timestampLastSeen),
         .progress(.countdown), .progress(.countdownEndingSoon), .progress(.countdownEnded),
         .form(.cooldownButtonCooling)

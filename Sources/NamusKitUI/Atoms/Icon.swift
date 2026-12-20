@@ -28,6 +28,7 @@ import SwiftUI
 ///   ``LocationLine``,
 ///   ``DisclosureRowStyle``,
 ///   ``PromotionTile``,
+///   ``DeliveryPromiseLine``,
 ///   ``MediaThumbnail``, ``OutcomeTemplate``, ``PermissionPrompt``, ``PhoneField``, ``PriceBreakdown``,
 ///   ``ProductCard``, ``ProductGallery``, ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``ReportForm``,
 ///   ``ReviewRow``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``,

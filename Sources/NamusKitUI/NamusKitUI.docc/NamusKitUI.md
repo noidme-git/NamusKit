@@ -586,6 +586,7 @@ it's made of and what uses it.
 - ``PromotionTile``
 - ``VariantPicker``
 - ``DeliveryCheck``
+- ``DeliveryPromiseLine``
 - ``ReviewRow``
 
 ### Templates: lists and grids

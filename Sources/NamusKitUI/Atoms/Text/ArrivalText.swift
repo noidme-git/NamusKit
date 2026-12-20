@@ -17,7 +17,8 @@ import SwiftUI
 /// .arrival)")` reads "Arrives tomorrow". The view only draws, and writes nothing to the log: a date is never logged.
 ///
 /// - Made of: `Text` formatting the days with ``ArrivalFormatStyle``.
-/// - Used by: an app's order rows, delivery promises and tracking.
+/// - Used by: ``DeliveryPromiseLine``, which writes its arrivals in the same style, and an app's order rows and
+///   tracking.
 public struct ArrivalText: View {
     private let arrival: ClosedRange<Date>?
     private let namesDays: Bool
@@ -51,7 +52,12 @@ public struct ArrivalText: View {
     }
 
     /// The style the view writes in at `now`: at the start of its own line, so a named day takes a capital.
-    static func style(namesDays: Bool, now: Date, calendar: Calendar, timeZone: TimeZone) -> ArrivalFormatStyle {
+    nonisolated static func style(
+        namesDays: Bool,
+        now: Date,
+        calendar: Calendar,
+        timeZone: TimeZone
+    ) -> ArrivalFormatStyle {
         ArrivalFormatStyle(
             namesDays: namesDays,
             calendar: calendar,

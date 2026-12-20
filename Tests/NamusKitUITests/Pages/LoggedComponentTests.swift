@@ -55,6 +55,8 @@ enum LoggedComponent: String, CaseIterable {
     case disclosureRow
     /// ``PromotionTile``: a tap, by its place in the row.
     case promotionTile
+    /// ``DeliveryPromiseLine``: how many options it shows, and whether a cut-off shows with them.
+    case deliveryPromiseLine
     /// ``QuantityStepper``: steps, removes, a refused step, and each change of the quantity.
     case quantityStepper
     /// ``RangeSlider``: a thumb moved, and where its values settled.
@@ -271,6 +273,7 @@ enum LoggedComponent: String, CaseIterable {
         case .locationLine: LocationLineEvents.category
         case .disclosureRow: DisclosureRowEvents.category
         case .promotionTile: PromotionTileEvents.category
+        case .deliveryPromiseLine: DeliveryPromiseLineEvents.category
         case .quantityStepper: QuantityStepperEvents.category
         case .rangeSlider: RangeSliderEvents.category
         case .chipGroup: ChipGroupEvents.category

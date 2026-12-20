@@ -40,6 +40,8 @@ extension LogCoverageTests {
         case .locationLine, .locationLineStatuses: .writes(.locationLine)
         case .disclosureRow, .disclosureRowExpanded, .disclosureRowStyle: .writes(.disclosureRow)
         case .ratingPickerLabels: .writes(.ratingPicker)
+        case .deliveryPromiseLine, .deliveryPromiseLineCompact, .deliveryPromiseLineUnavailable:
+            .writes(.deliveryPromiseLine)
         }
     }
 

@@ -29,7 +29,7 @@ import SwiftUI
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
 ///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar``, ``OptionSearchList``, ``NotificationRow``,
 ///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``LocationLine``,
-///   ``DisclosureRowStyle``, ``PromotionTile`` and ``RatingPicker``'s words.
+///   ``DisclosureRowStyle``, ``PromotionTile``, ``DeliveryPromiseLine`` and ``RatingPicker``'s words.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set
