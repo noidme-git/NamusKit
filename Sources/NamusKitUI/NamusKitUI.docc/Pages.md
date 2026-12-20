@@ -73,13 +73,13 @@ done, a payment pending, each says so in words.
 
 ### Logging
 
-The shell writes under "ui.page": the page, its state, the theme's family and the appearance as it appears, each
-state and look it switches to, and the page going. It never writes a page's words, and never the accessibility
-settings it forces on, which can say something about a person's health. Their templates and components write what
-happens on pages, under their own categories. A page writes under "ui.page" only what a person does that no
-component writes for it, as an app writes its own actions: clearing every filter from the empty grid's button, with
-how many applied. The console is given the log at the root, outside the theme, as an app gives its log, so it holds
-every entry a page writes.
+The shell writes under "ui.page": the page, its state, the theme's family and the appearance as it appears, each state
+and look it switches to, and the page going. It never writes a page's words, and never the accessibility settings it
+forces on, which can say something about a person's health. Their templates and components write what happens on pages,
+under their own categories. A page writes under "ui.page" only what a person does that no component writes for it, as an
+app writes its own actions: clearing every filter from the empty grid's button, with how many applied, and choosing one
+of the requests' segments, by its place. The console is given the log at the root, outside the theme, as an app gives
+its log, so it holds every entry a page writes.
 
 ### The shop's pages
 
@@ -114,8 +114,10 @@ The next pages are a matchmaking app's: a deck of profiles to swipe through open
 requests between people, received, sent and accepted, and the notifications open the same profile; and a person
 edits their own. They hold to the same honesty, and keep people's privacy:
 
-- A photo or detail a person keeps back is concealed, and never reaches the screen until they let it; each kind of
-  request, for photos, family details, a horoscope or contact details, is asked for on its own.
+- A photo or detail a person keeps back is concealed, and never reaches the screen until they let it. On a profile,
+  photos, family details and a horoscope are each asked for on their own, and show once an interest between the two
+  is accepted, which connects them; contact details aren't asked for. In the requests, each request is answered in
+  its own row, and answering one opens nothing else.
 - Photos shown to someone carry that viewer's member ID as a watermark.
 - Contact details show only once two people are connected, and each view spends one of the month's real
   allowance, which the page shows with when it renews.

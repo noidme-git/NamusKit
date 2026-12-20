@@ -4,9 +4,9 @@ import SwiftUI
 
 extension LogCoverageTests {
     /// What one of the pages' samples writes: through the template it fills, or the organism that is the whole page,
-    /// such as the media viewer, in the state the gallery draws. A page adds entries of its own only for a button no
-    /// component writes, such as the empty grid's Clear Filters, which its own test checks; its shell writes the rest
-    /// of "ui.page", and the shell isn't a sample (see ``drivePage(_:)``).
+    /// such as the media viewer, in the state the gallery draws. A page adds entries of its own only for a control no
+    /// component writes, such as the empty grid's Clear Filters or the requests' segments, which its own test checks;
+    /// its shell writes the rest of "ui.page", and the shell isn't a sample (see ``drivePage(_:)``).
     static func pageDuty(of sample: PageSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .productGrid: .writes(.gridTemplate)
