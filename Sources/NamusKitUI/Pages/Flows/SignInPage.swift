@@ -69,15 +69,15 @@ struct SignInDraft: Equatable {
         }
     }
 
-    /// Whether the number is a mobile number for the calling code: its count of digits, and nothing else.
+    /// Whether the number is a mobile number for the calling code: its digits, as many as the code's numbers take,
+    /// starting with one they may.
     var isNumberValid: Bool {
-        number.count == SampleCallingCodes.numberLength(of: callingCode)
-            && number.allSatisfy { $0.isASCII && $0.isNumber }
+        SampleCallingCodes.mobileNumber(after: callingCode).accepts(number)
     }
 
     /// The number with its calling code, as the code step says where the code went.
     var fullNumber: String {
-        "\(SampleCallingCodes.title(of: callingCode)) \(number)"
+        SampleCallingCodes.fullNumber(number, after: callingCode)
     }
 
     /// Checks `step` as the sample's server does at `now`: a number the code takes sends a code, with a wait before
@@ -147,8 +147,7 @@ struct SignInPage: View {
                     isChoosingCode = true
                 }
                 if draft.refusal == .invalidIdentifier {
-                    let digits = SampleCallingCodes.numberLength(of: draft.callingCode)
-                    Text(verbatim: "Enter a \(digits)-digit mobile number.")
+                    Text(verbatim: SampleCallingCodes.mobileNumber(after: draft.callingCode).message)
                         .textRole(.danger)
                 }
             }

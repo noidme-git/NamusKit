@@ -45,13 +45,51 @@ struct ProfileEditPageTests {
         #expect(ProfileDraft.aboutLimit == 300)
     }
 
-    @Test("A mobile number is ten digits, the first six to nine")
-    func phoneNumbers() {
-        #expect(ProfileDraft.isMobileNumber("9000000100"))
-        #expect(ProfileDraft.isMobileNumber("6123456789"))
-        #expect(!ProfileDraft.isMobileNumber("5123456789"))
-        #expect(!ProfileDraft.isMobileNumber("900000010"))
-        #expect(!ProfileDraft.isMobileNumber("90000a0100"))
+    @Test("A mobile number takes its calling code's shape, and the message says that shape", arguments: [
+        (91, "9000000100", true),
+        (91, "6123456789", true),
+        (91, "5123456789", false),
+        (91, "90000", false),
+        (91, "90000a0100", false),
+        (65, "81234567", true),
+        (65, "91234567", true),
+        (65, "61234567", false),
+        (65, "9000000100", false),
+        (971, "501234567", true),
+        (971, "601234567", false)
+    ])
+    func phoneNumbers(code: Int, number: String, isValid: Bool) throws {
+        var draft = ProfileDraft(.editing)
+        draft.fields.callingCode = try #require(SampleCallingCodes.all.first { $0.number == code })
+        draft.fields.phone = number
+        #expect(draft.isPhoneValid == isValid)
+        #expect(draft.error(for: .phone)?.reason == (isValid ? nil : .format))
+    }
+
+    @Test("What a form says of a number that doesn't fit names its own code's length and first digits")
+    func phoneMessages() {
+        let messages = SampleCallingCodes.all.map { SampleCallingCodes.mobileNumber(after: $0).message }
+        #expect(messages == [
+            "Enter a mobile number of 10 digits, starting with 6, 7, 8 or 9.",
+            "Enter a mobile number of 9 digits, starting with 5.",
+            "Enter a mobile number of 8 digits, starting with 8 or 9."
+        ])
+    }
+
+    @Test("The dialog names each code's region in the reader's language, the code kept left to right in Arabic too")
+    func callingCodeTitles() throws {
+        let english = SampleCallingCodes.all.map { SampleCallingCodes.title(of: $0, in: Locale(identifier: "en")) }
+        #expect(english == [
+            "India \u{2066}+91\u{2069}",
+            "United Arab Emirates \u{2066}+971\u{2069}",
+            "Singapore \u{2066}+65\u{2069}"
+        ])
+        let arabic = Locale(identifier: "ar")
+        let india = try #require(SampleCallingCodes.all.first)
+        let title = SampleCallingCodes.title(of: india, in: arabic)
+        let name = try #require(arabic.localizedString(forRegionCode: "IN"))
+        #expect(title.hasPrefix(name))
+        #expect(title.hasSuffix("\u{2066}+" + 91.formatted(.number.grouping(.never).locale(arabic)) + "\u{2069}"))
     }
 
     @Test("Interests stop at five: the limit state has all five chosen")
@@ -92,6 +130,27 @@ struct ProfileEditPageTests {
         #expect(failed.phase == .failed)
         failed.reload()
         #expect(failed.phase == .loaded)
+    }
+
+    @Test("Before the profile loads there's no Save: a save keeps nothing, and the page gives no bar to start one",
+          arguments: [
+              (ProfileEditState.editing, true),
+              (.failed, false),
+              (.loading, false)
+          ])
+    func saveOnceLoaded(state: ProfileEditState, saves: Bool) {
+        var draft = ProfileDraft(state)
+        draft.fields.about = "Weekend potter."
+        #expect(draft.canSave == saves)
+        if saves {
+            #expect(throws: Never.self) { try draft.save() }
+            #expect(!draft.hasChanges)
+        } else {
+            #expect(throws: ProfileDraft.SaveError.self) { try draft.save() }
+            #expect(draft.hasChanges, "\(state): nothing saved")
+        }
+        let bar = ProfileEditPage.saveBar(for: ProfileDraft(state), form: FormProxy(isSaving: false) {})
+        #expect(WebsiteGallery.shownWords(in: bar) == (saves ? ["Save"] : []))
     }
 
     @Test("Each state is drawn under its template's phase, and nothing written carries what was typed", arguments: [

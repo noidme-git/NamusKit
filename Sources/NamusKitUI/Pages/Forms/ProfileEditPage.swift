@@ -55,7 +55,7 @@ struct ProfileDraft: Equatable {
         var hasPhoto = true
     }
 
-    /// A save the sample's server refused.
+    /// A save the sample's server refused, or one tried before the profile loaded.
     struct SaveError: Error {}
 
     /// The most characters a name takes.
@@ -103,9 +103,12 @@ struct ProfileDraft: Equatable {
         }
     }
 
-    /// Whether `number` reads as an Indian mobile number: ten digits, the first six to nine.
-    static func isMobileNumber(_ number: String) -> Bool {
-        number.count == 10 && number.allSatisfy { $0.isASCII && $0.isNumber } && "6789".contains(number.prefix(1))
+    /// Whether the form shows, for Save to save it: once the profile loaded, and while offline with what it last had.
+    var canSave: Bool {
+        switch phase {
+        case .loaded, .offline: true
+        case .loading, .empty, .failed: false
+        }
     }
 
     /// Whether the form holds anything not saved yet.
@@ -113,9 +116,14 @@ struct ProfileDraft: Equatable {
         fields != saved
     }
 
-    /// Whether the number reads as a mobile number.
+    /// What a mobile number takes after the calling code chosen.
+    var mobileNumber: SampleCallingCodes.MobileNumber {
+        SampleCallingCodes.mobileNumber(after: fields.callingCode)
+    }
+
+    /// Whether the number reads as a mobile number after the calling code chosen.
     var isPhoneValid: Bool {
-        Self.isMobileNumber(fields.phone)
+        mobileNumber.accepts(fields.phone)
     }
 
     /// The fields in error, in the form's order, with what's wrong with each.
@@ -135,7 +143,7 @@ struct ProfileDraft: Equatable {
         case .about where fields.about.count > Self.aboutLimit:
             ValidationMessage(String("Use \(Self.aboutLimit) characters or fewer."), reason: .tooLong)
         case .phone where !isPhoneValid:
-            ValidationMessage(String("Enter a 10-digit mobile number."), reason: .format)
+            ValidationMessage(mobileNumber.message, reason: .format)
         default:
             nil
         }
@@ -151,11 +159,10 @@ struct ProfileDraft: Equatable {
         fields.hasPhoto = true
     }
 
-    /// Keeps what the form holds as saved; throws where the sample's server refuses it, keeping the changes.
+    /// Keeps what the form holds as saved; throws where the sample's server refuses it, or before the profile loaded,
+    /// keeping the changes.
     mutating func save() throws {
-        if savingFails {
-            throw SaveError()
-        }
+        guard canSave, !savingFails else { throw SaveError() }
         saved = fields
     }
 
@@ -170,8 +177,8 @@ struct ProfileDraft: Equatable {
 ///
 /// It fills the form template with an ``Avatar`` made editable, whose button offers to remove the photo after asking;
 /// ``FormField``s with their limits and errors; a ``ChipGroup`` that stops at five; a ``PhoneField`` whose calling
-/// code is chosen in a dialog; a toggle in the ``SelectionMarkToggleStyle``; and an ``ActionBar`` that saves. Leaving
-/// with changes not saved asks first, as the template does.
+/// code is chosen in a dialog; a toggle in the ``SelectionMarkToggleStyle``; and an ``ActionBar`` that saves, once the
+/// profile loaded. Leaving with changes not saved asks first, as the template does.
 struct ProfileEditPage: View {
     @State private var draft: ProfileDraft
     @State private var isEditingPhoto = false
@@ -240,12 +247,10 @@ struct ProfileEditPage: View {
             } footer: {
                 Text(verbatim: draft.isPhoneValid
                     ? "No one sees your number unless you turn this on."
-                    : "Enter a 10-digit mobile number.")
+                    : draft.mobileNumber.message)
             }
         } bar: { form in
-            ActionBar(primary: BarAction(String("Save"), systemImage: "checkmark") {
-                form.save()
-            })
+            Self.saveBar(for: draft, form: form)
         } failure: {
             EmptyState(
                 failure: Text(verbatim: "Couldn't load your profile"),
@@ -273,6 +278,17 @@ struct ProfileEditPage: View {
                 : "Add the sample's photo back to your profile.")
         }
         .sampleCallingCodeDialog(isPresented: $isChoosingCode, selection: $draft.fields.callingCode)
+    }
+
+    /// The bar that saves `draft` through `form`'s Save, once the profile loaded; none before, as there's nothing to
+    /// save yet.
+    @ViewBuilder
+    static func saveBar(for draft: ProfileDraft, form: FormProxy) -> some View {
+        if draft.canSave {
+            ActionBar(primary: BarAction(String("Save"), systemImage: "checkmark") {
+                form.save()
+            })
+        }
     }
 }
 

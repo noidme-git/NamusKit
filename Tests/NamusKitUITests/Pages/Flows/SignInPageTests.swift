@@ -43,11 +43,13 @@ struct SignInPageTests {
         #expect(SignInDraft.resendWait == 30)
     }
 
-    @Test("Each calling code takes its own count of digits, and only digits", arguments: [
+    @Test("Each calling code takes its own count of digits, starting with its own, and only digits", arguments: [
         (91, "9000000100", true),
         (91, "900000010", false),
         (971, "501234567", true),
+        (971, "601234567", false),
         (65, "81234567", true),
+        (65, "61234567", false),
         (65, "9000000100", false),
         (91, "90000a0100", false)
     ])
