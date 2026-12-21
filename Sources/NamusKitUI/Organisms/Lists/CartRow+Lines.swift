@@ -1,0 +1,61 @@
+import SwiftUI
+
+/// A cart row's words: everything its line says, from the leading edge, in the order VoiceOver reads them as the row's
+/// one element of words.
+///
+/// The name; the options, unless their chip shows them; the price; the stock where it isn't plainly in stock; how the
+/// price changed since the line was added; and, among an order's lines, why the line can't be chosen. Each shows only
+/// where the app gives it. Among an order's lines, which say nothing about buying, the stock and the price's change
+/// stay out.
+///
+/// None of its parts is an element or an action of its own, and none writes to the log.
+struct CartRowWords: View {
+    /// What the row shows.
+    let line: CartLine
+    /// The space between its lines.
+    let spacing: CGFloat
+    /// Whether the options show among the words: they do unless their chip shows them.
+    let showsDetails: Bool
+    /// Whether the words say what buying the line needs: its stock and its price's change. Among an order's lines,
+    /// they don't.
+    let showsBuying: Bool
+    /// Why the line can't be chosen among an order's lines, shown last; nil where it can be, or the row isn't choosing.
+    let reason: Text?
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            line.title
+                .textRole(.body)
+                .lineLimit(theme.stacksContent ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
+            if showsDetails, let details = line.details {
+                details
+                    .textRole(.secondary)
+                    .lineLimit(theme.labelLineLimit)
+            }
+            if let price = line.price {
+                PriceLabel(price, original: line.originalPrice)
+            }
+            if showsBuying, line.stock.resolved != .inStock {
+                StockStatusText(line.stock)
+            }
+            if showsBuying, let change = CartRowLook.priceChange(of: line) {
+                Label {
+                    Text(CartRowLook.priceChangeWords(change, style: PriceFormat.shownStyle(for: change.previous)))
+                } icon: {
+                    Icon(systemImage: change.systemImage, coloring: .inherited)
+                }
+                .labelStyle(CaptionLabelStyle(tone: change.tone))
+                .viewAccessibility(CartRowLook.priceChangeAccessibility(change))
+            }
+            if let reason {
+                reason
+                    .textRole(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

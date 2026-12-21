@@ -20,6 +20,11 @@ enum CartRowPlacement {
         if case .choosing = self { true } else { false }
     }
 
+    /// Why the line can't be chosen among an order's lines; nil where it can be, or the line isn't among them.
+    var reason: Text? {
+        if case .choosing(_, let reason) = self { reason } else { nil }
+    }
+
     /// Whether the line is chosen in the cart; nil where it can't be chosen there, or isn't in the cart.
     var isSelected: Binding<Bool>? {
         if case .cart(let cart) = self { cart.isSelected } else { nil }

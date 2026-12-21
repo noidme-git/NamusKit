@@ -148,8 +148,14 @@ public struct CartRow: View {
         let variant = CartRowLook.variantChip(details: line.details, changesVariant: placement.onChangeVariant != nil)
         choosable(events: events) {
             layout(metrics: metrics, events: events) {
-                words(metrics: metrics, showsDetails: variant == nil)
-                    .viewAccessibility(CartRowLook.wordsAccessibility)
+                CartRowWords(
+                    line: line,
+                    spacing: metrics.spacing,
+                    showsDetails: variant == nil,
+                    showsBuying: !placement.isChoosing,
+                    reason: placement.reason
+                )
+                .viewAccessibility(CartRowLook.wordsAccessibility)
                 if let variant, let onChangeVariant = placement.onChangeVariant {
                     CartRowVariantChip(details: variant) {
                         CartRowLook.changeVariant(id: line.id, events: events, handler: onChangeVariant)
@@ -236,43 +242,6 @@ public struct CartRow: View {
             .clipped()
             .hearsLoadedImage($photoStage)
             .viewAccessibility(CartRowLook.photoAccessibility(photoStage))
-    }
-
-    /// The row's words, from the leading edge: the name, the options unless their chip shows them, `showsDetails`, the
-    /// price, the stock where it isn't plainly in stock, and how the price changed.
-    private func words(metrics: CartRowMetrics, showsDetails: Bool) -> some View {
-        VStack(alignment: .leading, spacing: metrics.spacing) {
-            line.title
-                .textRole(.body)
-                .lineLimit(theme.stacksContent ? nil : 2)
-                .fixedSize(horizontal: false, vertical: true)
-            if showsDetails, let details = line.details {
-                details
-                    .textRole(.secondary)
-                    .lineLimit(theme.labelLineLimit)
-            }
-            if let price = line.price {
-                PriceLabel(price, original: line.originalPrice)
-            }
-            if !placement.isChoosing, line.stock.resolved != .inStock {
-                StockStatusText(line.stock)
-            }
-            if !placement.isChoosing, let change = CartRowLook.priceChange(of: line) {
-                Label {
-                    Text(CartRowLook.priceChangeWords(change, style: PriceFormat.shownStyle(for: change.previous)))
-                } icon: {
-                    Icon(systemImage: change.systemImage, coloring: .inherited)
-                }
-                .labelStyle(CaptionLabelStyle(tone: change.tone))
-                .viewAccessibility(CartRowLook.priceChangeAccessibility(change))
-            }
-            if case .choosing(_, let reason?) = placement {
-                reason
-                    .textRole(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The stepper, or "Move to cart", then "Save for later" and "Remove", wrapping where they don't fit, each its own
