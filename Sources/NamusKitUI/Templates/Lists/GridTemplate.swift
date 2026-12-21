@@ -159,8 +159,8 @@ private struct GridTemplateCards<Items: View, Filters: View, Header: View>: View
     }
 }
 
-/// What stands for a grid's cards while they load: in the grid's columns, a square block and two lines of blocks
-/// for each card, the second line half as long, for three rows of cards.
+/// What stands for a grid's cards while they load: in the grid's columns, a ``PlaceholderCard`` for each card, for
+/// three rows of cards.
 private struct GridTemplatePlaceholder: View {
     let arrangement: TemplateArrangement
 
@@ -169,15 +169,7 @@ private struct GridTemplatePlaceholder: View {
     var body: some View {
         LazyVGrid(columns: GridTemplateLook.columns(arrangement), alignment: .leading, spacing: arrangement.gutter) {
             ForEach(0..<(arrangement.gridColumns * GridTemplateLook.placeholderRows), id: \.self) { _ in
-                VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-                    SkeletonBlock(height: GridTemplateLook.cardWidth(arrangement))
-                    SkeletonBlock()
-                    HStack(spacing: 0) {
-                        SkeletonBlock()
-                        Spacer(minLength: 0)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
+                PlaceholderCard(side: GridTemplateLook.cardWidth(arrangement))
             }
         }
         .padding(.horizontal, arrangement.margin)

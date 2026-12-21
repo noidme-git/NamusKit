@@ -30,33 +30,6 @@ enum FindBarLook {
         }
     }
 
-    /// How many matches there are, in bands, as the log writes it: never the exact count of what the words found.
-    enum MatchBand: String, Hashable, Sendable, CaseIterable, CustomStringConvertible {
-        /// No matches.
-        case none
-        /// One match.
-        case one
-        /// From 2 to 9.
-        case few
-        /// 10 or more.
-        case many
-
-        /// The band of `total` matches.
-        init(_ total: Int) {
-            switch total {
-            case ...0: self = .none
-            case 1: self = .one
-            case 2...9: self = .few
-            default: self = .many
-            }
-        }
-
-        /// The band in a word, as the log writes it.
-        var description: String {
-            rawValue
-        }
-    }
-
     /// How a step to the next match was asked for.
     enum StepSource: String, Hashable, Sendable, CustomStringConvertible {
         /// The down button, or its keyboard shortcut.
@@ -180,12 +153,12 @@ struct FindBarEvents: ShowingEvents {
     }
 
     /// The bar appeared, with `band` matches.
-    func appeared(_ band: FindBarLook.MatchBand) {
+    func appeared(_ band: CountBand) {
         matches(band)
     }
 
     /// The band of how many matches there are changed to `band`.
-    func changed(_ band: FindBarLook.MatchBand) {
+    func changed(_ band: CountBand) {
         matches(band)
     }
 
@@ -193,7 +166,7 @@ struct FindBarEvents: ShowingEvents {
     func disappeared() {}
 
     /// Writes the band of how many matches there are.
-    private func matches(_ band: FindBarLook.MatchBand) {
+    private func matches(_ band: CountBand) {
         log.debug("matches band=\(public: band)")
     }
 

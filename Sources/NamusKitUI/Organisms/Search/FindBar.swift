@@ -110,7 +110,7 @@ public struct FindBar: View {
         }
         .padding(spacing)
         .surface(.bar)
-        .logsShowing(FindBarLook.MatchBand(position.total), as: FindBarEvents.self)
+        .logsShowing(CountBand(position.total), as: FindBarEvents.self)
         .onChange(of: position) { old, new in
             FindBarLook.announce(from: old, to: new, locale: locale, announcer: announcer)
         }

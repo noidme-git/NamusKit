@@ -72,7 +72,7 @@ struct FindBarTests {
 
     @Test("How many matches there are is written at debug in bands, as it appears and as the band changes")
     func bands() {
-        let bands = [-3, 0, 1, 2, 9, 10, 400].map(Look.MatchBand.init)
+        let bands = [-3, 0, 1, 2, 9, 10, 400].map(CountBand.init)
         #expect(bands == [.none, .none, .one, .few, .few, .many, .many])
         let log = ComponentLog()
         let stage = Stage(Self.bar(total: 12).log(log.log))
