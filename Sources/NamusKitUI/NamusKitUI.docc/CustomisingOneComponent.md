@@ -36,7 +36,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``PageIndicator`` | ``PageIndicatorTokens`` | Spacing, the dots' size, the current page's tone, how many dots show at most |
 | ``PhoneField`` | ``PhoneFieldTokens`` | The calling code's tone, the space between the code and the number |
 | ``QuantityStepper`` | ``QuantityStepperTokens`` | The buttons' control size, the number's text role, spacing |
-| ``RangeSlider`` | ``RangeSliderTokens`` | The filled track's tone, whether the values show, the space between the values and the track |
+| ``RangeSlider`` | ``RangeSliderTokens`` | The filled track's tone, whether the values show, the space between the values and the track, how much a thumb grows while dragged |
 | ``RatingIndicator`` | ``RatingIndicatorTokens`` | The symbol and its tone, spacing |
 | ``RatingPicker`` | ``RatingPickerTokens`` | Spacing, the symbols' size, the chosen symbols' tone |
 | ``ScaleIndicator`` | ``ScaleIndicatorTokens`` | The marker's tone and size, the words' text role, the space between the line and the words |

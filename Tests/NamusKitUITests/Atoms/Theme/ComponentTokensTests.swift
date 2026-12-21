@@ -233,4 +233,13 @@ struct ComponentTokensTests {
         #expect(theme.overriddenNames == ["watermark", "stepMarker", "filledTrack"])
     }
 
+    @Test("A range slider's dragging scale merges with its other values, the nearer layer's winning")
+    func draggingScaleMerges() {
+        let theme = RangeSliderTokens(tone: .success, draggingScale: 1.2)
+        #expect(theme.overridden(by: RangeSliderTokens(draggingScale: 1.3)) == RangeSliderTokens(
+            tone: .success,
+            draggingScale: 1.3
+        ))
+        #expect(theme.overridden(by: RangeSliderTokens(showsValues: false)).draggingScale == 1.2)
+    }
 }

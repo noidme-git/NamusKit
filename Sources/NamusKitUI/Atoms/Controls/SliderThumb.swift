@@ -5,10 +5,10 @@ import SwiftUI
 /// It's drawn on the theme's ``SurfaceRole/floatingControl`` surface, in the shape of the theme's square controls: a
 /// circle where controls are capsules. Where that surface isn't Liquid Glass, the surface gives it an edge in the
 /// palette's outline colour, at least a point wide, so it stands out at 3:1 on any background. While dragged, it rises
-/// a level where the theme shows height and grows a little where it settles as the kit's buttons do; Liquid Glass
-/// answers the touch itself. Disabled, as `.disabled(true)` makes it, its glass turns neutral. Its size follows the
-/// control size and the theme's density, 28 points across at the regular ones; it grows with Dynamic Type, up to half
-/// as large again, and takes touches over at least ``HitArea/minimumSize``.
+/// a level where the theme shows height and grows by the scale its slider gives it, where it settles as the kit's
+/// buttons do; Liquid Glass answers the touch itself. Disabled, as `.disabled(true)` makes it, its glass turns
+/// neutral. Its size follows the control size and the theme's density, 28 points across at the regular ones; it grows
+/// with Dynamic Type, up to half as large again, and takes touches over at least ``HitArea/minimumSize``.
 ///
 /// ```swift
 /// SliderThumb(isDragging: isDragging)
@@ -20,12 +20,17 @@ import SwiftUI
 /// writes nothing to the log; the slider writes what people do.
 struct SliderThumb: View {
     private let isDragging: Bool
+    private let draggingScale: CGFloat
 
     /// Creates a thumb.
     ///
-    /// - Parameter isDragging: Whether a person is dragging it.
-    init(isDragging: Bool = false) {
+    /// - Parameters:
+    ///   - isDragging: Whether a person is dragging it.
+    ///   - draggingScale: How large it grows while dragged, as a scale of its size: the slider's, which keeps it at 1
+    ///     or more; ``SliderMetrics/draggingScale`` by default.
+    init(isDragging: Bool = false, draggingScale: CGFloat = SliderMetrics.draggingScale) {
         self.isDragging = isDragging
+        self.draggingScale = draggingScale
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -42,6 +47,7 @@ struct SliderThumb: View {
             .surface(request, in: shape)
             .scaleEffect(SliderThumbLook.scale(
                 isDragging: isDragging,
+                draggingScale: draggingScale,
                 drawsGlass: theme.drawsGlass(for: .floatingControl),
                 motion: theme.motion
             ))
@@ -68,10 +74,15 @@ enum SliderThumbLook {
         )
     }
 
-    /// How large the thumb is drawn: grown while dragged where the theme's motion settles controls and the surface
-    /// isn't Liquid Glass, which answers the touch itself; else its own size.
-    static func scale(isDragging: Bool, drawsGlass: Bool, motion: Theme.MotionStyle) -> CGFloat {
-        isDragging && !drawsGlass && motion.settlesPressedControls ? SliderMetrics.draggingScale : 1
+    /// How large the thumb is drawn: grown by `draggingScale` while dragged where the theme's motion settles controls
+    /// and the surface isn't Liquid Glass, which answers the touch itself; else its own size.
+    static func scale(
+        isDragging: Bool,
+        draggingScale: CGFloat,
+        drawsGlass: Bool,
+        motion: Theme.MotionStyle
+    ) -> CGFloat {
+        isDragging && !drawsGlass && motion.settlesPressedControls ? draggingScale : 1
     }
 }
 
