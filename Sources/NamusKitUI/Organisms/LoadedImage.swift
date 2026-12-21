@@ -43,6 +43,7 @@ import SwiftUI
 ///   ``CollectionCard``,
 ///   ``CategoryTile``,
 ///   ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
+///   ``MediaViewer``,
 ///   ``PhotoSlotGrid``,
 ///   ``ProfilePhotoGallery``, ``ProfileTile``, ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s
 ///   items, ``SwatchPicker``'s image swatches,
