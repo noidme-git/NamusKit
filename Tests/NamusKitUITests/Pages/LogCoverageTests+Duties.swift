@@ -63,6 +63,7 @@ extension LogCoverageTests {
         case timestampLine, callHeader, participantTile
         case scaleIndicator
         case textButtonStyle
+        case buttonLoading
 
         /// Why it writes nothing.
         var reason: String {
@@ -187,6 +188,9 @@ extension LogCoverageTests {
             case .textButtonStyle:
                 "TextButtonStyle only draws a button as its words in a tone; the action the app or the owning "
                     + "component gives the button writes the tap."
+            case .buttonLoading:
+                "buttonLoading(_:) only shows that the app is working on a button's action; the action writes what it "
+                    + "does."
             }
         }
     }

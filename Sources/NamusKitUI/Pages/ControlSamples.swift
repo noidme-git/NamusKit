@@ -18,6 +18,7 @@ enum ControlSample: String, CaseIterable {
     case symbolToggleDisabled
     case capacityGauge
     case ringGauge
+    case buttonLoading
     case codeCharacterBox
     case segmentedRing
     case segmentedRingDifferentiated
@@ -170,6 +171,11 @@ struct ControlSampleView: View {
                 .gaugeStyle(.ring(tone: .success))
                 .controlSize(.large)
             }
+        case .buttonLoading:
+            // Waiting on the app: a spinner in the symbol's place, the words where they were.
+            Button { } label: { Label { Text(verbatim: "Use my location") } icon: { Image(systemName: "location") } }
+                .buttonStyle(.primary)
+                .buttonLoading(true)
         case .codeCharacterBox:
             HStack(spacing: theme.spacing.small) {
                 CodeCharacterBox(character: "4", alphabet: .digits)

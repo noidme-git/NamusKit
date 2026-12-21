@@ -24,14 +24,16 @@ import SwiftUI
 /// ```
 ///
 /// Its shape, padding, edge and motion come from the theme: a capsule or a rounded rectangle, padded for the theme's
-/// density. Pressed, it dims and settles a little (only dims with Reduce Motion); disabled, it turns neutral. It takes
-/// taps over at least ``HitArea/minimumSize`` in each direction.
+/// density. Pressed, it dims and settles a little (only dims with Reduce Motion); disabled, it turns neutral; loading
+/// (``SwiftUI/View/buttonLoading(_:)``), a spinner takes its symbol's place. It takes taps over at least
+/// ``HitArea/minimumSize`` in each direction.
 ///
 /// VoiceOver reads the button as the system does, by its label, as a button, and Voice Control answers to the label's
 /// words. The style only draws, and writes nothing to the log: the button's action writes what it does. Don't give a
 /// screen more than one: it's the main action, and the actions beside it are ``SecondaryButtonStyle``'s.
 ///
-/// - Made of: the tone's fill and content colour, in the theme's button shape and padding.
+/// - Made of: the tone's fill and content colour, in the theme's button shape and padding, and the system's spinner
+///   while it loads.
 /// - Used by: ``SecurityCodeCard``'s Mark as verified, ``ActionBar``'s main action, such as ``PermissionPrompt``'s
 ///   Continue and Open Settings, ``CelebrationOverlay``'s first action, ``EmptyState``'s retry, ``LockTemplate``'s
 ///   unlock button, ``ReportForm``'s Send report, and an app's main actions.
@@ -190,6 +192,7 @@ struct SolidButtonChrome: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isButtonLoading) private var isLoading
     @Environment(\.isFocused) private var isFocused
     @Environment(\.controlSize) private var controlSize
 
@@ -197,8 +200,9 @@ struct SolidButtonChrome: View {
         let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
         let tone = ButtonColors.tone(tone, role: configuration.role)
-        let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled, in: theme.palette)
-        configuration.label
+        // A loading button takes no taps, but keeps the look of one that can be tapped.
+        let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled || isLoading, in: theme.palette)
+        ButtonBusyLabel(content: configuration.label, spinnerTint: colors.label)
             .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .foregroundStyle(colors.label)
@@ -224,13 +228,14 @@ struct FloatingButtonChrome: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isButtonLoading) private var isLoading
     @Environment(\.isFocused) private var isFocused
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
         let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
-        configuration.label
+        ButtonBusyLabel(content: configuration.label, spinnerTint: nil)
             .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .padding(.vertical, metrics.padding.vertical)
@@ -240,7 +245,7 @@ struct FloatingButtonChrome: View {
                     role: backdrop.role,
                     tint: tint,
                     isInteractive: true,
-                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled)
+                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled || isLoading)
                 ),
                 in: shape
             )

@@ -25,6 +25,8 @@ extension LogCoverageTests {
             .silent(.capacityGauge)
         case .ringGauge:
             .silent(.ringGauge)
+        case .buttonLoading:
+            .silent(.buttonLoading)
         case .codeCharacterBox:
             .silent(.codeCharacterBox)
         case .segmentedRing, .segmentedRingDifferentiated:

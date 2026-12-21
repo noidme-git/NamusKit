@@ -412,6 +412,7 @@ it's made of and what uses it.
 - ``PrimaryButtonStyle``
 - ``SecondaryButtonStyle``
 - ``FloatingButtonStyle``
+- ``SwiftUI/View/buttonLoading(_:)``
 - ``IconButton``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
 

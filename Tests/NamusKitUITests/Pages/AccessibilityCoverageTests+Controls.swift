@@ -2,7 +2,8 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    // swiftlint:disable cyclomatic_complexity
+    // One case a sample, so it grows with the gallery.
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the controls' samples.
     static func controlReading(of sample: ControlSample) -> Reading {
         switch sample {
@@ -26,6 +27,11 @@ extension AccessibilityCoverageTests {
             .element(GaugeLook.accessibility(value: 0.67))
         case .ringGauge:
             .element(GaugeLook.accessibility(value: 0.6))
+        case .buttonLoading:
+            .control(
+                name: ButtonLoadingLook.accessibility(isLoading: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .codeCharacterBox:
             .hidden(CodeCharacterBoxLook.accessibility)
         case .segmentedRing:
@@ -54,7 +60,7 @@ extension AccessibilityCoverageTests {
             .element(GaugeLook.accessibility(value: 0.25))
         }
     }
-    // swiftlint:enable cyclomatic_complexity
+    // swiftlint:enable cyclomatic_complexity function_body_length
 
     /// A checkbox toggle over several values, some of them on: one toggle, read by its own label, with "Mixed" as its
     /// value, whose row takes taps as a button's.
