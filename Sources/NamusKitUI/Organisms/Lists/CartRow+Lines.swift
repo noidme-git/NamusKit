@@ -20,7 +20,9 @@ extension CartRowLook {
 /// what stops the line being ordered stay out.
 ///
 /// Where their chip shows the options, they aren't among the words: the chip is a control, drawn after all of them, so
-/// the options come after everything else the line says, who provides it, its delivery and its price among them.
+/// the options come after everything else the line says, who provides it, its delivery and its price among them. So do
+/// extras the row draws with their own "Remove": what stops the line being ordered, the last of the words, shows over
+/// them, as it shows under extras drawn among the words.
 ///
 /// It makes itself one element, so every form that draws it reads it as one: none of its parts is an element or an
 /// action of its own. The delivery writes what it shows to the log; the rest only draw.

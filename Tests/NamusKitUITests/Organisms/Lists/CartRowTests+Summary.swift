@@ -160,8 +160,44 @@ extension CartRowTests {
         #expect(try Self.drawsRed(Self.inSummary(line)))
     }
 
-    @Test("The issue joins the words, one element before the controls; it adds no control and no action")
-    func issueInTheWords() {
+    /// The extras the app removes are controls, after all the words, so the issue, the last of the words, shows over
+    /// them; extras shown as words come before it. A test of both pins the one rule.
+    @Test(
+        "The issue shows over the extras the app removes and under those shown as words, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func issueAndExtras(direction: LayoutDirection) throws {
+        for family in [Theme.Family.solid, .outlined] {
+            let removable = Self.withIssue(Self.blue, in: Self.addOnSaying(Self.red))
+            let rows = try Self.redAgainstBlue(
+                in: Self.removing(removable, through: AddOnRemovals()),
+                family: family,
+                direction: direction
+            )
+            let rowsUnder = if case .below = rows { true } else { false }
+            #expect(rowsUnder, "the extra's row under the issue: \(family), \(direction): \(rows)")
+            let shown = Self.withIssue(Self.red, in: Self.addOnSaying(Self.blue))
+            let words = try Self.redAgainstBlue(in: Self.inCart(shown), family: family, direction: direction)
+            let issueUnder = if case .below = words { true } else { false }
+            #expect(issueUnder, "the issue under the extra's words: \(family), \(direction): \(words)")
+        }
+    }
+
+    /// The chip is the first control after the words, so an issue drawn over it is drawn among them: one drawn under
+    /// the controls, its own element, would sit under the chip.
+    @Test("With the options' chip, the issue shows over it, among the words", arguments: ComponentDirection.directions)
+    func issueOverTheChip(direction: LayoutDirection) throws {
+        var line = Self.withIssue(Self.blue)
+        line.details = Self.red
+        for family in [Theme.Family.solid, .outlined] {
+            let chip = try Self.redAgainstBlue(in: Self.withChip(line), family: family, direction: direction)
+            let isUnder = if case .below = chip { true } else { false }
+            #expect(isUnder, "\(family), \(direction): \(chip)")
+        }
+    }
+
+    @Test("The issue adds no control and no action, and the words stay one element")
+    func issueAddsNoControl() {
         let plain = AppliedAccessibilityReading.values(in: Self.inCart(Self.detailed))
         let issued = AppliedAccessibilityReading.values(
             in: Self.inCart(Self.withIssue(Text(verbatim: "Can't be delivered to 560001")))
