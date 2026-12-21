@@ -2,7 +2,8 @@ import NamusKitCore
 import SwiftUI
 
 /// An offer's words: what it gives, more about it, the last day it can be used, whether it applies to the order, and
-/// whether the app couldn't do what was last asked of it. One that ended is dimmed, but for its mark.
+/// whether the app couldn't do what was last asked of it. One that ended draws its title in the palette's quieter text
+/// colour, as its other words already are, never faded, so each keeps its contrast; its badge says it ended.
 struct PromotionWords: View {
     /// The offer.
     let promotion: Promotion
@@ -16,22 +17,19 @@ struct PromotionWords: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-            Group {
-                promotion.title
-                    .textRole(.headline)
+            promotion.title
+                .textLook(PromotionListLook.titleLook(isEnded: PromotionListLook.isEnded(promotion.status)))
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail = promotion.detail {
+                detail
+                    .textRole(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let detail = promotion.detail {
-                    detail
-                        .textRole(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let validUntil = promotion.validUntil {
-                    Text(PromotionListLook.validTillWords(validUntil, style: validity))
-                        .textRole(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
-            .opacity(PromotionListLook.isEnded(promotion.status) ? theme.opacities.disabled : 1)
+            if let validUntil = promotion.validUntil {
+                Text(PromotionListLook.validTillWords(validUntil, style: validity))
+                    .textRole(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             status
             if hasFailed {
                 Text(KitWords.couldNotDoThat)
@@ -46,8 +44,8 @@ struct PromotionWords: View {
         PromotionListLook.validityStyle(locale: locale, calendar: calendar, timeZone: timeZone)
     }
 
-    /// What the offer says of its status: "Applied", the app's reason with or without its progress, or, at full
-    /// strength in a neutral badge, "Used" or "Expired".
+    /// What the offer says of its status: "Applied", the app's reason with or without its progress, or, in a neutral
+    /// badge, "Used" or "Expired".
     @ViewBuilder private var status: some View {
         switch (PromotionListLook.status(of: promotion.status), promotion.status) {
         case (.applied, _):

@@ -11,8 +11,9 @@ import SwiftUI
 /// to enter at checkout; one with terms shows View terms, which opens them under it; one with an end says "Valid till"
 /// and its day, where the person is. An offer in use says "Applied" in a badge; one that can't be used yet shows the
 /// app's reason, such as "Add ₹200 more to use this coupon", over a bar filled with the app's progress where it gives
-/// one, as a ``ThresholdNote``. Offers used or expired come last, dimmed but for their "Used" or "Expired" badge, with
-/// no code, terms or action: in a closed section under the app's title where it gives one, else after the rest.
+/// one, as a ``ThresholdNote``. Offers used or expired come last, their words in the quieter text colour and their
+/// symbol faded, with a "Used" or "Expired" badge and no code, terms or action: in a closed section under the app's
+/// title where it gives one, else after the rest.
 ///
 /// Where the app applies offers, one that can be used shows Apply, or the app's own word for it; where the app removes
 /// them, one in use shows Remove. Each is the app's async work, on one offer at a time: its button waits, with a
@@ -265,7 +266,8 @@ public struct PromotionList: View {
     }
 
     /// One offer: its symbol, then its words and status as one element, its code and its Apply or Remove, and its
-    /// terms or View terms. One that ended is dimmed, but for its mark, and has no code, terms or action.
+    /// terms or View terms. One that ended has its symbol faded, as a mark with no words, its words quieter, and no
+    /// code, terms or action.
     private func offer(_ promotion: Promotion, events: PromotionListEvents) -> some View {
         let isEnded = PromotionListLook.isEnded(promotion.status)
         let action = actions.action(for: promotion)

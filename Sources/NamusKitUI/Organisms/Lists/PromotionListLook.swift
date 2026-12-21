@@ -152,6 +152,13 @@ enum PromotionListLook {
         }
     }
 
+    /// How an offer's title looks: in the headline role, and once the offer ended, in the palette's quieter text
+    /// colour, as its detail and its day already are, so it reads as past and keeps the contrast every text colour
+    /// holds, where fading it wouldn't.
+    static func titleLook(isEnded: Bool) -> TextLook {
+        TextLook(.headline, coloring: isEnded ? .secondary : nil)
+    }
+
     /// What VoiceOver hears of an offer's words: one element, its title, detail and status in order, read before its
     /// code, which is a button of its own.
     static let offerAccessibility = ViewAccessibility(element: .combined)

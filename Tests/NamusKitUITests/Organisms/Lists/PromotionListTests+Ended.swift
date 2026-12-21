@@ -184,19 +184,66 @@ extension PromotionListTests {
         #expect((heading.min() ?? 0) > (alone.max() ?? .max), "the offer in no group first, then the group's title")
     }
 
-    @Test("An offer that ended is dimmed but for its badge, with no code, terms or action")
-    func endedDimmed() throws {
-        let live = Promotion(id: "live", title: Self.red, code: "SAVE50", terms: Text(verbatim: "Once."))
+    /// `promotion` alone in a list, drawn in the solid theme, light, left to right.
+    static func drawn(_ promotion: Promotion) throws -> Pixels {
+        try ComponentDirection.draw(
+            PromotionList(String("Offers"), promotions: [promotion]).frame(width: 360),
+            in: .solid,
+            direction: .leftToRight
+        )
+    }
+
+    /// Faded to half, an ended offer's detail and day fell to about 2:1 on a light card: the quieter text colour keeps
+    /// every word at the contrast it holds, and the badge says the offer ended.
+    @Test("An offer that ended draws its title in the quieter text colour, nothing faded, its badge at full strength")
+    func endedQuieter() throws {
+        let palette = Theme.Family.solid.theme.palette(for: .light)
+        let live = Promotion(id: "live", title: Text(verbatim: "■■■■■■■■"))
         var used = live
         used.status = .used
-        #expect(try Self.drawsRed(PromotionList(String("Offers"), promotions: [live]).frame(width: 360)))
-        #expect(try !Self.drawsRed(PromotionList(String("Offers"), promotions: [used]).frame(width: 360)), "dimmed")
+        let shown = try Self.drawn(live)
+        let ended = try Self.drawn(used)
+        let mainRows = Set(shown.rows(showing: palette.primaryText))
+        let titleRows = mainRows.subtracting(ended.rows(showing: palette.primaryText))
+        #expect(!titleRows.isEmpty, "the title leaves the main text colour")
+        #expect(
+            titleRows.contains { !ended.columns(in: $0, drawnIn: palette.secondaryText).isEmpty },
+            "for the quieter one, at full strength"
+        )
+        #expect(!ended.rows(showing: palette.fill).isEmpty, "the badge's fill, at full strength")
+        #expect(shown.rows(showing: palette.fill).isEmpty, "no badge on an offer that can be used")
+        var probed = Promotion(id: "probed", title: Self.red, detail: Self.blue)
+        probed.status = .expired
+        let words = try Self.drawn(probed)
+        #expect(!words.rows(showing: ComponentDirection.red).isEmpty, "the app's own title colour, not faded")
+        #expect(!words.rows(showing: ComponentDirection.blue).isEmpty, "the app's detail, not faded")
+    }
+
+    @Test("An offer that ended has no code, terms or action, and still reads")
+    func endedHasNoAction() {
+        var used = Promotion(id: "live", title: Self.red, code: "SAVE50", terms: Text(verbatim: "Once."))
+        used.status = .used
         let values = AppliedAccessibilityReading.values(
             in: PromotionList(String("Offers"), promotions: [used], onApply: { _ in }, onRemove: { _ in })
                 .frame(width: 360)
         )
         #expect(values.contains(PromotionListLook.offerAccessibility), "it still reads")
         #expect(!values.contains { $0.isControl } && !values.contains { $0.activation != nil }, "nothing to do")
+    }
+
+    @Test("An offer with a last day shows it on a line of its own, in the quieter text colour; one without doesn't")
+    func validTillShown() throws {
+        let palette = Theme.Family.solid.theme.palette(for: .light)
+        let plain = Promotion(id: "first", title: Text(verbatim: "₹100 off your first order"))
+        var dated = plain
+        dated.validUntil = Self.lastDay
+        let without = try Self.drawn(plain)
+        let with = try Self.drawn(dated)
+        #expect(
+            with.rows(showing: palette.secondaryText).count > without.rows(showing: palette.secondaryText).count,
+            "the day, in the quieter colour"
+        )
+        #expect(with.height > without.height, "on a line of its own")
     }
 
     @Test(
