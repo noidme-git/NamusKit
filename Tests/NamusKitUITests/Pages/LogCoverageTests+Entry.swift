@@ -118,8 +118,8 @@ extension LogCoverageTests {
         return [
             Written(.info, "chosen kind=recent index=2"),
             Written(.info, "filled index=2"),
-            Written(.info, "recentDeleted index=2 source=swipe"),
-            Written(.info, "recentDeleted index=3 source=action")
+            Written(.info, "recentDeleted index=2 source=gesture"),
+            Written(.info, "recentDeleted index=3 source=accessibilityAction")
         ]
     }
 
