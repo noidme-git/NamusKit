@@ -72,6 +72,28 @@ struct DisclosureRowTests {
         #expect(DisclosureRowLook.contentAccessibility.element == .container)
     }
 
+    /// Before, each view in the content took the row's space under it and its own group, so two views made two groups
+    /// and a gap after each.
+    @Test("Several views in the content are one group, stacked with nothing between them and the row's space once")
+    func severalViews() throws {
+        func height(views: Int) throws -> Int {
+            let row = Self.row(isExpanded: true) {
+                ForEach(0..<views, id: \.self) { _ in
+                    Color.clear.frame(height: 20)
+                }
+            }
+            return try ComponentDirection.draw(row.frame(width: 300), in: .solid, direction: .leftToRight).height
+        }
+        // 20 points a view, at two pixels a point.
+        #expect(try height(views: 2) - height(views: 1) == 40)
+        #expect(try height(views: 3) - height(views: 2) == 40)
+        let applied = AppliedAccessibilityReading.values(in: Self.row(isExpanded: true) {
+            Text(verbatim: Self.answer)
+            Text(verbatim: Self.question)
+        })
+        #expect(applied.filter { $0 == DisclosureRowLook.contentAccessibility }.count == 1)
+    }
+
     @Test("Its value words are the kit's, keyed by their use")
     func words() {
         #expect(DisclosureRowLook.expandedWords.key == "disclosure-row.expanded")

@@ -93,8 +93,10 @@ public struct DisclosureRow<Content: View>: View {
 /// The chevron points along the line, toward the trailing side, while the group is closed, and down while it's open;
 /// it swaps as the theme moves symbols, and the content fades in and out with the theme's standard motion, so neither
 /// slides for people who turned motion down. The label wraps to as many lines as it needs, and the row is never
-/// shorter than the theme's minimum row height. Disabled, the row dims to the theme's disabled opacity and doesn't
-/// open or close. Right to left, the chevron points the other way.
+/// shorter than the theme's minimum row height. The content's views stack one under another with no space between
+/// them, so they read as one block; for space between them, give the group one stack of your own with the spacing you
+/// want. Disabled, the row dims to the theme's disabled opacity and doesn't open or close. Right to left, the chevron
+/// points the other way.
 ///
 /// VoiceOver reads the label as a button, then "Expanded" or "Collapsed"; when a person opens it, VoiceOver moves into
 /// the content, a group read in its own order. Voice Control answers to the label. Hardware keyboards and Full
@@ -157,19 +159,23 @@ private struct DisclosureRowChrome: View {
             .buttonStyle(MarkButtonStyle(focusShape: .roundedRectangle(radius: theme.corners.small)))
             .viewAccessibility(DisclosureRowLook.accessibility(isExpanded: isExpanded))
             if isExpanded {
-                configuration.content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, theme.spacing.small)
-                    .viewAccessibility(DisclosureRowLook.contentAccessibility)
-                    .accessibilityFocused($isReadingContent)
-                    .onAppear {
-                        // The person opened it: VoiceOver follows them into what it shows.
-                        if movesReadingToContent {
-                            movesReadingToContent = false
-                            isReadingContent = true
-                        }
+                // One stack around the content, as the content is one view for each view the app gave: the space
+                // under it, its group, VoiceOver's focus and its fade apply to the whole of it, once.
+                VStack(alignment: .leading, spacing: 0) {
+                    configuration.content
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, theme.spacing.small)
+                .viewAccessibility(DisclosureRowLook.contentAccessibility)
+                .accessibilityFocused($isReadingContent)
+                .onAppear {
+                    // The person opened it: VoiceOver follows them into what it shows.
+                    if movesReadingToContent {
+                        movesReadingToContent = false
+                        isReadingContent = true
                     }
-                    .motionTransition(.opacity)
+                }
+                .motionTransition(.opacity)
             }
             Separator()
         }
