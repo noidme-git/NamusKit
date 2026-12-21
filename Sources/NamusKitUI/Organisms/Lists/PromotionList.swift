@@ -284,7 +284,7 @@ public struct PromotionList: View {
                                 PromotionActionButton(
                                     action: action,
                                     promotion: promotion,
-                                    applyTitle: applyTitle ?? Text(CouponFieldLook.applyWords),
+                                    applyTitle: applyTitle ?? Text(KitWords.apply),
                                     isWorking: work.working == promotion.id,
                                     isBusy: work.isWorking
                                 ) { chosen in

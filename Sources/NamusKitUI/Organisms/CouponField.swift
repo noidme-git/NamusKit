@@ -193,13 +193,13 @@ public struct CouponField: View {
             Button {
                 CouponFieldLook.remove(events: CouponFieldEvents(log: log), remove: remove)
             } label: {
-                Text(CouponFieldLook.removeWords)
+                Text(KitWords.removeOffer)
             }
             .buttonStyle(.secondary)
         } else {
             Button(action: startApplying) {
                 ZStack {
-                    Text(CouponFieldLook.applyWords)
+                    Text(KitWords.apply)
                         .opacity(isChecking ? 0 : 1)
                     if isChecking {
                         ProgressView()

@@ -108,7 +108,7 @@ extension PromotionListLook {
         }
         let word: ViewAccessibility.Words = switch action {
         case .apply: .given(applyTitle)
-        case .remove: .kit(CouponFieldLook.removeWords)
+        case .remove: .kit(KitWords.removeOffer)
         }
         return ViewAccessibility(
             label: .words(.given(name)),
@@ -155,7 +155,7 @@ struct PromotionActionButton: View {
     var body: some View {
         let title = switch action {
         case .apply: applyTitle
-        case .remove: Text(CouponFieldLook.removeWords)
+        case .remove: Text(KitWords.removeOffer)
         }
         Button {
             run(action)

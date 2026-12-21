@@ -31,7 +31,7 @@ extension CartRowLook {
     static func quantityAccessibility(_ quantity: Int) -> ViewAccessibility {
         ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.kit(QuantityStepperLook.quantityWords)),
+            label: .words(.kit(KitWords.quantity)),
             value: .formatted(quantity, format: IntegerFormatStyle<Int>.number)
         )
     }
@@ -53,7 +53,7 @@ struct CartRowQuantityLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
-            Text(QuantityStepperLook.quantityWords)
+            Text(KitWords.quantity)
             Text(quantity, format: .number)
         }
         .textRole(.secondary)

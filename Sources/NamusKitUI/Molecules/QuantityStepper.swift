@@ -213,14 +213,14 @@ enum QuantityStepperLook {
             : .formatted(value, format: IntegerFormatStyle<Int>.number)
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.kit(quantityWords)),
+            label: .words(.kit(KitWords.quantity)),
             value: shown,
             actions: canRemove ? [removeAction] : [],
             adjustment: ViewAccessibility.Adjustment(
                 increment: QuantityStepperAction.increment,
                 decrement: QuantityStepperAction.decrement
             ),
-            inputLabels: [.kit(quantityWords)]
+            inputLabels: [.kit(KitWords.quantity)]
         )
     }
 
@@ -252,15 +252,6 @@ enum QuantityStepperLook {
     /// VoiceOver's "Remove" action, which removes the line.
     static var removeAction: ViewAccessibility.NamedAction {
         ViewAccessibility.NamedAction(.kit(KitWords.removeLine), runs: QuantityStepperAction.remove)
-    }
-
-    /// "Quantity".
-    static var quantityWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Quantity",
-            bundle: #bundle,
-            comment: "VoiceOver's name for the number of items in a stepper with minus and plus buttons, as in a cart."
-        )
     }
 
     /// "Decrease quantity".
