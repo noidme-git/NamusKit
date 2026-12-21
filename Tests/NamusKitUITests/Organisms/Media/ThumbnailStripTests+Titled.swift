@@ -53,10 +53,31 @@ extension ThumbnailStripTests {
 
     @Test("See all shows only where the app gives it an action")
     func seeAllOnlyWithAnAction() {
-        func plain(_ strip: some View) -> Int {
-            AppliedAccessibilityReading.values(in: strip).count { $0 == ViewAccessibility() }
+        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(ThumbnailStripLook.seeAllWords), name: nil)
+        func actions(_ strip: some View) -> Int {
+            AppliedAccessibilityReading.values(in: strip).count { $0 == seeAll }
         }
-        #expect(plain(Self.titled(seeAll: {})) == plain(Self.titled()) + 1, "one more button: See all")
+        #expect(actions(Self.titled(seeAll: {})) == actions(Self.titled()) + 1, "one more button: See all")
+    }
+
+    /// See all was proven only through the look's seam, so a body that ran the app's action itself would have lost
+    /// the log's entry with every test green.
+    @Test("Activating the drawn See all is written at info, then runs the app's action")
+    func drawnSeeAll() throws {
+        let log = ComponentLog()
+        let seen = HeldValue(0)
+        let drawn = DrawnAccessibility(
+            ThumbnailStrip(String("Media, links and docs"), count: 24, items: Self.latest) { _ in } onSeeAll: {
+                seen.value += 1
+            }
+            .frame(width: 320)
+            .log(log.log)
+        )
+        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(ThumbnailStripLook.seeAllWords), name: nil)
+        try drawn.activate { $0 == seeAll }
+        #expect(seen.value == 1)
+        let own = log.sink.entries.filter { $0.category == ThumbnailStripEvents.category }.map { Written($0) }
+        #expect(own == [Written(.info, "seeAllTapped")])
     }
 
     @Test("VoiceOver reads the title and count as one heading, then each picture as a button with its place")

@@ -28,9 +28,9 @@ import SwiftUI
 /// pictures' side and the space between them come from ``ThumbnailStripTokens``, their corners from the loaded
 /// image's.
 ///
-/// It writes to the log under "ui.thumbnail-strip", at info: each picture opened, by its place, and See all. Never its
-/// title, an item's identifier or what a picture shows; its heading writes its own action, and each picture its loads
-/// and retries.
+/// It writes to the log under "ui.thumbnail-strip", at info: each picture opened, by its place, and See all, by touch
+/// or by VoiceOver, Voice Control or Full Keyboard Access alike. Never its title, an item's identifier or what a
+/// picture shows; its heading writes its own action, and each picture its loads and retries.
 ///
 /// Don't use it for every photo and video of a conversation: that's a ``MediaGrid``. Don't use it for a product's
 /// photos to swipe through: that's a ``ProductGallery``.
