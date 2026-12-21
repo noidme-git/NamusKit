@@ -287,6 +287,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case questionAnswerRow
     /// ``InstallmentPlanPicker``: the plan chosen, by its payments, and how many show as not to be chosen.
     case installmentPlanPicker
+    /// ``BundlePicker``: a row put in the bundle or taken out, by its place, and Add, with how many items it adds.
+    case bundlePicker
     /// ``CategoryTile``: a person opening it.
     case categoryTile
     /// ``ThumbnailStrip``: each picture opened, by its place, and See all.
@@ -472,6 +474,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .slotPicker: SlotPickerEvents.category
         case .questionAnswerRow: QuestionAnswerRowEvents.category
         case .installmentPlanPicker: InstallmentPlanPickerEvents.category
+        case .bundlePicker: BundlePickerEvents.category
         case .categoryTile: CategoryTileEvents.category
         case .thumbnailStrip: ThumbnailStripEvents.category
         case .collectionCard: CollectionCardEvents.category

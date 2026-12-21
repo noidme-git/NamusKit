@@ -254,6 +254,9 @@ extension AccessibilityCoverageTests {
         case .installmentPlanPicker:
             // A choice group named by the title; each plan one button, read whole, selected while it's chosen.
             .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Pay in installments")))
+        case .bundlePicker:
+            // A group named by the title, its photos hidden; a toggle a row, the item's always on; Add by its words.
+            .element(BundlePickerLook.accessibility(title: Text(verbatim: "Frequently bought together")))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

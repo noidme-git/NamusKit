@@ -333,6 +333,7 @@ it's made of and what uses it.
 - ``WatermarkTokens``
 - ``StepMarkerTokens``
 - ``FilledTrackTokens``
+- ``BundlePickerTokens``
 
 ### Atoms: colour and contrast
 
@@ -647,6 +648,7 @@ it's made of and what uses it.
 - ``CartRow``
 - ``PromotionTile``
 - ``VariantPicker``
+- ``BundlePicker``
 - ``DeliveryCheck``
 - ``DeliveryPromiseLine``
 - ``ReviewRow``

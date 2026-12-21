@@ -156,7 +156,8 @@ extension Theme.Components {
         Registered("completionList", \.completionList) { $0.overridden(by: $1) },
         Registered("watermark", \.watermark) { $0.overridden(by: $1) },
         Registered("stepMarker", \.stepMarker) { $0.overridden(by: $1) },
-        Registered("filledTrack", \.filledTrack) { $0.overridden(by: $1) }
+        Registered("filledTrack", \.filledTrack) { $0.overridden(by: $1) },
+        Registered("bundlePicker", \.bundlePicker) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

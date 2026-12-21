@@ -330,6 +330,7 @@ extension WebsiteGalleryTests {
         "input.slotPicker",
         "display.questionAnswerRow",
         "input.installmentPlanPicker",
+        "input.bundlePicker",
         "display.categoryTile",
         "media.thumbnailStrip",
         "display.cartRowChoosing",

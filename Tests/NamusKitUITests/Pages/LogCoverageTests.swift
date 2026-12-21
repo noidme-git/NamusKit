@@ -333,6 +333,7 @@ extension LogCoverageTests {
         case .slotPicker: driveSlotPicker(log)
         case .questionAnswerRow: driveQuestionAnswerRow(log)
         case .installmentPlanPicker: driveInstallmentPlanPicker(log)
+        case .bundlePicker: driveBundlePicker(log)
         case .categoryTile: driveCategoryTile(log)
         case .thumbnailStrip: driveThumbnailStrip(log)
         case .collectionCard: driveCollectionCard(log)

@@ -219,6 +219,7 @@ extension LogCoverageTests {
         case .preferenceForm: .writes(.preferenceForm)
         case .slotPicker: .writes(.slotPicker)
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
+        case .bundlePicker: .writes(.bundlePicker)
         }
     }
 
