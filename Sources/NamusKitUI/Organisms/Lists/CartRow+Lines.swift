@@ -3,10 +3,10 @@ import SwiftUI
 /// A cart row's words: everything its line says, from the leading edge, in the order VoiceOver reads them as the row's
 /// one element of words.
 ///
-/// The name; the options, unless their chip shows them; the price; the stock where it isn't plainly in stock; how the
-/// price changed since the line was added; and, among an order's lines, why the line can't be chosen. Each shows only
-/// where the app gives it. Among an order's lines, which say nothing about buying, the stock and the price's change
-/// stay out.
+/// The name; the line's marks, in the app's order, wrapping as they need; the options, unless their chip shows them;
+/// the price; the stock where it isn't plainly in stock; how the price changed since the line was added; and, among an
+/// order's lines, why the line can't be chosen. Each shows only where the app gives it. Among an order's lines, which
+/// say nothing about buying, the stock and the price's change stay out.
 ///
 /// None of its parts is an element or an action of its own, and none writes to the log.
 struct CartRowWords: View {
@@ -30,6 +30,15 @@ struct CartRowWords: View {
                 .textRole(.body)
                 .lineLimit(theme.stacksContent ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
+            if !line.marks.isEmpty {
+                FlowStack(lineSpacing: \.xSmall) {
+                    // Placed by their order: a line's marks are drawn as one list, never moved, added to or animated
+                    // one by one, and a highlight has no key of its own.
+                    ForEach(line.marks.enumerated(), id: \.offset) { _, mark in
+                        HighlightLabel(highlight: mark)
+                    }
+                }
+            }
             if showsDetails, let details = line.details {
                 details
                     .textRole(.secondary)

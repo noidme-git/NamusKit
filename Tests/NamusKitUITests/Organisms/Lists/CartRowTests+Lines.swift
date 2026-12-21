@@ -1,0 +1,125 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// What a line says besides its name, options and price, where the app gives it: its marks after its name. Each is
+/// drawn among the row's words, from the leading edge, so VoiceOver reads it in the order drawn.
+extension CartRowTests {
+    /// A part of what a line says that the app gives, drawn only where it does.
+    enum Said: String, CaseIterable, Sendable {
+        case marks
+        case provider
+        case delivery
+        case originalCaption
+        case offersNote
+    }
+
+    /// The shirt in stock at the price it was added at, saying everything a line can, each in plain words.
+    static var detailed: CartLine {
+        var line = shirt
+        line.stock = .inStock
+        line.previousPrice = nil
+        line.marks = [Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal")]
+        line.provider = Text(verbatim: "Sold by Seller A")
+        line.delivery = DeliveryEstimate(isDeliverable: true, title: Text(verbatim: "Free delivery"))
+        line.originalCaption = Text(verbatim: "MRP")
+        line.offersNote = Text(verbatim: "2 offers applied")
+        return line
+    }
+
+    /// `line`, with `part` saying `words` in place of what it said.
+    static func saying(_ words: Text, as part: Said, in line: CartLine = detailed) -> CartLine {
+        var line = line
+        switch part {
+        case .marks: line.marks = [Highlight(words)]
+        case .provider: line.provider = words
+        case .delivery: line.delivery = DeliveryEstimate(isDeliverable: true, title: words)
+        case .originalCaption: line.originalCaption = words
+        case .offersNote: line.offersNote = words
+        }
+        return line
+    }
+
+    /// Solid red squares, where a part shows the app's words.
+    static var red: Text {
+        ComponentDirection.probe(ComponentDirection.red)
+    }
+
+    /// Solid blue squares, one more than the red ones, so the two never line up at an edge and in the middle at once.
+    static var blue: Text {
+        ComponentDirection.probe(ComponentDirection.blue, squares: 4)
+    }
+
+    /// `line` in the cart, with the app's Save for later and Remove, as wide as a phone's row.
+    static func inCart(_ line: CartLine) -> some View {
+        CartRow(line, quantity: .constant(1), onSaveForLater: {}, onRemove: {}).frame(width: 360)
+    }
+
+    /// Where the red part of `row` sits against its blue part, drawn in `family` in `direction`.
+    static func redAgainstBlue(
+        in row: some View,
+        family: Theme.Family,
+        direction: LayoutDirection
+    ) throws -> PartPlacement {
+        try PartPlacement.of(
+            ComponentDirection.red,
+            against: ComponentDirection.blue,
+            in: try ComponentDirection.draw(row, in: family, direction: direction),
+            direction: direction,
+            tolerance: PartPlacement.textTolerance
+        )
+    }
+
+    /// Whether `row`, drawn in the solid theme left to right, draws anything in red.
+    static func drawsRed(_ row: some View) throws -> Bool {
+        let pixels = try ComponentDirection.draw(row, in: .solid, direction: .leftToRight)
+        return !pixels.rows(showing: ComponentDirection.red).isEmpty
+    }
+
+    /// Whether `line`'s red part is drawn in the cart, saved for later, and among an order's lines, in that order.
+    static func formsDrawingRed(_ line: CartLine) throws -> [Bool] {
+        [
+            try drawsRed(inCart(line)),
+            try drawsRed(CartRow(savedForLater: line, onMoveToCart: {}, onRemove: {}).frame(width: 360)),
+            try drawsRed(CartRow(choosing: line, isSelected: .constant(false)).frame(width: 360))
+        ]
+    }
+
+    // MARK: - Its marks (X49)
+
+    @Test(
+        "A line's marks show under its title and over its options, from the leading edge, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func marksAfterTitle(direction: LayoutDirection) throws {
+        var titled = Self.saying(Self.red, as: .marks)
+        titled.title = Self.blue
+        var optioned = Self.saying(Self.blue, as: .marks)
+        optioned.details = Self.red
+        for family in [Theme.Family.solid, .outlined] {
+            let marks = try Self.redAgainstBlue(in: Self.inCart(titled), family: family, direction: direction)
+            #expect(marks == .below(.leading), "\(family), \(direction): \(marks)")
+            let options = try Self.redAgainstBlue(in: Self.inCart(optioned), family: family, direction: direction)
+            #expect(options == .below(.leading), "\(family), \(direction): \(options)")
+        }
+    }
+
+    @Test(
+        "Two short marks share a line, in the app's order, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func marksFlow(direction: LayoutDirection) throws {
+        var line = Self.detailed
+        line.marks = [Highlight(Self.blue), Highlight(Self.red)]
+        for family in [Theme.Family.solid, .outlined] {
+            let second = try Self.redAgainstBlue(in: Self.inCart(line), family: family, direction: direction)
+            #expect(second == .after, "\(family), \(direction): \(second)")
+        }
+    }
+
+    @Test("A line's marks show in the cart, saved for later and among an order's lines")
+    func marksInEveryForm() throws {
+        #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .marks)) == [true, true, true])
+    }
+}
