@@ -91,12 +91,13 @@ enum CartRowLook {
         return price.amount < previous.amount ? .dropped(from: previous) : .rose(from: previous)
     }
 
-    /// What VoiceOver hears of the row: a group whose parts keep their own elements, in the order drawn: the words,
-    /// the stepper, then each button.
+    /// What VoiceOver hears of the row: a group whose parts keep their own elements: the words, then the checkbox
+    /// where there is one, then, in the order drawn, the stepper and each button.
     static let rowAccessibility = ViewAccessibility(element: .container)
 
-    /// What VoiceOver hears of the row's words: one element, read as drawn. The buttons after them are their own.
-    static let wordsAccessibility = ViewAccessibility(element: .combined)
+    /// What VoiceOver hears of the row's words, as ``CartRowWords`` makes them: one element, read as drawn, before the
+    /// row's other parts, whatever is drawn beside them. The controls after them are their own.
+    static let wordsAccessibility = ViewAccessibility(element: .combined, sortPriority: 2)
 
     /// What VoiceOver hears of the photo, whose load is at `stage`: nothing, since the name says what it is, unless
     /// its load failed, where its "Couldn't load" button, which tries again, stays an element of its own, read after
@@ -203,9 +204,11 @@ enum CartRowLook {
     }
 }
 
-/// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart
-/// or removing it, with the line's identifier redacted; a line shown that can't be bought, and a price shown that
-/// changed. Never the product's name, its options, its price or its identifier as it is; its stepper writes the
+/// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart,
+/// removing it or one of its extras, tapping its options to change them, choosing one of the app's actions, by its
+/// place, or turning its checkbox in the cart, with the line's identifier redacted; a line shown that can't be bought,
+/// a price shown that changed, and what stops a line being ordered and the app's words about its limit, each once each
+/// time it shows. Never the product's name, its options, its price or its identifier as it is; its stepper writes the
 /// quantity's changes.
 struct CartRowEvents {
     private let log: Log
@@ -233,6 +236,27 @@ struct CartRowEvents {
         log.info("removed item=\(redacted: id)")
     }
 
+    /// A person removed the extra at `index` among the line `id`'s extras, from 0 in the app's order; never the extra's
+    /// identifier or words.
+    func addOnRemoved(index: Int, id: String) {
+        log.info("addOnRemoved index=\(index) item=\(redacted: id)")
+    }
+
+    /// A person chose the app's action at `index`, from 0 in the app's order, on the line `id`.
+    func actionTapped(index: Int, id: String) {
+        log.info("actionTapped index=\(index) item=\(redacted: id)")
+    }
+
+    /// A person tapped the options of the line `id` to change them; the app shows the choices.
+    func variantTapped(id: String) {
+        log.info("variantTapped item=\(redacted: id)")
+    }
+
+    /// A person turned the checkbox of the line `id` in the cart: `isOn`, whether it's chosen now.
+    func chosen(isOn: Bool, id: String) {
+        log.info("chosen isOn=\(isOn) item=\(redacted: id)")
+    }
+
     /// A line shows that can't be bought, with its `status`: sold out or not sold here.
     func outOfStockShown(_ status: StockStatus) {
         let name = switch status {
@@ -245,6 +269,16 @@ struct CartRowEvents {
     /// A line shows whose price changed since it was added, the way it went.
     func priceChangedShown(_ change: CartRowLook.PriceChange) {
         log.debug("priceChangedShown direction=\(public: change.direction)")
+    }
+
+    /// A line shows what stops it being ordered as it is; never the app's words.
+    func issueShown() {
+        log.debug("issueShown")
+    }
+
+    /// A line in the cart shows the app's words about its limit, its quantity at the limit; never the words.
+    func limitShown() {
+        log.debug("limitShown")
     }
 }
 
