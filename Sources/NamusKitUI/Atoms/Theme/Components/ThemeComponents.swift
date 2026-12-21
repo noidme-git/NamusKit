@@ -285,6 +285,8 @@ extension Theme {
         public var collectionCard = CollectionCardTokens()
         /// How far a list of completions by a field reaches past it before its rows scroll.
         public var completionList = CompletionListTokens()
+        /// How a shelf fits its cards into its width: how much of the next card shows.
+        public var shelf = ShelfTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

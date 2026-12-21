@@ -335,6 +335,7 @@ it's made of and what uses it.
 - ``ThumbnailStripTokens``
 - ``CollectionCardTokens``
 - ``CompletionListTokens``
+- ``ShelfTokens``
 
 ### Atoms: colour and contrast
 
@@ -660,7 +661,6 @@ it's made of and what uses it.
 - ``ListingRow``
 - ``CategoryTile``
 - ``CollectionCard``
-- ``Shelf``
 
 ### Organisms: profiles and requests
 
@@ -682,6 +682,7 @@ it's made of and what uses it.
 - ``FindBar``
 - ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)``
 - ``RailSplit``
+- ``Shelf``
 
 ### Templates: lists and grids
 

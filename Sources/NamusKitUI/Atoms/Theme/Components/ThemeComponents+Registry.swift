@@ -153,7 +153,8 @@ extension Theme.Components {
         Registered("categoryTile", \.categoryTile) { $0.overridden(by: $1) },
         Registered("thumbnailStrip", \.thumbnailStrip) { $0.overridden(by: $1) },
         Registered("collectionCard", \.collectionCard) { $0.overridden(by: $1) },
-        Registered("completionList", \.completionList) { $0.overridden(by: $1) }
+        Registered("completionList", \.completionList) { $0.overridden(by: $1) },
+        Registered("shelf", \.shelf) { $0.overridden(by: $1) }
     ]
 
     /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.

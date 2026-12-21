@@ -14,10 +14,11 @@ import SwiftUI
 /// ```
 ///
 /// The app passes its items in the order they show, a card for each, and where they stand as a ``ContentPhase``; the
-/// shelf orders and filters nothing. It shows as many whole cards as the theme's grid has columns at its width, a
-/// gutter apart, then a quarter of the next, so people see there are more; at accessibility text sizes one card
-/// shows whole, wider. Every card is as wide as the others; cards of one height keep the row still as it scrolls. A
-/// scroll comes to rest with a card at the leading edge.
+/// shelf orders and filters nothing. It shows as many whole cards as the theme's grid has columns at its width, at
+/// the width class of the screen it's in, a gutter apart, each narrowed so part of the next card shows, a quarter
+/// unless its ``ShelfTokens`` say otherwise, and people see there are more; at accessibility text sizes one card shows
+/// whole, wider. Every card is as wide as the others; cards of one height keep the row still as it scrolls. A scroll
+/// comes to rest with a card at the leading edge.
 ///
 /// - States: loading, which shows placeholder cards; cards, one or many; empty, which shows the app's `empty` line
 ///   under the title, or nothing at all where the app gives none; failed, which shows the app's `failure` line with
@@ -216,7 +217,8 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
                 in: width,
                 layout: theme.layout,
                 sizeClass: sizeClass,
-                stacksContent: theme.stacksContent
+                stacksContent: theme.stacksContent,
+                tokens: theme.components.shelf
             )
             VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
                 SectionHeader(

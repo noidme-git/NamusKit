@@ -143,6 +143,15 @@ extension Theme {
             sizeClass == .compact || !(width >= regularMinimumWidth) ? .compact : .regular
         }
 
+        /// The width class of the screen around content `width` points wide that sits between the screen's margins,
+        /// as a template's content does: the class of a screen that wide with the regular margin at each side, so the
+        /// content lays out at the class the template around it chose. A screen narrower than ``regularMinimumWidth``
+        /// by less than the two margins' difference, with the compact margins, can't be told from a regular one by
+        /// its content's width; it's taken as regular.
+        func widthClass(forContentWidth width: CGFloat, sizeClass: UserInterfaceSizeClass?) -> WidthClass {
+            widthClass(forWidth: width + 2 * TokenSafety.length(regular.margin), sizeClass: sizeClass)
+        }
+
         /// The share of a screen's height a panel under its main view takes where the theme stacks content, at
         /// accessibility text sizes, or doesn't: ``stackedPanelShare`` or ``panelShare``, kept from 0 to 1.
         func panelShare(stacksContent: Bool) -> CGFloat {

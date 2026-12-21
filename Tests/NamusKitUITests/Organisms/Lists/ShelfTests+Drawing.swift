@@ -20,11 +20,21 @@ extension ShelfTests {
             let pixels = try ComponentDirection.draw(shelf, in: .solid, direction: .leftToRight)
             return try Self.drawnWidth(of: ComponentDirection.red, in: pixels)
         }
-        let expected = ShelfLook.columns(in: Self.phone, layout: Self.layout, sizeClass: nil, stacksContent: false)
+        let expected = Self.columns(in: Self.phone, sizeClass: nil)
         #expect(abs(try width(of: Self.probed) - expected.cardWidth) <= 1)
         #expect(abs(try width(of: [Self.probed[0]]) - expected.cardWidth) <= 1, "one item isn't stretched")
-        let large = ShelfLook.columns(in: Self.phone, layout: Self.layout, sizeClass: nil, stacksContent: true)
+        let large = Self.columns(in: Self.phone, sizeClass: nil, stacksContent: true)
         #expect(abs(try width(of: Self.probed, textSize: .accessibility5) - large.cardWidth) <= 1)
+    }
+
+    @Test("A card is drawn narrower where the theme shows more of the next one")
+    func peekShareDrawn() throws {
+        let tokens = ShelfTokens(peekShare: 0.5)
+        let shelf = Self.shelf(items: Self.probed).componentTokens(\.shelf, tokens)
+        let pixels = try ComponentDirection.draw(shelf, in: .solid, direction: .leftToRight)
+        let expected = Self.columns(in: Self.phone, sizeClass: nil, tokens: tokens)
+        #expect(abs(try Self.drawnWidth(of: ComponentDirection.red, in: pixels) - expected.cardWidth) <= 1)
+        #expect(expected.cardWidth < Self.columns(in: Self.phone, sizeClass: nil).cardWidth - 10)
     }
 
     @Test(

@@ -24,10 +24,6 @@ enum ShelfLook {
         let count: CountBand
     }
 
-    /// How much of the next card shows beside the whole ones, as a share of a card's width: a quarter, enough to see
-    /// there's more without reading it.
-    static let peekShare: CGFloat = 0.25
-
     /// How much of a card must show for the shelf to count it in view: half.
     static let visibleShare = 0.5
 
@@ -67,15 +63,19 @@ enum ShelfLook {
     private static let mostWhole: CGFloat = 64
 
     /// How many cards show whole in a shelf `width` points wide and how wide each is: as many as the theme's grid has
-    /// columns at that width, the `layout`'s narrowest column wide or wider, its gutter apart, then a quarter of the
-    /// next, so the whole cards, a gutter after each, and the quarter fill the width. Where the theme stacks content,
-    /// at accessibility text sizes, one card shows whole, wider. The width class is the shelf's width's, in
-    /// `sizeClass`. Before its width is known, a card is the compact grid's narrowest column wide.
+    /// columns at that width, its gutter apart, each as wide as the whole cards, a gutter after each, and the
+    /// `tokens`' share of the next card fill the width, a quarter unless they say otherwise. So a card can be narrower
+    /// than the `layout`'s narrowest column, as the share of the next takes room. Where the theme stacks content, at
+    /// accessibility text sizes, one card shows whole, wider. The width class is the screen's, as a template around
+    /// the shelf lays out at it: the shelf sits between the screen's margins, so it asks with its width and the
+    /// regular margins (``Theme/Layout/widthClass(forContentWidth:sizeClass:)``). Before its width is known, a card
+    /// is the compact grid's narrowest column wide.
     static func columns(
         in width: CGFloat,
         layout: Theme.Layout,
         sizeClass: UserInterfaceSizeClass?,
-        stacksContent: Bool
+        stacksContent: Bool,
+        tokens: ShelfTokens
     ) -> ShelfColumns {
         guard width.isFinite, width > 0 else {
             return ShelfColumns(
@@ -84,12 +84,13 @@ enum ShelfLook {
                 spacing: TokenSafety.length(layout.compact.gutter)
             )
         }
-        let metrics = layout[layout.widthClass(forWidth: width, sizeClass: sizeClass)]
+        let metrics = layout[layout.widthClass(forContentWidth: width, sizeClass: sizeClass)]
         let spacing = TokenSafety.length(metrics.gutter)
         let narrowest = max(TokenSafety.length(metrics.minimumColumnWidth), 1)
+        let peek = TokenSafety.share(tokens.peekShare ?? ShelfTokens.standardPeekShare)
         let fit = ((width + spacing) / (narrowest + spacing)).rounded(.down)
         let whole = stacksContent || !(fit >= 1) ? 1 : Int(min(fit, mostWhole))
-        let cardWidth = (width - CGFloat(whole) * spacing) / (CGFloat(whole) + peekShare)
+        let cardWidth = (width - CGFloat(whole) * spacing) / (CGFloat(whole) + peek)
         return ShelfColumns(whole: whole, cardWidth: max(cardWidth, 1), spacing: spacing)
     }
 
@@ -143,7 +144,7 @@ struct ShelfHeading: Hashable, Sendable {
 
 /// How a shelf's cards fit its width: how many show whole, how wide each is, and the space between two.
 struct ShelfColumns: Hashable, Sendable {
-    /// How many cards show whole, beside a quarter of the next.
+    /// How many cards show whole, beside part of the next.
     let whole: Int
     /// How wide every card is, in points.
     let cardWidth: CGFloat

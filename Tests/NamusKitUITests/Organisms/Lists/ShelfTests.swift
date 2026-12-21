@@ -120,29 +120,82 @@ struct ShelfTests {
         ]
     )
     func columns(width: CGFloat, sizeClass: UserInterfaceSizeClass?, whole: Int) {
-        let columns = Look.columns(in: width, layout: Self.layout, sizeClass: sizeClass, stacksContent: false)
+        let columns = Self.columns(in: width, sizeClass: sizeClass)
         let metrics = Self.layout[Self.layout.widthClass(forWidth: width, sizeClass: sizeClass)]
         #expect(columns.whole == whole)
         #expect(columns.spacing == metrics.gutter)
         // The whole cards, a gutter after each, and a quarter of the next fill the width.
-        let filled = CGFloat(whole) * (columns.cardWidth + columns.spacing) + Look.peekShare * columns.cardWidth
+        let peek = ShelfTokens.standardPeekShare
+        let filled = CGFloat(whole) * (columns.cardWidth + columns.spacing) + peek * columns.cardWidth
         #expect(abs(filled - width) < 0.001, "\(filled) in \(width)")
-        #expect(Look.peekShare == 0.25)
+        #expect(peek == 0.25)
+    }
+
+    /// The columns of a shelf `width` points wide, where the system gives `sizeClass`, with the theme's own tokens
+    /// unless `tokens` says otherwise.
+    static func columns(
+        in width: CGFloat,
+        sizeClass: UserInterfaceSizeClass?,
+        stacksContent: Bool = false,
+        tokens: ShelfTokens = ShelfTokens()
+    ) -> ShelfColumns {
+        Look.columns(in: width, layout: layout, sizeClass: sizeClass, stacksContent: stacksContent, tokens: tokens)
+    }
+
+    /// A shelf in a window 600 to 647 points wide asked for the width class with its own width, which leaves out the
+    /// screen's margins, so it laid out compact while the template around it laid out regular: its cards came out
+    /// narrower and closer together than a grid's beside it.
+    @Test(
+        "Between a template's margins, it takes the template's width class: its gutter and as many cards as its grid",
+        arguments: [
+            (CGFloat(390), UserInterfaceSizeClass?.some(.compact)),
+            (610, nil),
+            (610, .regular),
+            (620, .regular),
+            (647, nil),
+            (976, .regular),
+            (1_366, nil)
+        ]
+    )
+    func columnsFollowTheTemplate(window: CGFloat, sizeClass: UserInterfaceSizeClass?) {
+        let template = TemplateArrangement(
+            width: window,
+            sizeClass: sizeClass,
+            layout: Self.layout,
+            stacksContent: false
+        )
+        let columns = Self.columns(in: window - 2 * template.margin, sizeClass: sizeClass)
+        #expect(columns.spacing == template.gutter, "\(window), \(String(describing: sizeClass))")
+        #expect(columns.whole == template.gridColumns, "\(window), \(String(describing: sizeClass))")
+    }
+
+    @Test("The theme's peek share sets how much of the next card shows, kept from 0 to 1")
+    func peekShare() {
+        // A phone: two whole cards and two gutters of 12, then the peek, across 390 points.
+        func cardWidth(_ share: CGFloat?) -> CGFloat {
+            Self.columns(in: Self.phone, sizeClass: .compact, tokens: ShelfTokens(peekShare: share)).cardWidth
+        }
+        #expect(abs(cardWidth(nil) - 366 / 2.25) < 0.001, "a quarter")
+        #expect(abs(cardWidth(0.5) - 366 / 2.5) < 0.001)
+        #expect(abs(cardWidth(0) - 366 / 2) < 0.001, "no peek: the whole cards fill the width")
+        #expect(cardWidth(-1) == cardWidth(0))
+        #expect(cardWidth(3) == cardWidth(1))
     }
 
     @Test("At accessibility text sizes one card shows whole, wider, beside a quarter of the next")
     func columnsAtAccessibilitySizes() {
-        let columns = Look.columns(in: Self.phone, layout: Self.layout, sizeClass: .compact, stacksContent: true)
-        let standard = Look.columns(in: Self.phone, layout: Self.layout, sizeClass: .compact, stacksContent: false)
+        let columns = Self.columns(in: Self.phone, sizeClass: .compact, stacksContent: true)
+        let standard = Self.columns(in: Self.phone, sizeClass: .compact)
+        let peek = ShelfTokens.standardPeekShare
         #expect(columns.whole == 1)
         #expect(columns.cardWidth > standard.cardWidth)
-        #expect(abs(columns.cardWidth + columns.spacing + Look.peekShare * columns.cardWidth - Self.phone) < 0.001)
+        #expect(abs(columns.cardWidth + columns.spacing + peek * columns.cardWidth - Self.phone) < 0.001)
     }
 
     @Test("Before its width is known, a card is a column's narrowest width")
     func columnsWithoutWidth() {
         for width in [CGFloat(0), -10, .nan, .infinity] {
-            let columns = Look.columns(in: width, layout: Self.layout, sizeClass: .compact, stacksContent: false)
+            let columns = Self.columns(in: width, sizeClass: .compact)
             #expect(columns.whole == 1, "\(width)")
             #expect(columns.cardWidth == Self.layout.compact.minimumColumnWidth, "\(width)")
         }
