@@ -142,8 +142,8 @@ struct ContentSampleView: View {
     }
 }
 
-/// A delivery promise counted from when it first appears, so its cut-off counts down rather than passing: free
-/// delivery in two days, if ordered within 3 hours 20 minutes, or the fastest tomorrow, for a fee.
+/// A delivery promise counted from when it first appears, so its cut-off counts down rather than passing: standard
+/// delivery in two days, if ordered in the next 3 hours 20 minutes, or express delivery tomorrow, for a fee.
 private struct DeliveryPromiseSample: View {
     let style: DeliveryPromiseLine.Style
 
@@ -154,18 +154,18 @@ private struct DeliveryPromiseSample: View {
         DeliveryPromiseLine(
             DeliveryEstimate(
                 isDeliverable: true,
-                title: Text(verbatim: "Free delivery"),
+                title: Text(verbatim: "Standard delivery"),
                 arrival: start.addingTimeInterval(2 * day)...start.addingTimeInterval(2 * day),
                 cutoff: start.addingTimeInterval(200 * 60)
             ),
             alternative: DeliveryEstimate(
                 isDeliverable: true,
-                title: Text(verbatim: "Or fastest delivery"),
+                title: Text(verbatim: "Express delivery"),
                 arrival: start.addingTimeInterval(day)...start.addingTimeInterval(day),
-                fee: Price(amount: 40, currencyCode: "INR")
+                fee: Price(amount: 60, currencyCode: "INR")
             ),
             style: style,
-            cutoffTitle: Text(verbatim: "Order within")
+            cutoffTitle: Text(verbatim: "Order in the next")
         )
     }
 }

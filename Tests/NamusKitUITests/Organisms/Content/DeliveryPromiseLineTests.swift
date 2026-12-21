@@ -16,8 +16,8 @@ struct DeliveryPromiseLineTests {
     static let day: TimeInterval = 24 * 60 * 60
     /// Three hours and twenty minutes from now.
     static let cutoff = now.addingTimeInterval(200 * 60)
-    static let cutoffTitle = Text(verbatim: "Order within")
-    static let fee = Price(amount: 40, currencyCode: "INR")
+    static let cutoffTitle = Text(verbatim: "Order in the next")
+    static let fee = Price(amount: 60, currencyCode: "INR")
 
     /// A day `days` from now, as an arrival on that day.
     static func arrival(inDays days: Double) -> ClosedRange<Date> {
@@ -27,13 +27,13 @@ struct DeliveryPromiseLineTests {
 
     static let standard = DeliveryEstimate(
         isDeliverable: true,
-        title: Text(verbatim: "Free delivery"),
+        title: Text(verbatim: "Standard delivery"),
         arrival: arrival(inDays: 2),
         cutoff: cutoff
     )
     static let faster = DeliveryEstimate(
         isDeliverable: true,
-        title: Text(verbatim: "Or fastest delivery"),
+        title: Text(verbatim: "Express delivery"),
         arrival: arrival(inDays: 1),
         fee: fee
     )
@@ -104,8 +104,9 @@ struct DeliveryPromiseLineTests {
     func readsInOrder() {
         let reading = Self.reading()
         let expected = [
-            "Free delivery", Self.spokenArrival(Self.arrival(inDays: 2)), "Order within", Self.spokenTimeLeft(),
-            "Or fastest delivery", Self.spokenArrival(Self.arrival(inDays: 1)), Self.spokenFee
+            "Standard delivery", Self.spokenArrival(Self.arrival(inDays: 2)),
+            "Order in the next", Self.spokenTimeLeft(),
+            "Express delivery", Self.spokenArrival(Self.arrival(inDays: 1)), Self.spokenFee
         ]
         #expect(reading.spokenGivenLabel == expected.joined(separator: ", "))
         #expect(reading.element == .ignoringParts)
@@ -118,8 +119,8 @@ struct DeliveryPromiseLineTests {
     @Test("The compact style leaves the cut-off out, so a grid of cards stays still")
     func compactLeavesOutTheCutoff() {
         let expected = [
-            "Free delivery", Self.spokenArrival(Self.arrival(inDays: 2)),
-            "Or fastest delivery", Self.spokenArrival(Self.arrival(inDays: 1)), Self.spokenFee
+            "Standard delivery", Self.spokenArrival(Self.arrival(inDays: 2)),
+            "Express delivery", Self.spokenArrival(Self.arrival(inDays: 1)), Self.spokenFee
         ]
         #expect(Self.reading(style: .compact).spokenGivenLabel == expected.joined(separator: ", "))
         #expect(DeliveryPromiseLineLook.cutoffs(of: [Self.standard, Self.faster], style: .compact, hasTitle: true)
@@ -156,7 +157,7 @@ struct DeliveryPromiseLineTests {
         // Its cut-off and arrival say nothing once it can't deliver.
         var cannot = Self.standard
         cannot.isDeliverable = false
-        #expect(Self.reading(cannot, alternative: nil).spokenGivenLabel == "Free delivery")
+        #expect(Self.reading(cannot, alternative: nil).spokenGivenLabel == "Standard delivery")
     }
 
     /// What `view` writes under the line's own category as it's drawn: its countdown writes its own.

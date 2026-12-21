@@ -6,15 +6,15 @@ import SwiftUI
 ///
 /// ```swift
 /// DeliveryPromiseLine(
-///     product.delivery,                         // "Free delivery Wed, 2 Dec", by an order within 3:20:00
-///     alternative: product.fastestDelivery,     // "Or fastest delivery Tomorrow ₹40"
-///     cutoffTitle: Text("Order within")
+///     product.delivery,                       // "Standard delivery Wednesday", ordered in the next 3:20:00
+///     alternative: product.expressDelivery,   // "Express delivery Tomorrow ₹60"
+///     cutoffTitle: Text("Order in the next")
 /// )
 /// DeliveryPromiseLine(product.delivery, style: .compact)   // on a card: no cut-off, so a grid stays still
 /// ```
 ///
 /// Each option shows the ``DeliveryEstimate`` the app gives as it is: its ``DeliveryEstimate/title``, the app's lead
-/// words, such as "Free delivery"; its arrival, written as ``ArrivalText`` writes one and in the emphasis role; and
+/// words, such as "Standard delivery"; its arrival, written as ``ArrivalText`` writes one and in the emphasis role; and
 /// its fee, as ``PriceText`` shows one, "Free" for nothing. In the full style, an option whose cut-off is still to come
 /// shows the app's `cutoffTitle` with the time left under it, which counts down to the second and turns the warning's
 /// colour in the last hour, as a countdown does; once the cut-off passes, that line goes, and the app updates the
@@ -25,10 +25,10 @@ import SwiftUI
 /// success for "Arriving tomorrow". The parts wrap onto more lines where the width runs out, and every line starts at
 /// the leading edge, so it mirrors right to left.
 ///
-/// VoiceOver reads the line as one element, its words in the order drawn: "Free delivery, Wednesday, 2 December, Order
-/// within, 3 hours, 20 minutes, Or fastest delivery, Tomorrow, 40 Indian rupees". The time left reads as it is when the
-/// line is focused, and never aloud as it changes. The line draws again each minute before a cut-off, and only as each
-/// day starts where it shows none.
+/// VoiceOver reads the line as one element, its words in the order drawn: "Standard delivery, Wednesday, 2 December,
+/// Order in the next, 3 hours, 20 minutes, Express delivery, Tomorrow, 60 Indian rupees". The time left reads as it is
+/// when the line is focused, and never aloud as it changes. The line draws again each minute before a cut-off, and only
+/// as each day starts where it shows none.
 ///
 /// It writes to the log under "ui.delivery-promise-line", at debug: how many options it shows and whether a cut-off
 /// shows with them, as it appears and as either changes. Never a date, a fee, a place or the app's words. Its countdown
@@ -63,8 +63,8 @@ public struct DeliveryPromiseLine: View {
     ///   - estimate: The delivery the app promises first, such as its standard one.
     ///   - alternative: Another option, on a line of its own, such as faster delivery for a fee; none by default.
     ///   - style: How much of the promise shows: everything, the default, or all but the cut-off.
-    ///   - cutoffTitle: The app's words before the time left to order by the cut-off, such as "Order within". Nil,
-    ///     the default, shows no cut-off.
+    ///   - cutoffTitle: The app's words before the time left to order by the cut-off, such as "Order in the next".
+    ///     Nil, the default, shows no cut-off.
     public init(
         _ estimate: DeliveryEstimate,
         alternative: DeliveryEstimate? = nil,
@@ -216,20 +216,20 @@ private struct DeliveryPromiseOption: View {
     let day: TimeInterval = 24 * 60 * 60
     let standard = DeliveryEstimate(
         isDeliverable: true,
-        title: Text(verbatim: "Free delivery"),
+        title: Text(verbatim: "Standard delivery"),
         arrival: Date.now.addingTimeInterval(2 * day)...Date.now.addingTimeInterval(2 * day),
         cutoff: Date.now.addingTimeInterval(200 * 60)
     )
-    let fastest = DeliveryEstimate(
+    let express = DeliveryEstimate(
         isDeliverable: true,
-        title: Text(verbatim: "Or fastest delivery"),
+        title: Text(verbatim: "Express delivery"),
         arrival: Date.now.addingTimeInterval(day)...Date.now.addingTimeInterval(day),
-        fee: Price(amount: 40, currencyCode: "INR")
+        fee: Price(amount: 60, currencyCode: "INR")
     )
     ThemesPreview {
         VStack(alignment: .leading) {
-            DeliveryPromiseLine(standard, alternative: fastest, cutoffTitle: Text(verbatim: "Order within"))
-            DeliveryPromiseLine(standard, style: .compact, cutoffTitle: Text(verbatim: "Order within"))
+            DeliveryPromiseLine(standard, alternative: express, cutoffTitle: Text(verbatim: "Order in the next"))
+            DeliveryPromiseLine(standard, style: .compact, cutoffTitle: Text(verbatim: "Order in the next"))
             DeliveryPromiseLine(DeliveryEstimate(
                 isDeliverable: false,
                 title: Text(verbatim: "Not delivered to 744101"),
