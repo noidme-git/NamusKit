@@ -46,7 +46,7 @@ struct WebsiteGalleryTests {
             "control.segmentedRingDifferentiated", "control.selectionMarkToggle", "control.selectionMarkToggleDisabled",
             "control.selectionMarkToggleMixed",
             "control.swatch", "control.swatchDisabled", "control.swatchPattern",
-            "control.buttonLoading",
+            "control.ringGaugeOutOf", "control.buttonLoading",
             "conversation.badgeSymbol", "conversation.codeGroups", "conversation.iconTile", "conversation.typingDots",
             "conversation.watermark", "conversation.waveformBars", "conversation.waveformBarsLive",
             "gesture.holdAction", "gesture.selectableRow", "gesture.selectableRowSelecting",

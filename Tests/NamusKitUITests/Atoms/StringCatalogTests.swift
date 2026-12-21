@@ -174,7 +174,9 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // A card of a collection of saved things.
         "%lld items", "Shared", "Private", "Share",
         // A price label's range of prices, read before a size or colour is chosen.
-        "From %@ to %@"
+        "From %@ to %@",
+        // A ring gauge's score out of a number, such as an average rating out of 5.
+        "%@ out of %@"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

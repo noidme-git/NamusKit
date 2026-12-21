@@ -447,6 +447,7 @@ it's made of and what uses it.
 - ``Swatch``
 - ``CapacityGaugeStyle``
 - ``RingGaugeStyle``
+- ``RingGaugeStyle/Reading``
 - ``RingProgressViewStyle``
 - ``SegmentedRing``
 

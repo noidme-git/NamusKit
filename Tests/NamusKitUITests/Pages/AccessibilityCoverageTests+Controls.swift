@@ -27,6 +27,8 @@ extension AccessibilityCoverageTests {
             .element(GaugeLook.accessibility(value: 0.67))
         case .ringGauge:
             .element(GaugeLook.accessibility(value: 0.6))
+        case .ringGaugeOutOf:
+            .element(GaugeLook.accessibility(spokenValue: RingGaugeStyle.Reading.outOf(5).spokenValue(fraction: 0.86)))
         case .buttonLoading:
             .control(
                 name: ButtonLoadingLook.accessibility(isLoading: true),

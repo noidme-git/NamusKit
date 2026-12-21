@@ -18,6 +18,7 @@ enum ControlSample: String, CaseIterable {
     case symbolToggleDisabled
     case capacityGauge
     case ringGauge
+    case ringGaugeOutOf
     case buttonLoading
     case codeCharacterBox
     case segmentedRing
@@ -171,6 +172,13 @@ struct ControlSampleView: View {
                 .gaugeStyle(.ring(tone: .success))
                 .controlSize(.large)
             }
+        case .ringGaugeOutOf:
+            // An average rating out of 5: the ring shows the score, as VoiceOver reads it.
+            Gauge(value: 4.3, in: 0...5) {
+                Text(verbatim: "Average")
+            }
+            .gaugeStyle(.ring(tone: .success, reading: .outOf(5)))
+            .controlSize(.large)
         case .buttonLoading:
             // Waiting on the app: a spinner in the symbol's place, the words where they were.
             Button { } label: { Label { Text(verbatim: "Use my location") } icon: { Image(systemName: "location") } }

@@ -23,7 +23,7 @@ extension LogCoverageTests {
             .writes(.symbolToggle)
         case .capacityGauge:
             .silent(.capacityGauge)
-        case .ringGauge:
+        case .ringGauge, .ringGaugeOutOf:
             .silent(.ringGauge)
         case .buttonLoading:
             .silent(.buttonLoading)

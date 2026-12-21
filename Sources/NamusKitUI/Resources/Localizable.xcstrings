@@ -320,6 +320,35 @@
         }
       }
     },
+    "%@ out of %@" : {
+      "comment" : "VoiceOver's reading of a score shown in a ring, then the most it can be: 4.3 out of 5.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ out of %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@ में से %1$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@-இல் %1$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@కి %1$@"
+          }
+        }
+      }
+    },
     "%@ per %@" : {
       "comment" : "VoiceOver's reading of a unit price: one unit's price, then the unit: 99 rupees per 100 g.",
       "localizations" : {

@@ -46,22 +46,74 @@ import SwiftUI
 /// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`. Don't show a score
 /// the app hasn't worked out: the kit doesn't make one up.
 ///
+/// ## Out of a number
+///
+/// A score out of a number, such as an average rating out of 5, reads ``Reading/outOf(_:)``: inside the ring it shows
+/// "4.3" where the app gives no value label of its own, and VoiceOver reads "4.3 out of 5" in place of a percentage.
+/// The score is the gauge's share of that number, to one decimal and rounded down, so it reads 5 only when it's full.
+///
+/// ```swift
+/// Gauge(value: rating.average, in: 0...5) {
+///     Text("Average")
+/// }
+/// .gaugeStyle(.ring(tone: .success, reading: .outOf(5)))
+/// ```
+///
 /// - Made of: the kit's ring renderer, filled to the value in the track's colours, the value's label inside, and the
 ///   label below in a text role, with ``TextMarkRoom`` below it.
 /// - Used by: ``CompletenessCard``, ``MatchBreakdown``, and an app's scores, such as compatibility, and completeness.
 public struct RingGaugeStyle: GaugeStyle {
     private let tone: Tone
+    private let reading: Reading
 
     /// Creates the style.
     ///
-    /// - Parameter tone: The colour of the filled arc: the accent by default.
-    public init(tone: Tone = .accent) {
+    /// - Parameters:
+    ///   - tone: The colour of the filled arc: the accent by default.
+    ///   - reading: How the gauge's value is shown and read: a percentage by default.
+    public init(tone: Tone = .accent, reading: Reading = .percent) {
         self.tone = tone
+        self.reading = reading
+    }
+
+    /// How a ring gauge's value is shown inside it and read to VoiceOver.
+    public enum Reading: Sendable, Hashable {
+        /// A whole percentage, rounded down, read as "86 percent"; inside the ring, the app's value label.
+        case percent
+        /// A score out of `maximum`, such as a rating out of 5: the gauge's share of it, to one decimal and rounded
+        /// down, shown as "4.3" where the app gives no value label, and read as "4.3 out of 5".
+        case outOf(Int)
+
+        /// The score shown for a gauge filled to `fraction`, or `nil` for a percentage, which shows the app's label.
+        func shownText(fraction: Double) -> Text? {
+            guard case .outOf(let maximum) = self else { return nil }
+            return Text(Self.score(fraction, of: maximum), format: Self.scoreStyle)
+        }
+
+        /// What VoiceOver hears of a gauge filled to `fraction`: a whole percentage, or "4.3 out of 5".
+        func spokenValue(fraction: Double) -> ViewAccessibility.Words {
+            guard case .outOf(let maximum) = self else { return PercentReading.spokenValue(fraction) }
+            return .kit(LocalizedStringResource(
+                "\(Self.score(fraction, of: maximum), format: Self.scoreStyle) out of \(maximum, format: .number)",
+                bundle: #bundle,
+                comment: "VoiceOver's reading of a score shown in a ring, then the most it can be: 4.3 out of 5."
+            ))
+        }
+
+        /// How a score is written: to one decimal, with none where it's whole, as 4.3 or 5.
+        static let scoreStyle = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
+
+        /// `fraction`, kept within 0 to 1, of `maximum`, rounded down to one decimal, so a score reads the most only
+        /// when it's full. It allows for floating-point error as a percentage does, so 0.86 of 5 is 4.3.
+        static func score(_ fraction: Double, of maximum: Int) -> Double {
+            let tenths = (GaugeLook.fraction(fraction) * Double(max(maximum, 0)) * 10 + PercentReading.percentTolerance)
+            return tenths.rounded(.down) / 10
+        }
     }
 
     /// Draws the gauge.
     public func makeBody(configuration: Configuration) -> some View {
-        RingGauge(configuration: configuration, tone: tone)
+        RingGauge(configuration: configuration, tone: tone, reading: reading)
     }
 }
 
@@ -75,12 +127,18 @@ extension GaugeStyle where Self == RingGaugeStyle {
     public static func ring(tone: Tone) -> RingGaugeStyle {
         RingGaugeStyle(tone: tone)
     }
+
+    /// A ring filled to the gauge's value, in `tone`, its value shown and read as `reading`, such as a score out of 5.
+    public static func ring(tone: Tone = .accent, reading: RingGaugeStyle.Reading) -> RingGaugeStyle {
+        RingGaugeStyle(tone: tone, reading: reading)
+    }
 }
 
 /// A ring gauge's ring, drawn by the kit's ring renderer, its value inside, and its label below.
 private struct RingGauge: View {
     let configuration: GaugeStyleConfiguration
     let tone: Tone
+    let reading: RingGaugeStyle.Reading
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -100,6 +158,8 @@ private struct RingGauge: View {
                 ])
                 if let currentValueLabel = configuration.currentValueLabel {
                     RingValueLabel(side: side, label: currentValueLabel)
+                } else if let score = reading.shownText(fraction: configuration.value) {
+                    RingValueLabel(side: side, label: score)
                 }
             }
             .frame(width: side, height: side)
@@ -107,7 +167,7 @@ private struct RingGauge: View {
                 .textRole(.footnote)
                 .textMarkRoom(.bottom)
         }
-        .gaugeAccessibility(configuration)
+        .gaugeAccessibility(configuration, value: reading.spokenValue(fraction: configuration.value))
     }
 }
 
@@ -129,5 +189,9 @@ private struct RingGauge: View {
             Text(verbatim: "Done")
         }
         .gaugeStyle(.ring)
+        Gauge(value: 4.3, in: 0...5) {
+            Text(verbatim: "Average")
+        }
+        .gaugeStyle(.ring(tone: .success, reading: .outOf(5)))
     }
 }
