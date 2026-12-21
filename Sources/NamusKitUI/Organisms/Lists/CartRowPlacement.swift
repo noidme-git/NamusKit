@@ -73,7 +73,7 @@ enum CartRowPlacement {
 }
 
 /// What the app gives a cart row in the cart: how many, whether it's updating that, whether the line is chosen where
-/// people can choose it, and what changing its options, saving it for later and removing it do.
+/// people can choose it, what changing its options, saving it for later and removing it do, and its own actions.
 struct CartRowInCart {
     /// How many the person buys, which the stepper sets.
     let quantity: Binding<Int>
@@ -85,6 +85,8 @@ struct CartRowInCart {
     let onChangeVariant: (() -> Void)?
     /// What saving the line for later does; nil where the app offers none.
     let onSaveForLater: (() -> Void)?
+    /// The app's own actions on the line, in order; none where it gives none.
+    let actions: [MenuAction]
     /// What removing the line does.
     let onRemove: () -> Void
 }

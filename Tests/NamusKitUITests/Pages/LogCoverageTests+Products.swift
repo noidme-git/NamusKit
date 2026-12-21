@@ -39,7 +39,8 @@ extension LogCoverageTests {
     /// line can in the app's text too, then a line whose price went up, then one that the app's text says can't be
     /// ordered as it is, then one at its limit, which the app's text explains, then saves, moves and removes through
     /// the seam its buttons and its stepper's trash call, asks to change its options through its chip's, chooses it
-    /// through its checkbox's, and returns what it writes.
+    /// through its checkbox's, runs an action of the app's, identified and titled with the app's text, through the
+    /// seam its buttons call, and returns what it writes.
     static func driveCartRow(_ log: Log) -> [Written] {
         var line = CartLine(
             id: appText,
@@ -72,6 +73,8 @@ extension LogCoverageTests {
         CartRowLook.run(.remove, id: appText, events: events) {}
         CartRowLook.changeVariant(id: appText, events: events) {}
         CartRowLook.choose(true, id: appText, events: events, isSelected: .constant(false))
+        let action = MenuAction(id: appText, Text(verbatim: appText)) {}
+        CartRowLook.runAction(appText, in: [action], lineID: appText, events: events)
         return [
             Written(.warning, "outOfStockShown status=outOfStock"),
             Written(.debug, "priceChangedShown direction=up"),
@@ -81,7 +84,8 @@ extension LogCoverageTests {
             Written(.info, "movedToCart item=<redacted>"),
             Written(.info, "removed item=<redacted>"),
             Written(.info, "variantTapped item=<redacted>"),
-            Written(.info, "chosen isOn=true item=<redacted>")
+            Written(.info, "chosen isOn=true item=<redacted>"),
+            Written(.info, "actionTapped index=0 item=<redacted>")
         ]
     }
 

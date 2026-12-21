@@ -22,7 +22,7 @@ import SwiftUI
 /// quantity is at the line's limit, or the app holds it above, the app's words about that limit, such as "Up to 4 per
 /// order", show under the controls, where the app gives them. Saved for
 /// later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers it,
-/// and "Remove" follow. Where the app lets people choose lines in the cart, such as to buy some of them now, a checkbox
+/// and "Remove" follow, then, in the cart, the app's own actions, such as "Buy this now", in its order. Where the app lets people choose lines in the cart, such as to buy some of them now, a checkbox
 /// beside the photo, at the row's leading edge, chooses the line or unchooses it, and the stepper and the buttons go on
 /// working. Where the app lets people change a line's options in the cart, such as its colour or its size, the options
 /// show as a chip with a chevron after the row's words, which tells the app to show the choices; a line that can't be
@@ -49,7 +49,8 @@ import SwiftUI
 ///   the app lets them, and at the line's limit, with the app's words about it; while choosing, chosen or not, or not
 ///   to be chosen, with the app's reason; in a summary, with
 ///   how many; with or without what stops the line being ordered, but while choosing.
-/// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart or remove it;
+/// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart, remove it or
+///   run the app's actions;
 ///   in the cart, the checkbox chooses the line or unchooses it, and the options' chip asks the app to show the
 ///   choices. To let people take a removal back, show a ``Toast`` with "Undo", which owns the undo and its time. While
 ///   choosing, a tap anywhere on the row chooses the line or unchooses it.
@@ -58,7 +59,8 @@ import SwiftUI
 /// never counting down, then, in the cart, the checkbox where there is one, a
 /// toggle named by the line's title, selected while the line is chosen, then the options' chip where there is one, a
 /// button named by the options that says it changes them, then the stepper, as its own adjustable element, then "Save
-/// for later" or "Move to cart", and "Remove", each a button of its own, which Voice Control answers to by name, then
+/// for later" or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers
+/// to by name, then
 /// the limit note, where it shows, the app's words as one element: VoiceOver moves to it as it comes to show, once,
 /// since the kit can't speak the app's words, and never as a row appears with it.
 /// The photo is left out, since the name says what it is, unless it failed to load: then its "Couldn't load" button,
@@ -71,7 +73,8 @@ import SwiftUI
 /// photo's side, its spacing and its padding.
 ///
 /// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart,
-/// removing it or tapping its options to change them, or choosing it or unchoosing it, in the cart or among an order's
+/// removing it, tapping its options to change them or choosing one of the app's actions, by its place, or choosing it
+/// or unchoosing it, in the cart or among an order's
 /// lines, with whether it's chosen now, each with its identifier redacted; at
 /// warning, a line in the cart, saved or in a summary that shows and can't be bought; at debug, a price shown that
 /// changed, the way it went, and what stops the line being ordered and the limit note, each once each time it shows.
@@ -83,7 +86,8 @@ import SwiftUI
 /// - Made of: a ``LoadedImage``, the name, the options and who provides it in text roles, the marks in the
 ///   ``CaptionLabelStyle`` with an ``Icon``, in a ``FlowStack``, a compact ``DeliveryPromiseLine``, a ``PriceLabel``, a
 ///   ``StockStatusText``, the offers note, the price's change and what stops the line being ordered in the
-///   ``CaptionLabelStyle`` with an ``Icon``, a ``QuantityStepper`` and buttons in the
+///   ``CaptionLabelStyle`` with an ``Icon``, a ``QuantityStepper`` and buttons, the app's actions as its menus draw
+///   them, in the
 ///   ``TextButtonStyle``, in a ``FlowStack``, the limit note in a text role, on the card's surface; in the cart, a
 ///   ``SelectionMark`` of the checkbox
 ///   kind in a button, with the theme's selection haptic, and the options in a ``Chip``'s chrome with an ``Icon``
@@ -110,6 +114,8 @@ public struct CartRow: View {
     ///     default, shows them as words.
     ///   - onSaveForLater: What "Save for later" does: move the line to the list saved for later. Nil, the default,
     ///     shows no such button.
+    ///   - actions: The app's own actions on the line, such as buying it now, as buttons after "Remove", in the order
+    ///     given; none by default.
     ///   - onRemove: What "Remove", or the stepper's trash at one, does: take the line out of the cart.
     public init(
         _ line: CartLine,
@@ -118,6 +124,7 @@ public struct CartRow: View {
         isSelected: Binding<Bool>? = nil,
         onChangeVariant: (() -> Void)? = nil,
         onSaveForLater: (() -> Void)? = nil,
+        actions: [MenuAction] = [],
         onRemove: @escaping () -> Void
     ) {
         self.line = line
@@ -128,6 +135,7 @@ public struct CartRow: View {
                 isSelected: isSelected,
                 onChangeVariant: onChangeVariant,
                 onSaveForLater: onSaveForLater,
+                actions: actions,
                 onRemove: onRemove
             )
         )
@@ -302,8 +310,8 @@ public struct CartRow: View {
             .viewAccessibility(CartRowLook.photoAccessibility(photoStage))
     }
 
-    /// The stepper, or "Move to cart", then "Save for later" and "Remove", wrapping where they don't fit, each its own
-    /// element for VoiceOver, in that order.
+    /// The stepper, or "Move to cart", then "Save for later" and "Remove", then the app's actions in the cart, wrapping
+    /// where they don't fit, each its own element for VoiceOver, in that order.
     private func controls(range: ClosedRange<Int>?, offers: [CartRowLook.Action], events: CartRowEvents) -> some View {
         FlowStack(spacing: \.small) {
             if case .cart(let cart) = placement, let range {
@@ -322,6 +330,11 @@ public struct CartRow: View {
                     Text(CartRowLook.name(of: action))
                 }
                 .buttonStyle(TextButtonStyle())
+            }
+            if case .cart(let cart) = placement {
+                CartRowActions(actions: cart.actions) { id in
+                    CartRowLook.runAction(id, in: cart.actions, lineID: line.id, events: events)
+                }
             }
         }
     }

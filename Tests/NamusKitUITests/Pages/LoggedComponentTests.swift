@@ -194,7 +194,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case zoomableImage
     /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
     case productCard
-    /// ``CartRow``: saved for later, moved to the cart and removed, its options tapped to change them, or chosen, in
+    /// ``CartRow``: saved for later, moved to the cart and removed, its options tapped to change them, the app's actions
+    /// chosen by their places, or chosen, in
     /// the cart or among an order's lines; a line that can't be bought, a changed price, what stops a line being
     /// ordered, the app's words about its limit.
     case cartRow

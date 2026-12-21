@@ -11,7 +11,8 @@ import SwiftUI
 /// ```
 ///
 /// A component draws the items in the order given, each as a menu button with its title and, given one, its symbol,
-/// and offers each as one of VoiceOver's actions under its title, so no one needs the menu. A destructive `role` draws
+/// and offers each as one of VoiceOver's actions under its title, so no one needs the menu; a row with buttons of its
+/// own, such as a ``CartRow``, draws each as one more button, which VoiceOver reaches as it does the row's. A destructive `role` draws
 /// it in the menu's destructive colour, as the system does. Each item is known by the `id` the app chooses, so a menu
 /// whose items change never runs one in place of another; the component's log writes an item's place in the menu,
 /// never its identifier or its words.
