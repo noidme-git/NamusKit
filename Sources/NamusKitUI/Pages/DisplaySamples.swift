@@ -12,6 +12,7 @@ enum DisplaySample: String, CaseIterable {
     case ratingIndicator
     case ratingIndicatorCompact
     case ratingIndicatorEmpty
+    case ratingIndicatorPill
     case loadedImage
     case loadedImageConcealed
     case emptyStateFailure
@@ -168,6 +169,9 @@ struct DisplaySampleView: View {
             RatingIndicator(Self.rating, style: .compact)
         case .ratingIndicatorEmpty:
             RatingIndicator(RatingSummary(average: 0, count: 0))
+        case .ratingIndicatorPill:
+            RatingIndicator(Self.rating)
+                .ratingIndicatorStyle(.pill(tone: .success))
         case .loadedImage:
             LoadedImage(ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Blue cotton shirt")))
                 .frame(width: Self.photoSide, height: Self.photoSide)

@@ -287,6 +287,8 @@ extension AccessibilityCoverageTests {
             .element(RatingIndicatorLook.accessibility(DisplaySampleView.rating))
         case .ratingIndicatorEmpty:
             .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
+        case .ratingIndicatorPill:
+            .element(RatingIndicatorLook.pillAccessibility(DisplaySampleView.rating))
         case .loadedImage:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
         case .loadedImageConcealed:

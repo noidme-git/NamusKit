@@ -228,7 +228,7 @@ extension LogCoverageTests {
         switch sample {
         case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable, .priceLabelRange, .priceLabelDeal:
             .silent(.priceLabel)
-        case .ratingIndicator, .ratingIndicatorCompact, .ratingIndicatorEmpty:
+        case .ratingIndicator, .ratingIndicatorCompact, .ratingIndicatorEmpty, .ratingIndicatorPill:
             .silent(.ratingIndicator)
         case .loadedImage, .loadedImageConcealed:
             .writes(.loadedImage)

@@ -432,6 +432,8 @@ it's made of and what uses it.
 - ``OriginalPriceText``
 - ``CountdownText``
 - ``RatingIndicator``
+- ``RatingIndicatorStyle``
+- ``SwiftUI/View/ratingIndicatorStyle(_:)``
 
 ### Molecules: marks, placeholders and covers
 

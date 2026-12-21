@@ -165,7 +165,6 @@ public struct Badge: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
     @Environment(\.badgeTransition) private var transition
-    @TextScale(relativeTo: .caption) private var textScale
 
     /// The badge.
     public var body: some View {
@@ -287,20 +286,8 @@ public struct Badge: View {
     }
 
     private func capsule(_ content: some View) -> some View {
-        let palette = theme.palette
-        let isMuted = prominence == .decreased
-        let minimumSide = BadgeMetrics.minimumSide(density: theme.density, textScale: textScale)
-        return content
-            .textLook(.markLabel)
-            .lineLimit(theme.labelLineLimit)
-            .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
-            .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)
-            .padding(
-                .vertical,
-                BadgeMetrics.verticalPadding(stacksContent: theme.stacksContent, spacing: theme.spacing)
-            )
-            .frame(minWidth: minimumSide, minHeight: minimumSide)
-            .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
+        content
+            .badgeChrome(tone: tone, isMuted: prominence == .decreased)
             .viewAccessibility(accessibility)
     }
 }

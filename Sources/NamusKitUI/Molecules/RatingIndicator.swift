@@ -27,11 +27,14 @@ import SwiftUI
 ///
 /// It only draws, and writes nothing to the log: the app writes the change that sets it.
 ///
+/// `ratingIndicatorStyle(.pill(tone:))` draws the indicators in a part of an app as a pill, "4.3 ★", filled in the
+/// tone of the rating's band, which the app gives: see ``RatingIndicatorStyle``.
+///
 /// Don't use it to ask for a rating: that's a control people rate with, which takes the taps and names each choice.
 /// Don't use it for a share or a score that isn't a rating, such as a profile's completeness: that's a gauge.
 ///
 /// - Made of: ``RatingSymbol``s, wrapped as a ``FlowStack`` wraps where they stand alone, the average in a text role,
-///   and a ``CountText``, inside a ``TextMarkRoom``.
+///   and a ``CountText``, inside a ``TextMarkRoom``; as a pill, the average and an ``Icon`` drawn as a ``Badge`` is.
 /// - Used by: ``FacetSection``, ``ProductCard``, ``RatingBreakdown``, ``ReviewRow``, and an app's product cards and
 ///   pages, seller and review summaries.
 public struct RatingIndicator: View {
@@ -60,9 +63,19 @@ public struct RatingIndicator: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.ratingIndicatorStyle) private var indicatorStyle
 
     /// The rating.
     public var body: some View {
+        if let tone = indicatorStyle.pillTone {
+            RatingPill(summary: summary, tone: tone)
+        } else {
+            drawn
+        }
+    }
+
+    /// The rating in its own style.
+    @ViewBuilder private var drawn: some View {
         let metrics = RatingIndicatorMetrics(theme.components.ratingIndicator, in: theme)
         let fills = RatingIndicatorLook.fills(summary, style: style)
         Group {
