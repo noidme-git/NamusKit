@@ -130,7 +130,7 @@ struct StringCatalogTests {
         // A media viewer's pages.
         "Photos and videos",
         // A form of preferences.
-        "Must match", "Shows only what matches it",
+        "Must match", "Shows only what matches it", "%@ must match",
         // A long list's index.
         "Index",
         // A composer's attach button.

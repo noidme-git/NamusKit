@@ -36,8 +36,29 @@ enum PreferenceFormLook {
         )
     }
 
-    /// What VoiceOver hears of a Must match switch: its own name and state, with a hint of what it does.
-    static let mustMatchAccessibility = ViewAccessibility(hint: .kit(mustMatchHint))
+    /// "Age must match": another name Voice Control answers to for the Must match switch under the facet titled
+    /// `facet`, so a person can say which of the switches they mean.
+    static func mustMatchName(_ facet: Text) -> Text {
+        Text(
+            "\(facet) must match",
+            bundle: #bundle,
+            comment: """
+                Another name Voice Control answers to for the Must match switch under one preference in a form of \
+                preferences, starting with that preference's title, such as Age must match.
+                """
+        )
+    }
+
+    /// What VoiceOver hears of the Must match switch under the facet titled `facet`: the facet's title, then the
+    /// switch's own name and state, "Age, Must match", with a hint of what it does; Voice Control answers to "Age must
+    /// match", and to "Must match".
+    static func mustMatchAccessibility(facet: Text) -> ViewAccessibility {
+        ViewAccessibility(
+            label: .wordsThenOwn(.given(facet)),
+            hint: .kit(mustMatchHint),
+            inputLabels: [.given(mustMatchName(facet)), .kit(mustMatchWords)]
+        )
+    }
 
     /// "Save", keyed as the form's: the button that keeps the changes made to the preferences. The English alone also
     /// names keeping a message's edit, ``KitWords/save``, which other languages may say otherwise.
@@ -103,8 +124,36 @@ enum PreferenceFormLook {
     }
 }
 
+/// What Save compares a form of preferences with: what it held when it showed, last saved, or the app last set it to.
+/// The person's edits through the form are told apart from the app's own changes, so only theirs turn Save on.
+struct PreferenceFormBaseline: Equatable {
+    /// What the form held when it showed, last saved, or the app last set; nil before it shows.
+    private(set) var saved: PreferenceFormState?
+    /// What the person's last edit through the form made it hold, until the form holds it.
+    private var edit: PreferenceFormState?
+
+    /// A person edited the form, through a facet or a switch, to hold `state`.
+    mutating func personEdited(to state: PreferenceFormState) {
+        edit = state
+    }
+
+    /// The form came to hold `state`, as it showed or since: the person's own edit leaves what Save compares with as it
+    /// is; anything else, the form showing or the app setting what it holds, is what Save compares with from now on.
+    mutating func hold(_ state: PreferenceFormState) {
+        if state != edit {
+            saved = state
+        }
+        edit = nil
+    }
+
+    /// The app kept `state`: Save compares with it.
+    mutating func kept(_ state: PreferenceFormState) {
+        saved = state
+    }
+}
+
 /// What a form of preferences holds: the choice in its facets and the facets that must match. Save compares it with
-/// what the form held when it showed or last saved.
+/// what the form held when it showed, last saved, or the app last set.
 struct PreferenceFormState: Hashable {
     /// The choice in the facets.
     let selection: FilterSelection

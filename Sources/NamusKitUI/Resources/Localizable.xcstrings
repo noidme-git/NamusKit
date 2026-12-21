@@ -233,6 +233,35 @@
         }
       }
     },
+    "%@ must match" : {
+      "comment" : "Another name Voice Control answers to for the Must match switch under one preference in a form of preferences, starting with that preference's title, such as Age must match.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ must match"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ मेल खाना ज़रूरी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ பொருந்த வேண்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ సరిపోలాలి"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "comment" : "A part of a whole, each already written as the language writes it: how many options are chosen of the most that may be, beside a group of chips, a long list people search or a list of people, such as 3 of 5; or VoiceOver's value for the slider under a video or a piece of audio, where it's playing of its whole length, such as 12 seconds of 1 minute, 2 seconds.",
       "localizations" : {

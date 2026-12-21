@@ -99,7 +99,9 @@ struct PreferenceFormTests {
         ])
     }
 
-    @Test("Drawn, each facet has its own Must match switch, and the bar holds Save")
+    /// Every Must match switch read and answered to the same words, so VoiceOver and Voice Control couldn't tell which
+    /// facet's switch was which.
+    @Test("Drawn, each facet has its own Must match switch, named with the facet's title, and the bar holds Save")
     func drawn() {
         let form = PreferenceForm(
             Self.facets,
@@ -108,8 +110,70 @@ struct PreferenceFormTests {
         ) {}
         let applied = AppliedAccessibilityReading.values(in: form.frame(width: 360, height: 640))
         #expect(applied.contains(ActionBarLook.accessibility), "the bar, with Save")
-        #expect(applied.filter { $0 == Look.mustMatchAccessibility }.count == 2, "one switch for each facet")
-        #expect(AccessibilityWords(Look.mustMatchAccessibility).hint == "Shows only what matches it")
+        #expect(applied.contains(Look.mustMatchAccessibility(facet: Self.age.title)))
+        #expect(applied.contains(Look.mustMatchAccessibility(facet: Self.verified.title)))
+        let age = AccessibilityWords(Look.mustMatchAccessibility(facet: Self.age.title))
+        #expect(age.label == "Age", "then the switch's own words, Must match")
+        #expect(age.hint == "Shows only what matches it")
+        #expect(age.inputLabels == ["Age must match", "Must match"])
+    }
+
+    @Test("Save compares with what the app last set: only the person's own edits turn it on, and a save turns it off")
+    func baseline() {
+        var baseline = PreferenceFormBaseline()
+        let shown = PreferenceFormState(selection: FilterSelection(), mustMatch: [])
+        baseline.hold(shown)
+        #expect(baseline.saved == shown, "as it shows")
+        // The person's kept preferences arrive after the form shows: the app's, nothing to save.
+        let kept = PreferenceFormState(selection: FilterSelection(), mustMatch: ["age"])
+        baseline.hold(kept)
+        #expect(baseline.saved == kept)
+        #expect(!Look.hasChanges(kept, since: baseline.saved))
+        // The person turns Age's switch off: theirs.
+        baseline.personEdited(to: shown)
+        baseline.hold(shown)
+        #expect(baseline.saved == kept)
+        #expect(Look.hasChanges(shown, since: baseline.saved))
+        // The app keeps it.
+        baseline.kept(shown)
+        #expect(!Look.hasChanges(shown, since: baseline.saved))
+        // An edit the app replaced before it showed: the app's wins, and Save compares with it.
+        baseline.personEdited(to: kept)
+        var chosen = FilterSelection()
+        chosen.set(.toggledOn, for: Self.verified)
+        let replaced = PreferenceFormState(selection: chosen, mustMatch: [])
+        baseline.hold(replaced)
+        #expect(baseline.saved == replaced)
+    }
+
+    /// Save compared with what the form held as it first showed, so preferences the app loaded after that turned Save
+    /// on with nothing changed.
+    @Test("Drawn, Save stays off as the app sets what the form holds, and turns on at the person's own change")
+    func appChanges() async throws {
+        let page = PreferencesPage()
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(PreferencesPageView(page: page).frame(width: 360, height: 640).log(log.log))
+        let isSave: (ViewAccessibility) -> Bool = { $0.activation?.value(as: ActionBarLook.Action.self) == .tap }
+        #expect(throws: DrawnAccessibility.Missing.self, "nothing changed yet") { try drawn.activate(where: isSave) }
+        page.mustMatch = ["age"]
+        await Self.settle(drawn)
+        #expect(throws: DrawnAccessibility.Missing.self, "the app's change is nothing to save") {
+            try drawn.activate(where: isSave)
+        }
+        // The person moves the age range.
+        try drawn.adjust(.increment)
+        await Self.settle(drawn)
+        try drawn.activate(where: isSave)
+        #expect(log.written.contains(Written(.info, "primaryTapped")))
+    }
+
+    /// Draws `drawn` again after letting the main actor run what the last change scheduled, as a screen's next updates
+    /// would.
+    private static func settle(_ drawn: DrawnAccessibility) async {
+        for _ in 0..<5 {
+            await Task.yield()
+            drawn.redraw()
+        }
     }
 
     @Test(
@@ -160,5 +224,24 @@ struct PreferenceFormTests {
         #expect(PreferenceFormLook.saveWords.key == "preference-form.save")
         #expect(String(localized: PreferenceFormLook.saveWords) == "Save")
         #expect(PreferenceFormLook.saveWords.key != KitWords.save.key)
+    }
+}
+
+/// A screen's preferences as an app's model holds them, which the app sets as they arrive.
+@MainActor
+@Observable
+private final class PreferencesPage {
+    /// The choice in the facets.
+    var selection = FilterSelection()
+    /// The facets that must match.
+    var mustMatch: Set<FilterFacet.ID> = []
+}
+
+/// The screen drawn: the form over the model's preferences, as an app's is.
+private struct PreferencesPageView: View {
+    @Bindable var page: PreferencesPage
+
+    var body: some View {
+        PreferenceForm(PreferenceFormTests.facets, selection: $page.selection, mustMatch: $page.mustMatch) {}
     }
 }
