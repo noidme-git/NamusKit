@@ -53,7 +53,7 @@ extension ThumbnailStripTests {
 
     @Test("See all shows only where the app gives it an action")
     func seeAllOnlyWithAnAction() {
-        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(ThumbnailStripLook.seeAllWords), name: nil)
+        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(KitWords.seeAll), name: nil)
         func actions(_ strip: some View) -> Int {
             AppliedAccessibilityReading.values(in: strip).count { $0 == seeAll }
         }
@@ -73,7 +73,7 @@ extension ThumbnailStripTests {
             .frame(width: 320)
             .log(log.log)
         )
-        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(ThumbnailStripLook.seeAllWords), name: nil)
+        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(KitWords.seeAll), name: nil)
         try drawn.activate { $0 == seeAll }
         #expect(seen.value == 1)
         let own = log.sink.entries.filter { $0.category == ThumbnailStripEvents.category }.map { Written($0) }
