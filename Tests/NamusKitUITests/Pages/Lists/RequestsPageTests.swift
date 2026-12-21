@@ -135,20 +135,34 @@ struct RequestsPageTests {
     }
 
     @Test("A sent request's row offers withdraw and remind to VoiceOver; one that ran out offers sending it again")
-    func rowActions() throws {
+    func rowActions() async throws {
         let inbox = RequestsInbox(.sent, now: now)
         var chosen: [RequestAction] = []
         let waiting = try #require(inbox.shown.first { $0.status == .sent })
         let drawn = DrawnAccessibility(
             RequestsRow(request: waiting) {} perform: { chosen.append($0) }.frame(width: PageChecks.width)
         )
+        // The row performs one action at a time, in its own task, which a yield lets run; the next drawing shows it
+        // ended, so the next action runs.
         try drawn.performAction(named: "Withdraw")
+        for _ in 0..<20 where chosen.isEmpty {
+            await Task.yield()
+            drawn.redraw()
+        }
         try drawn.performAction(named: "Remind")
+        for _ in 0..<20 where chosen.count < 2 {
+            await Task.yield()
+            drawn.redraw()
+        }
         let expired = try #require(inbox.shown.first { $0.status == .expired })
         let again = DrawnAccessibility(
             RequestsRow(request: expired) {} perform: { chosen.append($0) }.frame(width: PageChecks.width)
         )
         try again.performAction(named: "Send request")
+        for _ in 0..<20 where chosen.count < 3 {
+            await Task.yield()
+            again.redraw()
+        }
         #expect(chosen == [.cancel, .remind, .send])
     }
 
