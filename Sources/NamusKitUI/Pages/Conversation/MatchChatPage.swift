@@ -117,7 +117,14 @@ struct MatchChatPage: View {
 
     var body: some View {
         let person = chat.match.person
-        ChatScreen(thread: $chat.thread, introID: chat.promptID) {
+        let intro = ChatScreenIntro(id: chat.promptID) {
+            MatchIntro(chat: chat) {
+                chat.thread.perform($0, at: .now)
+            } comment: {
+                chat.commentOnPrompt()
+            }
+        }
+        ChatScreen(thread: $chat.thread, intro: intro) {
             PersonTitle(
                 person.name,
                 image: person.firstVisiblePhoto(access: .unlocked),
@@ -125,12 +132,6 @@ struct MatchChatPage: View {
                 presence: person.presence
             ) {
                 showsProfile = true
-            }
-        } intro: {
-            MatchIntro(chat: chat) {
-                chat.thread.perform($0, at: .now)
-            } comment: {
-                chat.commentOnPrompt()
             }
         } accessory: {
             let suggestions = chat.suggestions

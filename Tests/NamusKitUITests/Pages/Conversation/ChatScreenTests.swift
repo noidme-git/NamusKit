@@ -6,10 +6,25 @@ import Testing
 
 /// What every conversation page shares through its thread and its screen: an item made elsewhere, such as an offer,
 /// sent as the person's newest; a comment on something from outside the conversation; the notes a page gives its
-/// conversation; who's named in a conversation with someone outside the contacts; and the page's own first row.
+/// conversation, shown even before anything is written; who's named in a conversation with someone outside the
+/// contacts; and the page's own first row.
 @MainActor
 struct ChatScreenTests {
     private let now = SampleChats.moment
+
+    /// How many notices with a symbol `page` draws, as VoiceOver reads each: its symbol, which is decoration, then its
+    /// words as one element, in the notice's group.
+    private static func notices(in page: some View) -> Int {
+        let notice = [
+            ViewAccessibility.hidden, InlineNoticeLook.wordsAccessibility(isDay: false), InlineNoticeLook.accessibility
+        ]
+        let applied = AppliedAccessibilityReading.values(
+            in: NavigationStack { page }.frame(width: PageChecks.width, height: PageChecks.height)
+        )
+        return applied.indices.dropLast(notice.count - 1).filter { start in
+            Array(applied[start..<start + notice.count]) == notice
+        }.count
+    }
 
     /// Someone outside the person's contacts, such as a seller or a match, with one question from the person.
     private var outsider: SampleChat {
@@ -65,6 +80,17 @@ struct ChatScreenTests {
             return words
         }
         #expect(notices == ["Meet in a public place"])
+    }
+
+    @Test("Before anything is written, a conversation still opens with its notes, over what the page shows instead")
+    func notesBeforeAnything() {
+        let seller = SellerChat(.firstQuestion, now: now)
+        #expect(seller.thread.phase == .empty)
+        #expect(seller.thread.notes.map(\.systemImage) == ["checkmark.shield"], "the note on paying safely")
+        #expect(Self.notices(in: SellerChatPage(state: .firstQuestion, now: now)) == 1)
+        let empty = ChatThread(.empty, now: now)
+        #expect(empty.phase == .empty)
+        #expect(Self.notices(in: ConversationPage(state: .empty, now: now)) == empty.notes.count)
     }
 
     @Test("Who the conversation is with is named from it, even when they aren't in the person's contacts")

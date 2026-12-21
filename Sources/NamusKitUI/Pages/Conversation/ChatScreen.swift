@@ -7,15 +7,14 @@ import SwiftUI
 /// videos full screen, opened at the one tapped, or a photo seen once alone, once.
 ///
 /// The page brings only what's its own: the title, the banners, a row of its own before the items, the composer's
-/// accessory, what shows while nothing has been written, and what the composer's attach offers. Every action goes to
-/// the ``ChatThread`` it's given, so the page and its tests share one set of rules: the conversation says what a tap
-/// opens, and the screen shows it.
+/// accessory, what shows while nothing has been written, under the conversation's notes, and what the composer's
+/// attach offers. Every action goes to the ``ChatThread`` it's given, so the page and its tests share one set of rules:
+/// the conversation says what a tap opens, and the screen shows it.
 struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Empty: View>: View {
     @Binding private var thread: ChatThread
-    private let introID: String?
+    private let intro: ChatScreenIntro<Intro>?
     private let header: Header
     private let banners: Banners
-    private let intro: Intro
     private let accessory: Accessory
     private let empty: Empty
     private let onAttach: (() -> Void)?
@@ -24,25 +23,24 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
     @State private var viewing: ChatMedia?
 
     @Environment(\.calendar) private var calendar
+    @Environment(\.resolvedTheme) private var theme
 
-    /// The conversation `thread`, titled by `header`, under `banners`, with `intro` as its first row where `introID`
-    /// names it, `accessory` over the composer, `empty` while nothing has been written, and `onAttach` for the
-    /// composer's attach, with none for no attach.
+    /// The conversation `thread`, with `intro` as its first row where the page has one, titled by `header`, under
+    /// `banners`, with `accessory` over the composer, `empty` under the conversation's notes while nothing has been
+    /// written, and `onAttach` for the composer's attach, with none for no attach.
     init(
         thread: Binding<ChatThread>,
-        introID: String? = nil,
+        intro: ChatScreenIntro<Intro>? = ChatScreenIntro<EmptyView>?.none,
         @ViewBuilder header: () -> Header,
         @ViewBuilder banners: () -> Banners = { EmptyView() },
-        @ViewBuilder intro: () -> Intro = { EmptyView() },
         @ViewBuilder accessory: () -> Accessory = { EmptyView() },
         @ViewBuilder empty: () -> Empty,
         onAttach: (() -> Void)? = nil
     ) {
         _thread = thread
-        self.introID = introID
+        self.intro = intro
         self.header = header()
         self.banners = banners()
-        self.intro = intro()
         self.accessory = accessory()
         self.empty = empty()
         self.onAttach = onAttach
@@ -52,13 +50,13 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         let rows = thread.rows(in: calendar)
         let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         ConversationTemplate(
-            items: ChatScreenLook.items(rows, intro: introID),
+            items: ChatScreenLook.items(rows, intro: intro?.id),
             unread: thread.opening,
-            phase: ChatScreenLook.phase(thread.phase, hasIntro: introID != nil),
+            phase: ChatScreenLook.phase(thread.phase, hasIntro: intro != nil),
             isSelecting: thread.isSelecting
         ) { id, proxy in
-            if id == introID {
-                intro
+            if let intro, id == intro.id {
+                intro.content
             } else if let row = byID[id] {
                 timelineRow(row, proxy: proxy)
             }
@@ -79,7 +77,14 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         } jump: { scrollToNewest in
             JumpButton(newCount: thread.unreadCount) { scrollToNewest() }
         } empty: {
-            empty
+            VStack(spacing: theme.spacing.large) {
+                ForEach(rows) { row in
+                    if case .notice(let words, let systemImage) = row.kind {
+                        InlineNotice(words, systemImage: systemImage)
+                    }
+                }
+                empty
+            }
         } failure: {
             EmptyState(
                 failure: Text(verbatim: "Couldn't load this chat"),
@@ -173,6 +178,21 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         if let media = thread.perform(action, at: .now) {
             viewing = media
         }
+    }
+}
+
+/// A page's own first row in a conversation, before its items, such as a match's: its identity among the timeline's
+/// rows, which no row of the conversation's shares, and what it draws.
+struct ChatScreenIntro<Content: View> {
+    /// Its identity among the timeline's rows.
+    let id: String
+    /// What it draws.
+    let content: Content
+
+    /// The row `id`, drawing `content`.
+    init(id: String, @ViewBuilder content: () -> Content) {
+        self.id = id
+        self.content = content()
     }
 }
 

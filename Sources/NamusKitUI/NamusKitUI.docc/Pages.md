@@ -107,7 +107,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   for a review, it offers a way to write one.
 - A conversation with a seller keeps the product pinned over it, with its price and whether it's still for sale. It
   suggests questions before the first one, offers below the price once the seller answers, and answers to the
-  seller's own price; a product sold out takes no offers. It opens with a note on paying safely.
+  seller's own price; a product sold out takes no offers. It opens with a note on paying safely, there even before
+  the first question.
 
 ### The people's pages
 
