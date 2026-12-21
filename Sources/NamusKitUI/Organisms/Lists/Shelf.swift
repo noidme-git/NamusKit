@@ -30,10 +30,11 @@ import SwiftUI
 /// VoiceOver reads the title, with the app's count where it gives one, as a heading, then See all as a button, then
 /// the cards as a group named by the title, with how many items it holds: "Picks for you, 12 items". Each card reads
 /// as it reads anywhere, and the row scrolls to the card VoiceOver moves to. While loading, the placeholders read as
-/// one "Loading" element. Where the failure line shows after the shelf showed something else, VoiceOver announces
-/// "Couldn't load". At the accessibility text sizes the heading wraps and puts See all under the title, and the
-/// failure line puts Try Again under it. The row starts at the leading edge, so it starts on the right in
-/// right-to-left languages.
+/// one "Loading" element. Try Again moves VoiceOver's focus to the heading, which stays as the button goes, and where
+/// loading again fails, VoiceOver announces "Still couldn't load"; a failure nobody asked for, such as a refresh's, is
+/// read when VoiceOver reaches its line. At the accessibility text sizes the heading wraps and puts See all under the
+/// title, and the failure line puts Try Again under it. The row starts at the leading edge, so it starts on the right
+/// in right-to-left languages.
 ///
 /// It keeps no margins of its own: put it where a screen's content goes, between the screen's margins, as a
 /// template's is. Its cards start at its leading edge and, as they scroll, draw past its edges to the screen's, so
@@ -196,6 +197,10 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
     @State private var width: CGFloat = 0
     /// Where the row's scroll stands, so a scroll that brings the last card into view is written once.
     @State private var scroll = ShelfScroll()
+    /// The shelf's own Try Again, kept until what it shows settles, so only a failure that follows it is announced.
+    @State private var retry = ShelfRetry()
+    /// VoiceOver's focus on the heading, moved there as Try Again goes, so it isn't lost with the button.
+    @AccessibilityFocusState private var isHeadingFocused: Bool
 
     /// The heading over the placeholders, the cards, or the app's line; nothing where the phase hides the shelf.
     public var body: some View {
@@ -225,6 +230,9 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
                     title,
                     count: heading.count,
                     actionTitle: heading.showsSeeAll ? Text(KitWords.seeAll) : nil,
+                    actionName: nil,
+                    focusesHeadingAfterAction: false,
+                    headingFocus: $isHeadingFocused,
                     action: heading.showsSeeAll ? onSeeAll.map { onSeeAll in
                         { ShelfLook.seeAll(events: events, onSeeAll: onSeeAll) }
                     } : nil
@@ -240,9 +248,7 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
                     }
                 case .failed:
                     if let failure {
-                        ContentLine(failure, onRetry: onRetry.map { onRetry in
-                            { ShelfLook.retry(events: events, onRetry: onRetry) }
-                        })
+                        failureLine(failure, events: events)
                     }
                 }
             }
@@ -253,12 +259,24 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
                 self.width = width
             }
             .logsShowing(ShelfLook.summary(shown, cardCount: items.count), as: ShelfEvents.self)
-            .onChange(of: shown) { old, new in
-                if ShelfLook.announcesFailure(from: old, to: new) {
-                    FailureAnnouncement.announceLoadFailed(in: locale, through: announcer)
+            .onChange(of: shown) { _, shown in
+                if retry.settles(showing: shown) {
+                    FailureAnnouncement.announceRetryFailed(in: locale, through: announcer)
                 }
             }
         }
+    }
+
+    /// The app's `failure` line, with Try Again where the app can load again: a tap is kept until what the shelf shows
+    /// settles, and VoiceOver's focus moves to the heading, which stays as the button goes.
+    private func failureLine(_ failure: Text, events: ShelfEvents) -> some View {
+        ContentLine(failure, onRetry: onRetry.map { onRetry in
+            {
+                retry.tapped()
+                isHeadingFocused = true
+                ShelfLook.retry(events: events, onRetry: onRetry)
+            }
+        })
     }
 
     /// The app's cards in a row that scrolls sideways and comes to rest with a card at its leading edge: a group named

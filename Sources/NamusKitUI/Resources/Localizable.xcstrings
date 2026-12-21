@@ -4954,7 +4954,7 @@
       }
     },
     "Couldn't load" : {
-      "comment" : "What VoiceOver says of something that failed to load: after the label of an image that failed, and announced when a titled row of cards that scrolls sideways, such as recommendations, fails to load.",
+      "comment" : "What VoiceOver says of something that failed to load: after the label of an image that failed, and announced when the next rows or cards of a list fail to load.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

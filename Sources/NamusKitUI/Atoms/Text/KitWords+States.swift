@@ -31,15 +31,15 @@ extension KitWords {
         )
     }
 
-    /// "Couldn't load": what VoiceOver says of something that failed to load: after an image's label, and as a shelf
-    /// of cards, or a screen's next rows or cards, announces a load that failed.
+    /// "Couldn't load": what VoiceOver says of something that failed to load: after an image's label, and as a
+    /// screen's next rows or cards fail to load.
     static var couldNotLoad: LocalizedStringResource {
         LocalizedStringResource(
             "Couldn't load",
             bundle: #bundle,
             comment: """
                 What VoiceOver says of something that failed to load: after the label of an image that failed, and \
-                announced when a titled row of cards that scrolls sideways, such as recommendations, fails to load.
+                announced when the next rows or cards of a list fail to load.
                 """
         )
     }

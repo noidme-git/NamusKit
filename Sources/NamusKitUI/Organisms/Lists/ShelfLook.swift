@@ -1,8 +1,8 @@
 import NamusKitCore
 import SwiftUI
 
-/// What a shelf shows in each phase, what its heading shows, how many cards show and how wide, what VoiceOver hears
-/// and is told, and what its buttons and its scroll do: pure value code, and the seam its views go through.
+/// What a shelf shows in each phase, what its heading shows, how many cards show and how wide, what VoiceOver hears,
+/// and what its buttons and its scroll do: pure value code, and the seam its views go through.
 enum ShelfLook {
     /// What a shelf shows under its heading.
     enum Shown: Hashable, Sendable, CaseIterable {
@@ -106,13 +106,6 @@ enum ShelfLook {
         Summary(shown: shown, count: CountBand(shown == .cards ? cardCount : 0))
     }
 
-    /// Whether VoiceOver is told the shelf failed, as it goes from showing `old` to showing `new`: where its failure
-    /// line comes after something else, as when a load or a try again fails while people are on the screen. A shelf
-    /// that shows a failure from the start is read as it is.
-    static func announcesFailure(from old: Shown, to new: Shown) -> Bool {
-        new == .failed && old != .failed
-    }
-
     /// What a tap on See all does: writes it, then runs the app's `onSeeAll`.
     static func seeAll(events: ShelfEvents, onSeeAll: () -> Void) {
         events.seeAllTapped()
@@ -173,6 +166,27 @@ struct ShelfScroll: Hashable, Sendable {
     mutating func lastCard(isShown: Bool) -> Bool {
         defer { showsLastCard = isShown }
         return isShown && showsLastCard == false && isScrolling
+    }
+}
+
+/// A shelf's own Try Again, kept from the tap until what the shelf shows settles, so VoiceOver is told how what a
+/// person asked for went, and never of a failure nobody asked for, such as a refresh in the background: that one is
+/// read when VoiceOver reaches the failure line. Pure value code.
+struct ShelfRetry: Hashable, Sendable {
+    /// Whether people tapped Try Again and the shelf hasn't shown how it went yet.
+    private var isPending = false
+
+    /// People tapped Try Again.
+    mutating func tapped() {
+        isPending = true
+    }
+
+    /// The shelf now shows `shown`: whether VoiceOver is told that loading again failed. Placeholders keep the tap,
+    /// as the app loads again; what follows settles it, and only the failure line again is told.
+    mutating func settles(showing shown: ShelfLook.Shown) -> Bool {
+        guard isPending, shown != .loading else { return false }
+        isPending = false
+        return shown == .failed
     }
 }
 

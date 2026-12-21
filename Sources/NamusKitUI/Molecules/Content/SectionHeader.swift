@@ -46,6 +46,8 @@ public struct SectionHeader: View {
     private let actionName: Text?
     /// Whether the action goes once it has run, so VoiceOver's focus moves to the heading rather than being lost.
     private let focusesHeadingAfterAction: Bool
+    /// VoiceOver's focus on the heading, where the view around the header moves it; nil for the header's own.
+    private let headingFocus: AccessibilityFocusState<Bool>.Binding?
 
     /// Creates a section header titled by a localized string from the app's main bundle, its action named by another.
     ///
@@ -108,13 +110,15 @@ public struct SectionHeader: View {
     /// alone don't say what it acts on, as each facet's Clear in a sheet of filters, "Clear Colour"; Voice Control
     /// answers to its words and to `actionName`. Where `focusesHeadingAfterAction`, the action goes once it has run,
     /// as Clear does once nothing is left to clear, so VoiceOver's focus moves to the heading rather than being lost
-    /// with the button.
+    /// with the button. Given `headingFocus`, VoiceOver's focus on the heading is the view around the header's, which
+    /// moves it there when something of its own goes, as a shelf's Try Again does.
     init(
         _ title: Text,
         count: Int? = nil,
         actionTitle: Text?,
         actionName: Text?,
         focusesHeadingAfterAction: Bool,
+        headingFocus: AccessibilityFocusState<Bool>.Binding? = nil,
         action: (() -> Void)?
     ) {
         self.title = title
@@ -123,6 +127,7 @@ public struct SectionHeader: View {
         self.action = action
         self.actionName = actionName
         self.focusesHeadingAfterAction = focusesHeadingAfterAction
+        self.headingFocus = headingFocus
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -133,6 +138,7 @@ public struct SectionHeader: View {
     /// The header.
     public var body: some View {
         let tokens = theme.components.sectionHeader
+        let focus = headingFocus ?? $isHeadingFocused
         let layout = theme.sideBySideLayout(
             alignment: .firstTextBaseline,
             spacing: tokens.spacing(in: theme),
@@ -150,14 +156,14 @@ public struct SectionHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .viewAccessibility(SectionHeaderLook.titleAccessibility)
-            .accessibilityFocused($isHeadingFocused)
+            .accessibilityFocused(focus)
             if let actionTitle, let action {
                 let isEnabled = isEnabled
                 let accessibility = SectionHeaderLook.actionAccessibility(title: actionTitle, name: actionName)
                 let run = {
                     Self.perform(action, events: SectionHeaderEvents(log: log))
                     if focusesHeadingAfterAction {
-                        isHeadingFocused = true
+                        focus.wrappedValue = true
                     }
                 }
                 Button(action: run) {

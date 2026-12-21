@@ -226,28 +226,6 @@ struct ShelfTests {
         #expect(!applied.contains { $0.element == .container })
     }
 
-    @Test("A failure shown after something else is announced, Couldn't load; one shown from the start isn't")
-    func failureAnnounced() {
-        #expect(Look.announcesFailure(from: .loading, to: .failed))
-        #expect(Look.announcesFailure(from: .cards, to: .failed))
-        #expect(!Look.announcesFailure(from: .failed, to: .failed))
-        #expect(!Look.announcesFailure(from: .loading, to: .cards))
-        #expect(!Look.announcesFailure(from: .failed, to: .loading))
-
-        let heard = HeardAnnouncements()
-        let announcer = Announcer { heard.announce($0) }
-        let stage = Stage(Self.shelf(.loading, failure: Self.failureLine).environment(\.announcer, announcer))
-        #expect(heard.words.isEmpty)
-        stage.show(Self.shelf(.failed, failure: Self.failureLine).environment(\.announcer, announcer))
-        #expect(heard.words == ["Couldn't load"])
-
-        let fresh = HeardAnnouncements()
-        let shownFailed = Self.shelf(.failed, failure: Self.failureLine)
-            .environment(\.announcer, Announcer { fresh.announce($0) })
-        _ = Stage(shownFailed)
-        #expect(fresh.words.isEmpty)
-    }
-
     // MARK: - Actions and the log
 
     @Test("See all and Try Again run the app's actions and are written at info; never the title")
