@@ -1,17 +1,20 @@
 import SwiftUI
 
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
-/// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
-/// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; photos full screen,
-/// with their bars, and a view-once photo alone; albums of three and of six; a conversation's photos and videos by
-/// month, opening or selecting; its latest under a heading that counts them all, with See all; a camera's controls,
-/// ready and recording; and people's updates full screen, the second of three showing, with a footer.
+/// with its progress, and disabled; pages with dots or segments, and pages that move on by themselves, with their Pause
+/// button; a photo's or a video's thumbnail, ready, moving, view once and opened; a video's controls, paused and
+/// failed; a photo to zoom; a product's gallery; photos full screen, with their bars, and a view-once photo alone;
+/// albums of three and of six; a conversation's photos and videos by month, opening or selecting; its latest under a
+/// heading that counts them all, with See all, the last under the count of the rest; a camera's scan, aiming, with
+/// two codes found and one chosen, and with nothing found; a camera's controls, ready and recording; and people's
+/// updates full screen, the second of three showing, with a footer.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
     case shutterButtonDisabled
     case carousel
     case carouselSegments
+    case carouselAutoAdvance
     case mediaThumbnail
     case mediaThumbnailVideo
     case mediaThumbnailMoving
@@ -31,11 +34,17 @@ enum MediaSample: String, CaseIterable {
     case captureControls
     case captureControlsRecording
     case storyViewer
+    case scanOverlay
+    case scanOverlayFound
+    case scanOverlayNotFound
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
 struct MediaSampleView: View {
     let sample: MediaSample
+
+    /// The page the pages that move on by themselves show.
+    @State private var page = 1
 
     var body: some View {
         switch sample {
@@ -56,6 +65,8 @@ struct MediaSampleView: View {
             pages(style: .dots)
         case .carouselSegments:
             pages(style: .segments(progress: 0.4))
+        case .carouselAutoAdvance:
+            pages(style: .dots, autoAdvance: .seconds(5))
         case .mediaThumbnail:
             thumbnail(MediaThumbnail(Self.photo, date: Self.moment, status: .read) {})
         case .mediaThumbnailVideo:
@@ -111,6 +122,12 @@ struct MediaSampleView: View {
         case .storyViewer:
             StorySample()
                 .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
+        case .scanOverlay:
+            scan(.aiming, hint: "Point at a code")
+        case .scanOverlayFound:
+            scan(.found, hint: "Tap a code to open it")
+        case .scanOverlayNotFound:
+            scan(.notFound, hint: "No code found. Hold steady.")
         }
     }
 
@@ -159,6 +176,20 @@ struct MediaSampleView: View {
         )
     ]
 
+    /// Two codes a scan found: one near the top, and one lower down, which the scan samples choose.
+    static let codes = [
+        ScanOverlay.Found(
+            id: "menu",
+            area: CGRect(x: 0.15, y: 0.2, width: 0.35, height: 0.25),
+            name: Text(verbatim: "QR code")
+        ),
+        ScanOverlay.Found(
+            id: "ticket",
+            area: CGRect(x: 0.45, y: 0.55, width: 0.4, height: 0.15),
+            name: Text(verbatim: "Barcode")
+        )
+    ]
+
     /// Forward, which a view-once photo doesn't offer, and Delete.
     private static let viewerActions = [
         MediaViewerAction(
@@ -169,9 +200,17 @@ struct MediaSampleView: View {
         MediaViewerAction(Text(verbatim: "Delete"), kind: .delete, systemImage: "trash", role: .destructive) { _ in }
     ]
 
-    /// Three pages of a product's photos, the second showing, under an indicator in `style`.
-    private func pages(style: PageIndicator.Style) -> some View {
-        Carousel(Text(verbatim: "Photos"), Self.pageNames, selection: .constant(1), style: style) { page in
+    /// Three pages of a product's photos, the second showing, under an indicator in `style`; moving on by themselves
+    /// each `autoAdvance` where it's given, from the page this sample holds.
+    private func pages(style: PageIndicator.Style, autoAdvance: Duration? = nil) -> some View {
+        let selection: Binding<Int> = autoAdvance == nil ? .constant(1) : $page
+        return Carousel(
+            Text(verbatim: "Photos"),
+            Self.pageNames,
+            selection: selection,
+            style: style,
+            autoAdvance: autoAdvance
+        ) { page in
             Text(verbatim: page.id)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .surface(.card)
@@ -192,6 +231,21 @@ struct MediaSampleView: View {
                 onPictureInPicture: {}
             )
             .frame(width: Self.width + 80)
+        }
+    }
+
+    /// A scan in `phase`, with the app's `hint`, over a stand-in for the camera's picture: the codes found, the second
+    /// chosen, and Try Again once nothing was found.
+    private func scan(_ phase: ScanOverlay.Phase, hint: String) -> some View {
+        MediaBackdrop {
+            ScanOverlay(
+                phase: phase,
+                found: Self.codes,
+                selection: .constant("ticket"),
+                hint: Text(verbatim: hint),
+                onRetry: {}
+            )
+            .frame(width: Self.width, height: Self.width * 4 / 3)
         }
     }
 

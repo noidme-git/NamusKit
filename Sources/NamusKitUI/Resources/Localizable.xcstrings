@@ -1130,6 +1130,83 @@
         }
       }
     },
+    "%lld found" : {
+      "comment" : "Announced by VoiceOver when the camera finds codes or things in its picture: how many, such as 2 found. The one form is for a single one.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld found"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld found"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld मिला"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld मिले"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld கிடைத்தது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld கிடைத்தன"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld దొరికింది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld దొరికాయి"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld in common" : {
       "comment" : "VoiceOver's value for a list of tags, such as a profile's interests, saying how many the person reading shares, such as 2 in common. The one form is for a single tag.",
       "localizations" : {
@@ -3339,8 +3416,37 @@
         }
       }
     },
+    "+%@" : {
+      "comment" : "The count over the last picture shown of the photos and videos past it, in its short form, such as +21 or +6.4K: an album's last tile, or the last picture of a strip of a conversation's media.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "+%@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "+%@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "+%@"
+          }
+        }
+      }
+    },
     "+%lld" : {
-      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, the tile after the people a call's grid has room for, and the count over the last tile of an album of photos and videos.",
+      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, and the tile after the people a call's grid has room for.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3615,6 +3721,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కార్ట్‌కు జోడించండి"
+          }
+        }
+      }
+    },
+    "Add video" : {
+      "comment" : "The button beside Add Photo among the photos and videos of a profile, a listing or a report: adds a video there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add video"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో జోడించు"
           }
         }
       }
@@ -7356,6 +7491,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "మిస్డ్ వాయిస్ కాల్"
+          }
+        }
+      }
+    },
+    "More actions" : {
+      "comment" : "What VoiceOver calls the button with an ellipsis at the start of a bar along the bottom of a screen, which opens a menu of the actions the bar has no room to show, such as Store and Chat.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More actions"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "और कार्रवाइयाँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேலும் செயல்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మరిన్ని చర్యలు"
           }
         }
       }

@@ -2,8 +2,9 @@ import NamusKitCore
 import SwiftUI
 
 /// What a choice group writes to the log, under "ui.choice-group": each row a person chooses or clears, by position;
-/// the selection as it changes, as a redacted identifier or a count; and each disabled row as it shows, by position.
-/// Never a row's words, its reason, or an identifier in the clear.
+/// the selection as it changes, as a redacted identifier or a count; each disabled row as it shows, by position; and
+/// each chosen row whose content opens under it, by position. Never a row's words, its reason, its content, or an
+/// identifier in the clear.
 struct ChoiceGroupEvents {
     private let log: Log
 
@@ -40,6 +41,12 @@ struct ChoiceGroupEvents {
     /// The row at `index` shows as disabled, with the app's reason, which isn't written.
     func disabledShown(index: Int) {
         log.debug("disabledShown index=\(index)")
+    }
+
+    /// The app's content opened under the chosen row at `index`, as a person or the app chose it; what it shows isn't
+    /// written.
+    func expanded(index: Int) {
+        log.debug("expanded index=\(index)")
     }
 }
 

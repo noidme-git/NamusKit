@@ -30,6 +30,7 @@ import SwiftUI
 ///   ``BidPanel``'s standing,
 ///   ``OrderRow``'s status,
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
+///   ``CategoryTile``'s word,
 ///   ``PhotoSlotGrid``'s main photo,
 ///   ``PromotionList``'s Applied, Used and Expired,
 ///   ``InstallmentPlanPicker``'s No interest,

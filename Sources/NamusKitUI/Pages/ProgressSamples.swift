@@ -14,6 +14,7 @@ enum ProgressSample: String, CaseIterable {
     case stepProgressFailed
     case statusTimeline
     case statusTimelineExpandable
+    case statusTimelineCollapsed
     case shipmentTimeline
     case shipmentTimelineDelivered
     case ongoingBar
@@ -63,6 +64,9 @@ struct ProgressSampleView: View {
                 .frame(width: Self.width)
         case .statusTimelineExpandable:
             StatusTimeline(Self.order)
+                .frame(width: Self.width)
+        case .statusTimelineCollapsed:
+            StatusTimeline(Self.returnHistory, expandsDetails: false, collapsedCount: 2)
                 .frame(width: Self.width)
         case .shipmentTimeline:
             ShipmentTimeline(
@@ -189,6 +193,20 @@ struct ProgressSampleView: View {
         ImageReference(id: "parcel-kettle", accessibilityLabel: Text(verbatim: "Kettle")),
         ImageReference(id: "parcel-mugs", accessibilityLabel: Text(verbatim: "Two mugs"))
     ]
+
+    /// A return's history, its refund started and not yet in the account: the newest two show under Show all.
+    static var returnHistory: [ProgressStep] {
+        let reached = ["Return requested", "Return approved", "Picked up", "Received", "Refund started"]
+        let steps = reached.enumerated().map { index, title in
+            ProgressStep(
+                id: "return-\(index)",
+                title: Text(verbatim: title),
+                date: moment.addingTimeInterval(Double(index) * day),
+                status: index == reached.count - 1 ? .current : .complete
+            )
+        }
+        return steps + [ProgressStep(id: "return-refunded", title: Text(verbatim: "Refunded"), status: .upcoming)]
+    }
 
     /// An order's history, shipped and not yet delivered.
     static var order: [ProgressStep] {

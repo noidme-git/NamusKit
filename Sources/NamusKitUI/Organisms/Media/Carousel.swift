@@ -7,11 +7,18 @@ import SwiftUI
 /// The app gives the pages' data, each element with an identity that outlives its place, and a page for each; the
 /// carousel lays each page across its whole width and settles on one page at a time. The selection is the current
 /// page's index, from 0, and moves both ways: a person's swipe, or a tap on the indicator, changes it, and a change the
-/// app makes scrolls to that page in the theme's motion. One outside the pages shows as the nearest end. It never moves
-/// on its own: when the app adds or removes pages, it stays on the page it showed, by its identity, and the selection
-/// follows that page to its new index. Where the app also moves the selection in that change, it shows the selection's
-/// page and leaves the selection as the app set it. Where the page it showed is gone, it shows the selection's page,
-/// without motion.
+/// app makes scrolls to that page in the theme's motion. One outside the pages shows as the nearest end. When the app
+/// adds or removes pages, it stays on the page it showed, by its identity, and the selection follows that page to its
+/// new index. Where the app also moves the selection in that change, it shows the selection's page and leaves the
+/// selection as the app set it. Where the page it showed is gone, it shows the selection's page, without motion.
+///
+/// It moves on by itself only where the app asks, with `autoAdvance`: after each interval on the view's clock, to the
+/// next page, and from the last to the first, in the theme's motion. A Pause button then shows at the indicator's
+/// leading end, and Play once the pages stop. They stop for good, until Play, once a person pauses them, swipes them or
+/// moves the indicator. They never move under Reduce Motion or while VoiceOver runs, which show no button. They wait
+/// while less than half of the carousel shows in its scroll view, while another screen is pushed over it or another tab
+/// is chosen, and while its scene isn't the active one, such as with the app in the background; a sheet over part of it
+/// doesn't stop them. Drawn outside any scene, as into an image, they stay still.
 ///
 /// ```swift
 /// @State private var photo = 0
@@ -22,21 +29,25 @@ import SwiftUI
 /// .aspectRatio(1, contentMode: .fit)
 /// ```
 ///
-/// - States: one page, which shows no indicator, or many; dots, or segments that fill as a page plays.
+/// - States: one page, which shows no indicator, or many; dots, or segments that fill as a page plays; where it moves
+///   on by itself, playing, paused, stopped by a person, or held still by a setting.
 /// - Interactions: a swipe across the pages; a tap, a drag or the arrow keys on the indicator, which mirror in
-///   right-to-left languages, where the first page is on the right.
+///   right-to-left languages, where the first page is on the right; Pause and Play, where it moves on by itself.
 ///
-/// VoiceOver reads the carousel as a group named by its title, holding the current page alone, then the indicator,
-/// "Page, 2 of 6", which a swipe up or down moves to the next page or the one before. The space between the pages and
-/// the indicator comes from ``CarouselTokens``.
+/// VoiceOver reads the carousel as a group named by its title: the Pause or Play button first, where there's one, then
+/// the current page alone, then the indicator, "Page, 2 of 6", which a swipe up or down moves to the next page or the
+/// one before. The space between the pages and the indicator comes from ``CarouselTokens``.
 ///
 /// It writes to the log under "ui.carousel": at debug each page it comes to rest on, and at info each page a person
-/// swiped to. It writes page indexes, never what's on them; the indicator writes its own taps.
+/// swiped to. Where it moves on by itself, it writes at debug each change in whether it does, with why not, a person's
+/// stop or a setting, never which setting; and at info each Pause and Play. It writes page indexes, never what's on
+/// them; the indicator and the button write their own taps.
 ///
 /// Don't use it for steps a person must take in order: that's ``StepProgress`` over the steps. Don't use it to hide
 /// choices a person needs to compare side by side.
 ///
-/// - Made of: the pages in a horizontal paging `ScrollView`, and a ``PageIndicator``.
+/// - Made of: the pages in a horizontal paging `ScrollView`, a ``PageIndicator``, and, where it moves on by itself, an
+///   ``IconButton`` to pause and play it.
 /// - Used by: ``MediaViewer``, ``ProductGallery``, ``ProfilePhotoGallery``, and an app's photo galleries, banners and
 ///   profile photos.
 public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Data.Element: Identifiable {
@@ -44,6 +55,7 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
     private let data: Data
     private let selection: Binding<Int>
     private let style: PageIndicator.Style
+    private let autoAdvance: Duration?
     private let page: (Data.Element) -> Page
 
     /// Creates a carousel titled by a localized string from the app's main bundle.
@@ -53,15 +65,18 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
     ///   - data: The pages' data, in the order they show.
     ///   - selection: The current page's index, from 0.
     ///   - style: How the indicator draws the pages: dots, the default, or segments.
+    ///   - autoAdvance: How long each page shows before the next comes by itself; nil, the default, for pages that
+    ///     move only as a person moves them.
     ///   - page: The page for an element.
     public init(
         _ titleKey: LocalizedStringKey,
         _ data: Data,
         selection: Binding<Int>,
         style: PageIndicator.Style = .dots,
+        autoAdvance: Duration? = nil,
         @ViewBuilder page: @escaping (Data.Element) -> Page
     ) {
-        self.init(Text(titleKey), data, selection: selection, style: style, page: page)
+        self.init(Text(titleKey), data, selection: selection, style: style, autoAdvance: autoAdvance, page: page)
     }
 
     /// Creates a carousel titled by a localized string resource.
@@ -71,9 +86,10 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
         _ data: Data,
         selection: Binding<Int>,
         style: PageIndicator.Style = .dots,
+        autoAdvance: Duration? = nil,
         @ViewBuilder page: @escaping (Data.Element) -> Page
     ) {
-        self.init(Text(titleResource), data, selection: selection, style: style, page: page)
+        self.init(Text(titleResource), data, selection: selection, style: style, autoAdvance: autoAdvance, page: page)
     }
 
     /// Creates a carousel titled by a string shown as it is.
@@ -83,9 +99,10 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
         _ data: Data,
         selection: Binding<Int>,
         style: PageIndicator.Style = .dots,
+        autoAdvance: Duration? = nil,
         @ViewBuilder page: @escaping (Data.Element) -> Page
     ) {
-        self.init(Text(title), data, selection: selection, style: style, page: page)
+        self.init(Text(title), data, selection: selection, style: style, autoAdvance: autoAdvance, page: page)
     }
 
     /// Creates a carousel titled by a `Text` you have formatted or styled.
@@ -95,18 +112,22 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
     ///   - data: The pages' data, in the order they show.
     ///   - selection: The current page's index, from 0.
     ///   - style: How the indicator draws the pages: dots, the default, or segments.
+    ///   - autoAdvance: How long each page shows before the next comes by itself; nil, the default, for pages that
+    ///     move only as a person moves them.
     ///   - page: The page for an element.
     public init(
         _ title: Text,
         _ data: Data,
         selection: Binding<Int>,
         style: PageIndicator.Style = .dots,
+        autoAdvance: Duration? = nil,
         @ViewBuilder page: @escaping (Data.Element) -> Page
     ) {
         self.title = title
         self.data = data
         self.selection = selection
         self.style = style
+        self.autoAdvance = autoAdvance
         self.page = page
         let shown = CarouselLook.shown(selection.wrappedValue, count: data.count)
         _position = State(initialValue: data.dropFirst(shown).first?.id)
@@ -114,7 +135,14 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.viewClock) private var clock
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentLog private var log
+    /// What stopped the pages moving on by themselves, where a person did: kept until they play them again.
+    @State private var stop: CarouselStop?
+    /// Whether at least half of the carousel shows in the scroll view around it: so until that scroll view says not.
+    @State private var isInView = true
     /// The identity of the page the scroll shows. Seeded once, from the selection the carousel is first given: after
     /// that, a change of the selection scrolls to its page, and a change of the pages keeps the page it showed.
     @State private var position: Data.Element.ID?
@@ -125,6 +153,20 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
     public var body: some View {
         let ids = data.map(\.id)
         let shown = CarouselLook.shown(selection.wrappedValue, count: ids.count)
+        let advance = CarouselLook.advance(
+            interval: autoAdvance,
+            count: ids.count,
+            stop: stop,
+            reducesMotion: theme.settings.reducesMotion,
+            isVoiceOverRunning: isVoiceOverRunning
+        )
+        let timer = CarouselLook.timer(
+            page: shown,
+            count: ids.count,
+            interval: autoAdvance,
+            advance: advance,
+            isShowing: CarouselLook.isShowing(isInView: isInView, scenePhase: scenePhase)
+        )
         VStack(spacing: theme.components.carousel.spacing(in: theme)) {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
@@ -141,13 +183,38 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
             .scrollPosition(id: $position)
             .onScrollPhaseChange { _, phase in
                 let resting = CarouselLook.page(atRest: position, in: ids)
-                if let arrival = scroll.step(phase, restingOn: resting) {
+                let arrival = scroll.step(phase, restingOn: resting)
+                if advance != nil, scroll.isPersonScrolling {
+                    CarouselLook.stop(.swiped, $stop)
+                }
+                if let arrival {
                     CarouselLook.arrive(arrival, selection: selection, events: CarouselEvents(log: log))
                 }
             }
-            PageIndicator(count: ids.count, selection: selection, style: style)
+            CarouselIndicatorRow(
+                count: ids.count,
+                selection: advance == nil ? selection : CarouselLook.indicatorSelection(selection, stop: $stop),
+                style: style,
+                isPlaying: CarouselLook.isPlaying(advance)
+            ) {
+                CarouselLook.togglePlaying($stop, events: CarouselEvents(log: log))
+            }
         }
         .viewAccessibility(CarouselLook.accessibility(title: title))
+        .onScrollVisibilityChange { isInView in
+            self.isInView = isInView
+        }
+        .task(id: timer) {
+            guard let interval = timer.interval else { return }
+            if await CarouselLook.waitToAdvance(interval, stopwatch: clock.stopwatch()) {
+                selection.wrappedValue = CarouselLook.next(after: timer.page, count: timer.count)
+            }
+        }
+        .onChange(of: advance, initial: true) { _, advance in
+            if let advance {
+                CarouselEvents(log: log).autoAdvance(advance)
+            }
+        }
         .onChange(of: shown) { _, shown in
             guard ids.indices.contains(shown), position != ids[shown] else { return }
             withAnimation(theme.motion.animation(.standard)) {
@@ -274,30 +341,6 @@ enum CarouselLook {
     /// reaches.
     static func pageAccessibility(isCurrent: Bool) -> ViewAccessibility {
         ViewAccessibility(isHidden: !isCurrent)
-    }
-}
-
-/// What a carousel writes to the log, under "ui.carousel": each page it comes to rest on, and each page a person
-/// swiped to. Page indexes only, never what's on them.
-struct CarouselEvents {
-    private let log: Log
-
-    /// The category its entries carry.
-    static let category = "ui.carousel"
-
-    /// Events written to `log`, under the carousel's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// The carousel came to rest on `page`.
-    func settled(page: Int) {
-        log.debug("settled page=\(page)")
-    }
-
-    /// A person swiped to `page`.
-    func swiped(page: Int) {
-        log.info("swiped page=\(page)")
     }
 }
 

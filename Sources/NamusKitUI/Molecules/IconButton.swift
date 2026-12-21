@@ -34,7 +34,8 @@ import SwiftUI
 ///   ``CaptureControls``' close, flash and flip,
 ///   ``StoryViewer``'s close,
 ///   ``DataTable``'s remove buttons,
-///   ``CollectionCard``,
+///   ``CollectionCard``, ``Carousel``'s Pause and Play,
+///   ``ActionBar``'s leading actions,
 ///   ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,
 ///   ``CallRow``, ``Composer``'s attach and camera, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FindBar``'s up

@@ -29,6 +29,7 @@ import SwiftUI
 ///   ``ReviewComposer``'s errors,
 ///   ``CartRow``, ``CelebrationOverlay``,
 ///   ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
+///   ``ChipGroup``'s marks,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
 ///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,

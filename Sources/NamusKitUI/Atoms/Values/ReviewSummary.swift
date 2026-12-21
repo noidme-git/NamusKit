@@ -2,7 +2,8 @@ import Foundation
 import SwiftUI
 
 /// What a review row shows of one person's review: their rating, its title and words, who wrote it and when, what
-/// was verified about them, their photos, how many others it helped, and whether the person reading reported it.
+/// was verified about them, the variant they reviewed, their photos, how many others it helped, and whether the
+/// person reading reported it.
 ///
 /// The app passes in everything as it has it; the kit adds nothing but this person's own Helpful while it's on, so the
 /// row never shows a rating, a name or a count the app didn't give. The rating is a whole number on the review's scale,
@@ -19,6 +20,7 @@ import SwiftUI
 ///     author: Text(verbatim: review.authorName),
 ///     date: review.createdAt,
 ///     verification: review.isVerifiedPurchase ? .purchase : nil,
+///     variant: review.variantName.map { Text(verbatim: $0) },
 ///     photos: review.photos.map { GalleryItem(id: $0.id, image: $0.reference) },
 ///     otherHelpfulCount: review.helpfulVotes - (review.isHelpfulToMe ? 1 : 0)
 /// )
@@ -43,6 +45,9 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
     public var date: Date
     /// What the app verified about the writer, such as that they bought what they reviewed; nil for nothing.
     public var verification: VerificationKind?
+    /// The variant the writer reviewed, as the app words it, such as the size and colour they bought: "Size M, Navy";
+    /// nil for none, or where the thing reviewed has no variants.
+    public var variant: Text?
     /// The writer's photos and videos, in order.
     public var photos: [GalleryItem]
     /// How many other people found it helpful, leaving out the person reading, whom the row counts while their
@@ -62,6 +67,7 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
     ///   - author: Who wrote it, as the app names them.
     ///   - date: When it was written.
     ///   - verification: What the app verified about the writer; nothing by default.
+    ///   - variant: The variant the writer reviewed, such as the size and colour they bought; none by default.
     ///   - photos: The writer's photos and videos; none by default.
     ///   - otherHelpfulCount: How many other people found it helpful, leaving out the person reading; none by
     ///     default.
@@ -75,6 +81,7 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
         author: Text,
         date: Date,
         verification: VerificationKind? = nil,
+        variant: Text? = nil,
         photos: [GalleryItem] = [],
         otherHelpfulCount: Int = 0,
         isReported: Bool = false
@@ -87,6 +94,7 @@ public struct ReviewSummary: Sendable, Equatable, Identifiable {
         self.author = author
         self.date = date
         self.verification = verification
+        self.variant = variant
         self.photos = photos
         self.otherHelpfulCount = otherHelpfulCount
         self.isReported = isReported

@@ -33,6 +33,8 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - a line 
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
         "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
         "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
+        // A bar's leading actions, in their menu.
+        "More actions",
         // Forms and common, batch C2.
         "Country code", "Phone number", "%@, required", "%lld/%lld", "%lld characters left",
         "%lld characters over the limit", "Show password", "Hide password", "Available in %@", "%@ is available",
@@ -156,6 +158,7 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - a line 
         // A grid of a person's own photos.
         "Make Main Photo", "Move Earlier", "Move Later", "Hide from Others", "Show to Others", "Add Photo",
         "Hidden from others",
+        "Add video",
         // A list of offers on an order.
         "View terms",
         "Valid till %@",
@@ -168,6 +171,10 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - a line 
         "Not available for this purchase",
         // A row of photos and videos under a heading.
         "See all",
+        // A camera's scan: how many things it found, which VoiceOver announces.
+        "%lld found",
+        // The count over the last picture shown of the photos and videos past it, in its short form.
+        "+%@",
         // A card of a collection of saved things.
         "%lld items", "Shared", "Private", "Share", "Share %@",
         // The flash over a camera's preview.

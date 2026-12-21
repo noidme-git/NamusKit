@@ -62,9 +62,9 @@ extension AccessibilityCoverageTests {
         case .pollCard, .pollCardResults, .pollCardInBubble:
             // A group named by the question; in it each option's own button, then View votes.
             .element(PollCardLook.accessibility(question: ShareSampleView.pollQuestion))
-        case .locationCard, .locationCardLive:
-            // One button by the place's name, its address and where a live location stands as the value; Stop
-            // sharing is a text button of its own.
+        case .locationCard, .locationCardLive, .locationCardCourier:
+            // One button by the place's name, its address and where a live location or a courier stands as the
+            // value; Stop sharing is a text button of its own.
             .element(
                 LocationCardLook.accessibility(name: ShareSampleView.placeName, details: [ShareSampleView.placeAddress])
             )
@@ -103,6 +103,9 @@ extension AccessibilityCoverageTests {
         case .carousel, .carouselSegments:
             // The pages are a group named by the app's title; the indicator under them is read as its own.
             .element(CarouselLook.accessibility(title: Text(verbatim: "Photos")))
+        case .carouselAutoAdvance:
+            // The same group, its Pause button read first, before the pages that move.
+            .element(CarouselLook.controlAccessibility)
         case .mediaThumbnail, .mediaThumbnailVideo, .mediaThumbnailMoving, .mediaThumbnailViewOnce,
              .mediaThumbnailOpened:
             thumbnailReading(of: sample)
@@ -132,12 +135,13 @@ extension AccessibilityCoverageTests {
             .element(MediaGridLook.tileAccessibility(isSelecting: true, isSelected: true))
         case .thumbnailStrip:
             // The title and count one heading, See all a button by its words, then each picture its own button, read
-            // by its kind and its place; the samples have no loader, so each picture reads as still loading.
+            // by its kind and its place among the four that open as pictures, the fifth under the count of the rest,
+            // read as how many more; the samples have no loader, so each picture reads as still loading.
             .element(
                 ThumbnailStripLook.accessibility(
                     GalleryItemReading(MediaSampleView.album(5)[0], stage: .loading, hasLoader: false),
                     at: 0,
-                    of: 5,
+                    of: 4,
                     isSelected: false
                 )
             )
@@ -147,6 +151,8 @@ extension AccessibilityCoverageTests {
             // One container, which VoiceOver's escape closes: the item bars, the name and the time as one element,
             // Close, then the item, one element with Next and Previous among its actions, then the footer.
             .element(StoryViewerLook.accessibility)
+        case .scanOverlay, .scanOverlayFound, .scanOverlayNotFound:
+            scanReading(of: sample)
         }
     }
 
@@ -157,6 +163,15 @@ extension AccessibilityCoverageTests {
             name: ShutterButtonLook.accessibility(isRecording: isRecording, isEnabled: true),
             target: ButtonChromeLook.labelAccessibility
         )
+    }
+
+    /// What VoiceOver gets from one of the scan samples: one container of the app's hint, and of Try Again by its words
+    /// once nothing was found; once found, each code found is a button by the app's name, the chosen one Selected. The
+    /// frames and the dimming are skipped.
+    static func scanReading(of sample: MediaSample) -> Reading {
+        guard sample == .scanOverlayFound else { return .element(ScanOverlayLook.accessibility) }
+        let chosen = MediaSampleView.codes[1]
+        return .element(ScanOverlayLook.foundAccessibility(name: chosen.name, isChosen: true, index: 1))
     }
 
     /// What VoiceOver gets from one of the media thumbnail samples: one button, or once a view-once item is opened, an

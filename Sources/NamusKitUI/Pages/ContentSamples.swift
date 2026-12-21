@@ -22,6 +22,7 @@ enum ContentSample: String, CaseIterable {
     case factRowEmphasized
     case factList
     case factListCollapsed
+    case factListLines
     case locationLine
     case locationLineStatuses
     case disclosureRow
@@ -43,6 +44,8 @@ struct ContentSampleView: View {
     static let specifications = [("Brand", "Acme"), ("Colour", "Navy"), ("Material", "Cotton"), ("Fit", "Regular")]
         .map { Fact(id: $0.0, label: Text(verbatim: $0.0), value: .shown(Text(verbatim: $0.1))) }
     static let shared: Set<String> = ["Jazz", "Travel"]
+    static let highlights = ["Noise cancelling", "30-hour battery", "Folds flat", "Pairs with two devices at once"]
+        .map { Text(verbatim: $0) }
     static let ratingWords = ["Hated it", "Disliked it", "It was fine", "Liked it", "Loved it"]
         .map { Text(verbatim: $0) }
     static let answer = "Start a return from your orders, within 7 days of delivery."
@@ -109,6 +112,9 @@ struct ContentSampleView: View {
                 collapsedCount: 4
             )
             .frame(width: Self.width)
+        case .factListLines:
+            FactList(Text(verbatim: "Highlights"), lines: Self.highlights, collapsedCount: 3)
+                .frame(width: Self.width)
         case .locationLine:
             LocationLine(String("Deliver to Asha, Bengaluru 560001")) {}
                 .frame(width: Self.width)
