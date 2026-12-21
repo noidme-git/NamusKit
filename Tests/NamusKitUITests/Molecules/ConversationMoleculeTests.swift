@@ -53,7 +53,7 @@ struct ConversationMoleculeTests {
     }
 
     /// Its words are wide and its action narrow, so words and action lined up in the middle don't line up at an edge
-    /// too. It holds before and after the notice's own stack moves to `sideBySideLayout`, which waits for a merge.
+    /// too.
     @Test(
         "A notice's action sits after its words, and under them, centred, at accessibility text sizes",
         arguments: Theme.Family.allCases, ComponentDirection.directions
