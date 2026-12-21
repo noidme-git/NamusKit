@@ -338,7 +338,8 @@ extension WebsiteGalleryTests {
         "display.cartRowChoosing",
         "display.collectionCard",
         "people.providerCard",
-        "progress.dealCard", "progress.dealCardUpcoming"
+        "progress.dealCard", "progress.dealCardUpcoming",
+        "progress.bidPanel", "progress.bidPanelWon"
     ]
 }
 #endif

@@ -41,6 +41,7 @@ import SwiftUI
 /// - Used by: ``FacetSection``, ``VariantPicker``, ``AddressForm``'s label, and an app's filters, preferences and
 ///   pickers.
 ///   ``SlotPicker`` draws its days and its windows as two of them.
+///   ``BidPanel`` draws its suggested bids as one.
 public struct ChipGroup<Accessory: View>: View {
     /// How a chip group lays out its chips.
     public enum Layout: Sendable, Hashable, CaseIterable {

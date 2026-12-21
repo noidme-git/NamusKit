@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components that show where something is: pages, deadlines, steps and histories, the bar for
-/// something still going on, such as a call, and a deal's card while it runs and before it opens.
+/// something still going on, such as a call, a deal's card while it runs and before it opens, and an auction's bid
+/// panel while it runs and once it's won.
 enum ProgressSample: String, CaseIterable {
     case pageIndicator
     case pageIndicatorWindowed
@@ -19,6 +20,8 @@ enum ProgressSample: String, CaseIterable {
     case ongoingBarStop
     case dealCard
     case dealCardUpcoming
+    case bidPanel
+    case bidPanelWon
 }
 
 /// One of the progress samples, drawn with the theme above it.
@@ -96,6 +99,12 @@ struct ProgressSampleView: View {
             DealSample(opensIn: 2 * 60 * 60)
                 .frame(width: Self.cardWidth)
                 .imageLoader(loader)
+        case .bidPanel:
+            BidSample(standing: .outbid)
+                .frame(width: Self.width)
+        case .bidPanelWon:
+            BidSample(standing: .won)
+                .frame(width: Self.width)
         }
     }
 
@@ -111,6 +120,30 @@ struct ProgressSampleView: View {
         stock: .limited(remaining: 3),
         isSponsored: false
     )
+
+    /// An auction's words in English, as an app gives them from its String Catalog; built from strings, not literal
+    /// resources, so they never reach the kit's.
+    static var auctionWords: BidPanel.Words {
+        BidPanel.Words(
+            currentBid: Text(verbatim: "Current bid"),
+            bids: { Text(verbatim: $0 == 1 ? "bid" : "bids") },
+            standing: { standing in
+                let words = switch standing {
+                case .leading: "You're the highest bidder"
+                case .outbid: "You've been outbid"
+                case .won: "You won"
+                case .lost: "Someone else won"
+                }
+                return LocalizedStringResource(stringLiteral: words)
+            },
+            reserve: { reserve in
+                LocalizedStringResource(stringLiteral: reserve == .met ? "Reserve met" : "Reserve not met")
+            },
+            maximumBid: Text(verbatim: "Your maximum bid"),
+            placeBid: Text(verbatim: "Place bid"),
+            confirmation: Text(verbatim: "A bid can't be taken back.")
+        )
+    }
 
     /// A checkout's steps: at the address, or with its payment failed.
     static func checkout(failing: Bool) -> [ProgressStep] {
@@ -183,6 +216,32 @@ private struct DealSample: View {
             ends: (opens ?? start).addingTimeInterval(3 * 60 * 60),
             claimed: DealCard.Claim(0.8, label: Text(verbatim: "Claimed"))
         ) {}
+    }
+}
+
+/// An auction four hours from its end, fixed when it first appears, with a reserve met and suggested bids, the person
+/// `standing`; its bid held as an app's state holds it.
+private struct BidSample: View {
+    let standing: AuctionState.Standing
+
+    @State private var start = Date.now
+    @State private var bid: Price?
+
+    var body: some View {
+        let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
+        BidPanel(
+            AuctionState(
+                currentBid: rupees(2_400),
+                bidCount: 14,
+                endDate: start.addingTimeInterval(4 * 60 * 60),
+                reserve: .met,
+                standing: standing,
+                minimumNextBid: rupees(2_500)
+            ),
+            bid: $bid,
+            suggestedBids: [rupees(2_500), rupees(2_600), rupees(3_000)],
+            words: ProgressSampleView.auctionWords
+        ) { _ in }
     }
 }
 

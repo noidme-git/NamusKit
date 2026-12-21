@@ -25,6 +25,7 @@ import SwiftUI
 /// - Used by: ``AddressCard``, ``CartRow``'s controls, ``CollectionCard``'s count,
 ///   ``ProviderCard``'s actions,
 ///   ``DealCard``'s time to its start,
+///   ``BidPanel``'s standing,
 ///   ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
 ///   and ``ProfileTile``'s presence lines, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``,
 ///   ``DeliveryPromiseLine``'s lines, and an app's chips, tags, swatches and filters.

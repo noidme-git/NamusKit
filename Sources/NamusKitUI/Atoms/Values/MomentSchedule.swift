@@ -7,7 +7,7 @@ import SwiftUI
 /// or an auction that closes: it draws again exactly as its phase changes, and never in between, so it costs nothing
 /// while it waits. A view counting the time left uses ``CountdownSchedule``, which also updates each minute.
 ///
-/// - Used by: ``DealCard``.
+/// - Used by: ``DealCard`` and ``BidPanel``.
 struct MomentSchedule: TimelineSchedule {
     /// The moments the view's state changes at, in order, without repeats.
     let moments: [Date]

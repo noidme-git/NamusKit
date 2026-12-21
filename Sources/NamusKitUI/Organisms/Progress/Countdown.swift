@@ -28,7 +28,7 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` in the phase's colour, and the face ``CountdownText`` draws, at the moments the same schedule
 ///   gives, so the two count and read alike, inside room for script marks.
-/// - Used by: ``DealCard``, and an app's deals, auctions and expiring requests.
+/// - Used by: ``BidPanel``, ``DealCard``, and an app's deals, auctions and expiring requests.
 public struct Countdown: View {
     private let end: Date
     private let warning: TimeInterval

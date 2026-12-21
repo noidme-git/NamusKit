@@ -50,6 +50,7 @@ extension View {
     ///   ``LocationCard``'s pin,
     ///   ``AddressForm``'s region,
     ///   ``ProviderCard``,
+    ///   ``BidPanel``, once it has ended,
     ///   ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
     ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PhotoSlotGrid``, ``PriceBreakdown``,
     ///   ``ProductCard``, ``ProductGallery``, ``PromotionList``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``,

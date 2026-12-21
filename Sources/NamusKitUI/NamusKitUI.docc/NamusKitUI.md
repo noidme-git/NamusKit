@@ -535,6 +535,8 @@ it's made of and what uses it.
 - ``LoadedImage``
 - ``ActionBar``
 - ``BarAction``
+- ``BidPanel``
+- ``BidPanel/Words``
 
 ### Organisms: forms, features and held-back content
 

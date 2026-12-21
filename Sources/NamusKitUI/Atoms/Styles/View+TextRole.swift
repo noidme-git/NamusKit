@@ -20,6 +20,7 @@ extension View {
     ///   ``ReviewComposer``'s labels,
     ///   ``ProviderCard``,
     ///   ``DealCard``,
+    ///   ``BidPanel``,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,

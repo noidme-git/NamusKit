@@ -9,7 +9,8 @@ import SwiftUI
 /// VoiceOver never reads the label twice.
 ///
 /// - Made of: a form field's label and footer, around the input.
-/// - Used by: ``AddressForm``'s phone number and region, and ``ReviewComposer``'s rating and photos.
+/// - Used by: ``AddressForm``'s phone number and region, ``ReviewComposer``'s rating and photos, and ``BidPanel``'s
+///   amount.
 struct LabelledInput<Input: View>: View {
     /// How VoiceOver finds the input's name.
     enum Naming {

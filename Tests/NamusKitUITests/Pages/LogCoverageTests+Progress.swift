@@ -21,6 +21,8 @@ extension LogCoverageTests {
             .writes(.ongoingBar)
         case .dealCard, .dealCardUpcoming:
             .writes(.dealCard)
+        case .bidPanel, .bidPanelWon:
+            .writes(.bidPanel)
         }
     }
 
