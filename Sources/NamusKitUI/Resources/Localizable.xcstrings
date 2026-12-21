@@ -2010,30 +2010,118 @@
       }
     },
     "%lld of %lld match" : {
-      "comment" : "Under the title of a breakdown of how well something matches what a person asked for, such as a profile against their partner preferences: how many of the criteria match, then how many there are. Use %1$lld and %2$lld to change their order.",
+      "comment" : "Under the title of a breakdown of how well something matches what a person asked for, such as a profile against their partner preferences: how many of the criteria match, then how many there are, such as 7 of 9 match. Translators may put the numbers in the order the language reads them. The one form is for a single criterion that matches.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld of %lld match"
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg of %2$lld matches"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg of %2$lld match"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld में से %1$lld मेल खाते हैं"
+            "value" : "%2$lld में से %1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg मेल खाता है"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg मेल खाते हैं"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld-இல் %1$lld பொருந்துகின்றன"
+            "value" : "%2$lld-இல் %1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg பொருந்துகிறது"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg பொருந்துகின்றன"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో %1$lld సరిపోలాయి"
+            "value" : "%2$lld లో %1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg సరిపోలింది"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg సరిపోలాయి"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
