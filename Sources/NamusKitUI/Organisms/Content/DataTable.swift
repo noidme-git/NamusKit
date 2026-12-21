@@ -40,86 +40,35 @@ import SwiftUI
 /// doesn't scroll up and down itself: the screen around it does, so in a long table the column titles scroll away with
 /// the rows.
 ///
+/// A column can show a picture over its title, such as the product a comparison's column holds, a square of the
+/// tokens' side. Where the app gives `onColumnRemove`, each column after the first has a button beside its title that
+/// removes it; the app takes the column away. Stacked, a table with pictures or with columns to remove starts with
+/// its columns' heads, one under another, each with its picture, title and remove button, before the rows.
+///
 /// - States: a highlighted row or column; scrolled sideways; stacked at the accessibility text sizes; each unit; empty
-///   cells.
-/// - Interactions: scroll sideways; tap a row, when the app gives `onRowTap`; switch units.
+///   cells; columns with pictures; columns people can remove.
+/// - Interactions: scroll sideways; tap a row, when the app gives `onRowTap`; switch units; remove a column, when the
+///   app gives `onColumnRemove`.
 ///
 /// VoiceOver reads the table as a "Table" group with how many rows it has, then row by row, each with its headers:
 /// "Size: M", then "Chest: 96 cm, Waist: 81 cm", with "highlighted" after a cell in a highlighted column, and
-/// "Selected" for a highlighted row; the titles and the cells as drawn are left out, so nothing is read twice, and an
-/// empty cell isn't read. A row people can tap is a button, one stop for the keyboard with the theme's focus ring
-/// round its name, taking taps over at least ``HitArea/minimumSize``; Voice Control answers to its name. A press
-/// anywhere on the row dims all of it. It writes to the log under "ui.data-table": at debug, how many rows and columns
-/// it shows as it appears and as that changes; at info, each row tapped and each unit chosen, by index. Never a title
-/// or a cell.
+/// "Selected" for a highlighted row; the titles, the pictures and the cells as drawn are left out, so nothing is read
+/// twice, and an empty cell isn't read. A row people can tap is a button, one stop for the keyboard with the theme's
+/// focus ring round its name, taking taps over at least ``HitArea/minimumSize``; Voice Control answers to its name. A
+/// press anywhere on the row dims all of it. A column's remove button is a button of its own, named "Remove" and the
+/// column's title, which VoiceOver, Voice Control and the keyboard reach in the titles' row as in the stacked heads.
+/// It writes to the log under "ui.data-table": at debug, how many rows and columns it shows as it appears and as that
+/// changes; at info, each row tapped, each unit chosen and each column removed, by index. Never a title or a cell.
 ///
 /// Don't use it for a list of things people open: those are rows. Don't put more than a few words in a cell: below the
 /// accessibility sizes a cell doesn't wrap, so a long one makes a wide column.
 ///
 /// - Made of: the cells' words in text roles, each line with a ``TextMarkRoom`` above and below it and, stacked, a
 ///   ``TextMarkLineSpacing`` between its wrapped lines, a ``Separator`` under each row, the highlight on the theme's
-///   selected surface, and a segmented `Picker` for the units, from ``DataTableTokens``.
-/// - Used by: an app's size guides, comparisons, plan details and specifications.
+///   selected surface, a segmented `Picker` for the units, a ``LoadedImage`` for a column's picture and an
+///   ``IconButton`` that removes a column, from ``DataTableTokens``.
+/// - Used by: ``ComparisonTable``, and an app's size guides, comparisons, plan details and specifications.
 public struct DataTable: View {
-    /// One column of a table: its identity and its title.
-    public struct Column: Sendable, Identifiable {
-        /// The column's identity among the table's columns, such as "chest". The log never writes it.
-        public var id: String
-        /// The column's title, such as "Chest".
-        public var title: Text
-
-        /// Creates a column.
-        ///
-        /// - Parameters:
-        ///   - id: The column's identity among the table's columns.
-        ///   - title: The column's title.
-        public init(id: String, title: Text) {
-            self.id = id
-            self.title = title
-        }
-    }
-
-    /// One unit the app can show a table's rows in, as the units picker offers it.
-    public struct UnitOption: Sendable, Identifiable {
-        /// What identifies the unit in the selection, such as "cm". The log never writes it.
-        public var id: String
-        /// The unit's name in the picker, such as "cm", in the app's words.
-        public var title: Text
-
-        /// Creates a unit.
-        ///
-        /// - Parameters:
-        ///   - id: What identifies the unit in the selection.
-        ///   - title: The unit's name in the picker, in the app's words.
-        public init(id: String, title: Text) {
-            self.id = id
-            self.title = title
-        }
-    }
-
-    /// One row of a table: its name, in the first column, and its cells, one for each of the other columns.
-    public struct Row: Sendable, Identifiable {
-        /// The row's identity among the table's rows.
-        public var id: String
-        /// The row's name, shown in the first column, such as a size.
-        public var header: Text
-        /// The row's cells, in the order of the columns after the first; nil for an empty cell, and missing cells at
-        /// the end are empty too.
-        public var cells: [Text?]
-
-        /// Creates a row.
-        ///
-        /// - Parameters:
-        ///   - id: The row's identity among the table's rows.
-        ///   - header: The row's name, shown in the first column.
-        ///   - cells: The row's cells, in the order of the columns after the first; nil for an empty cell.
-        public init(id: String, header: Text, cells: [Text?]) {
-            self.id = id
-            self.header = header
-            self.cells = cells
-        }
-    }
-
     private let columns: [Column]
     private let rows: [Row]
     private let highlightedRow: Int?
@@ -127,6 +76,7 @@ public struct DataTable: View {
     private let units: [UnitOption]
     private let unit: Binding<String>
     private let onRowTap: ((Int) -> Void)?
+    private let onColumnRemove: ((Int) -> Void)?
 
     /// Creates a table.
     ///
@@ -140,6 +90,9 @@ public struct DataTable: View {
     ///     picker shows.
     ///   - unit: The identity of the unit the rows are in; none by default, for a table without units.
     ///   - onRowTap: What a tap on a row does, given its index; nil, the default, for rows people only read.
+    ///   - onColumnRemove: What removing a column does, given its index counted from the first: the app takes the
+    ///     column away. Each column after the first then has a remove button. Nil, the default, for columns people
+    ///     keep.
     public init(
         columns: [Column],
         rows: [Row],
@@ -147,7 +100,8 @@ public struct DataTable: View {
         highlightedColumn: Int? = nil,
         units: [UnitOption] = [],
         unit: Binding<String> = .constant(""),
-        onRowTap: ((Int) -> Void)? = nil
+        onRowTap: ((Int) -> Void)? = nil,
+        onColumnRemove: ((Int) -> Void)? = nil
     ) {
         self.columns = columns
         self.rows = rows
@@ -156,6 +110,7 @@ public struct DataTable: View {
         self.units = units
         self.unit = unit
         self.onRowTap = onRowTap
+        self.onColumnRemove = onColumnRemove
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -189,7 +144,7 @@ public struct DataTable: View {
                         ScrollView(.horizontal) {
                             otherColumns(tallest: tallest, events: events)
                         }
-                        .viewAccessibility(.hidden)
+                        .viewAccessibility(DataTableLook.columnsAccessibility(removesColumns: onColumnRemove != nil))
                     }
                 }
             }
@@ -207,7 +162,7 @@ public struct DataTable: View {
     private func firstColumn(tallest: [String?: CGFloat], events: DataTableEvents) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
-                cell(columns.first?.title, row: nil, column: 0, tallest: tallest)
+                title(at: 0, tallest: tallest, events: events)
                     .viewAccessibility(.hidden)
             }
             ForEach(rows.enumerated(), id: \.element.id) { index, row in
@@ -228,6 +183,18 @@ public struct DataTable: View {
     /// the last with its column's title, so nothing scrolls sideways and every word wraps.
     private func stackedRows(events: DataTableEvents) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            if DataTableLook.showsHeads(columns: columns, removesColumns: onColumnRemove != nil) {
+                // Each column's head, before the rows, across the table: the rows read its title.
+                ForEach(columns.enumerated().dropFirst(), id: \.element.id) { position, column in
+                    DataTableColumnHead(
+                        column: column,
+                        placement: .stacked,
+                        partsAccessibility: .hidden,
+                        remove: removal(at: position, events: events)
+                    )
+                    .modifier(DataTableStackedFrame(isHighlighted: position == highlightedColumn))
+                }
+            }
             ForEach(rows.enumerated(), id: \.element.id) { index, row in
                 readable(stackedRow(row, at: index), row: row, at: index, events: events)
             }
@@ -240,7 +207,7 @@ public struct DataTable: View {
         let isHighlighted = index == highlightedRow
         // Each line keeps its own room above and below, and its title's and value's wrapped lines keep room between
         // them, so one line's marks never reach the next line's.
-        return VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+        let lines = VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             DataTableLook.name(of: row, columns: columns)
                 .textRole(.headline)
                 .fixedSize(horizontal: false, vertical: true)
@@ -258,12 +225,7 @@ public struct DataTable: View {
             }
         }
         .textMarkLineSpacing()
-        .padding(tokens.cellPadding(in: theme))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tableHighlight(isHighlighted, tone: tokens.resolvedHighlightTone)
-        .overlay(alignment: .bottom) {
-            Separator()
-        }
+        return lines.modifier(DataTableStackedFrame(isHighlighted: isHighlighted))
     }
 
     /// `content`, the part of a row VoiceOver reads it by, its name or, stacked, the whole row, read with the row's
@@ -307,8 +269,8 @@ public struct DataTable: View {
     private func otherColumns(tallest: [String?: CGFloat], events: DataTableEvents) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
-                ForEach(columns.enumerated().dropFirst(), id: \.element.id) { position, column in
-                    cell(column.title, row: nil, column: position, tallest: tallest)
+                ForEach(columns.enumerated().dropFirst(), id: \.element.id) { position, _ in
+                    title(at: position, tallest: tallest, events: events)
                 }
             }
             ForEach(rows.enumerated(), id: \.element.id) { index, row in
@@ -321,6 +283,7 @@ public struct DataTable: View {
                             column: position,
                             events: events
                         )
+                        .viewAccessibility(DataTableLook.partsAccessibility(removesColumns: onColumnRemove != nil))
                     }
                 }
             }
@@ -333,44 +296,65 @@ public struct DataTable: View {
     /// row or column has one, over the separator under its row. A title or a row's name is a header. Its height is
     /// kept by its row's and its column's identities.
     private func cell(_ words: Text?, row index: Int?, column: Int, tallest: [String?: CGFloat]) -> some View {
-        let tokens = theme.components.dataTable
+        let isHeader = index == nil || column == 0
+        let role = DataTableLook.textRole(
+            isHeader: isHeader,
+            isHighlighted: isHighlighted(row: index, column: column),
+            tokens: theme.components.dataTable
+        )
+        return (words ?? Text(verbatim: DataTableLook.emptyCell))
+            .textRole(role)
+            .fixedSize()
+            .modifier(cellFrame(row: index, column: column, tallest: tallest))
+    }
+
+    /// Whether the cell in the row at `index`, or the titles' row where it's nil, and in the column at `column` is on
+    /// the highlight: its row's or its column's.
+    private func isHighlighted(row index: Int?, column: Int) -> Bool {
+        index.map { $0 == highlightedRow } == true || column == highlightedColumn
+    }
+
+    /// The title of the column at `position`, in the titles' row: its words, or, where the column has a picture or can
+    /// be removed, its head, framed as a cell; a dash for a table with no columns.
+    @ViewBuilder
+    private func title(at position: Int, tallest: [String?: CGFloat], events: DataTableEvents) -> some View {
+        let removesColumns = onColumnRemove != nil
+        if columns.indices.contains(position),
+           DataTableLook.hasHead(columns[position], at: position, removesColumns: removesColumns) {
+            let head = DataTableColumnHead(
+                column: columns[position],
+                placement: .titlesRow,
+                partsAccessibility: DataTableLook.partsAccessibility(removesColumns: removesColumns),
+                remove: removal(at: position, events: events)
+            )
+            head.modifier(cellFrame(row: nil, column: position, tallest: tallest))
+        } else {
+            let words = columns.indices.contains(position) ? columns[position].title : nil
+            cell(words, row: nil, column: position, tallest: tallest)
+        }
+    }
+
+    /// The button that removes the column at `position`, where the table removes columns: it writes the removal and
+    /// tells the app; nil for the first column, or where the app keeps its columns.
+    private func removal(at position: Int, events: DataTableEvents) -> (() -> Void)? {
+        guard let onColumnRemove, DataTableLook.isRemovable(column: position, removesColumns: true) else { return nil }
+        return { DataTableLook.removeColumn(position, events: events, onColumnRemove: onColumnRemove) }
+    }
+
+    /// How the cell in the row at `index`, or the titles' row where it's nil, and in the column at `column` is framed:
+    /// kept by its row's and its column's identities, as tall as its row's `tallest` cell, on the highlight where its
+    /// row or column has one.
+    private func cellFrame(row index: Int?, column: Int, tallest: [String?: CGFloat]) -> DataTableCellFrame {
         let position = DataTableLook.Cell(
             row: index.map { rows[$0].id },
             column: columns.indices.contains(column) ? columns[column].id : nil
         )
-        let isHeader = index == nil || column == 0
-        let isHighlighted = index.map { $0 == highlightedRow } == true || column == highlightedColumn
-        let role = DataTableLook.textRole(isHeader: isHeader, isHighlighted: isHighlighted, tokens: tokens)
-        return (words ?? Text(verbatim: DataTableLook.emptyCell))
-            .textRole(role)
-            .fixedSize()
-            .padding(tokens.cellPadding(in: theme))
-            .textMarkRoom(.vertical)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                if cellHeights[position] != height {
-                    cellHeights.measured(height, at: position)
-                }
-            }
-            .frame(
-                minHeight: tallest[position.row],
-                alignment: index == nil ? .bottomLeading : .leading
-            )
-            .tableHighlight(isHighlighted, tone: tokens.resolvedHighlightTone)
-            .overlay(alignment: .bottom) {
-                Separator()
-            }
-    }
-}
-
-extension View {
-    /// This part of a table on its highlight where `isHighlighted`: the theme's selected surface in `tone`, as
-    /// ``DataTableLook/highlight(tone:)`` asks for it, filling the part.
-    fileprivate func tableHighlight(_ isHighlighted: Bool, tone: Tone) -> some View {
-        background {
-            if isHighlighted {
-                Color.clear.surface(DataTableLook.highlight(tone: tone), in: Rectangle())
-            }
-        }
+        return DataTableCellFrame(
+            position: position,
+            rowHeight: tallest[position.row],
+            isHighlighted: isHighlighted(row: index, column: column),
+            heights: $cellHeights
+        )
     }
 }
 

@@ -11,6 +11,7 @@ enum MeasureSample: String, CaseIterable {
     case completenessCardComplete
     case dataTable
     case dataTableUnits
+    case comparisonTable
 }
 
 /// One of the measuring samples, drawn with the theme above it.
@@ -70,6 +71,35 @@ struct MeasureSampleView: View {
                 unit: .constant("cm")
             ) { _ in }
             .frame(width: Self.width)
+        case .comparisonTable:
+            ComparisonTable(
+                Self.comparedItems,
+                attributes: Self.comparedAttributes,
+                attributesTitle: Text(verbatim: "Features"),
+                highlightedItem: "plus"
+            ) { _ in }
+            .frame(width: Self.width)
         }
     }
+}
+
+extension MeasureSampleView {
+    /// The comparison sample's things: three plans, two with pictures.
+    static let comparedItems = [
+        ComparisonTable.Item(id: "basic", title: Text(verbatim: "Basic"), image: ImageReference(id: "basic")),
+        ComparisonTable.Item(id: "plus", title: Text(verbatim: "Plus"), image: ImageReference(id: "plus")),
+        ComparisonTable.Item(id: "pro", title: Text(verbatim: "Pro"))
+    ]
+    /// The comparison sample's attributes, one without a value for every plan.
+    static let comparedAttributes = [
+        ComparisonTable.Attribute(id: "price", title: Text(verbatim: "Price"), values: [
+            "basic": Text(verbatim: "₹199"), "plus": Text(verbatim: "₹299"), "pro": Text(verbatim: "₹499")
+        ]),
+        ComparisonTable.Attribute(id: "screens", title: Text(verbatim: "Screens"), values: [
+            "basic": Text(verbatim: "1"), "plus": Text(verbatim: "2"), "pro": Text(verbatim: "4")
+        ]),
+        ComparisonTable.Attribute(id: "offline", title: Text(verbatim: "Offline"), values: [
+            "plus": Text(verbatim: "Yes"), "pro": Text(verbatim: "Yes")
+        ])
+    ]
 }

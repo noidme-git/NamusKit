@@ -33,6 +33,7 @@ import SwiftUI
 /// - Used by: ``AnswerCard``'s Comment,
 ///   ``CaptureControls``' close, flash and flip,
 ///   ``StoryViewer``'s close,
+///   ``DataTable``'s remove buttons,
 ///   ``CollectionCard``,
 ///   ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,

@@ -640,6 +640,9 @@ it's made of and what uses it.
 - ``ThresholdNote``
 - ``CompletenessCard``
 - ``DataTable``
+- ``ComparisonTable``
+- ``ComparisonTable/Item``
+- ``ComparisonTable/Attribute``
 
 ### Organisms: places, contacts, codes and settings
 

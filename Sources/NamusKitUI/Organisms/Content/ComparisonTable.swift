@@ -1,0 +1,202 @@
+import SwiftUI
+
+/// A few things side by side, a column each, with a row for each attribute the app compares them by: phones by their
+/// battery and storage, plans by their price and screens, rooms by their beds and view.
+///
+/// ```swift
+/// ComparisonTable(
+///     phones.map { phone in
+///         ComparisonTable.Item(id: phone.id, title: Text(verbatim: phone.name), image: phone.photo)
+///     },
+///     attributes: [
+///         ComparisonTable.Attribute(id: "battery", title: Text("Battery"), values: batteries),
+///         ComparisonTable.Attribute(id: "storage", title: Text("Storage"), values: storage)
+///     ],
+///     attributesTitle: Text("Features"),
+///     highlightedItem: viewedPhone.id
+/// ) { id in
+///     compared.removeAll { $0.id == id }
+/// }
+/// ```
+///
+/// It's a ``DataTable`` whose first column holds the attributes' titles under the app's `attributesTitle`, and whose
+/// other columns are the things, in the app's order, each under its title and its picture. An attribute holds a value
+/// for each thing by the thing's identity, so a thing removed takes its values with it, and a thing an attribute has
+/// no value for shows the table's empty cell. Made for two to four things: more scroll sideways, as any table's
+/// columns do, while the attributes stay put. The thing the app highlights, such as the one the person came from, is
+/// its column's highlight; where the app gives `onRemove`, each thing's column has a button that removes it, and the
+/// app takes it away. At the accessibility text sizes the table stacks, as a data table does, starting with the
+/// things, each with its picture, title and remove button.
+///
+/// - States: two to four things; a thing highlighted; values missing; stacked at the accessibility text sizes; things
+///   that can be removed.
+/// - Interactions: scroll sideways; remove a thing, when the app gives `onRemove`.
+///
+/// VoiceOver reads it as a data table does: a "Table" group with how many attributes it has, then each attribute
+/// under the first column's title, "Features: Battery", with each thing's value under its title, "Basic: 4000 mAh,
+/// Plus: 5000 mAh, highlighted", a missing value left out; and each thing's remove button, named "Remove" and its
+/// title. It writes nothing of its own: the data table writes how many rows and columns it shows, and each column
+/// removed by its place, never a title, a value or a thing's identity.
+///
+/// Don't use it for a single thing's details: that's a ``FactList``. Keep values to a few words, as a table's cells
+/// are, and give a thing's price or rating as words the app formats.
+///
+/// - Made of: a ``DataTable``, its columns' pictures and remove buttons included.
+/// - Used by: an app's product comparisons, plan pickers and listings compared side by side.
+public struct ComparisonTable: View {
+    /// One of the things compared: a column of the table, under its title and its picture.
+    public struct Item: Sendable, Identifiable {
+        /// The thing's identity among those compared, which the attributes' values are keyed by. The log never writes
+        /// it.
+        public var id: String
+        /// The thing's title over its column, such as a product's name.
+        public var title: Text
+        /// A picture over the title, such as the product's photo; nil for none.
+        public var image: ImageReference?
+
+        /// Creates a thing to compare.
+        ///
+        /// - Parameters:
+        ///   - id: The thing's identity among those compared.
+        ///   - title: The thing's title over its column.
+        ///   - image: A picture over the title; none by default.
+        public init(id: String, title: Text, image: ImageReference? = nil) {
+            self.id = id
+            self.title = title
+            self.image = image
+        }
+    }
+
+    /// One attribute the things are compared by: a row of the table, its title first, then each thing's value.
+    public struct Attribute: Sendable, Identifiable {
+        /// The attribute's identity among the table's attributes.
+        public var id: String
+        /// The attribute's title, such as "Battery".
+        public var title: Text
+        /// Each thing's value, by the thing's identity, such as "5000 mAh"; a thing with none shows an empty cell.
+        public var values: [String: Text]
+
+        /// Creates an attribute.
+        ///
+        /// - Parameters:
+        ///   - id: The attribute's identity among the table's attributes.
+        ///   - title: The attribute's title.
+        ///   - values: Each thing's value, by the thing's identity.
+        public init(id: String, title: Text, values: [String: Text]) {
+            self.id = id
+            self.title = title
+            self.values = values
+        }
+    }
+
+    private let items: [Item]
+    private let attributes: [Attribute]
+    private let attributesTitle: Text
+    private let highlightedItem: String?
+    private let onRemove: ((String) -> Void)?
+
+    /// Creates a comparison.
+    ///
+    /// - Parameters:
+    ///   - items: The things compared, in order, a column each.
+    ///   - attributes: The attributes they're compared by, in order, a row each.
+    ///   - attributesTitle: The title over the attributes' column, in the app's words, such as "Features"; VoiceOver
+    ///     reads it before each attribute.
+    ///   - highlightedItem: The identity of a thing to highlight, such as the one the person came from; none by
+    ///     default.
+    ///   - onRemove: What removing a thing does, given its identity: the app takes it away. Nil, the default, for a
+    ///     comparison people can't change.
+    public init(
+        _ items: [Item],
+        attributes: [Attribute],
+        attributesTitle: Text,
+        highlightedItem: String? = nil,
+        onRemove: ((String) -> Void)? = nil
+    ) {
+        self.items = items
+        self.attributes = attributes
+        self.attributesTitle = attributesTitle
+        self.highlightedItem = highlightedItem
+        self.onRemove = onRemove
+    }
+
+    /// The things and their attributes, as a data table.
+    public var body: some View {
+        let items = items
+        DataTable(
+            columns: ComparisonTableLook.columns(items, attributesTitle: attributesTitle),
+            rows: ComparisonTableLook.rows(attributes, items: items),
+            highlightedColumn: ComparisonTableLook.highlightedColumn(of: highlightedItem, in: items),
+            onColumnRemove: onRemove.map { remove in
+                { (column: Int) in
+                    if let item = ComparisonTableLook.item(inColumn: column, of: items) {
+                        remove(item)
+                    }
+                }
+            }
+        )
+    }
+}
+
+/// How a comparison sets out its things and attributes as a data table's columns and rows, and which thing a column
+/// holds: pure value code.
+enum ComparisonTableLook {
+    /// The attributes' column's identity. A thing's column's identity is its own behind a prefix this one lacks, so
+    /// no thing's identity, whatever it is, is the attributes' column's or another thing's.
+    static let attributesColumn = "attributes"
+
+    /// The table's columns: the attributes' first, under `attributesTitle`, then one for each of `items`, in order,
+    /// under its title and picture.
+    static func columns(_ items: [ComparisonTable.Item], attributesTitle: Text) -> [DataTable.Column] {
+        [DataTable.Column(id: attributesColumn, title: attributesTitle)] + items.map { item in
+            DataTable.Column(id: "item.\(item.id)", title: item.title, image: item.image)
+        }
+    }
+
+    /// The table's rows: one for each of `attributes`, in order, named by its title, with each of `items`' values in
+    /// the things' order; nil where the attribute has none for a thing.
+    static func rows(_ attributes: [ComparisonTable.Attribute], items: [ComparisonTable.Item]) -> [DataTable.Row] {
+        attributes.map { attribute in
+            DataTable.Row(
+                id: attribute.id,
+                header: attribute.title,
+                cells: items.map { attribute.values[$0.id] }
+            )
+        }
+    }
+
+    /// The column, counted from the first, of the thing whose identity is `item`; nil for none or one not compared.
+    static func highlightedColumn(of item: String?, in items: [ComparisonTable.Item]) -> Int? {
+        guard let item, let index = items.firstIndex(where: { $0.id == item }) else { return nil }
+        return index + 1
+    }
+
+    /// The identity of the thing in the column at `column`, counted from the first; nil for the attributes' column or
+    /// one past the things.
+    static func item(inColumn column: Int, of items: [ComparisonTable.Item]) -> String? {
+        let index = column - 1
+        return items.indices.contains(index) ? items[index].id : nil
+    }
+}
+
+#Preview("Comparison table") {
+    ThemesPreview {
+        ComparisonTable(
+            ["Basic", "Plus", "Pro"].map { name in
+                ComparisonTable.Item(id: name, title: Text(verbatim: name), image: ImageReference(id: name))
+            },
+            attributes: [
+                ComparisonTable.Attribute(id: "battery", title: Text(verbatim: "Battery"), values: [
+                    "Basic": Text(verbatim: "4000 mAh"), "Plus": Text(verbatim: "5000 mAh"),
+                    "Pro": Text(verbatim: "5000 mAh")
+                ]),
+                ComparisonTable.Attribute(id: "storage", title: Text(verbatim: "Storage"), values: [
+                    "Basic": Text(verbatim: "64 GB"), "Pro": Text(verbatim: "256 GB")
+                ])
+            ],
+            attributesTitle: Text(verbatim: "Features"),
+            highlightedItem: "Plus"
+        ) { _ in }
+        .frame(width: 340)
+    }
+}

@@ -13,6 +13,7 @@ extension LogCoverageTests {
         case .thresholdNote, .thresholdNoteReached: .writes(.thresholdNote)
         case .completenessCard, .completenessCardComplete: .writes(.completenessCard)
         case .dataTable, .dataTableUnits: .writes(.dataTable)
+        case .comparisonTable: .writes(.dataTable)
         }
     }
 
@@ -104,8 +105,8 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``DataTable`` whose rows the app adds to, then takes it away, then taps a row and changes the unit
-    /// through the seams its views call, and returns what it writes.
+    /// Draws a ``DataTable`` whose rows the app adds to, then takes it away, then taps a row, changes the unit and
+    /// removes a column through the seams its views call, and returns what it writes.
     static func driveDataTable(_ log: Log) -> [Written] {
         // The units' identities are the app's words too: the log writes a unit by its index.
         let units = (0..<2).map { index in
@@ -135,12 +136,14 @@ extension LogCoverageTests {
         DataTableLook.tapRow(1, events: events) { _ in }
         let unit = HeldValue(units[0].id)
         DataTableLook.unitBinding(unit.binding, units: units, events: events).wrappedValue = units[1].id
+        DataTableLook.removeColumn(2, events: events) { _ in }
         return [
             Written(.debug, "shown rows=2 columns=3"),
             Written(.debug, "changed rows=3 columns=3"),
             Written(.debug, "disappeared"),
             Written(.info, "rowTapped index=1"),
-            Written(.info, "unitChanged index=1")
+            Written(.info, "unitChanged index=1"),
+            Written(.info, "columnRemoved index=2")
         ]
     }
 

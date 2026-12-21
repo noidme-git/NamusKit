@@ -42,6 +42,7 @@ import SwiftUI
 /// - Used by: ``CartRow``, ``LinkCard``, ``LocationCard``'s map,
 ///   ``DealCard``,
 ///   ``CaptureControls``' captures,
+///   ``DataTable``'s column pictures,
 ///   ``CollectionCard``,
 ///   ``CategoryTile``,
 ///   ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,

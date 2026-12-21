@@ -29,6 +29,8 @@ extension AccessibilityCoverageTests {
                 ),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .comparisonTable:
+            .element(DataTableLook.accessibility(rows: MeasureSampleView.comparedAttributes.count))
         }
     }
 

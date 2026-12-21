@@ -320,6 +320,7 @@ extension WebsiteGalleryTests {
         "setting.themePickerSurfaces",
         "form.addressForm", "form.addressFormErrors", "form.reviewComposer",
         "content.productDeclarations",
+        "measure.comparisonTable",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
         "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu",

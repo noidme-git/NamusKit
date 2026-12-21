@@ -175,6 +175,63 @@ enum DataTableLook {
         )
     }
 
+    /// What VoiceOver hears of a column's picture: nothing, since the column's title names what it shows.
+    static let pictureAccessibility = ViewAccessibility.hidden
+
+    /// The symbol on a column's remove button.
+    static let removeSymbol = "xmark"
+
+    /// The button that removes a column titled `title`: the kit's icon button, named "Remove" and the title, so
+    /// VoiceOver and Voice Control tell one column's from another's.
+    @MainActor
+    static func removeButton(title: Text, action: @escaping () -> Void) -> IconButton {
+        IconButton(
+            title: KitWords.remove(title),
+            systemImage: removeSymbol,
+            style: .borderless,
+            role: nil,
+            action: action
+        )
+    }
+
+    /// What removing a column does: writes it, by the column's index counted from the first, then runs
+    /// `onColumnRemove`, which takes it away.
+    static func removeColumn(_ index: Int, events: DataTableEvents, onColumnRemove: (Int) -> Void) {
+        events.columnRemoved(index: index)
+        onColumnRemove(index)
+    }
+
+    /// Whether the column at `position`, counted from the first, has a button that removes it: any after the first,
+    /// where the table removes columns, `removesColumns`. The first holds the rows' names, which stay.
+    static func isRemovable(column position: Int, removesColumns: Bool) -> Bool {
+        removesColumns && position > 0
+    }
+
+    /// Whether `column`, at `position`, has a head rather than its title alone: a picture, or a button that removes it.
+    static func hasHead(_ column: DataTable.Column, at position: Int, removesColumns: Bool) -> Bool {
+        column.image != nil || isRemovable(column: position, removesColumns: removesColumns)
+    }
+
+    /// Whether a stacked table starts with its columns' heads: where a column after the first has one, so their
+    /// pictures and remove buttons show at the accessibility sizes too. The first column's picture shows only in the
+    /// titles' row, as the rows' names carry none.
+    static func showsHeads(columns: [DataTable.Column], removesColumns: Bool) -> Bool {
+        columns.indices.dropFirst().contains { hasHead(columns[$0], at: $0, removesColumns: removesColumns) }
+    }
+
+    /// What VoiceOver hears of the columns after the first, which scroll sideways: nothing, as their rows read them,
+    /// where no column can be removed; where columns can be, each part on its own, so their remove buttons are reached.
+    static func columnsAccessibility(removesColumns: Bool) -> ViewAccessibility {
+        removesColumns ? ViewAccessibility() : .hidden
+    }
+
+    /// What VoiceOver hears of each cell and title in the columns that scroll sideways: nothing where they're read
+    /// part by part, as ``columnsAccessibility(removesColumns:)`` says where columns can be removed, since the rows
+    /// read them; as drawn otherwise, inside the columns VoiceOver skips as a whole.
+    static func partsAccessibility(removesColumns: Bool) -> ViewAccessibility {
+        removesColumns ? .hidden : ViewAccessibility()
+    }
+
     /// What a tap on a row does: writes it, by the row's index, then runs `onRowTap`.
     static func tapRow(_ index: Int, events: DataTableEvents, onRowTap: (Int) -> Void) {
         events.rowTapped(index: index)
@@ -231,7 +288,7 @@ enum DataTableLook {
 }
 
 /// What a data table writes to the log, under "ui.data-table": how many rows and columns it shows as it appears and as
-/// that changes, each row tapped and each unit chosen, by index. Never a title or a cell.
+/// that changes, each row tapped, each unit chosen and each column removed, by index. Never a title or a cell.
 struct DataTableEvents: ShowingEvents {
     private let log: Log
 
@@ -266,5 +323,10 @@ struct DataTableEvents: ShowingEvents {
     /// A person chose the unit at `index`.
     func unitChanged(index: Int) {
         log.info("unitChanged index=\(index)")
+    }
+
+    /// A person removed the column at `index`, counted from the first.
+    func columnRemoved(index: Int) {
+        log.info("columnRemoved index=\(index)")
     }
 }
