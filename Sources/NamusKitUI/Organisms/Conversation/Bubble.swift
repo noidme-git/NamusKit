@@ -16,21 +16,21 @@ import SwiftUI
 ///
 /// Its ``BubbleStyle`` says how it holds the content: words and most content on its surface; a photo or a video alone
 /// edge to edge in the bubble's corners, with the time over it, or in a thin frame of the bubble's surface where words
-/// sit around it; a few emoji alone large, with no bubble round them. An item its author deleted takes its own
-/// initialiser, `init(deletedOn:run:date:sender:)`, and says so in place of its content.
+/// sit around it; a few emoji alone large, with no bubble round them. Whether there's a footer is whether the app gives
+/// one as it runs, so an item with no translation draws as one with none to give. An item its author deleted is made
+/// by ``deleted(side:run:date:sender:)``, and says so in place of its content.
 ///
 /// ```swift
 /// Bubble(side: message.isMine ? .trailing : .leading, run: run, date: message.date, status: message.status,
 ///        sender: group ? BubbleSender(Text(message.author), colorSeed: message.authorID) : nil,
-///        quote: message.quote, reactions: message.reactions, onReactionTap: toggle,
+///        quote: message.quote, footer: message.translation.map { Text($0) },
+///        reactions: message.reactions, onReactionTap: toggle,
 ///        onRetry: { resend(message) }, onReply: { replyTo(message) }) {
 ///     Text(message.text)
 ///         .confirmsOpeningLinks()
-/// } footer: {
-///     if let translation = message.translation {
-///         Text(translation)
-///     }
 /// }
+///
+/// Bubble.deleted(side: .leading, run: run, date: message.date, sender: sender)
 /// ```
 ///
 /// - States: the person's own or someone else's; its ``RunPosition``, which decides the tail and the name; pending,
@@ -61,7 +61,7 @@ import SwiftUI
 ///   content and footer and a ``TimestampLine``; a ``ReactionStrip``; an ``IconButton`` for Try Again; and
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)` for Reply.
 /// - Used by: an app's conversation screens, and an answer to an update or a profile's prompt.
-public struct Bubble<Content: View, Footer: View>: View {
+public struct Bubble<Content: View>: View {
     private let side: HorizontalEdge
     private let run: RunPosition
     private let date: Date
@@ -71,16 +71,17 @@ public struct Bubble<Content: View, Footer: View>: View {
     private let sender: BubbleSender?
     private let forwarding: BubbleForwarding?
     private let quote: QuoteSummary?
+    private let footer: Text?
     private let reactions: [ReactionSummary]
-    private let isDeleted: Bool
     private let onQuoteTap: (() -> Void)?
     private let onReactionTap: (ReactionSummary.ID) -> Void
     private let onRetry: (() -> Void)?
     private let onReply: (() -> Void)?
     private let content: Content
-    private let footer: Footer
+    /// Whether the item's author deleted it: set by ``deleted(side:run:date:sender:)`` alone.
+    private var isDeleted = false
 
-    /// Creates a bubble with a footer under its content, such as a translation or a transcript.
+    /// Creates a bubble.
     ///
     /// - Parameters:
     ///   - side: The author's side: trailing for the person using the app, leading for everyone else.
@@ -93,6 +94,8 @@ public struct Bubble<Content: View, Footer: View>: View {
     ///   - sender: Who wrote it, shown over the first bubble of someone else's run; nil, the default, outside groups.
     ///   - forwarding: How often it was forwarded; nil, the default, for an item written here.
     ///   - quote: The item it answers; nil, the default, for none.
+    ///   - footer: What the app shows under the content, such as a translation or a voice message's transcript, in
+    ///     the quieter text role; nil, the default, for none.
     ///   - reactions: The reactions to it, shown under it; none by default.
     ///   - onQuoteTap: What a tap on the quote does, such as scrolling to the quoted item; nil, the default, for none.
     ///   - onReactionTap: What a tap on a reaction does, such as adding or taking back the person's own.
@@ -100,8 +103,6 @@ public struct Bubble<Content: View, Footer: View>: View {
     ///   - onReply: What a reply does, asked for by a swipe or by name, such as quoting the item in the composer; nil,
     ///     the default, for no reply.
     ///   - content: The item's content.
-    ///   - footer: What the app shows under the content, such as a translation or a transcript, in the quieter text
-    ///     role.
     public init(
         side: HorizontalEdge,
         run: RunPosition = .alone,
@@ -112,13 +113,13 @@ public struct Bubble<Content: View, Footer: View>: View {
         sender: BubbleSender? = nil,
         forwarding: BubbleForwarding? = nil,
         quote: QuoteSummary? = nil,
+        footer: Text? = nil,
         reactions: [ReactionSummary] = [],
         onQuoteTap: (() -> Void)? = nil,
         onReactionTap: @escaping (ReactionSummary.ID) -> Void = { _ in },
         onRetry: (() -> Void)? = nil,
         onReply: (() -> Void)? = nil,
-        @ViewBuilder content: () -> Content,
-        @ViewBuilder footer: () -> Footer
+        @ViewBuilder content: () -> Content
     ) {
         self.side = side
         self.run = run
@@ -129,14 +130,13 @@ public struct Bubble<Content: View, Footer: View>: View {
         self.sender = sender
         self.forwarding = forwarding
         self.quote = quote
+        self.footer = footer
         self.reactions = reactions
-        self.isDeleted = false
         self.onQuoteTap = onQuoteTap
         self.onReactionTap = onReactionTap
         self.onRetry = onRetry
         self.onReply = onReply
         self.content = content()
-        self.footer = footer()
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -178,9 +178,9 @@ public struct Bubble<Content: View, Footer: View>: View {
         }
     }
 
-    /// Whether the app gave a footer.
+    /// Whether the app gave a footer: as it runs, so one it hasn't got leaves the content framed as without one.
     private var hasFooter: Bool {
-        Footer.self != EmptyView.self
+        footer != nil
     }
 
     /// How the bubble is drawn round its content, from its style and what's around the content.
@@ -252,13 +252,7 @@ public struct Bubble<Content: View, Footer: View>: View {
                 })
             }
             if isDeleted {
-                Label {
-                    ContentKind.deleted.shownWords
-                } icon: {
-                    Image(systemName: ContentKind.deleted.systemImage ?? "")
-                }
-                .textRole(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                deletedNotice
             } else if framing == .thin {
                 mediaContent(metrics: metrics)
             } else {
@@ -266,7 +260,7 @@ public struct Bubble<Content: View, Footer: View>: View {
                     .textRole(.body)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if hasFooter, !isDeleted {
+            if let footer, !isDeleted {
                 footer
                     .textRole(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -278,6 +272,18 @@ public struct Bubble<Content: View, Footer: View>: View {
                     .padding([.horizontal, .bottom], inset)
             }
         }
+    }
+
+    /// What a deleted item says in place of what it held, which VoiceOver reads as one element.
+    private var deletedNotice: some View {
+        Label {
+            ContentKind.deleted.shownWords
+        } icon: {
+            Image(systemName: ContentKind.deleted.systemImage ?? "")
+        }
+        .textRole(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .viewAccessibility(BubbleLook.deletedAccessibility)
     }
 
     /// A photo or a video edge to edge in the bubble's corners, with the time over its trailing corner unless words
@@ -299,35 +305,32 @@ public struct Bubble<Content: View, Footer: View>: View {
     }
 }
 
-extension Bubble where Content == EmptyView, Footer == EmptyView {
-    /// Creates the bubble of an item its author deleted, which says "This message was deleted" in place of what it
-    /// held, with the time it was sent; in a group, the sender's name over it as over any other.
+extension Bubble where Content == EmptyView {
+    /// The bubble of an item its author deleted, which says "This message was deleted" in place of what it held, with
+    /// the time it was sent; in a group, the sender's name over it as over any other.
     ///
-    /// A deleted item has no quote, reactions, Try Again or reply, and the person's own shows no ticks.
+    /// A deleted item has no quote, footer, reactions, Try Again or reply, and the person's own shows no ticks.
+    ///
+    /// ```swift
+    /// Bubble.deleted(side: .leading, run: .first, date: message.date, sender: sender)
+    /// ```
     ///
     /// - Parameters:
     ///   - side: The author's side: trailing for the person using the app, leading for everyone else.
     ///   - run: Where the item sits in its run of items from one author; alone by default.
     ///   - date: When the item was sent.
     ///   - sender: Who wrote it, shown over the first bubble of someone else's run; nil, the default, outside groups.
-    public init(deletedOn side: HorizontalEdge, run: RunPosition = .alone, date: Date, sender: BubbleSender? = nil) {
-        self.side = side
-        self.run = run
-        self.date = date
-        status = nil
-        flags = []
-        style = .standard
-        self.sender = sender
-        forwarding = nil
-        quote = nil
-        reactions = []
-        isDeleted = true
-        onQuoteTap = nil
-        onReactionTap = { _ in }
-        onRetry = nil
-        onReply = nil
-        content = EmptyView()
-        footer = EmptyView()
+    public static func deleted(
+        side: HorizontalEdge,
+        run: RunPosition = .alone,
+        date: Date,
+        sender: BubbleSender? = nil
+    ) -> Bubble {
+        var bubble = Bubble(side: side, run: run, date: date, sender: sender) {
+            EmptyView()
+        }
+        bubble.isDeleted = true
+        return bubble
     }
 }
 
@@ -363,16 +366,15 @@ private struct BubbleReply: ViewModifier {
                 date: moment,
                 sender: BubbleSender(Text(verbatim: "Asha Rao"), colorSeed: "asha"),
                 forwarding: .once,
+                footer: Text(verbatim: "Le train a vingt minutes de retard"),
                 onReply: retry
             ) {
                 Text(verbatim: "The train is late by twenty minutes")
-            } footer: {
-                Text(verbatim: "Le train a vingt minutes de retard")
             }
             Bubble(side: .trailing, run: .alone, date: moment, status: .read, style: .emoji) {
                 Text(verbatim: "🎉🎉")
             }
-            Bubble(deletedOn: .leading, date: moment)
+            Bubble.deleted(side: .leading, date: moment)
             Bubble(side: .trailing, date: moment, status: .failed, onRetry: retry) {
                 Text(verbatim: "Sent from the tunnel")
             }

@@ -113,12 +113,7 @@ extension ContentKind {
                 comment: "A picture sent on its own, as a quote of one or a list row names it."
             )
         case .deleted:
-            LocalizedStringResource(
-                "content-kind.deleted",
-                defaultValue: "This message was deleted",
-                bundle: #bundle,
-                comment: "What a quote or a list row shows in place of an item its author deleted."
-            )
+            Self.deletedWords
         case .voice:
             KitWords.voiceMessage
         case .custom:
@@ -137,6 +132,17 @@ extension ContentKind {
                 A photo, as its thumbnail in a conversation, a quote of one or a list row names it, and as VoiceOver \
                 names a photo shown full screen that has no words of its own.
                 """
+        )
+    }
+
+    /// "This message was deleted": what a quote, a list row or the item's own bubble shows in place of an item its
+    /// author deleted.
+    static var deletedWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "content-kind.deleted",
+            defaultValue: "This message was deleted",
+            bundle: #bundle,
+            comment: "What a quote or a list row shows in place of an item its author deleted."
         )
     }
 

@@ -127,6 +127,10 @@ enum BubbleLook {
     /// so the bubble's priority puts it first among them, never before the items around it.
     static let rowAccessibility = ViewAccessibility(element: .container)
 
+    /// What VoiceOver hears of a deleted item's words, as a part the bubble reads: the kit's words for deleted
+    /// content, "This message was deleted", with the symbol beside them skipped, since it says the same.
+    static let deletedAccessibility = ViewAccessibility.reading(.kit(ContentKind.deletedWords))
+
     /// What Try Again does: writes the tap, then runs the app's `retry`.
     static func retry(events: BubbleEvents, retry: () -> Void) {
         events.retryTapped()
