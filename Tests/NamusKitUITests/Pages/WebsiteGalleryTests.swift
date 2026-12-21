@@ -243,6 +243,7 @@ extension WebsiteGalleryTests {
         // meters, the decorated avatars and stacks, tags, chip groups, and a conversation's and a call's parts.
         "base.emptyState",
         "conversation.qrCode",
+        "conversation.qrCodeNotCopyable",
         "progress.countdown", "progress.countdownEnded", "progress.countdownEndingSoon", "progress.statusTimeline",
         "progress.statusTimelineExpandable", "progress.stepProgress", "progress.stepProgressFailed",
         "progress.shipmentTimeline", "progress.shipmentTimelineDelivered",

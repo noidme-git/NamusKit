@@ -18,6 +18,7 @@ enum ConversationSample: String, CaseIterable {
     case distanceText
     case codeGroups
     case qrCode
+    case qrCodeNotCopyable
     case watermark
     case personColor
     case timestampCompact
@@ -102,6 +103,11 @@ struct ConversationSampleView: View {
                 .frame(width: Self.sampleWidth)
         case .qrCode:
             QRCodeImage("https://example.com/invite/abc123", label: String("Your code"))
+                .frame(width: Self.codeSide)
+        case .qrCodeNotCopyable:
+            // A code whose string people shouldn't paste elsewhere: it offers no Copy action.
+            QRCodeImage("https://example.com/pair/7f3a9c", label: String("Pairing code"))
+                .qrCodeCopyable(false)
                 .frame(width: Self.codeSide)
         case .watermark:
             Color.clear

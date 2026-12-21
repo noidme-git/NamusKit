@@ -5,18 +5,21 @@ import Testing
 /// public view, style, shape and modifier has at least one: these tests read the components the kit's files declare
 /// against the code the samples run.
 struct GalleryCoverageTests {
-    /// The levels whose every component has a sample: the atoms and the molecules, for now. The organisms join once
-    /// each of theirs has one.
-    static let levelsWithSamples: Set<String> = ["Atoms", "Molecules"]
+    /// The levels whose every component has a sample: every level but the pages, which hold the samples themselves.
+    static let levelsWithSamples: Set<String> = ["Atoms", "Molecules", "Organisms", "Templates"]
 
-    /// The components no sample shows, with why: each is applied around every sample, only sets what the views under
-    /// it read, or is driven by tests of its own.
+    /// The components no sample shows by name, with why: each is applied around every sample, only sets what the views
+    /// under it read, is driven by tests of its own, or is the type a method returns, which samples apply.
     static let withoutSamples: [String: String] = [
         "log": "It hands the views under it a log; LogCoverageTests draws every sample under one",
         "theme": "It hands the views under it a theme; ComponentRenderingTests draws every sample under each family",
         "bannerAnnounces": "It sets when the banners under it announce themselves; BannerTests check each setting",
         "toast": "It shows a Toast over a view for a time; the toast samples draw that Toast, and ToastTests and "
-            + "LogCoverageTests drive the modifier"
+            + "LogCoverageTests drive the modifier",
+        "DecoratedAvatar": "It's what photo(_:), presence(_:), ring(_:) and editable(action:) on an Avatar return; the "
+            + "people samples apply them, alone and together",
+        "SearchSuggestionPhotoRow": "It's what photo(_:) on a SearchSuggestionRow returns; a suggestion sample "
+            + "applies it"
     ]
 
     /// The code the gallery's samples run: each case of the samples' views, with the helpers it calls (see
@@ -53,13 +56,18 @@ struct GalleryCoverageTests {
     /// TextButtonStyle merged with no sample, so no coverage test drew it: nothing read the components against the
     /// samples. Then `toast(item:edge:duration:content:)` and `theme(_:)` passed for a case and a property in the
     /// samples that shared their names, though no sample applied either.
-    @Test("Every public view, style, shape and modifier of an atom or a molecule is shown by a gallery sample")
+    /// Then DecoratedAvatar, SearchSuggestionPhotoRow, qrCodeCopyable(_:) and onZoomChange(_:) merged with none, while
+    /// only the atoms' and the molecules' were read.
+    @Test("Every public view, style, shape and modifier, at every level but the pages, is shown by a gallery sample")
     func everyComponentHasASample() throws {
         let declared = try DocumentationTests.components().filter { component in
             Self.levelsWithSamples.contains(String(component.path.prefix { $0 != "/" }))
         }
         let components = Set(declared.map(\.name))
-        try #require(components.isSuperset(of: ["Icon", "ListRow", "watermark"]), "atoms, molecules and modifiers")
+        try #require(
+            components.isSuperset(of: ["Icon", "ListRow", "ActionBar", "ListTemplate", "watermark"]),
+            "atoms, molecules, organisms, templates and modifiers"
+        )
         let shorthands = try KitSources.files(withExtension: "swift")
             .flatMap { KitSources.styleShorthands(in: $0.text) }
         let code = try Self.sampleCode().joined(separator: "\n")

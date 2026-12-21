@@ -24,7 +24,7 @@ extension LogCoverageTests {
             .silent(.distanceText)
         case .codeGroups:
             .silent(.codeGroupsText)
-        case .qrCode:
+        case .qrCode, .qrCodeNotCopyable:
             .writes(.qrCode)
         case .watermark:
             .silent(.watermark)
