@@ -5,9 +5,10 @@ import SwiftUI
 ///
 /// The name; the line's marks, in the app's order, wrapping as they need; the options, unless their chip shows them;
 /// who provides it; when and for how much it can be delivered, in the compact style, with no time left to a cut-off, so
-/// a cart stays still; the price; the stock where it isn't plainly in stock; how the price changed since the line was
-/// added; and, among an order's lines, why the line can't be chosen. Each shows only where the app gives it. Among an
-/// order's lines, which say nothing about buying, the delivery, the stock and the price's change stay out.
+/// a cart stays still; the price, with the app's words before the original price; the stock where it isn't plainly in
+/// stock; how the price changed since the line was added; and, among an order's lines, why the line can't be chosen.
+/// Each shows only where the app gives it. Among an order's lines, which say nothing about buying, the delivery, the
+/// stock and the price's change stay out.
 ///
 /// None of its parts is an element or an action of its own. The delivery writes what it shows to the log; the rest only
 /// draw.
@@ -55,7 +56,7 @@ struct CartRowWords: View {
                 DeliveryPromiseLine(delivery, style: .compact)
             }
             if let price = line.price {
-                PriceLabel(price, original: line.originalPrice)
+                PriceLabel(price, original: line.originalPrice, originalCaption: line.originalCaption)
             }
             if showsBuying, line.stock.resolved != .inStock {
                 StockStatusText(line.stock)

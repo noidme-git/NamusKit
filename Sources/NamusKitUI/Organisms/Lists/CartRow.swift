@@ -9,9 +9,9 @@ import SwiftUI
 /// a quality check it passed, in the app's order, wrapping as they need; the options; who provides it, in the app's
 /// sentence, such as which store sells it; when and for how much it can be delivered, as a compact
 /// ``DeliveryPromiseLine`` shows it, with no time left to a cut-off, so the cart stays still; the price as a
-/// ``PriceLabel`` shows it; the stock in words unless it's in stock; and, where the app gives what the line cost when
-/// it was added, the change from it, "Price dropped from ₹599" or "Price went up from ₹399", each price for one of the
-/// product, as ``CartLine`` says. In the cart a
+/// ``PriceLabel`` shows it, with the app's words before the original price, such as "MRP"; the stock in words unless
+/// it's in stock; and, where the app gives what the line cost when it was added, the change from it, "Price dropped
+/// from ₹599" or "Price went up from ₹399", each price for one of the product, as ``CartLine`` says. In the cart a
 /// ``QuantityStepper`` sets how many, from one to the line's limit or the stock left, whose trash removes the line at
 /// one; a line that can't be bought shows no stepper. The app keeps its quantity within that range: one above it, as
 /// when the stock falls, shows as the app holds it, with the plus disabled, so the person can bring it down. Saved for
@@ -35,8 +35,8 @@ import SwiftUI
 /// ```
 ///
 /// - States: on sale, few left, out of stock or not sold here, price changed, updating (the stepper waits), saved for
-///   later; with or without marks, who provides it and a delivery; in the cart, chosen or not, where the app lets
-///   people choose, and with options people can change, where
+///   later; with or without marks, who provides it, a delivery and words before the original price; in the cart, chosen
+///   or not, where the app lets people choose, and with options people can change, where
 ///   the app lets them; while choosing, chosen or not, or not to be chosen, with the app's reason.
 /// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart or remove it;
 ///   in the cart, the checkbox chooses the line or unchooses it, and the options' chip asks the app to show the

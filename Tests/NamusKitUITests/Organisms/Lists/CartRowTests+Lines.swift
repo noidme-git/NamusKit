@@ -3,10 +3,10 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// What a line says besides its name, options and price, where the app gives it: its marks after its name, and who
-/// provides it and when it can be delivered under its options. Each is drawn among the row's words, from the leading
-/// edge, so VoiceOver reads it in the order drawn; among an order's lines, the delivery stays out, with the rest of
-/// buying.
+/// What a line says besides its name, options and price, where the app gives it: its marks after its name, who provides
+/// it and when it can be delivered under its options, and the app's words before its original price. Each is drawn
+/// among the row's words, from the leading edge, so VoiceOver reads it in the order drawn; among an order's lines, the
+/// delivery stays out, with the rest of buying.
 extension CartRowTests {
     /// A part of what a line says that the app gives, drawn only where it does.
     enum Said: String, CaseIterable, Sendable {
@@ -189,5 +189,29 @@ extension CartRowTests {
     @Test("The delivery shows in the cart and saved for later; among an order's lines, nothing about buying shows")
     func deliveryNotWhileChoosing() throws {
         #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .delivery)) == [true, true, false])
+    }
+
+    // MARK: - The words before its original price (X46)
+
+    @Test("The app's words before the original price show where the price is struck, and not without a struck price")
+    func originalCaption() throws {
+        var line = Self.saying(Self.red, as: .originalCaption)
+        #expect(try Self.formsDrawingRed(line) == [true, true, true], "the price shows in every form")
+        line.originalPrice = nil
+        #expect(try !Self.drawsRed(Self.inCart(line)), "no struck price for the words to name")
+    }
+
+    @Test(
+        "The words before the original price sit on the price's line, under the delivery, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func originalCaptionUnderDelivery(direction: LayoutDirection) throws {
+        var line = Self.saying(Self.red, as: .originalCaption)
+        line = Self.saying(Self.blue, as: .delivery, in: line)
+        for family in [Theme.Family.solid, .outlined] {
+            let caption = try Self.redAgainstBlue(in: Self.inCart(line), family: family, direction: direction)
+            let isUnder = if case .below = caption { true } else { false }
+            #expect(isUnder, "\(family), \(direction): \(caption)")
+        }
     }
 }
