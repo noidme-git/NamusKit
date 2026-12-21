@@ -10,6 +10,7 @@ enum BaseSample: String, CaseIterable {
     case badgeLabel
     case badgeMuted
     case badgeDiscount
+    case badgeStill
     case chip
     case chipSelected
     case chipWithTone
@@ -92,6 +93,9 @@ struct BaseSampleView: View {
             Badge(count: 3).badgeProminence(.decreased)
         case .badgeDiscount:
             Badge(discount: Decimal(string: "0.5"))
+        case .badgeStill:
+            // A part of an app whose counts change often keeps its badges still.
+            Badge(count: 3).badgeTransition(.none)
         case .chip:
             Chip(Self.design, systemImage: "paintbrush")
         case .chipSelected:

@@ -232,6 +232,8 @@ extension LogCoverageTests {
             .silent(.avatar)
         case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted, .badgeDiscount:
             .silent(.badge)
+        case .badgeStill:
+            .silent(.badge)
         case .chip, .chipSelected, .chipWithTone, .chipWithCount:
             .silent(.chip)
         case .chipToggle:

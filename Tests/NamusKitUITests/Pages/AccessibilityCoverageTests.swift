@@ -168,6 +168,8 @@ struct AccessibilityCoverageTests {
             .element(Badge(Text(verbatim: "New")).accessibility)
         case .badgeDiscount:
             .element(Badge(discount: Decimal(string: "0.5")).accessibility)
+        case .badgeStill:
+            .element(Badge(count: 3).accessibility)
         case .chip, .chipWithTone, .chipWithCount:
             .element(ChipLook(isSelected: false).titleAccessibility)
         case .chipSelected, .chipWithTokens:

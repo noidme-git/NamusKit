@@ -44,6 +44,7 @@ extension View {
     ///
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
     /// - Used by: ``CallControls``,
+    ///   ``Badge``'s count as it comes and goes,
     ///   ``CelebrationOverlay``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
     ///   ``MediaGrid``'s checkboxes,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`,

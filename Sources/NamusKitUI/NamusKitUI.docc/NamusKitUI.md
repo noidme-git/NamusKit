@@ -329,6 +329,7 @@ it's made of and what uses it.
 - ``CategoryTileTokens``
 - ``ThumbnailStripTokens``
 - ``CollectionCardTokens``
+- ``BadgeTokens``
 
 ### Atoms: colour and contrast
 
@@ -418,6 +419,8 @@ it's made of and what uses it.
 
 - ``Avatar``
 - ``Badge``
+- ``BadgeTransition``
+- ``SwiftUI/View/badgeTransition(_:)``
 - ``Chip``
 - ``ChipToggleStyle``
 - ``IconTile``

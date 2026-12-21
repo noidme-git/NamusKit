@@ -283,6 +283,8 @@ extension Theme {
         public var thumbnailStrip = ThumbnailStripTokens()
         /// How a collection's card spaces its words and its covers.
         public var collectionCard = CollectionCardTokens()
+        /// How badges move as their count changes: ``Badge``.
+        public var badge = BadgeTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

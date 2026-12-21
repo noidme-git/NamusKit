@@ -9,6 +9,12 @@ import SwiftUI
 /// `badgeProminence` is decreased (for example, a muted conversation). Its words stay on one line, and wrap at the
 /// accessibility text sizes rather than being cut short.
 ///
+/// When its count changes, its digits roll to the new count, up or down as it moves, and it grows for a moment, in
+/// the theme's quick motion; where Reduce Motion is on, or the theme's motion is reduced, the count changes in place.
+/// `badgeTransition(.none)` keeps the badges of a part of an app still, and ``BadgeTokens`` set how much they grow. A
+/// count badge comes and goes with the change that shows or hides it: where that change is animated, it arrives grown
+/// and settles, or fades where motion is reduced.
+///
 /// ```swift
 /// Badge(count: unread)
 /// Badge("New", tone: .success)
@@ -18,14 +24,16 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads its count or words; a count above the maximum as "More than 99", a discount as "50 percent off",
-/// and a symbol by its name, skipping one without a name, whose row already says what it means. The badge only
-/// draws, and writes nothing to the log: the app writes the change that sets it.
+/// and a symbol by its name, skipping one without a name, whose row already says what it means. A count that changes
+/// is read anew where VoiceOver next reads it, and announced by nothing of the badge's own: the control or row that
+/// holds it reads the new count. The badge only draws, and writes nothing to the log: the app writes the change that
+/// sets it.
 ///
 /// Don't put a sentence in it: it holds a count, a word or two, or a symbol. Say more with a ``Banner`` or text
 /// beside it.
 ///
 /// - Made of: the count or words in the caption style, or an ``Icon``, on the tone's fill in the theme's
-///   small-control shape.
+///   small-control shape; a count changes through the theme's motion.
 /// - Used by: ``ListRow``'s trailing content, ``AvatarStack``'s count of the rest, ``SwipeActionBar``'s allowances,
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
 ///   ``PhotoSlotGrid``'s main photo,
@@ -155,6 +163,7 @@ public struct Badge: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
+    @Environment(\.badgeTransition) private var transition
     @TextScale(relativeTo: .caption) private var textScale
 
     /// The badge.
@@ -162,10 +171,8 @@ public struct Badge: View {
         switch content {
         case .count(.hidden), .discount(percent: nil):
             EmptyView()
-        case .count(.exact(let count)):
-            capsule(Text(count, format: .number))
-        case .count(.overflow(let maximum)):
-            capsule(Self.overflow(maximum))
+        case .count(let count):
+            counted(count)
         case .label(let label):
             capsule(label)
         case .discount(percent: let percent?):
@@ -241,6 +248,33 @@ public struct Badge: View {
         ))
     }
 
+    /// A count badge: its count, or the maximum with a plus sign, in one view whichever it shows, so the digits roll
+    /// from one to the other; it grows for a moment as the count changes, and arrives grown where its arrival is
+    /// animated.
+    private func counted(_ count: BadgeCount) -> some View {
+        let moves = transition.moves
+        let scale = BadgeMetrics.changeScale(theme.components.badge, motion: theme.motion, transition: transition)
+        let motion = theme.motion
+        return capsule(Self.countText(count))
+            .motionNumberChange(Double(count.shown), rolls: moves)
+            .animation(moves ? motion.animation(.quick) : nil, value: count)
+            .phaseAnimator(BadgeGrowth.allCases, trigger: count) { content, phase in
+                content.scaleEffect(phase == .grown ? scale : 1)
+            } animation: { _ in
+                motion.animation(.quick)
+            }
+            .motionTransition(.scale(scale).combined(with: .opacity))
+    }
+
+    /// What a count badge shows: the count, or the maximum with a plus sign.
+    private static func countText(_ count: BadgeCount) -> Text {
+        switch count {
+        case .overflow(let maximum): overflow(maximum)
+        case .exact(let number): Text(number, format: .number)
+        case .hidden: Text(verbatim: "")
+        }
+    }
+
     private func capsule(_ content: some View) -> some View {
         let palette = theme.palette
         let isMuted = prominence == .decreased
@@ -281,6 +315,29 @@ enum BadgeMetrics {
     static func verticalPadding(stacksContent: Bool, spacing: Spacing) -> CGFloat {
         stacksContent ? spacing.xxSmall : 0
     }
+
+    /// How large a count badge grows for a moment as its count changes, unless its tokens say otherwise: a small grow.
+    static let changeScale: CGFloat = 1.15
+
+    /// How large a count badge with `tokens` grows as its count changes, in `motion`, for `transition`: the tokens'
+    /// scale, or the kit's, never below 1; and 1, no grow, where motion is reduced or the badge doesn't move.
+    static func changeScale(
+        _ tokens: BadgeTokens,
+        motion: Theme.MotionStyle,
+        transition: BadgeTransition
+    ) -> CGFloat {
+        guard transition.moves, !motion.fadesTransitions else { return 1 }
+        let scale = tokens.changeScale ?? changeScale
+        return scale.isNaN ? 1 : max(scale, 1)
+    }
+}
+
+/// Where a count badge is in the grow its count's change starts: at rest, then grown, then at rest again.
+enum BadgeGrowth: CaseIterable {
+    /// Its own size.
+    case resting
+    /// Grown by its change scale.
+    case grown
 }
 
 /// What a count badge shows.
@@ -291,6 +348,15 @@ enum BadgeCount: Hashable {
     case exact(Int)
     /// The largest count shown, with a plus sign.
     case overflow(maximum: Int)
+
+    /// The number it shows: the count, the maximum, or 0 for nothing.
+    var shown: Int {
+        switch self {
+        case .hidden: 0
+        case .exact(let count): count
+        case .overflow(let maximum): maximum
+        }
+    }
 
     /// What a badge shows for `count`, showing at most `maximum` (at least 1).
     init(count: Int, maximum: Int) {

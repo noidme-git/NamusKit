@@ -32,6 +32,7 @@ struct WebsiteGalleryTests {
             "base.iconButtonFloating", "base.iconButtonFloatingDisabled", "base.iconButtonOverMedia",
             "base.iconButtonPrimary", "base.iconButtonSecondaryDestructive", "base.iconButtonWithTokens",
             "base.listRow", "base.listRowPlain", "base.primaryButton", "base.secondaryButton",
+            "base.badgeStill",
             "text.countdown", "text.countdownEnded", "text.countdownEndingSoon", "text.originalPriceText",
             "text.originalPriceTextCaption", "text.priceText", "text.priceTextFree", "text.priceTextProminent",
             "text.priceTextUnitPrice",

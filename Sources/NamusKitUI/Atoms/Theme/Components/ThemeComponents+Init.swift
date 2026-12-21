@@ -127,6 +127,7 @@ extension Theme.Components {
     ///   - categoryTile: How a category tile is drawn: its padding, the space under its picture, the picture's shape.
     ///   - thumbnailStrip: How a strip of photos and videos under a heading sizes and spaces its pictures.
     ///   - collectionCard: How a collection's card spaces its words and its covers.
+    ///   - badge: How badges move as their count changes.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -251,7 +252,8 @@ extension Theme.Components {
         installmentPlanPicker: InstallmentPlanPickerTokens = InstallmentPlanPickerTokens(),
         categoryTile: CategoryTileTokens = CategoryTileTokens(),
         thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
-        collectionCard: CollectionCardTokens = CollectionCardTokens()
+        collectionCard: CollectionCardTokens = CollectionCardTokens(),
+        badge: BadgeTokens = BadgeTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -377,5 +379,6 @@ extension Theme.Components {
         self.categoryTile = categoryTile
         self.thumbnailStrip = thumbnailStrip
         self.collectionCard = collectionCard
+        self.badge = badge
     }
 }
