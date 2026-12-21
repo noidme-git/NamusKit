@@ -67,8 +67,16 @@ struct ChipGroupMarkTests {
         )
         #expect(AccessibilityWords(counted).value == "Positive")
         #expect(AccessibilityWords(counted).inputLabels == ["Battery"])
-        // The mark's symbol says nothing of its own: the app's words do.
-        #expect(applied.contains(ChipToggle.accessibility(isOn: false)))
+        #expect(applied.contains(ChipToggle.accessibility(isOn: false)), "still read as a toggle")
+    }
+
+    @Test("The mark's symbol says nothing of its own, the app's words do: one more part hidden, none read as an image")
+    func symbolSilent() {
+        let plain = AppliedAccessibilityReading.values(in: Self.group(Text(verbatim: "Battery"), mark: nil))
+        let marked = AppliedAccessibilityReading.values(in: Self.group(Text(verbatim: "Battery"), mark: Self.positive))
+        let hidden = { (applied: [ViewAccessibility]) in applied.filter { $0 == .hidden }.count }
+        #expect(hidden(marked) - hidden(plain) == 1, "the symbol, hidden")
+        #expect(!marked.contains { $0.traits.contains(.isImage) }, "the sentiment read once, in the chip's value")
     }
 
     @Test(

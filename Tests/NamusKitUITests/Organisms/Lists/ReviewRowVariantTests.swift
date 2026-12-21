@@ -27,6 +27,15 @@ struct ReviewRowVariantTests {
         let writer = try #require(pixels.rows(showing: ComponentDirection.blue).last, "the writer draws")
         let variant = try #require(pixels.rows(showing: ComponentDirection.red).first, "the variant draws")
         #expect(variant > writer, "\(family), \(direction): the variant under the writer")
+        // Above the review's words, so between the writer and the words: in the header, whose one heading reads it.
+        var worded = ReviewRowTests.review
+        worded.body = ComponentDirection.probe(ComponentDirection.blue)
+        worded.variant = ComponentDirection.probe(ComponentDirection.red)
+        let wordedRow = ReviewRow(worded, isHelpful: .constant(false)) {}.frame(width: 360)
+        let wordedPixels = try ComponentDirection.draw(wordedRow, in: family, direction: direction)
+        let variantEnd = try #require(wordedPixels.rows(showing: ComponentDirection.red).last, "the variant draws")
+        let words = try #require(wordedPixels.rows(showing: ComponentDirection.blue).first, "the words draw")
+        #expect(variantEnd < words, "\(family), \(direction): the variant above the review's words")
         try ComponentDirection.expect(
             ComponentDirection.red,
             isLeading: true,
@@ -55,8 +64,8 @@ struct ReviewRowVariantTests {
         #expect(plain.rows(showing: ComponentDirection.blue) == varied.rows(showing: ComponentDirection.blue))
     }
 
-    @Test("The variant is read in the header's one heading, after the date: it adds no element of its own")
-    func reading() {
+    @Test("The variant adds no element of its own: the row applies what it applies without one")
+    func addsNoElement() {
         let varied = AppliedAccessibilityReading.values(in: ReviewRow(Self.review).frame(width: 360))
         let plain = AppliedAccessibilityReading.values(in: ReviewRow(ReviewRowTests.review).frame(width: 360))
         #expect(varied.contains(ReviewRowLook.headerAccessibility))
