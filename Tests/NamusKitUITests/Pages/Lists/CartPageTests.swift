@@ -32,6 +32,17 @@ struct CartPageTests {
         #expect(cart.deliveryProgress == 1)
     }
 
+    /// Checkout's review and the order's page each worked out a line's cost for themselves, beside the cart's own.
+    @Test("A line costs its price for each of them, as checkout and the order list it, and the subtotal adds them")
+    func lineTotal() throws {
+        var cart = CartContents(.lines)
+        let bottle = try #require(cart.items.first { $0.product.name == "Steel water bottle" })
+        #expect(bottle.total == 549)
+        cart[quantity: bottle.id] = 3
+        #expect(cart.items.first { $0.id == bottle.id }?.total == 1_647)
+        #expect(cart.subtotal == 1_347 + 2 * bottle.product.price)
+    }
+
     @Test("The coupon's code takes its amount off; a code that isn't known is turned down in plain words")
     func coupon() {
         var cart = CartContents(.lines)
