@@ -64,6 +64,9 @@ extension AccessibilityCoverageTests {
                     isUpdating: false
                 )
             )
+        case .railSplit:
+            // The rail first, each entry a button with its place, the chosen one selected; then the pane's parts.
+            .element(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true))
         }
     }
 }

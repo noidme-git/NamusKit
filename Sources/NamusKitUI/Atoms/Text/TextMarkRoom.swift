@@ -29,7 +29,7 @@ import SwiftUI
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
 ///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar``, ``OptionSearchList``, ``NotificationRow``,
 ///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``RequestRow``,
-///   ``Shelf``'s lines,
+///   ``Shelf``'s and ``RailSplit``'s lines,
 ///   ``MatchBreakdown``, ``LocationLine``, ``DisclosureRowStyle``, ``PromotionTile``, ``DeliveryPromiseLine`` and
 ///   ``RatingPicker``'s words.
 struct TextMarkRoom: ViewModifier {

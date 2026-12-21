@@ -338,6 +338,7 @@ extension LogCoverageTests {
         case .collectionCard: driveCollectionCard(log)
         case .shelf: driveShelf(log)
         case .storedBalanceRow: driveStoredBalanceRow(log)
+        case .railSplit: driveRailSplit(log)
         case .listTemplate: driveListTemplate(log)
         case .gridTemplate: driveGridTemplate(log)
         case .detailTemplate: driveDetailTemplate(log)

@@ -296,6 +296,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case shelf
     /// ``StoredBalanceRow``: a person turning it on or off, and a balance shown that can't be used.
     case storedBalanceRow
+    /// ``RailSplit``: a person's choice and Try Again, by place, and a failed pane shown.
+    case railSplit
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -480,6 +482,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .collectionCard: CollectionCardEvents.category
         case .shelf: ShelfEvents.category
         case .storedBalanceRow: StoredBalanceRowEvents.category
+        case .railSplit: RailSplitEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category

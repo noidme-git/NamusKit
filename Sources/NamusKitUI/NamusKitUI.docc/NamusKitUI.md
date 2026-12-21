@@ -674,6 +674,7 @@ it's made of and what uses it.
 
 - ``FindBar``
 - ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)``
+- ``RailSplit``
 
 ### Templates: lists and grids
 

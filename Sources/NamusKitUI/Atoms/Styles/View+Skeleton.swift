@@ -25,6 +25,7 @@ extension View {
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
     ///   ``SearchTemplate`` and ``SettingsTemplate``;
     ///   ``Shelf``, for its placeholder cards;
+    ///   ``RailSplit``, for a pane's placeholders;
     ///   and an app's rows and cards while their content loads.
     public func skeleton(_ isLoading: Bool) -> some View {
         modifier(SkeletonModifier(isLoading: isLoading))

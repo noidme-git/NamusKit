@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
-/// plans, a question about a product, a shop's categories, a person's saved collections, shelves of products, and a
-/// stored balance put towards an order.
+/// plans, a question about a product, a shop's categories, a person's saved collections, shelves of products, a
+/// stored balance put towards an order, and a shop's aisles beside what each holds.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
@@ -15,6 +15,7 @@ enum ShopSample: String, CaseIterable {
     case shelfFailed
     case storedBalanceRow
     case storedBalanceRowUnavailable
+    case railSplit
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -102,8 +103,29 @@ struct ShopSampleView: View {
                 unavailableReason: Text(verbatim: "Can't be used with pay on delivery")
             )
             .frame(width: Self.width)
+        case .railSplit:
+            // A shop's aisles in the rail, Fruit chosen, and what Fruit holds beside them.
+            RailSplit(items: Self.aisles, selection: .constant("Fruit")) { aisle in
+                Label(aisle.id, systemImage: aisle.symbol)
+            } pane: { aisle in
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionHeader(Text(verbatim: aisle.id))
+                    ForEach(["Apples", "Bananas", "Mangoes", "Oranges"], id: \.self) { name in
+                        Text(verbatim: name)
+                    }
+                }
+            }
+            .frame(width: Self.width, height: 320)
         }
     }
+
+    /// A shop's aisles, each with its symbol.
+    static let aisles = [
+        SampleAisle(id: "Fruit", symbol: "carrot"),
+        SampleAisle(id: "Vegetables", symbol: "leaf"),
+        SampleAisle(id: "Dairy", symbol: "drop"),
+        SampleAisle(id: "Bakery", symbol: "birthday.cake")
+    ]
 
     /// Five products picked for a person: the gallery's shirt in five colours, none of them sponsored.
     static let picks: [ProductSummary] = ["Indigo", "Red", "Green", "Black", "White"].enumerated()
@@ -205,4 +227,10 @@ struct ShopSampleView: View {
             status: .ineligible(reason: Text(verbatim: "Add ₹200 more to use this coupon"), progress: 0.8)
         )
     ]
+}
+
+/// An aisle of a shop, as the rail split's sample shows one.
+struct SampleAisle: Identifiable {
+    let id: String
+    let symbol: String
 }

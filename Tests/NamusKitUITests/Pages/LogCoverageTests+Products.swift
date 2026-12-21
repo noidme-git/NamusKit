@@ -203,6 +203,7 @@ extension LogCoverageTests {
         case .collectionCard: .writes(.collectionCard)
         case .shelf, .shelfLoading, .shelfFailed: .writes(.shelf)
         case .storedBalanceRow, .storedBalanceRowUnavailable: .writes(.storedBalanceRow)
+        case .railSplit: .writes(.railSplit)
         }
     }
 

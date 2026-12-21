@@ -225,7 +225,8 @@ struct ChipButtonLabel: View {
 /// Don't use it for an action that isn't a choice, such as "Add": that's a button.
 ///
 /// - Made of: a ``Chip``'s chrome around the toggle's label.
-/// - Used by: ``ChipGroup``, ``QuestionAnswerRow``'s and ``ReviewRow``'s Helpful, and an app's filters and choices.
+/// - Used by: ``ChipGroup``, ``QuestionAnswerRow``'s and ``ReviewRow``'s Helpful, ``RailSplit``'s entries at
+///   accessibility sizes, and an app's filters and choices.
 public struct ChipToggleStyle: ToggleStyle {
     /// Creates the style.
     public init() {}

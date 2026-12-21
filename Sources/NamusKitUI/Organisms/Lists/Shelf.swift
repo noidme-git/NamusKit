@@ -234,11 +234,11 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
                     cards(columns, events: events)
                 case .empty:
                     if let empty {
-                        ShelfLine(empty)
+                        ContentLine(empty)
                     }
                 case .failed:
                     if let failure {
-                        ShelfLine(failure, onRetry: onRetry.map { onRetry in
+                        ContentLine(failure, onRetry: onRetry.map { onRetry in
                             { ShelfLook.retry(events: events, onRetry: onRetry) }
                         })
                     }
@@ -306,41 +306,6 @@ private struct ShelfPlaceholders: View {
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .skeleton(true)
-    }
-}
-
-/// The app's line under a shelf's title, in the quieter text colour: what's there when it's empty, or what went wrong,
-/// with Try Again at its trailing edge where the app can load again, under the line at accessibility text sizes.
-private struct ShelfLine: View {
-    let words: Text
-    let onRetry: (() -> Void)?
-
-    init(_ words: Text, onRetry: (() -> Void)? = nil) {
-        self.words = words
-        self.onRetry = onRetry
-    }
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        let layout = theme.sideBySideLayout(
-            alignment: .firstTextBaseline,
-            spacing: theme.spacing.small,
-            stackedSpacing: theme.spacing.xxSmall
-        )
-        layout {
-            words
-                .textRole(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let onRetry {
-                Button(action: onRetry) {
-                    Text(KitWords.tryAgain)
-                }
-                .buttonStyle(TextButtonStyle())
-            }
-        }
-        .textMarkRoom()
     }
 }
 
