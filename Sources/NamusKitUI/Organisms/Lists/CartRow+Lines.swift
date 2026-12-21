@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// What a cart row's words say besides the line's name, options and price, where the app gives it.
+/// The symbol a cart row's offers note draws.
 extension CartRowLook {
     /// The symbol before a line's offers note: an offer's, the one the offers list draws before each offer.
     static let offersSymbol = PromotionListLook.symbol
 }
 
-/// A cart row's words: everything its line says, from the leading edge, in the order VoiceOver reads them as the row's
-/// one element of words.
+/// A cart row's words: everything its line says, from the leading edge, as one element that VoiceOver reads in the
+/// order drawn, before the row's controls.
 ///
 /// The name; the line's highlights, in the app's order, wrapping as they need; the options, unless their chip shows
 /// them; who provides it; when and for how much it can be delivered, in the compact style, with no time left to a
@@ -19,8 +19,8 @@ extension CartRowLook {
 /// Among an order's lines, which say nothing about buying, the delivery, the offers, the stock, the price's change and
 /// what stops the line being ordered stay out.
 ///
-/// None of its parts is an element or an action of its own. The delivery writes what it shows to the log; the rest only
-/// draw.
+/// It makes itself one element, so every form that draws it reads it as one: none of its parts is an element or an
+/// action of its own. The delivery writes what it shows to the log; the rest only draw.
 struct CartRowWords: View {
     /// What the row shows.
     let line: CartLine
@@ -114,5 +114,6 @@ struct CartRowWords: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .viewAccessibility(CartRowLook.wordsAccessibility)
     }
 }

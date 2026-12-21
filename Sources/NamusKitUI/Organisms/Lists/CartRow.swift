@@ -202,7 +202,6 @@ public struct CartRow: View {
                     addOns: placement.onRemoveAddOn == nil ? CartRowLook.attached(line.addOns) : [],
                     reason: placement.reason
                 )
-                .viewAccessibility(CartRowLook.wordsAccessibility)
                 if let variant, let onChangeVariant = placement.onChangeVariant {
                     CartRowVariantChip(details: variant) {
                         CartRowLook.changeVariant(id: line.id, events: events, handler: onChangeVariant)

@@ -264,6 +264,25 @@ extension CartRowTests {
 
     // MARK: - Everything a line says, together
 
+    /// Every form draws its words through this one view, so their being one element doesn't hang on each form making
+    /// them one. Values are read inner views first, so the words' own comes last when it holds every part's.
+    @Test("A line's words, drawn on their own, read as one element around every part they draw")
+    func wordsOneElement() {
+        let words = CartRowWords(
+            line: Self.detailed,
+            spacing: 4,
+            showsDetails: true,
+            showsBuying: true,
+            quantity: 2,
+            addOns: [],
+            reason: nil
+        )
+        let values = AppliedAccessibilityReading.values(in: words)
+        #expect(values.filter { $0 == CartRowLook.wordsAccessibility }.count == 1, "one element of words")
+        #expect(values.count > 1, "the delivery and the quantity apply their own, inside it")
+        #expect(values.last == CartRowLook.wordsAccessibility, "around every part's own")
+    }
+
     @Test("What a line says joins its words, one element before its controls; it adds no control and no action")
     func linesInTheWords() {
         func values(_ line: CartLine) -> [ViewAccessibility] {

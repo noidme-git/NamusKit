@@ -95,8 +95,8 @@ enum CartRowLook {
     /// where there is one, then, in the order drawn, the stepper and each button.
     static let rowAccessibility = ViewAccessibility(element: .container)
 
-    /// What VoiceOver hears of the row's words: one element, read as drawn, before the row's other parts, whatever
-    /// is drawn beside them. The controls after them are their own.
+    /// What VoiceOver hears of the row's words, as ``CartRowWords`` makes them: one element, read as drawn, before the
+    /// row's other parts, whatever is drawn beside them. The controls after them are their own.
     static let wordsAccessibility = ViewAccessibility(element: .combined, sortPriority: 2)
 
     /// What VoiceOver hears of the photo, whose load is at `stage`: nothing, since the name says what it is, unless
