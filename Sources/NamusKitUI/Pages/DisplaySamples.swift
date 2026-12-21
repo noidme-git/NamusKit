@@ -90,11 +90,6 @@ struct DisplaySampleView: View {
         isSponsored: true,
         swatches: [.color(.indigo), .color(.red), .color(.green), .color(.black), .color(.white), .color(.gray)]
     )
-    /// The app's two items in a product card's menu, after the card's own.
-    static let productMenuItems = [
-        MenuAction(id: "similar", String("More like this"), systemImage: "square.grid.2x2") {},
-        MenuAction(id: "hide", String("Not interested"), systemImage: "eye.slash") {}
-    ]
     /// The same shirt, not sponsored and sold out.
     static var soldOut: ProductSummary {
         var product = product
@@ -337,8 +332,10 @@ struct DisplaySampleView: View {
                 CollectionCard(String("Kitchen"), count: 1, covers: []) {}
             }
             .frame(width: Self.sectionWidth)
-        case .shelf, .shelfLoading, .shelfFailed, .railSplit, .listingRow, .listingRowOutOfStock:
-            shelfOrRow(sample)
+        case .shelf, .shelfLoading, .shelfFailed:
+            shelfSample(sample)
+        case .railSplit, .listingRow, .listingRowOutOfStock:
+            railOrOfferSample(sample)
         }
     }
 }
@@ -462,5 +459,90 @@ private struct ReviewRowSample: View {
 final class SampleImageLoader: ImageLoader {
     func image(for reference: ImageReference, pixelSize: CGSize) async throws -> Image {
         Image(systemName: "photo.artframe")
+    }
+}
+
+/// The samples of a shelf of cards, a rail split and an offer's rows, apart from the view's body so it stays short.
+extension DisplaySampleView {
+    /// One of the samples of a shelf of cards; nothing for the other samples, which the group's view draws.
+    @ViewBuilder
+    func shelfSample(_ sample: DisplaySample) -> some View {
+        switch sample {
+        case .shelf:
+            // Products picked for the person: two whole cards and a quarter of the next, with See all.
+            Shelf(String("Picks for you"), items: Self.picks) { product in
+                ProductCard(product) {}
+                    .productCardStyle(.compact)
+            } onSeeAll: {}
+            .frame(width: Self.sectionWidth)
+        case .shelfLoading:
+            // The same shelf while the products load: placeholder cards.
+            Shelf(String("Picks for you"), items: [ProductSummary](), phase: .loading) { product in
+                ProductCard(product) {}
+            }
+            .frame(width: Self.sectionWidth)
+        case .shelfFailed:
+            // The same shelf once the products failed to load: the app's line, with Try Again.
+            Shelf(
+                String("Picks for you"),
+                items: [ProductSummary](),
+                phase: .failed,
+                failure: Text(verbatim: "Your picks didn't load.")
+            ) { product in
+                ProductCard(product) {}
+            } onRetry: {}
+            .frame(width: Self.sectionWidth)
+        default:
+            EmptyView()
+        }
+    }
+
+    /// One of the samples of a rail of choices beside its pane, or of one provider's offer; nothing for the other
+    /// samples, which the group's view draws.
+    @ViewBuilder
+    func railOrOfferSample(_ sample: DisplaySample) -> some View {
+        switch sample {
+        case .railSplit:
+            // A shop's aisles in the rail, Fruit chosen, and what Fruit holds beside them.
+            RailSplit(items: Self.aisles, selection: .constant("Fruit")) { aisle in
+                Label(aisle.id, systemImage: aisle.symbol)
+            } pane: { aisle in
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionHeader(Text(verbatim: aisle.id))
+                    ForEach(["Apples", "Bananas", "Mangoes", "Oranges"], id: \.self) { name in
+                        Text(verbatim: name)
+                    }
+                }
+            }
+            .frame(width: Self.sectionWidth, height: 320)
+        case .listingRow:
+            // The featured offer of a phone, with its free delivery, its provider and how they're rated.
+            ListingRow(
+                price: Price(amount: 79_900, currencyCode: "INR"),
+                delivery: DeliveryEstimate(isDeliverable: true, title: Text(verbatim: "Free delivery")),
+                provider: Text(verbatim: "Sold by Corner Shop"),
+                rating: RatingSummary(average: 4.3, count: 1_204),
+                highlight: Highlight(Text(verbatim: "Featured offer")),
+                addTitle: Text(verbatim: "Add to cart"),
+                index: 0,
+                onAdd: {},
+                onOpenProvider: {}
+            )
+            .frame(width: Self.sectionWidth)
+        case .listingRowOutOfStock:
+            // Another provider's offer, out of stock: its price unavailable, and no add button.
+            ListingRow(
+                price: Price(amount: 78_000, currencyCode: "INR"),
+                provider: Text(verbatim: "Sold by Hill Road Traders"),
+                addTitle: Text(verbatim: "Add to cart"),
+                index: 1,
+                isAvailable: false,
+                onAdd: {},
+                onOpenProvider: {}
+            )
+            .frame(width: Self.sectionWidth)
+        default:
+            EmptyView()
+        }
     }
 }
