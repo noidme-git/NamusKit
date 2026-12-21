@@ -12,7 +12,7 @@ extension CelebrationOverlayTests {
     )
     func reachesItsActions(family: Theme.Family) throws {
         let end = try ComponentDirection.drawSettled(
-            Self.short().defaultScrollAnchor(.bottom),
+            try Self.short().defaultScrollAnchor(.bottom),
             in: family,
             direction: .leftToRight
         )

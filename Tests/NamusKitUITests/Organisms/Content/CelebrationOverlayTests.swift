@@ -92,20 +92,22 @@ struct CelebrationOverlayTests {
 
     /// ``probed()`` in 320 by 300 points, as a phone on its side gives: less than it takes in the comfortable themes,
     /// where it scrolls.
-    static func short() -> some View {
-        probed().frame(width: 320, height: 300)
+    static func short() throws -> some View {
+        try probed().frame(width: 320, height: 300)
     }
 
     /// The rows of pixels ``short()``'s space takes: 300 points at 2 pixels a point, inside the drawing's 8 points of
     /// padding.
     static let shortRoom = 16..<(16 + 600)
 
-    /// A celebration whose title is drawn in the first probe colour and whose second action's words in the second.
-    static func probed() -> CelebrationOverlay {
-        CelebrationOverlay(
-            ComponentDirection.probe(ComponentDirection.red),
+    /// A celebration whose faces, the first thing it shows, are photos in the first probe colour, and whose second
+    /// action's words, the last, are in the second.
+    static func probed() throws -> CelebrationOverlay {
+        let face = try ComponentDirection.probeImage(ComponentDirection.red)
+        return CelebrationOverlay(
+            Self.title,
             message: Self.message,
-            people: Self.people,
+            people: [Avatar("Asha", image: face, size: .extraLarge), Avatar("Ravi", image: face, size: .extraLarge)],
             primary: BarAction(String("Send a message")) {},
             secondary: BarAction(ComponentDirection.probe(ComponentDirection.blue)) {}
         )
@@ -143,28 +145,28 @@ struct CelebrationOverlayTests {
     }
 
     @Test(
-        "In a short space it scrolls from the top: its title shows inside the space, not cut off above it",
+        "In a short space it scrolls from the top: its faces show inside the space, not cut off above it",
         arguments: Theme.Family.allCases
     )
     func shortSpace(family: Theme.Family) throws {
-        let top = try ComponentDirection.draw(Self.short(), in: family, direction: .leftToRight)
-        let title = top.rows(showing: ComponentDirection.red)
-        #expect(!title.isEmpty && title.allSatisfy(Self.shortRoom.contains), "\(family): the title shows inside it")
+        let top = try ComponentDirection.draw(try Self.short(), in: family, direction: .leftToRight)
+        let faces = top.rows(showing: ComponentDirection.red)
+        #expect(!faces.isEmpty && faces.allSatisfy(Self.shortRoom.contains), "\(family): the faces show inside it")
     }
 
     @Test("Where it all fits, the faces and words sit in the middle of the space above the actions, which grows")
     func centred() throws {
-        func titleTop(height: CGFloat) throws -> Int {
+        func facesTop(height: CGFloat) throws -> Int {
             let pixels = try ComponentDirection.draw(
-                Self.probed().frame(width: 360, height: height),
+                try Self.probed().frame(width: 360, height: height),
                 in: .solid,
                 direction: .leftToRight
             )
             return try #require(pixels.rows(showing: ComponentDirection.red).first)
         }
-        // 200 points more are shared by the space over the faces and the space under the words: the title moves down
+        // 200 points more are shared by the space over the faces and the space under the words: the faces move down
         // by about half of them, 200 pixels at 2 a point.
-        let moved = try titleTop(height: 760) - titleTop(height: 560)
+        let moved = try facesTop(height: 760) - facesTop(height: 560)
         #expect(moved > 120, "moved \(moved) pixels")
     }
 
