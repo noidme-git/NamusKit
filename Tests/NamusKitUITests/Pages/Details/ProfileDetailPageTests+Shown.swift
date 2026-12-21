@@ -39,6 +39,23 @@ extension ProfileDetailPageTests {
         #expect(meera.contact(isShown: true).allSatisfy { $0.value != .concealed })
     }
 
+    @Test("Until she accepts, the gallery is given her photos as kept back, or asked for; accepted, as shown")
+    func galleryAccess() {
+        func access(_ state: ProfileDetailState) -> [GateState] {
+            let connection = ProfileConnection(state, now: now)
+            let interest = SampleRequest.interest(state, with: SamplePeople.featured.id, at: now)
+            let screen = ProfileScreen(connection, interest: .constant(interest)).body
+            return PageChecks.stored(ProfilePhotoGallery.self, in: screen).flatMap {
+                PageChecks.stored(GateState.self, in: $0)
+            }
+        }
+        for state in [ProfileDetailState.notSent, .received, .declined, .expired] {
+            #expect(access(state) == [.locked], "\(state)")
+        }
+        #expect(access(.sent) == [.requested], "the sent state has asked for photos")
+        #expect(access(.accepted) == [.unlocked])
+    }
+
     @Test("Each person's family, horoscope and match are their own: Kabir's profile shows his, never Meera's")
     func ownDetails() {
         let people = SamplePeople.everyone

@@ -8,6 +8,11 @@ enum ChatComposing: Equatable {
     case replying(String)
     case editing(String)
     case recording(since: Date, isLocked: Bool)
+
+    /// Whether a voice message is being recorded, held or locked.
+    var isRecording: Bool {
+        if case .recording = self { true } else { false }
+    }
 }
 
 /// A note over a conversation's items, such as who made a group or a safety tip, with its symbol.
@@ -86,8 +91,8 @@ enum ChatAction: Equatable {
     case edit(String)
     /// Send a failed item again.
     case retry(String)
-    /// Add the person's own reaction to an item, or take it back.
-    case react(String, ReactionSummary.ID)
+    /// A tap on one of an item's reactions: the person's own is taken back; someone else's stays as it is.
+    case tapReaction(String, ReactionSummary.ID)
     /// Vote in a poll for an option, or take the vote back.
     case vote(String, String)
     /// Start recording a voice message, held by a finger.
@@ -102,17 +107,21 @@ enum ChatAction: Equatable {
     case select(String)
     /// Tick an item, or untick it.
     case toggleSelection(String)
-    /// Delete the items ticked, for the person.
+    /// Ask before deleting the items ticked, for the person.
     case deleteSelected
+    /// Delete the items ticked, for the person, as the question's answer does, and stop selecting.
+    case confirmDeletion
+    /// Keep the items ticked, as closing the question does.
+    case cancelDeletion
     /// Delete one item, for the person, as its photos' full screen does.
     case delete(String)
     /// Stop selecting.
     case endSelecting
-    /// Open what an item holds, by its identity: a photo's or a video's own, each of an album's photos', else the
-    /// item's, for its file, its place or the person it shares. The page's, not the thread's.
-    case open(String)
-    /// Open a photo that can be seen once.
-    case openViewOnce(String)
+    /// Open what the item holds, at a place among its pictures: 0 for its photo, its video or its photo seen once,
+    /// each of an album's photos its own. A photo or a video opens the conversation's photos and videos full screen
+    /// there, and a photo seen once opens alone, once. A file, a place or a person shared opens on a page an app
+    /// gives it, which the samples have none of.
+    case open(String, index: Int)
     /// Start a download.
     case startTransfer(String)
     /// Stop a download.

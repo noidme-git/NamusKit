@@ -53,6 +53,9 @@ enum SampleChats {
     /// The stall map's identifier, for a quote of it and its thumbnail.
     static let stallMap = "stall-map"
 
+    /// The identifier of the fair pass the featured person sends to be seen once.
+    static let fairPass = "fair-pass"
+
     /// Every sample photo's shape, width over height: an app passes each photo's own.
     static let photoShape = 4.0 / 3.0
 

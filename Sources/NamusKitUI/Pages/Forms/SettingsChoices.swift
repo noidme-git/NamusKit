@@ -209,10 +209,10 @@ struct SettingsChoices: Equatable {
     var profilePhoto = SettingsAudience.everyone
     /// Whether people see when the person has read their messages.
     var sendsReadReceipts = true
-    /// Whether messages from one person alert.
-    var messageAlerts = true
-    /// Whether messages in groups alert.
-    var groupAlerts = true
+    /// Whether the app alerts for messages from one person.
+    var alertsForMessages = true
+    /// Whether the app alerts for messages in groups.
+    var alertsForGroups = true
     /// Whether an alert shows the first words of its message.
     var showsPreviews = true
     /// The family of themes the app is drawn in.

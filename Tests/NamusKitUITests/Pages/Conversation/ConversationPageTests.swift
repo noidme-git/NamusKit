@@ -26,23 +26,29 @@ struct ConversationPageTests {
         #expect(asked == .reply("m9"))
     }
 
-    @Test("Each state is drawn under its template's phase, and nothing written carries the conversation's words",
-          arguments: [
-              (ConversationState.oneToOne, "appeared phase=loaded"),
-              (.group, "appeared phase=loaded"),
-              (.recording, "appeared phase=loaded"),
-              (.readOnly, "appeared phase=loaded"),
-              (.empty, "appeared phase=empty"),
-              (.offline, "appeared phase=offline"),
-              (.failed, "appeared phase=failed"),
-              (.loading, "appeared phase=loading")
-          ])
-    func states(state: ConversationState, appeared: String) {
+    @Test(
+        "Each state is drawn under its template's phase, and nothing written carries the conversation's words",
+        arguments: ConversationState.allCases
+    )
+    func states(state: ConversationState) {
         let entries = PageChecks.entries(of: NavigationStack { ConversationPage(state: state, now: now) })
         let written = PageChecks.written(entries, in: ConversationTemplateEvents.category)
         // Opened at the unread line, the template may note that the newest is in view before it notes it appeared.
-        #expect(written.first { $0.level == .notice } == LogCoverageTests.Written(.notice, appeared))
+        #expect(written.first { $0.level == .notice }
+            == LogCoverageTests.Written(.notice, "appeared phase=\(Self.phase(of: state))"))
         PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.chatWords)
+    }
+
+    /// The phase each state's template appears in, as the log names it.
+    private static func phase(of state: ConversationState) -> String {
+        switch state {
+        case .oneToOne, .group, .unread, .typing, .replying, .editing, .recording, .selecting, .readOnly, .stranger:
+            "loaded"
+        case .empty: "empty"
+        case .offline: "offline"
+        case .failed: "failed"
+        case .loading: "loading"
+        }
     }
 
     @Test(

@@ -82,10 +82,7 @@ struct NotificationFeed: Equatable {
 
     /// What the page shows: the entries, its empty state with none, or the load's phase.
     var phase: ContentPhase {
-        switch loadPhase {
-        case .loaded, .offline: entries.isEmpty ? .empty : loadPhase
-        case .loading, .empty, .failed: loadPhase
-        }
+        loadPhase.shown(isEmpty: entries.isEmpty)
     }
 
     /// Reads the entry with the identifier `id`, as opening it does.

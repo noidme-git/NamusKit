@@ -175,6 +175,16 @@ struct SendButtonGesture: Equatable {
         }
     }
 
+    /// The app's recorder stopped without the button, as a recording bar's Delete or Send does: a recording the button
+    /// holds, held or locked, ends here too, with nothing to send, so the next tap does what the mode says. A finger
+    /// still down lifts with nothing more.
+    mutating func recordingEnded() {
+        switch phase {
+        case .recording, .locked, .lockedPressing: phase = .idle
+        case .idle, .pressing, .cancelled: break
+        }
+    }
+
     /// Moves the button on as `outputs` say, as an accessibility action asks without a touch, a recording starting
     /// at `date`; returns them.
     @discardableResult

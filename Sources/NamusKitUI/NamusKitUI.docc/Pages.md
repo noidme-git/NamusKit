@@ -87,7 +87,7 @@ The first pages are a shop's way from a product to an order: the product grid op
 goes through checkout to the order's outcome. They hold to an honest shop:
 
 - A paid placement is marked as one on its card, and says why it's there.
-- A product sold out shows as sold out, never hidden, and can't be added.
+- A product sold out shows as sold out, never hidden, and can't be added, on its own page too, whatever is chosen.
 - A price shows against its MRP, inclusive of taxes, with the declarations the sample makes about the product; what
   a listing must declare is for the app to know.
 - Every fee is a line of the summary from the cart on, and the summary's lines add up to its total; no fee appears
@@ -102,11 +102,13 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   it cost, every fee a line. It can be cancelled until it ships and returned for a week after delivery, the last day
   said; each asks first and says where the money goes.
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
-  each topic how many reviews mention it, filters that match nothing say so with a way back, and a review can be
-  reported, giving a reason.
+  each topic how many reviews mention it, a star level chosen stays in the filters bar to remove on its own, filters
+  that match nothing say so with a way back, and a review can be reported, giving a reason. Wherever the page asks
+  for a review, it offers a way to write one.
 - A conversation with a seller keeps the product pinned over it, with its price and whether it's still for sale. It
   suggests questions before the first one, offers below the price once the seller answers, and answers to the
-  seller's own price; a product sold out takes no offers. It opens with a note on paying safely.
+  seller's own price; a product sold out takes no offers. It opens with a note on paying safely, there even before
+  the first question.
 
 ### The people's pages
 
@@ -126,14 +128,16 @@ edits their own. They hold to the same honesty, and keep people's privacy:
 - Declining a request, removing a photo and blocking a person each ask first, with a way back where there is one.
 - One's own number is shown to no one until one turns that on.
 - A new match waits a day for someone to write: its ring empties as the day runs out, the time left says so in words
-  and warns in the last hours, and the match leaves the strip when its day ends.
+  and warns in the last hours, and the match leaves the strip, and no longer opens, the moment its day ends, however
+  long the page has been open. A conversation opened is read.
 - A match's conversation opens on the match: the same ring and time left, and their voice prompt, which plays and
-  takes a comment, quoted as one. Icebreakers wait in the field, never sent for the person; once anyone writes, the
-  match no longer expires.
+  takes a comment, quoted as one. Icebreakers wait in the field, never sent for the person, and go the moment the
+  match expires; once anyone writes, the match no longer expires.
 - Deleting the account happens inside the app, as App Review asks: it says what goes and that a subscription isn't
   cancelled with it, asks why without needing an answer, and is held to confirm, or confirmed in a question for
-  VoiceOver and keyboards. It's never shown as done before the server says so, and a failure says nothing was
-  deleted. Nothing written carries why someone left.
+  VoiceOver and keyboards. It's never shown as done before the server says so, and can be closed while it's pending,
+  carrying on without the page; a failure says nothing was deleted. Nothing written carries why someone left, not
+  even which of the reasons they chose.
 
 ### The messenger's pages
 
@@ -146,14 +150,17 @@ and the calls list calls back and opens the same info. They hold to how people e
   place, a contact, a poll, and a photo that can be seen once.
 - Deleting messages or chats and blocking a person ask first; unblocking doesn't, since it takes nothing away.
 - A stranger's conversation warns before anything is shared, and a group only its admins write to says why.
-- A call shows only the controls that work in its phase, says when the link is weak, and once made small stays one
-  tap from full and one from ending; the conversation under it starts no second call.
-- A blocked person can't be called from their info, and their info says how to take it back.
-- A photo or a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once
-  shows alone, once. A protected photo can't be saved or sent on, Delete asks first and names what goes, and Reply
-  goes back to the conversation.
+- A call shows only the controls that work in its phase and says when the link is weak. Made small, it's a bar over
+  the conversation it was started from, as the person left it, one tap from full and one from ending; that
+  conversation starts no second call, and hides Back until the call is closed, so leaving never drops a call.
+- A blocked person can't be called from their info, and their info offers Unblock.
+- A photo or a video opens the conversation's photos and videos full screen, at the one tapped, in every
+  conversation; a photo seen once shows alone, once, and is used up only as it shows. Each is known by the item it
+  came in and its place there, so a photo sent twice opens and goes as the one tapped. A protected photo can't be
+  saved or sent on, Delete asks first and names what goes, and Reply goes back to the conversation.
 - Photos and videos picked to send are looked over first: one photo goes as a photo, or to be seen once; more go as
-  an album; removing the last closes the screen. A conversation that keeps its media in the app offers no options.
+  an album, any of them removed while another stays. HD asks for full quality, which the app's upload gives. A
+  conversation that keeps its media in the app offers no options.
 - A place goes from a picker that starts on where the person is, finds places by name, and shares a live location
   only for a length the person chooses, starting at the shortest. The map stays the app's; nothing written carries a
   place, an address or a distance.
@@ -165,16 +172,23 @@ to share. The messenger's are the samples, and they hold to how people expect th
 
 - Settings are searched by a setting's name or what it's about, and the notes under the sections step aside while a
   search runs. Media waits for Wi-Fi, and only contacts see when the person was last on, until they choose otherwise.
-- Signing in asks for a number and then the code sent to it. The terms start unticked; a number or code that's
-  refused says why under its field; a new code is a short wait away; and the number can be changed from the code.
-- The first run shows what the app does and asks for notifications last, through the system's own question, and it
-  can be left for later: the prompt never stands in the way.
+- Signing in asks for a number and then the code sent to it, each step under a heading of its own. The checkbox
+  agrees to the terms alone and starts unticked, and the privacy notice is the note under it, in full a tap away; a
+  number or code that's refused says why under its field; a new code is a short wait away; and the number can be
+  changed from the code.
+- The first run shows what the app does and asks for notifications last. The screen before the system's own
+  question offers only the way on to it, never a way past it; the person answers in the system's question, and yes or
+  no, the first run goes on.
 - The search finds chats by their names and messages by their words, newest first, shows a few of each under All
-  with the rest behind See All, and keeps the searches whose results were opened; clearing them asks first.
+  with the rest behind See All, and keeps the searches whose results were opened; clearing them asks first. A message
+  found opens its chat where the person stopped reading, not at the message.
 - The lock offers Face ID first, then a passcode pad that counts wrong passcodes, says how many tries are left and
-  waits a minute after five. Nothing behind it shows through, and VoiceOver never reaches it.
-- A code to share holds a link of its own, to copy or send. Resetting it asks first, makes a link never used before
-  and says the old one no longer works; a group's link is reset only by its admins, and says so.
+  waits a minute after five, and takes no digits while an unlock runs. It covers the chats with the theme's opaque
+  background, hides the bar above them and lets them take nothing while it shows, and it's read as a modal
+  container; once unlocked, the chats show as they were.
+- A code to share holds a link of its own, the one drawn, copied and sent, and is called by one name throughout.
+  Resetting it asks first, makes a link never used before and says the old one no longer works; a group's link is
+  reset only by its admins, and says so.
 - None of them writes what was typed: a number, a code, a passcode or a search.
 
 ### Adding a page

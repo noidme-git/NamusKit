@@ -13,7 +13,8 @@ enum OnboardingState: PageState {
 }
 
 /// The first run as the page keeps it: the page that shows, what the person allowed of notifications, and whether
-/// they finished. Its `answer` stands for the system's.
+/// they finished; and what the last page offers for each answer. Its asking stands for the system's question, which
+/// the sample's system answers by allowing, and for Settings, where the person turns notifications on after a no.
 struct FirstRun: Equatable {
     /// How many pages there are: the welcome, what the app does, and the notifications prompt, last.
     static let pageCount = 3
@@ -43,24 +44,45 @@ struct FirstRun: Equatable {
         }
     }
 
-    /// The system's answer about notifications: as it asks, or as the person changes it in Settings.
-    mutating func answer(_ status: PermissionStatus) {
-        notifications = status
+    /// The title of the last page's own action, which finishes the first run. None before the system has asked: the
+    /// prompt's Continue, which shows the system's question, is then the screen's one action, so nothing leaves the
+    /// screen without that question. "Get Started" once notifications are allowed, and "Continue" once the person said
+    /// no, as the first run goes on either way.
+    var finishTitle: String? {
+        switch notifications {
+        case .notDetermined: nil
+        case .authorized, .limited: "Get Started"
+        case .denied, .restricted: "Continue"
+        }
     }
 
-    /// Finishes the first run, whether notifications are allowed or not.
+    /// Asks for notifications, as the prompt's Continue does: the sample's system shows its question, and allows them.
+    mutating func askForNotifications() {
+        notifications = .authorized
+    }
+
+    /// What the prompt's Open Settings stands for after a no: the person turns notifications on in Settings.
+    mutating func turnOnNotificationsInSettings() {
+        notifications = .authorized
+    }
+
+    /// Finishes the first run once the system has answered, allowed or not; before it has, nothing does.
     mutating func complete() {
+        guard notifications != .notDetermined else { return }
         isComplete = true
     }
 }
 
-/// The first run: a welcome, what the app does, then a prompt to turn on notifications, which the person may leave
-/// for later. Once they finish, the chats take its place.
+/// The first run: a welcome, what the app does, then a prompt to turn on notifications, whose one action goes on to
+/// the system's own question; the person answers there, and the first run goes on whatever they answer. Once they
+/// finish, the chats take its place.
 ///
 /// It fills the onboarding template with two pages of the app's words, the second of ``FeatureRow``s, and a
 /// ``PermissionPrompt`` as the final page, whose Continue asks the sample's system, which allows, and whose Open
 /// Settings, after a no, stands for turning notifications on in Settings. The bar is an ``ActionBar`` with Continue
-/// and Skip on the first pages; on the last, "Get Started" once notifications are allowed, and "Not Now" until then.
+/// and Skip on the first pages, Skip going to the prompt. On the last page it offers ``FirstRun/finishTitle``: nothing
+/// before the system has asked, as a screen before the system's question offers only the way to it; then "Get
+/// Started" once notifications are allowed, or "Continue" after a no.
 struct OnboardingPage: View {
     @State private var firstRun: FirstRun
 
@@ -95,17 +117,12 @@ struct OnboardingPage: View {
                         tone: .success
                     )
                 } request: {
-                    firstRun.answer(.authorized)
+                    firstRun.askForNotifications()
                 } openSettings: {
-                    firstRun.answer(.authorized)
+                    firstRun.turnOnNotificationsInSettings()
                 }
             } bar: { onboarding in
-                if onboarding.isLast {
-                    let title = firstRun.notifications.allowsUse ? "Get Started" : "Not Now"
-                    ActionBar(primary: BarAction(title) {
-                        onboarding.next()
-                    })
-                } else {
+                if !onboarding.isLast {
                     ActionBar(
                         primary: BarAction(String("Continue")) {
                             onboarding.next()
@@ -114,6 +131,10 @@ struct OnboardingPage: View {
                             onboarding.skip()
                         }
                     )
+                } else if let title = firstRun.finishTitle {
+                    ActionBar(primary: BarAction(title) {
+                        onboarding.next()
+                    })
                 }
             } complete: {
                 firstRun.complete()
