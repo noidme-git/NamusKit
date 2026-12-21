@@ -40,7 +40,8 @@ extension LogCoverageTests {
     /// ordered as it is, then one at its limit, which the app's text explains, then saves, moves and removes through
     /// the seam its buttons and its stepper's trash call, asks to change its options through its chip's, chooses it
     /// through its checkbox's, runs an action of the app's, identified and titled with the app's text, through the
-    /// seam its buttons call, and returns what it writes.
+    /// seam its buttons call, removes an extra identified and titled with it through its Remove's, and returns what it
+    /// writes.
     static func driveCartRow(_ log: Log) -> [Written] {
         var line = CartLine(
             id: appText,
@@ -75,6 +76,8 @@ extension LogCoverageTests {
         CartRowLook.choose(true, id: appText, events: events, isSelected: .constant(false))
         let action = MenuAction(id: appText, Text(verbatim: appText)) {}
         CartRowLook.runAction(appText, in: [action], lineID: appText, events: events)
+        let extra = CartLine.AddOn(id: appText, title: Text(verbatim: appText), price: nil, isAttached: true)
+        _ = CartRowLook.removeAddOn(appText, in: [extra], lineID: appText, removing: [], events: events)
         return [
             Written(.warning, "outOfStockShown status=outOfStock"),
             Written(.debug, "priceChangedShown direction=up"),
@@ -85,7 +88,8 @@ extension LogCoverageTests {
             Written(.info, "removed item=<redacted>"),
             Written(.info, "variantTapped item=<redacted>"),
             Written(.info, "chosen isOn=true item=<redacted>"),
-            Written(.info, "actionTapped index=0 item=<redacted>")
+            Written(.info, "actionTapped index=0 item=<redacted>"),
+            Written(.info, "addOnRemoved index=0 item=<redacted>")
         ]
     }
 

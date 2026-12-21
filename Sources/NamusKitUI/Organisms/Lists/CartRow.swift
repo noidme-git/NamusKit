@@ -13,7 +13,8 @@ import SwiftUI
 /// ``PriceLabel`` shows it, with the app's words before the original price, such as "MRP"; what the app says of the
 /// line's offers, after an offer's symbol, in the success tone; the stock in words unless it's in stock; and, where the
 /// app gives what the line cost when it was added, the change from it, "Price dropped from ₹599" or "Price went up from
-/// ₹399", each price for one of the product, as ``CartLine`` says; and last, what stops the line being ordered as it
+/// ₹399", each price for one of the product, as ``CartLine`` says; the extras the person attached, such as
+/// installation, each indented with what it costs; and last, what stops the line being ordered as it
 /// is, such as an address it can't be delivered to, in the app's words, after a warning's symbol, in the warning tone.
 /// In the cart a
 /// ``QuantityStepper`` sets how many, from one to the line's limit or the stock left, whose trash removes the line at
@@ -22,7 +23,9 @@ import SwiftUI
 /// quantity is at the line's limit, or the app holds it above, the app's words about that limit, such as "Up to 4 per
 /// order", show under the controls, where the app gives them. Saved for
 /// later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers it,
-/// and "Remove" follow, then, in the cart, the app's own actions, such as "Buy this now", in its order. Where the app lets people choose lines in the cart, such as to buy some of them now, a checkbox
+/// and "Remove" follow, then, in the cart, the app's own actions, such as "Buy this now", in its order. Where the app
+/// removes extras in the cart, each extra is a row of its own under the words, with a "Remove" that waits, a spinner
+/// in its word's place, while the app removes it. An extra the person didn't attach never shows. Where the app lets people choose lines in the cart, such as to buy some of them now, a checkbox
 /// beside the photo, at the row's leading edge, chooses the line or unchooses it, and the stepper and the buttons go on
 /// working. Where the app lets people change a line's options in the cart, such as its colour or its size, the options
 /// show as a chip with a chevron after the row's words, which tells the app to show the choices; a line that can't be
@@ -50,44 +53,42 @@ import SwiftUI
 ///   to be chosen, with the app's reason; in a summary, with
 ///   how many; with or without what stops the line being ordered, but while choosing.
 /// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart, remove it or
-///   run the app's actions;
+///   one of its extras, or run the app's actions;
 ///   in the cart, the checkbox chooses the line or unchooses it, and the options' chip asks the app to show the
 ///   choices. To let people take a removal back, show a ``Toast`` with "Undo", which owns the undo and its time. While
 ///   choosing, a tap anywhere on the row chooses the line or unchooses it.
 ///
 /// VoiceOver reads the row as a group: its words as one element, in the order drawn, the delivery read as it is and
-/// never counting down, then, in the cart, the checkbox where there is one, a
-/// toggle named by the line's title, selected while the line is chosen, then the options' chip where there is one, a
-/// button named by the options that says it changes them, then the stepper, as its own adjustable element, then "Save
-/// for later" or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers
-/// to by name, then
-/// the limit note, where it shows, the app's words as one element: VoiceOver moves to it as it comes to show, once,
-/// since the kit can't speak the app's words, and never as a row appears with it.
-/// The photo is left out, since the name says what it is, unless it failed to load: then its "Couldn't load" button,
-/// which tries again, is read after the row's controls. While choosing, VoiceOver reads the row as one button, by its
-/// words, selected while the line is chosen, which activating chooses or unchooses; a line that can't be chosen reads
-/// as its words and the reason, one element. A summary reads as its words, one element, what stops the line being
-/// ordered last. The words wrap at every text size, the photo goes over the
-/// words at accessibility sizes, the buttons wrap onto the next line where they don't fit, and every part starts at the
-/// leading edge, so it mirrors in right-to-left languages. It looks the way ``CartRowTokens`` and the theme say: its
-/// photo's side, its spacing and its padding.
+/// never counting down, then, in the cart, the checkbox where there is one, a toggle named by the line's title, selected
+/// while the line is chosen, then the options' chip where there is one, a button named by the options that says it
+/// changes them, then each extra's words and its "Remove", named by the extra, such as "Remove Installation", which
+/// says "In progress" while the app removes it, then the stepper, as its own adjustable element, then "Save for later"
+/// or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to by name,
+/// then the limit note, where it shows, the app's words as one element: VoiceOver moves to it as it comes to show,
+/// once, since the kit can't speak the app's words, and never as a row appears with it. The photo is left out, since
+/// the name says what it is, unless it failed to load: then its "Couldn't load" button, which tries again, is read
+/// after the row's controls. While choosing, VoiceOver reads the row as one button, by its words, selected while the
+/// line is chosen, which activating chooses or unchooses; a line that can't be chosen reads as its words and the
+/// reason, one element. A summary reads as its words, one element, what stops the line being ordered last. The words
+/// wrap at every text size, the photo goes over the words at accessibility sizes, the buttons wrap onto the next line
+/// where they don't fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. It looks
+/// the way ``CartRowTokens`` and the theme say: its photo's side, its spacing and its padding.
 ///
 /// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart,
-/// removing it, tapping its options to change them or choosing one of the app's actions, by its place, or choosing it
-/// or unchoosing it, in the cart or among an order's
-/// lines, with whether it's chosen now, each with its identifier redacted; at
-/// warning, a line in the cart, saved or in a summary that shows and can't be bought; at debug, a price shown that
-/// changed, the way it went, and what stops the line being ordered and the limit note, each once each time it shows.
-/// Never the line's words, its price or its identifier as it is. Its parts write their own: the stepper each change of
-/// the quantity, the photo its loads, the delivery what it shows.
+/// removing it, removing one of its extras or choosing one of the app's actions, each by its place, tapping its
+/// options to change them, or choosing it or unchoosing it, in the cart or among an order's lines, with whether it's
+/// chosen now, each with its identifier redacted; at warning, a line in the cart, saved or in a summary that shows and
+/// can't be bought; at debug, a price shown that changed, the way it went, and what stops the line being ordered and
+/// the limit note, each once each time it shows. Never the line's words, its price or its identifier as it is. Its
+/// parts write their own: the stepper each change of the quantity, the photo its loads, the delivery what it shows.
 ///
 /// Don't use it for a product people haven't put in the cart: that's a ``ProductCard``.
 ///
 /// - Made of: a ``LoadedImage``, the name, the options and who provides it in text roles, the marks in the
 ///   ``CaptionLabelStyle`` with an ``Icon``, in a ``FlowStack``, a compact ``DeliveryPromiseLine``, a ``PriceLabel``, a
 ///   ``StockStatusText``, the offers note, the price's change and what stops the line being ordered in the
-///   ``CaptionLabelStyle`` with an ``Icon``, a ``QuantityStepper`` and buttons, the app's actions as its menus draw
-///   them, in the
+///   ``CaptionLabelStyle`` with an ``Icon``, the extras in a text role with a ``PriceText``, a ``QuantityStepper`` and
+///   buttons, the app's actions as its menus draw them and the extras' "Remove" with a spinner, in the
 ///   ``TextButtonStyle``, in a ``FlowStack``, the limit note in a text role, on the card's surface; in the cart, a
 ///   ``SelectionMark`` of the checkbox
 ///   kind in a button, with the theme's selection haptic, and the options in a ``Chip``'s chrome with an ``Icon``
@@ -116,6 +117,8 @@ public struct CartRow: View {
     ///     shows no such button.
     ///   - actions: The app's own actions on the line, such as buying it now, as buttons after "Remove", in the order
     ///     given; none by default.
+    ///   - onRemoveAddOn: How the app removes one of the line's extras, by its identifier, awaited: each attached extra
+    ///     then has a "Remove", which waits until it's done. Nil, the default, shows the extras without one.
     ///   - onRemove: What "Remove", or the stepper's trash at one, does: take the line out of the cart.
     public init(
         _ line: CartLine,
@@ -125,6 +128,7 @@ public struct CartRow: View {
         onChangeVariant: (() -> Void)? = nil,
         onSaveForLater: (() -> Void)? = nil,
         actions: [MenuAction] = [],
+        onRemoveAddOn: (@MainActor (CartLine.AddOn.ID) async -> Void)? = nil,
         onRemove: @escaping () -> Void
     ) {
         self.line = line
@@ -136,6 +140,7 @@ public struct CartRow: View {
                 onChangeVariant: onChangeVariant,
                 onSaveForLater: onSaveForLater,
                 actions: actions,
+                onRemoveAddOn: onRemoveAddOn,
                 onRemove: onRemove
             )
         )
@@ -196,6 +201,7 @@ public struct CartRow: View {
                     showsDetails: variant == nil,
                     showsBuying: !placement.isChoosing,
                     quantity: placement.summaryQuantity,
+                    addOns: placement.onRemoveAddOn == nil ? CartRowLook.attached(line.addOns) : [],
                     reason: placement.reason
                 )
                 .viewAccessibility(CartRowLook.wordsAccessibility)
@@ -203,6 +209,9 @@ public struct CartRow: View {
                     CartRowVariantChip(details: variant) {
                         CartRowLook.changeVariant(id: line.id, events: events, handler: onChangeVariant)
                     }
+                }
+                if let onRemoveAddOn = placement.onRemoveAddOn, !CartRowLook.attached(line.addOns).isEmpty {
+                    CartRowAddOns(addOns: line.addOns, lineID: line.id, events: events, remove: onRemoveAddOn)
                 }
                 if placement.showsControls {
                     controls(range: range, offers: offers, events: events)

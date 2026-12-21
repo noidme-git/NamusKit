@@ -13,8 +13,9 @@ extension CartRowLook {
 /// who provides it; when and for how much it can be delivered, in the compact style, with no time left to a cut-off,
 /// so a cart stays still; in a summary, how many; the price, with the app's words before the original price; what the
 /// app says of its offers, after an offer's symbol, in the success tone; the stock where it isn't plainly in stock; how
-/// the price changed since the line was added; what stops the line being ordered, after a warning's symbol, in the
-/// warning tone; and, among an order's lines, why the line can't be chosen. Each shows only where the app gives it.
+/// the price changed since the line was added; the extras attached to it, indented, where the row doesn't draw them
+/// with their own "Remove"; what stops the line being ordered, after a warning's symbol, in the warning tone; and,
+/// among an order's lines, why the line can't be chosen. Each shows only where the app gives it.
 /// Among an order's lines, which say nothing about buying, the delivery, the offers, the stock, the price's change and
 /// what stops the line being ordered stay out.
 ///
@@ -33,6 +34,9 @@ struct CartRowWords: View {
     /// How many of the line a summary's order holds, said before the price; nil outside a summary, where the stepper
     /// says it.
     let quantity: Int?
+    /// The extras attached to the line that show among the words, before what stops it being ordered: none where the
+    /// row draws them with their own "Remove".
+    let addOns: [CartLine.AddOn]
     /// Why the line can't be chosen among an order's lines, shown last; nil where it can be, or the row isn't choosing.
     let reason: Text?
 
@@ -91,6 +95,9 @@ struct CartRowWords: View {
                 }
                 .labelStyle(CaptionLabelStyle(tone: change.tone))
                 .viewAccessibility(CartRowLook.priceChangeAccessibility(change))
+            }
+            if !addOns.isEmpty {
+                CartRowAddOnLines(addOns: addOns)
             }
             if showsBuying, let issue = line.issue {
                 Label {

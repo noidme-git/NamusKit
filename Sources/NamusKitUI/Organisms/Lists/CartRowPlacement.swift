@@ -52,6 +52,12 @@ enum CartRowPlacement {
         if case .cart(let cart) = self { cart.onChangeVariant } else { nil }
     }
 
+    /// What removing one of the line's extras does; nil where the app doesn't remove them, or the line isn't in the
+    /// cart.
+    var onRemoveAddOn: (@MainActor (CartLine.AddOn.ID) async -> Void)? {
+        if case .cart(let cart) = self { cart.onRemoveAddOn } else { nil }
+    }
+
     /// What saving the line for later does; nil where the app offers none, or the line is saved already.
     var onSaveForLater: (() -> Void)? {
         if case .cart(let cart) = self { cart.onSaveForLater } else { nil }
@@ -73,7 +79,8 @@ enum CartRowPlacement {
 }
 
 /// What the app gives a cart row in the cart: how many, whether it's updating that, whether the line is chosen where
-/// people can choose it, what changing its options, saving it for later and removing it do, and its own actions.
+/// people can choose it, what changing its options, saving it for later and removing it do, its own actions, and what
+/// removing one of its extras does.
 struct CartRowInCart {
     /// How many the person buys, which the stepper sets.
     let quantity: Binding<Int>
@@ -87,6 +94,8 @@ struct CartRowInCart {
     let onSaveForLater: (() -> Void)?
     /// The app's own actions on the line, in order; none where it gives none.
     let actions: [MenuAction]
+    /// What removing one of the line's extras does, awaited; nil where the app doesn't remove them here.
+    let onRemoveAddOn: (@MainActor (CartLine.AddOn.ID) async -> Void)?
     /// What removing the line does.
     let onRemove: () -> Void
 }
