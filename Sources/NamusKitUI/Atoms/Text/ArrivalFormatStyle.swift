@@ -9,7 +9,10 @@ import Foundation
 /// when it formats them: in a view, ``ArrivalText`` writes them again at each midnight.
 ///
 /// ```swift
-/// Text("Delivery by \(estimate.window, format: .arrival)") // Delivery by tomorrow
+/// Text("Arrives \(range, format: .arrival)")         // Arrives tomorrow
+///
+/// let leading = ArrivalFormatStyle(capitalizationContext: .beginningOfSentence)
+/// Text("\(range, format: leading) at the latest")    // Tomorrow at the latest
 /// ```
 ///
 /// Where dates are compared side by side, give `namesDays: false`, and every day is its date with its weekday: "Thu,
@@ -24,11 +27,13 @@ public struct ArrivalFormatStyle: FormatStyle, Sendable {
     public var calendar: Calendar
     /// The time zone whose midnights start the days.
     public var timeZone: TimeZone
+    /// Where the days stand in the sentence around them, which sets whether a named day starts with a capital:
+    /// `.beginningOfSentence` where the app's sentence starts with them, "Tomorrow"; `.unknown` leaves it as the
+    /// locale writes it inside a sentence, "tomorrow".
+    public var capitalizationContext: FormatStyleCapitalizationContext
 
     /// The moment the days are counted from; nil for the moment of formatting.
     var now: Date?
-    /// Where the words stand in the sentence around them, which sets whether a named day starts with a capital.
-    var capitalizationContext: FormatStyleCapitalizationContext
     /// Whether it writes what VoiceOver reads: every name in full.
     var isSpoken = false
 
@@ -40,20 +45,19 @@ public struct ArrivalFormatStyle: FormatStyle, Sendable {
     ///     format the environment's.
     ///   - calendar: The calendar days are counted in; the person's by default.
     ///   - timeZone: The time zone whose midnights start the days; the person's by default.
+    ///   - capitalizationContext: Where the days stand in the app's sentence; `.unknown`, the default, for inside one.
     public init(
         namesDays: Bool = true,
         locale: Locale = .autoupdatingCurrent,
         calendar: Calendar = .autoupdatingCurrent,
-        timeZone: TimeZone = .autoupdatingCurrent
+        timeZone: TimeZone = .autoupdatingCurrent,
+        capitalizationContext: FormatStyleCapitalizationContext = .unknown
     ) {
-        self.init(
-            namesDays: namesDays,
-            locale: locale,
-            calendar: calendar,
-            timeZone: timeZone,
-            now: nil,
-            capitalizationContext: .unknown
-        )
+        self.namesDays = namesDays
+        self.locale = locale
+        self.calendar = calendar
+        self.timeZone = timeZone
+        self.capitalizationContext = capitalizationContext
     }
 
     /// Creates the style, counting days from `now`, with its words placed for `capitalizationContext`.
@@ -65,12 +69,14 @@ public struct ArrivalFormatStyle: FormatStyle, Sendable {
         now: Date?,
         capitalizationContext: FormatStyleCapitalizationContext
     ) {
-        self.namesDays = namesDays
-        self.locale = locale
-        self.calendar = calendar
-        self.timeZone = timeZone
+        self.init(
+            namesDays: namesDays,
+            locale: locale,
+            calendar: calendar,
+            timeZone: timeZone,
+            capitalizationContext: capitalizationContext
+        )
         self.now = now
-        self.capitalizationContext = capitalizationContext
     }
 
     /// The days of `arrival`: one day, or its first and last.
