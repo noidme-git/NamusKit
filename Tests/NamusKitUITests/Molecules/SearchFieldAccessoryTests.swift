@@ -91,6 +91,36 @@ struct SearchFieldAccessoryTests {
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Camera") })
     }
 
+    /// The accessories were known by their place, so as an app dropped the microphone the camera took its identity,
+    /// and with it the microphone's focus and press state.
+    @Test("Each accessory is known by what it is, not its place, so one keeps its button as another comes or goes")
+    func knownByWhatItIs() throws {
+        let path = "Molecules/SearchField+Accessory.swift"
+        let file = try #require(try KitSources.files(withExtension: "swift").first { $0.path == path })
+        #expect(!KitSources.code(of: file.text).contains("id: \\.offset"), "not by its place among them")
+        let withMicrophone = SearchFieldLook.shownAccessories([Self.microphone(), Self.camera()]).map(\.id)
+        let alone = SearchFieldLook.shownAccessories([Self.camera()]).map(\.id)
+        #expect(withMicrophone == ["mic", "camera"])
+        #expect(alone == ["camera"], "the camera is the same button with the microphone or without it")
+    }
+
+    /// The app's reason for a dimmed accessory reached only VoiceOver: a person with a pointer saw a dimmed microphone
+    /// and no reason anywhere.
+    @Test("A pointer's tooltip shows a dimmed accessory's name, then the app's reason; one it can run, its name")
+    func tooltip() throws {
+        let reason = Text(verbatim: "Microphone access is off in Settings")
+        let dimmed = try #require(SearchFieldLook.tooltip(title: Text(verbatim: "Microphone"), reason: reason))
+        #expect(dimmed.spokenWords == "Microphone, Microphone access is off in Settings")
+        #expect(SearchFieldLook.tooltip(title: Text(verbatim: "Camera"), reason: nil) == nil)
+        func button(_ title: String, tooltip: Text?) -> IconButton {
+            IconButton(
+                title: Text(verbatim: title), systemImage: "mic", style: .borderless, role: nil, tooltip: tooltip
+            ) {}
+        }
+        #expect(button("Microphone", tooltip: dimmed).help.spokenWords == dimmed.spokenWords)
+        #expect(button("Camera", tooltip: nil).help.spokenWords == "Camera", "the button's name alone")
+    }
+
     @Test("The accessories sit inside the field's line, and under it at the accessibility text sizes")
     func placement() {
         #expect(SearchFieldAccessories.Placement.inside.shows(stacksContent: false))

@@ -104,6 +104,9 @@ public struct IconButton: View {
     private let role: ButtonRole?
     private let otherNames: [Text]
     private let badge: IconButtonBadge?
+    /// What a pointer's tooltip shows where it says more than the name, such as why the button is dimmed; nil to show
+    /// the name.
+    private let tooltip: Text?
     private let action: () -> Void
 
     /// Creates an icon button named by a localized string from the app's main bundle.
@@ -188,7 +191,8 @@ public struct IconButton: View {
     /// it: for the kit's own buttons, whose words for a symbol are its own, and whose counts sit and read their way.
     /// Where `spokenName` is given, VoiceOver reads it in place of the name, saying what the button acts on where
     /// several alike are on the screen, as each card's Share in a grid, "Share Birthday ideas"; Voice Control answers
-    /// to the name, which it shows and the tooltip keeps, then to `spokenName`, then to `otherNames`.
+    /// to the name, which it shows and the tooltip keeps, then to `spokenName`, then to `otherNames`. Where `tooltip`
+    /// is given, a pointer's tooltip shows it in place of the name, such as the name and why the button is dimmed.
     init(
         title: Text,
         spokenName: Text? = nil,
@@ -197,6 +201,7 @@ public struct IconButton: View {
         style: Style,
         role: ButtonRole?,
         badge: IconButtonBadge? = nil,
+        tooltip: Text? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -206,6 +211,7 @@ public struct IconButton: View {
         self.style = style
         self.role = role
         self.badge = badge.flatMap { $0.count > 0 ? $0 : nil }
+        self.tooltip = tooltip
         self.action = action
     }
 
@@ -232,12 +238,18 @@ public struct IconButton: View {
                 tap(log: log)
             }
         }
-        .help(title)
+        .help(help)
         .overlay(alignment: badge?.placement.alignment ?? .topTrailing) {
             if let badge {
                 IconButtonBadgeMark(badge: badge)
             }
         }
+    }
+
+    /// What a pointer's tooltip shows: the name, since the symbol has no words of its own, or the kit's fuller words
+    /// where it gave some.
+    var help: Text {
+        tooltip ?? title
     }
 
     /// What VoiceOver hears of the button (``accessibility(title:spokenName:otherNames:badge:)``).

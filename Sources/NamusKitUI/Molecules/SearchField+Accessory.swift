@@ -12,19 +12,26 @@ extension SearchField {
     /// ])
     /// ```
     ///
-    /// The field draws each as a borderless ``IconButton`` after its clear button, at most two. While the app can't run
-    /// one, such as while its permission is denied, give the reason in `disabledReason`: the button is dimmed, does
-    /// nothing, and VoiceOver reads the reason after its name. The field's log writes a tap with the button's place
-    /// among them, never its name.
+    /// The field draws each as a borderless ``IconButton`` after its clear button, at most two, each with a symbol of
+    /// its own: the field knows them apart by their symbols. While the app can't run one, such as while its permission
+    /// is denied, give the reason in `disabledReason`: the button is dimmed, does nothing, VoiceOver reads the reason
+    /// after its name, and a pointer's tooltip shows it after the name. The field's log writes a tap with the button's
+    /// place among them, never its name.
     public struct Accessory: Sendable {
         /// The button's name, which VoiceOver reads and Voice Control answers to.
-        public let title: Text
+        let title: Text
         /// The SF Symbol the button shows.
-        public let systemImage: String
+        let systemImage: String
         /// Why the app can't run it now, such as its permission being denied, which dims it; nil while it can.
-        public let disabledReason: Text?
+        let disabledReason: Text?
         /// What tapping it does.
         let perform: @MainActor () -> Void
+
+        /// What the field knows the button by as the accessories change: its symbol, not its place, so a button keeps
+        /// its focus and its press as another comes or goes before it.
+        var id: String {
+            systemImage
+        }
 
         /// Creates an accessory named by a localized string from the app's main bundle.
         public init(
@@ -63,8 +70,8 @@ extension SearchField {
         /// - Parameters:
         ///   - title: The button's name, for VoiceOver, Voice Control and pointer tooltips.
         ///   - systemImage: The SF Symbol to show.
-        ///   - disabledReason: Why the app can't run it now, such as its permission being denied, which dims it and
-        ///     which VoiceOver reads after its name; nil, the default, while it can.
+        ///   - disabledReason: Why the app can't run it now, such as its permission being denied, which dims it, which
+        ///     VoiceOver reads after its name and which a pointer's tooltip shows; nil, the default, while it can.
         ///   - perform: What tapping it does.
         public init(
             _ title: Text,
@@ -175,12 +182,13 @@ struct SearchFieldAccessories: View {
         let shown = SearchFieldLook.shownAccessories(accessories)
         if !shown.isEmpty, placement.shows(stacksContent: theme.stacksContent) {
             HStack(spacing: theme.spacing.small) {
-                ForEach(Array(shown.enumerated()), id: \.offset) { index, accessory in
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, accessory in
                     IconButton(
                         title: accessory.title,
                         systemImage: accessory.systemImage,
                         style: .borderless(.accent),
-                        role: nil
+                        role: nil,
+                        tooltip: SearchFieldLook.tooltip(title: accessory.title, reason: accessory.disabledReason)
                     ) {
                         SearchFieldLook.tapAccessory(at: index, events: SearchFieldEvents(log: log), accessory.perform)
                     }
@@ -206,6 +214,12 @@ extension SearchFieldLook {
     /// nothing while it can.
     static func reasonAccessibility(_ reason: Text?) -> ViewAccessibility {
         ViewAccessibility(hint: reason.map(ViewAccessibility.Words.given))
+    }
+
+    /// What a pointer's tooltip shows of an accessory named `title`: its name, then why the app can't run it, where it
+    /// can't, with the language's comma between them; nil while it can, so the button shows its name alone.
+    static func tooltip(title: Text, reason: Text?) -> Text? {
+        reason.flatMap { SpokenList.joined([title, $0]) }
     }
 
     /// What tapping the accessory at `index` does: writes its place to `events`, then runs `perform`.
