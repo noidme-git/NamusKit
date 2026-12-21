@@ -347,7 +347,8 @@ extension WebsiteGalleryTests {
         "display.cartRowSelectable",
         "display.cartRowDetailed",
         "display.cartRowSummary",
-        "display.cartRowExtras"
+        "display.cartRowExtras",
+        "form.formFieldMenu", "form.formFieldMenuChosen"
     ]
 }
 #endif

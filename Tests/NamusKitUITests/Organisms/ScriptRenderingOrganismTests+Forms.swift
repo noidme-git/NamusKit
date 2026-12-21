@@ -27,6 +27,29 @@ extension ScriptRenderingOrganismTests {
     }
 
     @Test(
+        "A menu field's label, and the choice or placeholder in its field, show whole, with its error, inside it",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func formFieldMenu(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let options = [FormField.Option(id: "chosen", title: Text(verbatim: sample.title))]
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
+            FormField(label, selection: .constant(nil), options: options, placeholder: Text(verbatim: sample.label))
+        }
+        try ComponentScripts.expectInside(
+            FormField(
+                Text(verbatim: sample.label),
+                selection: .constant("chosen"),
+                options: options,
+                placeholder: Text(verbatim: sample.label),
+                error: ValidationMessage(sample.name, reason: .missing),
+                isRequired: true
+            ),
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
+    @Test(
         "A feature row's title, beside its icon or under it at large sizes, shows whole and draws over neither",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )

@@ -2,8 +2,9 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the form samples.
-    static func formReading(of sample: FormSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+    static func formReading(of sample: FormSample) -> Reading {
         switch sample {
         case .phoneField, .phoneFieldInvalid:
             .control(
@@ -51,7 +52,23 @@ extension AccessibilityCoverageTests {
             .element(DeliveryCheckLook.deliverToAccessibility("560001"))
         case .deliveryCheckUnavailable:
             .element(DeliveryCheckLook.deliverToAccessibility("744101"))
+        case .formFieldMenu:
+            formFieldMenu(showing: "Select a reason", isRequired: true, error: "Choose a reason")
+        case .formFieldMenuChosen:
+            formFieldMenu(showing: "Arrived damaged")
         }
+    }
+    // swiftlint:enable cyclomatic_complexity function_body_length
+
+    /// A menu field labelled "Reason" showing `shown`: read by the label, "required" where it is, then what it shows,
+    /// and the error as its hint.
+    static func formFieldMenu(showing shown: String, isRequired: Bool = false, error: String? = nil) -> Reading {
+        .element(FormFieldLook.menuAccessibility(
+            label: Text(verbatim: "Reason"),
+            isRequired: isRequired,
+            shown: Text(verbatim: shown),
+            error: error.map { ValidationMessage($0, reason: .missing) }
+        ))
     }
 
     /// A form field labelled `label`: its input, read by the label, "required" where it is, and the error as its hint.
@@ -118,6 +135,8 @@ extension LogCoverageTests {
             .writes(.reportForm)
         case .deliveryCheck, .deliveryCheckDeliverable, .deliveryCheckUnavailable:
             .writes(.deliveryCheck)
+        case .formFieldMenu, .formFieldMenuChosen:
+            .writes(.formField)
         }
     }
 
