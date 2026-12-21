@@ -163,6 +163,10 @@ enum PromotionListLook {
     /// code, which is a button of its own.
     static let offerAccessibility = ViewAccessibility(element: .combined)
 
+    /// What VoiceOver hears of the line under an offer whose Apply failed: the kit's words, "Couldn't do that. Try
+    /// again.", read inside the offer's one element, after its status, as the screen shows them.
+    static let failureAccessibility = ViewAccessibility.reading(.kit(KitWords.couldNotDoThat))
+
     /// The symbol of an offer: before each offer in the list, and before a cart row's offers note.
     static let symbol = "tag"
 

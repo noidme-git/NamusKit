@@ -35,6 +35,7 @@ struct PromotionWords: View {
                 Text(KitWords.couldNotDoThat)
                     .textRole(.danger)
                     .fixedSize(horizontal: false, vertical: true)
+                    .viewAccessibility(PromotionListLook.failureAccessibility)
             }
         }
     }
