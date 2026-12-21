@@ -28,7 +28,8 @@ struct ChatMediaPageTests {
     /// The full screen that opening the picture at `index` of the item `message` of the featured conversation shows.
     private func opening(_ message: String, at index: Int = 0) throws -> ChatMedia {
         var thread = thread
-        return try #require(thread.perform(.open(message, index: index), at: now))
+        let media = thread.perform(.open(message, index: index), at: now)
+        return try #require(media)
     }
 
     /// Whether `accessibility` is a photo's or a video's thumbnail, which a tap opens.
@@ -68,7 +69,8 @@ struct ChatMediaPageTests {
             return seen == thumbnail
         }
         let action = try #require(asked)
-        let media = try #require(thread.perform(action, at: now))
+        let opened = thread.perform(action, at: now)
+        let media = try #require(opened)
         #expect(media.showing?.message == id)
         #expect(media.showing?.picture == picture)
     }
@@ -79,7 +81,8 @@ struct ChatMediaPageTests {
         let album = SampleMessageContent.album(["pick-1", "pick-2"])
         thread.send([album, album], at: now)
         let sent = thread.messages.suffix(2).map(\.id)
-        var media = try #require(thread.perform(.open(sent[1], index: 1), at: now))
+        let opened = thread.perform(.open(sent[1], index: 1), at: now)
+        var media = try #require(opened)
         #expect(Set(media.items.map(\.id)).count == media.items.count, "no two share an identity")
         let showing = try #require(media.showing)
         #expect(showing.message == sent[1])
@@ -97,19 +100,21 @@ struct ChatMediaPageTests {
             SampleMessage(id: "p1", author: "s900", date: now, content: .photo("pick-1")),
             SampleMessage(id: "p2", author: nil, date: now, content: .photo("pick-2"))
         ]))
-        let media = try #require(thread.perform(.open("p1", index: 0), at: now))
+        let opened = thread.perform(.open("p1", index: 0), at: now)
+        let media = try #require(opened)
         #expect(media.items.map(\.sender) == ["Tara", "You"])
     }
 
     @Test("A photo seen once opens alone and shows before it's used up; then it opens no more, and nothing else opens")
     func viewOnce() throws {
         var thread = thread
-        let media = try #require(thread.perform(.open("m14", index: 0), at: now), "it shows before it's used up")
+        let opened = thread.perform(.open("m14", index: 0), at: now)
+        let media = try #require(opened, "it shows before it's used up")
         #expect(media.items.map(\.id) == ["m14#0"])
         #expect(media.items.map(\.picture) == [SampleChats.fairPass])
         #expect(media.showing?.access == .viewOnce)
-        let opened = thread.messages.first { $0.id == "m14" }?.content
-        #expect(opened == .viewOncePhoto(SampleChats.fairPass, isOpened: true), "it's used up as it shows")
+        let content = thread.messages.first { $0.id == "m14" }?.content
+        #expect(content == .viewOncePhoto(SampleChats.fairPass, isOpened: true), "it's used up as it shows")
         #expect(thread.perform(.open("m14", index: 0), at: now) == nil, "once opened it's gone")
         #expect(thread.perform(.open("m7", index: 0), at: now) == nil, "a file opens no full screen")
         #expect(thread.perform(.open("m11", index: 4), at: now) == nil, "an album opens only at its own photos")
@@ -149,7 +154,8 @@ struct ChatMediaPageTests {
     @Test("Reply goes back to the conversation to answer the item the photo showing came in")
     func reply() throws {
         var thread = thread
-        let media = try #require(thread.perform(.open("m11", index: 1), at: now))
+        let opened = thread.perform(.open("m11", index: 1), at: now)
+        let media = try #require(opened)
         var asked: [ChatAction] = []
         let drawn = DrawnAccessibility(
             ChatMediaPage(media: media) { asked.append($0) }
