@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// The app's recorder records and keeps the time; the bar shows the ``RecordingPhase`` the app gives it. Held, a
 /// finger is on the composer's ``SendButton``, so the bar shows the time and that sliding away cancels. Locked, it
-/// shows the levels as they arrive and its buttons. On hold, it shows the app's player of what's recorded so far, or
-/// the levels and the length where the app gives none.
+/// shows the levels as they arrive and its buttons. On hold, it shows the app's player of what's recorded so far after
+/// the ring that marks the hold, or the levels and the length where the app gives none.
 ///
 /// ```swift
 /// if let phase = recorder.phase {
@@ -26,13 +26,14 @@ import SwiftUI
 ///
 /// - States: held, with the time and the hint to slide away; locked, with the levels as they arrive; on hold, with the
 ///   app's player or the recorded levels and length. A dot in danger's colours shows while it records, and a ring
-///   while it's on hold, so the state shows by shape as well as colour.
+///   while it's on hold, beside the app's player too, so the state shows by shape as well as colour.
 /// - Interactions: Delete, and Pause or Resume and Send where the app gives them, each runs the app's action. The
 ///   composer's send button sends a recording too, so give `onSend` only where the bar stands without one, as on a
 ///   profile's voice prompt.
 ///
 /// VoiceOver reads the status as one element, "Recording" or "Recording paused", with the time as its value; a running
-/// time is read when it's focused, never announced each second. The slide hint is silent: it names a gesture, and the
+/// time is read when it's focused, never announced each second. Beside the app's player, the ring reads "Recording
+/// paused" alone, and the player reads the length. The slide hint is silent: it names a gesture, and the
 /// send button's own actions send and cancel. Each button is named by what it does to the recording, "Delete
 /// recording", "Pause recording", "Resume recording", "Send". The buttons go under the status, Delete at the leading
 /// edge and Send at the trailing one, mirrored in right-to-left languages, so they keep their room at the largest
@@ -95,6 +96,7 @@ public struct RecordingBar<Preview: View>: View {
         VStack(alignment: .leading, spacing: metrics.spacing) {
             HStack(spacing: metrics.spacing) {
                 if case .paused = phase, hasPreview {
+                    RecordingPausedMark()
                     preview
                 } else {
                     RecordingStatus(phase: phase)
@@ -167,6 +169,17 @@ private struct RecordingStatus: View {
                 .monospacedDigit()
         }
         .fixedSize()
+    }
+}
+
+/// The ring beside the app's player while the recording is on hold: the state by shape, as the status shows it
+/// without a player, read as "Recording paused"; the player shows and reads the length.
+private struct RecordingPausedMark: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            IndicatorDot(isActive: false, tone: .danger)
+        }
+        .viewAccessibility(RecordingBarLook.pausedAccessibility)
     }
 }
 
