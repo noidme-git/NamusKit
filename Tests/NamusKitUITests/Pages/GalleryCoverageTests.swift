@@ -19,13 +19,12 @@ struct GalleryCoverageTests {
             + "LogCoverageTests drive the modifier"
     ]
 
-    /// The code the gallery's samples run: each case of the samples' views, with the helpers it calls (see
-    /// ``KitSources/sampleCases(in:)``).
+    /// The code the gallery's samples run: each case of the samples' views, with the helpers it calls in the view's
+    /// file or its extensions (see ``KitSources/samplesViews(in:)`` and ``KitSources/sampleCases(in:)``).
     static func sampleCode() throws -> [String] {
         let pages = KitSources.root.appending(path: "Pages", directoryHint: .isDirectory)
-        return try KitSources.files(withExtension: "swift", in: pages)
-            .filter { $0.path.hasSuffix("Samples.swift") }
-            .flatMap { KitSources.sampleCases(in: $0.text).values }
+        return KitSources.samplesViews(in: try KitSources.files(withExtension: "swift", in: pages)).values
+            .flatMap { KitSources.sampleCases(in: $0).values }
     }
 
     /// The components among `components` that `code` shows. A type shows by its name. A modifier, named in lower case,
@@ -113,5 +112,39 @@ struct GalleryCoverageTests {
         ]
         let shown = Self.shown(among: components, in: code, shorthands: shorthands)
         #expect(shown == ["Toast", "watermark", "SecondaryButtonStyle"])
+    }
+
+    /// The readers took a samples' view alone, so a case's drawing had to stay in that one file, which grew past lint's
+    /// length; a drawing moved to an extension counted as shown by nothing.
+    @Test("A samples' view is read with its extensions beside it, never another view's or another folder's")
+    func samplesViewsReadTheirExtensions() throws {
+        let view = KitSources.File(path: "Pages/CardSamples.swift", text: """
+            struct CardSampleView: View {
+                var body: some View {
+                    switch sample {
+                    case .shelf:
+                        shelf
+                    }
+                }
+            }
+            """)
+        let shelves = KitSources.File(path: "Pages/CardSamples+Shelves.swift", text: """
+            extension CardSampleView {
+                var shelf: some View {
+                    Shelf(items: [])
+                }
+            }
+            """)
+        let others = [
+            KitSources.File(path: "Pages/TileSamples+Shelves.swift", text: "var shelf: some View { Banner() }"),
+            KitSources.File(path: "Pages/Lists/CardSamples+Rows.swift", text: "var shelf: some View { Badge() }"),
+            KitSources.File(path: "Pages/CardSamplesData.swift", text: "var shelf: some View { Chip() }")
+        ]
+        let views = KitSources.samplesViews(in: [shelves] + others + [view])
+        #expect(Set(views.keys) == ["Pages/CardSamples.swift"])
+        let text = try #require(views["Pages/CardSamples.swift"])
+        let shelf = KitSources.words(in: try #require(KitSources.sampleCases(in: text)["shelf"]))
+        #expect(shelf.contains("Shelf"), "the extension's helper")
+        #expect(shelf.isDisjoint(with: ["Banner", "Badge", "Chip"]), "only its own extensions")
     }
 }
