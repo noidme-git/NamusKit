@@ -5,9 +5,10 @@ import SwiftUI
 /// was rated, the colours it comes in, whether it can be bought, and ways to save it and put it in the cart.
 ///
 /// The card draws the app's ``ProductSummary`` as it is: the price, the original price and the discount between them as
-/// a ``PriceLabel`` shows them, the rating as a ``RatingIndicator``, the stock in words unless it's in stock, and a
-/// product someone paid to show always under a ``SponsoredMark``. It works out nothing else, so it never shows a
-/// saving, a count or a highlight the app didn't give. The whole card is one button that opens the product. Given
+/// a ``PriceLabel`` shows them, the rating as a ``RatingIndicator``, the stock in words unless it's in stock, the
+/// delivery as a ``DeliveryPromiseLine`` in its compact form and the notes after the price, and a product someone paid
+/// to show always under a ``SponsoredMark``. It works out nothing else, so it never shows a saving, a count, a day or
+/// a highlight the app didn't give. The whole card is one button that opens the product. Given
 /// `isSaved`, a heart at its top trailing corner saves it, filled while it's saved; given `onAdd`, a plus button at its
 /// bottom trailing corner puts it in the cart, while it can be bought and isn't there already, with the theme's success
 /// haptic, and "In cart" shows while it is. Both sit beside the card's button, never in it, in room the card keeps for
@@ -19,13 +20,14 @@ import SwiftUI
 ///     .productCardStyle(.grid)
 /// ```
 ///
-/// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, saved, in the cart. While
-///   products load, draw cards for placeholder products with `skeleton(_:)`.
+/// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, with a delivery promise and
+///   notes, saved, in the cart. While products load, draw cards for placeholder products with `skeleton(_:)`.
 /// - Interactions: a tap opens it; the heart saves it; the plus adds it; the menu does either, or explains a
 ///   sponsored one; VoiceOver's "Try Again" loads a photo that failed.
 ///
-/// How it lays out comes from `productCardStyle(_:)`: a tile with its photo across the top in a grid, a row with a
-/// square photo at the leading edge in a list, or a small tile with only the name and the price in a row. VoiceOver
+/// How it lays out comes from `productCardStyle(_:)`: a tile with its photo across the top in a grid, with one note, a
+/// row with a square photo at the leading edge in a list, with up to three, or a small tile with only the name and the
+/// price in a row. VoiceOver
 /// reads the card as one button, its words in the order shown and "Saved" while it is, with its actions by name: "Save"
 /// or "Unsave", "Add to cart", "Why am I seeing this ad?", and "Try Again" once its photo failed to load, as every
 /// control a photo is drawn in offers. The words wrap at every text size, a list card stacks its photo over its words
@@ -42,9 +44,10 @@ import SwiftUI
 /// is one button.
 ///
 /// - Made of: a ``LoadedImage``, a ``SponsoredMark``, highlights in the ``CaptionLabelStyle`` with an ``Icon``, the
-///   name and the subtitle in text roles, a ``RatingIndicator``, a ``Swatch`` for each colour shown, a ``PriceLabel``
-///   and a ``StockStatusText``, as one button in the ``CardSurfaceButtonStyle``, beside a `Toggle` in the
-///   ``SymbolToggleStyle`` on a floating control's surface, and an ``IconButton`` with the theme's success haptic.
+///   name and the subtitle in text roles, a ``RatingIndicator``, a ``Swatch`` for each colour shown, a ``PriceLabel``,
+///   a ``StockStatusText``, a ``DeliveryPromiseLine`` and the notes as the highlights are drawn, as one button in the
+///   ``CardSurfaceButtonStyle``, beside a `Toggle` in the ``SymbolToggleStyle`` on a floating control's surface, and
+///   an ``IconButton`` with the theme's success haptic.
 /// - Used by: an app's product grids, search results, wishlists and rows of similar products.
 public struct ProductCard: View {
     private let product: ProductSummary
@@ -230,7 +233,8 @@ public struct ProductCard: View {
         .textMarkRoom()
     }
 
-    /// The price, the stock where it isn't plainly in stock, and "In cart" while the product is there.
+    /// The price, the stock where it isn't plainly in stock, "In cart" while the product is there, then the app's
+    /// delivery promise, in its compact form, and the app's notes, as many as the style keeps room for.
     @ViewBuilder
     private var purchase: some View {
         if let price = product.price {
@@ -246,6 +250,13 @@ public struct ProductCard: View {
                 Icon(systemImage: ProductCardLook.inCartSymbol, coloring: .inherited)
             }
             .labelStyle(CaptionLabelStyle(tone: .success))
+        }
+        if style.showsDetails, let delivery = product.delivery {
+            DeliveryPromiseLine(delivery, style: .compact)
+        }
+        // Placed by their order, as the highlights are: the app gives its notes as one list.
+        ForEach(Array(product.notes.prefix(style.maximumNotes).enumerated()), id: \.offset) { _, note in
+            HighlightLabel(highlight: note)
         }
     }
 

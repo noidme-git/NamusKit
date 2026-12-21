@@ -40,7 +40,7 @@ import SwiftUI
 ///
 /// - Made of: the app's words in text looks, the arrival in ``ArrivalFormatStyle``, a ``PriceText``, a countdown's face
 ///   as ``CountdownText`` draws it, and an ``Icon`` where it can't deliver, in a ``FlowStack`` for each line.
-/// - Used by: an app's product pages, cards, carts and order rows.
+/// - Used by: ``ProductCard``, and an app's product pages, carts and order rows.
 public struct DeliveryPromiseLine: View {
     /// How much of a promise a line shows.
     public enum Style: Sendable, Hashable, CaseIterable {

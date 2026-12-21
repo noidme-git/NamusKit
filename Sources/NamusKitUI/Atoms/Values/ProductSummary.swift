@@ -7,7 +7,7 @@ import SwiftUI
 /// placement has no default: a sponsored product is always labelled.
 ///
 /// The notes and the delivery belong after the price, in the order the app gives the notes, wherever a view shows
-/// them; ``ProductCard`` leaves both out.
+/// them: ``ProductCard`` shows the delivery in its compact form and as many notes as its style keeps room for.
 ///
 /// ```swift
 /// ProductSummary(

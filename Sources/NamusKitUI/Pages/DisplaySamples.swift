@@ -57,7 +57,7 @@ struct DisplaySampleView: View {
     ]
     /// What the person saves on the order: its discount line.
     static let savings = Price(amount: 200, currencyCode: "INR")
-    /// A sponsored shirt on sale, rated, with few left, in six colours.
+    /// A sponsored shirt on sale, rated, with few left, in six colours, delivered free, with two notes on its offers.
     static let product = ProductSummary(
         id: "sample-shirt",
         title: Text(verbatim: "Cotton shirt"),
@@ -65,6 +65,11 @@ struct DisplaySampleView: View {
         image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Blue cotton shirt")),
         price: price,
         originalPrice: original,
+        notes: [
+            Highlight(Text(verbatim: "10% off with select bank cards"), systemImage: "creditcard"),
+            Highlight(Text(verbatim: "Trade in an old shirt"), systemImage: "arrow.2.squarepath")
+        ],
+        delivery: DeliveryEstimate(isDeliverable: true, title: Text(verbatim: "Free delivery")),
         rating: rating,
         highlights: [Highlight(Text(verbatim: "Bestseller"), systemImage: "flame", tone: .warning)],
         stock: .limited(remaining: 3),
