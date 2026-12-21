@@ -12,8 +12,15 @@ final class WindowedView {
     private let host: NSView
 
     /// Puts `view`, in the solid theme, in a window `size` points large, and lets it settle.
-    init(_ view: some View, size: CGSize = CGSize(width: 400, height: 120)) {
-        host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).theme(.solid))
+    convenience init(_ view: some View, size: CGSize = CGSize(width: 400, height: 120)) {
+        let framed = view.frame(width: size.width, height: size.height).theme(.solid)
+        self.init(host: NSHostingView(rootView: framed), size: size)
+    }
+
+    /// Puts `host`, a view the caller has made, such as to draw it once it has settled, in a window `size` points
+    /// large, and lets it settle.
+    init(host: NSView, size: CGSize) {
+        self.host = host
         window = NSWindow(
             contentRect: CGRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
             styleMask: [.titled],
@@ -25,8 +32,8 @@ final class WindowedView {
         settle()
     }
 
-    /// The most turns of the main run loop ``settle()`` takes: enough for a view to appear and a field to take the
-    /// focus it's given, which takes a few.
+    /// The most turns of the main run loop ``settle()`` takes: enough for a view to appear, a field to take the focus
+    /// it's given and a scroll view to scroll where it's asked, which take a few.
     static let turns = 50
 
     /// Turns the main run loop, a millisecond at a time, until `isDone` or ``turns`` have passed, laying the view out

@@ -33,12 +33,7 @@ enum OffscreenDrawing {
             size: scale == nil ? size : CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
         )
         host.layoutSubtreeIfNeeded()
-        guard !host.bounds.isEmpty, let cache = cache(for: host, scale: scale)?.retagging(with: .sRGB) else {
-            return nil
-        }
-        cache.size = host.bounds.size
-        host.cacheDisplay(in: host.bounds, to: cache)
-        return cache.cgImage
+        return image(of: host, scale: scale)
         #else
         let renderer = ImageRenderer(content: view)
         if let scale {
@@ -49,6 +44,33 @@ enum OffscreenDrawing {
     }
 
     #if os(macOS)
+    /// `view` drawn at its ideal size, at `scale` pixels to the point, once it has settled in a window off screen, as a
+    /// ``WindowedView`` settles one.
+    ///
+    /// A scroll view scrolls only in a window, once the run loop has turned: drawn by ``image(of:scale:)``, it shows
+    /// its top, wherever it was asked to scroll. Settled first, it shows where it scrolled to, such as its default
+    /// anchor's end, or a row it scrolls to as it appears.
+    static func settledImage(of view: some View, scale: Int) -> CGImage? {
+        let host = NSHostingView(rootView: view)
+        let size = host.fittingSize
+        let windowed = WindowedView(
+            host: host,
+            size: CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+        )
+        defer { windowed.close() }
+        return image(of: host, scale: scale)
+    }
+
+    /// `host` as it draws now, or nil when it has no size or can't be drawn.
+    private static func image(of host: NSView, scale: Int?) -> CGImage? {
+        guard !host.bounds.isEmpty, let cache = cache(for: host, scale: scale)?.retagging(with: .sRGB) else {
+            return nil
+        }
+        cache.size = host.bounds.size
+        host.cacheDisplay(in: host.bounds, to: cache)
+        return cache.cgImage
+    }
+
     /// A bitmap to draw `host` into: the one AppKit makes for its display, or one with `scale` pixels to the point.
     private static func cache(for host: NSView, scale: Int?) -> NSBitmapImageRep? {
         guard let scale else {
