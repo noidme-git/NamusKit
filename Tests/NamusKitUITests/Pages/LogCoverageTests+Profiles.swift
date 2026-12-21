@@ -32,14 +32,14 @@ extension LogCoverageTests {
             .writes(.answerCard)
         case .celebrationOverlay:
             .writes(.celebrationOverlay)
-        case .photoSlotGrid:
+        case .photoSlotGrid, .photoSlotGridVideo:
             .writes(.photoSlotGrid)
         }
     }
 
-    /// Draws a ``PhotoSlotGrid`` whose third photo's upload then fails, which it writes, then adds, moves, makes the
-    /// main one, hides, tries again and removes photos through the seams its menu, its overlay and VoiceOver's actions
-    /// call, and returns what it writes. Its overlays write their own.
+    /// Draws a ``PhotoSlotGrid`` whose third photo's upload then fails, which it writes, then adds a photo and a video,
+    /// moves, makes the main one, hides, tries again and removes photos through the seams its slots, its menu, its
+    /// overlay and VoiceOver's actions call, and returns what it writes. Its overlays write their own.
     static func drivePhotoSlotGrid(_ log: Log) -> [Written] {
         let photos = HeldValue([
             PhotoSlotGrid.Photo(id: appText, image: ImageReference(id: appText)),
@@ -55,13 +55,15 @@ extension LogCoverageTests {
         photos.value[2].upload = .failed
         stage.show(grid())
         let events = PhotoSlotGridEvents(log: log)
-        PhotoSlotGridLook.add(events: events) {}
+        PhotoSlotGridLook.add(.photo, events: events) { _ in }
+        PhotoSlotGridLook.add(.video, events: events) { _ in }
         for action in [PhotoSlotGridLook.Action.moveLater, .makeMain, .conceal, .retry, .remove] {
             PhotoSlotGridLook.perform(action, on: appText, photos: photos.binding, events: events) { _ in }
         }
         return [
             Written(.warning, "uploadFailed slot=2"),
-            Written(.info, "addTapped"),
+            Written(.info, "addTapped kind=photo"),
+            Written(.info, "addTapped kind=video"),
             Written(.info, "reordered from=0 to=1"), Written(.info, "mainSet slot=1"),
             Written(.info, "privacyChanged slot=0 isConcealed=true"), Written(.info, "retryTapped slot=0"),
             Written(.info, "removed slot=0")

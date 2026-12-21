@@ -330,6 +330,7 @@ extension WebsiteGalleryTests {
         "profile.answerCard", "profile.answerCardPoll", "profile.celebrationOverlay",
         "media.mediaGrid", "media.mediaGridSelecting",
         "profile.photoSlotGrid",
+        "profile.photoSlotGridVideo",
         "shop.promotionList",
         "shop.slotPicker",
         "shop.questionAnswerRow",
