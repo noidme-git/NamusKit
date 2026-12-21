@@ -15816,6 +15816,64 @@
         }
       }
     },
+    "story-viewer.next" : {
+      "comment" : "VoiceOver's action on a person's update shown full screen, such as a photo or a video they posted: moves on to their next update, or to the next person's.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अगला"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அடுத்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తదుపరి"
+          }
+        }
+      }
+    },
+    "story-viewer.previous" : {
+      "comment" : "VoiceOver's action on a person's update shown full screen, such as a photo or a video they posted: goes back to their update before, or to the previous person's last.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पिछला"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முந்தையது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మునుపటి"
+          }
+        }
+      }
+    },
     "tag-list.name" : {
       "comment" : "VoiceOver's name for a list of tags, such as a profile's interests or a product's features.",
       "localizations" : {

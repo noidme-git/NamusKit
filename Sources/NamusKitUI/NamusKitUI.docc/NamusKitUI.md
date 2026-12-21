@@ -623,6 +623,7 @@ it's made of and what uses it.
 - ``MediaGrid``
 - ``ThumbnailStrip``
 - ``CaptureControls``
+- ``StoryViewer``
 
 ### Organisms: calls
 

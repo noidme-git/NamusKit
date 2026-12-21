@@ -272,7 +272,8 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - a line 
         // A live location's line saying when it last moved: the offline bar's "Updated" says when content was fetched.
         "location-card.updated %@": "Updated %@",
         // A camera's flash modes, read after "Flash": "On" and "Off" alone say nothing of what they're about.
-        "flash-mode.off": "Off", "flash-mode.on": "On", "flash-mode.automatic": "Auto"
+        "flash-mode.off": "Off", "flash-mode.on": "On", "flash-mode.automatic": "Auto",
+        "story-viewer.next": "Next", "story-viewer.previous": "Previous" // VoiceOver's, on an update full screen
     ]
 
     let catalog: StringCatalog

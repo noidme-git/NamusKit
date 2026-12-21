@@ -344,6 +344,7 @@ extension LogCoverageTests {
         case .dealCard: driveDealCard(log)
         case .bidPanel: driveBidPanel(log)
         case .captureControls: driveCaptureControls(log)
+        case .storyViewer: driveStoryViewer(log)
         case .listTemplate: driveListTemplate(log)
         case .gridTemplate: driveGridTemplate(log)
         case .detailTemplate: driveDetailTemplate(log)

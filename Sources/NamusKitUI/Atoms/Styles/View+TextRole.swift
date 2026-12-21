@@ -23,6 +23,7 @@ extension View {
     ///   ``BidPanel``,
     ///   ``OrderRow``,
     ///   ``BidHistoryList``,
+    ///   ``StoryViewer``'s name and time,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,

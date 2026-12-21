@@ -27,6 +27,7 @@ import SwiftUI
 /// - Used by: ``BidHistoryList``, ``CallRow``, ``InlineNotice``, ``MediaViewer``, ``NotificationRow``, ``OrderRow``,
 ///   ``PersonTitle``, ``ProfileCard``,
 ///   ``ProfileTile``, ``QuestionAnswerRow``, ``ReceiptRow``, ``RequestRow``, ``ReviewRow``, ``StatusTimeline``,
+///   ``StoryViewer``,
 ///   ``ThreadRow``, ``TimestampLine``, and an app's rows, messages, orders and people.
 public struct TimestampText: View {
     /// How a timestamp is written.

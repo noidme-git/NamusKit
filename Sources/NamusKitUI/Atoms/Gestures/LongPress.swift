@@ -7,7 +7,7 @@
 /// (``SendButtonTokens/shortestRecording``). A hold that confirms something hard to undo takes a longer duration of its
 /// own (`holdAction(duration:progress:label:perform:)`). Pure value code: it writes nothing to the log.
 ///
-/// - Used by: ``ShutterButton`` and ``SendButton``, through their tokens.
+/// - Used by: ``ShutterButton`` and ``SendButton``, through their tokens, and ``StoryViewer``, whose hold only pauses.
 enum LongPress {
     /// How long a press lasts before it's a hold: half a second, as the system's long press.
     static let duration = Duration.milliseconds(500)

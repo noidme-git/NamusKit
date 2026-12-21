@@ -44,6 +44,7 @@ extension LogCoverageTests {
         case .mediaGrid, .mediaGridSelecting: .writes(.mediaGrid)
         case .thumbnailStrip: .writes(.thumbnailStrip)
         case .captureControls, .captureControlsRecording: .writes(.captureControls)
+        case .storyViewer: .writes(.storyViewer)
         }
     }
 

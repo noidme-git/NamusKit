@@ -4,8 +4,8 @@ import SwiftUI
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
 /// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; photos full screen,
 /// with their bars, and a view-once photo alone; albums of three and of six; a conversation's photos and videos by
-/// month, opening or selecting; its latest under a heading that counts them all, with See all; and a camera's controls,
-/// ready and recording.
+/// month, opening or selecting; its latest under a heading that counts them all, with See all; a camera's controls,
+/// ready and recording; and people's updates full screen, the second of three showing, with a footer.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -30,6 +30,7 @@ enum MediaSample: String, CaseIterable {
     case thumbnailStrip
     case captureControls
     case captureControlsRecording
+    case storyViewer
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -106,6 +107,9 @@ struct MediaSampleView: View {
                 .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
         case .captureControlsRecording:
             CaptureSample(isRecording: true)
+                .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
+        case .storyViewer:
+            StorySample()
                 .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
         }
     }
@@ -225,6 +229,34 @@ private struct CaptureSample: View {
             onClose: {},
             preview: { MediaBackdrop { Color.clear } }
         )
+    }
+}
+
+/// People's updates full screen over a stand-in for each item: Asha's three, the second showing, partly played, then
+/// Ravi's one, with a footer under them. The position is held as an app's state holds it, so taps move it.
+private struct StorySample: View {
+    /// Monday, 30 November 2026, 00:53 UTC, as the other dated samples.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    static let stories = [
+        Story(
+            id: "asha",
+            name: "Asha",
+            items: (0..<3).map { Story.Item(id: "asha-\($0)", date: moment.addingTimeInterval(Double($0 - 3) * 900)) }
+        ),
+        Story(id: "ravi", name: "Ravi", items: [Story.Item(id: "ravi-0", date: moment.addingTimeInterval(-7_200))])
+    ]
+
+    @State private var position = Story.Position(story: "asha", item: 1)
+
+    var body: some View {
+        StoryViewer(Self.stories, position: $position, progress: 0.4) { _ in
+        } onDismiss: {
+        } content: { _, _ in
+            MediaBackdrop { Color.clear }
+        } footer: { _ in
+            Text(verbatim: "Reply to Asha")
+                .textRole(.secondary)
+        }
     }
 }
 

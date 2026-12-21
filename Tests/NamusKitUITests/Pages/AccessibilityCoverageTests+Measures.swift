@@ -141,6 +141,10 @@ extension AccessibilityCoverageTests {
             )
         case .captureControls, .captureControlsRecording:
             captureReading(isRecording: sample == .captureControlsRecording)
+        case .storyViewer:
+            // One container, which VoiceOver's escape closes: the item bars, the name and the time as one element,
+            // Close, then the item, one element with Next and Previous among its actions, then the footer.
+            .element(StoryViewerLook.accessibility)
         }
     }
 

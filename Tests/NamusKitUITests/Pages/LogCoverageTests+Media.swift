@@ -261,4 +261,42 @@ extension LogCoverageTests {
             Written(.info, "recentOpened index=0")
         ]
     }
+
+    /// Draws a ``StoryViewer`` whose names, identifiers and items are the app's text, then moves it on, back and to the
+    /// next story, pauses it and swipes it closed through the seams its touches and VoiceOver's actions call, and
+    /// returns what it writes.
+    static func driveStoryViewer(_ log: Log) -> [Written] {
+        let date = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        let stories = [
+            Story(id: appText, name: appText, items: [appText, "b"].map { Story.Item(id: $0, date: date) }),
+            Story(id: "second", name: appText, items: [Story.Item(id: "c", date: date)])
+        ]
+        var position = Story.Position(story: appText)
+        let viewer = StoryViewer(stories, position: .constant(position), progress: 0.5) { _ in
+        } onDismiss: {
+        } content: { _, item in
+            Text(verbatim: item.id)
+        }
+        _ = Stage(viewer.frame(width: 390, height: 700).log(log))
+        let events = StoryViewerEvents(log: log)
+        events.paused(true)
+        let moves: [(StoryViewerLook.Touch, ActionSource)] = [
+            (.next, .gesture), (.previous, .accessibilityAction), (.nextStory, .gesture), (.dismiss, .gesture)
+        ]
+        for (touch, source) in moves {
+            let step = StoryViewerLook.perform(touch, source: source, from: position, in: stories, events: events)
+            if case .show(let next) = step {
+                position = next
+            }
+        }
+        return [
+            Written(.notice, "storyShown index=0"),
+            Written(.debug, "item index=0 count=2"),
+            Written(.debug, "paused isOn=true"),
+            Written(.info, "advanced source=gesture"),
+            Written(.info, "wentBack source=accessibilityAction"),
+            Written(.info, "storySwiped direction=next"),
+            Written(.notice, "dismissed reason=swipe")
+        ]
+    }
 }
