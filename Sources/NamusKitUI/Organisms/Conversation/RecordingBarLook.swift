@@ -101,13 +101,22 @@ enum RecordingBarLook {
         case .held, .locked:
             SendButtonLook.recording
         case .paused:
-            LocalizedStringResource(
-                "Recording paused",
-                bundle: #bundle,
-                comment: "What VoiceOver calls a voice message on hold while it's recorded, before its length."
-            )
+            pausedWords
         }
     }
+
+    /// "Recording paused": what VoiceOver calls a recording on hold.
+    static var pausedWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "Recording paused",
+            bundle: #bundle,
+            comment: "What VoiceOver calls a voice message on hold while it's recorded, before its length."
+        )
+    }
+
+    /// What VoiceOver hears of the ring beside the app's player while the recording is on hold: one element, "Recording
+    /// paused", with no time, since the player reads the length.
+    static let pausedAccessibility = ViewAccessibility(element: .ignoringParts, label: .words(.kit(pausedWords)))
 
     /// What the time shows: the time running since the recording began, or the length recorded while it's on hold.
     static func time(of phase: RecordingPhase) -> DurationContent {

@@ -345,10 +345,10 @@ struct SearchSuggestionRowEvents {
         log.info("filled index=\(index)")
     }
 
-    /// A person deleted the recent search at `index`, by a swipe or by the named action.
+    /// A person deleted the recent search at `index`, by a swipe or by the named action: the source's own name,
+    /// `gesture` or `accessibilityAction`, as every kit view that acts on either writes it.
     func deleted(index: Int, source: ActionSource) {
-        let source = source == .gesture ? "swipe" : "action"
-        log.info("recentDeleted index=\(index) source=\(public: source)")
+        log.info("recentDeleted index=\(index) source=\(name: source)")
     }
 }
 

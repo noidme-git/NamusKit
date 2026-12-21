@@ -59,6 +59,24 @@ struct InstallmentPlanPickerTests {
         #expect(String(localized: Look.paymentWords(Self.plans[3], locale: english)) == "₹1,875 every 14 days")
     }
 
+    /// A month built with a calendar, as `DateComponents(calendar: .current, month: 1)` is, didn't equal a month
+    /// built without one, so a monthly plan read "6 payments" and "₹1,300 every 1 month".
+    @Test("A month is a month whatever calendar the interval carries, and with its other lengths at zero")
+    func cadenceByFields() {
+        let english = Locale(identifier: "en_IN")
+        var monthly = Self.plans[1]
+        monthly.interval = DateComponents(calendar: Calendar(identifier: .gregorian), month: 1)
+        #expect(Look.cadence(of: monthly) == .monthly)
+        #expect(String(localized: Look.countWords(monthly)) == "6 months")
+        #expect(String(localized: Look.paymentWords(monthly, locale: english)) == "₹1,300 a month")
+        monthly.interval = DateComponents(year: 0, month: 1, day: 0, weekOfMonth: 0, weekOfYear: 0)
+        #expect(Look.cadence(of: monthly) == .monthly, "lengths of zero add nothing")
+        monthly.interval = DateComponents(month: 1, day: 3)
+        #expect(Look.cadence(of: monthly) == .every(DateComponents(month: 1, day: 3)), "a month and three days")
+        monthly.interval = DateComponents(month: 2)
+        #expect(Look.cadence(of: monthly) == .every(DateComponents(month: 2)))
+    }
+
     @Test("Its words: No interest on a waived plan, Interest and the yearly rate, and why a plan can't be chosen")
     func words() {
         #expect(String(localized: Look.noInterestWords) == "No interest")

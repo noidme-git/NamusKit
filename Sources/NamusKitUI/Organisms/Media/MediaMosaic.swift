@@ -75,7 +75,11 @@ public struct MediaMosaic: View {
     }
 
     /// The thumbnail of `tile`'s item, with the count of the `hidden` rest over it where there are some.
-    private func thumbnail(_ tile: MediaMosaicLook.Tile, hidden: Int, events: MediaMosaicEvents) -> some View {
+    private func thumbnail(
+        _ tile: MediaMosaicLook.Tile<GalleryItem>,
+        hidden: Int,
+        events: MediaMosaicEvents
+    ) -> some View {
         let item = tile.item
         let pictureShape = LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)
         return MediaThumbnail(item.image, preview: item.preview, kind: item.kind) {

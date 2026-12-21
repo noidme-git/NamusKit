@@ -283,6 +283,8 @@ extension Theme {
         public var thumbnailStrip = ThumbnailStripTokens()
         /// How a collection's card spaces its words and its covers.
         public var collectionCard = CollectionCardTokens()
+        /// How far a list of completions by a field reaches past it before its rows scroll.
+        public var completionList = CompletionListTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

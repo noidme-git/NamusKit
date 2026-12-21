@@ -118,16 +118,24 @@ enum PhotoSlotGridLook {
         }
     }
 
-    /// What a dragged photo carries: its place in the grid, never its identifier, so a photo dropped in another app
-    /// gives it nothing of the person's.
-    static func dragItem(at index: Int) -> String {
-        "\(dragPrefix)\(index)"
+    /// What a dragged photo carries: the `scope` of the grid it's dragged from, a name of its own no other grid shares,
+    /// so only that grid takes it, and its place there; never its identifier, so a photo dropped in another app gives
+    /// it nothing of the person's.
+    static func dragItem(at index: Int, scope: String) -> String {
+        "\(dragPrefix)\(scope):\(index)"
     }
 
-    /// The place of the photo `items` carry, from ``dragItem(at:)``; nil when they carry none.
-    static func draggedIndex(in items: [String]) -> Int? {
-        items.lazy.compactMap { item -> Int? in
-            guard item.hasPrefix(dragPrefix), let index = Int(item.dropFirst(dragPrefix.count)), index >= 0 else {
+    /// A grid's scope for the photos dragged from it: a new random name, kept as long as the grid is.
+    static func newDragScope() -> String {
+        UUID().uuidString
+    }
+
+    /// The place of the photo `items` carry from the grid whose scope is `scope`, from ``dragItem(at:scope:)``; nil
+    /// when they carry none of that grid's, such as a photo dragged from another grid or text from another app.
+    static func draggedIndex(in items: [String], scope: String) -> Int? {
+        let prefix = "\(dragPrefix)\(scope):"
+        return items.lazy.compactMap { item -> Int? in
+            guard item.hasPrefix(prefix), let index = Int(item.dropFirst(prefix.count)), index >= 0 else {
                 return nil
             }
             return index
@@ -135,14 +143,15 @@ enum PhotoSlotGridLook {
     }
 
     /// Moves the photo `items` carry to the place `index` of the photo it's dropped on, and writes it; false, changing
-    /// nothing, when they carry no photo of the grid's or it's dropped on itself.
+    /// nothing, when they carry no photo of the grid whose scope is `scope`, or it's dropped on itself.
     static func drop(
         _ items: [String],
+        scope: String,
         onto index: Int,
         photos: Binding<[PhotoSlotGrid.Photo]>,
         events: PhotoSlotGridEvents
     ) -> Bool {
-        guard let from = draggedIndex(in: items),
+        guard let from = draggedIndex(in: items, scope: scope),
               photos.wrappedValue.indices.contains(from),
               photos.wrappedValue.indices.contains(index),
               from != index else {
@@ -190,7 +199,7 @@ enum PhotoSlotGridLook {
             )
         case .conceal:
             LocalizedStringResource(
-                "Hide From Others",
+                "Hide from Others",
                 bundle: #bundle,
                 comment: "A menu item on a photo on a person's profile: other people no longer see it."
             )

@@ -22,12 +22,16 @@ extension FilterFacet.Option: SearchableOption {
     }
 }
 
-/// One row of a list people search: an option, and its place among the app's options, by which the list writes it.
+/// One row of a list people search: an option, its place among the app's options, by which the list writes it, and the
+/// run of options in its group it belongs to, which keys its section.
 struct SearchableChoiceListRow<Option: SearchableOption>: Identifiable {
     /// Where the option is among the app's options, whatever the search shows.
     let index: Int
     /// The option.
     let option: Option
+    /// Where the run of options it belongs to starts among the app's options: the place of the first of the options
+    /// next to each other that share its group, or share none.
+    let run: Int
 
     /// The option's identifier, which keys the row.
     var id: String {
@@ -59,10 +63,25 @@ enum SearchableChoiceListLook {
         query: SearchQuery,
         folded: FoldedSearchTerms = FoldedSearchTerms()
     ) -> [SearchableChoiceListRow<Option>] {
-        options.enumerated().compactMap { index, option in
-            let isFound = option.isExclusive || !query.isSearching
+        rows(options) { index, option in
+            option.isExclusive || !query.isSearching
                 || query.finds(folded: folded.folded(option.searchTerms, at: index, in: query.locale))
-            return isFound ? SearchableChoiceListRow(index: index, option: option) : nil
+        }
+    }
+
+    /// The rows of the `options` that `includes` keeps, given each one's place among them, in the app's order: each
+    /// with its place and the start of its group's run, the one place rows are made.
+    static func rows<Option: SearchableOption>(
+        _ options: [Option],
+        where includes: (Int, Option) -> Bool
+    ) -> [SearchableChoiceListRow<Option>] {
+        var run = 0
+        return options.indices.compactMap { index in
+            let option = options[index]
+            if index > 0, options[index - 1].group != option.group {
+                run = index
+            }
+            return includes(index, option) ? SearchableChoiceListRow(index: index, option: option, run: run) : nil
         }
     }
 

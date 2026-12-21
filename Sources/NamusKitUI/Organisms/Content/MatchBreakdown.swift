@@ -78,7 +78,29 @@ public struct MatchBreakdown: View {
     private let score: Double?
     private let criteria: [Criterion]
 
-    /// Creates a breakdown.
+    /// Creates a breakdown titled by a localized string from the app's main bundle.
+    ///
+    /// - Parameters:
+    ///   - titleKey: What the criteria are, such as "Your preferences".
+    ///   - score: How well it matches, from 0 to 1, as the app works it out; nil, the default, for no score.
+    ///   - criteria: Each criterion, in the order they show.
+    public init(_ titleKey: LocalizedStringKey, score: Double? = nil, criteria: [Criterion]) {
+        self.init(Text(titleKey), score: score, criteria: criteria)
+    }
+
+    /// Creates a breakdown titled by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, score: Double? = nil, criteria: [Criterion]) {
+        self.init(Text(titleResource), score: score, criteria: criteria)
+    }
+
+    /// Creates a breakdown titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(_ title: Title, score: Double? = nil, criteria: [Criterion]) {
+        self.init(Text(title), score: score, criteria: criteria)
+    }
+
+    /// Creates a breakdown titled by a `Text` you have formatted or styled.
     ///
     /// - Parameters:
     ///   - title: What the criteria are, such as "Your preferences".

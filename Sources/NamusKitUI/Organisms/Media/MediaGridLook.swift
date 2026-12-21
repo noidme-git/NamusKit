@@ -104,19 +104,22 @@ struct MediaGridEvents {
 }
 
 /// A grid's tile side and spacing where it's drawn: the media grid tokens over the theme's, at the density there, the
-/// side twice as long at accessibility text sizes.
+/// side never below the least tap area, as every tile is a tap target, and twice as long at accessibility text sizes.
 struct MediaGridMetrics: Hashable {
-    /// The least side of a tile.
+    /// The least side of a tile: at least ``HitArea/minimumSize``.
     let tileSide: CGFloat
     /// The space between tiles, across and down.
     let spacing: CGFloat
 
     /// A grid's metrics with `tokens` in `theme`.
     init(_ tokens: MediaGridTokens, in theme: ResolvedTheme) {
-        let side = TokenSafety.densityLength(
-            tokens.tileMinimumSide,
-            otherwise: (Self.standardSide * theme.density.scale).rounded(),
-            in: theme
+        let side = max(
+            TokenSafety.densityLength(
+                tokens.tileMinimumSide,
+                otherwise: (Self.standardSide * theme.density.scale).rounded(),
+                in: theme
+            ),
+            HitArea.minimumSize
         )
         tileSide = theme.stacksContent ? side * 2 : side
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xxSmall)

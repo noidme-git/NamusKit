@@ -10,7 +10,8 @@ import SwiftUI
 /// ``HitArea/minimumSize`` on a side, the side ``ThumbnailStripLook/side(_:in:)`` gives, so the picture drawn is the
 /// area it takes taps over: the scroll view cuts taps at its edges, and an area grown past a picture would overlap its
 /// neighbour's. When the picture showing changes, the strip scrolls the least it can to show it whole, in the theme's
-/// standard motion, as a carousel moves to its page.
+/// standard motion, as a carousel moves to its page. It builds the pictures near the screen as it scrolls, so a strip
+/// of a conversation's hundreds of items loads the few in view, not every one it's given.
 ///
 /// VoiceOver reads each picture as one button, as ``GalleryItemReading`` reads a photo or a video, by its kind, then
 /// its image's label, why it doesn't show yet and a video's length, then its place among them: "Photo, Front of the
@@ -41,7 +42,7 @@ struct ThumbnailRow: View {
         let shown = ThumbnailStripLook.shownID(selection, in: items)
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                HStack(spacing: spacing) {
+                LazyHStack(spacing: spacing) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         ThumbnailStripButton(
                             item: item,
@@ -55,6 +56,8 @@ struct ThumbnailRow: View {
                     }
                 }
             }
+            // As tall as its pictures: a lazy row measures only those it has built, so it says its height itself.
+            .frame(height: side)
             .scrollIndicators(.hidden)
             .onAppear {
                 if let shown {

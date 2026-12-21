@@ -26,6 +26,25 @@ struct MatchBreakdownTests {
         #expect(Look.counts([]) == Look.Counts(matching: 0, total: 0))
     }
 
+    @Test("It takes its title as a key, a resource, a string or a text, and draws the same title from each")
+    func titles() throws {
+        let titled = try [
+            MatchBreakdown("Your preferences", criteria: Self.criteria),
+            MatchBreakdown(LocalizedStringResource("Your preferences"), criteria: Self.criteria),
+            MatchBreakdown(String("Your preferences"), criteria: Self.criteria),
+            MatchBreakdown(Text(verbatim: "Your preferences"), criteria: Self.criteria)
+        ].map { try ScriptDrawing.draw($0, textSize: .large, width: 340) }
+        let other = try ScriptDrawing.draw(
+            MatchBreakdown(Text(verbatim: "Their preferences"), criteria: Self.criteria),
+            textSize: .large,
+            width: 340
+        )
+        #expect(ScriptDrawing.differ(titled[3], other), "the drawing shows the title")
+        for index in titled.indices.dropLast() {
+            #expect(ScriptDrawing.differ(titled[index], titled[3]) == false, "initialiser \(index) draws the same")
+        }
+    }
+
     @Test("Each criterion says how it matches by its shape, in words to VoiceOver, and in success's colour for a match")
     func marks() {
         let matches = MatchBreakdown.Match.allCases

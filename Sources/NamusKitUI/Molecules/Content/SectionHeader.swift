@@ -23,10 +23,10 @@ import SwiftUI
 /// words, which Voice Control answers to; a template that reads its sections' headers as headings leaves this one as
 /// it is, so the action isn't read as one. Hardware keyboards and Full Keyboard Access reach the action, which shows
 /// the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. Disabled, the action's words turn to
-/// the secondary text colour.
+/// the secondary text colour, and it doesn't run, however it's asked.
 ///
-/// It writes to the log under "ui.section-header", at info, each tap on its action; never its title or the action's
-/// words.
+/// It writes to the log under "ui.section-header", at info, each tap on its action, and each activation of it by
+/// VoiceOver, Voice Control or Full Keyboard Access, which runs as a tap does; never its title or the action's words.
 ///
 /// Don't use it inside a `List` section: give the section a header there, which the system styles. Don't make the title
 /// a button: put what it opens in the action.
@@ -126,6 +126,7 @@ public struct SectionHeader: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
     @AccessibilityFocusState private var isHeadingFocused: Bool
 
@@ -151,16 +152,24 @@ public struct SectionHeader: View {
             .viewAccessibility(SectionHeaderLook.titleAccessibility)
             .accessibilityFocused($isHeadingFocused)
             if let actionTitle, let action {
-                Button {
+                let isEnabled = isEnabled
+                let accessibility = SectionHeaderLook.actionAccessibility(title: actionTitle, name: actionName)
+                let run = {
                     Self.perform(action, events: SectionHeaderEvents(log: log))
                     if focusesHeadingAfterAction {
                         isHeadingFocused = true
                     }
-                } label: {
+                }
+                Button(action: run) {
                     actionTitle
                 }
                 .buttonStyle(TextButtonStyle(tone: tokens.resolvedActionTone))
-                .viewAccessibility(SectionHeaderLook.actionAccessibility(title: actionTitle, name: actionName))
+                .viewAccessibility(accessibility) { (_: SectionHeaderLook.Action) in
+                    // A disabled action never runs, however it's asked.
+                    if isEnabled {
+                        run()
+                    }
+                }
             }
         }
         .textMarkRoom()
@@ -181,11 +190,23 @@ enum SectionHeaderLook {
 
     /// What VoiceOver and Voice Control know the action by besides its words, `title`: nothing more where it has no
     /// `name`; else VoiceOver reads `name` in their place, saying what the action acts on, "Clear Colour", and Voice
-    /// Control answers to the words it shows first, then to `name`. One value either way, so the button keeps its
-    /// identity.
+    /// Control answers to the words it shows first, then to `name`. Activating it, as VoiceOver's double tap, Voice
+    /// Control's "Tap" and Full Keyboard Access do, runs ``Action/run``: the header's own tap, so it's written alike.
+    /// One value either way, so the button keeps its identity.
     static func actionAccessibility(title: Text, name: Text?) -> ViewAccessibility {
-        guard let name else { return ViewAccessibility() }
-        return ViewAccessibility(label: .words(.given(name)), inputLabels: [.given(title), .given(name)])
+        let activation = ViewAccessibility.ActionValue(Action.run)
+        guard let name else { return ViewAccessibility(activation: activation) }
+        return ViewAccessibility(
+            label: .words(.given(name)),
+            activation: activation,
+            inputLabels: [.given(title), .given(name)]
+        )
+    }
+
+    /// What activating a section header's action asks for, through VoiceOver, Voice Control or Full Keyboard Access.
+    enum Action: Hashable, Sendable {
+        /// Run the action as a tap does: written, then the app's action.
+        case run
     }
 }
 

@@ -233,6 +233,35 @@
         }
       }
     },
+    "%@ must match" : {
+      "comment" : "Another name Voice Control answers to for the Must match switch under one preference in a form of preferences, starting with that preference's title, such as Age must match.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ must match"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ मेल खाना ज़रूरी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ பொருந்த வேண்டும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ సరిపోలాలి"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "comment" : "A part of a whole, each already written as the language writes it: how many options are chosen of the most that may be, beside a group of chips, a long list people search or a list of people, such as 3 of 5; or VoiceOver's value for the slider under a video or a piece of audio, where it's playing of its whole length, such as 12 seconds of 1 minute, 2 seconds.",
       "localizations" : {
@@ -1981,30 +2010,118 @@
       }
     },
     "%lld of %lld match" : {
-      "comment" : "Under the title of a breakdown of how well something matches what a person asked for, such as a profile against their partner preferences: how many of the criteria match, then how many there are. Use %1$lld and %2$lld to change their order.",
+      "comment" : "Under the title of a breakdown of how well something matches what a person asked for, such as a profile against their partner preferences: how many of the criteria match, then how many there are, such as 7 of 9 match. Translators may put the numbers in the order the language reads them. The one form is for a single criterion that matches.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld of %lld match"
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg of %2$lld matches"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg of %2$lld match"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld में से %1$lld मेल खाते हैं"
+            "value" : "%2$lld में से %1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg मेल खाता है"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg मेल खाते हैं"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld-இல் %1$lld பொருந்துகின்றன"
+            "value" : "%2$lld-இல் %1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg பொருந்துகிறது"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg பொருந்துகின்றன"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో %1$lld సరిపోలాయి"
+            "value" : "%2$lld లో %1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg సరిపోలింది"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg సరిపోలాయి"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -6199,13 +6316,13 @@
         }
       }
     },
-    "Hide From Others" : {
+    "Hide from Others" : {
       "comment" : "A menu item on a photo on a person's profile: other people no longer see it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide From Others"
+            "value" : "Hide from Others"
           }
         },
         "hi" : {
@@ -10592,6 +10709,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "షేర్ చేయండి"
+          }
+        }
+      }
+    },
+    "Share %@" : {
+      "comment" : "VoiceOver's name for the button on the card of a collection of saved things, such as a wishlist, that shares the collection with other people: Share, a verb, then the collection's name, such as Share Birthday ideas.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ शेयर करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ஐப் பகிர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ను షేర్ చేయండి"
           }
         }
       }

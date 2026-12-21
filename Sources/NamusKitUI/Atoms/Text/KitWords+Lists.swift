@@ -32,10 +32,11 @@ extension KitWords {
         )
     }
 
-    /// "12 items": how many things a collection or a shelf of cards holds, in the form the language gives that number.
+    /// "12 items": how many things a collection or a shelf of cards holds, in the form the language gives that number;
+    /// "0 items" for a count below none, which nothing holds.
     static func items(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
-            "\(count) items",
+            "\(max(count, 0)) items",
             bundle: #bundle,
             comment: """
                 How many things something holds, such as 12 items: under the name of a collection of saved things, \

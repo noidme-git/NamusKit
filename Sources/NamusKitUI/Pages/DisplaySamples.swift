@@ -2,7 +2,9 @@ import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
 /// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
-/// an order's line chosen to return, and a review's row.
+/// an order's lines to choose the returns from, a review's row, a list of offers, a question's row with its top
+/// answer, the tiles of categories, the cards of saved collections, shelves of products, a shop's aisles beside what
+/// each holds, and one product's offers from several providers.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -40,6 +42,16 @@ enum DisplaySample: String, CaseIterable {
     case cartRowChoosing
     case reviewRow
     case reviewRowReported
+    case promotionList
+    case questionAnswerRow
+    case categoryTile
+    case collectionCard
+    case shelf
+    case shelfLoading
+    case shelfFailed
+    case railSplit
+    case listingRow
+    case listingRowOutOfStock
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -288,7 +300,7 @@ struct DisplaySampleView: View {
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
         case .cartRowChoosing:
-            CartRow(choosing: Self.cartLine, isSelected: .constant(true))
+            ReturnLinesSample()
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
         case .reviewRow:
@@ -298,6 +310,35 @@ struct DisplaySampleView: View {
         case .reviewRowReported:
             ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
                 .frame(width: Self.barWidth)
+        case .promotionList:
+            PromotionList(String("Offers"), promotions: Self.offers)
+                .frame(width: Self.sectionWidth)
+        case .questionAnswerRow:
+            QuestionAnswerRow(
+                Self.question,
+                isHelpful: .constant(true),
+                onSeeAllAnswers: {},
+                onAnswer: {},
+                onReport: {}
+            )
+            .frame(width: Self.sectionWidth)
+        case .categoryTile:
+            // The first tile the category shown; the pictures placeholders, as while they load.
+            HStack(alignment: .top) {
+                CategoryTile(String("Shoes"), image: nil, isSelected: true) {}
+                CategoryTile(String("Home and kitchen"), image: nil) {}
+                CategoryTile(String("Books"), image: nil) {}
+            }
+            .frame(width: Self.sectionWidth)
+        case .collectionCard:
+            // A shared list with Share, and a private one with no covers yet, which shows the placeholder.
+            HStack(alignment: .top) {
+                CollectionCard(String("Birthday ideas"), count: 12, covers: [], isShared: true) {} onShare: {}
+                CollectionCard(String("Kitchen"), count: 1, covers: []) {}
+            }
+            .frame(width: Self.sectionWidth)
+        case .shelf, .shelfLoading, .shelfFailed, .railSplit, .listingRow, .listingRowOutOfStock:
+            shelfOrRow(sample)
         }
     }
 }
@@ -378,6 +419,33 @@ private struct CartRowSample: View {
 
     var body: some View {
         CartRow(DisplaySampleView.cartLine, quantity: $quantity, onSaveForLater: {}, onRemove: {})
+    }
+}
+
+/// An order's lines in a group a person chooses the ones to return from, the shirt chosen and the trousers past their
+/// window, as an app's state would hold them.
+private struct ReturnLinesSample: View {
+    /// Trousers bought in the shirt's order, past the window for returning them.
+    static let closedLine = CartLine(
+        id: "sample-line-closed",
+        title: Text(verbatim: "Linen trousers"),
+        details: Text(verbatim: "Sand, 32"),
+        image: ImageReference(id: "sample-photo"),
+        price: Price(amount: 1_299, currencyCode: "INR")
+    )
+
+    @State private var returned: Set<CartLine.ID> = [DisplaySampleView.cartLine.id]
+
+    var body: some View {
+        ChoiceGroup(
+            String("Items to return"),
+            options: [DisplaySampleView.cartLine, Self.closedLine],
+            selection: $returned
+        ) { line in
+            CartRow(line)
+        } disabledReason: { line in
+            line.id == Self.closedLine.id ? Text(verbatim: "Return window closed on 3 Dec") : nil
+        }
     }
 }
 

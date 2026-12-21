@@ -10,7 +10,10 @@ import SwiftUI
 /// A tap on the slot that adds runs the app's `onAdd`, such as showing the photo picker, and the app appends what was
 /// chosen. Each photo's upload shows over it until it's complete, with a ring while it moves and Try Again once it
 /// fails; `onRetry` gets the photo's identifier to start it again. Stopping an upload takes the photo out, as Remove
-/// does: the app stops an upload when its photo leaves the binding.
+/// does: the app stops an upload when its photo leaves the binding. Remove, from the menu or from VoiceOver's actions,
+/// takes a photo out at once, without asking first; so that one tap never loses a photo for good, keep the photos as
+/// they were and offer Undo, such as a ``Toast`` with an Undo action that puts them back, and delete what the app
+/// saved of the photo only once that Undo has gone. A photo dragged from one grid is taken only by that grid.
 ///
 /// ```swift
 /// PhotoSlotGrid($draft.photos, maximum: 6, offersConcealing: true) {
@@ -22,9 +25,9 @@ import SwiftUI
 ///
 /// - States: no photos; some, the first marked Main; full, with no slot that adds; a photo uploading, failed or
 ///   stopped; a photo hidden from others.
-/// - Interactions: a tap on a photo opens its menu: Make Main Photo, Move Earlier, Move Later, Hide From Others or
-///   Show to Others, Try Again after a failed upload, and Remove. A photo dragged onto another takes its place. A tap
-///   on the slot that adds runs `onAdd`.
+/// - Interactions: a tap on a photo opens its menu: Make Main Photo, Move Earlier, Move Later, Hide from Others or
+///   Show to Others, Try Again after a failed upload, and Remove. A photo dragged onto another in the same grid takes
+///   its place. A tap on the slot that adds runs `onAdd`.
 ///
 /// VoiceOver reads each photo as a button, "Photo", with its place, whether it's the main one and whether it's hidden
 /// from others, as "Photo, 1 of 4, Main"; its menu's actions are offered by name in the Actions rotor, so moving a
@@ -107,6 +110,8 @@ public struct PhotoSlotGrid: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// The name the grid's dragged photos carry, so no other grid takes them.
+    @State private var dragScope = PhotoSlotGridLook.newDragScope()
 
     /// The grid.
     public var body: some View {
@@ -164,10 +169,10 @@ public struct PhotoSlotGrid: View {
                 .viewAccessibility(accessibility) { (action: PhotoSlotGridLook.Action) in
                     perform(action, on: photo.id, events: events)
                 }
-                .draggable(PhotoSlotGridLook.dragItem(at: index))
+                .draggable(PhotoSlotGridLook.dragItem(at: index, scope: dragScope))
                 .dropDestination(for: String.self) { items, _ in
                     // Whether it moved a photo is for the grid's tests; the drop's session needs no answer.
-                    _ = PhotoSlotGridLook.drop(items, onto: index, photos: $photos, events: events)
+                    _ = PhotoSlotGridLook.drop(items, scope: dragScope, onto: index, photos: $photos, events: events)
                 }
             PhotoSlotMarks(isMain: isMain, isConcealed: photo.isConcealed, padding: metrics.spacing)
                 .allowsHitTesting(false)

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components for what people share or check with each other: a place, a contact
-/// someone shared, a document, a poll, a location shared once or live, and a security code two people compare.
+/// someone shared, a document, a poll, alone and in the person's own bubble, a location shared once or live, and a
+/// security code two people compare.
 enum ShareSample: String, CaseIterable {
     case placeRow
     case placeRowCurrentLocation
@@ -15,6 +16,7 @@ enum ShareSample: String, CaseIterable {
     case fileCardOnDevice
     case pollCard
     case pollCardResults
+    case pollCardInBubble
     case locationCard
     case locationCardLive
 }
@@ -43,8 +45,10 @@ struct ShareSampleView: View {
         snapshot: ImageReference(id: "corner-cafe-map")
     )
 
-    /// Who voted for the station, beside its row.
+    /// Who voted for the station, under its row.
     private static let voters = [Avatar("Asha Rao", size: .small), Avatar("Ravi Kumar", size: .small)]
+    /// Monday, 30 November 2026, 00:53 UTC: when the poll in a bubble was sent, fixed so its time draws the same.
+    private static let sent = Date(timeIntervalSince1970: 1_796_000_000)
 
     /// Two options, with their votes and the person's choice where the results show.
     static func pollOptions(hasResults: Bool) -> [PollOption] {
@@ -110,6 +114,20 @@ struct ShareSampleView: View {
                 onVote: Self.vote,
                 onViewVotes: hasResults ? Self.nothing : nil
             )
+            .frame(width: Self.width)
+        case .pollCardInBubble:
+            Bubble(side: .trailing, date: Self.sent, status: .read) {
+                PollCard(
+                    Self.pollQuestion,
+                    options: Self.pollOptions(hasResults: true),
+                    total: 4,
+                    allowsMultiple: true,
+                    voters: ["station": Self.voters],
+                    on: .outgoingBubble,
+                    onVote: Self.vote,
+                    onViewVotes: Self.nothing
+                )
+            }
             .frame(width: Self.width)
         case .locationCard:
             LocationCard(Self.place, onOpen: Self.nothing)

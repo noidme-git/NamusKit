@@ -245,8 +245,26 @@ extension AccessibilityCoverageTests {
             // Each facet under its heading, then the bar's group: Clear all and Show 128 results.
             .element(ActionBarLook.accessibility)
         case .preferenceForm:
-            // Each facet under its heading, then its Must match switch with the hint of what it does.
-            .element(PreferenceFormLook.mustMatchAccessibility)
+            // Each facet under its heading, then its Must match switch, named with the facet's title, with the hint of
+            // what it does.
+            .element(PreferenceFormLook.mustMatchAccessibility(facet: Text(verbatim: "Rating")))
+        case .slotPicker:
+            // The days a group named by the title, then the shown day's windows a group named by the day: toggles.
+            .element(ChipGroupLook.accessibility(title: Text(verbatim: "Delivery slot")))
+        case .installmentPlanPicker:
+            // A choice group named by the title; each plan one button, read whole, selected while it's chosen.
+            .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Pay in installments")))
+        case .storedBalanceRow:
+            // One toggle, read by the balance's name and all its lines, selected while it's on.
+            .element(SelectionMarkToggleLook.accessibility(isOn: true))
+        case .storedBalanceRowUnavailable:
+            // One toggle, its lines read as its label and the app's reason as its value.
+            .element(
+                StoredBalanceRowLook.accessibility(
+                    reason: Text(verbatim: "Can't be used with pay on delivery"),
+                    isUpdating: false
+                )
+            )
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -320,11 +338,44 @@ extension AccessibilityCoverageTests {
             // A group: the words as one element, then the stepper, then each button as its own.
             .element(CartRowLook.wordsAccessibility)
         case .cartRowChoosing:
-            // One button joining the row's words, selected while the line is chosen.
-            .element(SelectableRowLook.accessibility(isSelecting: true, isSelected: true))
+            // Each line is a choice group's row: one button, its words then any reason, selected while it's chosen.
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)
+        case .promotionList:
+            // The title a heading with Show all; each offer one element, then its code's copy button, then View terms.
+            .element(PromotionListLook.offerAccessibility)
+        case .questionAnswerRow:
+            // The question and its day one heading; then the answer, the badge, the count, Helpful and the buttons.
+            .element(QuestionAnswerRowLook.questionAccessibility)
+        case .categoryTile:
+            // Each tile one button read by its title; the first selected, as the category shown.
+            .element(CategoryTileLook.accessibility(isSelected: true))
+        case .collectionCard:
+            // Each card one button read by its words, its covers left out; Share a button of its own.
+            .element(
+                CollectionCardLook.cardAccessibility(title: Text(verbatim: "Birthday ideas"), count: 12, isShared: true)
+            )
+        case .shelf:
+            // The title a heading with See all; then the cards a group named by the title, with how many it holds,
+            // each card read as it reads anywhere.
+            .element(ShelfLook.cardsAccessibility(title: Text(verbatim: "Picks for you"), count: 5))
+        case .shelfLoading:
+            // The title a heading; then the placeholder cards one Loading element.
+            .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .shelfFailed:
+            // The title a heading; then the app's line and Try Again, which the system reads as words and a button.
+            .element(SectionHeaderLook.titleAccessibility)
+        case .railSplit:
+            // The rail first, each entry a button with its place, the chosen one selected; then the pane's parts.
+            .element(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true))
+        case .listingRow:
+            // One button, read by the offer's words in order, that opens the provider and offers the app's add.
+            .element(ListingRowLook.accessibility(addTitle: Self.addToCart, canAdd: true, isAdding: false))
+        case .listingRowOutOfStock:
+            // One button that opens the provider, with no add to offer.
+            .element(ListingRowLook.accessibility(addTitle: Self.addToCart, canAdd: false, isAdding: false))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -332,7 +383,7 @@ extension AccessibilityCoverageTests {
     /// A poll option's row for `option`, with `share` of the votes once the results show: one button.
     private static func poll(_ option: PollOption, share: Double?) -> Reading {
         .control(
-            name: PollOptionRowLook.accessibility(option: option, share: share),
+            name: PollOptionRowLook.accessibility(option: option, share: share, isClosed: false),
             target: ButtonChromeLook.labelAccessibility
         )
     }

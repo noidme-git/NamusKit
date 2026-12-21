@@ -100,9 +100,16 @@ enum CartRowLook {
 
     /// What VoiceOver hears of the photo, whose load is at `stage`: nothing, since the name says what it is, unless
     /// its load failed, where its "Couldn't load" button, which tries again, stays an element of its own, read after
-    /// the row's controls.
-    static func photoAccessibility(_ stage: LoadedImageStage) -> ViewAccessibility {
-        stage == .failed ? ViewAccessibility(sortPriority: -1) : .hidden
+    /// the row's controls. A line of an order, `isOrdered`, has no such button: nothing, whatever the stage.
+    static func photoAccessibility(_ stage: LoadedImageStage, isOrdered: Bool) -> ViewAccessibility {
+        stage == .failed && !isOrdered ? ViewAccessibility(sortPriority: -1) : .hidden
+    }
+
+    /// What a photo that failed to load shows: in the cart or saved, a button that tries again; on a line of an
+    /// order, `isOrdered`, which may be what a ``ChoiceGroup`` row's button shows, the failed placeholder alone, so
+    /// the row's button keeps every tap.
+    static func photoFailure(isOrdered: Bool) -> LoadedImageFailure {
+        isOrdered ? .placeholder : .retry
     }
 
     /// The name of `action`, as its button says it.
@@ -196,10 +203,10 @@ enum CartRowLook {
     }
 }
 
-/// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart,
-/// removing it, or choosing it or unchoosing it among an order's lines, with the line's identifier redacted; a line
-/// shown that can't be bought, and a price shown that changed. Never the product's name, its options, its price or its
-/// identifier as it is; its stepper writes the quantity's changes.
+/// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart
+/// or removing it, with the line's identifier redacted; a line shown that can't be bought, and a price shown that
+/// changed. Never the product's name, its options, its price or its identifier as it is; its stepper writes the
+/// quantity's changes.
 struct CartRowEvents {
     private let log: Log
 
@@ -224,11 +231,6 @@ struct CartRowEvents {
     /// A person removed the line `id`, with its button or the stepper's trash.
     func removed(id: String) {
         log.info("removed item=\(redacted: id)")
-    }
-
-    /// A person chose the line `id` among an order's lines, or unchose it: `isOn`, whether it's chosen now.
-    func chosen(isOn: Bool, id: String) {
-        log.info("chosen isOn=\(isOn) item=\(redacted: id)")
     }
 
     /// A line shows that can't be bought, with its `status`: sold out or not sold here.
