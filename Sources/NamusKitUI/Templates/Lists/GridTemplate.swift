@@ -15,7 +15,10 @@ import SwiftUI
 ///   empty or failed, it leads what shows in their place at those sizes, the placeholder cards or the app's empty or
 ///   failure content, scrolling with it, so people can always reach what they filter by.
 /// - `modules`: the app's content above the cards, each of its views a module of its own, such as a carousel, shelves
-///   and tiles: stacked under the filters, above the header, a group's space apart, scrolling with the cards.
+///   and tiles: stacked under the filters, above the header, a group's space apart, scrolling with the cards. They
+///   belong to the cards and show with them, loaded or offline; while loading, empty or failed, what shows in the
+///   cards' place stands for the modules too, so content the app keeps over its empty or failure content, such as a
+///   banner, goes in `empty` or `failure`.
 /// - `header`: a line that scrolls with the cards, right above them, such as how many results there are.
 /// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does.
 /// - `empty` and `failure`: the app's content for nothing to show and for a failure, usually an ``EmptyState``.
@@ -87,8 +90,8 @@ public struct GridTemplate<
     ///   - items: The cards.
     ///   - filters: A pinned bar above the cards; at accessibility text sizes, at the top of the cards or of what shows
     ///     in their place, scrolling. None by default.
-    ///   - modules: The app's content above the cards, each of its views a module of its own, a group's space apart.
-    ///     None by default.
+    ///   - modules: The app's content above the cards, each of its views a module of its own, a group's space apart,
+    ///     shown with the cards, loaded or offline, and never in their place. None by default.
     ///   - header: A line that scrolls with the cards, right above them. None by default.
     ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
     ///   - empty: What shows when there are no cards. Nothing by default.

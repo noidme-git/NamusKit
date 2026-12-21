@@ -95,6 +95,28 @@ extension GridTemplateTests {
         #expect(cards.lowerBound - second.upperBound - 1 == space)
     }
 
+    @Test("Modules show with the cards, loaded or offline, never in their place: loading, empty or failed")
+    func modulesShowWithTheCards() throws {
+        func showsModule(_ phase: ContentPhase) throws -> Bool {
+            let grid = GridTemplate(phase: phase) {
+                TemplateDrawing.bar(ComponentDirection.red, height: 40)
+            } modules: {
+                TemplateDrawing.bar(ComponentDirection.blue, height: 60)
+            } empty: {
+                TemplateDrawing.bar(Self.magenta, height: 40)
+            } failure: {
+                TemplateDrawing.bar(Self.magenta, height: 40)
+            }
+            .frame(width: 390, height: 640)
+            return try TemplateDrawing.draw(grid).rowSpan(showing: ComponentDirection.blue) != nil
+        }
+        #expect(try showsModule(.loaded))
+        #expect(try showsModule(.offline(lastUpdated: nil)))
+        #expect(try !showsModule(.loading))
+        #expect(try !showsModule(.empty), "the app's empty content alone")
+        #expect(try !showsModule(.failed), "the app's failure content alone")
+    }
+
     @Test("Each module is written once at debug, by its index, as it first comes into view; never one out of view")
     func modulesWrittenOnce() async {
         let sink = InMemoryLogSink()
