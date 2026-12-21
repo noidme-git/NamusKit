@@ -7,27 +7,38 @@ enum FindBarLook {
     struct Position: Hashable, Sendable {
         /// The match shown, from 0, within the matches; 0 while there are none.
         let current: Int
-        /// How many matches there are, never below 0.
-        let total: Int
+        /// How many matches there are, never below 0; nil while the app is still searching.
+        let total: Int?
         /// Whether the field holds words.
         let hasWords: Bool
 
         /// The position the app gives: `current` kept within the `total` matches, and a total below 0 read as none.
-        init(current: Int, total: Int, hasWords: Bool) {
-            self.total = max(total, 0)
-            self.current = self.total > 0 ? min(max(current, 0), self.total - 1) : 0
+        init(current: Int, total: Int?, hasWords: Bool) {
+            let total = total.map { max($0, 0) }
+            self.total = total
+            self.current = if let total, total > 0 { min(max(current, 0), total - 1) } else { 0 }
             self.hasWords = hasWords
         }
 
         /// Whether there's a match before the one shown, which the up button goes to.
         var hasPrevious: Bool {
-            total > 0 && current > 0
+            (total ?? 0) > 0 && current > 0
         }
 
         /// Whether there's a match after the one shown, which the down button and Return go to.
         var hasNext: Bool {
-            total > 0 && current < total - 1
+            guard let total else { return false }
+            return total > 0 && current < total - 1
         }
+    }
+
+    /// What a person searched for and where the bar stands: the field's words, which the bar keeps to itself and never
+    /// writes, and the position they found; a change of either is what the bar announces.
+    struct Search: Hashable, Sendable {
+        /// The field's words.
+        let words: String
+        /// Where the bar stands among what they found.
+        let position: Position
     }
 
     /// How many matches there are, in bands, as the log writes it: never the exact count of what the words found.
@@ -40,9 +51,15 @@ enum FindBarLook {
         case few
         /// 10 or more.
         case many
+        /// The app hasn't counted them yet: it's still searching.
+        case searching
 
-        /// The band of `total` matches.
-        init(_ total: Int) {
+        /// The band of `total` matches; ``searching`` while there's no count.
+        init(_ total: Int?) {
+            guard let total else {
+                self = .searching
+                return
+            }
             switch total {
             case ...0: self = .none
             case 1: self = .one
@@ -78,6 +95,10 @@ enum FindBarLook {
 
     /// How the position looks: the secondary role, with digits of one width, so "9 of 12" doesn't jump at "10 of 12".
     static let positionLook = TextLook(.secondary, usesMonospacedDigits: true)
+
+    /// How long typing rests before the bar announces what the words found: a second, so a person who types hears the
+    /// count the words settled on, not one for each key.
+    static let typingSettles: Duration = .seconds(1)
 
     /// What the field shows until people type, unless the app gives its own words.
     static let promptWords = LocalizedStringResource(
@@ -123,17 +144,17 @@ enum FindBarLook {
     }
 
     /// What the bar shows of where it stands: "2 of 12", "No results" where the words find nothing, and nothing while
-    /// the field is empty.
+    /// the field is empty or the app searches.
     static func shownWords(_ position: Position) -> LocalizedStringResource? {
-        guard position.hasWords else { return nil }
-        return position.total > 0 ? PositionWords.ofTotal(position.current + 1, position.total) : KitWords.nothingFound
+        guard position.hasWords, let total = position.total else { return nil }
+        return total > 0 ? PositionWords.ofTotal(position.current + 1, total) : KitWords.nothingFound
     }
 
     /// What VoiceOver reads and announces of where the bar stands: "Result 2 of 12", "No results", or nothing while
-    /// the field is empty.
+    /// the field is empty or the app searches.
     static func spokenWords(_ position: Position) -> LocalizedStringResource? {
-        guard position.hasWords else { return nil }
-        return position.total > 0 ? resultWords(position.current + 1, of: position.total) : KitWords.nothingFound
+        guard position.hasWords, let total = position.total else { return nil }
+        return total > 0 ? resultWords(position.current + 1, of: total) : KitWords.nothingFound
     }
 
     /// What VoiceOver hears of the position the bar shows: one element, read in words, never as bare numbers.
@@ -149,20 +170,58 @@ enum FindBarLook {
     }
 
     /// What the down button and Return do: write it, with how it was asked for, then run the app's `onNext`, where
-    /// there's a match after. Return at the last match does nothing.
-    static func next(_ position: Position, source: StepSource, events: FindBarEvents, onNext: () -> Void) {
-        guard position.hasNext else { return }
+    /// there's a match after: true where it did. At the last match, nothing.
+    @discardableResult
+    static func next(_ position: Position, source: StepSource, events: FindBarEvents, onNext: () -> Void) -> Bool {
+        guard position.hasNext else { return false }
         events.nextTapped(source: source)
         onNext()
+        return true
     }
 
-    /// What a change of position does: announces where the bar now stands, in `locale` through `announcer`, while
-    /// there are words, so VoiceOver hears it without moving there.
+    /// What Return does: goes to the match after, as the down button does, which is heard as a step; where there's
+    /// none to go to, runs `announce` with where the bar stands, at once, without waiting for typing to rest.
+    static func submit(
+        _ position: Position,
+        events: FindBarEvents,
+        onNext: () -> Void,
+        announce: (Position) -> Void
+    ) {
+        if !next(position, source: .returnKey, events: events, onNext: onNext) {
+            announce(position)
+        }
+    }
+
+    /// Whether going from `old` to `new` is a step: the same words and the same count, another match shown, as the
+    /// buttons, Return and the keyboard's shortcuts make. A step is announced at once, anything else once typing rests.
+    static func isStep(from old: Search, to new: Search) -> Bool {
+        old.words == new.words
+            && old.position.total != nil
+            && old.position.total == new.position.total
+            && old.position.current != new.position.current
+    }
+
+    /// Waits on `stopwatch` for typing to rest, ``typingSettles``: true once it has, false where the wait was
+    /// cancelled, as it is when the person types again first.
+    static func settles(stopwatch: Stopwatch) async -> Bool {
+        do {
+            try await stopwatch.sleep(for: typingSettles)
+            return !Task.isCancelled
+        } catch {
+            return false
+        }
+    }
+
+    /// Announces where the bar stands at `position`, in `locale` through `announcer`, so VoiceOver hears it without
+    /// moving there: "Result 2 of 12" or "No results"; nothing while the field is empty or the app searches. True where
+    /// it said anything.
     @MainActor
-    static func announce(from old: Position, to new: Position, locale: Locale, announcer: Announcer) {
-        guard new != old, var words = spokenWords(new) else { return }
+    @discardableResult
+    static func announce(_ position: Position, locale: Locale, announcer: Announcer) -> Bool {
+        guard var words = spokenWords(position) else { return false }
         words.locale = locale
         announcer.announce(String(localized: words))
+        return true
     }
 }
 

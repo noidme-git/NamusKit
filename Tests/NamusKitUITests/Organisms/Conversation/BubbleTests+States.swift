@@ -81,7 +81,7 @@ extension BubbleTests {
     func deleted() throws {
         #expect(String(localized: try #require(ContentKind.deleted.kitWords)) == "This message was deleted")
         let drawn = DrawnAccessibility(
-            Bubble(deletedOn: .leading, run: .first, date: Self.moment, sender: Self.sender).frame(width: 360)
+            Bubble.deleted(side: .leading, run: .first, date: Self.moment, sender: Self.sender).frame(width: 360)
         )
         #expect(drawn.applied.contains(BubbleLook.accessibility(offersRetry: false)))
         #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Reply") }
@@ -107,7 +107,7 @@ extension BubbleTests {
             Self.translated
             Self.photos
             Self.emoji
-            Bubble(deletedOn: .trailing, date: Self.moment)
+            Bubble.deleted(side: .trailing, date: Self.moment)
         }
         .frame(width: 360)
         .padding(20)
@@ -121,7 +121,7 @@ extension BubbleTests {
             VStack(spacing: 8) {
                 Self.translated
                 Self.emoji
-                Bubble(deletedOn: .leading, run: .first, date: Self.moment, sender: Self.sender)
+                Bubble.deleted(side: .leading, run: .first, date: Self.moment, sender: Self.sender)
             },
             textSize: textSize,
             width: ComponentScripts.narrowWidth
@@ -135,9 +135,9 @@ extension BubbleTests {
             run: .first,
             date: moment,
             sender: sender,
+            footer: Text(verbatim: "En la estación, junto al reloj"),
             onReply: {},
-            content: { Text(verbatim: words) },
-            footer: { Text(verbatim: "En la estación, junto al reloj") }
+            content: { Text(verbatim: words) }
         )
     }
 

@@ -42,10 +42,15 @@ extension DocumentationTests {
     }
 
     /// The kit's tokens types, each with the kit's types its documentation names in the sentence that ends "with
-    /// them", as in "``Chip`` and ``ChipToggleStyle`` draw with them": the components it styles, or none.
+    /// them", as in "``Chip`` and ``ChipToggleStyle`` draw with them": the components it styles, or none. A view
+    /// modifier is named by its symbol, as
+    /// ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)`` is, and counts where the kit declares it.
     static func tokensTypes() throws -> [String: [String]] {
         let files = try KitSources.files(withExtension: "swift")
         let kitTypes = Set(files.flatMap { KitSources.publicTypes(in: $0.text) })
+        let kitFunctions = Set(files.flatMap { file in
+            file.text.matches(of: /public func (\w+)/).map { String($0.output.1) }
+        })
         var tokens: [String: [String]] = [:]
         for file in files {
             let lines = file.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -57,9 +62,11 @@ extension DocumentationTests {
                     .map { $0.dropFirst(3).trimmingCharacters(in: .whitespaces) }
                     .joined(separator: " ")
                 let sentence = documentation.firstMatch(of: /([^.]*) with them/)?.output.1 ?? ""
-                tokens[String(declaration.output.1)] = sentence.matches(of: /``(\w+)``/)
+                let types = sentence.matches(of: /``(\w+)``/).map { String($0.output.1) }.filter(kitTypes.contains)
+                let modifiers = sentence.matches(of: /``SwiftUI\/View\/(\w+)\(/)
                     .map { String($0.output.1) }
-                    .filter(kitTypes.contains)
+                    .filter(kitFunctions.contains)
+                tokens[String(declaration.output.1)] = types + modifiers
             }
         }
         return tokens

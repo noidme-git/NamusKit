@@ -46,8 +46,8 @@ struct SearchSuggestionRowTests {
         #expect(log.written == [
             LogCoverageTests.Written(.info, "chosen kind=category index=0"),
             LogCoverageTests.Written(.info, "filled index=1"),
-            LogCoverageTests.Written(.info, "recentDeleted index=2 source=swipe"),
-            LogCoverageTests.Written(.info, "recentDeleted index=3 source=action")
+            LogCoverageTests.Written(.info, "recentDeleted index=2 source=gesture"),
+            LogCoverageTests.Written(.info, "recentDeleted index=3 source=accessibilityAction")
         ])
     }
 

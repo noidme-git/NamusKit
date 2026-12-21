@@ -157,7 +157,7 @@ public struct QuestionAnswerRow: View {
                     question: Text(verbatim: "Does it fit a 15-inch laptop?"),
                     topAnswer: Text(verbatim: "Yes, mine fits with room for its charger."),
                     answerCount: 4,
-                    helpfulCount: 12,
+                    otherHelpfulCount: 12,
                     date: .now,
                     answeredBy: .purchase
                 ),

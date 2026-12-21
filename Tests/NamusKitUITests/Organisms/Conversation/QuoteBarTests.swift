@@ -81,16 +81,19 @@ struct QuoteBarTests {
         #expect(!log.sink.entries.contains { $0.message.contains("Asha") || $0.message.contains("See you") })
     }
 
-    @Test("A thumbnail that fails to load says so in the bar's quote, whose Try Again loads it again")
+    /// Try Again was proven to load the thumbnail again, but not to be written: a retry that skipped the log's entry
+    /// left every test green.
+    @Test("A thumbnail that fails to load says so in the bar's quote; Try Again is written and loads it again")
     func failedThumbnail() async throws {
         let loader = FakeImageLoader(.failure)
+        let log = ComponentLog()
         let beach = ImageReference(id: "photo-3", accessibilityLabel: Text(verbatim: "A beach"))
         let quote = QuoteSummary(
             author: Text(verbatim: "Asha"),
             colorSeed: "asha-id",
             content: .available(kind: .photo, excerpt: Text(verbatim: "Sunset"), thumbnail: beach)
         )
-        let drawn = DrawnAccessibility(QuoteBar(quote, kind: .comment) {}.imageLoader(loader))
+        let drawn = DrawnAccessibility(QuoteBar(quote, kind: .comment) {}.imageLoader(loader).log(log.log))
         let failed = Self.reading(quote, .comment, thumbnail: LoadedImageReading(.failed, of: beach, hasLoader: true))
         for _ in 0..<20 where !drawn.applied.contains(failed) {
             await Task.yield()
@@ -108,6 +111,8 @@ struct QuoteBarTests {
             drawn.redraw()
         }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the thumbnail again")
+        let retries = log.sink.entries.filter { $0.category == LoadedImageEvents.category && $0.level == .info }
+        #expect(retries.map { LogCoverageTests.Written($0) } == [LogCoverageTests.Written(.info, "retryTapped")])
     }
 
     @Test(

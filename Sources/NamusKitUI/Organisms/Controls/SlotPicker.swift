@@ -5,13 +5,17 @@ import SwiftUI
 ///
 /// The app gives the windows, each a ``TimeSlot`` with its hours, how full it is in the app's own words and its fee;
 /// the picker groups them by the day they start on, in the person's calendar and time zone, earliest first. The days
-/// show as chips on one line that scrolls sideways, under the app's title, and the windows of the day shown as chips
-/// that wrap, each saying its hours, its fee ("Free" for none) and, where the app says few are left, its words. A full
-/// window's hours are struck through and followed by "Full", and it can't be chosen, so fullness never shows by colour
-/// alone. It shows the day of the chosen window first, else the first day a window can be booked on.
+/// show as chips on one line that scrolls sideways, under the app's title, each as its date, "Sun, 20 Dec", or in the
+/// app's words where `dayTitle` gives them, such as "Tomorrow"; and the windows of the day shown as chips that wrap,
+/// each saying its hours, its fee ("Free" for none) and, where the app says few are left, its words. A full window's
+/// hours are struck through and followed by "Full", and it can't be chosen, so fullness never shows by colour alone.
+/// It shows the day of the chosen window first, else the first day a window can be booked on, and scrolls that day's
+/// chip into view as it appears and as the day shown changes.
 ///
 /// ```swift
-/// SlotPicker("Delivery slot", slots: store.slots, selection: $slot)
+/// SlotPicker("Delivery slot", slots: store.slots, selection: $slot) { day in
+///     calendar.isDateInTomorrow(day) ? Text("Tomorrow") : nil
+/// }
 /// ```
 ///
 /// - States: available; limited, in the app's words; full; chosen.
@@ -19,10 +23,11 @@ import SwiftUI
 ///   it, as a chip group's one choice does.
 ///
 /// VoiceOver reads the days as a group named by the title, each a toggle, selected while it's shown; then the windows
-/// as a group named by the day, in full, each a toggle reading what its chip says, selected while it's chosen and
-/// dimmed where it's full: "Saturday, 20 December 2026", then "11:00 AM – 1:00 PM, 2 left". The chips start at the
-/// leading edge, so they mirror in right-to-left languages, and wrap at the largest text sizes. The space between the
-/// days and the windows comes from ``SlotPickerTokens``; the chips' look from ``ChipTokens``.
+/// as a group named by the day, in full or in the app's words, each a toggle reading what its chip says, selected
+/// while it's chosen and dimmed where it's full: "Sunday, 20 December 2026", then "11:00 AM – 1:00 PM, 2 left", or
+/// "9:00 – 11:00 AM, Full". The chips start at the leading edge, so they mirror in right-to-left languages, and wrap
+/// at the largest text sizes. The space between the days and the windows comes from ``SlotPickerTokens``; the chips'
+/// look from ``ChipTokens``.
 ///
 /// It writes to the log under "ui.slot-picker": at info the day a person shows and the window they choose, each by its
 /// place; at warning a full window chosen, as a person tries to or as the app's chosen window fills up. Never a
@@ -31,13 +36,15 @@ import SwiftUI
 /// Don't use it to pick any date and time: that's a date picker. It never makes up scarcity: a window is limited or
 /// full only as the app says.
 ///
-/// - Made of: two ``ChipGroup``s, the days on one line and the windows wrapping, with each fee as ``PriceText`` writes
-///   one and the words joined as ``SpokenList`` joins them.
+/// - Made of: two ``ChipGroup``s, the days on one line and the windows wrapping, a full window struck through as a chip
+///   group strikes an option that can't be had, with each fee as ``PriceText`` writes one and the words joined as
+///   ``SpokenList`` joins them.
 /// - Used by: an app's checkout, returns and pickups, and booking screens.
 public struct SlotPicker: View {
     private let title: Text
     private let slots: [TimeSlot]
     private let selection: Binding<TimeSlot.ID?>
+    private let dayTitle: (Date) -> Text?
 
     /// Creates a slot picker titled by a localized string from the app's main bundle.
     ///
@@ -45,27 +52,51 @@ public struct SlotPicker: View {
     ///   - titleKey: What's chosen, such as "Delivery slot".
     ///   - slots: The windows, in any order of days; each day's in the order to show them.
     ///   - selection: The identifier of the chosen window; nil for none.
-    public init(_ titleKey: LocalizedStringKey, slots: [TimeSlot], selection: Binding<TimeSlot.ID?>) {
-        self.init(Text(titleKey), slots: slots, selection: selection)
+    ///   - dayTitle: The app's words for a day, given the moment it starts in the person's calendar and time zone, such
+    ///     as "Today" or "Tomorrow": its chip shows them, and VoiceOver names its windows by them. Nil for its date,
+    ///     which every day shows by default.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        slots: [TimeSlot],
+        selection: Binding<TimeSlot.ID?>,
+        dayTitle: @escaping (Date) -> Text? = { _ in nil }
+    ) {
+        self.init(Text(titleKey), slots: slots, selection: selection, dayTitle: dayTitle)
     }
 
     /// Creates a slot picker titled by a localized string resource.
     @_disfavoredOverload
-    public init(_ titleResource: LocalizedStringResource, slots: [TimeSlot], selection: Binding<TimeSlot.ID?>) {
-        self.init(Text(titleResource), slots: slots, selection: selection)
+    public init(
+        _ titleResource: LocalizedStringResource,
+        slots: [TimeSlot],
+        selection: Binding<TimeSlot.ID?>,
+        dayTitle: @escaping (Date) -> Text? = { _ in nil }
+    ) {
+        self.init(Text(titleResource), slots: slots, selection: selection, dayTitle: dayTitle)
     }
 
     /// Creates a slot picker titled by a string shown as it is.
     @_disfavoredOverload
-    public init<Title: StringProtocol>(_ title: Title, slots: [TimeSlot], selection: Binding<TimeSlot.ID?>) {
-        self.init(Text(title), slots: slots, selection: selection)
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        slots: [TimeSlot],
+        selection: Binding<TimeSlot.ID?>,
+        dayTitle: @escaping (Date) -> Text? = { _ in nil }
+    ) {
+        self.init(Text(title), slots: slots, selection: selection, dayTitle: dayTitle)
     }
 
     /// Creates a slot picker titled by a `Text` you have formatted or styled.
-    public init(_ title: Text, slots: [TimeSlot], selection: Binding<TimeSlot.ID?>) {
+    public init(
+        _ title: Text,
+        slots: [TimeSlot],
+        selection: Binding<TimeSlot.ID?>,
+        dayTitle: @escaping (Date) -> Text? = { _ in nil }
+    ) {
         self.title = title
         self.slots = slots
         self.selection = selection
+        self.dayTitle = dayTitle
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -87,7 +118,8 @@ public struct SlotPicker: View {
                 options: days.map { day in
                     FilterFacet.Option(
                         id: day.id,
-                        title: Text(day.start, format: SlotPickerLook.dayStyle(calendar: zoned, timeZone: timeZone))
+                        title: dayTitle(day.start)
+                            ?? Text(day.start, format: SlotPickerLook.dayStyle(calendar: zoned, timeZone: timeZone))
                     )
                 },
                 selection: .single(dayChoice(in: days, shown: shown, events: events)),
@@ -107,10 +139,12 @@ public struct SlotPicker: View {
         }
     }
 
-    /// The windows of `day`, as chips that wrap, in a group VoiceOver names by the day in full.
+    /// The windows of `day`, as chips that wrap, the full ones struck through and followed by "Full", in a group
+    /// VoiceOver names by the day in full or in the app's words.
     private func windows(of day: SlotPickerLook.Day, calendar: Calendar, events: SlotPickerEvents) -> some View {
         ChipGroup(
-            title: Text(day.start, format: TimestampFormat.spokenDayStyle(calendar: calendar, timeZone: timeZone)),
+            title: dayTitle(day.start)
+                ?? Text(day.start, format: TimestampFormat.spokenDayStyle(calendar: calendar, timeZone: timeZone)),
             options: day.slots.map { index in
                 FilterFacet.Option(
                     id: slots[index].id,
@@ -125,7 +159,9 @@ public struct SlotPicker: View {
             }),
             layout: .wrapping,
             accessory: EmptyView(),
-            showsTitle: false
+            showsTitle: false,
+            unavailable: SlotPickerLook.fullWindows(of: day, in: slots),
+            unavailableWords: SlotPickerLook.fullWords
         )
     }
 

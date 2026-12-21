@@ -7,13 +7,13 @@ struct QuestionAnswerRowTests {
     typealias Written = LogCoverageTests.Written
     private typealias Look = QuestionAnswerRowLook
 
-    /// A question a buyer answered, with more answers behind it, that has helped twelve people.
+    /// A question a buyer answered, with more answers behind it, that has helped twelve other people.
     static let answered = QuestionSummary(
         id: "q-fit",
         question: Text(verbatim: "Does it fit a 15-inch laptop?"),
         topAnswer: Text(verbatim: "Yes, mine fits with room for its charger."),
         answerCount: 4,
-        helpfulCount: 12,
+        otherHelpfulCount: 12,
         date: Date(timeIntervalSince1970: 1_765_000_000),
         answeredBy: .purchase
     )
@@ -30,8 +30,20 @@ struct QuestionAnswerRowTests {
         #expect(Look.helpfulCount(of: Self.answered, isHelpful: false) == 12)
         #expect(Look.helpfulCount(of: Self.answered, isHelpful: true) == 13)
         var odd = Self.answered
-        odd.helpfulCount = -3
+        odd.otherHelpfulCount = -3
         #expect(Look.helpfulCount(of: odd, isHelpful: false) == 0)
+    }
+
+    /// The count was named as a total, so an app passed its server's, which already held the person reading once
+    /// they'd said the answer helped them, and the row counted them twice: 13 people for 12.
+    @Test("An app's total that holds the person reading, less them, shows that total with Helpful on and one fewer off")
+    func helpfulTotalWithTheReader() {
+        let helpfulVotes = 12
+        let isHelpfulToMe = true
+        var question = Self.answered
+        question.otherHelpfulCount = helpfulVotes - (isHelpfulToMe ? 1 : 0)
+        #expect(Look.helpfulCount(of: question, isHelpful: isHelpfulToMe) == helpfulVotes)
+        #expect(Look.helpfulCount(of: question, isHelpful: false) == helpfulVotes - 1)
     }
 
     @Test("What it offers: Helpful only on an answer; See all only where there are more answers than the one shown")

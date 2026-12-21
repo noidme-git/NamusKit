@@ -26,10 +26,10 @@ import SwiftUI
 ///   act.
 ///
 /// VoiceOver reads each row as one element: the check's name, the app's line, where it stands, then the action it
-/// offers, as a button where it acts; Voice Control answers to the check's name and to the action's words. The rows
-/// sit together on the card surface, each inset by the theme's spacing, at least the theme's row height, so a screen
-/// places the list as it is. At accessibility text sizes where it stands goes under the name, and every part starts at
-/// the leading edge, so the rows mirror in right-to-left languages.
+/// offers, as a button where it acts, which activating starts as a tap does; Voice Control answers to the check's name
+/// and to the action's words. The rows sit together on the card surface, each inset by the theme's spacing, at least
+/// the theme's row height, so a screen places the list as it is. At accessibility text sizes where it stands goes
+/// under the name, and every part starts at the leading edge, so the rows mirror in right-to-left languages.
 ///
 /// It writes to the log under "ui.verification-list": at debug, how many checks are verified out of how many as it
 /// appears and as that changes; at info, a tap to verify, with the kind's name for the kit's own kinds and only
@@ -120,14 +120,16 @@ public struct VerificationList: View {
     @ViewBuilder
     private func row(_ item: Item, events: VerificationListEvents) -> some View {
         if let action = VerificationListLook.actionWords(item.status) {
-            Button {
-                VerificationListLook.verify(item.kind, events: events, onVerify: onVerify)
-            } label: {
+            let verify = { VerificationListLook.verify(item.kind, events: events, onVerify: onVerify) }
+            let accessibility = VerificationListLook.actionAccessibility(title: item.title, action: action)
+            Button(action: verify) {
                 content(item, action: action)
                     .contentShape(.rect)
             }
             .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
-            .viewAccessibility(VerificationListLook.actionAccessibility(title: item.title, action: action))
+            .viewAccessibility(accessibility) { (_: VerificationListLook.Action) in
+                verify()
+            }
         } else {
             content(item, action: nil)
         }

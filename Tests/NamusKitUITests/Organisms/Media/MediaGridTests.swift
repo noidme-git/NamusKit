@@ -76,7 +76,19 @@ struct MediaGridTests {
         #expect(custom.spacing == (6 * standard.density.scale).rounded())
         let overridden = MediaGridTokens(tileMinimumSide: 100).overridden(by: MediaGridTokens(spacing: 1))
         #expect(overridden == MediaGridTokens(tileMinimumSide: 100, spacing: 1))
-        #expect(MediaGridMetrics(MediaGridTokens(tileMinimumSide: -4), in: standard).tileSide == 0)
+    }
+
+    /// A tile's side had no floor but zero, so a token of 0 laid out dozens of columns of slivers, and one of 30 about
+    /// eleven columns of tiles too small to tap.
+    @Test("A tile is never smaller than the least tap area, whatever the tokens say, and twice that at large sizes")
+    func tileSideFloor() {
+        let standard = ResolvedTheme(theme: .solid, settings: .standard)
+        let large = ResolvedTheme(theme: .solid, settings: AccessibilityPreferences(dynamicTypeSize: .accessibility3))
+        for side in [-4, 0, HitArea.minimumSize / 2] {
+            let tokens = MediaGridTokens(tileMinimumSide: side)
+            #expect(MediaGridMetrics(tokens, in: standard).tileSide == HitArea.minimumSize, "\(side)")
+            #expect(MediaGridMetrics(tokens, in: large).tileSide == HitArea.minimumSize * 2, "\(side)")
+        }
     }
 
     @Test("It writes each section's heading as it shows, by its place, and nothing of what the sections hold")

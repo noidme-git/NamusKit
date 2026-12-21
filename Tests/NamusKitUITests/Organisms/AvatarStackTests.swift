@@ -31,6 +31,14 @@ struct AvatarStackTests {
         #expect(AvatarStackLook.overlap(AvatarStackTokens(overlap: -1), diameter: 40) == 0)
     }
 
+    @Test("The cut-out is the surface the view holding the stack gives, else the tokens', else the background")
+    func cutOutSurface() {
+        let tokens = AvatarStackTokens(cutOutSurface: .card)
+        #expect(AvatarStackLook.cutOutSurface(on: .outgoingBubble, tokens: tokens) == .outgoingBubble)
+        #expect(AvatarStackLook.cutOutSurface(on: nil, tokens: tokens) == .card)
+        #expect(AvatarStackLook.cutOutSurface(on: nil, tokens: AvatarStackTokens()) == .background)
+    }
+
     @Test("VoiceOver reads one element: the names shown and how many more, or the app's label; none, nothing")
     func spokenWords() {
         let named = AvatarStackLook.accessibility(names: Array(Self.names.prefix(3)), overflow: 2, label: nil)

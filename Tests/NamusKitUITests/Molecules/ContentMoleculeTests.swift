@@ -20,6 +20,26 @@ struct ContentMoleculeTests {
         #expect(!plain.contains(ButtonChromeLook.labelAccessibility))
     }
 
+    /// The action had no activation in the kit's reading, so a drawn test of a view built on the header, such as a
+    /// strip's See all, couldn't activate it as VoiceOver, Voice Control and Full Keyboard Access do.
+    @Test("Activating a section header's drawn action writes it, then runs the action, as a tap does")
+    func sectionHeaderActivation() throws {
+        let log = ComponentLog()
+        let runs = HeldValue(0)
+        let drawn = DrawnAccessibility(
+            SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {
+                runs.value += 1
+            }
+            .log(log.log)
+        )
+        try drawn.activate()
+        #expect(runs.value == 1)
+        #expect(log.written == [LogCoverageTests.Written(.info, "actionTapped")])
+        #expect(throws: DrawnAccessibility.Missing.self) {
+            try DrawnAccessibility(SectionHeader(String("Recent"))).activate()
+        }
+    }
+
     @Test("A tap on a section header's action writes it, then runs the action")
     func sectionHeaderAction() {
         let sink = InMemoryLogSink()
