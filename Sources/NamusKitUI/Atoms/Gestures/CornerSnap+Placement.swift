@@ -41,15 +41,17 @@ extension CornerSnap {
             }
         }
 
-        /// Settles the view, resting at `frame` in `layout`, after a drag of `translation` let go heading
-        /// `heading` further: in the nearest allowed corner to where it was heading, or where it was let go.
-        func settle(in layout: Layout, from frame: CGRect, translation: CGSize, heading: CGSize) {
+        /// Settles the view after a drag of `translation`, let go heading `heading` further, both as the screen shows
+        /// them: in the nearest allowed corner to where it was heading, or where it was let go. Both count from where
+        /// it rests in `layout`, never from a frame measured during the drag, which has moved with the finger already.
+        func settle(in layout: Layout, translation: CGSize, heading: CGSize) {
+            let start = layout.restingCentre(at: spot)
             switch self {
             case .corner(let corner, let allowed):
-                let headed = CGPoint(x: frame.midX + heading.width, y: frame.midY + heading.height)
+                let headed = CGPoint(x: start.x + heading.width, y: start.y + heading.height)
                 corner.wrappedValue = layout.nearest(to: headed, allowed: allowed) ?? corner.wrappedValue
             case .free(let position):
-                let dropped = CGPoint(x: frame.midX + translation.width, y: frame.midY + translation.height)
+                let dropped = CGPoint(x: start.x + translation.width, y: start.y + translation.height)
                 position.wrappedValue = layout.spot(droppedAt: dropped)
             }
         }

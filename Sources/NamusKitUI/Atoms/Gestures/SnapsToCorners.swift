@@ -96,10 +96,10 @@ private struct SnapsToCornersModifier: ViewModifier {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
-    @Namespace private var space
     @State private var translation = CGSize.zero
     @State private var area = CGSize.zero
-    @State private var frame = CGRect.zero
+    /// The view's own size; where it rests comes from the layout, as a frame measured here moves with the drag.
+    @State private var size = CGSize.zero
     @GestureState private var isDragging = false
 
     func body(content: Content) -> some View {
@@ -111,16 +111,15 @@ private struct SnapsToCornersModifier: ViewModifier {
                 layoutDirection: layoutDirection
             )
             : CornerSnap.inPlaceAccessibility
-        let space = space
         CornerSnap.Placement(spot: isFloating ? spot : .center) {
             content
                 .viewAccessibility(accessibility) { (corner: ScreenCorner) in
                     withAnimation(theme.motion.animation(.standard)) { rest.move(to: corner) }
                 }
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named(space))
-                } action: { frame in
-                    self.frame = frame
+                .onGeometryChange(for: CGSize.self) { proxy in
+                    proxy.size
+                } action: { size in
+                    self.size = size
                 }
                 .offset(
                     isFloating ? CornerSnap.offset(translation: translation, layoutDirection: layoutDirection) : .zero
@@ -133,7 +132,6 @@ private struct SnapsToCornersModifier: ViewModifier {
         } action: { size in
             area = size
         }
-        .coordinateSpace(.named(space))
         .haptic(.selection, trigger: spot)
         .onChange(of: isDragging) { _, isDragging in
             // A drag the system cancelled ends without `onEnded`: the view settles back where it rested.
@@ -150,18 +148,13 @@ private struct SnapsToCornersModifier: ViewModifier {
             }
             .onEnded { value in
                 let layout = CornerSnap.Layout(
-                    size: frame.size,
+                    size: size,
                     area: area,
                     inset: theme.spacing.medium,
                     layoutDirection: layoutDirection
                 )
                 withAnimation(theme.motion.animation(.standard)) {
-                    rest.settle(
-                        in: layout,
-                        from: frame,
-                        translation: value.translation,
-                        heading: value.predictedEndTranslation
-                    )
+                    rest.settle(in: layout, translation: value.translation, heading: value.predictedEndTranslation)
                     translation = .zero
                 }
             }

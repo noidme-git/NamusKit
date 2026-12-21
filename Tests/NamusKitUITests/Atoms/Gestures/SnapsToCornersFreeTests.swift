@@ -48,6 +48,25 @@ struct SnapsToCornersFreeTests {
         }
     }
 
+    /// The drop starts where the view rests, never where it was last measured: measured during the drag, its frame has
+    /// moved with the finger already, so adding the drag to it again left the view the drag's length past the finger.
+    @MainActor
+    @Test(
+        "Let go, it rests under the finger: as far from where it rested as the drag went, however fast",
+        arguments: [(LayoutDirection.leftToRight, 193.0), (.rightToLeft, 327.0)]
+    )
+    func dropFollowsTheFinger(direction: LayoutDirection, centreX: CGFloat) {
+        // Its centre a quarter of the room from the leading edge: x 133 from the left, or 267 from the left where the
+        // right is leading; dragged 60 points to the right, and flung on.
+        let position = HeldValue(UnitPoint(x: 0.25, y: 0.5))
+        let layout = Self.layout(direction)
+        CornerSnap.Rest.free(position.binding)
+            .settle(in: layout, translation: CGSize(width: 60, height: 0), heading: CGSize(width: 300, height: 40))
+        let rested = layout.restingCentre(at: position.value)
+        #expect(abs(rested.x - centreX) < 0.001, "\(direction): its centre rests at x \(rested.x)")
+        #expect(abs(rested.y - 400) < 0.001, "\(direction): its centre rests at y \(rested.y)")
+    }
+
     @Test("A corner's spot is the room's corner, named as SwiftUI's unit points are, and its centre the snap's")
     func cornerSpots() {
         #expect(ScreenCorner.allCases.map(\.spot) == [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing])
