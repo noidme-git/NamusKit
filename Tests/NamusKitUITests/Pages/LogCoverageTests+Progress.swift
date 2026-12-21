@@ -215,7 +215,7 @@ extension LogCoverageTests {
             .writes(.suggestionChips)
         case .holdToConfirmButton:
             .writes(.holdToConfirmButton)
-        case .choiceGroup, .choiceGroupMultiple, .paymentMethodRow:
+        case .choiceGroup, .choiceGroupMultiple, .choiceGroupExpanded, .paymentMethodRow:
             // A payment method's row only draws; the group around it writes the choice.
             .writes(.choiceGroup)
         case .swatchPicker, .swatchPickerOverflow:

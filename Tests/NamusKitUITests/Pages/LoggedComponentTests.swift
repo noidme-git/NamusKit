@@ -150,7 +150,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case shutterButton
     /// ``ThemePicker``: a family and an appearance chosen.
     case themePicker
-    /// ``ChoiceGroup``: rows chosen and cleared, the selection, and disabled rows shown.
+    /// ``ChoiceGroup``: rows chosen and cleared, the selection, disabled rows shown, and content opened under a chosen
+    /// row.
     case choiceGroup
     /// ``OptionSearchList``: how many options it shows, options chosen and cleared, refusals at the limit, "Clear all",
     /// how many are chosen, and a search that finds nothing.

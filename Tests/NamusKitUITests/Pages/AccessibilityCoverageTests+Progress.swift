@@ -224,6 +224,8 @@ extension AccessibilityCoverageTests {
             .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
         case .choiceGroup, .choiceGroupMultiple:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .choiceGroupExpanded:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true, isExpanded: true))
         case .paymentMethodRow:
             .element(PaymentMethodRowLook.feeAccessibility(Price(amount: 40, currencyCode: "INR")))
         case .swatchPicker:

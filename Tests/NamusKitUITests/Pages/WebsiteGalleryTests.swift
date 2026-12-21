@@ -254,6 +254,7 @@ extension WebsiteGalleryTests {
         "content.factListLines",
         "input.chipGroup", "input.chipGroupScrolling", "input.choiceGroup", "input.choiceGroupMultiple",
         "input.chipGroupMarked",
+        "input.choiceGroupExpanded",
         "input.facetSectionCounts", "input.facetSectionToggle",
         "input.filterBar", "input.filterToken", "input.optionSearchList", "input.optionSearchListSingle",
         "input.optionSearchListGrouped", "input.paymentMethodRow", "input.pollOptionRow",

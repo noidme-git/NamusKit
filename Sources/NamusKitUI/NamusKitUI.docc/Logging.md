@@ -112,7 +112,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.shutter-button` | ``ShutterButton`` | `photoTapped`; `videoStarted`, with whether a hold (`gesture`) or the named action (`accessibilityAction`) started it; `videoStopped`, with `source=app` where the app stopped the video by setting `isRecording` to false |
 | `ui.theme-picker` | ``ThemePicker`` | `chosen`, with the family, and `appearanceChosen`, with the mode; the samples of each family write no theme change |
 | `ui.security-code-card` | ``SecurityCodeCard`` | `changedShown` at warning as a changed code shows; `scanTapped`, `copied` and `markedVerified`; never the code or what the QR code holds |
-| `ui.choice-group` | ``ChoiceGroup`` | `chosen` and `cleared`, with the row's index; `selection` at debug, with the chosen identifier redacted, or `none`, or how many where several may be chosen; `disabledShown` at debug, with the index of a row shown disabled; never a row's words or its reason |
+| `ui.choice-group` | ``ChoiceGroup`` | `chosen` and `cleared`, with the row's index; `selection` at debug, with the chosen identifier redacted, or `none`, or how many where several may be chosen; `disabledShown` at debug, with the index of a row shown disabled; `expanded` at debug, with the index of a chosen row whose content opens under it; never a row's words, its reason or its content |
 | `ui.fact-list` | ``FactList`` | `showAll`, and `revealed` at debug, with how many facts or lines it revealed; never a label, a value or a line |
 | `ui.price-breakdown` | ``PriceBreakdown`` | `shown`, `changed` and `disappeared` at debug, with how many lines; `detailsToggled`, with whether the lines show; never a label or an amount |
 | `ui.rating-breakdown` | ``RatingBreakdown`` | `writeTapped`; each bar writes its own taps under `ui.histogram-row` |
@@ -211,8 +211,9 @@ it gives. The app, or the view that owns the action, writes the change. None of 
 ``MatchHighlightText`` never writes the text it highlights.
 
 ``AvatarStack`` and ``ReceiptRow`` only show the faces, statuses, names and dates they're given, and write nothing.
-``PaymentMethodRow`` writes nothing either: the ``ChoiceGroup`` around it writes the choice and the rows shown
-disabled, and never a method's name, its fee or its reason.
+``PaymentMethodRow`` writes nothing either: the ``ChoiceGroup`` around it writes the choice, the rows shown
+disabled and the content it opens under the chosen method, and never a method's name, its fee, its reason or what
+opens under it.
 
 The conversation's shapes, marks and text write nothing either: ``BubbleShape``, ``DeliveryMark``, ``DurationText``,
 ``WaveformBars``, ``TypingDots``, ``CaptionLabelStyle``, ``DistanceText``, ``CodeGroupsText`` and `watermark(_:)`.

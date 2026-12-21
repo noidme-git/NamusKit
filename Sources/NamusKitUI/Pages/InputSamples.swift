@@ -21,6 +21,7 @@ enum InputSample: String, CaseIterable {
     case choiceGroup
     case choiceGroupMultiple
     case paymentMethodRow
+    case choiceGroupExpanded
     case swatchPicker
     case swatchPickerOverflow
     case filterBar
@@ -143,6 +144,8 @@ struct InputSampleView: View {
                 )
             }
             .frame(width: Self.rowWidth)
+        case .choiceGroupExpanded:
+            Self.expandingMethods
         case .swatchPicker:
             SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant("navy"))
                 .frame(width: Self.rowWidth)
@@ -373,4 +376,15 @@ extension InputSampleView {
         FilterFacet.Option(id: "linen", title: Text(verbatim: "Linen"), count: 42),
         FilterFacet.Option(id: "silk", title: Text(verbatim: "Silk"), count: 0, isEnabled: false)
     ], allowsMultiple: true))
+
+    /// Ways to pay with UPI chosen, its field for the person's UPI ID open under it; cash opens nothing.
+    static var expandingMethods: some View {
+        ChoiceGroup(Text(verbatim: "Pay with"), options: methods, selection: .constant("upi")) { method in
+            PaymentMethodRow(Text(verbatim: method.name))
+        }
+        .expandedContent { method in
+            method.id == "upi" ? TextField(text: .constant("")) { Text(verbatim: "UPI ID") }.fieldSurface() : nil
+        }
+        .frame(width: rowWidth)
+    }
 }

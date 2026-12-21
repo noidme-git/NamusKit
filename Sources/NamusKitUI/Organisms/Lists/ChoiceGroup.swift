@@ -12,7 +12,8 @@ import SwiftUI
 /// its reason, which shows under its content, and it can't be chosen, though with several allowed a person can clear
 /// it. The rows sit on one card, divided by separators, and mirror in right-to-left languages. With
 /// ``rowAccessory(_:)``, each row ends in the app's accessory, such as an Edit button, outside the button that chooses
-/// it.
+/// it. With ``expandedContent(_:)``, a chosen row opens the app's content under itself, such as the apps to pay from
+/// or a card's security code, and closes it as another row is chosen.
 ///
 /// ```swift
 /// ChoiceGroup("Pay with", options: methods, selection: $methodID) { method in
@@ -24,28 +25,31 @@ import SwiftUI
 ///
 /// While the app loads its options, show the group with ``SwiftUICore/View/skeleton(_:)``.
 ///
-/// - States: a row chosen or not; disabled, with its reason; loading, through `skeleton(_:)`.
+/// - States: a row chosen or not; disabled, with its reason; chosen with its content open under it, or with none to
+///   open; loading, through `skeleton(_:)`.
 /// - Interactions: a tap on a row chooses it, or clears it where several may be chosen.
 ///
 /// VoiceOver reads the group as a container named by its title, and each row as one button, its content then its
-/// reason, heard as selected while it's chosen and dimmed while it can't be chosen. Each row shows the theme's focus
-/// ring under a keyboard and takes taps across its whole width, at least the theme's row height tall. Its spacing
-/// comes from ``ChoiceGroupTokens``.
+/// reason, heard as selected while it's chosen and dimmed while it can't be chosen. A chosen row with content open
+/// under it reads "Expanded", and a person's choice of it moves VoiceOver into the content. Each row shows the theme's
+/// focus ring under a keyboard and takes taps across its whole width, at least the theme's row height tall. Its
+/// spacing comes from ``ChoiceGroupTokens``.
 ///
 /// It writes to the log under "ui.choice-group": at info each row a person chooses or clears, by its position; at
 /// debug the selection whenever it changes, as the chosen identifier redacted, or how many where several may be
-/// chosen, and each disabled row as it shows, by its position. Never a row's words, its reason or an identifier in
-/// the clear.
+/// chosen, each disabled row as it shows, and each row whose content opens under it, by its position. Never a row's
+/// words, its reason, its content or an identifier in the clear.
 ///
 /// Don't use it for a short choice that fits on chips, such as a size: that's a ``ChipGroup``. Don't use it for a
 /// long list people search, such as countries: that's a list with search.
 ///
-/// - Made of: a ``ChoiceRow`` for each option, each a button with a ``SelectionMark`` and the app's content, and the
-///   app's accessory after it where it gives one, between ``Separator``s on the card `surface(_:)`, under the title in
-///   a text role, with a ``TextMarkRoom``.
+/// - Made of: a ``ChoiceRow`` for each option, each a button with a ``SelectionMark`` and the app's content, with the
+///   app's accessory after it where it gives one and, under a chosen row, the app's content in a
+///   ``ChoiceRowExpansion``; the rows between ``Separator``s on the card `surface(_:)`, under the title in a text
+///   role, with a ``TextMarkRoom``.
 /// - Used by: ``FacetSection``, ``InstallmentPlanPicker``'s plans, ``ReportForm``'s reasons, and an app's payment,
 ///   delivery slot, address and report pickers.
-public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: View {
+public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expansion: View>: View {
     private let title: Text
     private let options: [Option]
     private let selection: OptionSelection<Option.ID>
@@ -54,125 +58,8 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
     private let showsTitle: Bool
     /// What follows each option's row, outside its button; nil for nothing.
     private let accessory: ((Option) -> Accessory)?
-
-    /// Creates a group of which one row may be chosen, titled by a localized string from the app's main bundle.
-    ///
-    /// - Parameters:
-    ///   - titleKey: What's chosen, such as "Pay with".
-    ///   - options: The app's options, in order, one row each.
-    ///   - selection: The identifier of the chosen option; nil for none.
-    ///   - row: The content of an option's row.
-    ///   - disabledReason: Why an option can't be chosen now, such as "Not available for this order"; nil, the default
-    ///     for every option, where it can be.
-    public init(
-        _ titleKey: LocalizedStringKey,
-        options: [Option],
-        selection: Binding<Option.ID?>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(Text(titleKey), options: options, selection: selection, row: row, disabledReason: disabledReason)
-    }
-
-    /// Creates a group of which one row may be chosen, titled by a localized string resource.
-    @_disfavoredOverload
-    public init(
-        _ titleResource: LocalizedStringResource,
-        options: [Option],
-        selection: Binding<Option.ID?>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(Text(titleResource), options: options, selection: selection, row: row, disabledReason: disabledReason)
-    }
-
-    /// Creates a group of which one row may be chosen, titled by a string shown as it is.
-    @_disfavoredOverload
-    public init<Title: StringProtocol>(
-        _ title: Title,
-        options: [Option],
-        selection: Binding<Option.ID?>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(Text(title), options: options, selection: selection, row: row, disabledReason: disabledReason)
-    }
-
-    /// Creates a group of which one row may be chosen, titled by a `Text` you have formatted or styled.
-    public init(
-        _ title: Text,
-        options: [Option],
-        selection: Binding<Option.ID?>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(
-            title: title,
-            options: options,
-            selection: .single(selection),
-            row: row,
-            disabledReason: disabledReason
-        )
-    }
-
-    /// Creates a group of which several rows may be chosen, titled by a localized string from the app's main bundle.
-    ///
-    /// - Parameters:
-    ///   - titleKey: What's chosen, such as "What's wrong?".
-    ///   - options: The app's options, in order, one row each.
-    ///   - selection: The identifiers of the chosen options.
-    ///   - row: The content of an option's row.
-    ///   - disabledReason: Why an option can't be chosen now; nil, the default for every option, where it can be.
-    public init(
-        _ titleKey: LocalizedStringKey,
-        options: [Option],
-        selection: Binding<Set<Option.ID>>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(Text(titleKey), options: options, selection: selection, row: row, disabledReason: disabledReason)
-    }
-
-    /// Creates a group of which several rows may be chosen, titled by a localized string resource.
-    @_disfavoredOverload
-    public init(
-        _ titleResource: LocalizedStringResource,
-        options: [Option],
-        selection: Binding<Set<Option.ID>>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(Text(titleResource), options: options, selection: selection, row: row, disabledReason: disabledReason)
-    }
-
-    /// Creates a group of which several rows may be chosen, titled by a string shown as it is.
-    @_disfavoredOverload
-    public init<Title: StringProtocol>(
-        _ title: Title,
-        options: [Option],
-        selection: Binding<Set<Option.ID>>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(Text(title), options: options, selection: selection, row: row, disabledReason: disabledReason)
-    }
-
-    /// Creates a group of which several rows may be chosen, titled by a `Text` you have formatted or styled.
-    public init(
-        _ title: Text,
-        options: [Option],
-        selection: Binding<Set<Option.ID>>,
-        @ViewBuilder row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text? = { _ in nil }
-    ) where Accessory == EmptyView {
-        self.init(
-            title: title,
-            options: options,
-            selection: .multiple(selection, limit: nil),
-            row: row,
-            disabledReason: disabledReason
-        )
-    }
+    /// What opens under each chosen option's row, nil for an option with nothing to open; nil where no row opens.
+    private let expansion: ((Option) -> Expansion?)?
 
     /// Creates a group choosing into `selection`.
     ///
@@ -185,7 +72,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
         row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text?,
         showsTitle: Bool = true
-    ) where Accessory == EmptyView {
+    ) where Accessory == EmptyView, Expansion == EmptyView {
         self.init(
             title: title,
             options: options,
@@ -193,11 +80,13 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
             row: row,
             disabledReason: disabledReason,
             showsTitle: showsTitle,
-            accessory: nil
+            accessory: nil,
+            expansion: nil
         )
     }
 
-    /// Creates a group choosing into `selection`, with `accessory`, where there is one, after each row's button.
+    /// Creates a group choosing into `selection`, with `accessory`, where there is one, after each row's button, and
+    /// `expansion`, where there is one, under each chosen row.
     private init(
         title: Text,
         options: [Option],
@@ -205,7 +94,8 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
         row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text?,
         showsTitle: Bool,
-        accessory: ((Option) -> Accessory)?
+        accessory: ((Option) -> Accessory)?,
+        expansion: ((Option) -> Expansion?)?
     ) {
         self.title = title
         self.options = options
@@ -214,6 +104,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
         self.row = row
         self.showsTitle = showsTitle
         self.accessory = accessory
+        self.expansion = expansion
     }
 
     /// This group with `accessory` after each row, outside the button that chooses it, such as an Edit button beside a
@@ -233,20 +124,60 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
     /// - Parameter accessory: What follows an option's row, such as an ``IconButton`` or a `Menu`.
     public func rowAccessory<RowAccessory: View>(
         @ViewBuilder _ accessory: @escaping (Option) -> RowAccessory
-    ) -> ChoiceGroup<Option, Row, RowAccessory> where Accessory == EmptyView {
-        ChoiceGroup<Option, Row, RowAccessory>(
+    ) -> ChoiceGroup<Option, Row, RowAccessory, Expansion> where Accessory == EmptyView {
+        ChoiceGroup<Option, Row, RowAccessory, Expansion>(
             title: title,
             options: options,
             selection: selection,
             row: row,
             disabledReason: disabledReason,
             showsTitle: showsTitle,
-            accessory: accessory
+            accessory: accessory,
+            expansion: expansion
+        )
+    }
+
+    /// This group with `content` under each chosen row, such as the apps to pay from under UPI, or a card's security
+    /// code under the card: it opens as the row is chosen and closes as another is, in the theme's standard motion, as
+    /// a disclosure's content does. It sits outside the button that chooses the row, so its own controls take their
+    /// own taps, and lines up with the row's content. A row that can't be chosen opens nothing, even where the app
+    /// chose it.
+    ///
+    /// VoiceOver hears the row as expanded while its content shows, and a person's choice of the row moves VoiceOver
+    /// into the content, a group read in its own order.
+    ///
+    /// ```swift
+    /// ChoiceGroup("Pay with", options: methods, selection: $methodID) { method in
+    ///     PaymentMethodRow(Text(method.name), logo: Image(method.logoName))
+    /// }
+    /// .expandedContent { method in
+    ///     method.needsDetails ? PaymentDetails(method) : nil
+    /// }
+    /// ```
+    ///
+    /// - Parameter content: What opens under an option's row while it's chosen, such as a list or a field; nil for an
+    ///   option with nothing to open, whose row reads and draws as it would without.
+    public func expandedContent<Content: View>(
+        _ content: @escaping (Option) -> Content?
+    ) -> ChoiceGroup<Option, Row, Accessory, Content> where Expansion == EmptyView {
+        ChoiceGroup<Option, Row, Accessory, Content>(
+            title: title,
+            options: options,
+            selection: selection,
+            row: row,
+            disabledReason: disabledReason,
+            showsTitle: showsTitle,
+            accessory: accessory,
+            expansion: content
         )
     }
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// The chosen row whose content VoiceOver reads, once a person's choice opened it.
+    @AccessibilityFocusState private var readingContent: Option.ID?
+    /// The row a person just chose whose content is opening: VoiceOver moves into the content as it shows.
+    @State private var movesReadingTo: Option.ID?
 
     /// The group.
     public var body: some View {
@@ -277,7 +208,8 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
         }
     }
 
-    /// The row for `option`, at `index`: its content, its mark and its reason, choosing it by the group's rule.
+    /// The row for `option`, at `index`: its content, its mark and its reason, choosing it by the group's rule, and
+    /// the content it opens under itself while it's chosen and can be.
     private func choiceRow(
         _ option: Option,
         at index: Int,
@@ -285,29 +217,44 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
         metrics: ChoiceGroupMetrics
     ) -> some View {
         let reason = disabledReason(option)
-        return ChoiceRow(
-            isSelected: isSelected,
-            style: selection.allowsMultiple ? .multiple : .single,
-            disabledReason: reason,
-            isTakingTaps: ChoiceRowLook.isTakingTaps(
-                isEnabled: reason == nil,
+        let style: SelectionMark.Style = selection.allowsMultiple ? .multiple : .single
+        let opened = isSelected && reason == nil ? expansion?(option) : nil
+        return VStack(alignment: .leading, spacing: 0) {
+            ChoiceRow(
                 isSelected: isSelected,
-                allowsMultiple: selection.allowsMultiple
-            ),
-            index: index,
-            padding: metrics.padding,
-            spacing: metrics.spacing,
-            accessory: accessory?(option)
-        ) {
-            ChoiceGroupLook.choose(
-                option.id,
-                at: index,
-                selection: selection,
-                options: options.map { ChoiceGroupOption(id: $0.id, isEnabled: disabledReason($0) == nil) },
-                events: ChoiceGroupEvents(log: log)
-            )
-        } content: {
-            row(option)
+                style: style,
+                disabledReason: reason,
+                isTakingTaps: ChoiceRowLook.isTakingTaps(
+                    isEnabled: reason == nil,
+                    isSelected: isSelected,
+                    allowsMultiple: selection.allowsMultiple
+                ),
+                isExpanded: opened != nil,
+                index: index,
+                padding: metrics.padding,
+                spacing: metrics.spacing,
+                accessory: accessory?(option)
+            ) {
+                choose(option, at: index)
+            } content: {
+                row(option)
+            }
+            if let opened {
+                ChoiceRowExpansion(style: style, padding: metrics.padding, spacing: metrics.spacing) {
+                    opened
+                }
+                .viewAccessibility(DisclosureRowLook.contentAccessibility)
+                .accessibilityFocused($readingContent, equals: option.id)
+                .onAppear {
+                    ChoiceGroupEvents(log: log).expanded(index: index)
+                    // A person chose the row: VoiceOver follows them into what it opened.
+                    if movesReadingTo == option.id {
+                        movesReadingTo = nil
+                        readingContent = option.id
+                    }
+                }
+                .motionTransition(.opacity)
+            }
         }
         .onAppear {
             if reason != nil {
@@ -320,46 +267,26 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View>: Vie
             }
         }
     }
-}
 
-/// One of a choice group's options, as the kit's one rule for choosing among options sees it: a row stands alone
-/// never, and can be chosen while the app gives no reason it can't.
-struct ChoiceGroupOption<ID: Hashable>: ChoosableOption {
-    let id: ID
-    let isEnabled: Bool
-
-    var isExclusive: Bool {
-        false
-    }
-}
-
-/// What a choice group's taps do, and what VoiceOver hears of it.
-enum ChoiceGroupLook {
-    /// What VoiceOver hears of the group: a container named by its title, whose rows keep their own elements.
-    static func accessibility(title: Text) -> ViewAccessibility {
-        ViewAccessibility(element: .container, label: .words(.given(title)))
-    }
-
-    /// What a tap on the row for option `id`, at `index`, does: where one may be chosen, chooses it; where several,
-    /// chooses or clears it; by the one rule for choosing among `options`. Writes what a person did to `events`.
-    @discardableResult
-    static func choose<ID: Hashable>(
-        _ id: ID,
-        at index: Int,
-        selection: OptionSelection<ID>,
-        options: [ChoiceGroupOption<ID>],
-        events: ChoiceGroupEvents
-    ) -> OptionSelection<ID>.Outcome {
-        let isOn = !selection.allowsMultiple || !selection.chosen.contains(id)
-        let outcome = selection.set(id, isOn: isOn, options: options)
-        if outcome == .changed {
-            if isOn {
-                events.chosen(index: index)
-            } else {
-                events.cleared(index: index)
-            }
+    /// Chooses `option`, at `index`, by the group's rule: where chosen rows open content, in the theme's standard
+    /// motion, keeping a row whose content opens so VoiceOver moves into it.
+    private func choose(_ option: Option, at index: Int) {
+        let choices = options.map { ChoiceGroupOption(id: $0.id, isEnabled: disabledReason($0) == nil) }
+        let events = ChoiceGroupEvents(log: log)
+        guard let expansion else {
+            ChoiceGroupLook.choose(option.id, at: index, selection: selection, options: choices, events: events)
+            return
         }
-        return outcome
+        // The content opens and closes in the theme's standard motion, as a disclosure's does.
+        let outcome = withAnimation(theme.motion.animation(.standard)) {
+            ChoiceGroupLook.choose(option.id, at: index, selection: selection, options: choices, events: events)
+        }
+        movesReadingTo = ChoiceGroupLook.reading(
+            option.id,
+            after: outcome,
+            opens: expansion(option) != nil,
+            selection: selection
+        )
     }
 }
 

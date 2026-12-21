@@ -12,7 +12,7 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``ChoiceGroup`` with a disabled row, changes its selection as the app would, then chooses a row through
-    /// the seam its rows call, and returns what it writes.
+    /// the seam its rows call, then draws one whose chosen row opens content under itself, and returns what it writes.
     static func driveChoiceGroup(_ log: Log) -> [Written] {
         let slots = [Slot(id: appText), Slot(id: "b"), Slot(id: "c", isFull: true)]
         func group(_ chosen: String?) -> some View {
@@ -41,11 +41,21 @@ extension LogCoverageTests {
             options: slots.map { ChoiceGroupOption(id: $0.id, isEnabled: !$0.isFull) },
             events: ChoiceGroupEvents(log: log)
         )
+        _ = Stage(
+            ChoiceGroup(appText, options: slots, selection: .constant("b")) { _ in
+                Text(verbatim: appText)
+            }
+            .expandedContent { slot in
+                slot.id == "b" ? Text(verbatim: appText) : nil
+            }
+            .log(log)
+        )
         return [
             Written(.debug, "disabledShown index=2"),
             Written(.debug, "selection id=<redacted>"),
             Written(.info, "chosen index=0"),
-            Written(.info, "cleared index=0")
+            Written(.info, "cleared index=0"),
+            Written(.debug, "expanded index=1")
         ]
     }
 
