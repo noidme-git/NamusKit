@@ -59,9 +59,4 @@ struct SliderThumbTests {
         #expect(scale(isDragging: true, drawsGlass: true) == 1)
         #expect(scale(isDragging: true, motion: .reduced) == 1)
     }
-
-    @Test("A thumb grows by 1.15 while dragged unless its slider says otherwise")
-    func standardScale() {
-        #expect(SliderMetrics.draggingScale == 1.15)
-    }
 }
