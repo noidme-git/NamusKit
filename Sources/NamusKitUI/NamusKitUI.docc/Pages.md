@@ -166,14 +166,20 @@ to share. The messenger's are the samples, and they hold to how people expect th
 
 - Settings are searched by a setting's name or what it's about, and the notes under the sections step aside while a
   search runs. Media waits for Wi-Fi, and only contacts see when the person was last on, until they choose otherwise.
-- Signing in asks for a number and then the code sent to it. The terms start unticked; a number or code that's
-  refused says why under its field; a new code is a short wait away; and the number can be changed from the code.
-- The first run shows what the app does and asks for notifications last, through the system's own question, and it
-  can be left for later: the prompt never stands in the way.
+- Signing in asks for a number and then the code sent to it, each step under a heading of its own. The checkbox
+  agrees to the terms alone and starts unticked, and the privacy notice is the note under it, in full a tap away; a
+  number or code that's refused says why under its field; a new code is a short wait away; and the number can be
+  changed from the code.
+- The first run shows what the app does and asks for notifications last. The screen before the system's own
+  question offers only the way on to it, never a way past it; the person answers in the system's question, and yes or
+  no, the first run goes on.
 - The search finds chats by their names and messages by their words, newest first, shows a few of each under All
-  with the rest behind See All, and keeps the searches whose results were opened; clearing them asks first.
+  with the rest behind See All, and keeps the searches whose results were opened; clearing them asks first. A message
+  found opens its chat where the person stopped reading, not at the message.
 - The lock offers Face ID first, then a passcode pad that counts wrong passcodes, says how many tries are left and
-  waits a minute after five. Nothing behind it shows through, and VoiceOver never reaches it.
+  waits a minute after five, and takes no digits while an unlock runs. It covers the chats with the theme's opaque
+  background, hides the bar above them and lets them take nothing while it shows, and it's read as a modal
+  container; once unlocked, the chats show as they were.
 - A code to share holds a link of its own, to copy or send. Resetting it asks first, makes a link never used before
   and says the old one no longer works; a group's link is reset only by its admins, and says so.
 - None of them writes what was typed: a number, a code, a passcode or a search.
