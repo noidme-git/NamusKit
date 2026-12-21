@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
 /// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
-/// an order's line chosen to return, and a review's row.
+/// an order's line chosen to return, a review's row, a list of offers, a question's row with its top answer, the tiles
+/// of categories and the cards of saved collections.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -38,6 +39,10 @@ enum DisplaySample: String, CaseIterable {
     case cartRowChoosing
     case reviewRow
     case reviewRowReported
+    case promotionList
+    case questionAnswerRow
+    case categoryTile
+    case collectionCard
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -278,6 +283,33 @@ struct DisplaySampleView: View {
         case .reviewRowReported:
             ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
                 .frame(width: Self.barWidth)
+        case .promotionList:
+            PromotionList(String("Offers"), promotions: Self.offers)
+                .frame(width: Self.sectionWidth)
+        case .questionAnswerRow:
+            QuestionAnswerRow(
+                Self.question,
+                isHelpful: .constant(true),
+                onSeeAllAnswers: {},
+                onAnswer: {},
+                onReport: {}
+            )
+            .frame(width: Self.sectionWidth)
+        case .categoryTile:
+            // The first tile the category shown; the pictures placeholders, as while they load.
+            HStack(alignment: .top) {
+                CategoryTile(String("Shoes"), image: nil, isSelected: true) {}
+                CategoryTile(String("Home and kitchen"), image: nil) {}
+                CategoryTile(String("Books"), image: nil) {}
+            }
+            .frame(width: Self.sectionWidth)
+        case .collectionCard:
+            // A shared list with Share, and a private one with no covers yet, which shows the placeholder.
+            HStack(alignment: .top) {
+                CollectionCard(String("Birthday ideas"), count: 12, covers: [], isShared: true) {} onShare: {}
+                CollectionCard(String("Kitchen"), count: 1, covers: []) {}
+            }
+            .frame(width: Self.sectionWidth)
         }
     }
 }

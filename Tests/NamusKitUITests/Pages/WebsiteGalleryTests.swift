@@ -326,14 +326,14 @@ extension WebsiteGalleryTests {
         "profile.answerCard", "profile.answerCardPoll", "profile.celebrationOverlay",
         "media.mediaGrid", "media.mediaGridSelecting",
         "profile.photoSlotGrid",
-        "shop.promotionList",
-        "shop.slotPicker",
-        "shop.questionAnswerRow",
-        "shop.installmentPlanPicker",
-        "shop.categoryTile",
+        "display.promotionList",
+        "input.slotPicker",
+        "display.questionAnswerRow",
+        "input.installmentPlanPicker",
+        "display.categoryTile",
         "media.thumbnailStrip",
         "display.cartRowChoosing",
-        "shop.collectionCard"
+        "display.collectionCard"
     ]
 }
 #endif

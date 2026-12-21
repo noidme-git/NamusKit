@@ -217,6 +217,8 @@ extension LogCoverageTests {
             .writes(.facetSection)
         case .filterSheet: .writes(.filterSheet)
         case .preferenceForm: .writes(.preferenceForm)
+        case .slotPicker: .writes(.slotPicker)
+        case .installmentPlanPicker: .writes(.installmentPlanPicker)
         }
     }
 
@@ -249,6 +251,10 @@ extension LogCoverageTests {
         case .reviewRow, .reviewRowReported:
             .writes(.reviewRow)
         case .promotionTile, .promotionTileApplied, .promotionTileUnavailable: .writes(.promotionTile)
+        case .promotionList: .writes(.promotionList)
+        case .questionAnswerRow: .writes(.questionAnswerRow)
+        case .categoryTile: .writes(.categoryTile)
+        case .collectionCard: .writes(.collectionCard)
         }
     }
 }

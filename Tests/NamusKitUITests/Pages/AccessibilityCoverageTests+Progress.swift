@@ -248,6 +248,12 @@ extension AccessibilityCoverageTests {
             // Each facet under its heading, then its Must match switch, named with the facet's title, with the hint of
             // what it does.
             .element(PreferenceFormLook.mustMatchAccessibility(facet: Text(verbatim: "Rating")))
+        case .slotPicker:
+            // The days a group named by the title, then the shown day's windows a group named by the day: toggles.
+            .element(ChipGroupLook.accessibility(title: Text(verbatim: "Delivery slot")))
+        case .installmentPlanPicker:
+            // A choice group named by the title; each plan one button, read whole, selected while it's chosen.
+            .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Pay in installments")))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -320,6 +326,18 @@ extension AccessibilityCoverageTests {
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)
+        case .promotionList:
+            // The title a heading with Show all; each offer one element, then its code's copy button, then View terms.
+            .element(PromotionListLook.offerAccessibility)
+        case .questionAnswerRow:
+            // The question and its day one heading; then the answer, the badge, the count, Helpful and the buttons.
+            .element(QuestionAnswerRowLook.questionAccessibility)
+        case .categoryTile:
+            // Each tile one button read by its title; the first selected, as the category shown.
+            .element(CategoryTileLook.accessibility(isSelected: true))
+        case .collectionCard:
+            // Each card one button read by its words, its covers hidden; Share a button of its own.
+            .element(CollectionCardLook.cardAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
