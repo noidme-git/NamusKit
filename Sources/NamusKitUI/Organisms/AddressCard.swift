@@ -50,8 +50,8 @@ import SwiftUI
 /// Don't use it for an address being typed: that's the app's address form. Don't use it to show a place on a map:
 /// that's a place row.
 ///
-/// - Made of: ``Badge``s, the address's parts in text roles, and an ``Icon`` that opens a `Menu` to edit or delete it
-///   and to run the app's ``MenuAction``s, on the theme's card surface.
+/// - Made of: ``Badge``s, the address's parts in text roles, and the kit's ellipsis button that opens a `Menu` to edit
+///   or delete it and to run the app's ``MenuAction``s, on the theme's card surface.
 /// - Used by: an app's checkout, in a ``ChoiceGroup``, its saved addresses and its order details.
 public struct AddressCard: View {
     private let address: PostalAddress
@@ -162,7 +162,7 @@ public struct AddressCard: View {
 
     /// The menu that edits or deletes the address, then runs the app's items.
     private var menu: some View {
-        Menu {
+        OverflowMenu {
             if onEdit != nil {
                 Button {
                     run(.edit)
@@ -182,14 +182,7 @@ public struct AddressCard: View {
                     run(.menuItem(item.id))
                 }
             }
-        } label: {
-            Icon(systemImage: AddressCardLook.menuSymbol)
-                .frame(minWidth: HitArea.minimumSize, minHeight: HitArea.minimumSize)
-                .contentShape(Rectangle())
         }
-        .menuStyle(.button)
-        .buttonStyle(MarkButtonStyle(focusShape: SurfaceShape.circle))
-        .menuIndicator(.hidden)
     }
 
     /// What people can do to the card: edit it and delete it, where the app offers them.
@@ -245,9 +238,6 @@ enum AddressCardLook {
     static var instructionsLook: TextLook {
         TextLook(.caption)
     }
-
-    /// The symbol of the menu that edits or deletes it.
-    static let menuSymbol = "ellipsis.circle"
 
     /// The lines of `address`, in the order the card shows them: the recipient, the postal lines as its country writes
     /// them, the landmark and the phone number. Empty parts are left out.

@@ -14,9 +14,10 @@ import SwiftUI
 ///
 /// - States: in a circle, in a square with the theme's medium corners, as tiles have, or plain, the symbol alone; a
 ///   toggle off, on the theme's floating control surface, or on, filled in the tokens' tone, which differs by fill as
-///   well as colour; with a count, as a ``Badge``; with a ring that fills with a task's progress; disabled, as
-///   `.disabled(true)` makes it, in the theme's disabled opacity. The symbol's shape grows with Dynamic Type, up to
-///   twice its size, and the word wraps under it.
+///   well as colour; with a count, as a ``Badge``; with a ring that fills with a task's progress; with the app's
+///   picture in the symbol's shape, such as a service's logo, once it has loaded through the app's image loader, the
+///   symbol showing until then and wherever it fails; disabled, as `.disabled(true)` makes it, in the theme's disabled
+///   opacity. The symbol's shape grows with Dynamic Type, up to twice its size, and the word wraps under it.
 /// - Interactions: a tap runs `action`, or flips `isOn`, with the theme's selection haptic.
 ///
 /// VoiceOver reads it as a button named by its word, or as a toggle, selected while it's on, then the count or how far
@@ -24,13 +25,15 @@ import SwiftUI
 /// "Tap" and Full Keyboard Access do, runs its tap as a touch does, so it's written alike; a disabled tile never acts.
 /// It shows the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. It writes to the log under
 /// "ui.action-tile", at info, each tap, and each toggle with the value it turns to, and at debug each change to a
-/// toggle, by a person or by the app: never its word. The screen around it writes which action it was.
+/// toggle, by a person or by the app: never its word. Its picture writes its loads under "ui.loaded-image". The screen
+/// around it writes which action it was.
 ///
 /// Don't use it for a list's actions, which are rows, or for a symbol without a word: that's an ``IconButton``.
 ///
 /// - Made of: an ``Icon`` on the theme's floating control surface, or an ``IconTile`` in the tokens' tone, a word in
-///   the caption text role, a ``Badge``, a progress view in ``RingProgressViewStyle``, and ``TextMarkRoom`` around the
-///   word; for a tile that chooses, a system `Menu` holding an inline `Picker`.
+///   the caption text role, a ``Badge``, a progress view in ``RingProgressViewStyle``, a ``LoadedImage`` for the app's
+///   picture, and ``TextMarkRoom`` around the word; for a tile that chooses, a system `Menu` holding an inline
+///   `Picker`.
 /// - Used by: ``CallControls``, and an app's contact pages, attach sheets and product pages.
 public struct ActionTile: View {
     /// What the symbol sits on.
@@ -76,6 +79,8 @@ public struct ActionTile: View {
     private var backdrop = FloatingButtonStyle.Backdrop.content
     /// A tone the symbol's shape is filled in whatever the tile's state; nil fills it only while a toggle is on.
     private var fill: Tone?
+    /// The app's picture in the symbol's shape, such as a service's logo, shown once it loads; nil for the symbol.
+    var image: ImageReference?
 
     /// Creates an action tile that runs an action.
     ///
@@ -323,6 +328,7 @@ public struct ActionTile: View {
         ActionTileFace(
             title: title,
             systemImage: systemImage,
+            image: image,
             style: style,
             isOn: isOn,
             badgeCount: badgeCount,

@@ -2,6 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
+    // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the progress samples.
     static func progressReading(of sample: ProgressSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -43,6 +44,13 @@ extension AccessibilityCoverageTests {
                 isExpandable: true,
                 isExpanded: false
             ))
+        case .statusTimelineCollapsed:
+            // Show all, then the newest steps reached, each one element, then the step to come.
+            .element(StatusTimelineLook.accessibility(
+                of: ProgressSampleView.returnHistory[4],
+                isExpandable: false,
+                isExpanded: true
+            ))
         case .shipmentTimeline:
             .element(ShipmentTimelineLook.arrivalAccessibility)
         case .shipmentTimelineDelivered:
@@ -55,6 +63,7 @@ extension AccessibilityCoverageTests {
             ongoingBar("Sharing your location", time: nil)
         }
     }
+    // swiftlint:enable function_body_length
 
     /// An ongoing bar's button, named by its `title`, which Voice Control answers to, with its `time`, where it has
     /// one, as the value it has at the gallery's moment.
@@ -65,6 +74,7 @@ extension AccessibilityCoverageTests {
         )
     }
 
+    // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the content samples.
     static func contentReading(of sample: ContentSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -90,6 +100,9 @@ extension AccessibilityCoverageTests {
             .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
         case .factList, .factListCollapsed:
             .element(FactRowLook.accessibility)
+        case .factListLines:
+            // Each line one element, its bullet hidden.
+            .element(FactListLook.lineAccessibility)
         case .locationLine:
             .control(name: LocationLineLook.accessibility(.set), target: ButtonChromeLook.labelAccessibility)
         case .locationLineStatuses:
@@ -118,6 +131,7 @@ extension AccessibilityCoverageTests {
             deliveryPromise
         }
     }
+    // swiftlint:enable function_body_length
 
     /// A delivery promise line: one element, read by its words in the order drawn, whatever it shows; the cut-off's
     /// time reads on focus, never aloud. The words are the sample's that can't deliver: the others' are worked out
@@ -177,6 +191,13 @@ extension AccessibilityCoverageTests {
             .element(ChipGroupLook.accessibility(title: Text(verbatim: "Interests")))
         case .chipGroupScrolling:
             .element(ChipGroupLook.accessibility(title: Text(verbatim: "Size")))
+        case .chipGroupMarked:
+            // A marked chip reads its title and count, then the app's words for its mark.
+            .element(ChipGroupLook.chipAccessibility(
+                isUnavailable: false,
+                countedTitle: Text(verbatim: "Camera"),
+                mark: Text(verbatim: "Mixed")
+            ))
         case .filterToken:
             .control(
                 name: IconButton(
@@ -203,6 +224,8 @@ extension AccessibilityCoverageTests {
             .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
         case .choiceGroup, .choiceGroupMultiple:
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .choiceGroupExpanded:
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true, isExpanded: true))
         case .paymentMethodRow:
             .element(PaymentMethodRowLook.feeAccessibility(Price(amount: 40, currencyCode: "INR")))
         case .swatchPicker:
@@ -288,6 +311,9 @@ extension AccessibilityCoverageTests {
             .element(ImagePlaceholder.Reason.concealed.accessibility(label: nil))
         case .emptyStateFailure:
             .system("ContentUnavailableView reads the title, description and the Try Again button, by its title")
+        case .emptyStateIllustration:
+            // ContentUnavailableView reads the title and description; the illustration is decoration.
+            .hidden(.hidden)
         case .actionBar, .actionBarPrimaryDisabled:
             .element(ActionBarLook.summaryAccessibility)
         case .actionBarLoading:
@@ -295,6 +321,17 @@ extension AccessibilityCoverageTests {
                 name: ActionBarLook.buttonAccessibility(isLoading: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .actionBarDisabledReason:
+            disabledReason("Return window closed on 2 Dec")
+        case .actionBarLeading:
+            // Store and Chat read first, as a group of their own; each an icon button, or the menu holding them.
+            .element(ActionBarLook.leadingAccessibility)
+        case .actionBarSystemPrimary:
+            // The system's button reads as it reads itself; the summary first.
+            .element(ActionBarLook.summaryAccessibility)
+        case .categoryTileMarked:
+            // Each tile one button read by its title, then its badge's words or Unavailable.
+            .element(CategoryTileLook.accessibility(isSelected: false, badge: Text(verbatim: "NEW")))
         case .quotaMeter:
             .element(QuotaMeterLook.accessibility(
                 .limited(remaining: 3, total: 5),
@@ -363,6 +400,9 @@ extension AccessibilityCoverageTests {
             )
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
+            .element(ReviewRowLook.headerAccessibility)
+        case .reviewRowVariant:
+            // The variant is read in the header's one heading, after the date and the badge.
             .element(ReviewRowLook.headerAccessibility)
         case .promotionList:
             // The title a heading with Show all; each offer one element, then its code's copy button, then View terms.

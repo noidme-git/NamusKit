@@ -337,6 +337,8 @@ it's made of and what uses it.
 - ``CompletionListTokens``
 - ``ShelfTokens``
 - ``RailSplitTokens``
+- ``ScanOverlayTokens``
+- ``CelebrationOverlayTokens``
 
 ### Atoms: colour and contrast
 
@@ -362,6 +364,7 @@ it's made of and what uses it.
 - ``TextButtonStyle``
 - ``CaptionLabelStyle``
 - ``SwiftUI/View/skeleton(_:)``
+- ``SwiftUI/View/disabledReason(_:)``
 - ``SwiftUI/View/haptic(_:trigger:)``
 - ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text,_)``
 - ``SwiftUI/View/snapsToCorners(allowed:corner:)``
@@ -617,6 +620,7 @@ it's made of and what uses it.
 - ``MediaMosaic``
 - ``MediaGrid``
 - ``ThumbnailStrip``
+- ``ScanOverlay``
 
 ### Organisms: calls
 

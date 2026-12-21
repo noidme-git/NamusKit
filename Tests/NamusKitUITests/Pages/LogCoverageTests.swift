@@ -174,11 +174,16 @@ struct LogCoverageTests {
         stage.show(emptyState(hasDescription: false, isShown: false))
         // A failure with a retry, drawn on its own.
         _ = Stage(EmptyState(failure: Text(verbatim: appText), description: Text(verbatim: appText)) {}.log(log))
+        // The app's illustration or its asset's picture in place of a symbol, which writes nothing of either.
+        _ = Stage(EmptyState(appText, illustration: ImageReference(id: appText)).log(log))
+        _ = Stage(EmptyState(appText, image: appText).log(log))
         return [
             Written(.notice, "appeared kind=empty description=true actions=true"),
             Written(.notice, "changed kind=empty description=false actions=true"),
             Written(.notice, "disappeared"),
-            Written(.notice, "appeared kind=failure description=true actions=true")
+            Written(.notice, "appeared kind=failure description=true actions=true"),
+            Written(.notice, "appeared kind=empty description=false actions=false"),
+            Written(.notice, "appeared kind=empty description=false actions=false")
         ]
     }
 
@@ -234,6 +239,7 @@ extension LogCoverageTests {
         case .sortMenu: driveSortMenu(log)
         case .loadedImage: driveLoadedImage(log)
         case .actionBar: driveActionBar(log)
+        case .disabledReason: driveDisabledReason(log)
         case .phoneField: drivePhoneField(log)
         case .formField: driveFormField(log)
         case .cooldownButton: driveCooldownButton(log)
@@ -330,6 +336,7 @@ extension LogCoverageTests {
         case .completionList: driveCompletionList(log)
         case .mediaGrid: driveMediaGrid(log)
         case .photoSlotGrid: drivePhotoSlotGrid(log)
+        case .scanOverlay: driveScanOverlay(log)
         case .promotionList: drivePromotionList(log)
         case .slotPicker: driveSlotPicker(log)
         case .questionAnswerRow: driveQuestionAnswerRow(log)

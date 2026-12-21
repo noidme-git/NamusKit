@@ -14,8 +14,8 @@ enum ReviewRowLook {
         case reported
     }
 
-    /// What VoiceOver hears of the row's heading: one element joining the rating, the title, the writer, the date and
-    /// the badge, as a heading, so the headings rotor moves from review to review.
+    /// What VoiceOver hears of the row's heading: one element joining the rating, the title, the writer, the date, the
+    /// badge and the variant reviewed, as a heading, so the headings rotor moves from review to review.
     static let headerAccessibility = ViewAccessibility(element: .combined, traits: .isHeader)
 
     /// The review's rating as one person's: their rating, given once, on the review's scale, which the rating

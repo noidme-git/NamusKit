@@ -3,7 +3,7 @@ import SwiftUI
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
 /// its row, a profile's tile, card, photo gallery and sections, the safety menu, a person's own checks, how well a
 /// profile matches what a person asked for, a person's answers to questions, the moment two people match, and the
-/// grid of photos a person puts on their own profile.
+/// grid of photos a person puts on their own profile, and one that takes videos too, with help, that must have one.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -25,7 +25,9 @@ enum ProfileSample: String, CaseIterable {
     case answerCard
     case answerCardPoll
     case celebrationOverlay
+    case celebrationOverlaySparkle
     case photoSlotGrid
+    case photoSlotGridVideo
 }
 
 /// One of the profile samples, drawn with the theme above it.
@@ -176,13 +178,15 @@ struct ProfileSampleView: View {
                 PollCard(Text(verbatim: "Tea or coffee?"), options: Self.teaOrCoffee, total: 10) { _ in }
             } onComment: {}
             .frame(width: Self.barWidth)
-        case .celebrationOverlay:
-            // Over a stand-in for the other person's photo, the only place its words read.
+        case .celebrationOverlay, .celebrationOverlaySparkle:
+            // Over a stand-in for the other person's photo, the only place its words read; the second sparkles as it
+            // shows, where motion isn't reduced.
             MediaBackdrop {
                 CelebrationOverlay(
                     Text(verbatim: "It's a match"),
                     message: Text(verbatim: "You and Ravi like each other."),
                     people: [Avatar("Asha", size: .extraLarge), Avatar("Ravi", size: .extraLarge)],
+                    sparkles: sample == .celebrationOverlaySparkle,
                     primary: BarAction(String("Send a message")) {},
                     secondary: BarAction(String("Keep browsing")) {}
                 )
@@ -191,6 +195,17 @@ struct ProfileSampleView: View {
         case .photoSlotGrid:
             PhotoSlotGrid(.constant(Self.ownPhotos), maximum: 6, offersConcealing: true, onAdd: {}, onRetry: { _ in })
                 .frame(width: Self.barWidth)
+        case .photoSlotGridVideo:
+            PhotoSlotGrid(
+                .constant(Self.evidence),
+                maximum: 5,
+                accepts: [.photo, .video],
+                help: Text(verbatim: "Show the damage clearly, from more than one side."),
+                isRequired: true,
+                onAdd: { _ in },
+                onRetry: { _ in }
+            )
+            .frame(width: Self.barWidth)
         }
     }
 
@@ -199,6 +214,12 @@ struct ProfileSampleView: View {
         PhotoSlotGrid.Photo(id: "beach", image: ImageReference(id: "sample-beach")),
         PhotoSlotGrid.Photo(id: "hills", image: ImageReference(id: "sample-hills"), isConcealed: true),
         PhotoSlotGrid.Photo(id: "river", image: ImageReference(id: "sample-river"), upload: .failed)
+    ]
+
+    /// A photo and a video of a listing's damage, as a report shows them.
+    private static let evidence = [
+        PhotoSlotGrid.Photo(id: "front", image: ImageReference(id: "sample-beach")),
+        PhotoSlotGrid.Photo(id: "walk", image: ImageReference(id: "sample-river"), kind: .video(length: .seconds(62)))
     ]
 
     /// A phone's screen less its bars, which the celebration fills.

@@ -6,10 +6,12 @@ import SwiftUI
 enum PhotoSlotGridLook {
     /// One place in the grid.
     enum Slot: Hashable {
-        /// The photo at this place among the photos.
+        /// The photo or video at this place among them.
         case photo(Int)
-        /// The one place that adds a photo: the first after the photos, while there's room for more.
-        case add
+        /// A place that adds, after the photos, while there's room for one more: the one kind it adds at a tap, a place
+        /// for each kind the grid takes; or, where fewer places are left than kinds, every kind it takes, each from
+        /// its menu, so the grid never shows more places than its most.
+        case add([PhotoSlotGrid.Kind])
         /// A place still free past the one that adds: drawn as a frame, so people see how many more fit, and read as
         /// nothing.
         case empty
@@ -33,14 +35,22 @@ enum PhotoSlotGridLook {
         case remove
     }
 
-    /// The grid's slots for `count` photos with room for `maximum`: the photos, then the one that adds, then the rest
-    /// empty. Photos past the most still show, with no slot that adds.
-    static func slots(count: Int, maximum: Int) -> [Slot] {
+    /// The grid's slots for `count` photos with room for `maximum`: the photos, then one that adds each of `kinds`,
+    /// once each, in their order, then the rest empty: one slot for each place. Where fewer places are left than
+    /// kinds, such as one place for photos and videos, one slot adds any of them, so either may fill it. Photos past
+    /// the most still show, with no slot that adds.
+    static func slots(count: Int, maximum: Int, adding kinds: [PhotoSlotGrid.Kind] = [.photo]) -> [Slot] {
         let count = max(count, 0)
         let photos = (0..<count).map(Slot.photo)
         let free = maximum - count
         guard free > 0 else { return photos }
-        return photos + [.add] + Array(repeating: .empty, count: free - 1)
+        let kinds = kinds.reduce(into: [PhotoSlotGrid.Kind]()) { kinds, kind in
+            if !kinds.contains(kind) {
+                kinds.append(kind)
+            }
+        }
+        let adds: [Slot] = kinds.isEmpty ? [] : kinds.count <= free ? kinds.map { .add([$0]) } : [.add(kinds)]
+        return photos + adds + Array(repeating: .empty, count: free - adds.count)
     }
 
     /// The places in the grid of the empty slots among `slots`: what each is known by, since it shows nothing else.
@@ -48,9 +58,15 @@ enum PhotoSlotGridLook {
         slots.indices.filter { slots[$0] == .empty }
     }
 
-    /// What the photo at `index` offers, in its menu's order: to be the main one when the grid marks one and it isn't,
-    /// to move either way where there's room, to be hidden or shown when the grid offers it, to try its upload again
-    /// once it failed or stopped, and to be removed.
+    /// Whether the item at `index` among `photos` is the main photo, marked so where the grid `marksMain`: the first,
+    /// where it's a photo; a video first is no main photo.
+    static func isMain(at index: Int, in photos: [PhotoSlotGrid.Photo], marksMain: Bool) -> Bool {
+        marksMain && index == 0 && photos.first.map { !$0.kind.isVideo } == true
+    }
+
+    /// What the photo at `index` offers, in its menu's order: to be the main one when the grid marks one, it's a photo
+    /// and it isn't the main one already, to move either way where there's room, to be hidden or shown when the grid
+    /// offers it, to try its upload again once it failed or stopped, and to be removed.
     static func actions(
         at index: Int,
         in photos: [PhotoSlotGrid.Photo],
@@ -59,7 +75,7 @@ enum PhotoSlotGridLook {
     ) -> [Action] {
         guard photos.indices.contains(index) else { return [] }
         var actions: [Action] = []
-        if marksMain && index > 0 {
+        if marksMain && index > 0 && !photos[index].kind.isVideo {
             actions.append(.makeMain)
         }
         if index > 0 {
@@ -162,12 +178,6 @@ enum PhotoSlotGridLook {
         return true
     }
 
-    /// Runs the app's action for the slot that adds, and writes it.
-    static func add(events: PhotoSlotGridEvents, onAdd: () -> Void) {
-        events.addTapped()
-        onAdd()
-    }
-
     /// The places of the photos in `new` whose upload failed since `old`: each once, as it fails.
     static func failedSlots(from old: [PhotoSlotGrid.Photo], to new: [PhotoSlotGrid.Photo]) -> [Int] {
         new.indices.filter { index in
@@ -234,15 +244,6 @@ enum PhotoSlotGridLook {
         }
     }
 
-    /// "Add Photo": the slot that adds a photo.
-    static var addWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Add Photo",
-            bundle: #bundle,
-            comment: "The button in the first free place among a profile's or a listing's photos: adds a photo there."
-        )
-    }
-
     /// "Main": the badge on the first photo, the one shown first.
     static var mainWords: LocalizedStringResource {
         LocalizedStringResource(
@@ -265,11 +266,8 @@ enum PhotoSlotGridLook {
     /// The mark on a photo hidden from others.
     static let hiddenSymbol = "eye.slash.fill"
 
-    /// The symbol on the slot that adds.
-    static let addSymbol = "plus"
-
-    /// What VoiceOver reads of the photo at `index` of `count`: "Photo", then its place, whether it's the main one
-    /// and whether it's hidden from others, with `actions` offered by name.
+    /// What VoiceOver reads of the photo or video at `index` of `count`: "Photo" or "Video", then a video's length in
+    /// words, its place, whether it's the main one and whether it's hidden from others, with `actions` offered by name.
     static func photoAccessibility(
         index: Int,
         count: Int,
@@ -277,7 +275,8 @@ enum PhotoSlotGridLook {
         isMain: Bool,
         actions: [Action]
     ) -> ViewAccessibility {
-        var parts = [Text(PositionWords.ofTotal(index + 1, count))]
+        var parts = [photo.kind.spokenLength].compactMap(\.self)
+        parts.append(Text(PositionWords.ofTotal(index + 1, count)))
         if isMain {
             parts.append(Text(mainWords))
         }
@@ -286,18 +285,11 @@ enum PhotoSlotGridLook {
         }
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.kit(ContentKind.photoWords)),
+            label: .words(.kit(photo.kind.words)),
             value: SpokenList.joined(parts).map { .given($0) },
             actions: actions.map { ViewAccessibility.NamedAction(.kit(words(of: $0)), runs: $0) }
         )
     }
-
-    /// What VoiceOver reads of the slot that adds: "Add Photo", a button.
-    static let addAccessibility = ViewAccessibility(
-        element: .ignoringParts,
-        label: .words(.kit(addWords)),
-        minimumHitSide: HitArea.minimumSize
-    )
 
     /// Where a dragged photo's place starts, so the grid tells its own drags from any other words dropped on it.
     private static let dragPrefix = "photo-slot:"
@@ -309,55 +301,6 @@ enum PhotoSlotGridLook {
         }
         let photo = photos.wrappedValue.remove(at: origin)
         photos.wrappedValue.insert(photo, at: destination)
-    }
-}
-
-/// What a photo slot grid writes to the log, under "ui.photo-slot-grid": each action with the place of the photo it
-/// changed, never the photo, its identifier or its picture.
-struct PhotoSlotGridEvents {
-    /// The log category photo slot grids write under.
-    static let category = "ui.photo-slot-grid"
-
-    private let log: Log
-
-    /// Events written to `log`, under the grid's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// The slot that adds was tapped.
-    func addTapped() {
-        log.info("addTapped")
-    }
-
-    /// The photo at `slot` was removed.
-    func removed(slot: Int) {
-        log.info("removed slot=\(slot)")
-    }
-
-    /// The photo at `from` moved to `to`.
-    func reordered(from origin: Int, to destination: Int) {
-        log.info("reordered from=\(origin) to=\(destination)")
-    }
-
-    /// The photo at `slot` became the main one.
-    func mainSet(slot: Int) {
-        log.info("mainSet slot=\(slot)")
-    }
-
-    /// The photo at `slot` was hidden from others, or shown to them again.
-    func privacyChanged(slot: Int, isConcealed: Bool) {
-        log.info("privacyChanged slot=\(slot) isConcealed=\(isConcealed)")
-    }
-
-    /// The upload of the photo at `slot` was tried again.
-    func retryTapped(slot: Int) {
-        log.info("retryTapped slot=\(slot)")
-    }
-
-    /// The upload of the photo at `slot` failed.
-    func uploadFailed(slot: Int) {
-        log.warning("uploadFailed slot=\(slot)")
     }
 }
 

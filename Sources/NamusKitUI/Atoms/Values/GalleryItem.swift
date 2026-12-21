@@ -88,4 +88,14 @@ extension GalleryItem.Kind {
     var isVideo: Bool {
         if case .video = self { true } else { false }
     }
+
+    /// A video's length in words, as VoiceOver reads it, "1 minute, 2 seconds"; nil for a photo, or a video whose
+    /// length the app doesn't have.
+    var spokenLength: Text? {
+        if case .video(let length?) = self {
+            Text(length, format: DurationFormat.spokenStyle)
+        } else {
+            nil
+        }
+    }
 }

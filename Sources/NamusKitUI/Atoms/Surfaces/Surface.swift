@@ -56,6 +56,7 @@ extension View {
     ///   ``SafetyMenu``'s report form,
     ///   ``SheetTemplate``'s sheet,
     ///   ``ListingRow``,
+    ///   ``ScanOverlay``,
     ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
     ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``,
     ///   ``ThumbnailStrip``,

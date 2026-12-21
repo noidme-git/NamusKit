@@ -12,7 +12,17 @@ import SwiftUI
 /// works on the primary action, `isLoading` shows a spinner in its button, which waits, and VoiceOver announces "In
 /// progress". At accessibility text sizes the summary sits above the buttons. An action that can't be taken yet, such
 /// as "Place order" before an address is chosen, is disabled on its own with `isEnabled`; `.disabled(_:)` on the bar
-/// disables both.
+/// disables both. Where the app can say why, such as "Return window closed on 2 Dec", it gives the action that
+/// `disabledReason`: the bar writes it under its buttons, from its leading edge, in the secondary text role.
+///
+/// Up to two `leading` actions, such as a shop's Store and Chat, sit before the summary as icon buttons named by their
+/// titles; where the row has no room for them beside the summary and the buttons, or there are more, or one has no
+/// symbol, they move into one menu behind an ellipsis. At accessibility text sizes they stay beside the summary, above
+/// the buttons. The primary can be the app's own view, such as a button the system draws, which mustn't be restyled:
+/// the bar gives it the height of its own buttons and the width it asks for, never less than its least, and nothing
+/// else. The buttons keep their widths first; the summary takes the rest, and where the row is short it yields down to
+/// half the row, then the secondary yields to the primary. The bar draws each part once, so the app's summary and
+/// primary keep their state as the bar's width changes.
 ///
 /// ```swift
 /// .safeAreaInset(edge: .bottom) {
@@ -26,46 +36,166 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// VoiceOver reads the summary first, as one element, then the actions as buttons, the primary with "In progress" as
-/// its value while it loads; Voice Control answers to each button's title, and each shows the theme's focus ring
-/// under a keyboard. The space inside it and between its parts come from ``ActionBarTokens``.
+/// VoiceOver reads the leading actions first, by name, then the summary, as one element, then the actions as buttons,
+/// the primary with "In progress" as its value while it loads, and an action disabled for a reason with the reason as
+/// its hint, so the words under the bar are skipped; the menu of leading actions is "More actions", where an action
+/// that can't be taken shows its reason as its item's subtitle, read after its title, and none shows under the bar;
+/// the app's own primary reads as it reads itself. Voice Control answers to each button's title, and each shows the
+/// theme's focus ring under a keyboard. The space inside it and between its parts come from ``ActionBarTokens``.
 ///
-/// It writes to the log under "ui.action-bar": at info each tap on its primary or secondary action, and at debug each
-/// time it starts or stops loading. Never its words or the summary's.
+/// It writes to the log under "ui.action-bar": at info each tap on its primary or secondary action, and each leading
+/// action chosen in its menu, by its place; at debug each time it starts or stops loading, and each time it shows its
+/// primary or secondary action disabled, with whether the app said why. A leading action's icon button writes its own
+/// taps under "ui.icon-button", and the app's own primary its own. Never its words, the reasons' or the summary's.
 ///
 /// Don't put more than two actions in it: more choices belong in the screen. Don't use it for navigation between
 /// sections: that's a tab bar.
 ///
-/// - Made of: the theme's bar surface, the caller's summary, and buttons in the ``PrimaryButtonStyle`` and
-///   ``SecondaryButtonStyle`` with a `ProgressView`.
+/// - Made of: the theme's bar surface, the caller's summary, buttons in the ``PrimaryButtonStyle`` and
+///   ``SecondaryButtonStyle`` with a `ProgressView`, ``IconButton``s and the kit's ellipsis button that opens a `Menu`
+///   for the leading actions, and the reasons as ``SwiftUI/View/disabledReason(_:)`` writes them.
 /// - Used by: ``FilterSheet``, ``PermissionPrompt`` and ``ReportForm`` (each with its one action), ``PreferenceForm``,
 ///   ``RequestActionBar``, and an app's product, cart, checkout and profile screens.
-public struct ActionBar<Summary: View>: View {
+public struct ActionBar<Summary: View, Primary: View>: View {
     private let isLoading: Bool
-    private let primary: BarAction
+    private let leading: [BarAction]
+    private let primary: ActionBarPrimary<Primary>
     private let secondary: BarAction?
     private let summaryAccessibility: ViewAccessibility
     private let summary: Summary
 
+    /// The bar every initializer makes: its leading actions, its primary as the bar's button or the app's own view, its
+    /// secondary, and the summary VoiceOver hears as `summaryAccessibility` says.
+    init(
+        isLoading: Bool,
+        leading: [BarAction],
+        primary: ActionBarPrimary<Primary>,
+        secondary: BarAction?,
+        summaryAccessibility: ViewAccessibility,
+        summary: Summary
+    ) {
+        self.isLoading = isLoading
+        self.leading = leading
+        self.primary = primary
+        self.secondary = secondary
+        self.summaryAccessibility = summaryAccessibility
+        self.summary = summary
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
+    @EnvironmentLog private var log
+
+    /// The bar.
+    public var body: some View {
+        let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
+        let hasSummary = Summary.self != EmptyView.self
+        let leadingReasons = ActionBarReason.leading(leading)
+        let reasons = ActionBarReason.buttons(secondary: secondary, primary: primary.action)
+        ActionBarLayout(
+            spacing: metrics.spacing,
+            reasonSpacing: DisabledReasonLook.spacing(in: theme),
+            stacks: theme.stacksContent,
+            leadingCanShowInline: ActionBarLook.showsLeadingInline(leading)
+        ) {
+            if !leading.isEmpty {
+                leadingSlot
+                    .actionBarPart(.leading)
+            }
+            if hasSummary {
+                summaryView
+                    .actionBarPart(.summary)
+            }
+            if let secondary {
+                ActionBarButton(action: secondary, kind: .secondary, isLoading: false, fills: !hasSummary)
+                    .viewAccessibility(DisabledReasonLook.accessibility(secondary.disabledReason))
+                    .actionBarPart(.secondary)
+            }
+            primaryView(fills: !hasSummary)
+                .actionBarPart(.primary)
+            if !leadingReasons.isEmpty {
+                ActionBarReasonList(leadingReasons)
+                    .actionBarPart(.leadingReasons)
+            }
+            if !reasons.isEmpty {
+                ActionBarReasonList(reasons)
+                    .actionBarPart(.reasons)
+            }
+        }
+        .padding(.vertical, metrics.padding.vertical)
+        .padding(.horizontal, metrics.padding.horizontal)
+        .frame(maxWidth: .infinity)
+        .surface(.bar, extendingInto: .bottom)
+        .viewAccessibility(ActionBarLook.accessibility)
+        .modifier(ActionBarDisabledLog(secondary: secondary, primary: primary.action))
+        .onChange(of: isLoading) { _, isLoading in
+            ActionBarLook.loadingChanged(
+                isLoading,
+                events: ActionBarEvents(log: log),
+                locale: locale,
+                announcer: announcer
+            )
+        }
+    }
+
+    /// The leading actions: as icon buttons where the room the bar gives them holds them, else in their menu. Only
+    /// this slot is drawn twice to see which fits; the summary and the buttons are drawn once.
+    @ViewBuilder private var leadingSlot: some View {
+        if ActionBarLook.showsLeadingInline(leading) {
+            ViewThatFits(in: .horizontal) {
+                ActionBarLeading(leading, shown: .inline)
+                ActionBarLeading(leading, shown: .menu)
+            }
+        } else {
+            ActionBarLeading(leading, shown: .menu)
+        }
+    }
+
+    /// The primary: the bar's own button, filling its share of the bar where it has no summary, or the app's view.
+    @ViewBuilder
+    private func primaryView(fills: Bool) -> some View {
+        switch primary {
+        case .action(let action):
+            ActionBarButton(action: action, kind: .primary, isLoading: isLoading, fills: fills)
+                .viewAccessibility(DisabledReasonLook.accessibility(action.disabledReason))
+        case .hosted(let hosted):
+            ActionBarHostedPrimary(hosted)
+        }
+    }
+
+    /// The summary at the bar's leading edge, read as one element before the buttons.
+    private var summaryView: some View {
+        summary
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .viewAccessibility(summaryAccessibility)
+    }
+}
+
+extension ActionBar where Primary == EmptyView {
     /// Creates an action bar with a summary.
     ///
     /// - Parameters:
     ///   - isLoading: Whether the app is working on the primary action: its button shows a spinner and waits.
+    ///   - leading: Actions before the summary, such as Store and Chat, shown as icon buttons where there's room, or in
+    ///     a menu; none by default.
     ///   - primary: The main action.
     ///   - secondary: Another action, before the main one; none by default.
     ///   - summary: What the actions are about, such as a price, at the bar's leading edge.
     public init(
         isLoading: Bool = false,
+        leading: [BarAction] = [],
         primary: BarAction,
         secondary: BarAction? = nil,
         @ViewBuilder summary: () -> Summary
     ) {
         self.init(
             isLoading: isLoading,
-            primary: primary,
+            leading: leading,
+            primary: .action(primary),
             secondary: secondary,
             summaryAccessibility: ActionBarLook.summaryAccessibility,
-            summary: summary
+            summary: summary()
         )
     }
 
@@ -78,155 +208,28 @@ public struct ActionBar<Summary: View>: View {
         summaryAccessibility: ViewAccessibility,
         @ViewBuilder summary: () -> Summary
     ) {
-        self.isLoading = isLoading
-        self.primary = primary
-        self.secondary = secondary
-        self.summaryAccessibility = summaryAccessibility
-        self.summary = summary()
-    }
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.locale) private var locale
-    @Environment(\.announcer) private var announcer
-    @EnvironmentLog private var log
-
-    /// The bar.
-    public var body: some View {
-        let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
-        let hasSummary = Summary.self != EmptyView.self
-        let layout = theme.sideBySideLayout(
-            alignment: .center,
-            spacing: metrics.spacing,
-            stackedSpacing: metrics.spacing
+        self.init(
+            isLoading: isLoading,
+            leading: [],
+            primary: .action(primary),
+            secondary: secondary,
+            summaryAccessibility: summaryAccessibility,
+            summary: summary()
         )
-        layout {
-            if hasSummary {
-                summary
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .viewAccessibility(summaryAccessibility)
-            }
-            HStack(spacing: metrics.spacing) {
-                if let secondary {
-                    ActionBarButton(action: secondary, kind: .secondary, isLoading: false, fills: !hasSummary)
-                }
-                ActionBarButton(action: primary, kind: .primary, isLoading: isLoading, fills: !hasSummary)
-            }
-        }
-        .padding(.vertical, metrics.padding.vertical)
-        .padding(.horizontal, metrics.padding.horizontal)
-        .frame(maxWidth: .infinity)
-        .surface(.bar, extendingInto: .bottom)
-        .viewAccessibility(ActionBarLook.accessibility)
-        .onChange(of: isLoading) { _, isLoading in
-            ActionBarLook.loadingChanged(
-                isLoading,
-                events: ActionBarEvents(log: log),
-                locale: locale,
-                announcer: announcer
-            )
-        }
     }
 }
 
-extension ActionBar where Summary == EmptyView {
+extension ActionBar where Summary == EmptyView, Primary == EmptyView {
     /// Creates an action bar without a summary, whose buttons share its width.
     ///
     /// - Parameters:
     ///   - isLoading: Whether the app is working on the primary action: its button shows a spinner and waits.
+    ///   - leading: Actions before the buttons, such as Store and Chat, shown as icon buttons where there's room, or in
+    ///     a menu; none by default.
     ///   - primary: The main action.
     ///   - secondary: Another action, before the main one; none by default.
-    public init(isLoading: Bool = false, primary: BarAction, secondary: BarAction? = nil) {
-        self.init(isLoading: isLoading, primary: primary, secondary: secondary) { EmptyView() }
-    }
-}
-
-/// An action a bar offers: its title, an optional symbol, its role, whether it can be taken now, and what it does.
-///
-/// ```swift
-/// BarAction("Buy now") { buy() }
-/// BarAction("Add to cart", systemImage: "cart.badge.plus") { add() }
-/// BarAction("Decline", role: .destructive) { decline() }
-/// BarAction("Place order", isEnabled: cart.address != nil) { placeOrder() }
-/// ```
-public struct BarAction {
-    let title: Text
-    let systemImage: String?
-    let role: ButtonRole?
-    let isEnabled: Bool
-    let perform: () -> Void
-
-    /// Creates an action titled by a localized string from the app's main bundle.
-    ///
-    /// - Parameters:
-    ///   - titleKey: What the action does, such as "Buy now".
-    ///   - systemImage: An SF Symbol before the title; none by default.
-    ///   - role: The action's role, such as destructive; none by default.
-    ///   - isEnabled: Whether it can be taken now: disabled, its button is dimmed and takes no taps, while the bar's
-    ///     other action stays live; enabled by default.
-    ///   - action: What it does.
-    public init(
-        _ titleKey: LocalizedStringKey,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(title: Text(titleKey), systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
-    }
-
-    /// Creates an action titled by a localized string resource, such as one from a package's own bundle.
-    @_disfavoredOverload
-    public init(
-        _ titleResource: LocalizedStringResource,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(
-            title: Text(titleResource),
-            systemImage: systemImage,
-            role: role,
-            isEnabled: isEnabled,
-            perform: action
-        )
-    }
-
-    /// Creates an action titled by a string shown as it is.
-    @_disfavoredOverload
-    public init<Title: StringProtocol>(
-        _ title: Title,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(title: Text(title), systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
-    }
-
-    /// Creates an action titled by a `Text` you have formatted or styled.
-    public init(
-        _ title: Text,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(title: title, systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
-    }
-
-    private init(
-        title: Text,
-        systemImage: String?,
-        role: ButtonRole?,
-        isEnabled: Bool,
-        perform: @escaping () -> Void
-    ) {
-        self.title = title
-        self.systemImage = systemImage
-        self.role = role
-        self.isEnabled = isEnabled
-        self.perform = perform
+    public init(isLoading: Bool = false, leading: [BarAction] = [], primary: BarAction, secondary: BarAction? = nil) {
+        self.init(isLoading: isLoading, leading: leading, primary: primary, secondary: secondary) { EmptyView() }
     }
 }
 
@@ -335,7 +338,8 @@ enum ActionBarLook {
     }
 }
 
-/// What an action bar writes to the log, under "ui.action-bar": taps on its actions, and its loading.
+/// What an action bar writes to the log, under "ui.action-bar": taps on its actions, the leading actions chosen in its
+/// menu, its loading, and the actions it shows disabled.
 struct ActionBarEvents {
     private let log: Log
 
@@ -359,22 +363,16 @@ struct ActionBarEvents {
     func loading(_ isLoading: Bool) {
         log.debug("loading isOn=\(isLoading)")
     }
-}
 
-/// An action bar's padding and spacing where it's drawn: its tokens over the theme's, at the density there.
-struct ActionBarMetrics: Hashable {
-    /// The space inside the bar.
-    let padding: Theme.ControlPadding
-    /// The space between its summary and actions.
-    let spacing: CGFloat
+    /// The bar shows its `kind` of action disabled, as it appears or as the action turns disabled, and whether the app
+    /// said why. Never the reason's words.
+    func disabledShown(_ kind: ActionBarKind, hasReason: Bool) {
+        log.debug("disabledShown kind=\(name: kind) hasReason=\(hasReason)")
+    }
 
-    /// The metrics of an action bar with `tokens` in `theme`.
-    init(_ tokens: ActionBarTokens, in theme: ResolvedTheme) {
-        padding = TokenSafety.padding(
-            tokens.padding?.scaled(by: theme.density.scale)
-                ?? Theme.ControlPadding(vertical: theme.spacing.medium, horizontal: theme.spacing.large)
-        )
-        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.medium)
+    /// A person chose the leading action at `index`, its place among them, in the bar's menu. Never its title.
+    func overflowChosen(index: Int) {
+        log.info("overflowChosen index=\(index)")
     }
 }
 

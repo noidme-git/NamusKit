@@ -22,7 +22,7 @@ extension Theme.Components {
     ///   - filterToken: How filter tokens look.
     ///   - sortMenu: How sort menus look.
     ///   - loadedImage: How loaded images look.
-    ///   - emptyState: How empty states look when something failed.
+    ///   - emptyState: How empty states look.
     ///   - actionBar: How action bars look.
     ///   - phoneField: How phone number fields look.
     ///   - formField: How form fields look.
@@ -130,6 +130,8 @@ extension Theme.Components {
     ///   - completionList: How far a list of completions by a field reaches past it before its rows scroll.
     ///   - shelf: How a shelf fits its cards into its width.
     ///   - railSplit: How a rail of choices shares its split with the pane beside it.
+    ///   - scanOverlay: How large a scan overlay's aim frame is.
+    ///   - celebrationOverlay: How a celebration overlay's sparkle grows.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -257,7 +259,9 @@ extension Theme.Components {
         collectionCard: CollectionCardTokens = CollectionCardTokens(),
         completionList: CompletionListTokens = CompletionListTokens(),
         shelf: ShelfTokens = ShelfTokens(),
-        railSplit: RailSplitTokens = RailSplitTokens()
+        railSplit: RailSplitTokens = RailSplitTokens(),
+        scanOverlay: ScanOverlayTokens = ScanOverlayTokens(),
+        celebrationOverlay: CelebrationOverlayTokens = CelebrationOverlayTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -386,5 +390,7 @@ extension Theme.Components {
         self.completionList = completionList
         self.shelf = shelf
         self.railSplit = railSplit
+        self.scanOverlay = scanOverlay
+        self.celebrationOverlay = celebrationOverlay
     }
 }

@@ -15,9 +15,14 @@ enum DisplaySample: String, CaseIterable {
     case loadedImage
     case loadedImageConcealed
     case emptyStateFailure
+    case emptyStateIllustration
     case actionBar
     case actionBarLoading
     case actionBarPrimaryDisabled
+    case actionBarDisabledReason
+    case actionBarLeading
+    case actionBarSystemPrimary
+    case categoryTileMarked
     case quotaMeter
     case quotaMeterExhausted
     case quotaMeterUnlimited
@@ -46,6 +51,7 @@ enum DisplaySample: String, CaseIterable {
     case cartRowExtras
     case reviewRow
     case reviewRowReported
+    case reviewRowVariant
     case promotionList
     case questionAnswerRow
     case categoryTile
@@ -134,6 +140,16 @@ struct DisplaySampleView: View {
         ],
         otherHelpfulCount: 12
     )
+    /// Five stars from a verified buyer, about the size and colour they bought.
+    static let variantReview = ReviewSummary(
+        id: "sample-variant",
+        rating: 5,
+        body: Text(verbatim: "Roomy enough to wear over a tee."),
+        author: Text(verbatim: "A buyer"),
+        date: moment,
+        verification: .purchase,
+        variant: Text(verbatim: "Size L, Indigo")
+    )
     /// Three stars without a title, words or photos, which the person reading reported.
     static let reportedReview = ReviewSummary(
         id: "sample-reported",
@@ -184,6 +200,13 @@ struct DisplaySampleView: View {
                 failure: Text(verbatim: "Couldn't load your orders"),
                 description: Text(verbatim: "Check your connection.")
             ) {}
+        case .emptyStateIllustration:
+            EmptyState(
+                Text(verbatim: "No orders yet"),
+                illustration: ImageReference(id: "sample-photo"),
+                description: Text(verbatim: "What you buy shows here.")
+            )
+            .imageLoader(loader)
         case .actionBar:
             ActionBar(
                 primary: BarAction(Text(verbatim: "Buy now")) {},
@@ -204,6 +227,18 @@ struct DisplaySampleView: View {
                 PriceLabel(Self.price)
             }
             .frame(width: Self.barWidth)
+        case .actionBarDisabledReason:
+            ReturnClosedBarSample()
+                .frame(width: Self.barWidth)
+        case .actionBarLeading:
+            LeadingActionsBarSample()
+                .frame(width: Self.barWidth)
+        case .actionBarSystemPrimary:
+            SystemPrimaryBarSample()
+                .frame(width: Self.barWidth)
+        case .categoryTileMarked:
+            MarkedCategoryTilesSample()
+                .frame(width: Self.rowWidth)
         case .quotaMeter:
             RenewingQuotaSample()
                 .frame(width: Self.rowWidth)
@@ -329,6 +364,9 @@ struct DisplaySampleView: View {
                 .imageLoader(loader)
         case .reviewRowReported:
             ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
+                .frame(width: Self.barWidth)
+        case .reviewRowVariant:
+            ReviewRow(Self.variantReview, isHelpful: .constant(false)) {}
                 .frame(width: Self.barWidth)
         case .promotionList:
             // Apply and Remove are the app's work: the sample's do nothing.
@@ -474,6 +512,55 @@ private struct ReviewRowSample: View {
 
     var body: some View {
         ReviewRow(DisplaySampleView.review, isHelpful: $isHelpful) {}
+    }
+}
+
+/// An order past its return window: the bar says why Return can't be taken, while Exchange stays live.
+private struct ReturnClosedBarSample: View {
+    var body: some View {
+        ActionBar(
+            primary: BarAction(
+                Text(verbatim: "Return"),
+                disabledReason: Text(verbatim: "Return window closed on 2 Dec")
+            ) {},
+            secondary: BarAction(Text(verbatim: "Exchange")) {}
+        )
+    }
+}
+
+/// A shop's Store and Chat before its two buttons: icon buttons where the bar has room for them, else one menu.
+private struct LeadingActionsBarSample: View {
+    var body: some View {
+        ActionBar(
+            leading: [
+                BarAction(Text(verbatim: "Store"), systemImage: "storefront") {},
+                BarAction(Text(verbatim: "Chat"), systemImage: "bubble.left") {}
+            ],
+            primary: BarAction(Text(verbatim: "Buy now")) {},
+            secondary: BarAction(Text(verbatim: "Add to cart")) {}
+        )
+    }
+}
+
+/// A button the system draws as the primary, in its own look: the bar gives it room and its buttons' height.
+private struct SystemPrimaryBarSample: View {
+    var body: some View {
+        ActionBar {
+            Button(String("Pay")) {}
+                .buttonStyle(.borderedProminent)
+        } summary: {
+            PriceLabel(DisplaySampleView.price)
+        }
+    }
+}
+
+/// A new category with the app's badge, beside one that can't be shopped now.
+private struct MarkedCategoryTilesSample: View {
+    var body: some View {
+        HStack(alignment: .top) {
+            CategoryTile(String("Fresh"), image: nil, badge: Text(verbatim: "NEW")) {}
+            CategoryTile(String("Gifts"), image: nil, isAvailable: false) {}
+        }
     }
 }
 

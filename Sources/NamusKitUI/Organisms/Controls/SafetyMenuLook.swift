@@ -116,9 +116,6 @@ enum SafetyMenuLook {
     /// What VoiceOver hears of the menu's button: "More options".
     static let labelAccessibility = ViewAccessibility(label: .words(.kit(labelWords)))
 
-    /// The symbol on the menu's button: an ellipsis in a circle, as a menu of more actions shows.
-    static let menuSymbol = "ellipsis.circle"
-
     /// The words for `action` in the menu.
     static func title(of action: Action) -> LocalizedStringResource {
         switch action {
