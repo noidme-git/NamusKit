@@ -25,11 +25,16 @@ extension View {
     /// ```
     ///
     /// The header is drawn as a ``DisclosureRow`` is, in ``DisclosureRowStyle``: its words with a chevron after them,
-    /// one button that opens and closes the section. The section starts as the app's binding stands, so a section
-    /// that starts closed passes false, and the app keeps what people chose, such as in scene storage. VoiceOver
-    /// reads the header as a heading and a button, then "Expanded" or "Collapsed"; opening it moves VoiceOver into
-    /// the rows. The template writes each section opened or closed by its place, where it writes its rows' taps, as
-    /// ``SettingsTemplate`` does; the row writes its own opening and closing under "ui.disclosure-row".
+    /// one button that opens and closes the section, at the same margins as the other sections' headers and with no
+    /// line under it. The section starts as the app's binding stands, so a section that starts closed passes false,
+    /// and the app keeps what people chose, such as in scene storage. VoiceOver reads the header as a heading and a
+    /// button, then "Expanded" or "Collapsed"; opening it moves VoiceOver into the rows. The header writes its own
+    /// opening and closing under "ui.disclosure-row"; ``SettingsTemplate`` also writes each section opened or closed,
+    /// by its place, under its own category, and the other templates write nothing more.
+    ///
+    /// While people search a ``SettingsTemplate``, each section shows the rows the app found in it, open or closed,
+    /// under its header as any section's: so a search finds a setting in a closed section. The app's binding stays as
+    /// it was, so the section is as people left it once the search ends.
     ///
     /// A section with no header can't collapse, as nothing would name it: its rows show as any section's do. Outside a
     /// template that draws the app's sections, such as ``SettingsTemplate``, it changes nothing.

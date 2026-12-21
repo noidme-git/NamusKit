@@ -6,27 +6,46 @@ import Testing
 /// A section that collapses: its header a disclosure row that opens and closes it, closed while the app's binding is
 /// false, each toggle written by the section's place and whether it opened, never by its words.
 extension SettingsTemplateTests {
-    /// A page of two sections, the second collapsible under `isExpanded`.
-    static func collapsingSettings(isExpanded: Binding<Bool>, hasHeader: Bool = true) -> some View {
-        SettingsTemplate {
-            Section {
-                Text(verbatim: LogCoverageTests.appText)
-            } header: {
-                Text(verbatim: LogCoverageTests.appText)
+    /// A page of two sections, the second collapsible under `isExpanded`; with `searchText`, a page people search,
+    /// whose sections hold the rows the app found.
+    @ViewBuilder
+    static func collapsingSettings(
+        isExpanded: Binding<Bool>,
+        hasHeader: Bool = true,
+        searchText: String? = nil
+    ) -> some View {
+        if let searchText {
+            SettingsTemplate(searchText: .constant(searchText)) {
+                collapsingSections(isExpanded: isExpanded, hasHeader: hasHeader)
             }
-            Section {
-                Toggle(isOn: .constant(true)) { Text(verbatim: LogCoverageTests.appText) }
-                    .toggleStyle(.selectionMark)
-            } header: {
-                if hasHeader {
-                    Text(verbatim: LogCoverageTests.appText)
-                }
-            } footer: {
-                Text(verbatim: LogCoverageTests.appText)
+            .frame(width: 390, height: 640)
+        } else {
+            SettingsTemplate {
+                collapsingSections(isExpanded: isExpanded, hasHeader: hasHeader)
             }
-            .collapsibleSection(isExpanded: isExpanded)
+            .frame(width: 390, height: 640)
         }
-        .frame(width: 390, height: 640)
+    }
+
+    /// Two sections, the second collapsible under `isExpanded`, a toggle its row.
+    @ViewBuilder
+    static func collapsingSections(isExpanded: Binding<Bool>, hasHeader: Bool) -> some View {
+        Section {
+            Text(verbatim: LogCoverageTests.appText)
+        } header: {
+            Text(verbatim: LogCoverageTests.appText)
+        }
+        Section {
+            Toggle(isOn: .constant(true)) { Text(verbatim: LogCoverageTests.appText) }
+                .toggleStyle(.selectionMark)
+        } header: {
+            if hasHeader {
+                Text(verbatim: LogCoverageTests.appText)
+            }
+        } footer: {
+            Text(verbatim: LogCoverageTests.appText)
+        }
+        .collapsibleSection(isExpanded: isExpanded)
     }
 
     @Test("A collapsible section starts closed where the app's binding is: a collapsed header, its rows not drawn")
@@ -92,6 +111,43 @@ extension SettingsTemplateTests {
             LogCoverageTests.Written(.info, "sectionToggled section=1 isExpanded=true")
         ])
         #expect(sink.entries.map(\.category) == Array(repeating: SettingsTemplateEvents.category, count: 2))
+    }
+
+    /// A search drew a closed section's header alone: a row the app found in it never showed, though the search counted
+    /// it, so the empty state didn't show either.
+    @Test("While people search, a closed section shows the rows found in it as a plain section, its binding untouched")
+    func searchShowsClosedSections() {
+        let isExpanded = HeldValue(false)
+        let applied = AppliedAccessibilityReading.values(
+            in: Self.collapsingSettings(isExpanded: isExpanded.binding, searchText: "developer")
+        )
+        #expect(applied.contains(SelectionMarkToggleLook.accessibility(isOn: true)), "the row found")
+        #expect(!applied.contains(DisclosureRowLook.accessibility(isExpanded: false)), "no header to open first")
+        #expect(!applied.contains(DisclosureRowLook.accessibility(isExpanded: true)))
+        // Each header still reads as a heading, so the rotor moves from section to section.
+        #expect(applied.filter { $0 == TemplateSectionsLook.heading }.count == 2)
+        // Closed again as it was once the search ends.
+        #expect(!isExpanded.value)
+        let after = AppliedAccessibilityReading.values(
+            in: Self.collapsingSettings(isExpanded: isExpanded.binding, searchText: "")
+        )
+        #expect(after.contains(DisclosureRowLook.accessibility(isExpanded: false)))
+    }
+
+    /// The toggle was proven only through the binding's helper and the report's seam, so a header given the app's
+    /// binding straight would have written nothing, with every test green.
+    @Test("Activating the drawn header, as VoiceOver does, opens the section through the app's binding, by its place")
+    func drawnToggle() throws {
+        let log = ComponentLog()
+        let isExpanded = HeldValue(false)
+        let drawn = DrawnAccessibility(Self.collapsingSettings(isExpanded: isExpanded.binding).log(log.log))
+        try drawn.activate { $0 == DisclosureRowLook.accessibility(isExpanded: false) }
+        #expect(isExpanded.value)
+        let own = log.sink.entries
+            .filter { $0.category == SettingsTemplateEvents.category && $0.message.hasPrefix("sectionToggled") }
+            .map(LogCoverageTests.Written.init)
+        #expect(own == [LogCoverageTests.Written(.info, "sectionToggled section=1 isExpanded=true")])
+        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
     }
 
     @Test(

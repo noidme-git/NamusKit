@@ -22,7 +22,9 @@ import SwiftUI
 ///
 /// Given `searchText`, the page has the system's search field. The app filters: while people search, it passes the
 /// sections with the rows that match, and the template leaves the header out, so only what was found shows, or the
-/// `empty` content where nothing was. While the app's phase is offline, the bar that says so stays over either.
+/// `empty` content where nothing was. A collapsible section shows the rows found in it too, under its header as any
+/// section's, whether it was open or closed; once the search ends it's as the app's binding left it. While the app's
+/// phase is offline, the bar that says so stays over either.
 ///
 /// ```swift
 /// SettingsTemplate(searchText: $query) {
@@ -151,7 +153,8 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
                         TemplateSectionList(
                             sections: sections,
                             style: .grouped,
-                            report: SettingsTemplateLook.report(log: log)
+                            report: SettingsTemplateLook.report(log: log),
+                            sectionsCollapse: !isSearching
                         )
                     }
                     .padding(.horizontal, arrangement.readableInset(in: arrangement.width))

@@ -55,7 +55,10 @@ struct TemplateSectionReport {
 /// The template hands over the app's `Section`s as the app gave them; rows outside a section form one of their own.
 /// Each header reads as a heading, as ``TemplateSectionHeading`` decides. A section the app made collapsible, with
 /// `collapsibleSection(isExpanded:)`, and gave a header, has that header drawn as a disclosure row that opens and
-/// closes it, in ``DisclosureRowStyle``, and its rows and footer under it while it's open. Each row is drawn as the app
+/// closes it, in ``DisclosureRowStyle`` at the sections' inner margin and with no line under it, as the other sections
+/// have none; and its rows and footer under it while it's open. Where the template says sections don't collapse, as
+/// while people search its rows, each is drawn as a section that always shows its rows, and the app's binding is left
+/// as it was. Each row is drawn as the app
 /// made it, at the full width, and a button or link in it draws as the row itself: its label's own look, the whole row
 /// taking taps, dimmed while pressed, with the theme's focus ring. A plain label takes the accent, or the danger tone
 /// for a destructive button, as the kit's other buttons do; a ``ListRow`` keeps its own colours. A button that the app
@@ -71,6 +74,9 @@ struct TemplateSectionList<Sections: View>: View {
     let sections: Sections
     let style: TemplateSectionStyle
     var report = TemplateSectionReport()
+    /// Whether a section the app made collapsible collapses: false while every row the app gives must show, as while
+    /// people search.
+    var sectionsCollapse = true
 
     @Environment(\.resolvedTheme) private var theme
 
@@ -84,7 +90,7 @@ struct TemplateSectionList<Sections: View>: View {
                             header: made.header,
                             rows: section.content,
                             footer: made.footer,
-                            expansion: made.containerValues.sectionExpansion,
+                            expansion: sectionsCollapse ? made.containerValues.sectionExpansion : nil,
                             index: index,
                             style: style,
                             report: report
@@ -116,8 +122,8 @@ private struct TemplateStack<Content: View>: View {
     }
 }
 
-/// One section: its header, its rows, then its footer; where the app made it collapsible and it has a header, the
-/// header a disclosure row, with the rows and the footer under it while it's open.
+/// One section: its header, its rows, then its footer; where it collapses, given an `expansion`, and it has a header,
+/// the header a disclosure row, with the rows and the footer under it while it's open.
 private struct TemplateSection: View {
     let header: SubviewsCollection
     let rows: SubviewsCollection
@@ -139,9 +145,8 @@ private struct TemplateSection: View {
                     }
                 } label: {
                     TemplateSectionHeading(header: header)
-                        .padding(.leading, inset)
                 }
-                .disclosureGroupStyle(DisclosureRowStyle())
+                .disclosureGroupStyle(DisclosureRowStyle(labelInset: inset, showsSeparator: false))
             } else {
                 VStack(alignment: .leading, spacing: theme.spacing.small) {
                     if !header.isEmpty {

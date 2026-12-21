@@ -41,6 +41,23 @@ struct DisclosureRowTests {
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.disclosure-row" })
     }
 
+    /// A tap was proven only through the look's seam, so VoiceOver's activation could have skipped the log or the
+    /// app's binding with every test green.
+    @Test("Activating the drawn row, as VoiceOver does, opens it through the app's binding and writes it")
+    func drawnActivation() throws {
+        let log = ComponentLog()
+        let isExpanded = HeldValue(false)
+        let drawn = DrawnAccessibility(
+            DisclosureRow(Text(verbatim: Self.question), isExpanded: isExpanded.binding) {
+                Text(verbatim: Self.answer)
+            }
+            .log(log.log)
+        )
+        try drawn.activate { $0 == DisclosureRowLook.accessibility(isExpanded: false) }
+        #expect(isExpanded.value)
+        #expect(log.written == [LogCoverageTests.Written(.info, "expanded")])
+    }
+
     @Test("Drawing it writes nothing, and nothing it writes holds its title or content")
     func neverTheWords() {
         let log = ComponentLog()

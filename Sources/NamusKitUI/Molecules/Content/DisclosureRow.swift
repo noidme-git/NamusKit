@@ -112,18 +112,38 @@ public struct DisclosureRow<Content: View>: View {
 /// - Used by: ``DisclosureRow``; the collapsible sections of ``DetailTemplate``, ``FormTemplate``, ``InfoTemplate``,
 ///   ``SearchTemplate`` and ``SettingsTemplate``; and an app's disclosure groups.
 public struct DisclosureRowStyle: DisclosureGroupStyle {
+    /// The room at each side of the label and the chevron, in points.
+    private let labelInset: CGFloat
+    /// Whether a separator runs under the row.
+    private let showsSeparator: Bool
+
     /// Creates the style.
-    public init() {}
+    public init() {
+        self.init(labelInset: 0, showsSeparator: true)
+    }
+
+    /// The style as a template's collapsible section header takes it: the label and the chevron `labelInset` points
+    /// in from each side, at the inner margin of the card the section's rows sit on, and a separator under the row
+    /// only where `showsSeparator`, since the template's other sections have none.
+    init(labelInset: CGFloat, showsSeparator: Bool) {
+        self.labelInset = labelInset
+        self.showsSeparator = showsSeparator
+    }
 
     /// The group, drawn as a row.
     public func makeBody(configuration: Configuration) -> some View {
-        DisclosureRowChrome(configuration: configuration)
+        DisclosureRowChrome(configuration: configuration, labelInset: labelInset, showsSeparator: showsSeparator)
     }
 }
 
-/// A disclosure group as a row: the button that opens and closes it, its content while it's open, and the separator.
+/// A disclosure group as a row: the button that opens and closes it, its content while it's open, and the separator
+/// where it has one.
 private struct DisclosureRowChrome: View {
+    typealias RowAction = DisclosureRowLook.RowAction
+
     let configuration: DisclosureGroupStyleConfiguration
+    let labelInset: CGFloat
+    let showsSeparator: Bool
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -134,13 +154,7 @@ private struct DisclosureRowChrome: View {
     var body: some View {
         let isExpanded = configuration.isExpanded
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                movesReadingToContent = DisclosureRowLook.toggle(
-                    configuration.$isExpanded,
-                    motion: theme.motion,
-                    events: DisclosureRowEvents(log: log)
-                )
-            } label: {
+            Button(action: toggle) {
                 HStack(spacing: theme.spacing.xSmall) {
                     configuration.label
                         .textLook(DisclosureRowLook.title)
@@ -153,12 +167,15 @@ private struct DisclosureRowChrome: View {
                     )
                     .motionSymbolSwap()
                 }
+                .padding(.horizontal, labelInset)
                 .frame(minHeight: theme.density.minimumRowHeight)
                 .opacity(isEnabled ? 1 : theme.opacities.disabled)
                 .contentShape(.rect)
             }
             .buttonStyle(MarkButtonStyle(focusShape: .roundedRectangle(radius: theme.corners.small)))
-            .viewAccessibility(DisclosureRowLook.accessibility(isExpanded: isExpanded))
+            .viewAccessibility(DisclosureRowLook.accessibility(isExpanded: isExpanded)) { (_: RowAction) in
+                toggle()
+            }
             if isExpanded {
                 // One stack around the content, as the content is one view for each view the app gave: the space
                 // under it, its group, VoiceOver's focus and its fade apply to the whole of it, once.
@@ -178,8 +195,19 @@ private struct DisclosureRowChrome: View {
                 }
                 .motionTransition(.opacity)
             }
-            Separator()
+            if showsSeparator {
+                Separator()
+            }
         }
+    }
+
+    /// A tap, or activating the row as VoiceOver does: opens or closes it, and writes which.
+    private func toggle() {
+        movesReadingToContent = DisclosureRowLook.toggle(
+            configuration.$isExpanded,
+            motion: theme.motion,
+            events: DisclosureRowEvents(log: log)
+        )
     }
 }
 
@@ -216,12 +244,20 @@ enum DisclosureRowLook {
     }
 
     /// What VoiceOver hears of the row's button: its title, as drawn, then whether it's open; and taps over the
-    /// minimum area.
+    /// minimum area. Activating it, as VoiceOver, Voice Control and Full Keyboard Access do, runs the row's own tap,
+    /// ``RowAction/toggle``, so it's written alike.
     static func accessibility(isExpanded: Bool) -> ViewAccessibility {
         ViewAccessibility(
             value: .kit(isExpanded ? expandedWords : collapsedWords),
+            activation: ViewAccessibility.ActionValue(RowAction.toggle),
             minimumHitSide: HitArea.minimumSize
         )
+    }
+
+    /// What activating the row asks for.
+    enum RowAction: Hashable, Sendable {
+        /// Open it where it's closed and close it where it's open, as a tap does.
+        case toggle
     }
 
     /// The content while it shows: one group, which VoiceOver moves into when a person opens the row, its parts read
