@@ -177,7 +177,7 @@ struct MediaSendPage: View {
         } thumbnails: { proxy in
             if send.items.count > 1 {
                 HStack(spacing: theme.spacing.small) {
-                    ThumbnailStrip(
+                    ThumbnailRow(
                         items: send.items,
                         selection: send.current,
                         side: theme.sizes.controlSide(.large),

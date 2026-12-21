@@ -35,7 +35,7 @@ struct RequestsPageTests {
     @Test("Withdrawing a sent request takes it back; sending one that ran out starts it again, now")
     func sent() {
         var inbox = RequestsInbox(.sent, now: now)
-        inbox.perform(.withdraw, on: "rq5")
+        inbox.perform(.cancel, on: "rq5")
         inbox.perform(.send, on: "rq7")
         #expect(inbox.shown.map(\.id) == ["rq7", "rq6"])
         #expect(inbox.shown.first?.status == .sent)
@@ -89,7 +89,7 @@ struct RequestsPageTests {
         #expect(sent?.kind == .interest)
         #expect(sent?.date == now)
         #expect(sent?.expiresAt == now.addingTimeInterval(SampleRequest.lifetime))
-        tanvi.perform(.withdraw, on: &inbox[interestWith: "u105"])
+        tanvi.perform(.cancel, on: &inbox[interestWith: "u105"])
         #expect(inbox.shown.map(\.id) == ["rq5", "rq6", "rq7"], "withdrawn, it leaves Sent")
     }
 
@@ -149,7 +149,7 @@ struct RequestsPageTests {
             RequestsRow(request: expired) {} perform: { chosen.append($0) }.frame(width: PageChecks.width)
         )
         try again.performAction(named: "Send request")
-        #expect(chosen == [.withdraw, .remind, .send])
+        #expect(chosen == [.cancel, .remind, .send])
     }
 
     @Test("Each state is drawn under its template's phase, and nothing written carries a person's words", arguments: [

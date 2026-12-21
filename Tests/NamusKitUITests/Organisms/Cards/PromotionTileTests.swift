@@ -91,7 +91,7 @@ struct PromotionTileTests {
         let highlight = PromotionTileLook.appliedHighlight
         #expect(highlight.systemImage == CouponFieldLook.appliedSymbol)
         #expect(highlight.tone == .success)
-        #expect(highlight.title == Text(CouponFieldLook.appliedWords))
+        #expect(highlight.title == Text(KitWords.applied))
         #expect(try Self.drawn(Self.tile(isApplied: true)).height > Self.drawn(Self.tile()).height)
     }
 

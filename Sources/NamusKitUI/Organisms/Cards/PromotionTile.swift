@@ -258,7 +258,7 @@ enum PromotionTileLook {
     /// What a tile shows while an offer of its group is in use: the check and "Applied" a coupon field shows for an
     /// applied code, in success's tone, so the two read alike.
     static let appliedHighlight = Highlight(
-        Text(CouponFieldLook.appliedWords),
+        Text(KitWords.applied),
         systemImage: CouponFieldLook.appliedSymbol,
         tone: .success
     )

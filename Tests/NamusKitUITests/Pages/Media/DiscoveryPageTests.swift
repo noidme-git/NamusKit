@@ -210,7 +210,8 @@ struct DiscoveryPageTests {
             in: DiscoveryPage(state: .deck, now: now).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
-        #expect(applied.contains(CardStackLook.topAccessibility(directions: deck.directions, canUndo: false)))
+        let stack = CardStackLook.deckAccessibility(directions: deck.directions, hasCard: true, canUndo: false)
+        #expect(applied.contains(stack))
         #expect(applied.contains(SwipeActionBarLook.buttonAccessibility(quota: deck.highlights, effectProgress: nil)))
         #expect(applied.contains(ProfileCardLook.accessibility(canExpand: true)))
     }

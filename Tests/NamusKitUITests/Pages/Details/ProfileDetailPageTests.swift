@@ -30,7 +30,7 @@ struct ProfileDetailPageTests {
         connection.perform(.remind, on: &interest)
         #expect(interest.status == .sent, "a reminder leaves the request waiting")
         #expect(interest.expiresAt == now.addingTimeInterval(6 * Self.day))
-        connection.perform(.withdraw, on: &interest)
+        connection.perform(.cancel, on: &interest)
         #expect(interest.status == .notSent)
         #expect(interest.expiresAt == nil)
     }
