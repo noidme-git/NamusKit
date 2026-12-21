@@ -743,6 +743,7 @@ it's made of and what uses it.
 - ``DiscoveryTemplate``
 - ``MediaSendTemplate``
 - ``MediaSendProxy``
+- ``PagedFeedTemplate``
 
 ### Templates: tabs, and chrome that follows the scroll
 

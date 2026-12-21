@@ -28,7 +28,7 @@ extension View {
     /// - Parameter mayPlay: Whether the video may play now: set by the kit as the video comes into view and leaves it,
     ///   and as the settings change; set by the app as the person plays and pauses it.
     /// - Made of: SwiftUI's scroll visibility, the device's settings and the person's accessibility settings.
-    /// - Used by: an app's videos.
+    /// - Used by: ``PagedFeedTemplate``'s pages, and an app's videos.
     public func autoplaysWhenVisible(_ mayPlay: Binding<Bool>) -> some View {
         modifier(AutoplayModifier(mayPlay: mayPlay))
     }

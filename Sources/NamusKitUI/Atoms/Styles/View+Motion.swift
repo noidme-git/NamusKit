@@ -28,8 +28,8 @@ extension View {
     ///   changes.
     ///   The templates' screen, as the top bar's folding parts fold and the held bottom bar comes in, which
     ///   ``DetailTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``LockTemplate``,
-    ///   ``OnboardingTemplate``, ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate``
-    ///   and ``TabbedTemplate`` are drawn on too.
+    ///   ``OnboardingTemplate``, ``OutcomeTemplate``, ``PagedFeedTemplate``, ``SearchTemplate``, ``SettingsTemplate``,
+    ///   ``ShareCodeTemplate`` and ``TabbedTemplate`` are drawn on too.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
     }
@@ -60,7 +60,7 @@ extension View {
     ///   ``DisclosureRowStyle``'s content, and an app's views that come and go.
     ///   The templates' screen, as the held bottom bar comes in, which ``CallTemplate``, ``DetailTemplate``,
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
-    ///   ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``,
+    ///   ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``, ``PagedFeedTemplate``,
     ///   ``PlacePickerTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate`` and
     ///   ``TabbedTemplate`` are drawn on.
     public func motionTransition(_ transition: some Transition) -> some View {

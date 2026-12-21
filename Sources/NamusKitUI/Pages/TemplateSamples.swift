@@ -5,7 +5,7 @@ import SwiftUI
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
 /// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; a
-/// place to send; and a store's panes under its tabs.
+/// place to send; a store's panes under its tabs; and a feed of short videos.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -31,6 +31,7 @@ enum TemplateSample: String, CaseIterable {
     case mediaSendTemplate
     case placePickerTemplate
     case tabbedTemplate
+    case pagedFeedTemplate
 }
 
 /// The fields of the form sample.
@@ -137,6 +138,9 @@ struct TemplateSampleView: View {
         case .tabbedTemplate:
             tabbedSample
                 .frame(width: Self.width, height: Self.height)
+        case .pagedFeedTemplate:
+            pagedFeedSample
+                .frame(width: Self.width, height: Self.height)
         }
     }
 
@@ -222,7 +226,7 @@ struct TemplateSampleView: View {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate:
+             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -333,7 +337,7 @@ extension TemplateSampleView {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate:
+             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -439,7 +443,7 @@ extension TemplateSampleView {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
-             .discoveryTemplate, .conversationTemplate, .tabbedTemplate:
+             .discoveryTemplate, .conversationTemplate, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }

@@ -10,7 +10,8 @@ import SwiftUI
 /// what they asked for.
 ///
 /// - Made of: an ``IconButton``, or a progress view in ``RingProgressViewStyle`` while it loads.
-/// - Used by: ``VoiceClipPlayer`` and ``MediaControls``.
+/// - Used by: ``VoiceClipPlayer``, ``MediaControls``, and ``PagedFeedTemplate``'s pause, which stays put as people
+///   page.
 struct PlaybackButton: View {
     /// What the button is drawn over.
     enum Backdrop: Hashable, Sendable {

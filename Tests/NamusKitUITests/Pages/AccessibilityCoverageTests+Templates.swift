@@ -10,7 +10,7 @@ extension AccessibilityCoverageTests {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate, .formTemplate,
              .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
              .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate, .shareCodeTemplate,
-             .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate:
+             .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate, .pagedFeedTemplate:
             .element(TemplateFrameLook.frame)
         }
     }

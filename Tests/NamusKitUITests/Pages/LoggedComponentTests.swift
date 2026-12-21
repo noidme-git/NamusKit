@@ -336,6 +336,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case placePickerTemplate
     /// ``TabbedTemplate``: its phase as it appears and goes, and its header folding and its held bar coming in.
     case tabbedTemplate
+    /// ``PagedFeedTemplate``: its phase as it appears and goes, each page it settles on, its pinned sheet opened, and
+    /// the sound turned off or on.
+    case pagedFeedTemplate
     /// The pages' shell: a page and its state as it appears and goes, and each state and look it switches to.
     case page
     /// ``TipCardStyle``: each tip shown, its identifier redacted, each action tapped, by its place, and a tip closed.
@@ -498,6 +501,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .mediaSendTemplate: MediaSendTemplateEvents.category
         case .placePickerTemplate: PlacePickerTemplateEvents.category
         case .tabbedTemplate: TabbedTemplateEvents.category
+        case .pagedFeedTemplate: PagedFeedTemplateEvents.category
         case .page: PageEvents.category
         case .tip: TipCardEvents.category
         }
