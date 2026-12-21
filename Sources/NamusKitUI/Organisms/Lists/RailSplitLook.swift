@@ -46,16 +46,17 @@ enum RailSplitLook {
     /// Whether the chip for the item `id`, at `index`, is on: while it's the one chosen. Turned on, it's chosen, as
     /// ``choose(_:at:selection:events:)`` chooses, then `onChoose` runs; turned off, nothing changes, as one is always
     /// chosen.
+    @MainActor
     static func chipIsOn<ID: Hashable>(
         _ id: ID,
         at index: Int,
         selection: Binding<ID>,
         events: RailSplitEvents,
-        onChoose: @escaping () -> Void = {}
+        onChoose: @escaping @MainActor () -> Void = {}
     ) -> Binding<Bool> {
-        Binding {
+        Binding { @MainActor in
             selection.wrappedValue == id
-        } set: { isOn in
+        } set: { @MainActor isOn in
             guard isOn else { return }
             choose(id, at: index, selection: selection, events: events)
             onChoose()
