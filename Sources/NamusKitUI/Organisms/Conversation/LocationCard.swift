@@ -131,9 +131,9 @@ private struct LocationCardFace: View {
         let spacing = LocationCardSpacing(theme.components.locationCard, in: theme).spacing
         let events = LocationCardEvents(log: log)
         let phase = LocationCardLook.phase(sharing, at: now)
-        let lines = lines(spoken: false)
+        let lines = self.lines(spoken: false)
         let open = { LocationCardLook.open(events: events, onOpen: onOpen) }
-        let spoken = lines(spoken: true).map(\.text)
+        let spoken = self.lines(spoken: true).map(\.text)
         let details = LocationCardLook.details(sharer: sharer?.name, address: place.address, lines: spoken)
         let accessibility = LocationCardLook.accessibility(name: place.name, details: details)
         VStack(alignment: .leading, spacing: spacing) {
@@ -245,6 +245,8 @@ private struct LocationCardFace: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        // The app's words, the name, the address and a courier's status, meet the card's edges in any script.
+        .textMarkRoom()
     }
 }
 

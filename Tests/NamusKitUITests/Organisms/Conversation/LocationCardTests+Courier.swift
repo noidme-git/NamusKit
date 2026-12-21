@@ -136,8 +136,10 @@ struct LocationCardCourierTests {
             )
         }
         try ComponentDirection.expectDraws(all, width: 300, height: 560, family: family, direction: direction)
+        // A name that wraps across the card, so its words reach both edges and the status's side shows.
+        let long = PlaceSummary(id: "long", name: Text(verbatim: "Order 4471, on its way across town to the house"))
         let probe = LocationCard(
-            Self.order,
+            long,
             sharing: .courier(arrival: nil),
             status: ComponentDirection.probe(ComponentDirection.red, squares: 2),
             onOpen: nothing
