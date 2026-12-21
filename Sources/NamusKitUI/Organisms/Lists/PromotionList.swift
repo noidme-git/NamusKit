@@ -37,12 +37,12 @@ import SwiftUI
 ///
 /// VoiceOver reads the title as a heading with Show all after it, and each group's title as a heading; then each offer
 /// as one element, its title, detail, day, status and any failure in order, then its code as a button that copies, its
-/// Apply, or its Remove named by the offer, then View terms. Show all moves VoiceOver to the first offer it reveals,
-/// View terms to the terms, and an Apply or Remove that went through to its offer, since the button went with it.
-/// Apply and Remove give "In progress" as their value while the app works, announced once as they start, and a
-/// failure is announced once. The list awaits the app's work in a task of its own, so leaving it cancels the wait: an
-/// Apply that ends after that is neither written nor announced. Every part starts at the leading edge, so it mirrors in
-/// right-to-left languages, and wraps at every text size. The space around and between the offers comes from
+/// Apply or its Remove, each named by its word and the offer, then View terms. Show all moves VoiceOver to the first
+/// offer it reveals, View terms to the terms, and an Apply or Remove that went through to its offer, since the button
+/// went with it. Apply and Remove give "In progress" as their value while the app works, announced once as they start,
+/// and a failure is announced once. The list awaits the app's work in a task of its own, so leaving it cancels the
+/// wait: an Apply that ends after that is neither written nor announced. Every part starts at the leading edge, so it
+/// mirrors in right-to-left languages, and wraps at every text size. The space around and between the offers comes from
 /// ``PromotionListTokens``.
 ///
 /// It writes to the log under "ui.promotion-list": at info, Show all, with how many offers it revealed, and View terms,

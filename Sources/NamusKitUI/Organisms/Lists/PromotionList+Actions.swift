@@ -115,10 +115,10 @@ struct PromotionListActions {
 }
 
 extension PromotionListLook {
-    /// What VoiceOver hears of `promotion`'s `action`: Apply by its words, `applyTitle`, and Remove named by the offer,
-    /// such as "Remove 10% off with select bank cards", each a button Voice Control also answers to by its word, with
-    /// "In progress" as its value while the app works on it (`isWorking`). Activating it runs the action, as a tap
-    /// does.
+    /// What VoiceOver hears of `promotion`'s `action`: each a button named by its word, then the offer, so a list of
+    /// several reads apart, Apply by `applyTitle`, such as "Apply, ₹100 off your first order", and Remove as "Remove
+    /// 10% off with select bank cards". Voice Control also answers to the word shown alone. Its value is "In progress"
+    /// while the app works on it (`isWorking`). Activating it runs the action, as a tap does.
     static func actionAccessibility(
         _ action: PromotionListAction,
         of promotion: Promotion,
@@ -126,7 +126,7 @@ extension PromotionListLook {
         isWorking: Bool
     ) -> ViewAccessibility {
         let name = switch action {
-        case .apply: applyTitle
+        case .apply: SpokenList.joined([applyTitle, promotion.title]) ?? applyTitle
         case .remove: KitWords.remove(promotion.title)
         }
         let word: ViewAccessibility.Words = switch action {

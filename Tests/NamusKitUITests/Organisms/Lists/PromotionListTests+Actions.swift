@@ -111,6 +111,9 @@ extension PromotionListTests {
     /// Remove's name on the bank card offer, which is in use.
     static let removeBank = "Remove 10% off with select bank cards"
 
+    /// Apply's name on the first order's coupon, which can be used.
+    static let applyFirst = "Apply, ₹100 off your first order"
+
     // MARK: - Apply and Remove (X74)
 
     @Test("Apply shows on an offer that can be used, and Remove on one in use, where the app does each; else neither")
@@ -126,26 +129,28 @@ extension PromotionListTests {
         #expect(offers.allSatisfy { neither.action(for: $0) == nil })
     }
 
-    @Test("VoiceOver reads Apply by its word and Remove named by the offer, each after the code, as Voice Control does")
+    /// Apply read by its word alone made a list of offers read "Apply, Apply, Apply" in the Buttons rotor.
+    @Test("VoiceOver names Apply and Remove by their word and the offer, after the code; Voice Control, by the word")
     func actionReading() throws {
         let values = AppliedAccessibilityReading.values(in: Self.working(through: PromotionWorkGate()))
-        let buttons = Self.buttons(in: values).filter { ["Apply", Self.removeBank].contains($0.label) }
-        #expect(buttons.map(\.label) == [Self.removeBank, "Apply"], "in the offers' order")
-        #expect(buttons.map(\.inputLabels) == [[Self.removeBank, "Remove"], ["Apply"]], "its name, and the word shown")
+        let buttons = Self.buttons(in: values).filter { [Self.applyFirst, Self.removeBank].contains($0.label) }
+        #expect(buttons.map(\.label) == [Self.removeBank, Self.applyFirst], "in the offers' order")
+        #expect(buttons.map(\.inputLabels) == [[Self.removeBank, "Remove"], ["Apply"]], "the word shown, for Apply")
         #expect(buttons.allSatisfy { $0.value == nil }, "nothing in progress")
         let offers = values.indices.filter { values[$0] == PromotionListLook.offerAccessibility }
         let apply = try #require(values.indices.first { index in
-            values[index].activation != nil && AccessibilityWords(values[index]).label == "Apply"
+            values[index].activation != nil && AccessibilityWords(values[index]).label == Self.applyFirst
         })
         #expect(offers.count == 3 && apply > offers[1] && apply < offers[2], "under its offer's words, before the next")
         let own = AppliedAccessibilityReading.values(
             in: Self.working(through: PromotionWorkGate(), applyTitle: Text(verbatim: "Clip"))
         )
-        #expect(Self.buttons(in: own).contains { $0.label == "Clip" && $0.inputLabels == ["Clip"] }, "the app's word")
+        let clip = Self.buttons(in: own).first { $0.inputLabels == ["Clip"] }
+        #expect(clip?.label == "Clip, ₹100 off your first order", "the app's word, then the offer")
         let plain = AppliedAccessibilityReading.values(
             in: PromotionList(String("Offers"), promotions: Self.offers, collapsedCount: nil).frame(width: 360)
         )
-        #expect(!Self.buttons(in: plain).contains { $0.label == "Apply" || $0.label == Self.removeBank })
+        #expect(!Self.buttons(in: plain).contains { $0.label == Self.applyFirst || $0.label == Self.removeBank })
     }
 
     @Test("While the app works, Apply's or Remove's value is In progress; activating either runs it, as a tap does")
@@ -157,7 +162,8 @@ extension PromotionListTests {
             applyTitle: clip,
             isWorking: true
         )
-        #expect(AccessibilityWords(applying).label == "Clip" && AccessibilityWords(applying).value == "In progress")
+        #expect(AccessibilityWords(applying).label == "Clip, ₹100 off your first order")
+        #expect(AccessibilityWords(applying).value == "In progress")
         #expect(applying.activation == ViewAccessibility.ActionValue(PromotionListAction.apply))
         let removing = PromotionListLook.actionAccessibility(
             .remove,
@@ -179,9 +185,9 @@ extension PromotionListTests {
             Self.working(through: gate).log(log.log).environment(\.announcer, Announcer { heard.announce($0) })
         )
         func apply() -> AccessibilityWords? {
-            Self.buttons(in: drawn.applied).first { $0.label == "Apply" }
+            Self.buttons(in: drawn.applied).first { $0.label == Self.applyFirst }
         }
-        try drawn.activate(named: "Apply")
+        try drawn.activate(named: Self.applyFirst)
         for _ in 0..<20 where gate.applied.isEmpty {
             await Task.yield()
             drawn.redraw()
@@ -191,7 +197,7 @@ extension PromotionListTests {
         #expect(apply()?.value == "In progress")
         #expect(heard.words == ["In progress"], "announced once")
         try drawn.activate(named: Self.removeBank)
-        try drawn.activate(named: "Apply")
+        try drawn.activate(named: Self.applyFirst)
         for _ in 0..<5 {
             await Task.yield()
         }
@@ -244,7 +250,7 @@ extension PromotionListTests {
         let drawn = DrawnAccessibility(
             Self.working(through: gate).log(log.log).environment(\.announcer, Announcer { heard.announce($0) })
         )
-        try drawn.activate(named: "Apply")
+        try drawn.activate(named: Self.applyFirst)
         for _ in 0..<20 where gate.applied.isEmpty {
             await Task.yield()
             drawn.redraw()
@@ -261,7 +267,7 @@ extension PromotionListTests {
             Written(.error, "applyFailed index=1 error=PromotionApplyFailure.declined")
         ])
         drawn.redraw()
-        try drawn.activate(named: "Apply")
+        try drawn.activate(named: Self.applyFirst)
         for _ in 0..<20 where gate.applied.count < 2 {
             await Task.yield()
             drawn.redraw()
@@ -331,7 +337,7 @@ extension PromotionListTests {
             return pixels.count(of: danger, inColumns: 0..<pixels.width)
         }
         #expect(try inDanger() == 0, "nothing failed yet")
-        try drawn.activate(named: "Apply")
+        try drawn.activate(named: Self.applyFirst)
         for _ in 0..<20 where gate.applied.isEmpty {
             await Task.yield()
             drawn.redraw()
@@ -406,7 +412,7 @@ extension PromotionListTests {
                 .log(log.log)
                 .environment(\.announcer, Announcer { heard.announce($0) })
         )
-        try drawn.activate(named: "Apply")
+        try drawn.activate(named: Self.applyFirst)
         for _ in 0..<20 where gate.applied.isEmpty {
             await Task.yield()
             drawn.redraw()
