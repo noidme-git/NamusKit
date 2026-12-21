@@ -7214,6 +7214,35 @@
         }
       }
     },
+    "Mixed" : {
+      "comment" : "VoiceOver's value for a checkbox that stands for several values while some are on and some off, such as Select all over a list where only some are chosen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mixed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मिश्रित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கலப்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మిశ్రమం"
+          }
+        }
+      }
+    },
     "More options" : {
       "comment" : "What VoiceOver calls the button with an ellipsis on a person's profile or conversation that opens a menu of actions about them, such as reporting or blocking them.",
       "localizations" : {

@@ -169,6 +169,8 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         "Not available for this purchase",
         // A row of photos and videos under a heading.
         "See all",
+        // A checkbox over several values while some of them are on and some off.
+        "Mixed",
         // A card of a collection of saved things.
         "%lld items", "Shared", "Private", "Share"
     ])

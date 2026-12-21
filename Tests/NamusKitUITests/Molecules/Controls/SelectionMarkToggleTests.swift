@@ -67,3 +67,78 @@ struct SelectionMarkToggleTests {
         #expect(SelectionMarkToggle.category == "ui.selection-mark-toggle")
     }
 }
+
+/// A checkbox toggle over several values, as `Toggle(sources:isOn:)` makes "Select all": mixed while some are on and
+/// some off.
+@MainActor
+struct SelectionMarkToggleMixedTests {
+    /// The values a "Select all" stands for, which a test changes as an app would.
+    @MainActor
+    final class Lines {
+        var chosen: [Bool]
+
+        init(_ chosen: [Bool]) {
+            self.chosen = chosen
+        }
+
+        var bindings: [Binding<Bool>] {
+            chosen.indices.map { index in
+                Binding(get: { self.chosen[index] }, set: { self.chosen[index] = $0 })
+            }
+        }
+    }
+
+    @Test("It draws the mixed mark while SwiftUI says it's mixed, whose isOn is then false; else on or off")
+    func selection() {
+        #expect(SelectionMarkToggleLook.selection(isOn: false, isMixed: true) == .mixed)
+        #expect(SelectionMarkToggleLook.selection(isOn: true, isMixed: false) == .selected)
+        #expect(SelectionMarkToggleLook.selection(isOn: false, isMixed: false) == .unselected)
+    }
+
+    @Test("VoiceOver reads a mixed toggle as a toggle, by its own label, not selected, with \"Mixed\" as its value")
+    func reading() {
+        let mixed = SelectionMarkToggleLook.accessibility(isOn: false, isMixed: true)
+        #expect(mixed.label == .own)
+        #expect(mixed.traits == .isToggle)
+        #expect(mixed.englishValue == "Mixed")
+        #expect(mixed.activation == nil, "the button's own action")
+        #expect(SelectionMarkToggleLook.accessibility(isOn: true, isMixed: false)
+            == SelectionMarkToggleLook.accessibility(isOn: true))
+        #expect(SelectionMarkToggleLook.accessibility(isOn: false, isMixed: false)
+            == SelectionMarkToggleLook.accessibility(isOn: false))
+    }
+
+    @Test("Drawn over values some of which are on, it reads as mixed; all on, it reads as on")
+    func drawn() {
+        let lines = Lines([true, false, true])
+        func applied() -> [ViewAccessibility] {
+            AppliedAccessibilityReading.values(
+                in: Toggle(sources: lines.bindings, isOn: \.self) { Text(verbatim: "Select all") }
+                    .toggleStyle(.selectionMark)
+            )
+        }
+        #expect(applied().contains(SelectionMarkToggleLook.accessibility(isOn: false, isMixed: true)))
+        lines.chosen = [true, true, true]
+        #expect(applied().contains(SelectionMarkToggleLook.accessibility(isOn: true)))
+    }
+
+    @Test("Its log's change says when it turns mixed; on and off are written as before")
+    func logsMixed() {
+        let log = ComponentLog()
+        func toggle(_ chosen: [Bool]) -> some View {
+            Toggle(sources: chosen.map { Binding.constant($0) }, isOn: \.self) { Text(verbatim: "Select all") }
+                .toggleStyle(.selectionMark)
+                .log(log.log)
+        }
+        let stage = Stage(toggle([true, true]))
+        stage.show(toggle([true, false]))
+        stage.show(toggle([true, true]))
+        stage.show(toggle([false, false]))
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "changed isOn=false isMixed=true"),
+            LogCoverageTests.Written(.debug, "changed isOn=true"),
+            LogCoverageTests.Written(.debug, "changed isOn=false")
+        ])
+        #expect(log.sink.entries.allSatisfy { !$0.message.contains("Select") })
+    }
+}

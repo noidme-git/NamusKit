@@ -4,6 +4,19 @@ import SwiftUI
 /// "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left" and "You can choose up to 5". Each is declared here
 /// once, as the shared actions are beside the type, so it keeps one entry in the kit's catalogue.
 extension KitWords {
+    /// "Mixed": VoiceOver's value for a checkbox that stands for several values while some of them are on and some
+    /// off, such as "Select all" over a list where only some are chosen.
+    static var mixed: LocalizedStringResource {
+        LocalizedStringResource(
+            "Mixed",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's value for a checkbox that stands for several values while some are on and some off, such \
+                as Select all over a list where only some are chosen.
+                """
+        )
+    }
+
     /// "Voice message": a recorded spoken clip, as Voice Control names its player, and as a quote of one or a list
     /// row names what it holds.
     static var voiceMessage: LocalizedStringResource {

@@ -5,9 +5,10 @@ import SwiftUI
 ///
 /// Selected, the mark is filled (a dot in its ring, or a check in its box) in the accent's colour; unselected, it's
 /// the empty ring or box in the palette's outline colour, which people can see at 3:1, so selection shows by shape as
-/// well as colour. Disabled, as `.disabled(true)` makes it, it's drawn in the palette's secondary text colour, the
-/// kit's colour for what's out of use, as on its disabled buttons. It changes in the theme's quick motion, and fades
-/// where motion is reduced.
+/// well as colour. Mixed, for a mark over several choices while only some of them are chosen, such as "Select all"
+/// over a list, it's a dash in the filled ring or box, so it differs from both by shape too. Disabled, as
+/// `.disabled(true)` makes it, it's drawn in the palette's secondary text colour, the kit's colour for what's out of
+/// use, as on its disabled buttons. It changes in the theme's quick motion, and fades where motion is reduced.
 ///
 /// ```swift
 /// HStack {
@@ -18,6 +19,7 @@ import SwiftUI
 /// .accessibilityAddTraits(method == .card ? [.isButton, .isSelected] : .isButton)
 ///
 /// SelectionMark(isSelected: filters.contains(.freeDelivery), style: .multiple)
+/// SelectionMark(.mixed, style: .multiple)
 /// ```
 ///
 /// VoiceOver skips it: give the row it marks the `.isSelected` trait while it's selected. It writes nothing to the
@@ -40,16 +42,36 @@ public struct SelectionMark: View {
         case multiple
     }
 
-    private let isSelected: Bool
+    /// What a mark shows of the choices it marks.
+    public enum Selection: Sendable, Hashable, CaseIterable {
+        /// Not chosen: the empty ring or box.
+        case unselected
+        /// Chosen: a dot in the ring, or a check in the box.
+        case selected
+        /// Some of the choices it stands for chosen and some not, such as "Select all" over a list where only some
+        /// are chosen: a dash in the filled ring or box.
+        case mixed
+    }
+
+    private let selection: Selection
     private let style: Style
 
-    /// Creates a mark.
+    /// Creates a mark that's selected or not.
     ///
     /// - Parameters:
     ///   - isSelected: Whether the choice it marks is selected.
     ///   - style: A radio button for one choice, or a checkbox for several.
     public init(isSelected: Bool, style: Style = .single) {
-        self.isSelected = isSelected
+        self.init(Selection(isSelected: isSelected), style: style)
+    }
+
+    /// Creates a mark that shows `selection`, such as a mixed checkbox over a list where only some are chosen.
+    ///
+    /// - Parameters:
+    ///   - selection: Whether the choices it marks are chosen, not chosen, or mixed.
+    ///   - style: A radio button for one choice, or a checkbox for several.
+    public init(_ selection: Selection, style: Style = .single) {
+        self.selection = selection
         self.style = style
     }
 
@@ -59,14 +81,16 @@ public struct SelectionMark: View {
     /// The mark.
     public var body: some View {
         Icon(
-            systemImage: SelectionMarkLook.symbol(style, isSelected: isSelected),
+            systemImage: SelectionMarkLook.symbol(style, selection: selection),
             coloring: .inherited,
             textStyle: .body
         )
-            .foregroundStyle(SelectionMarkLook.color(isSelected: isSelected, isEnabled: isEnabled, in: theme.palette))
+            .foregroundStyle(
+                SelectionMarkLook.color(isSelected: selection.isFilled, isEnabled: isEnabled, in: theme.palette)
+            )
             .imageScale(.large)
-            .contentTransition(theme.motion.fadesTransitions ? .opacity : .symbolEffect(.replace))
-            .animation(theme.motion.animation(.quick), value: isSelected)
+            .motionSymbolSwap()
+            .animation(theme.motion.animation(.quick), value: selection)
             .viewAccessibility(Self.accessibility)
     }
 
@@ -77,14 +101,21 @@ public struct SelectionMark: View {
 /// What a selection mark draws, from any palette: the view reads it from a `Palette<Color>`, and the tests check it
 /// on a `Palette<SRGBColor>`.
 enum SelectionMarkLook {
-    /// The SF Symbol of a mark in `style`, selected or not: a ring, or a ring with a dot in it, for one choice; a box,
-    /// or a box with a check in it, for several.
+    /// The SF Symbol of a mark in `style`, selected or not (``symbol(_:selection:)``).
     static func symbol(_ style: SelectionMark.Style, isSelected: Bool) -> String {
-        switch (style, isSelected) {
-        case (.single, false): "circle"
-        case (.single, true): "largecircle.fill.circle"
-        case (.multiple, false): "square"
-        case (.multiple, true): "checkmark.square.fill"
+        symbol(style, selection: SelectionMark.Selection(isSelected: isSelected))
+    }
+
+    /// The SF Symbol of a mark in `style` showing `selection`: a ring, a ring with a dot in it, or a dash in a filled
+    /// ring, for one choice; a box, a box with a check in it, or a dash in a filled box, for several.
+    static func symbol(_ style: SelectionMark.Style, selection: SelectionMark.Selection) -> String {
+        switch (style, selection) {
+        case (.single, .unselected): "circle"
+        case (.single, .selected): "largecircle.fill.circle"
+        case (.single, .mixed): "minus.circle.fill"
+        case (.multiple, .unselected): "square"
+        case (.multiple, .selected): "checkmark.square.fill"
+        case (.multiple, .mixed): "minus.square.fill"
         }
     }
 
@@ -103,6 +134,19 @@ enum SelectionMarkLook {
         SelectionMark(isSelected: true)
         SelectionMark(isSelected: false, style: .multiple)
         SelectionMark(isSelected: true, style: .multiple)
+        SelectionMark(.mixed, style: .multiple)
         SelectionMark(isSelected: true).disabled(true)
+    }
+}
+
+extension SelectionMark.Selection {
+    /// The selection of a mark that's either selected or not.
+    init(isSelected: Bool) {
+        self = isSelected ? .selected : .unselected
+    }
+
+    /// Whether the mark is filled, as it is while selected or mixed, so it's drawn in the accent.
+    var isFilled: Bool {
+        self != .unselected
     }
 }

@@ -48,9 +48,20 @@ extension AccessibilityCoverageTests {
                 name: SelectionMarkToggleLook.accessibility(isOn: false),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .selectionMarkToggleMixed:
+            mixedSelectionMarkToggle
         case .scoreGauge:
             .element(GaugeLook.accessibility(value: 0.25))
         }
     }
     // swiftlint:enable cyclomatic_complexity
+
+    /// A checkbox toggle over several values, some of them on: one toggle, read by its own label, with "Mixed" as its
+    /// value, whose row takes taps as a button's.
+    static var mixedSelectionMarkToggle: Reading {
+        .control(
+            name: SelectionMarkToggleLook.accessibility(isOn: false, isMixed: true),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
 }

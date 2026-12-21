@@ -33,6 +33,8 @@ extension LogCoverageTests {
             .silent(.ringProgress)
         case .selectionMarkToggle, .selectionMarkToggleDisabled:
             .writes(.selectionMarkToggle)
+        case .selectionMarkToggleMixed:
+            .writes(.selectionMarkToggle)
         case .scoreGauge:
             .silent(.ringGauge)
         }
@@ -83,9 +85,20 @@ extension LogCoverageTests {
         let stage = Stage(toggle(isOn: false))
         stage.show(toggle(isOn: true))
         stage.show(toggle(isOn: false))
+        // Over several values, as "Select all" is: mixed while some of them are on, then all off.
+        func selectAll(_ chosen: [Bool]) -> some View {
+            Toggle(sources: chosen.map { Binding.constant($0) }, isOn: \.self) { Text(verbatim: appText) }
+                .toggleStyle(.selectionMark)
+                .log(log)
+        }
+        let lines = Stage(selectAll([false, false]))
+        lines.show(selectAll([true, false]))
+        lines.show(selectAll([false, false]))
         ToggleEvents(log: log, category: SelectionMarkToggle.category).toggle(.constant(true))
         return [
             Written(.debug, "changed isOn=true"),
+            Written(.debug, "changed isOn=false"),
+            Written(.debug, "changed isOn=false isMixed=true"),
             Written(.debug, "changed isOn=false"),
             Written(.info, "toggled isOn=false")
         ]

@@ -72,6 +72,7 @@ struct MarkSampleView: View {
             HStack(spacing: theme.spacing.medium) {
                 SelectionMark(isSelected: true, style: .multiple)
                 SelectionMark(isSelected: false, style: .multiple)
+                SelectionMark(.mixed, style: .multiple)
                 SelectionMark(isSelected: false, style: .multiple).disabled(true)
             }
         case .verificationBadge:

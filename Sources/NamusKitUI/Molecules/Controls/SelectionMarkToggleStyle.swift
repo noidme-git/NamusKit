@@ -22,6 +22,10 @@ import SwiftUI
 /// .toggleStyle(.selectionMark)
 /// ```
 ///
+/// Over several values, as `Toggle(sources:isOn:)` makes "Select all" over a list, it's mixed while some of them are
+/// on and some off: the mark shows a dash in its filled box, VoiceOver reads "Mixed" as its value, its log's change
+/// says so, and a tap turns them all on.
+///
 /// VoiceOver reads it as one toggle, by its label, and as selected while it's on; Voice Control and Full Keyboard
 /// Access know it by its label too. The whole row is one control, as the system's consent toggles are, so a link
 /// inside the label doesn't open on its own: put a link to the terms beside the toggle, where it's an element of its
@@ -67,6 +71,7 @@ struct SelectionMarkToggle: View {
 
     var body: some View {
         let isOn = configuration.isOn
+        let selection = SelectionMarkToggleLook.selection(isOn: isOn, isMixed: configuration.isMixed)
         let layout = theme.sideBySideLayout(
             alignment: .firstTextBaseline,
             spacing: theme.spacing.small,
@@ -76,7 +81,7 @@ struct SelectionMarkToggle: View {
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             layout {
-                SelectionMark(isSelected: isOn, style: .multiple)
+                SelectionMark(selection, style: .multiple)
                 configuration.label
                     .textLook(TextLook(.body, coloring: .inherited))
                     .foregroundStyle(SelectionMarkToggleLook.labelColor(isEnabled: isEnabled, in: theme.palette))
@@ -87,10 +92,11 @@ struct SelectionMarkToggle: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MarkButtonStyle())
-        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn))
-        .haptic(.selection, trigger: isOn)
-        .onChange(of: isOn) { _, isOn in
-            ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
+        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn, isMixed: configuration.isMixed))
+        .haptic(.selection, trigger: selection)
+        .onChange(of: selection) { _, selection in
+            ToggleEvents(log: log, category: Self.category)
+                .changed(isOn: selection == .selected, isMixed: selection == .mixed)
         }
     }
 }
@@ -104,10 +110,17 @@ enum SelectionMarkToggleLook {
     }
 
     /// What VoiceOver hears of the toggle: its own label, which Voice Control and Full Keyboard Access know it by too,
-    /// as a toggle, selected while it's on. Its row, the button's label, takes taps over the minimum area as every
-    /// kit button's label does (``ButtonChromeLook/labelAccessibility``).
-    static func accessibility(isOn: Bool) -> ViewAccessibility {
-        .toggle(isOn: isOn)
+    /// as a toggle, selected while it's on, and "Mixed" while it stands for several values some of which are on
+    /// (`isMixed`). Its row, the button's label, takes taps over the minimum area as every kit button's label does
+    /// (``ButtonChromeLook/labelAccessibility``).
+    static func accessibility(isOn: Bool, isMixed: Bool = false) -> ViewAccessibility {
+        .toggle(isOn: isOn, isMixed: isMixed)
+    }
+
+    /// The mark of a toggle whose value is `isOn`: mixed while it stands for several values some of which are on, as
+    /// SwiftUI's `isMixed` says, whose `isOn` is then false; else selected while it's on.
+    static func selection(isOn: Bool, isMixed: Bool) -> SelectionMark.Selection {
+        isMixed ? .mixed : SelectionMark.Selection(isSelected: isOn)
     }
 }
 
@@ -116,6 +129,7 @@ enum SelectionMarkToggleLook {
         VStack(alignment: .leading) {
             Toggle(isOn: .constant(false)) { Text(verbatim: "Share my location with my trusted contacts") }
             Toggle(isOn: .constant(true)) { Text(verbatim: "Select all") }
+            Toggle(sources: [Binding.constant(true), .constant(false)], isOn: \.self) { Text(verbatim: "Select all") }
             Toggle(isOn: .constant(false)) { Text(verbatim: "Email me offers") }
                 .disabled(true)
         }

@@ -44,6 +44,7 @@ struct WebsiteGalleryTests {
             "control.flowStackCentered", "control.ringGauge", "control.ringProgress", "control.ringProgressDisabled",
             "control.ringProgressIndeterminate", "control.scoreGauge", "control.segmentedRing",
             "control.segmentedRingDifferentiated", "control.selectionMarkToggle", "control.selectionMarkToggleDisabled",
+            "control.selectionMarkToggleMixed",
             "control.swatch", "control.swatchDisabled", "control.swatchPattern",
             "conversation.badgeSymbol", "conversation.codeGroups", "conversation.iconTile", "conversation.typingDots",
             "conversation.watermark", "conversation.waveformBars", "conversation.waveformBarsLive",
