@@ -213,6 +213,7 @@ extension LogCoverageTests {
         case .countdown: driveCountdown(log)
         case .verificationBadge: driveVerificationBadge(log)
         case .concealed: driveConcealed(log)
+        case .autoplay: driveAutoplay(log)
         case .symbolToggle: driveSymbolToggle(log)
         case .qrCode: driveQRCode(log)
         case .selectionMarkToggle: driveSelectionMarkToggle(log)

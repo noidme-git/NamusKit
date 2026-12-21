@@ -55,6 +55,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.countdown` | ``CountdownText``, ``Countdown`` | `appeared` and `phaseChanged`, with its phase: `running`, `endingSoon` or `ended`; `announced` at debug, with the phase a ``Countdown`` posted an announcement for |
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
 | `ui.concealed` | `concealed(_:label:)`, and ``FactRow``, which draws a concealed value through it | `concealment`, from and to `concealed` or `shown`, whenever it changes |
+| `ui.autoplay` | `autoplaysWhenVisible(_:)` | `allowed` at debug, each time whether a video may play by itself changes: `isOn=true`, or `isOn=false` with why, `outOfView`, `settings` or `pausedByPerson`; never which setting holds it, or the video |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 | `ui.qr-code` | ``QRCodeImage`` | `drawn`, `tooLong` when the string doesn't fit a code, `drawFailed`, once for each string; `copied` when someone copies it; never the string or its length |
 | `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |

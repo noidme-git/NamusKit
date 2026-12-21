@@ -350,6 +350,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/textStyle(_:)``
 - ``SwiftUI/View/motion(_:value:)``
 - ``SwiftUI/View/motionTransition(_:)``
+- ``SwiftUI/View/autoplaysWhenVisible(_:)``
 - ``SwiftUI/View/minimumHitArea(_:)``
 - ``TextButtonStyle``
 - ``CaptionLabelStyle``

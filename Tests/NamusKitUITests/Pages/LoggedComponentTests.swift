@@ -30,6 +30,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case verificationBadge
     /// `concealed(_:label:)`: content hidden and shown.
     case concealed
+    /// `autoplaysWhenVisible(_:)`: each change in whether a video may play by itself, and why not.
+    case autoplay
     /// ``SymbolToggleStyle``: a symbol turned on or off.
     case symbolToggle
     /// ``QRCodeImage``: how drawing a code went.
@@ -349,6 +351,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .countdown: CountdownEvents.category
         case .verificationBadge: VerificationBadgeEvents.category
         case .concealed: ConcealedEvents.category
+        case .autoplay: AutoplayEvents.category
         case .symbolToggle: SymbolToggle.category
         case .qrCode: QRCodeEvents.category
         case .selectionMarkToggle: SelectionMarkToggle.category

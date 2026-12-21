@@ -51,6 +51,7 @@ enum BaseSample: String, CaseIterable {
     case surfaceInShape
     case textStyle
     case motion
+    case autoplaysWhenVisible
     case haptic
 }
 
@@ -229,6 +230,9 @@ struct BaseSampleView: View {
                 .motion(.emphasized, value: 1)
                 .motionTransition(.move(edge: .bottom))
                 .minimumHitArea()
+        case .autoplaysWhenVisible:
+            Text(verbatim: "Plays by itself while it shows")
+                .autoplaysWhenVisible(.constant(false))
         case .haptic:
             Text(verbatim: "Selected")
                 .haptic(.selection, trigger: 1)

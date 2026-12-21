@@ -150,7 +150,7 @@ struct AccessibilityCoverageTests {
         ))
     }
 
-    // swiftlint:disable cyclomatic_complexity
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the base components' samples.
     static func baseReading(of sample: BaseSample) -> Reading {
         switch sample {
@@ -200,6 +200,8 @@ struct AccessibilityCoverageTests {
             .addsNothing("A text style only sets the font of the words, which read themselves")
         case .motion:
             .addsNothing("Motion only moves what's drawn")
+        case .autoplaysWhenVisible:
+            .addsNothing("Autoplay only tells the app when its video may play; the app's player reads itself")
         case .haptic:
             .addsNothing("A haptic draws nothing")
         }
@@ -283,5 +285,5 @@ struct AccessibilityCoverageTests {
             .system("A card button is read as the system reads a button: one element, by its content")
         }
     }
-    // swiftlint:enable cyclomatic_complexity
+    // swiftlint:enable cyclomatic_complexity function_body_length
 }

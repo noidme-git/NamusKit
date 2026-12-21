@@ -261,6 +261,8 @@ extension LogCoverageTests {
             .silent(.textStyle)
         case .motion:
             .silent(.motion)
+        case .autoplaysWhenVisible:
+            .writes(.autoplay)
         case .haptic:
             .silent(.haptic)
         }
