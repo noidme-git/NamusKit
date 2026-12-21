@@ -58,23 +58,31 @@ extension PlacePickerTemplateTests {
         )
     }
 
-    @Test("The pin sits at the centre of the app's map, in both directions", arguments: ComponentDirection.directions)
-    func pinAtCentre(direction: LayoutDirection) throws {
-        let spans = try Self.pinSpans(in: Self.pinnedPicker(), direction: direction)
-        let rows = try #require(spans.rows.first)...(try #require(spans.rows.last))
-        let columns = try #require(spans.columns.first)...(try #require(spans.columns.last))
+    /// Checks that `spans` hold a pin, a mark far narrower than the map, whose middle is within two pixels of the
+    /// map's, across and down.
+    static func expectPinCentred(_ spans: PinSpans, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let firstRow = try #require(spans.rows.first, sourceLocation: sourceLocation)
+        let lastRow = try #require(spans.rows.last, sourceLocation: sourceLocation)
+        let firstColumn = try #require(spans.columns.first, sourceLocation: sourceLocation)
+        let lastColumn = try #require(spans.columns.last, sourceLocation: sourceLocation)
+        let (rows, columns) = (firstRow...lastRow, firstColumn...lastColumn)
         let map = (rows: spans.mapRows, columns: spans.mapColumns)
-        // The pin's middle within two pixels of the map's, across and down.
         #expect(
             abs((rows.lowerBound + rows.upperBound) - (map.rows.lowerBound + map.rows.upperBound)) <= 4,
-            "rows \(rows) in \(map.rows)"
+            "rows \(rows) in \(map.rows)",
+            sourceLocation: sourceLocation
         )
         #expect(
             abs((columns.lowerBound + columns.upperBound) - (map.columns.lowerBound + map.columns.upperBound)) <= 4,
-            "columns \(columns) in \(map.columns)"
+            "columns \(columns) in \(map.columns)",
+            sourceLocation: sourceLocation
         )
-        // A mark, not a band: far narrower than the map.
-        #expect(columns.count < map.columns.count / 4)
+        #expect(columns.count < map.columns.count / 4, "a mark, not a band", sourceLocation: sourceLocation)
+    }
+
+    @Test("The pin sits at the centre of the app's map, in both directions", arguments: ComponentDirection.directions)
+    func pinAtCentre(direction: LayoutDirection) throws {
+        try Self.expectPinCentred(Self.pinSpans(in: Self.pinnedPicker(), direction: direction))
     }
 
     @Test("Without the pin form, nothing covers the map's middle")
@@ -121,15 +129,15 @@ extension PlacePickerTemplateTests {
         #expect(applied.contains(PlacePickerTemplateLook.map(isShown: false)))
     }
 
-    @Test("At the largest text size the pin still sits in the map's middle", arguments: [
+    /// The test checked only that something covered the map's middle, so a pin moved off the centre at the largest
+    /// sizes passed it.
+    @Test("At the largest text size the pin still sits in the map's middle, in both directions", arguments: [
         DynamicTypeSize.accessibility5
-    ])
-    func pinAtLargestText(size: DynamicTypeSize) throws {
-        let spans = try Self.pinSpans(
+    ], ComponentDirection.directions)
+    func pinAtLargestText(size: DynamicTypeSize, direction: LayoutDirection) throws {
+        try Self.expectPinCentred(Self.pinSpans(
             in: Self.pinnedPicker().environment(\.dynamicTypeSize, size),
-            direction: .leftToRight
-        )
-        #expect(!spans.rows.isEmpty)
-        #expect(!spans.columns.isEmpty)
+            direction: direction
+        ))
     }
 }

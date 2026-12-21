@@ -90,12 +90,25 @@ struct CategoryBrowserTemplateTests {
         #expect(applied.contains(SkeletonAccessibility(isLoading: true).loading ?? .hidden))
     }
 
+    /// The test checked the log and the pane, so a browser that never drew the offline bar passed it.
     @Test("Offline, the frame's offline bar sits over the screen and the pane keeps what the app last had")
     func offline() throws {
         let log = ComponentLog()
         _ = Stage(Self.browser(phase: .offline(lastUpdated: nil)).log(log.log))
         let written = log.sink.entries.filter { $0.category == CategoryBrowserTemplateEvents.category }
         #expect(written.map(Written.init) == [Written(.notice, "appeared phase=offline")])
+        // The bar every template shows offline: a banner in the warning tone, with no date given, that says itself
+        // once and goes with the screen.
+        let banners = log.sink.entries.filter { $0.category == BannerEvents.category }.map(\.message)
+        #expect(banners == [
+            "appeared tone=warning message=false actions=false closable=false announces=whenFirstShown",
+            "announced spoken=true",
+            "disappeared"
+        ])
+        // Its words read as one element, which the loaded browser doesn't draw.
+        let bars = { (values: [ViewAccessibility]) in values.count { $0 == Banner<EmptyView>.wordsAccessibility } }
+        let offline = AppliedAccessibilityReading.values(in: Self.browser(phase: .offline(lastUpdated: nil)))
+        #expect(bars(offline) == bars(AppliedAccessibilityReading.values(in: Self.browser())) + 1)
         let pixels = try ComponentDirection.draw(
             Self.browser(phase: .offline(lastUpdated: nil)),
             in: .solid,
@@ -136,13 +149,43 @@ struct CategoryBrowserTemplateTests {
         #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
     }
 
-    @Test("At the largest text size the rail gives way to chips over the pane, and the search still leads")
-    func largestText() throws {
-        let view = Self.browser().environment(\.dynamicTypeSize, .accessibility5)
-        let applied = AppliedAccessibilityReading.values(in: view)
-        #expect(applied.contains(RailSplitLook.railAccessibility))
+    /// The test checked what the rail and the chips both apply, so a browser that kept its rail at the largest sizes
+    /// passed it.
+    @Test(
+        "At the largest text size the rail gives way to chips over the pane, and the search still leads",
+        arguments: ComponentDirection.directions
+    )
+    func largestText(direction: LayoutDirection) throws {
+        // The categories red and the pane blue: the pane beside them at the default size, under them at the largest.
+        func browser(_ size: DynamicTypeSize) -> some View {
+            CategoryBrowserTemplate(items: Self.categories, selection: .constant("aisle-0")) { _ in
+                ComponentDirection.probe(ComponentDirection.red)
+            } pane: { _ in
+                ComponentDirection.probe(ComponentDirection.blue)
+            }
+            .frame(width: 390, height: 640)
+            .environment(\.dynamicTypeSize, size)
+        }
+        func placement(_ size: DynamicTypeSize) throws -> PartPlacement {
+            try PartPlacement.of(
+                ComponentDirection.blue,
+                against: ComponentDirection.red,
+                in: ComponentDirection.draw(browser(size), in: .solid, direction: direction),
+                direction: direction,
+                tolerance: PartPlacement.textTolerance
+            )
+        }
+        #expect(try placement(.large) == .after, "\(direction)")
+        let stacked = try placement(.accessibility5)
+        guard case .below = stacked else {
+            Issue.record("the pane isn't under the chips: \(stacked), \(direction)")
+            return
+        }
+        // The chips still read as the rail's entries, with their places, the app's chosen one selected.
+        let largest = Self.browser().environment(\.dynamicTypeSize, .accessibility5)
+        let applied = AppliedAccessibilityReading.values(in: largest)
         #expect(applied.contains(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true)))
-        let pixels = try ComponentDirection.draw(view, in: .solid, direction: .leftToRight)
+        let pixels = try ComponentDirection.draw(largest, in: .solid, direction: direction)
         let searchBottom = try #require(pixels.rows(showing: ComponentDirection.blue).last)
         let paneTop = try #require(pixels.rows(showing: ComponentDirection.red).first)
         #expect(searchBottom < paneTop)
