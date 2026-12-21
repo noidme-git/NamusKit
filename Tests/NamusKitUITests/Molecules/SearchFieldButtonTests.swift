@@ -54,6 +54,22 @@ struct SearchFieldButtonTests {
         ])
     }
 
+    @Test("With keyboard focus it draws the theme's focus ring, as every kit control does; without it, none")
+    func focusRing() throws {
+        func ringPixels(isFocused: Bool) throws -> Int {
+            let view = SearchField(String("Search for milk, bread")) {}
+                .frame(width: 300)
+                .forcingAccessibility(isFocused ? .keyboardFocus : [])
+                .padding(4)
+                .theme(.solid)
+                .environment(\.colorScheme, .light)
+            let pixels = try #require(OffscreenDrawing.image(of: view, scale: 2).flatMap(Pixels.init))
+            let ring = FocusRingLook.color(in: Theme.solid.palette(for: .light), borders: Theme.solid.borders)
+            return pixels.count(of: ring, inColumns: 0..<pixels.width)
+        }
+        #expect(try ringPixels(isFocused: true) > ringPixels(isFocused: false))
+    }
+
     @Test("The magnifying glass leads and the accessories trail, in both directions, in every theme",
           arguments: Theme.Family.allCases, ComponentDirection.directions)
     func mirrors(family: Theme.Family, direction: LayoutDirection) throws {

@@ -56,7 +56,8 @@ extension SearchField {
 
 /// The search field's button form: the field's surface, with the magnifying glass and the prompt as one button that
 /// opens the app's search, and the app's accessories after it, inside the field, or under it at the accessibility
-/// text sizes. Pressed, the button dims, as every kit control does.
+/// text sizes. Pressed, the button dims, and under a keyboard it shows the theme's focus ring in the field's shape, as
+/// every kit control does.
 struct SearchFieldButton: View {
     let prompt: Text
     let accessories: [SearchField.Accessory]
@@ -81,7 +82,7 @@ struct SearchFieldButton: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .buttonStyle(SearchFieldButtonStyle())
+                .buttonStyle(MarkButtonStyle(focusShape: theme.corners.shape(for: .field)))
                 .viewAccessibility(accessibility) { (_: SearchFieldButtonAction) in
                     open(isEnabled: isEnabled)
                 }
@@ -97,15 +98,6 @@ struct SearchFieldButton: View {
     private func open(isEnabled: Bool = true) {
         guard isEnabled else { return }
         SearchFieldLook.open(events: SearchFieldEvents(log: log), action: action)
-    }
-}
-
-/// Draws the button form's label: taps over all of it, at least ``HitArea/minimumSize``, and dims while pressed.
-private struct SearchFieldButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .viewAccessibility(ButtonChromeLook.labelAccessibility)
-            .pressResponse(isPressed: configuration.isPressed, settles: false)
     }
 }
 

@@ -27,9 +27,10 @@ import SwiftUI
 /// trailing edge, after the clear button, and move under the field at the accessibility text sizes, so it keeps its
 /// width for the words. One the app can't run now, such as while its permission is denied, is dimmed with the app's
 /// reason. The button form looks like the field and opens the app's search, for a home or results screen's header:
-/// `SearchField("Search products") { isSearching = true }`. Pressed, it dims, as every kit control does. Given
-/// several prompts, such as the app's suggestions, they take turns in the empty field, a slow cross-fade apart, and
-/// stay on the first while it's focused, under Reduce Motion and while VoiceOver runs, which reads only the first.
+/// `SearchField("Search products") { isSearching = true }`. Pressed, it dims, and under a keyboard it shows the
+/// theme's focus ring, as every kit control does. Given several prompts, such as the app's suggestions, they take
+/// turns in the empty field, a slow cross-fade apart, and stay on the first while it's focused, under Reduce Motion
+/// and while VoiceOver runs, which reads only the first.
 ///
 /// VoiceOver reads the field as a search field, by its prompt, with the words typed as its value; the clear button is
 /// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
