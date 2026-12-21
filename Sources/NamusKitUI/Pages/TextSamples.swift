@@ -30,6 +30,8 @@ enum TextSample: String, CaseIterable {
     case stockLimited
     case stockOutOfStock
     case stockUnavailableHere
+    case stockComingSoon
+    case stockPreOrder
     case matchHighlight
 }
 
@@ -128,6 +130,10 @@ struct TextSampleView: View {
             StockStatusText(.outOfStock)
         case .stockUnavailableHere:
             StockStatusText(.unavailableHere)
+        case .stockComingSoon:
+            StockStatusText(.comingSoon(on: nil))
+        case .stockPreOrder:
+            StockStatusText(.preOrder(shipsOn: Self.moment.addingTimeInterval(34 * Self.day)))
         case .matchHighlight:
             MatchHighlightText("Red running shoes", highlights: [0..<3, 12..<14])
         }

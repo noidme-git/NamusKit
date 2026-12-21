@@ -62,6 +62,16 @@ struct ProductCardTests {
         #expect(!ProductCardLook.canAdd(stock: .inStock, isInCart: false, hasAdd: false), "the app adds nothing")
     }
 
+    @Test("A card offers adding just what its stock says can be bought now: a pre-order, never what isn't on sale",
+          arguments: [
+              StockStatus.inStock, .limited(remaining: 3), .limited(remaining: 0), .outOfStock, .unavailableHere,
+              .preOrder(shipsOn: nil), .preOrder(shipsOn: StockStatusTests.day), .comingSoon(on: nil),
+              .comingSoon(on: StockStatusTests.day)
+          ])
+    func addsWhatCanBeBought(stock: StockStatus) {
+        #expect(ProductCardLook.canAdd(stock: stock, isInCart: false, hasAdd: true) == stock.isAvailable)
+    }
+
     @Test("VoiceOver hears the card as one button: \"Saved\" while it is, and its actions by name")
     func accessibilityWords() {
         let unsaved = ProductCardLook.accessibility(offers: [.save, .add, .explain], isSaved: false)

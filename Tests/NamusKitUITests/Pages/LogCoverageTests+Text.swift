@@ -27,7 +27,7 @@ extension LogCoverageTests {
             .silent(.timestampText)
         case .arrivalText:
             .silent(.arrivalText)
-        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
+        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere, .stockComingSoon, .stockPreOrder:
             .silent(.stockStatusText)
         case .matchHighlight:
             .silent(.matchHighlightText)

@@ -65,13 +65,14 @@ enum CartRowLook {
     }
 
     /// The quantities `line` may take: from one to the app's limit, or to the stock left where that's fewer, and one
-    /// at least; nil where it can't be bought, which shows no stepper.
+    /// at least; nil where it can't be bought, which shows no stepper. A pre-order runs to the app's limit, as an
+    /// item in stock does.
     static func quantityRange(for line: CartLine) -> ClosedRange<Int>? {
         let limit: Int
         switch line.stock.resolved {
-        case .inStock: limit = line.maximumQuantity
+        case .inStock, .preOrder: limit = line.maximumQuantity
         case .limited(let remaining): limit = min(line.maximumQuantity, remaining)
-        case .outOfStock, .unavailableHere: return nil
+        case .outOfStock, .unavailableHere, .comingSoon: return nil
         }
         return 1...max(limit, 1)
     }
@@ -231,11 +232,12 @@ struct CartRowEvents {
         log.info("chosen isOn=\(isOn) item=\(redacted: id)")
     }
 
-    /// A line shows that can't be bought, with its `status`: sold out or not sold here.
+    /// A line shows that can't be bought, with its `status`: sold out, not sold here, or not on sale yet.
     func outOfStockShown(_ status: StockStatus) {
         let name = switch status {
         case .unavailableHere: "unavailableHere"
-        case .inStock, .limited, .outOfStock: "outOfStock"
+        case .comingSoon: "comingSoon"
+        case .inStock, .limited, .outOfStock, .preOrder: "outOfStock"
         }
         log.warning("outOfStockShown status=\(public: name)")
     }

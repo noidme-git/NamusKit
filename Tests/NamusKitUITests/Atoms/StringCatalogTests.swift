@@ -4,13 +4,15 @@ import Testing
 
 /// The kit's own words: the String Catalog in Sources/NamusKitUI/Resources, read as source, and the strings a build
 /// compiled from it.
-struct StringCatalogTests {
+struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit's words, a list that grows with it
     /// The words the kit's views look up: English is the key, except for the words in ``keyedWords``.
     static let kitWords: Set<String> = Set(keyedWords.keys).union([
         "Close", "More than %lld", "%lld+",
         // Text, prices and counts.
         "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
         "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here",
+        // A stock still to come, with the day it ships.
+        "Coming soon", "Pre-order", "Ships %@",
         // A count of at least so many, shown and read.
         "%@+", "%@ or more",
         // Marks and placeholders.

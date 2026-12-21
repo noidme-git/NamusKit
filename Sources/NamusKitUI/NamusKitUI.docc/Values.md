@@ -108,8 +108,9 @@ says where a call is, from its first ring to its end. An ``UnlockMethod`` says h
 
 Some values carry the rules of an honest interface in their shape. ``ProductSummary`` has no default for
 ``ProductSummary/isSponsored``, so no paid placement goes unlabelled by accident. ``StockStatus`` and ``AuctionState``
-show only the counts and dates the app passes in, and an auction the app's server closed has ended whatever the phone's
-clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the availability the app counted, and a
+show only the counts and dates the app passes in, such as the day a pre-order ships, and an auction the app's server
+closed has ended whatever the phone's clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the
+availability the app counted, and a
 ``Highlight`` only what the app says is true. A ``ReviewSummary`` shows only the rating, the count and the verification
 the app gives; the one thing its row adds is the person's own Helpful while it's on. A ``ProfileSummary/Photo`` or a
 ``Fact`` the person may not see yet is concealed by the app, and a concealed value can't hold what it hides: the photo,

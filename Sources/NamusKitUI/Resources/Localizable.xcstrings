@@ -4604,6 +4604,35 @@
         }
       }
     },
+    "Coming soon" : {
+      "comment" : "A product's stock: it isn't on sale yet, so it can't be ordered now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जल्द आ रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விரைவில் வருகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "త్వరలో వస్తోంది"
+          }
+        }
+      }
+    },
     "Commenting on %@" : {
       "comment" : "VoiceOver's name for the bar above the composer while the person comments on a post or a status: the name of the person who posted it.",
       "localizations" : {
@@ -8818,6 +8847,35 @@
         }
       }
     },
+    "Pre-order" : {
+      "comment" : "A product's stock: it isn't out yet, but it can be ordered now, to be sent when it's out.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pre-order"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "प्री-ऑर्डर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்கூட்டிய ஆர்டர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రీ-ఆర్డర్"
+          }
+        }
+      }
+    },
     "Previous result" : {
       "comment" : "The name of a button on a bar that finds words in one conversation or one page: it shows the match before the one shown.",
       "localizations" : {
@@ -10544,6 +10602,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "భాగస్వామ్యం చేయబడింది"
+          }
+        }
+      }
+    },
+    "Ships %@" : {
+      "comment" : "Under a product's stock, Pre-order: the day it will be sent, already written as the language writes a date, such as Ships 3 Jan, or Ships Sunday, 3 January 2027 where VoiceOver reads it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ships %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को भेजा जाएगा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ அன்று அனுப்பப்படும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@న పంపబడుతుంది"
           }
         }
       }

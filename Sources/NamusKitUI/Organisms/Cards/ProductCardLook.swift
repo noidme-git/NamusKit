@@ -58,13 +58,9 @@ enum ProductCardLook {
     }
 
     /// Whether the card offers putting the product in the cart: where the app adds (`hasAdd`), the product isn't
-    /// `isInCart` already, and its `stock` lets it be bought.
+    /// `isInCart` already, and its `stock` lets it be bought now, as ``StockStatus/isAvailable`` says.
     static func canAdd(stock: StockStatus, isInCart: Bool, hasAdd: Bool) -> Bool {
-        guard hasAdd, !isInCart else { return false }
-        return switch stock.resolved {
-        case .inStock, .limited: true
-        case .outOfStock, .unavailableHere: false
-        }
+        hasAdd && !isInCart && stock.isAvailable
     }
 
     /// The colours shown of `count`, at most `maximum` and never fewer than none, and how many more there are.
