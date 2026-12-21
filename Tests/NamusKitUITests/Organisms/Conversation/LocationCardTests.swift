@@ -137,7 +137,7 @@ struct LocationCardTests {
         let symbol = DrawnAccessibility(LocationCard(Self.place, sharing: .ended) {})
         let unshared = try #require(symbol.applied.first { AccessibilityWords($0).label == "Corner Café" })
         #expect(AccessibilityWords(unshared).value == "12 Market Road, Live location ended")
-        let nameless = Look.details(sharer: "", address: nil, status: [])
+        let nameless = Look.details(sharer: "", address: nil, lines: [])
         #expect(nameless.isEmpty, "a face with no name adds nothing to read")
     }
 

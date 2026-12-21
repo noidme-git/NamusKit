@@ -33,8 +33,9 @@ import SwiftUI
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
 ///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar``, ``OptionSearchList``, ``NotificationRow``,
 ///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``RequestRow``,
+///   ``FactList``,
 ///   ``MatchBreakdown``, ``LocationLine``, ``DisclosureRowStyle``, ``PromotionTile``, ``DeliveryPromiseLine``,
-///   ``RatingPicker``'s words and ``CartRow``'s line of an order.
+///   ``RatingPicker``'s words, ``CartRow``'s line of an order and ``LocationCard``'s words.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set

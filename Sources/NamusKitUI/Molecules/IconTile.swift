@@ -45,6 +45,7 @@ public struct IconTile: View {
     private let glyph: Icon.Glyph
     private let fill: Fill
     private let sizing: Sizing
+    private let showsGlyph: Bool
 
     /// The text style the glyph and the shape are sized to: the icon's, or body when it has none.
     let textStyle: Font.TextStyle
@@ -90,16 +91,19 @@ public struct IconTile: View {
     ///   - fill: The tone the shape is filled with.
     ///   - side: The tile's width and height, grown with the text as the component grows it.
     ///   - shape: The shape the glyph sits on.
-    init(_ icon: Icon, fill: Tone, side: CGFloat, shape: SurfaceShape) {
-        self.init(icon, fill: .tone(fill), sizing: .side(side, shape: shape))
+    ///   - showsGlyph: Whether the glyph shows on the fill: not while the component shows a picture of the app's in
+    ///     its place, such as an action tile's loaded logo, so none of the glyph shows through its clear parts.
+    init(_ icon: Icon, fill: Tone, side: CGFloat, shape: SurfaceShape, showsGlyph: Bool = true) {
+        self.init(icon, fill: .tone(fill), sizing: .side(side, shape: shape), showsGlyph: showsGlyph)
     }
 
-    private init(_ icon: Icon, fill: Fill, sizing: Sizing) {
+    private init(_ icon: Icon, fill: Fill, sizing: Sizing, showsGlyph: Bool = true) {
         glyph = icon.glyph
         textStyle = icon.sizingTextStyle ?? IconTileMetrics.textStyle
         accessibility = icon.accessibility
         self.fill = fill
         self.sizing = sizing
+        self.showsGlyph = showsGlyph
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -111,7 +115,8 @@ public struct IconTile: View {
             colors: IconTileColors(fill, in: theme),
             textStyle: textStyle,
             side: sizing.side,
-            shape: sizing.shape(corners: theme.corners)
+            shape: sizing.shape(corners: theme.corners),
+            showsGlyph: showsGlyph
         )
         .font(theme.typography.font(textStyle))
         .dynamicTypeSize(sizing.textSizes)
@@ -179,6 +184,8 @@ private struct IconTileFace: View {
     /// The side a component gave the tile; nil to size it to the text style.
     let givenSide: CGFloat?
     let shape: SurfaceShape
+    /// Whether the glyph shows on the fill.
+    let showsGlyph: Bool
 
     @TextScale private var textScale: CGFloat
     private let textStyle: Font.TextStyle
@@ -188,12 +195,14 @@ private struct IconTileFace: View {
         colors: IconTileColors<Color>,
         textStyle: Font.TextStyle,
         side: CGFloat?,
-        shape: SurfaceShape
+        shape: SurfaceShape,
+        showsGlyph: Bool
     ) {
         self.glyph = glyph
         self.colors = colors
         givenSide = side
         self.shape = shape
+        self.showsGlyph = showsGlyph
         self.textStyle = textStyle
         _textScale = TextScale(relativeTo: textStyle)
     }
@@ -201,6 +210,7 @@ private struct IconTileFace: View {
     var body: some View {
         let side = givenSide ?? IconTileMetrics.side(textStyle: textStyle, textScale: textScale)
         IconFace(glyph: glyph, color: colors.glyph, fitsFrame: false)
+            .opacity(showsGlyph ? 1 : 0)
             .frame(width: side, height: side)
             .background {
                 shape.fill(colors.fill)

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components for what people share or check with each other: a place, a contact
-/// someone shared, a document, a poll, alone and in the person's own bubble, a location shared once or live, and a
-/// security code two people compare.
+/// someone shared, a document, a poll, alone and in the person's own bubble, a location shared once or live, a courier
+/// on the way, and a security code two people compare.
 enum ShareSample: String, CaseIterable {
     case placeRow
     case placeRowCurrentLocation
@@ -19,6 +19,7 @@ enum ShareSample: String, CaseIterable {
     case pollCardInBubble
     case locationCard
     case locationCardLive
+    case locationCardCourier
 }
 
 /// One of the sharing samples, drawn with the theme above it.
@@ -139,6 +140,14 @@ struct ShareSampleView: View {
                 sharer: Avatar("Asha Rao", size: .small),
                 onOpen: Self.nothing,
                 onStop: Self.nothing
+            )
+            .frame(width: Self.width)
+        case .locationCardCourier:
+            LocationCard(
+                PlaceSummary(id: "order", name: Text(verbatim: "Your order"), systemImage: "bag"),
+                sharing: .courier(arrival: .now.addingTimeInterval(20 * 60)...(.now.addingTimeInterval(80 * 60))),
+                status: Text(verbatim: "3 stops away"),
+                onOpen: Self.nothing
             )
             .frame(width: Self.width)
         }

@@ -15,12 +15,14 @@ extension View {
     ///
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
     /// - Used by: ``ActionTile``, ``AddressCard``,
+    ///   ``ActionBar``, ``SwiftUI/View/disabledReason(_:)``,
     ///   ``CollectionCard``,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
     ///   ``BundlePicker``, ``GeneratedAnswerCard``, ``VoiceSearchOverlay``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
     ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
+    ///   ``FactList``,
     ///   ``FileCard``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``,
     ///   ``ListRow``, ``LocationCard``,
     ///   ``InstallmentPlanPicker``,
@@ -28,6 +30,7 @@ extension View {
     ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``OutcomeTemplate``, ``ParticipantGrid``, ``PaymentMethodRow``,
     ///   ``PeoplePicker``, ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``,
+    ///   ``PhotoSlotGrid``,
     ///   ``PreferenceForm``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``,
     ///   ``ProfileTile``,
     ///   ``PromotionList``,

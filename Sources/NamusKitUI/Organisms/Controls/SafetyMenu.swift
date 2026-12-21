@@ -44,8 +44,8 @@ import SwiftUI
 ///
 /// Don't use it for everyday actions, such as sharing a profile: those belong in the screen's toolbar or menu.
 ///
-/// - Made of: a `Menu` labelled by an ``Icon``, the app's buttons, a ``ReportForm`` in a sheet, a confirmation dialog
-///   and an alert.
+/// - Made of: the kit's ellipsis button that opens a `Menu`, the app's buttons, a ``ReportForm`` in a sheet, a
+///   confirmation dialog and an alert.
 /// - Used by: an app's profile screens and conversations with people.
 public struct SafetyMenu<More: View>: View {
     private let name: String
@@ -99,7 +99,7 @@ public struct SafetyMenu<More: View>: View {
     /// The menu's button.
     public var body: some View {
         let events = SafetyMenuEvents(log: log)
-        Menu {
+        OverflowMenu {
             more
             if More.self != EmptyView.self {
                 Divider()
@@ -116,14 +116,7 @@ public struct SafetyMenu<More: View>: View {
                 }
                 .disabled(!SafetyMenuLook.isEnabled(action, in: state))
             }
-        } label: {
-            Icon(systemImage: SafetyMenuLook.menuSymbol)
-                .frame(minWidth: HitArea.minimumSize, minHeight: HitArea.minimumSize)
-                .contentShape(.rect)
         }
-        .menuStyle(.button)
-        .buttonStyle(MarkButtonStyle(focusShape: SurfaceShape.circle))
-        .menuIndicator(.hidden)
         .viewAccessibility(SafetyMenuLook.labelAccessibility)
         .sheet(
             isPresented: $state.isReporting,

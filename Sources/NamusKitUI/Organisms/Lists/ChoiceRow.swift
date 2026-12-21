@@ -12,11 +12,14 @@ import SwiftUI
 ///
 /// A row that can't be chosen is dimmed, all but its reason, which keeps the contrast of the secondary text role. A
 /// chosen row shows its mark filled and VoiceOver hears it as selected, so being chosen never shows by colour alone.
+/// A chosen row whose list opens content under it, in a ``ChoiceRowExpansion``, reads "Expanded" as well.
 struct ChoiceRow<Content: View, Accessory: View>: View {
     private let isSelected: Bool
     private let style: SelectionMark.Style
     private let disabledReason: Text?
     private let isTakingTaps: Bool
+    /// Whether the list shows content under the row, which it reads.
+    private let isExpanded: Bool
     private let index: Int
     private let padding: CGFloat
     private let spacing: CGFloat
@@ -27,12 +30,14 @@ struct ChoiceRow<Content: View, Accessory: View>: View {
 
     /// A row at `index` in its list, chosen where `isSelected`, marked in `style`, that can't be chosen now where it
     /// has a `disabledReason`, and takes taps only where `isTakingTaps`: a tap, or VoiceOver's activation, runs
-    /// `choose`. An `accessory`, where there is one, follows the button, outside it.
+    /// `choose`. An `accessory`, where there is one, follows the button, outside it. Where `isExpanded`, the list
+    /// shows content under the row, and VoiceOver hears so.
     init(
         isSelected: Bool,
         style: SelectionMark.Style,
         disabledReason: Text?,
         isTakingTaps: Bool,
+        isExpanded: Bool = false,
         index: Int,
         padding: CGFloat,
         spacing: CGFloat,
@@ -44,6 +49,7 @@ struct ChoiceRow<Content: View, Accessory: View>: View {
         self.style = style
         self.disabledReason = disabledReason
         self.isTakingTaps = isTakingTaps
+        self.isExpanded = isExpanded
         self.index = index
         self.padding = padding
         self.spacing = spacing
@@ -90,7 +96,12 @@ struct ChoiceRow<Content: View, Accessory: View>: View {
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
         .disabled(!isTakingTaps)
         .viewAccessibility(
-            ChoiceRowLook.accessibility(isSelected: isSelected, index: index, isTakingTaps: isTakingTaps)
+            ChoiceRowLook.accessibility(
+                isSelected: isSelected,
+                index: index,
+                isTakingTaps: isTakingTaps,
+                isExpanded: isExpanded
+            )
         ) { (_: Int) in
             choose()
         }
@@ -141,12 +152,52 @@ enum ChoiceRowLook {
         isEnabled || (allowsMultiple && isSelected)
     }
 
-    /// One button, read by its content and its reason as a button reads its label: "Selected" while it's chosen, and,
-    /// while it takes taps, activated by its `index`, so VoiceOver's double tap chooses it as a tap does.
-    static func accessibility(isSelected: Bool, index: Int, isTakingTaps: Bool) -> ViewAccessibility {
+    /// One button, read by its content and its reason as a button reads its label: "Selected" while it's chosen,
+    /// "Expanded" while its list shows content under it, as a disclosure's button reads, and, while it takes taps,
+    /// activated by its `index`, so VoiceOver's double tap chooses it as a tap does.
+    static func accessibility(
+        isSelected: Bool,
+        index: Int,
+        isTakingTaps: Bool,
+        isExpanded: Bool = false
+    ) -> ViewAccessibility {
         ViewAccessibility(
+            value: isExpanded ? .kit(DisclosureRowLook.expandedWords) : nil,
             traits: isSelected ? .isSelected : [],
             activation: isTakingTaps ? ViewAccessibility.ActionValue(index) : nil
         )
+    }
+}
+
+/// What a chosen row opens under itself, such as the apps to pay from or a card's security code: the list's content,
+/// outside the button that chooses the row, so its own controls take their own taps and VoiceOver reads them as their
+/// own. It lines up with the row's content, past the mark, inside the row's padding, and takes the height it needs, so
+/// its words wrap rather than being cut short.
+///
+/// - Used by: ``ChoiceGroup``.
+struct ChoiceRowExpansion<Content: View>: View {
+    private let style: SelectionMark.Style
+    private let padding: CGFloat
+    private let spacing: CGFloat
+    private let content: Content
+
+    /// The content under a row marked in `style`, with the row's `padding` around it and its `spacing` after the mark.
+    init(style: SelectionMark.Style, padding: CGFloat, spacing: CGFloat, @ViewBuilder content: () -> Content) {
+        self.style = style
+        self.padding = padding
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: spacing) {
+            // Keeps the mark's room, as it grows with the text, so the content starts where the row's does.
+            SelectionMark(isSelected: false, style: style)
+                .hidden()
+            content
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding([.horizontal, .bottom], padding)
     }
 }

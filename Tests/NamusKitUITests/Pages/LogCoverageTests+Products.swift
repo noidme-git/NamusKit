@@ -189,6 +189,7 @@ extension LogCoverageTests {
             author: Text(verbatim: appText),
             date: Date(timeIntervalSince1970: 1_765_000_000),
             verification: .purchase,
+            variant: Text(verbatim: appText),
             photos: [
                 GalleryItem(id: appText, image: ImageReference(id: appText)),
                 GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))
@@ -343,14 +344,23 @@ extension LogCoverageTests {
         return [Written(.debug, "ineligibleShown count=1"), Written(.info, "planChosen payments=3")]
     }
 
-    /// Draws a ``CategoryTile`` titled with the app's text, then opens it through the seam its button calls, and
-    /// returns what it writes.
+    /// Draws a ``CategoryTile`` titled and badged with the app's text, unavailable, then opens one that's available and
+    /// one that isn't through the seam its button calls, and returns what it writes.
     static func driveCategoryTile(_ log: Log) -> [Written] {
         _ = Stage(
-            CategoryTile(Text(verbatim: appText), image: ImageReference(id: appText)) {}.frame(width: 120).log(log)
+            CategoryTile(
+                Text(verbatim: appText),
+                image: ImageReference(id: appText),
+                badge: Text(verbatim: appText),
+                isAvailable: false
+            ) {}
+            .frame(width: 120)
+            .log(log)
         )
-        CategoryTileLook.open(events: CategoryTileEvents(log: log)) {}
-        return [Written(.info, "opened")]
+        let events = CategoryTileEvents(log: log)
+        CategoryTileLook.open(isAvailable: true, events: events) {}
+        CategoryTileLook.open(isAvailable: false, events: events) {}
+        return [Written(.info, "opened isAvailable=true"), Written(.info, "opened isAvailable=false")]
     }
 
     /// Draws a ``CollectionCard`` named with the app's text, then opens it and shares it through the seams its buttons

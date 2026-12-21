@@ -6,8 +6,10 @@ import SwiftUI
 /// The app passes everything it shows: the logo as an image of its own, the words, and the fee as a ``Price``; the kit
 /// draws them and takes no payment. The fee shows beside the name, "₹40 fee", in the person's locale, so a cost is seen
 /// before the method is chosen; a fee of zero adds nothing, so it shows as no fee. The ``ChoiceGroup`` around the row
-/// draws its mark, takes the tap, and shows why it can't be chosen where the app gives a reason. The logo grows with
-/// the text, up to twice its size, and at the accessibility text sizes the badge and the fee go under the name.
+/// draws its mark, takes the tap, and shows why it can't be chosen where the app gives a reason; with
+/// ``ChoiceGroup/expandedContent(_:)``, it opens the app's content under the chosen method, such as the apps to pay
+/// from or a card's security code. The logo grows with the text, up to twice its size, and at the accessibility text
+/// sizes the badge and the fee go under the name.
 ///
 /// ```swift
 /// ChoiceGroup("Pay with", options: methods, selection: $methodID) { method in
@@ -25,9 +27,11 @@ import SwiftUI
 ///
 /// VoiceOver reads it as one element: the name, the detail, the badge, then the fee in words, "40 Indian rupees fee";
 /// the logo is skipped, since the name says what it shows. In a ``ChoiceGroup`` it's the content of the row's one
-/// button, "UPI, Selected". Its logo's side and its badge's tone come from ``PaymentMethodRowTokens``.
+/// button, "UPI, Selected", then "Expanded" while the group shows content under it. Its logo's side and its badge's
+/// tone come from ``PaymentMethodRowTokens``.
 ///
-/// It writes nothing to the log: the ``ChoiceGroup`` around it writes the choice, and the rows shown disabled.
+/// It writes nothing to the log: the ``ChoiceGroup`` around it writes the choice, the rows shown disabled, and the
+/// content it opens under the chosen method.
 ///
 /// Don't use it to take a payment or a card's number: that's the app's payment provider's own screen.
 ///

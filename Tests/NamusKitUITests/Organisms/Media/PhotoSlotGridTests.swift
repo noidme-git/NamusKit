@@ -27,8 +27,8 @@ struct PhotoSlotGridTests {
 
     @Test("The photos come first, then the one slot that adds, then empty slots up to the most there may be")
     func slots() {
-        #expect(Look.slots(count: 2, maximum: 6) == [.photo(0), .photo(1), .add, .empty, .empty, .empty])
-        #expect(Look.slots(count: 0, maximum: 3) == [.add, .empty, .empty])
+        #expect(Look.slots(count: 2, maximum: 6) == [.photo(0), .photo(1), .add([.photo]), .empty, .empty, .empty])
+        #expect(Look.slots(count: 0, maximum: 3) == [.add([.photo]), .empty, .empty])
         #expect(Look.slots(count: 3, maximum: 3) == [.photo(0), .photo(1), .photo(2)], "full: nothing adds")
         #expect(Look.slots(count: 4, maximum: 3).count == 4, "photos past the most still show")
         #expect(Look.slots(count: 0, maximum: 0).isEmpty)
@@ -129,13 +129,13 @@ struct PhotoSlotGridTests {
         #expect(Look.draggedIndex(in: ["photo-slot:grid:x", "beach", "photo-slot:grid:-1"], scope: "grid") == nil)
     }
 
-    @Test("The slot that adds runs the app's action, written at info")
+    @Test("The slot that adds runs the app's action, written at info with what it adds")
     func add() {
         let log = ComponentLog()
         var added = 0
-        Look.add(events: PhotoSlotGridEvents(log: log.log)) { added += 1 }
+        Look.add(.photo, events: PhotoSlotGridEvents(log: log.log)) { _ in added += 1 }
         #expect(added == 1)
-        #expect(log.written == [Written(.info, "addTapped")])
+        #expect(log.written == [Written(.info, "addTapped kind=photo")])
     }
 
     @Test("A photo whose upload fails is written at warning, with its slot, once as it fails")
@@ -161,7 +161,7 @@ struct PhotoSlotGridTests {
             "Make Main Photo", "Move Earlier", "Move Later", "Hide from Others", "Show to Others", "Try Again",
             "Remove"
         ])
-        #expect(String(localized: Look.addWords) == "Add Photo")
+        #expect(String(localized: Look.addWords(.photo)) == "Add Photo")
         #expect(String(localized: Look.mainWords) == "Main")
         #expect(String(localized: Look.hiddenWords) == "Hidden from others")
     }
@@ -176,7 +176,7 @@ struct PhotoSlotGridTests {
         #expect(first.actions.map(\.name) == [.kit(Look.words(of: .remove))])
         let photos = HeldValue(Self.photos)
         let grid = DrawnAccessibility(Self.grid(photos))
-        #expect(grid.applied.contains(Look.addAccessibility), "the slot that adds")
+        #expect(grid.applied.contains(Look.addAccessibility([.photo], isRequired: false)), "the slot that adds")
         let middle = Look.photoAccessibility(
             index: 1,
             count: 3,
