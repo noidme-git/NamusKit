@@ -1439,7 +1439,7 @@
       }
     },
     "%lld more" : {
-      "comment" : "VoiceOver's reading of a count of the things there's no room to show, such as 2 more: the chip after a message's reactions, and the count over the last tile of an album of photos and videos. The one form is for a single one.",
+      "comment" : "A count of the things there's no room to show, such as 2 more: VoiceOver's reading of the chip after a message's reactions and of the count over the last tile of an album of photos and videos, and the words under the first items of an order in a list of orders. The one form is for a single one.",
       "localizations" : {
         "en" : {
           "variations" : {
