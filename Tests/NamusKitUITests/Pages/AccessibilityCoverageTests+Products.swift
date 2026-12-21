@@ -32,6 +32,18 @@ extension AccessibilityCoverageTests {
         case .collectionCard:
             // Each card one button read by its words, its covers hidden; Share a button of its own.
             .element(CollectionCardLook.cardAccessibility)
+        case .cartRowSummary:
+            // One element of words, its quantity and its issue among them; nothing to do.
+            .element(CartRowLook.wordsAccessibility)
+        case .cartRowExtras:
+            // A group, as in the cart: the words; the extra and its Remove; the stepper, its limit, and each button.
+            .control(
+                name: CartRowLook.removeAddOnAccessibility(
+                    CartLine.AddOn(id: "install", title: Text(verbatim: "Installation"), price: nil, isAttached: true),
+                    isRemoving: false
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
 }

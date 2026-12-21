@@ -334,7 +334,9 @@ extension WebsiteGalleryTests {
         "display.cartRowChoosing",
         "display.cartRowSelectable",
         "display.cartRowDetailed",
-        "shop.collectionCard"
+        "shop.collectionCard",
+        "shop.cartRowSummary",
+        "shop.cartRowExtras"
     ]
 }
 #endif

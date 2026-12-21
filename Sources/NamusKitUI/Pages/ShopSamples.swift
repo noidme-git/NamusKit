@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
-/// plans, a question about a product, a shop's categories, and a person's saved collections.
+/// plans, a question about a product, a shop's categories, a person's saved collections, and an order's lines.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
@@ -9,6 +9,8 @@ enum ShopSample: String, CaseIterable {
     case installmentPlanPicker
     case categoryTile
     case collectionCard
+    case cartRowSummary
+    case cartRowExtras
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -20,8 +22,15 @@ struct ShopSampleView: View {
     var body: some View {
         switch sample {
         case .promotionList:
-            PromotionList(String("Offers"), promotions: Self.offers)
-                .frame(width: Self.width)
+            // Apply and Remove are the app's work: the sample's do nothing.
+            PromotionList(
+                String("Offers"),
+                promotions: Self.offers,
+                endedTitle: Text(verbatim: "Used and expired"),
+                onApply: { _ in },
+                onRemove: { _ in }
+            )
+            .frame(width: Self.width)
         case .slotPicker:
             SlotPicker(String("Delivery slot"), slots: Self.windows, selection: .constant("sat-noon"))
                 .environment(\.timeZone, Self.india)
@@ -53,8 +62,24 @@ struct ShopSampleView: View {
                 CollectionCard(String("Kitchen"), count: 1, covers: []) {}
             }
             .frame(width: Self.width)
+        case .cartRowSummary:
+            // A line of an order about to be placed: read-only, with how many, and what stops it being ordered.
+            CartRow(summary: Self.summaryLine, quantity: 2)
+                .frame(width: Self.width)
+        case .cartRowExtras:
+            CartRowExtrasSample()
+                .frame(width: Self.width)
         }
     }
+
+    /// A shirt among an order's lines that can't be delivered to the order's address.
+    static let summaryLine = CartLine(
+        id: "summary-line",
+        title: Text(verbatim: "Cotton shirt"),
+        details: Text(verbatim: "Indigo, M"),
+        price: Price(amount: 499, currencyCode: "INR"),
+        issue: Text(verbatim: "Doesn't deliver to this address")
+    )
 
     /// Three monthly plans, the shortest chosen with its interest waived, and the longest not open to this purchase.
     static let plans: [InstallmentPlan] = {
@@ -124,26 +149,87 @@ struct ShopSampleView: View {
         ]
     }()
 
-    /// A bank card offer in use, a coupon with a code and terms, and a coupon the order isn't big enough for yet, which
-    /// shows once a person shows all.
+    /// A bank card offer in use, under the bank offers; a coupon with a code, terms and a last day, and a coupon the
+    /// order isn't big enough for yet, which shows once a person shows all, under the coupons; and a coupon used
+    /// already and an offer that expired, in their closed section at the end.
     static let offers = [
         Promotion(
             id: "bank",
             title: Text(verbatim: "10% off with select bank cards"),
             detail: Text(verbatim: "Up to ₹1,500 on orders over ₹5,000"),
+            group: Text(verbatim: "Bank offers"),
             status: .applied
         ),
         Promotion(
             id: "first",
             title: Text(verbatim: "₹100 off your first order"),
             code: "FIRST100",
-            terms: Text(verbatim: "Valid once for each account, until 31 December.")
+            terms: Text(verbatim: "Valid once for each account."),
+            validUntil: endOfYear,
+            group: Text(verbatim: "Coupons")
         ),
         Promotion(
             id: "save",
             title: Text(verbatim: "₹200 off orders over ₹999"),
             code: "SAVE200",
+            group: Text(verbatim: "Coupons"),
             status: .ineligible(reason: Text(verbatim: "Add ₹200 more to use this coupon"), progress: 0.8)
+        ),
+        Promotion(
+            id: "welcome",
+            title: Text(verbatim: "₹50 off your next order"),
+            code: "WELCOME50",
+            group: Text(verbatim: "Coupons"),
+            status: .used
+        ),
+        Promotion(
+            id: "festive",
+            title: Text(verbatim: "15% off festive picks"),
+            validUntil: Date(timeIntervalSince1970: 1_794_700_000),
+            status: .expired
         )
     ]
+
+    /// The last moment of 2026 in India.
+    private static let endOfYear = Date(timeIntervalSince1970: 1_798_741_799)
+}
+
+/// A line in the cart at the most one order may hold, with the app's words about that limit, installation attached,
+/// which the app removes, and the app's own actions after Remove.
+private struct CartRowExtrasSample: View {
+    @State private var quantity = 2
+
+    var body: some View {
+        CartRow(
+            Self.line,
+            quantity: $quantity,
+            onSaveForLater: {},
+            actions: [MenuAction(id: "share", Text(verbatim: "Share"), perform: {})],
+            onRemoveAddOn: { _ in },
+            onRemove: {}
+        )
+    }
+
+    /// A kettle two may be ordered of at a time, with installation attached and a longer warranty not taken.
+    private static let line = CartLine(
+        id: "extras-line",
+        title: Text(verbatim: "Electric kettle"),
+        details: Text(verbatim: "1.5 litres, steel"),
+        price: Price(amount: 1_299, currencyCode: "INR"),
+        maximumQuantity: 2,
+        limitNote: Text(verbatim: "Up to 2 per order"),
+        addOns: [
+            CartLine.AddOn(
+                id: "install",
+                title: Text(verbatim: "Installation"),
+                price: Price(amount: 199, currencyCode: "INR"),
+                isAttached: true
+            ),
+            CartLine.AddOn(
+                id: "warranty",
+                title: Text(verbatim: "Extended warranty"),
+                price: Price(amount: 349, currencyCode: "INR")
+            )
+        ]
+    )
 }

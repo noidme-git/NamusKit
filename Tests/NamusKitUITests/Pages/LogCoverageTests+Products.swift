@@ -220,6 +220,7 @@ extension LogCoverageTests {
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
         case .categoryTile: .writes(.categoryTile)
         case .collectionCard: .writes(.collectionCard)
+        case .cartRowSummary, .cartRowExtras: .writes(.cartRow)
         }
     }
 
