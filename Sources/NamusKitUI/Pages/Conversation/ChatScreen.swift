@@ -170,6 +170,15 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
     }
 }
 
+/// What a conversation's composer offers: pure value code.
+enum ChatComposerLook {
+    /// Whether the recording bar alone holds the recording `composing` makes, as one the page opened on: the send
+    /// button didn't start it (`sendButtonRecords` is false), so it stands by, and never starts a second over it.
+    static func barHoldsRecording(_ composing: ChatComposing, sendButtonRecords: Bool) -> Bool {
+        composing.isRecording && !sendButtonRecords
+    }
+}
+
 /// What a conversation's screen lists and shows: pure value code.
 enum ChatScreenLook {
     /// The timeline's identities: the page's own first row where it has one, then the conversation's rows.
@@ -186,7 +195,9 @@ enum ChatScreenLook {
 
 /// A conversation's composer, as its pages share it: the field, under what the next item answers, edits or comments on
 /// and the page's own accessory, such as suggestions; the recording in the field's place; or why the person can't
-/// write. The send button sends, saves an edit, or records while nothing is written, held or locked.
+/// write. The send button sends, saves an edit, or records while nothing is written, held or locked. A recording the
+/// send button didn't start, as one the page opens on, is the recording bar's to send or delete: the send button
+/// stands by until it ends. However a recording ends, the send button hears it, so its next tap sends the draft.
 struct ChatComposer<Accessory: View>: View {
     private let thread: ChatThread
     @Binding private var draft: String
@@ -240,10 +251,16 @@ struct ChatComposer<Accessory: View>: View {
                 )
             }
         } send: {
-            SendButton(mode: thread.sendMode) {
+            SendButton(mode: thread.sendMode, isRecording: thread.composing.isRecording) {
                 perform(.send)
             } onRecord: { event in
                 record(event)
+            }
+            .disabled(ChatComposerLook.barHoldsRecording(thread.composing, sendButtonRecords: sendButtonRecords))
+        }
+        .onChange(of: thread.composing.isRecording) { _, isRecording in
+            if !isRecording {
+                sendButtonRecords = false
             }
         }
     }

@@ -8,6 +8,11 @@ enum ChatComposing: Equatable {
     case replying(String)
     case editing(String)
     case recording(since: Date, isLocked: Bool)
+
+    /// Whether a voice message is being recorded, held or locked.
+    var isRecording: Bool {
+        if case .recording = self { true } else { false }
+    }
 }
 
 /// A note over a conversation's items, such as who made a group or a safety tip, with its symbol.
