@@ -164,6 +164,7 @@ extension LogCoverageTests {
             author: Text(verbatim: appText),
             date: Date(timeIntervalSince1970: 1_765_000_000),
             verification: .purchase,
+            variant: Text(verbatim: appText),
             photos: [
                 GalleryItem(id: appText, image: ImageReference(id: appText)),
                 GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))

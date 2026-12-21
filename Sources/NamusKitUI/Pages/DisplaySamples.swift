@@ -38,6 +38,7 @@ enum DisplaySample: String, CaseIterable {
     case cartRowChoosing
     case reviewRow
     case reviewRowReported
+    case reviewRowVariant
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -110,6 +111,16 @@ struct DisplaySampleView: View {
             GalleryItem(id: "sample-clip", image: ImageReference(id: "sample-photo"), kind: .video(length: .seconds(9)))
         ],
         otherHelpfulCount: 12
+    )
+    /// Five stars from a verified buyer, about the size and colour they bought.
+    static let variantReview = ReviewSummary(
+        id: "sample-variant",
+        rating: 5,
+        body: Text(verbatim: "Roomy enough to wear over a tee."),
+        author: Text(verbatim: "A buyer"),
+        date: moment,
+        verification: .purchase,
+        variant: Text(verbatim: "Size L, Indigo")
     )
     /// Three stars without a title, words or photos, which the person reading reported.
     static let reportedReview = ReviewSummary(
@@ -277,6 +288,9 @@ struct DisplaySampleView: View {
                 .imageLoader(loader)
         case .reviewRowReported:
             ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
+                .frame(width: Self.barWidth)
+        case .reviewRowVariant:
+            ReviewRow(Self.variantReview, isHelpful: .constant(false)) {}
                 .frame(width: Self.barWidth)
         }
     }
