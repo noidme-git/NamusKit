@@ -27,8 +27,9 @@ import SwiftUI
 /// extra the person didn't attach never shows. Where the app lets people choose lines in the cart, such as to buy some
 /// of them now, a checkbox beside the photo, at the row's leading edge, chooses the line or unchooses it, and the
 /// stepper and the buttons go on working. Where the app lets people change a line's options in the cart, such as its
-/// colour or its size, the options show as a chip with a chevron after the row's words, which tells the app to show the
-/// choices; a line that can't be bought keeps it, so people can choose options in stock. Choosing the lines of an
+/// colour or its size, the options leave the words and show as a chip with a chevron after all of them, who provides
+/// it, its delivery and its price among them, which tells the app to show the choices; a line that can't be bought
+/// keeps it, so people can choose options in stock. Choosing the lines of an
 /// order, the row has a checkbox at its leading edge, and a tap anywhere on it chooses the line or unchooses it, as
 /// ``SwiftUI/View/selectableRow(isSelecting:isSelected:)`` does; it shows nothing about buying the line: no stepper, no
 /// buttons, no delivery, no offers, no stock, no change of price and nothing that stops it being ordered. Its
@@ -109,8 +110,8 @@ public struct CartRow: View {
     ///     checkbox beside the photo changes. Nil, the default, shows no checkbox: pass nil for a line that can't be
     ///     chosen.
     ///   - onChangeVariant: What a tap on the line's options does: show the app's choices of its other options, such
-    ///     as its colours and sizes. Given, the line's ``CartLine/details`` show as a chip after its words; nil, the
-    ///     default, shows them as words.
+    ///     as its colours and sizes. Given, the line's ``CartLine/details`` show as a chip after all its words; nil,
+    ///     the default, shows them among the words.
     ///   - onSaveForLater: What "Save for later" does: move the line to the list saved for later. Nil, the default,
     ///     shows no such button.
     ///   - actions: The app's own actions on the line, such as buying it now, as buttons after "Remove", in the order

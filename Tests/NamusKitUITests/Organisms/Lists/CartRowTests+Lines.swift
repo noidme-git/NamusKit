@@ -262,6 +262,32 @@ extension CartRowTests {
         #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .offersNote)) == [true, true, false])
     }
 
+    // MARK: - With the options' chip
+
+    /// `line` in the cart with its options in their chip, the first control after the words, then the stepper and
+    /// Remove, as wide as a phone's row.
+    static func withChip(_ line: CartLine) -> some View {
+        CartRow(line, quantity: .constant(1), onChangeVariant: {}, onRemove: {}).frame(width: 360)
+    }
+
+    /// The chip is the first control after the words, so a part drawn over it is drawn among them, read as the row's
+    /// one element of words before any control. A part drawn under the controls, its own element read after Remove,
+    /// would sit under the chip. Where the app lets people change the options, they leave the words for the chip, so
+    /// they come after all the line says.
+    @Test(
+        "With the options' chip, the highlights, provider, delivery, price's caption and offers note show over it",
+        arguments: Said.allCases, ComponentDirection.directions
+    )
+    func linesOverTheChip(part: Said, direction: LayoutDirection) throws {
+        var line = Self.saying(Self.blue, as: part)
+        line.details = Self.red
+        for family in [Theme.Family.solid, .outlined] {
+            let chip = try Self.redAgainstBlue(in: Self.withChip(line), family: family, direction: direction)
+            let isUnder = if case .below = chip { true } else { false }
+            #expect(isUnder, "\(part), \(family), \(direction): \(chip)")
+        }
+    }
+
     // MARK: - Everything a line says, together
 
     /// Every form draws its words through this one view, so their being one element doesn't hang on each form making
@@ -283,8 +309,8 @@ extension CartRowTests {
         #expect(values.last == CartRowLook.wordsAccessibility, "around every part's own")
     }
 
-    @Test("What a line says joins its words, one element before its controls; it adds no control and no action")
-    func linesInTheWords() {
+    @Test("What a line says adds no control and no action to the row, and the words stay one element")
+    func linesAddNoControl() {
         func values(_ line: CartLine) -> [ViewAccessibility] {
             AppliedAccessibilityReading.values(in: Self.inCart(line))
         }
@@ -298,7 +324,7 @@ extension CartRowTests {
         #expect(detailed.filter { $0 == CartRowLook.wordsAccessibility }.count == 1, "the words, one element")
         #expect(detailed.filter(\.isControl).count == values(plain).filter(\.isControl).count, "no new control")
         #expect(detailed.flatMap(\.actions).count == values(plain).flatMap(\.actions).count, "no new action")
-        #expect(detailed.contains { $0.spokenGivenLabel == "Free delivery" }, "its delivery is drawn in the words")
+        #expect(detailed.contains { $0.spokenGivenLabel == "Free delivery" }, "its delivery is drawn")
     }
 
     @Test(
