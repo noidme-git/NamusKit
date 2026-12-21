@@ -102,8 +102,9 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   it cost, every fee a line. It can be cancelled until it ships and returned for a week after delivery, the last day
   said; each asks first and says where the money goes.
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
-  each topic how many reviews mention it, filters that match nothing say so with a way back, and a review can be
-  reported, giving a reason.
+  each topic how many reviews mention it, a star level chosen stays in the filters bar to remove on its own, filters
+  that match nothing say so with a way back, and a review can be reported, giving a reason. Wherever the page asks
+  for a review, it offers a way to write one.
 - A conversation with a seller keeps the product pinned over it, with its price and whether it's still for sale. It
   suggests questions before the first one, offers below the price once the seller answers, and answers to the
   seller's own price; a product sold out takes no offers. It opens with a note on paying safely.
@@ -126,14 +127,16 @@ edits their own. They hold to the same honesty, and keep people's privacy:
 - Declining a request, removing a photo and blocking a person each ask first, with a way back where there is one.
 - One's own number is shown to no one until one turns that on.
 - A new match waits a day for someone to write: its ring empties as the day runs out, the time left says so in words
-  and warns in the last hours, and the match leaves the strip when its day ends.
+  and warns in the last hours, and the match leaves the strip, and no longer opens, the moment its day ends, however
+  long the page has been open. A conversation opened is read.
 - A match's conversation opens on the match: the same ring and time left, and their voice prompt, which plays and
   takes a comment, quoted as one. Icebreakers wait in the field, never sent for the person; once anyone writes, the
   match no longer expires.
 - Deleting the account happens inside the app, as App Review asks: it says what goes and that a subscription isn't
   cancelled with it, asks why without needing an answer, and is held to confirm, or confirmed in a question for
-  VoiceOver and keyboards. It's never shown as done before the server says so, and a failure says nothing was
-  deleted. Nothing written carries why someone left.
+  VoiceOver and keyboards. It's never shown as done before the server says so, and can be closed while it's pending,
+  carrying on without the page; a failure says nothing was deleted. Nothing written carries why someone left, not
+  even which of the reasons they chose.
 
 ### The messenger's pages
 
@@ -180,8 +183,9 @@ to share. The messenger's are the samples, and they hold to how people expect th
   waits a minute after five, and takes no digits while an unlock runs. It covers the chats with the theme's opaque
   background, hides the bar above them and lets them take nothing while it shows, and it's read as a modal
   container; once unlocked, the chats show as they were.
-- A code to share holds a link of its own, to copy or send. Resetting it asks first, makes a link never used before
-  and says the old one no longer works; a group's link is reset only by its admins, and says so.
+- A code to share holds a link of its own, the one drawn, copied and sent, and is called by one name throughout.
+  Resetting it asks first, makes a link never used before and says the old one no longer works; a group's link is
+  reset only by its admins, and says so.
 - None of them writes what was typed: a number, a code, a passcode or a search.
 
 ### Adding a page
