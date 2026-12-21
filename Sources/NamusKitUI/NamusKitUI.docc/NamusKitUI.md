@@ -38,8 +38,9 @@ for one purpose: ``OutcomeTemplate`` says how something people asked for went, b
 conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
 they start, ``LockTemplate`` covers an app while it's locked, ``ShareCodeTemplate`` shares a code to scan and its
 link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent,
-``PlacePickerTemplate`` lays out the app's map over a panel of places to send, and ``SheetTemplate`` draws a sheet
-over the screen with a title, Close and a bar, at the ``SheetDetent``s the app chooses.
+``PlacePickerTemplate`` lays out the app's map over a panel of places to send, ``SheetTemplate`` draws a sheet
+over the screen with a title, Close and a bar, at the ``SheetDetent``s the app chooses, and
+``CategoryBrowserTemplate`` lays out an app's categories in a rail beside the chosen one's pane.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -686,6 +687,7 @@ it's made of and what uses it.
 - ``GridTemplate``
 - ``SwiftUI/View/gridFullWidth(_:)``
 - ``SearchTemplate``
+- ``CategoryBrowserTemplate``
 
 ### Templates: details and flows
 

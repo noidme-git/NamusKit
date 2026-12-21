@@ -26,6 +26,7 @@ extension LogCoverageTests {
         case .mediaSendTemplate: .writes(.mediaSendTemplate)
         case .placePickerTemplate: .writes(.placePickerTemplate)
         case .sheetTemplate: .writes(.sheetTemplate)
+        case .categoryBrowserTemplate: .writes(.categoryBrowserTemplate)
         }
     }
     // swiftlint:enable cyclomatic_complexity
