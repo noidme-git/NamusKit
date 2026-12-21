@@ -123,6 +123,18 @@ public struct GridTemplate<
         self.end = end()
     }
 
+    /// A grid of `items` whose request for more numbered `failedRequest` already failed, so Try Again shows after the
+    /// cards from the start: for a gallery sample of that state, which a drawing can't wait for.
+    init(
+        failedRequest: Int,
+        loadMore: @escaping @MainActor () async throws -> Void,
+        @ViewBuilder items: () -> Items
+    ) where Filters == EmptyView, Modules == EmptyView, Header == EmptyView, Bar == EmptyView, Empty == EmptyView,
+        Failure == EmptyView, End == EmptyView {
+        self.init(loadMore: loadMore, items: items)
+        _pager = State(initialValue: TemplatePager(failedRequest: failedRequest))
+    }
+
     /// The grid.
     public var body: some View {
         TemplateFrame(

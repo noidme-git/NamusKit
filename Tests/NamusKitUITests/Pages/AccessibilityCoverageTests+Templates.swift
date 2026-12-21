@@ -19,6 +19,12 @@ extension AccessibilityCoverageTests {
         case .sheetTemplate:
             // The sheet's chrome, not the frame: a container whose escape closes it.
             .element(SheetChromeLook.accessibility)
+        case .gridTemplateModules:
+            // The frame, then each module a group of its own; the row across the grid and the end row read as drawn.
+            .element(GridTemplateLook.moduleAccessibility)
+        case .gridTemplatePageFailed:
+            // After the cards, Try Again in the progress indicator's place, which asks again.
+            .element(TemplatePagerLook.retryAccessibility)
         }
     }
 }

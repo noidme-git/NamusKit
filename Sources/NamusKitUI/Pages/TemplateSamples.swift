@@ -6,7 +6,8 @@ import SwiftUI
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
 /// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; a
 /// place to send; a sheet of choices with its bar; a shop's aisles beside what the chosen one holds; a camera
-/// scanning; a stream that's on now; and an order's progress on the lock screen.
+/// scanning; a stream that's on now; an order's progress on the lock screen; a grid with a banner above its cards, a
+/// row across it and its end row; and a grid whose request for more failed, with Try Again after its cards.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -36,6 +37,8 @@ enum TemplateSample: String, CaseIterable {
     case cameraTemplate
     case liveStreamTemplate
     case liveProgressTemplate
+    case gridTemplateModules
+    case gridTemplatePageFailed
 }
 
 /// The fields of the form sample.
@@ -96,6 +99,13 @@ struct TemplateSampleView: View {
                 cards
             }
             .frame(width: Self.width, height: Self.height)
+        case .gridTemplateModules:
+            gridWithModules
+                .frame(width: Self.width, height: Self.height)
+        case .gridTemplatePageFailed:
+            // A request for more failed before the drawing, as it would have offline: Try Again after the cards.
+            GridTemplate(failedRequest: 1, loadMore: {}, items: { cards })
+                .frame(width: Self.width, height: Self.height)
         case .detailTemplate:
             DetailTemplate {
                 Section {
@@ -247,7 +257,8 @@ struct TemplateSampleView: View {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate:
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
+             .gridTemplatePageFailed:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -277,14 +288,10 @@ struct TemplateSampleView: View {
     /// Four cards, each a picture's place on the theme's card surface over its name.
     private var cards: some View {
         ForEach(["Linen shirt", "Desk lamp", "Running shoes", "Water bottle"], id: \.self) { name in
-            VStack(alignment: .leading) {
-                Color.clear
-                    .aspectRatio(1, contentMode: .fit)
-                    .surface(.card)
-                Text(verbatim: name)
-            }
+            card(name)
         }
     }
+
 }
 
 /// The samples of the templates that take the screen for one purpose, apart from the view's body so it stays short.
@@ -359,7 +366,8 @@ extension TemplateSampleView {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate:
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
+             .gridTemplatePageFailed:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -466,7 +474,8 @@ extension TemplateSampleView {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
              .discoveryTemplate, .conversationTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate:
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
+             .gridTemplatePageFailed:
             // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }
@@ -476,6 +485,36 @@ extension TemplateSampleView {
 /// The samples of the templates for browsing and buying, over a camera or a stream, and of a Live Activity, apart
 /// from the view's body so it stays short.
 extension TemplateSampleView {
+    /// A grid with a banner above its cards, a row of deals across it after the second card, and its end row, as
+    /// there's no more to ask for.
+    var gridWithModules: some View {
+        GridTemplate {
+            ForEach(["Linen shirt", "Desk lamp", "Running shoes", "Water bottle"], id: \.self) { name in
+                card(name)
+                if name == "Desk lamp" {
+                    ListRow(Text(verbatim: "Today's deals"), subtitle: Text(verbatim: "Up to 40% off"))
+                        .surface(.card)
+                        .gridFullWidth()
+                }
+            }
+        } modules: {
+            Banner(Text(verbatim: "Free delivery this week"), systemImage: "shippingbox", tone: .success)
+        } end: {
+            Text(verbatim: "That's everything")
+                .textRole(.secondary)
+        }
+    }
+
+    /// A card: a picture's place on the theme's card surface over its `name`.
+    func card(_ name: String) -> some View {
+        VStack(alignment: .leading) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .surface(.card)
+            Text(verbatim: name)
+        }
+    }
+
     /// A shop's aisles in the rail, Fruit chosen, and what Fruit holds beside them, under the shop's search.
     static var categoryBrowser: some View {
         CategoryBrowserTemplate(items: DisplaySampleView.aisles, selection: .constant("Fruit")) { aisle in

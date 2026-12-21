@@ -8,7 +8,7 @@ extension LogCoverageTests {
     static func templateDuty(of sample: TemplateSample) -> Duty {
         switch sample {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty: .writes(.listTemplate)
-        case .gridTemplate, .gridTemplateLoading: .writes(.gridTemplate)
+        case .gridTemplate, .gridTemplateLoading, .gridTemplateModules, .gridTemplatePageFailed: .writes(.gridTemplate)
         case .detailTemplate: .writes(.detailTemplate)
         case .stepFlowTemplate: .writes(.stepFlowTemplate)
         case .infoTemplate: .writes(.infoTemplate)

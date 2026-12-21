@@ -41,6 +41,14 @@ final class TemplatePager {
     /// and after a refresh.
     @ObservationIgnored private var countAsked: Int?
 
+    /// A pager that has asked for nothing yet; or, given `failedRequest`, one whose request of that number failed, so
+    /// its template shows Try Again from the start, as a gallery sample of that state does, which a drawing can't wait
+    /// for.
+    init(failedRequest: Int? = nil) {
+        self.failedRequest = failedRequest
+        requests = failedRequest ?? 0
+    }
+
     /// The end of the content came into view, after `count` rows, cards or items: where no request is running and
     /// none failed, writes the request to `events` and runs the app's `loadMore` in a task of the pager's own, which
     /// it returns; otherwise does nothing and returns nil. What the end's view calls as it appears, and what a test
