@@ -19,9 +19,13 @@ import TipKit
 ///     .tipViewStyle(TipCardStyle())
 /// ```
 ///
-/// Apply it to a tip shown in place, on its `TipView` as above, which then draws only what the style draws: no
-/// background, padding or corners of its own. A tip shown as a popover, with `popoverTip(_:arrowEdge:action:)`, sits
-/// in a bubble of the system's, so leave it in TipKit's own look, which takes the tint `theme(_:)` sets.
+/// Apply it to a tip shown in place without an arrow, on its `TipView` as above, which then draws only what the style
+/// draws: no background, padding or corners of its own. Leave a tip with an arrow in TipKit's own look: one shown in
+/// place with an arrow edge, `TipView(_:arrowEdge:action:)`, or as a popover, `popoverTip(_:arrowEdge:action:)`.
+/// Under a style of the app's, TipKit still keeps room for the arrow on its edge but draws none there, so the card
+/// would sit beside an empty band and point at nothing. Set the style on the `TipView` itself, not on a view that also
+/// holds popover tips. A tip in place in TipKit's own look takes the tint `theme(_:)` sets; a popover's bubble is the
+/// system's, so check its colours on a device.
 ///
 /// VoiceOver reads the tip's title and message as one element, then its actions, then the close button. The image is
 /// decoration, as the title says what it means. At accessibility text sizes the image, the words and the close button
@@ -34,7 +38,7 @@ import TipKit
 ///
 /// - Made of: the tip's image in the accent, its title and message, its actions in ``TextButtonStyle``, and an
 ///   ``IconButton`` that closes it, on the theme's card surface.
-/// - Used by: an app's tips shown in place.
+/// - Used by: an app's tips shown in place without an arrow.
 public struct TipCardStyle: TipViewStyle {
     /// Creates the style.
     public init() {}
@@ -200,6 +204,30 @@ private struct TipCardImage: View {
             .foregroundStyle(theme.palette.accent.text)
             .frame(width: side, height: side)
             .viewAccessibility(.hidden)
+    }
+}
+
+#Preview("Tip card") {
+    ThemesPreview {
+        VStack(alignment: .leading) {
+            TipCardStyle.Card(
+                tipID: "starring",
+                image: Image(systemName: "star"),
+                title: Text(verbatim: "Star a message"),
+                message: Text(verbatim: "Starred messages stay at the top of the chat."),
+                actions: [TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn more")) {}],
+                close: {}
+            )
+            TipCardStyle.Card(
+                tipID: "swipe-to-reply",
+                image: nil,
+                title: Text(verbatim: "Swipe a message to reply to it"),
+                message: nil,
+                actions: [],
+                close: {}
+            )
+        }
+        .frame(width: 300)
     }
 }
 
