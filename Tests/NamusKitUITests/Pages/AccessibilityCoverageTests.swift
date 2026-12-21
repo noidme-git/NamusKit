@@ -210,6 +210,8 @@ struct AccessibilityCoverageTests {
         switch sample {
         case .textRoles:
             .addsNothing("A text role only sets the font and colour of the words, which read themselves")
+        case .textTones:
+            .addsNothing("A tone only sets the colour of the words, which say what it means themselves")
         case .icon, .iconOverMedia:
             .hidden(Icon(systemImage: "chevron.forward").accessibility)
         case .iconNamed:
@@ -224,6 +226,8 @@ struct AccessibilityCoverageTests {
             .element(CountText.accessibility(1_204, noun: nil))
         case .countTextNoun:
             .element(CountText.accessibility(14) { _ in Text(verbatim: "bids") })
+        case .countTextAtLeast:
+            .element(CountText.accessibility(1_000, notation: .atLeast, noun: nil))
         case .countdown:
             countdown(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:
@@ -236,6 +240,11 @@ struct AccessibilityCoverageTests {
             timestamp(.date)
         case .timestampTime:
             timestamp(.time)
+        case .arrivalText:
+            .element(ArrivalText.accessibility(
+                moment...moment.addingTimeInterval(2 * 24 * 60 * 60),
+                style: ArrivalText.style(namesDays: true, now: moment, calendar: calendar, timeZone: utc)
+            ))
         case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
             .system("Its words are read as they show, and say the status its colour shows")
         case .matchHighlight:
@@ -260,6 +269,8 @@ struct AccessibilityCoverageTests {
             .hidden(StepMarker.accessibility)
         case .stepConnector, .stepConnectorVertical:
             .hidden(StepConnector.accessibility)
+        case .viewfinderFrame, .viewfinderFrameChosen:
+            .hidden(ViewfinderFrame.accessibility)
         case .swipeStamp:
             .hidden(SwipeStamp.accessibility)
         case .imagePlaceholder:

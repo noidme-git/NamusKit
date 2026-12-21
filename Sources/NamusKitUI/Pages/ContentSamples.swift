@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The samples of the components that show and take content: ratings, tags, section headers, long words and facts.
+/// The samples of the components that show and take content: ratings, tags, section headers, long words, facts,
+/// where things go, rows that open, and delivery promises.
 ///
 /// The gallery groups samples by what the component is about, not by the folder its code sits in: the rating picker,
 /// a control in `Molecules/Controls`, is here beside the tags and facts it's shown with on a product or a review, as
@@ -9,6 +10,7 @@ enum ContentSample: String, CaseIterable {
     case ratingPicker
     case ratingPickerUnset
     case ratingPickerDisabled
+    case ratingPickerLabels
     case tagList
     case tagListPlain
     case sectionHeader
@@ -20,6 +22,14 @@ enum ContentSample: String, CaseIterable {
     case factRowEmphasized
     case factList
     case factListCollapsed
+    case locationLine
+    case locationLineStatuses
+    case disclosureRow
+    case disclosureRowExpanded
+    case disclosureRowStyle
+    case deliveryPromiseLine
+    case deliveryPromiseLineCompact
+    case deliveryPromiseLineUnavailable
 }
 
 /// One of the content samples, drawn with the theme above it.
@@ -32,6 +42,9 @@ struct ContentSampleView: View {
     static let specifications = [("Brand", "Acme"), ("Colour", "Navy"), ("Material", "Cotton"), ("Fit", "Regular")]
         .map { Fact(id: $0.0, label: Text(verbatim: $0.0), value: .shown(Text(verbatim: $0.1))) }
     static let shared: Set<String> = ["Jazz", "Travel"]
+    static let ratingWords = ["Hated it", "Disliked it", "It was fine", "Liked it", "Loved it"]
+        .map { Text(verbatim: $0) }
+    static let answer = "Start a return from your orders, within 7 days of delivery."
     static let description = String(
         repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest and a curved hem. ",
         count: 4
@@ -46,6 +59,8 @@ struct ContentSampleView: View {
         case .ratingPickerDisabled:
             RatingPicker(selection: .constant(4))
                 .disabled(true)
+        case .ratingPickerLabels:
+            RatingPicker(selection: .constant(4), labels: Self.ratingWords)
         case .tagList:
             TagList(Self.interests, highlighted: Self.shared)
                 .frame(width: Self.width)
@@ -82,6 +97,75 @@ struct ContentSampleView: View {
         case .factListCollapsed:
             FactList(Text(verbatim: "Specifications"), facts: Self.specifications, collapsedCount: 2)
                 .frame(width: Self.width)
+        case .locationLine:
+            LocationLine(String("Deliver to Asha, Bengaluru 560001")) {}
+                .frame(width: Self.width)
+        case .locationLineStatuses:
+            VStack(alignment: .leading) {
+                LocationLine(String("Add a delivery address"), status: .notSet) {}
+                LocationLine(String("Finding where you are"), status: .detecting) {}
+                LocationLine(String("Nothing is delivered to 744101 yet"), status: .notServiceable) {}
+            }
+            .frame(width: Self.width)
+        case .disclosureRow:
+            DisclosureRow(String("How do I return an item?")) {
+                Text(verbatim: Self.answer)
+            }
+            .frame(width: Self.width)
+        case .disclosureRowExpanded:
+            DisclosureRow(String("How do I return an item?"), isExpanded: .constant(true)) {
+                Text(verbatim: Self.answer)
+            }
+            .frame(width: Self.width)
+        case .disclosureRowStyle:
+            DisclosureGroup(String("Delivery")) {
+                Text(verbatim: "Free on orders over ₹499.")
+            }
+            .disclosureGroupStyle(DisclosureRowStyle())
+            .frame(width: Self.width)
+        case .deliveryPromiseLine:
+            DeliveryPromiseSample(style: .full)
+                .frame(width: Self.width)
+        case .deliveryPromiseLineCompact:
+            DeliveryPromiseSample(style: .compact)
+                .frame(width: Self.width)
+        case .deliveryPromiseLineUnavailable:
+            DeliveryPromiseLine(
+                DeliveryEstimate(
+                    isDeliverable: false,
+                    title: Text(verbatim: "Not delivered to 744101"),
+                    notes: [Text(verbatim: "Try another address")]
+                )
+            )
+            .frame(width: Self.width)
         }
+    }
+}
+
+/// A delivery promise counted from when it first appears, so its cut-off counts down rather than passing: free
+/// delivery in two days, if ordered within 3 hours 20 minutes, or the fastest tomorrow, for a fee.
+private struct DeliveryPromiseSample: View {
+    let style: DeliveryPromiseLine.Style
+
+    @State private var start = Date.now
+
+    var body: some View {
+        let day: TimeInterval = 24 * 60 * 60
+        DeliveryPromiseLine(
+            DeliveryEstimate(
+                isDeliverable: true,
+                title: Text(verbatim: "Free delivery"),
+                arrival: start.addingTimeInterval(2 * day)...start.addingTimeInterval(2 * day),
+                cutoff: start.addingTimeInterval(200 * 60)
+            ),
+            alternative: DeliveryEstimate(
+                isDeliverable: true,
+                title: Text(verbatim: "Or fastest delivery"),
+                arrival: start.addingTimeInterval(day)...start.addingTimeInterval(day),
+                fee: Price(amount: 40, currencyCode: "INR")
+            ),
+            style: style,
+            cutoffTitle: Text(verbatim: "Order within")
+        )
     }
 }

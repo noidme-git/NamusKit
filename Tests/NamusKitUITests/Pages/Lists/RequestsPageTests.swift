@@ -142,9 +142,12 @@ struct RequestsPageTests {
         let drawn = DrawnAccessibility(
             RequestsRow(request: waiting) {} perform: { chosen.append($0) }.frame(width: PageChecks.width)
         )
+        // The row performs one action at a time, in its own task, which a yield lets run; the next drawing shows it
+        // ended, so the next action runs.
         try drawn.performAction(named: "Withdraw")
         await PageChecks.settle(drawn) { chosen.count == 1 }
         try drawn.performAction(named: "Remind")
+        await PageChecks.settle(drawn) { chosen.count == 2 }
         let expired = try #require(inbox.shown.first { $0.status == .expired })
         let again = DrawnAccessibility(
             RequestsRow(request: expired) {} perform: { chosen.append($0) }.frame(width: PageChecks.width)

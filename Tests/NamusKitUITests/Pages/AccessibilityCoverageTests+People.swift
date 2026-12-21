@@ -29,6 +29,17 @@ extension AccessibilityCoverageTests {
             address(PeopleSampleView.home, offers: [])
         case .addressCardUnavailable:
             address(PeopleSampleView.work, offers: [])
+        case .addressCardMenu:
+            .control(
+                name: AddressCardLook.accessibility(
+                    PeopleSampleView.homeWithInstructions,
+                    parts: AddressCardLook.parts(of: PeopleSampleView.homeWithInstructions),
+                    note: nil,
+                    offers: [.edit, .delete],
+                    menuItems: PeopleSampleView.addressMenu
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .avatarStack:
             .element(AvatarStackLook.accessibility(names: ["Ada Lovelace", "Grace Hopper"], overflow: 0, label: nil))
         case .avatarStackOverflow:

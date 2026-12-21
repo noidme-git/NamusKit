@@ -13,6 +13,7 @@ enum PeopleSample: String, CaseIterable {
     case addressCard
     case addressCardSelectable
     case addressCardUnavailable
+    case addressCardMenu
     case avatarStack
     case avatarStackOverflow
     case peoplePicker
@@ -53,6 +54,25 @@ struct PeopleSampleView: View {
         countryCode: "IN",
         isDefault: true
     )
+
+    /// The address the menu card sample shows, with the person's instructions for whoever delivers there.
+    static let homeWithInstructions = PostalAddress(
+        id: "home",
+        label: "Home",
+        recipientName: name,
+        lines: ["Flat 4B", "2nd Cross Road"],
+        city: "Bengaluru",
+        postalCode: "560001",
+        countryCode: "IN",
+        instructions: "Leave it with the guard at the gate",
+        isDefault: true
+    )
+
+    /// The app's own items the menu card sample offers after Edit and Delete.
+    static let addressMenu = [
+        MenuAction(id: "default", Text(verbatim: "Set as default"), systemImage: "star") {},
+        MenuAction(id: "share", Text(verbatim: "Share"), systemImage: "square.and.arrow.up") {}
+    ]
 
     /// The address the unavailable card sample shows.
     static let work = PostalAddress(
@@ -100,6 +120,9 @@ struct PeopleSampleView: View {
                 Self.unavailable
             }
             .frame(width: Self.width)
+        case .addressCardMenu:
+            AddressCard(Self.homeWithInstructions, onEdit: {}, onDelete: {}, menuItems: Self.addressMenu)
+                .frame(width: Self.width)
         case .avatarStack:
             AvatarStack([Avatar(Self.name, size: .small), Avatar(Self.other, size: .small)])
         case .avatarStackOverflow:

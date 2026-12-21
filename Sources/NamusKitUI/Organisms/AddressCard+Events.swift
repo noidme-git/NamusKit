@@ -1,7 +1,8 @@
 import NamusKitCore
 
-/// What an address card writes to the log, under "ui.address-card": a person asking to edit or delete it. Never the
-/// address. The group it's chosen in writes the choice.
+/// What an address card writes to the log, under "ui.address-card": a person asking to edit or delete it, or choosing
+/// one of the app's items, by its place in the menu. Never the address, its instructions, or an item's words or
+/// identifier. The group it's chosen in writes the choice.
 struct AddressCardEvents {
     private let log: Log
 
@@ -21,5 +22,10 @@ struct AddressCardEvents {
     /// A person asked to delete the address.
     func deleteTapped() {
         log.info("deleteTapped")
+    }
+
+    /// A person chose the app's item at `index` in the menu, from 0 after Edit and Delete.
+    func menuItemChosen(index: Int) {
+        log.info("menuItemChosen index=\(index)")
     }
 }

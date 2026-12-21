@@ -1,0 +1,274 @@
+import NamusKitCore
+import SwiftUI
+
+/// A row that opens to show its content and closes to hide it again: a question and its answer, a section of a menu.
+///
+/// ```swift
+/// DisclosureRow("How do I return an item?") {
+///     Text("Start a return from your orders, within 7 days of delivery.")
+/// }
+/// DisclosureRow(Text(section.title), isExpanded: $showsSection) { SectionItems(section) }
+/// ```
+///
+/// It's the system's `DisclosureGroup` drawn in ``DisclosureRowStyle``, which an app can give its own groups so they
+/// look the same: the title in the headline role, a chevron after it, the content under it while it's open, and a
+/// separator under the row. Whether it's open can be the app's, through `isExpanded`; otherwise the row keeps it, and
+/// starts closed.
+///
+/// VoiceOver reads the title as a button, then "Expanded" or "Collapsed", and opening it moves VoiceOver into the
+/// content. It writes to the log under "ui.disclosure-row", at info, each time a person opens or closes it; never the
+/// title or the content.
+///
+/// Don't use it to cut long words to a few lines: that's ``ExpandableText``.
+///
+/// - Made of: a `DisclosureGroup` in ``DisclosureRowStyle``.
+/// - Used by: an app's questions and answers, and its menus' sections.
+public struct DisclosureRow<Content: View>: View {
+    private let title: Text
+    private let isExpanded: Binding<Bool>?
+    private let content: Content
+
+    /// Creates a disclosure row from a localized string in the app's main bundle.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        isExpanded: Binding<Bool>? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(Text(titleKey), isExpanded: isExpanded, content: content)
+    }
+
+    /// Creates a disclosure row from a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        isExpanded: Binding<Bool>? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(Text(titleResource), isExpanded: isExpanded, content: content)
+    }
+
+    /// Creates a disclosure row from a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        isExpanded: Binding<Bool>? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(Text(title), isExpanded: isExpanded, content: content)
+    }
+
+    /// Creates a disclosure row from a `Text` you have formatted.
+    ///
+    /// - Parameters:
+    ///   - title: The words the row is named by, such as a question.
+    ///   - isExpanded: Whether the content shows; nil, the default, for the row to keep it.
+    ///   - content: What the row shows while it's open, such as an answer.
+    public init(_ title: Text, isExpanded: Binding<Bool>? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.isExpanded = isExpanded
+        self.content = content()
+    }
+
+    @State private var ownIsExpanded = false
+
+    /// The row.
+    public var body: some View {
+        DisclosureGroup(isExpanded: isExpanded ?? $ownIsExpanded) {
+            content
+        } label: {
+            title
+        }
+        .disclosureGroupStyle(DisclosureRowStyle())
+    }
+}
+
+/// Draws the system's `DisclosureGroup` as a row: its label in the headline role with a chevron after it, as one
+/// button that opens and closes it, its content under it while it's open, and a separator under the row.
+///
+/// ```swift
+/// DisclosureGroup("Delivery", isExpanded: $showsDelivery) { DeliveryDetails() }
+///     .disclosureGroupStyle(DisclosureRowStyle())
+/// ```
+///
+/// The chevron points along the line, toward the trailing side, while the group is closed, and down while it's open;
+/// it swaps as the theme moves symbols, and the content fades in and out with the theme's standard motion, so neither
+/// slides for people who turned motion down. The label wraps to as many lines as it needs, and the row is never
+/// shorter than the theme's minimum row height. Disabled, the row dims to the theme's disabled opacity and doesn't
+/// open or close. Right to left, the chevron points the other way.
+///
+/// VoiceOver reads the label as a button, then "Expanded" or "Collapsed"; when a person opens it, VoiceOver moves into
+/// the content, a group read in its own order. Voice Control answers to the label. Hardware keyboards and Full
+/// Keyboard Access reach the button, which shows the theme's focus ring and takes taps over at least
+/// ``HitArea/minimumSize``.
+///
+/// It writes to the log under "ui.disclosure-row", at info, each time a person opens or closes it; never the label or
+/// the content.
+///
+/// - Made of: the label in the headline role and an ``Icon`` chevron, in a button with no chrome of its own, inside
+///   room for script marks; the content; and a ``Separator``.
+/// - Used by: ``DisclosureRow``, and an app's disclosure groups.
+public struct DisclosureRowStyle: DisclosureGroupStyle {
+    /// Creates the style.
+    public init() {}
+
+    /// The group, drawn as a row.
+    public func makeBody(configuration: Configuration) -> some View {
+        DisclosureRowChrome(configuration: configuration)
+    }
+}
+
+/// A disclosure group as a row: the button that opens and closes it, its content while it's open, and the separator.
+private struct DisclosureRowChrome: View {
+    let configuration: DisclosureGroupStyleConfiguration
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @EnvironmentLog private var log
+    @AccessibilityFocusState private var isReadingContent: Bool
+    @State private var movesReadingToContent = false
+
+    var body: some View {
+        let isExpanded = configuration.isExpanded
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                movesReadingToContent = DisclosureRowLook.toggle(
+                    configuration.$isExpanded,
+                    motion: theme.motion,
+                    events: DisclosureRowEvents(log: log)
+                )
+            } label: {
+                HStack(spacing: theme.spacing.xSmall) {
+                    configuration.label
+                        .textLook(DisclosureRowLook.title)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textMarkRoom(.vertical)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Icon(
+                        systemImage: DisclosureRowLook.chevron(isExpanded: isExpanded),
+                        textStyle: DisclosureRowLook.title.textStyle
+                    )
+                    .motionSymbolSwap()
+                }
+                .frame(minHeight: theme.density.minimumRowHeight)
+                .opacity(isEnabled ? 1 : theme.opacities.disabled)
+                .contentShape(.rect)
+            }
+            .buttonStyle(MarkButtonStyle(focusShape: .roundedRectangle(radius: theme.corners.small)))
+            .viewAccessibility(DisclosureRowLook.accessibility(isExpanded: isExpanded))
+            if isExpanded {
+                configuration.content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, theme.spacing.small)
+                    .viewAccessibility(DisclosureRowLook.contentAccessibility)
+                    .accessibilityFocused($isReadingContent)
+                    .onAppear {
+                        // The person opened it: VoiceOver follows them into what it shows.
+                        if movesReadingToContent {
+                            movesReadingToContent = false
+                            isReadingContent = true
+                        }
+                    }
+                    .motionTransition(.opacity)
+            }
+            Separator()
+        }
+    }
+}
+
+/// How a disclosure row looks, reads and opens: pure value code, but for ``toggle(_:motion:events:)``, which writes
+/// what a person did.
+enum DisclosureRowLook {
+    /// The title's look: the headline role.
+    static let title = TextLook(.headline)
+
+    /// The chevron: along the line toward the trailing side while closed, which turns right to left, and down while
+    /// open.
+    static func chevron(isExpanded: Bool) -> String {
+        isExpanded ? "chevron.down" : "chevron.forward"
+    }
+
+    /// "Expanded": VoiceOver's value for a row whose content shows.
+    static var expandedWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "disclosure-row.expanded",
+            defaultValue: "Expanded",
+            bundle: #bundle,
+            comment: "VoiceOver's value for a row that opens, such as a question, while what it holds shows."
+        )
+    }
+
+    /// "Collapsed": VoiceOver's value for a row whose content is hidden.
+    static var collapsedWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "disclosure-row.collapsed",
+            defaultValue: "Collapsed",
+            bundle: #bundle,
+            comment: "VoiceOver's value for a row that opens, such as a question, while what it holds is hidden."
+        )
+    }
+
+    /// What VoiceOver hears of the row's button: its title, as drawn, then whether it's open; and taps over the
+    /// minimum area.
+    static func accessibility(isExpanded: Bool) -> ViewAccessibility {
+        ViewAccessibility(
+            value: .kit(isExpanded ? expandedWords : collapsedWords),
+            minimumHitSide: HitArea.minimumSize
+        )
+    }
+
+    /// The content while it shows: one group, which VoiceOver moves into when a person opens the row, its parts read
+    /// in their own order.
+    static let contentAccessibility = ViewAccessibility(element: .container)
+
+    /// What a tap does: writes whether the row opens or closes, then turns `isExpanded` over in the standard motion of
+    /// `motion`. True where it opened, so VoiceOver moves into the content.
+    static func toggle(_ isExpanded: Binding<Bool>, motion: Theme.MotionStyle, events: DisclosureRowEvents) -> Bool {
+        let opens = !isExpanded.wrappedValue
+        events.toggled(isExpanded: opens)
+        withAnimation(motion.animation(.standard)) {
+            isExpanded.wrappedValue = opens
+        }
+        return opens
+    }
+}
+
+/// What a disclosure row writes to the log, under "ui.disclosure-row": each time a person opens or closes it. Never its
+/// title or content.
+struct DisclosureRowEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.disclosure-row"
+
+    /// Events written to `log`, under the disclosure row's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// A person opened the row, where `isExpanded`, or closed it.
+    func toggled(isExpanded: Bool) {
+        log.info("toggled isExpanded=\(isExpanded)")
+    }
+}
+
+#Preview("Disclosure row") {
+    ThemesPreview {
+        VStack(alignment: .leading, spacing: 0) {
+            DisclosureRow(String("How do I return an item?"), isExpanded: .constant(true)) {
+                Text(verbatim: "Start a return from your orders, within 7 days of delivery.")
+            }
+            DisclosureRow(String("When will my refund arrive?")) {
+                Text(verbatim: "Within 5 working days of the item reaching us.")
+            }
+            DisclosureGroup(String("Delivery")) {
+                Text(verbatim: "Free over ₹499.")
+            }
+            .disclosureGroupStyle(DisclosureRowStyle())
+            DisclosureRow(String("Exchanges")) {
+                EmptyView()
+            }
+            .disabled(true)
+        }
+        .frame(width: 320)
+    }
+}
