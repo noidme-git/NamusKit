@@ -134,7 +134,7 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // A media viewer's pages.
         "Photos and videos",
         // A form of preferences.
-        "Must match", "Shows only what matches it",
+        "Must match", "Shows only what matches it", "%@ must match",
         // A long list's index.
         "Index",
         // A composer's attach button.
@@ -156,7 +156,7 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // A list of completions floating by a field.
         "%lld suggestions",
         // A grid of a person's own photos.
-        "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
+        "Make Main Photo", "Move Earlier", "Move Later", "Hide from Others", "Show to Others", "Add Photo",
         "Hidden from others",
         // A list of offers on an order.
         "View terms",
@@ -172,7 +172,7 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // A checkbox over several values while some of them are on and some off.
         "Mixed",
         // A card of a collection of saved things.
-        "%lld items", "Shared", "Private", "Share",
+        "%lld items", "Shared", "Private", "Share", "Share %@",
         // A price label's range of prices, read before a size or colour is chosen.
         "From %@ to %@",
         // A ring gauge's score out of a number, such as an average rating out of 5.
@@ -349,11 +349,11 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
     }
 
     /// The words with two numbers whose first is a count, part of the total the second is: a language's words may
-    /// agree with the count, as Telugu's verb does with "1 of 5 left".
-    static let countsOfTotals: Set<String> = ["%lld of %lld left", "%lld of %lld digits entered"]
+    /// agree with the count, as Telugu's verb does with "1 of 5 left", and English's with "1 of 9 matches".
+    static let countsOfTotals: Set<String> = ["%lld of %lld left", "%lld of %lld digits entered", "%lld of %lld match"]
 
     /// "Only %lld left" was one string, so Hindi, Tamil and Telugu said "1" with the verb for many; so did Telugu's
-    /// "1 of 5 left", and "1 of 6 digits entered" in Hindi, Tamil and Telugu.
+    /// "1 of 5 left", "1 of 6 digits entered" in Hindi, Tamil and Telugu, and "1 of 9 match" in all four languages.
     ///
     /// A word with one number has a form for one and for others. A count with its total, ``countsOfTotals``, varies by
     /// the plural of its first number, through a substitution, since the String Catalog compiler must be told which

@@ -13,8 +13,8 @@ enum PeoplePickerLook {
         in selection: OptionSelection<String>
     ) -> [SearchableChoiceListRow<PeoplePicker.Person>] {
         let chosen = selection.chosen
-        return people.enumerated().compactMap { index, person in
-            chosen.contains(person.id) ? SearchableChoiceListRow(index: index, option: person) : nil
+        return SearchableChoiceListLook.rows(people) { _, person in
+            chosen.contains(person.id)
         }
     }
 

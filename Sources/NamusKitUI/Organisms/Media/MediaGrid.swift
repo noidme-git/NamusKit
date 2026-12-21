@@ -26,7 +26,9 @@ import SwiftUI
 /// ```
 ///
 /// It's a lazy grid: put it in a `ScrollView`, alone or under the screen's header, and it makes tiles only as they
-/// come into view.
+/// come into view. It shows pictures only: a screen that also lists links and documents puts its own picker of the
+/// kinds, such as Media, Links and Docs, above the grid, shows the others as ``LinkCard``s and ``FileCard``s, and
+/// writes the kind a person picks to its own log.
 ///
 /// - States: photos and videos in one section or several; selecting, each tile ticked or not; loading more.
 /// - Interactions: a tap on a tile, or VoiceOver's activation of it, opens its item; while selecting, it ticks or

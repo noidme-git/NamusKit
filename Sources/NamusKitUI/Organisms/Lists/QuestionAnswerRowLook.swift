@@ -23,7 +23,7 @@ enum QuestionAnswerRowLook {
     /// reading while their Helpful is on; none while there's no answer.
     static func helpfulCount(of question: QuestionSummary, isHelpful: Bool) -> Int {
         guard question.topAnswer != nil else { return 0 }
-        return HelpfulLook.count(others: question.helpfulCount, isHelpful: isHelpful)
+        return HelpfulLook.count(others: question.otherHelpfulCount, isHelpful: isHelpful)
     }
 
     /// Whether the row offers Helpful: on an answer, where the app lets the person vote (`canVote`).

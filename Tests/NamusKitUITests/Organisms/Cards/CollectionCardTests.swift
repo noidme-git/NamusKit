@@ -14,13 +14,13 @@ struct CollectionCardTests {
             .frame(width: 180)
     }
 
-    @Test("Its covers sit as an album's tiles do, four at most: one alone, two side by side, three one over two")
-    func coverRows() {
-        #expect(Look.coverRows(count: 0) == [])
-        #expect(Look.coverRows(count: 1) == [[0]])
-        #expect(Look.coverRows(count: 2) == [[0, 1]])
-        #expect(Look.coverRows(count: 3) == [[0], [1, 2]])
-        #expect(Look.coverRows(count: 9) == [[0, 1], [2, 3]], "four at most")
+    @Test("Its first four covers show, in order, each known by its picture and which time it comes")
+    func shownCovers() {
+        #expect(Look.shownCovers([]).isEmpty)
+        #expect(Look.shownCovers(Self.covers).map(\.item.id) == ["cover-0", "cover-1", "cover-2", "cover-3"])
+        #expect(Look.shownCovers(Array(Self.covers.prefix(3))).map(\.index) == [0, 1, 2], "in the album's order")
+        let twice = Look.shownCovers([Self.covers[0], Self.covers[0]]).map(\.id)
+        #expect(Set(twice).count == 2, "the same picture twice is two covers")
     }
 
     @Test("It says how many items it holds, and whether it's shared or private, by words and by its symbol")
@@ -44,13 +44,8 @@ struct CollectionCardTests {
         #expect(log.written == [Written(.info, "opened"), Written(.info, "shareTapped")])
     }
 
-    @Test("VoiceOver reads the card as one button by its words, its covers hidden, then Share as its own button")
-    func accessibility() {
-        let values = AppliedAccessibilityReading.values(
-            in: CollectionCard(String("Birthday ideas"), count: 12, covers: Self.covers) {}.frame(width: 180)
-        )
-        #expect(values.contains(Look.cardAccessibility))
-        #expect(values.contains(.hidden), "the covers say nothing the title doesn't")
+    @Test("Share shows only where the app gives it")
+    func shareOnlyWithAnAction() {
         func shareButtons(_ view: some View) -> Int {
             AppliedAccessibilityReading.values(in: view).count { $0 == ButtonChromeLook.labelAccessibility }
         }

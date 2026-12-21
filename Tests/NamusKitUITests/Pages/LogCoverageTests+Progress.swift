@@ -219,6 +219,8 @@ extension LogCoverageTests {
             .writes(.facetSection)
         case .filterSheet: .writes(.filterSheet)
         case .preferenceForm: .writes(.preferenceForm)
+        case .slotPicker: .writes(.slotPicker)
+        case .installmentPlanPicker: .writes(.installmentPlanPicker)
         }
     }
 
@@ -246,11 +248,16 @@ extension LogCoverageTests {
             .writes(.ratingBreakdown)
         case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading:
             .writes(.productCard)
-        case .cartRow, .cartRowSaved, .cartRowOutOfStock, .cartRowChoosing:
+        case .cartRow, .cartRowSaved, .cartRowOutOfStock:
             .writes(.cartRow)
+        case .cartRowChoosing: .writes(.choiceGroup) // An order's lines only draw; their group writes the choice.
         case .reviewRow, .reviewRowReported:
             .writes(.reviewRow)
         case .promotionTile, .promotionTileApplied, .promotionTileUnavailable: .writes(.promotionTile)
+        case .promotionList: .writes(.promotionList)
+        case .questionAnswerRow: .writes(.questionAnswerRow)
+        case .categoryTile: .writes(.categoryTile)
+        case .collectionCard: .writes(.collectionCard)
         }
     }
 }

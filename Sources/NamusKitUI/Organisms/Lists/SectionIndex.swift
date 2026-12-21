@@ -2,19 +2,23 @@ import SwiftUI
 
 /// The index at the trailing edge of a long list, such as its letters from A to Z: each entry's words from the top, in
 /// the accent's text colour. A tap or a drag along it jumps to the entry under the finger, with the theme's selection
-/// haptic at each new one; VoiceOver reads it as one adjustable element, "Index", whose value is the entry it's at, and
-/// a swipe up or down jumps to the next or the one before.
+/// haptic at each new one; VoiceOver reads it as one adjustable element, "Index", whose value is the entry the list is
+/// at, as the list says, which follows a person's scrolling too, and a swipe up or down jumps to the next or the one
+/// before.
 ///
 /// It shows only where all its entries fit the height it's given, whole and at the person's text size; where they
 /// don't, as at the largest sizes, it takes no room, and the headings, the search and VoiceOver's rotor reach the
 /// groups. Internal: ``OptionSearchList`` shows it, through the list it shares with ``PeoplePicker``.
 struct SectionIndex: View {
     private let entries: [SectionIndexEntry]
+    private let current: Int
     private let jump: (Int) -> Void
 
-    /// An index of `entries`, at least one, which runs `jump` with the place in it of each entry jumped to.
-    init(_ entries: [SectionIndexEntry], jump: @escaping (Int) -> Void) {
+    /// An index of `entries`, at least one, at the entry `current`, as the list says, which runs `jump` with the place
+    /// in it of each entry jumped to.
+    init(_ entries: [SectionIndexEntry], current: Int, jump: @escaping (Int) -> Void) {
         self.entries = entries
+        self.current = current
         self.jump = jump
     }
 
@@ -23,8 +27,9 @@ struct SectionIndex: View {
     @State private var height: CGFloat = 0
     /// The entry under the finger, while one is down: a drag jumps again only on a new one.
     @State private var touched: Int?
-    /// The entry last jumped to: what VoiceOver says it's at, and where its swipes step from.
-    @State private var current = 0
+    /// The jumps to another entry than the one the list was at, which the selection haptic follows: a person's
+    /// scrolling moves the entry without one.
+    @State private var jumps = 0
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -37,7 +42,7 @@ struct SectionIndex: View {
 
     /// The entries, top to bottom, taking touches along their whole height.
     private var strip: some View {
-        let shown = min(current, entries.count - 1)
+        let shown = shownEntry
         return VStack(spacing: 0) {
             ForEach(entries) { entry in
                 entry.title
@@ -62,7 +67,12 @@ struct SectionIndex: View {
         .viewAccessibility(SectionIndexLook.accessibility(title: entries[shown].title)) { (direction: StepDirection) in
             go(to: PositionInput.stepped(shown, direction, in: 0...(entries.count - 1)))
         }
-        .haptic(.selection, trigger: current)
+        .haptic(.selection, trigger: jumps)
+    }
+
+    /// The entry the list is at, kept within the entries.
+    private var shownEntry: Int {
+        min(max(current, 0), entries.count - 1)
     }
 
     /// A finger down or moving over the entry at `position`: jumps there, once for each entry it comes to.
@@ -72,9 +82,11 @@ struct SectionIndex: View {
         go(to: position)
     }
 
-    /// Jumps to the entry at `position`.
+    /// Jumps to the entry at `position`, counting a jump for the haptic where it's another than the one the list is at.
     private func go(to position: Int) {
-        current = position
+        if position != shownEntry {
+            jumps += 1
+        }
         jump(position)
     }
 }

@@ -1,0 +1,65 @@
+import SwiftUI
+
+/// What the samples of choosing a window of time and a plan to pay by show: the slot picker's delivery windows and the
+/// installment plan picker's plans.
+extension InputSampleView {
+    /// The width of the pickers that take a screen's width.
+    static let sectionWidth: CGFloat = 360
+
+    /// The time zone the delivery windows are counted in.
+    static let windowsTimeZone = TimeZone(identifier: "Asia/Kolkata") ?? .gmt
+
+    /// Two delivery windows on Friday 18 December 2026, the morning's full, and three on the Saturday: one free, one
+    /// with few left, chosen, and one with a fee.
+    static let windows: [TimeSlot] = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = windowsTimeZone
+        let window = { (id: String, day: Int, hour: Int, availability: TimeSlot.Availability, fee: Decimal?) in
+            let start = calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour)) ?? .distantPast
+            return TimeSlot(
+                id: id,
+                interval: DateInterval(start: start, duration: 2 * 60 * 60),
+                availability: availability,
+                fee: fee.map { Price(amount: $0, currencyCode: "INR") }
+            )
+        }
+        return [
+            window("fri-am", 18, 9, .full, 30),
+            window("fri-pm", 18, 14, .available, 30),
+            window("sat-am", 19, 9, .available, 0),
+            window("sat-noon", 19, 11, .limited(Text(verbatim: "2 left")), 30),
+            window("sat-pm", 19, 18, .available, 50)
+        ]
+    }()
+
+    /// Three monthly plans, the shortest chosen with its interest waived, and the longest not open to this purchase.
+    static let plans: [InstallmentPlan] = {
+        let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
+        return [
+            InstallmentPlan(
+                id: "3",
+                paymentCount: 3,
+                payment: rupees(2_500),
+                interest: rupees(0),
+                total: rupees(7_500),
+                isInterestWaived: true
+            ),
+            InstallmentPlan(
+                id: "6",
+                paymentCount: 6,
+                payment: rupees(1_300),
+                interest: rupees(300),
+                annualInterestRate: Decimal(string: "0.15"),
+                total: rupees(7_800)
+            ),
+            InstallmentPlan(
+                id: "12",
+                paymentCount: 12,
+                payment: rupees(680),
+                interest: rupees(660),
+                total: rupees(8_160),
+                isEligible: false
+            )
+        ]
+    }()
+}

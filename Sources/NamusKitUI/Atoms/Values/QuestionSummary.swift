@@ -3,15 +3,18 @@ import SwiftUI
 /// A question people asked about a product, with its top answer: "Does it fit a 15-inch laptop?"
 ///
 /// The app picks the top answer and counts the answers and the people who found it helpful; the kit shows them as
-/// given. Questions and answers are other people's words: pass them with `Text(verbatim:)`.
+/// given, adding nothing but this person's own Helpful while it's on. ``otherHelpfulCount`` leaves the person reading
+/// out: the row counts them while their Helpful is on, so the count follows their tap at once. Where the app's own
+/// count holds them, once they've said the answer helped them, the app takes them away, as below. Questions and
+/// answers are other people's words: pass them with `Text(verbatim:)`.
 ///
 /// ```swift
 /// QuestionSummary(
 ///     id: question.id,
 ///     question: Text(verbatim: question.text),
 ///     topAnswer: Text(verbatim: answer.text),
-///     answerCount: 4,
-///     helpfulCount: 12,
+///     answerCount: question.answerCount,
+///     otherHelpfulCount: answer.helpfulVotes - (answer.isHelpfulToMe ? 1 : 0),
 ///     date: question.date,
 ///     answeredBy: .purchase
 /// )
@@ -25,9 +28,9 @@ public struct QuestionSummary: Sendable, Equatable, Identifiable {
     public var topAnswer: Text?
     /// How many answers it has.
     public var answerCount: Int
-    /// How many people found the top answer helpful, leaving out the person reading, whom a row counts while their
-    /// Helpful is on.
-    public var helpfulCount: Int
+    /// How many other people found the top answer helpful, leaving out the person reading, whom the row counts while
+    /// their Helpful is on.
+    public var otherHelpfulCount: Int
     /// When the question was asked.
     public var date: Date
     /// What was checked about whoever gave the top answer, such as ``VerificationKind/purchase`` for a buyer or
@@ -41,7 +44,8 @@ public struct QuestionSummary: Sendable, Equatable, Identifiable {
     ///   - question: The question.
     ///   - topAnswer: The answer shown first; none by default.
     ///   - answerCount: How many answers it has; none by default.
-    ///   - helpfulCount: How many others found the top answer helpful, leaving out the person reading; none by default.
+    ///   - otherHelpfulCount: How many other people found the top answer helpful, leaving out the person reading;
+    ///     none by default.
     ///   - date: When it was asked.
     ///   - answeredBy: What was checked about whoever gave the top answer; nothing by default.
     public init(
@@ -49,7 +53,7 @@ public struct QuestionSummary: Sendable, Equatable, Identifiable {
         question: Text,
         topAnswer: Text? = nil,
         answerCount: Int = 0,
-        helpfulCount: Int = 0,
+        otherHelpfulCount: Int = 0,
         date: Date,
         answeredBy: VerificationKind? = nil
     ) {
@@ -57,7 +61,7 @@ public struct QuestionSummary: Sendable, Equatable, Identifiable {
         self.question = question
         self.topAnswer = topAnswer
         self.answerCount = answerCount
-        self.helpfulCount = helpfulCount
+        self.otherHelpfulCount = otherHelpfulCount
         self.date = date
         self.answeredBy = answeredBy
     }

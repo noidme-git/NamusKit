@@ -285,6 +285,8 @@ extension Theme {
         public var collectionCard = CollectionCardTokens()
         /// How badges move as their count changes: ``Badge``.
         public var badge = BadgeTokens()
+        /// How far a list of completions by a field reaches past it before its rows scroll.
+        public var completionList = CompletionListTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

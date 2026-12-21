@@ -23,7 +23,7 @@ extension LogCoverageTests {
         case .sharedContactCard, .sharedContactCardKnown, .sharedContactCardYou: .writes(.sharedContactCard)
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
         case .fileCard, .fileCardOnDevice: .writes(.fileCard)
-        case .pollCard, .pollCardResults: .writes(.pollCard)
+        case .pollCard, .pollCardResults, .pollCardInBubble: .writes(.pollCard)
         case .locationCard, .locationCardLive: .writes(.locationCard)
         }
     }

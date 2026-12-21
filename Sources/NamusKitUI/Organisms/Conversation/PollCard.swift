@@ -7,14 +7,16 @@ import SwiftUI
 /// The app passes the options with their votes once it shows the results, as many polls do only after the person has
 /// voted, and the total their shares are of; it records each vote. Each option is a ``PollOptionRow``: a tap votes for
 /// it, or takes the vote back where the person had chosen it, and, once the results show, a bar fills to its share.
-/// Where the app gives the faces of who voted for an option, an ``AvatarStack`` of the first few shows beside its
-/// row with its results, counting the rest, and under the row at the accessibility text sizes.
-/// A closed poll says so under its question and takes no votes. The card draws on the surface it sits on, such as a
-/// ``Bubble``'s, and has none of its own.
+/// Where the app gives the faces of who voted for an option, an ``AvatarStack`` of the first few shows under its row,
+/// at its trailing edge, with its results, counting the rest; so every option's bar is as wide as the card, and their
+/// lengths compare on one scale. A closed poll says so under its question and takes no votes. The card has no surface
+/// of its own: it draws on the one it sits on, such as a ``Bubble``'s, which the app passes as `surface`, and the
+/// cut-outs between the faces are drawn in it.
 ///
 /// ```swift
 /// PollCard(Text(poll.question), options: poll.options, total: poll.voterCount,
-///          allowsMultiple: poll.allowsSeveral, isClosed: poll.isClosed) { id in
+///          allowsMultiple: poll.allowsSeveral, isClosed: poll.isClosed,
+///          voters: poll.voterFaces, on: message.isMine ? .outgoingBubble : .incomingBubble) { id in
 ///     poll.toggleVote(for: id)
 /// } onViewVotes: {
 ///     showVotes(poll)
@@ -45,6 +47,7 @@ public struct PollCard: View {
     private let allowsMultiple: Bool
     private let isClosed: Bool
     private let voters: [PollOption.ID: [Avatar]]
+    private let surface: SurfaceRole
     private let onVote: (PollOption.ID) -> Void
     private let onViewVotes: (() -> Void)?
 
@@ -57,8 +60,10 @@ public struct PollCard: View {
     ///     choose several options.
     ///   - allowsMultiple: Whether people may vote for several options; one by default.
     ///   - isClosed: Whether the poll has closed: it shows its results and takes no votes. False by default.
-    ///   - voters: The faces of who voted for each option, by its identifier, first first, shown beside its row with
+    ///   - voters: The faces of who voted for each option, by its identifier, first first, shown under its row with
     ///     its results; the count past the first few is its votes. None by default.
+    ///   - surface: The surface the card sits on, such as ``SurfaceRole/outgoingBubble`` in the person's own bubble,
+    ///     which the cut-outs between the faces of who voted are drawn in; the background by default.
     ///   - onVote: What a tap on an option does, given its identifier: vote for it, or take the vote back.
     ///   - onViewVotes: What View votes does, such as showing who voted for what; nil, the default, for no button.
     public init(
@@ -68,6 +73,7 @@ public struct PollCard: View {
         allowsMultiple: Bool = false,
         isClosed: Bool = false,
         voters: [PollOption.ID: [Avatar]] = [:],
+        on surface: SurfaceRole = .background,
         onVote: @escaping (PollOption.ID) -> Void,
         onViewVotes: (() -> Void)? = nil
     ) {
@@ -77,12 +83,12 @@ public struct PollCard: View {
         self.allowsMultiple = allowsMultiple
         self.isClosed = isClosed
         self.voters = voters
+        self.surface = surface
         self.onVote = onVote
         self.onViewVotes = onViewVotes
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentLog private var log
 
     /// The card.
@@ -101,11 +107,7 @@ public struct PollCard: View {
             }
             .labelStyle(.caption)
             ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
-                let layout = PollCardLook.voterLayout(
-                    isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
-                    spacing: theme.spacing.xSmall
-                )
-                layout {
+                VStack(alignment: .trailing, spacing: theme.spacing.xSmall) {
                     PollOptionRow(
                         option,
                         total: total,
@@ -116,7 +118,7 @@ public struct PollCard: View {
                         PollCardLook.tap(option, index: index, events: events, onVote: onVote)
                     }
                     if let faces = PollCardLook.faces(of: option, in: voters) {
-                        AvatarStack(faces, total: option.voteCount)
+                        AvatarStack(faces, total: option.voteCount, on: surface)
                     }
                 }
             }

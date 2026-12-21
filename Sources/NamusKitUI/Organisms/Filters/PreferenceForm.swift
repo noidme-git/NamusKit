@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// The form edits the selection and the facets that must match as the person chooses, through ``FacetSection``s and
 /// their switches; Save hands them to the app's `save`, and the bar waits on it, with a spinner in its button. Save
-/// turns on once something changed since the form showed or last saved, and off again once the app kept it. Where
+/// turns on once the person changed something since the form showed, last saved, or the app last set what it holds,
+/// such as once the person's saved preferences arrive, and off again once the app kept it. Where
 /// `save` throws, the bar says "Couldn't do that. Try again.", VoiceOver announces it, and Save stays on to try again.
 /// The form brings no navigation of its own: push it, or put it in a sheet, under the app's own title.
 ///
@@ -20,8 +21,9 @@ import SwiftUI
 /// - States: as it showed, changed, saving, saved, failed; each facet a must or not.
 /// - Interactions: choosing in each facet; turning a facet's Must match on and off; Save.
 ///
-/// VoiceOver reads each facet under its heading, as a ``FacetSection`` reads, then its Must match switch, with a hint
-/// of what it does; then the bar: a failure, where there was one, and Save, "In progress" while the app saves. Its
+/// VoiceOver reads each facet under its heading, as a ``FacetSection`` reads, then its Must match switch, named with
+/// the facet's title, "Age, Must match", with a hint of what it does, and Voice Control answers to "Age must match";
+/// then the bar: a failure, where there was one, and Save, "In progress" while the app saves. Its
 /// facets scroll under the bar, which stays at the bottom, and every part mirrors in right-to-left languages and grows
 /// with Dynamic Type. Its padding and the space between its facets come from ``PreferenceFormTokens``.
 ///
@@ -65,8 +67,8 @@ public struct PreferenceForm: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    /// What the form held when it showed or last saved: what Save compares with.
-    @State private var savedState: PreferenceFormState?
+    /// What Save compares with: what the form held when it showed, last saved, or the app last set.
+    @State private var baseline = PreferenceFormBaseline()
     /// Whether the app is saving.
     @State private var isSaving = false
     /// Whether the last save failed.
@@ -77,12 +79,17 @@ public struct PreferenceForm: View {
         let metrics = PreferenceFormMetrics(theme.components.preferenceForm, in: theme)
         let events = PreferenceFormEvents(log: log)
         let current = PreferenceFormState(selection: selection, mustMatch: mustMatch)
-        let hasChanges = PreferenceFormLook.hasChanges(current, since: savedState)
-        FacetList(facets: facets, selection: $selection, padding: metrics.padding, spacing: metrics.spacing) { facet in
+        let hasChanges = PreferenceFormLook.hasChanges(current, since: baseline.saved)
+        FacetList(
+            facets: facets,
+            selection: editedSelection,
+            padding: metrics.padding,
+            spacing: metrics.spacing
+        ) { facet in
             Toggle(isOn: mustMatchBinding(facet.id, events: events)) {
                 Text(PreferenceFormLook.mustMatchWords)
             }
-            .viewAccessibility(PreferenceFormLook.mustMatchAccessibility)
+            .viewAccessibility(PreferenceFormLook.mustMatchAccessibility(facet: facet.title))
         }
         .safeAreaInset(edge: .bottom) {
             ActionBar(
@@ -101,19 +108,32 @@ public struct PreferenceForm: View {
             }
         }
         .logsShowing(facets.count, as: PreferenceFormEvents.self)
-        .onAppear {
-            if savedState == nil {
-                savedState = current
-            }
+        .onChange(of: current, initial: true) { _, state in
+            baseline.hold(state)
         }
     }
 
-    /// Whether the facet `facet` must match, as its switch reads and turns it.
+    /// The choice, as the facets edit it: each of their edits is the person's.
+    private var editedSelection: Binding<FilterSelection> {
+        Binding {
+            selection
+        } set: { chosen in
+            guard chosen != selection else { return }
+            baseline.personEdited(to: PreferenceFormState(selection: chosen, mustMatch: mustMatch))
+            selection = chosen
+        }
+    }
+
+    /// Whether the facet `facet` must match, as its switch reads and turns it: each turn is the person's.
     private func mustMatchBinding(_ facet: FilterFacet.ID, events: PreferenceFormEvents) -> Binding<Bool> {
         Binding {
             mustMatch.contains(facet)
         } set: { isOn in
-            PreferenceFormLook.setMustMatch(isOn, facet: facet, in: &mustMatch, events: events)
+            var musts = mustMatch
+            PreferenceFormLook.setMustMatch(isOn, facet: facet, in: &musts, events: events)
+            guard musts != mustMatch else { return }
+            baseline.personEdited(to: PreferenceFormState(selection: selection, mustMatch: musts))
+            mustMatch = musts
         }
     }
 
@@ -127,7 +147,7 @@ public struct PreferenceForm: View {
             let outcome = await PreferenceFormLook.save(save, events: events, locale: locale, announcer: announcer)
             isSaving = false
             switch outcome {
-            case .saved: savedState = state
+            case .saved: baseline.kept(state)
             case .failed: hasFailed = true
             }
         }
