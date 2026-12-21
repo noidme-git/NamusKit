@@ -9,13 +9,14 @@ import Testing
 @MainActor
 struct TemplateChromeTests {
     /// How far people scroll one way before the folding parts follow, in points.
-    private static let travel: CGFloat = 24
+    static let travel: CGFloat = 24
 
-    /// A fold that has followed `offsets` in turn, through content that scrolls `extent` points.
+    /// A fold of parts too short to wait on, that has followed `offsets` in turn, through content that scrolls
+    /// `extent` points.
     private static func fold(after offsets: [CGFloat], extent: CGFloat = 2_000) -> TemplateChromeFold {
         var fold = TemplateChromeFold()
         for offset in offsets {
-            fold.follow(TemplateScroll(offset: offset, extent: extent), travel: travel)
+            fold.follow(TemplateScroll(offset: offset, extent: extent), travel: travel, foldingHeight: 0)
         }
         return fold
     }
@@ -50,7 +51,7 @@ struct TemplateChromeTests {
         #expect(!Self.fold(after: [0, 40, 80], extent: 0).isFolded)
     }
 
-    @Test("A scroll view's geometry reads as how far it is from its top and how far it can go, past its insets")
+    @Test("A scroll view's geometry reads as how far it is from its top and can go, past its insets, and its room")
     func scrollReading() {
         let geometry = ScrollGeometry(
             contentOffset: CGPoint(x: 0, y: 40),
@@ -58,7 +59,8 @@ struct TemplateChromeTests {
             contentInsets: EdgeInsets(top: 100, leading: 0, bottom: 60, trailing: 0),
             containerSize: CGSize(width: 390, height: 844)
         )
-        #expect(TemplateScroll(geometry) == TemplateScroll(offset: 140, extent: 1_316))
+        let room = TemplateScroll.Room(height: 844, top: 100, bottom: 60)
+        #expect(TemplateScroll(geometry) == TemplateScroll(offset: 140, extent: 1_316, position: 40, room: room))
     }
 
     @Test(

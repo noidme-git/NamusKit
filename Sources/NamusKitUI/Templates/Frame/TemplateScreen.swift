@@ -73,8 +73,10 @@ struct TemplateScreen<
 
     /// Whether the top bar's folding parts are folded, as the content's scroll last left them.
     @State private var isFolded = false
-    /// Whether a marker in the content holds the bottom bar back.
-    @State private var isBarHeld = false
+    /// How tall the top bar's folding parts are while they show.
+    @State private var foldingHeight: CGFloat = 0
+    /// The markers in the content that hold the bottom bar back, which reach it through the environment from any depth.
+    @State private var barHolds = TemplateBarHolds()
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -83,7 +85,7 @@ struct TemplateScreen<
 
     var body: some View {
         let chromeMoves = TemplateChromeLook.moves(motion: theme.motion, isVoiceOverRunning: isVoiceOverRunning)
-        let showsBar = TemplateChromeLook.showsBar(isHeld: isBarHeld, chromeMoves: chromeMoves)
+        let showsBar = TemplateChromeLook.showsBar(isHeld: barHolds.isHeld, chromeMoves: chromeMoves)
         let showsFolded = isFolded && chromeMoves
         GeometryReader { proxy in
             let arrangement = TemplateArrangement(
@@ -101,16 +103,18 @@ struct TemplateScreen<
                     content(arrangement)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .environment(\.templateBarHolds, barHolds)
                 .modifier(TemplateFoldReader(
                     isOn: topParts.contains { $0.containerValues.foldsOnScroll },
                     travel: theme.spacing.xLarge,
+                    foldingHeight: foldingHeight,
                     isFolded: $isFolded
                 ))
-                .onPreferenceChange(TemplateBarHold.self) { isHeld in
-                    isBarHeld = isHeld
-                }
                 .safeAreaBar(edge: .top, spacing: 0) {
                     TemplateTopBar(margin: arrangement.margin, bars: bars, parts: topParts, isFolded: showsFolded)
+                        .onPreferenceChange(TemplateFoldingHeight.self) { height in
+                            foldingHeight = height
+                        }
                 }
                 .safeAreaBar(edge: .bottom, spacing: 0) {
                     // Never a bare `EmptyView`: a bar of one leaves the content nothing to draw in.

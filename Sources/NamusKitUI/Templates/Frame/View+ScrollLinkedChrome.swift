@@ -8,9 +8,11 @@ extension View {
     /// Mark the part inside the slot a template pins at its top, such as a ``GridTemplate``'s filters. The parts left
     /// unmarked stay pinned, and a screen with no marked part never folds, so each screen opts in. The part folds only
     /// once people have scrolled the theme's extra large spacing one way, so a small movement of the finger doesn't
-    /// fold it or bring it back; it slides up under the parts above it in the theme's motion and takes no room while
-    /// folded, so the content gains it. Keep the mark for the screen's life, as the screen reads the scroll only where
-    /// a part folds; hide a part with an `if` and it simply isn't there to fold.
+    /// fold it or bring it back, and the content has gone past the part's own height, so its top never shows under the
+    /// part folded; it slides up under the parts above it in the theme's motion and takes no room while folded, so the
+    /// content gains it, and the room it frees or takes back never folds it or brings it back by itself. Show a marked
+    /// part only now and then, such as where things are delivered once a place is known, with an `if`: the content
+    /// keeps its place and what the app keeps in it, and a part that comes back shows.
     ///
     /// ```swift
     /// GridTemplate(phase: results.phase) {
@@ -39,10 +41,12 @@ extension View {
     /// that already offers what the bar does, such as a product's own buy box, so the bar shows only once that is out
     /// of sight.
     ///
-    /// Mark one view in the template's content. While any of it shows, or before people have scrolled down to it, the
-    /// bar is held back and the content takes its room; once it has scrolled up out of the screen the bar comes in
-    /// from the bottom edge in the theme's motion, and it goes again as people scroll back to the view. A screen with
-    /// no marker shows its bar as always.
+    /// Mark one view in the template's content, at any depth: in its header, a section, a list's row or a card. While
+    /// any of it shows, or before people have scrolled down to it, the bar is held back and the content takes its room;
+    /// once it has scrolled up out of the screen the bar comes in from the bottom edge in the theme's motion, and it
+    /// goes again as people scroll back to the view. A screen with no marker shows its bar as always. A list or a lazy
+    /// stack makes a row only as people near it, so a marker in one far down the content holds the bar only from when
+    /// its row is made: mark a view near the top, such as the header's, to hold the bar from the start.
     ///
     /// ```swift
     /// DetailTemplate(phase: item.phase) {
@@ -73,29 +77,61 @@ extension ContainerValues {
     @Entry var foldsOnScroll = false
 }
 
-/// Whether a template's bottom bar is held back by a marker in its content that hasn't yet scrolled away: false where
-/// there's no marker, so the bar shows. Several markers hold the bar while any of them does.
-struct TemplateBarHold: PreferenceKey {
-    static let defaultValue = false
+/// The markers in a screen's content that hold its bottom bar back: the screen keeps them and puts them in the
+/// environment, where a marker reaches them from any depth, a list's rows and a lazy stack's as well as a plain
+/// stack's, and shows its bar once none holds it. Several markers hold the bar while any of them does.
+@MainActor @Observable
+final class TemplateBarHolds {
+    /// The markers holding the bar now.
+    private var holding: Set<Namespace.ID> = []
 
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
+    /// Whether any marker holds the bar back.
+    var isHeld: Bool {
+        !holding.isEmpty
+    }
+
+    /// Records whether the marker `marker` holds the bar: while it shows, or before people have scrolled to it.
+    func set(_ marker: Namespace.ID, holds: Bool) {
+        guard holding.contains(marker) != holds else { return }
+        if holds {
+            holding.insert(marker)
+        } else {
+            holding.remove(marker)
+        }
     }
 }
 
+extension EnvironmentValues {
+    /// The markers that hold the bottom bar of the screen around: none outside a template's screen.
+    @Entry var templateBarHolds: TemplateBarHolds?
+}
+
 /// The marker of ``SwiftUI/View/revealsBarOnceScrolledPast()``: it holds the bar until the view's foot has gone above
-/// the top of its scroll view.
+/// the top of its scroll view, and lets it go as the view goes, as a list's row does once scrolled far away.
 private struct TemplateBarMarker: ViewModifier {
     /// Whether the view has scrolled away above the top of its scroll view.
     @State private var hasScrolledPast = false
+    /// This marker, among the screen's.
+    @Namespace private var marker
+
+    @Environment(\.templateBarHolds) private var holds
 
     func body(content: Content) -> some View {
+        // Read here, in the body: a namespace read later, as the actions run, never matches itself.
+        let marker = marker
+        let holds = holds
         content
             .onGeometryChange(for: Bool.self) { proxy in
                 TemplateChromeLook.hasScrolledPast(foot: proxy.frame(in: .scrollView).maxY)
             } action: { isPast in
                 hasScrolledPast = isPast
+                holds?.set(marker, holds: !isPast)
             }
-            .preference(key: TemplateBarHold.self, value: !hasScrolledPast)
+            .onAppear {
+                holds?.set(marker, holds: !hasScrolledPast)
+            }
+            .onDisappear {
+                holds?.set(marker, holds: false)
+            }
     }
 }
