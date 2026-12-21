@@ -22,7 +22,7 @@ import SwiftUI
 /// Don't use it to cut long words to a few lines: that's ``ExpandableText``.
 ///
 /// - Made of: a `DisclosureGroup` in ``DisclosureRowStyle``.
-/// - Used by: an app's questions and answers, and its menus' sections.
+/// - Used by: ``PromotionList``'s offers that ended, and an app's questions and answers, and its menus' sections.
 public struct DisclosureRow<Content: View>: View {
     private let title: Text
     private let isExpanded: Binding<Bool>?

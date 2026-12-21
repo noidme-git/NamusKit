@@ -340,7 +340,11 @@ extension WebsiteGalleryTests {
         "people.providerCard",
         "progress.dealCard", "progress.dealCardUpcoming",
         "progress.bidPanel", "progress.bidPanelWon",
-        "media.captureControls", "media.captureControlsRecording"
+        "media.captureControls", "media.captureControlsRecording",
+        "display.cartRowSelectable",
+        "display.cartRowDetailed",
+        "display.cartRowSummary",
+        "display.cartRowExtras"
     ]
 }
 #endif

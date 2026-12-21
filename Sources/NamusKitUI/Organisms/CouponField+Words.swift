@@ -46,25 +46,6 @@ extension CouponFieldLook {
         )
     }
 
-    /// "Apply": the button that checks and applies the typed code.
-    static var applyWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Apply",
-            bundle: #bundle,
-            comment: "The button beside a coupon code field that checks the code and takes its discount off the order."
-        )
-    }
-
-    /// "Remove", keyed as the coupon field's own: the English alone is used in other senses elsewhere.
-    static var removeWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "coupon-field.remove",
-            defaultValue: "Remove",
-            bundle: #bundle,
-            comment: "The button beside an applied coupon code that takes the code, and its discount, off the order."
-        )
-    }
-
     /// "Code applied": what VoiceOver announces once the app applies a code.
     static var codeAppliedWords: LocalizedStringResource {
         LocalizedStringResource(
