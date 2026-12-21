@@ -10,32 +10,59 @@ enum PromotionListAction: Hashable, Sendable {
     case remove
 }
 
+/// How the app's work on an offer ended: it went through, it failed, or it was cancelled, as when the list went away
+/// while it waited, which isn't a failure and tells no one.
+enum PromotionListOutcome: Hashable, Sendable {
+    /// The app did it.
+    case went
+    /// The app couldn't apply the offer.
+    case failed
+    /// The wait was cancelled.
+    case cancelled
+}
+
 /// Which offer the app works on, and which failed: one at a time, so offers that change each other, as two coupons
 /// can, never cross.
 struct PromotionListWork: Hashable {
-    /// The offer the app works on; nil while it works on none.
-    private(set) var working: Promotion.ID?
+    /// The work the app is asked to do on one offer: which offer, at which place among the list's, and what to do.
+    struct Pending: Hashable {
+        /// The offer.
+        let id: Promotion.ID
+        /// Its place among the list's offers, which the log writes.
+        let index: Int
+        /// What the app does to it.
+        let action: PromotionListAction
+    }
+
+    /// The work the app is doing; nil while it works on none. The list awaits it in a task of its own, so leaving the
+    /// list cancels the wait.
+    private(set) var pending: Pending?
     /// The offer whose last action failed: until another starts, or the offer changes.
     private(set) var failed: Promotion.ID?
 
-    /// Whether the app works on an offer.
-    var isWorking: Bool {
-        working != nil
+    /// The offer the app works on; nil while it works on none.
+    var working: Promotion.ID? {
+        pending?.id
     }
 
-    /// Starts work on the offer `id` where the app works on none, and whether it did: while it works on one, nothing
-    /// changes.
-    mutating func start(_ id: Promotion.ID) -> Bool {
-        guard working == nil else { return false }
-        working = id
+    /// Whether the app works on an offer.
+    var isWorking: Bool {
+        pending != nil
+    }
+
+    /// Starts `action` on the offer `id`, at `index` among the list's, where the app works on none, and whether it
+    /// did: while it works on one, nothing changes.
+    mutating func start(_ action: PromotionListAction, of id: Promotion.ID, at index: Int) -> Bool {
+        guard pending == nil else { return false }
+        pending = Pending(id: id, index: index, action: action)
         failed = nil
         return true
     }
 
-    /// The work on the offer `id` ended: it went through, or it failed.
-    mutating func end(_ id: Promotion.ID, went: Bool) {
-        working = nil
-        failed = went ? nil : id
+    /// The work ended with `outcome`: only a failure stands, on the offer the app worked on.
+    mutating func end(_ outcome: PromotionListOutcome) {
+        failed = outcome == .failed ? working : nil
+        pending = nil
     }
 
     /// The app's offers went from `old` to `new`: a failure of an offer the app changed, as its status moved on, or no
@@ -64,29 +91,25 @@ struct PromotionListActions {
         }
     }
 
-    /// Performs `action` on the offer `id`, at `index` among the list's, through the app, and whether it went: an
-    /// Apply that throws didn't, and is written to `events` at error with its place and the error, unless the app
-    /// cancelled it, which isn't a failure and says nothing. Remove can't fail.
+    /// Performs `pending` through the app, in the task that awaits it, and how it ended: an Apply that throws failed,
+    /// and is written to `events` at error with its place and the error, unless the wait was cancelled, as when the
+    /// list went away, however the app reports it (``AwaitedWork/wasCancelled(_:)``), which says nothing. Remove can't
+    /// fail.
     @MainActor
-    func perform(
-        _ action: PromotionListAction,
-        of id: Promotion.ID,
-        index: Int,
-        events: PromotionListEvents
-    ) async -> Bool {
-        switch action {
+    func perform(_ pending: PromotionListWork.Pending, events: PromotionListEvents) async -> PromotionListOutcome {
+        switch pending.action {
         case .apply:
             do {
-                try await apply?(id)
-                return true
+                try await apply?(pending.id)
+                return .went
             } catch {
-                guard !AwaitedWork.wasCancelled(error) else { return true }
-                events.applyFailed(index: index, error: error)
-                return false
+                guard !AwaitedWork.wasCancelled(error) else { return .cancelled }
+                events.applyFailed(index: pending.index, error: error)
+                return .failed
             }
         case .remove:
-            await remove?(id)
-            return true
+            await remove?(pending.id)
+            return .went
         }
     }
 }
@@ -127,7 +150,9 @@ extension PromotionListLook {
         work: inout PromotionListWork,
         events: PromotionListEvents
     ) -> Bool {
-        guard let index = promotions.firstIndex(where: { $0.id == id }), work.start(id) else { return false }
+        guard let index = promotions.firstIndex(where: { $0.id == id }), work.start(action, of: id, at: index) else {
+            return false
+        }
         switch action {
         case .apply: events.applyTapped(index: index)
         case .remove: events.removed(index: index)

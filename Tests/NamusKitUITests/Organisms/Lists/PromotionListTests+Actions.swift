@@ -54,6 +54,8 @@ enum PromotionApplyFailure: Error {
 final class HeldOffers {
     /// The offers, in the order they show.
     var promotions: [Promotion]
+    /// Whether the app shows the list, which it stops doing as the person leaves it.
+    var isShown = true
 
     /// Holds `promotions`.
     init(_ promotions: [Promotion]) {
@@ -68,13 +70,15 @@ struct HeldOfferList: View {
     let gate: PromotionWorkGate
 
     var body: some View {
-        PromotionList(
-            String("Offers"),
-            promotions: offers.promotions,
-            collapsedCount: nil,
-            onApply: { try await gate.apply($0) },
-            onRemove: { await gate.remove($0) }
-        )
+        Shown(isShown: offers.isShown) {
+            PromotionList(
+                String("Offers"),
+                promotions: offers.promotions,
+                collapsedCount: nil,
+                onApply: { try await gate.apply($0) },
+                onRemove: { await gate.remove($0) }
+            )
+        }
         .frame(width: 360)
     }
 }
@@ -269,16 +273,20 @@ extension PromotionListTests {
     @Test("The app works on one offer at a time; a failure stands until another starts")
     func work() {
         var work = PromotionListWork()
-        let first = work.start("save-100")
+        let first = work.start(.apply, of: "save-100", at: 1)
         #expect(first && work.working == "save-100" && work.isWorking)
-        let second = work.start("bank")
+        #expect(work.pending == PromotionListWork.Pending(id: "save-100", index: 1, action: .apply))
+        let second = work.start(.remove, of: "bank", at: 0)
         #expect(!second && work.working == "save-100", "one at a time")
-        work.end("save-100", went: false)
+        work.end(.failed)
         #expect(work.working == nil && work.failed == "save-100")
-        let another = work.start("bank")
+        let another = work.start(.remove, of: "bank", at: 0)
         #expect(another && work.failed == nil, "another starting clears it")
-        work.end("bank", went: true)
+        work.end(.went)
         #expect(work.failed == nil && !work.isWorking)
+        _ = work.start(.apply, of: "save-100", at: 1)
+        work.end(.cancelled)
+        #expect(work.failed == nil && !work.isWorking, "a cancelled wait isn't a failure")
     }
 
     /// The failure is the only sign on screen that an Apply didn't go through: it has to clear once the app moves on.
@@ -286,8 +294,8 @@ extension PromotionListTests {
     func failureCleared() {
         var work = PromotionListWork()
         func fail() {
-            _ = work.start("save-100")
-            work.end("save-100", went: false)
+            _ = work.start(.apply, of: "save-100", at: 1)
+            work.end(.failed)
         }
         fail()
         work.promotionsChanged(from: Self.offers, to: Self.offers)
@@ -357,7 +365,8 @@ extension PromotionListTests {
         let apply = PromotionListLook.start(.apply, of: "save-100", in: Self.offers, work: &work, events: events)
         let meanwhile = PromotionListLook.start(.remove, of: "bank", in: Self.offers, work: &work, events: events)
         #expect(apply && !meanwhile)
-        work.end("save-100", went: true)
+        #expect(work.pending == PromotionListWork.Pending(id: "save-100", index: 1, action: .apply), "its place")
+        work.end(.went)
         let gone = PromotionListLook.start(.apply, of: "gone", in: Self.offers, work: &work, events: events)
         let remove = PromotionListLook.start(.remove, of: "bank", in: Self.offers, work: &work, events: events)
         #expect(!gone && remove)
@@ -369,17 +378,53 @@ extension PromotionListTests {
         let log = ComponentLog()
         let events = PromotionListEvents(log: log.log)
         let asked = HeldValue<[Promotion.ID]>([])
+        let apply = PromotionListWork.Pending(id: "save-100", index: 1, action: .apply)
+        let remove = PromotionListWork.Pending(id: "bank", index: 0, action: .remove)
         let going = PromotionListActions(apply: { asked.value.append($0) }, remove: { asked.value.append($0) })
-        #expect(await going.perform(.apply, of: "save-100", index: 1, events: events))
-        #expect(await going.perform(.remove, of: "bank", index: 0, events: events))
+        #expect(await going.perform(apply, events: events) == .went)
+        #expect(await going.perform(remove, events: events) == .went)
         #expect(asked.value == ["save-100", "bank"])
         #expect(log.written.isEmpty, "a start writes, not the work")
         let failing = PromotionListActions(apply: { _ in throw PromotionApplyFailure.declined }, remove: nil)
-        #expect(await failing.perform(.apply, of: "save-100", index: 1, events: events) == false)
+        #expect(await failing.perform(apply, events: events) == .failed)
         #expect(log.written == [Written(.error, "applyFailed index=1 error=PromotionApplyFailure.declined")])
         let cancelled = PromotionListActions(apply: { _ in throw CancellationError() }, remove: nil)
-        #expect(await cancelled.perform(.apply, of: "save-100", index: 1, events: events))
+        #expect(await cancelled.perform(apply, events: events) == .cancelled)
         #expect(log.written.count == 1, "a cancel writes nothing")
+    }
+
+    /// A wait in a task of its own outlived the list: the failure was written at error and announced over the screen
+    /// the person had gone back to.
+    @Test("Leaving the list while the app applies an offer cancels the wait: what the app throws after says nothing")
+    func leavingCancels() async throws {
+        let gate = PromotionWorkGate()
+        let held = HeldOffers(Self.offers)
+        let heard = HeardAnnouncements()
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(
+            HeldOfferList(offers: held, gate: gate)
+                .log(log.log)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+        )
+        try drawn.activate(named: "Apply")
+        for _ in 0..<20 where gate.applied.isEmpty {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(gate.applied == ["save-100"])
+        held.isShown = false
+        for _ in 0..<5 {
+            await Task.yield()
+            drawn.redraw()
+        }
+        gate.finish(failing: PromotionApplyFailure.declined)
+        for _ in 0..<20 {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(heard.words == ["In progress"], "no failure announced over the screen the person went back to")
+        let own = log.sink.entries.filter { $0.category == PromotionListEvents.category }.map(Written.init)
+        #expect(own == [Written(.info, "applyTapped index=1")], "nothing written at error")
     }
 
     @Test(

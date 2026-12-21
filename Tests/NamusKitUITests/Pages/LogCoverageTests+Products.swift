@@ -261,7 +261,7 @@ extension LogCoverageTests {
         PromotionListLook.openTerms(of: "second", in: offers, opened: opened.binding, motion: motion, events: events)
         var work = PromotionListWork()
         _ = PromotionListLook.start(.apply, of: appText, in: offers, work: &work, events: events)
-        work.end(appText, went: false)
+        work.end(.failed)
         events.applyFailed(index: 0, error: PromotionApplyFailure.declined)
         _ = PromotionListLook.start(.remove, of: "second", in: offers, work: &work, events: events)
         return [
