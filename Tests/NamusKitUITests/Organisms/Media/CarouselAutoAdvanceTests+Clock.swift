@@ -25,11 +25,9 @@ extension CarouselAutoAdvanceTests {
         .environment(\.scenePhase, scenePhase)
     }
 
-    // The limit only ends a run where no wait ever starts: the whole suite's drawing shares the main actor.
-    @Test(
-        "Drawn, it moves on each five seconds on the view's clock, and from the last page back to the first",
-        .timeLimit(.minutes(5))
-    )
+    // No time limit, as with the kit's other drawn tests on the view's clock: in the whole suite this test waits its
+    // turn on the main actor behind every other test's drawing, so its time measures the suite, not the carousel.
+    @Test("Drawn, it moves on each five seconds on the view's clock, and from the last page back to the first")
     func movesOnTheViewsClock() async throws {
         let clock = ManualClock()
         let page = HeldValue(0)
