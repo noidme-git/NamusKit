@@ -168,7 +168,7 @@ struct StringCatalogTests {
         // A row of photos and videos under a heading.
         "See all",
         // A card of a collection of saved things.
-        "%lld items", "Shared", "Private", "Share"
+        "%lld items", "Shared", "Private", "Share", "Share %@"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

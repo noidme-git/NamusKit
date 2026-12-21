@@ -10636,6 +10636,35 @@
         }
       }
     },
+    "Share %@" : {
+      "comment" : "VoiceOver's name for the button on the card of a collection of saved things, such as a wishlist, that shares the collection with other people: Share, a verb, then the collection's name, such as Share Birthday ideas.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ शेयर करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ஐப் பகிர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ను షేర్ చేయండి"
+          }
+        }
+      }
+    },
     "Shared" : {
       "comment" : "Under the name of a collection of saved things, such as a wishlist: other people see it too.",
       "localizations" : {
