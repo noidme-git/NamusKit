@@ -43,7 +43,8 @@ enum FactListRow: Identifiable {
     case line(Text, index: Int)
 
     /// Who a row is, as the list keeps it: its fact's identifier, or a line's place, since the app gives lines as
-    /// words alone and replaces them whole.
+    /// words alone and replaces them whole. A place is safe only while a line holds no state of its own: a line that
+    /// kept any, such as being open, would need an identifier from the app, as a fact has.
     enum Identity: Hashable {
         case fact(Fact.ID)
         case line(Int)

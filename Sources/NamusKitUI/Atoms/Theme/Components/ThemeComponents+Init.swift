@@ -22,7 +22,7 @@ extension Theme.Components {
     ///   - filterToken: How filter tokens look.
     ///   - sortMenu: How sort menus look.
     ///   - loadedImage: How loaded images look.
-    ///   - emptyState: How empty states look when something failed.
+    ///   - emptyState: How empty states look.
     ///   - actionBar: How action bars look.
     ///   - phoneField: How phone number fields look.
     ///   - formField: How form fields look.

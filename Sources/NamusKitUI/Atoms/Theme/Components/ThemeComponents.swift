@@ -72,7 +72,7 @@ extension Theme {
         public var sortMenu = SortMenuTokens()
         /// How loaded images look: ``LoadedImage``.
         public var loadedImage = LoadedImageTokens()
-        /// How empty states look when something failed: ``EmptyState``.
+        /// How empty states look: ``EmptyState``.
         public var emptyState = EmptyStateTokens()
         /// How action bars look: ``ActionBar``.
         public var actionBar = ActionBarTokens()

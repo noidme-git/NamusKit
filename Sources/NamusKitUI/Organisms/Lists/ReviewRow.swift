@@ -38,7 +38,7 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.review-row", at info: a person turning Helpful on or off, opening a photo or asking
 /// to play a video, with its index, and tapping Report, each with the review's identifier redacted. Never its words,
-/// its writer or its photos.
+/// its writer, its variant or its photos.
 /// Its parts write their own: the words shown whole or cut, the chip's taps, the photos' loads and zooms, and the
 /// small pictures tapped full screen.
 ///
