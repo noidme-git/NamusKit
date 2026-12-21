@@ -4,8 +4,9 @@ import Testing
 @testable import NamusKitUI
 
 /// What a line says besides its name, options and price, where the app gives it: its marks after its name, and who
-/// provides it under its options. Each is drawn among the row's words, from the leading edge, so VoiceOver reads it in
-/// the order drawn.
+/// provides it and when it can be delivered under its options. Each is drawn among the row's words, from the leading
+/// edge, so VoiceOver reads it in the order drawn; among an order's lines, the delivery stays out, with the rest of
+/// buying.
 extension CartRowTests {
     /// A part of what a line says that the app gives, drawn only where it does.
     enum Said: String, CaseIterable, Sendable {
@@ -142,5 +143,51 @@ extension CartRowTests {
     @Test("Who provides the line shows in the cart, saved for later and among an order's lines")
     func providerInEveryForm() throws {
         #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .provider)) == [true, true, true])
+    }
+
+    // MARK: - When it can be delivered (X48)
+
+    @Test(
+        "The delivery shows under who provides the line, from the leading edge, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func deliveryUnderProvider(direction: LayoutDirection) throws {
+        var line = Self.saying(Self.red, as: .delivery)
+        line.provider = Self.blue
+        for family in [Theme.Family.solid, .outlined] {
+            let delivery = try Self.redAgainstBlue(in: Self.inCart(line), family: family, direction: direction)
+            #expect(delivery == .below(.leading), "\(family), \(direction): \(delivery)")
+        }
+    }
+
+    /// A time left to a cut-off would tick in every row of a cart, and the row writes nothing of its own about it.
+    @Test("The delivery reads as one element with no time left, and writes only what it shows, never its words")
+    func deliveryStaysStill() {
+        let log = ComponentLog()
+        var line = Self.detailed
+        line.delivery = DeliveryEstimate(
+            isDeliverable: true,
+            title: Text(verbatim: "Free delivery"),
+            cutoff: .distantFuture
+        )
+        _ = Stage(Self.inCart(line).log(log.log))
+        func written(under category: String) -> [Written] {
+            log.sink.entries.filter { $0.category == category }.map(Written.init)
+        }
+        #expect(written(under: DeliveryPromiseLineEvents.category) == [
+            Written(.debug, "shown options=1 hasCutoff=false")
+        ])
+        #expect(written(under: CartRowEvents.category).isEmpty, "the row writes nothing of what a line says")
+        let said = ["Free delivery", "Seller A", "Quality checked", "MRP", "offers applied", "Cotton", "line-1"]
+        #expect(!log.written.contains { entry in said.contains { entry.message.contains($0) } })
+        let delivery = AppliedAccessibilityReading.values(in: Self.inCart(line))
+            .filter { $0.spokenGivenLabel?.contains("delivery") == true }
+        #expect(delivery.map(\.spokenGivenLabel) == ["Free delivery"], "the app's words alone: no time left")
+        #expect(delivery.map(\.element) == [.ignoringParts])
+    }
+
+    @Test("The delivery shows in the cart and saved for later; among an order's lines, nothing about buying shows")
+    func deliveryNotWhileChoosing() throws {
+        #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .delivery)) == [true, true, false])
     }
 }

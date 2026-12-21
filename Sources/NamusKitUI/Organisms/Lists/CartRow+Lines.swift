@@ -4,11 +4,13 @@ import SwiftUI
 /// one element of words.
 ///
 /// The name; the line's marks, in the app's order, wrapping as they need; the options, unless their chip shows them;
-/// who provides it; the price; the stock where it isn't plainly in stock; how the price changed since the line was
+/// who provides it; when and for how much it can be delivered, in the compact style, with no time left to a cut-off, so
+/// a cart stays still; the price; the stock where it isn't plainly in stock; how the price changed since the line was
 /// added; and, among an order's lines, why the line can't be chosen. Each shows only where the app gives it. Among an
-/// order's lines, which say nothing about buying, the stock and the price's change stay out.
+/// order's lines, which say nothing about buying, the delivery, the stock and the price's change stay out.
 ///
-/// None of its parts is an element or an action of its own, and none writes to the log.
+/// None of its parts is an element or an action of its own. The delivery writes what it shows to the log; the rest only
+/// draw.
 struct CartRowWords: View {
     /// What the row shows.
     let line: CartLine
@@ -16,8 +18,8 @@ struct CartRowWords: View {
     let spacing: CGFloat
     /// Whether the options show among the words: they do unless their chip shows them.
     let showsDetails: Bool
-    /// Whether the words say what buying the line needs: its stock and its price's change. Among an order's lines,
-    /// they don't.
+    /// Whether the words say what buying the line needs: its delivery, its stock and its price's change.
+    /// Among an order's lines, they don't.
     let showsBuying: Bool
     /// Why the line can't be chosen among an order's lines, shown last; nil where it can be, or the row isn't choosing.
     let reason: Text?
@@ -48,6 +50,9 @@ struct CartRowWords: View {
                 provider
                     .textRole(.caption)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if showsBuying, let delivery = line.delivery {
+                DeliveryPromiseLine(delivery, style: .compact)
             }
             if let price = line.price {
                 PriceLabel(price, original: line.originalPrice)
